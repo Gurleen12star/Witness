@@ -92,6 +92,36 @@
   --animate-fade-in: fade-in 240ms ease-out both;
 }
 
+/* The spotlight's radius, registered so it can animate open and closed. */
+@property --spot-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.spotlight-copy {
+  --spot-r: 0px;
+  -webkit-mask-image: radial-gradient(
+    circle var(--spot-r) at var(--spot-x, -999px) var(--spot-y, -999px),
+    #000 55%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    circle var(--spot-r) at var(--spot-x, -999px) var(--spot-y, -999px),
+    #000 55%,
+    transparent 100%
+  );
+  transition: --spot-r 260ms ease-out;
+}
+
+.spotlight-copy * {
+  color: var(--signal) !important;
+}
+
+[data-spot="on"] > .spotlight-copy {
+  --spot-r: 90px;
+}
+
 @keyframes chip-in {
   from {
     opacity: 0;
