@@ -21,10 +21,8 @@ import { LineArtBackground } from "@/features/line-art/LineArtBackground";
 const HowItWorks = lazy(() =>
   import("@/components/landing/HowItWorks").then((module) => ({ default: module.HowItWorks })),
 );
-const Integrations = lazy(() =>
-  import("@/features/integrations/Integrations").then((module) => ({
-    default: module.Integrations,
-  })),
+const TracksMap = lazy(() =>
+  import("@/features/tracks/TracksMap").then((module) => ({ default: module.TracksMap })),
 );
 const Advantages = lazy(() =>
   import("@/features/advantages/Advantages").then((module) => ({ default: module.Advantages })),
@@ -44,7 +42,7 @@ export function App() {
           <HowItWorks />
         </Suspense>
         <Suspense>
-          <Integrations />
+          <TracksMap />
         </Suspense>
         <Suspense>
           <Advantages />

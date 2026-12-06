@@ -13,8 +13,8 @@ describe("App", () => {
     });
     for (const name of [
       "AI writes the code. The viva asks you.",
-      "One loop in every track",
-      "Works where you already code",
+      "Never written code? Start here.",
+      "Five tracks. One place to learn them.",
       "From first year to placements",
       "Built on what really ran",
       "Built for colleges, not against students",
@@ -28,7 +28,7 @@ describe("App", () => {
 
   it("links every in-page navigation target to a section", async () => {
     const { container } = render(<App />);
-    await screen.findByRole("heading", { level: 2, name: "One loop in every track" });
+    await screen.findByRole("heading", { level: 2, name: "Never written code? Start here." });
     const hashes = [...container.querySelectorAll('a[href^="#"]')].map((a) =>
       a.getAttribute("href"),
     );

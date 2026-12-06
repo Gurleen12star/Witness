@@ -83,20 +83,33 @@ test("a shared link opens the same track", async ({ page }) => {
   await expect(page.getByText(/without copying the whole book/)).toBeVisible();
 });
 
-test("the loop section takes a visitor from run to defend", async ({ page }) => {
-  await page.goto("/#how-it-works");
-  await page.getByRole("button", { name: /Run checkout\.py/ }).click();
-  await expect(page.getByText("Returned 1200.")).toBeVisible();
-  await page.getByRole("button", { name: "Next: Ask why" }).click();
-  await page.getByRole("button", { name: "Why didn't the discount apply?" }).click();
-  await page.getByRole("button", { name: "Next: Understand" }).click();
-  await page.getByRole("button", { name: "1080" }).click();
-  await page.getByRole("button", { name: 'if code.upper() == "STUDENT10":' }).click();
-  await page.getByRole("button", { name: "Run it with your fix" }).click();
-  await expect(page.getByText("Returned 1080.0.")).toBeVisible();
-  await page.getByRole("button", { name: "Next: Defend" }).click();
-  await page.getByRole("button", { name: /Customers can type the code in any case/ }).click();
-  await expect(page.getByText("Loop complete.")).toBeVisible();
+test("a first-time coder can finish the four beginner levels", async ({ page }) => {
+  await page.goto("/#first-code");
+  const name = page.getByLabel("Your name");
+  await name.fill("Gurleen");
+  await name.press("Enter");
+  await expect(page.getByText("Hello, Gurleen")).toBeVisible();
+  await page.getByRole("button", { name: "Next level: Fill in the blank" }).click();
+  const city = page.getByLabel("Value for city");
+  await city.fill('"Delhi"');
+  await city.press("Enter");
+  await page.getByRole("button", { name: "Next level: Predict, then run" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Next level: Finish the TODO" }).click();
+  const line = page.getByLabel("Your line of code");
+  await line.fill('print("Hi " + friend)');
+  await line.press("Enter");
+  await expect(page.getByText("You just wrote your first four programs.")).toBeVisible();
+});
+
+test("the tracks map shows which tracks use a language", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "The map is drawn on wide screens");
+  await page.goto("/#paths");
+  await page.getByRole("button", { name: "C++", exact: true }).click();
+  await expect(page.getByRole("button", { name: "C++", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("the theme toggle switches and remembers the theme", async ({ page }) => {

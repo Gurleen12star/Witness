@@ -32,8 +32,8 @@ export function Hero() {
             <ButtonLink href="#early-access" size="lg">
               Get early access
             </ButtonLink>
-            <ButtonLink href="#how-it-works" variant="secondary" size="lg">
-              See how it works
+            <ButtonLink href="#first-code" variant="secondary" size="lg">
+              New to code? Start here
             </ButtonLink>
           </div>
           <p className="mt-6 text-[0.9375rem] text-muted">{hero.audience}</p>

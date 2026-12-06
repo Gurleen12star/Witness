@@ -43,63 +43,6 @@ export const problem = {
   ],
 };
 
-export const steps = [
-  {
-    name: "Run",
-    detail: "Run your code as usual. Witness records every line, value and error, with no setup.",
-  },
-  {
-    name: "Ask why",
-    detail:
-      "Ask why something happened, or why it didn't. Every answer points to the exact line and moment in your run.",
-  },
-  {
-    name: "Understand",
-    detail:
-      "Code you pasted from AI stays marked as not yet understood until you can predict and explain it.",
-  },
-  {
-    name: "Defend",
-    detail: "Practise the viva, the practical or the interview on your own code before it counts.",
-  },
-];
-
-/** "Works where you already code": the tools Witness connects to, and the workflow across them. */
-export const integrations = {
-  title: "Works where you already code",
-  lead: "No new editor, no new habits. Witness plugs into the tools you already use and follows your code from the first run to GitHub.",
-  workflow: [
-    {
-      id: "code",
-      name: "Code in VS Code",
-      detail:
-        "Install the extension and code as usual. Every run is recorded on your laptop, in VS Code, Jupyter or the terminal.",
-      nodes: ["vscode", "jupyter", "terminal"],
-    },
-    {
-      id: "ai",
-      name: "Use your AI, coached",
-      detail:
-        "Copilot, ChatGPT or Claude can still help. Witness marks which lines came from AI and coaches you until you can explain them.",
-      nodes: ["ai"],
-    },
-    {
-      id: "practise",
-      name: "Practise for labs",
-      detail:
-        "Upload your lab manual or practical. Witness turns it into guided practice and viva questions on your own code.",
-      nodes: ["labs"],
-    },
-    {
-      id: "ship",
-      name: "Push to GitHub, with proof",
-      detail:
-        "Push as usual. Witness adds a proof page that shows how the project was built, run by run, for recruiters and teachers.",
-      nodes: ["github", "proof"],
-    },
-  ],
-} as const;
-
 /** "Why Witness": shown under the flowing lines. */
 export const advantages = {
   title: "Learn with AI, without losing the skill",
