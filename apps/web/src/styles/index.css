@@ -87,9 +87,14 @@
       font-size: 112.5%;
     }
   }
-  @media (min-width: 2880px) {
+  @media (min-width: 2400px) {
     html {
-      font-size: 137.5%;
+      font-size: 131.25%;
+    }
+  }
+  @media (min-width: 3200px) {
+    html {
+      font-size: 162.5%;
     }
   }
 

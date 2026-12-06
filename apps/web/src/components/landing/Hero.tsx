@@ -17,7 +17,7 @@ export function Hero() {
         <div className="min-w-0">
           <h1
             id="hero-title"
-            className="text-[clamp(2.375rem,1.2rem+4.6vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance text-ink lg:text-[clamp(2.75rem,3.6vw,4.25rem)]"
+            className="text-[clamp(2.375rem,1.2rem+4.6vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance text-ink lg:text-[2.75rem] xl:text-[3.25rem]"
           >
             {hero.title.map((line) => (
               <span key={line} className="block">
