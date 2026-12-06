@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { site } from "@/config/site";
+import { faqs } from "@/content/landing";
 import { buildHeadTags, normalizeSiteUrl, structuredData } from "./head";
 
 describe("buildHeadTags", () => {
@@ -26,6 +27,12 @@ describe("buildHeadTags", () => {
     expect(json).toBeDefined();
     expect(JSON.parse(json ?? "")).toEqual(structuredData("https://witness.example"));
     expect(json).not.toContain("</");
+  });
+
+  it("publishes the FAQ as structured data, matching the questions on the page", () => {
+    const graph = structuredData()["@graph"];
+    const faq = graph.find((node) => node["@type"] === "FAQPage");
+    expect(faq && "mainEntity" in faq ? faq.mainEntity.length : 0).toBe(faqs.length);
   });
 });
 

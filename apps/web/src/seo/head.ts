@@ -1,4 +1,5 @@
 import { site } from "@/config/site";
+import { faqs } from "@/content/landing";
 
 type HeadOptions = {
   /** Public origin, for example https://witness.example. Canonical and absolute URLs need it. */
@@ -32,8 +33,16 @@ export function structuredData(siteUrl?: string) {
         description: site.description,
         applicationCategory: "EducationalApplication",
         operatingSystem: "Web, Windows, macOS, Linux",
-        offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+        audience: { "@type": "EducationalAudience", educationalRole: "student" },
         ...(url && { url }),
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: faqs.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: { "@type": "Answer", text: item.answer },
+        })),
       },
     ],
   };
