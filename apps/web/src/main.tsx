@@ -13,7 +13,8 @@ const app = (
 );
 
 // Production HTML is prerendered, so hydrate it; the dev server serves an empty root.
-if (container.hasChildNodes()) {
+// Prerendered builds ship markup to hydrate; in dev the root only holds a placeholder comment.
+if (container.firstElementChild) {
   hydrateRoot(container, app);
 } else {
   createRoot(container).render(app);
