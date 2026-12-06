@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
+import { isOverText } from "@/lib/text-hit";
 
 const INTERACTIVE = "a, button, [role='tab'], summary, label";
-const TEXT = "input, textarea, [contenteditable='true']";
+const TEXT_FIELDS = "input, textarea, [contenteditable='true']";
+
+/** How strongly the circle shows in each situation. */
+const OPACITY = { normal: 1, interactive: 0.45, text: 0.12 } as const;
 
 /**
  * A soft cursor companion: a glowing orange gradient circle that trails the pointer and swells
- * over things you can click. The system cursor stays, so nothing changes about how the page
- * works. Only for mice and trackpads, never with reduced motion, and hidden over text fields.
+ * over things you can click. Over text it fades almost away so the words stay readable through
+ * it. The system cursor stays, so nothing changes about how the page works. Only for mice and
+ * trackpads, never with reduced motion, and hidden over text fields.
  */
 export function CursorAura() {
   const orbRef = useRef<HTMLDivElement>(null);
@@ -23,18 +28,45 @@ export function CursorAura() {
     let scale = 1;
     let goalScale = 1;
     let frame = 0;
-    let visible = false;
-    let over = false;
+    let checkQueued = false;
+    let element: Element | null = null;
+    let state: keyof typeof OPACITY | "hidden" = "hidden";
 
-    const place = (el: HTMLElement, x: number, y: number, s = 1) => {
-      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${s})`;
+    const place = (x: number, y: number, s: number) => {
+      if (orb) {
+        orb.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${s})`;
+      }
     };
+
+    function setState(next: typeof state) {
+      if (next === state || !orb) return;
+      if (state === "hidden") {
+        at.x = target.x;
+        at.y = target.y;
+      }
+      state = next;
+      orb.style.opacity = next === "hidden" ? "0" : String(OPACITY[next]);
+    }
+
+    /** Works out what is under the pointer once per frame, however often it moves. */
+    function check() {
+      checkQueued = false;
+      if (element?.closest(TEXT_FIELDS)) {
+        setState("hidden");
+        return;
+      }
+      const interactive = Boolean(element?.closest(INTERACTIVE));
+      goalScale = interactive ? 1.8 : 1;
+      if (isOverText(target.x, target.y)) setState("text");
+      else setState(interactive ? "interactive" : "normal");
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
 
     function tick() {
       at.x += (target.x - at.x) * 0.22;
       at.y += (target.y - at.y) * 0.22;
       scale += (goalScale - scale) * 0.18;
-      if (orb) place(orb, at.x, at.y, scale);
+      place(at.x, at.y, scale);
       const settled =
         Math.abs(target.x - at.x) < 0.2 &&
         Math.abs(target.y - at.y) < 0.2 &&
@@ -42,35 +74,19 @@ export function CursorAura() {
       frame = settled ? 0 : requestAnimationFrame(tick);
     }
 
-    function show(on: boolean) {
-      if (visible === on || !orb) return;
-      visible = on;
-      orb.style.opacity = on ? (over ? "0.45" : "1") : "0";
-    }
-
     function onMove(event: PointerEvent) {
       if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
       target.x = event.clientX;
       target.y = event.clientY;
-      const element = event.target instanceof Element ? event.target : null;
-      const typing = Boolean(element?.closest(TEXT));
-      const interactive = Boolean(element?.closest(INTERACTIVE));
-      goalScale = interactive ? 1.8 : 1;
-      if (interactive !== over && visible) {
-        // Lighter over buttons and links so their labels stay readable through it.
-        over = interactive;
-        if (orb) orb.style.opacity = over ? "0.45" : "1";
+      element = event.target instanceof Element ? event.target : null;
+      if (!checkQueued) {
+        checkQueued = true;
+        requestAnimationFrame(check);
       }
-      over = interactive;
-      if (!visible) {
-        at.x = target.x;
-        at.y = target.y;
-      }
-      show(!typing);
       if (!frame) frame = requestAnimationFrame(tick);
     }
 
-    const onLeave = () => show(false);
+    const onLeave = () => setState("hidden");
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
@@ -84,7 +100,7 @@ export function CursorAura() {
     <div
       ref={orbRef}
       aria-hidden="true"
-      className="pointer-events-none fixed top-0 left-0 z-[60] size-6 rounded-full opacity-0 mix-blend-normal transition-opacity duration-300 will-change-transform"
+      className="pointer-events-none fixed top-0 left-0 z-[60] size-6 rounded-full opacity-0 transition-opacity duration-200 will-change-transform"
       style={{
         background:
           "radial-gradient(circle at 35% 30%, rgb(255 214 170 / 0.95), rgb(255 122 40 / 0.85) 45%, rgb(234 88 12 / 0.55) 70%, rgb(234 88 12 / 0) 100%)",
