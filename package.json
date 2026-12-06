@@ -14,7 +14,8 @@
     "test": "pnpm -r test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:e2e": "pnpm --filter @witness/web test:e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

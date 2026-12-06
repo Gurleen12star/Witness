@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Every common screen, from the smallest phone still in use to 4K. The layout must never scroll
+ * sideways, and the headline, call to action and explorer must always be reachable.
+ */
+const VIEWPORTS = [
+  { name: "small-phone", width: 320, height: 568 },
+  { name: "android", width: 360, height: 780 },
+  { name: "iphone", width: 390, height: 844 },
+  { name: "large-phone", width: 430, height: 932 },
+  { name: "phone-landscape", width: 844, height: 390 },
+  { name: "tablet-portrait", width: 768, height: 1024 },
+  { name: "tablet-landscape", width: 1024, height: 768 },
+  { name: "laptop", width: 1280, height: 720 },
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "full-hd", width: 1920, height: 1080 },
+  { name: "qhd", width: 2560, height: 1440 },
+  { name: "4k", width: 3840, height: 2160 },
+] as const;
+
+for (const viewport of VIEWPORTS) {
+  test(`${viewport.name} (${viewport.width}x${viewport.height}) has no sideways scroll`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
+
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/");
+
+    const overflow = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const offenders = [...document.querySelectorAll<HTMLElement>("body *")]
+        .filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && (rect.right > width + 1 || rect.left < -1);
+        })
+        // Children of horizontally scrollable areas are allowed to extend past the edge.
+        .filter((element) => !element.closest("pre, [data-scroll-x]"))
+        .map((element) => `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 120));
+      return { scrollWidth: document.documentElement.scrollWidth, width, offenders };
+    });
+    expect(overflow.offenders, "elements wider than the viewport").toEqual([]);
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.width);
+
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Get early access" }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Track" })).toBeAttached();
+
+    await testInfo.attach(`${viewport.name}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+}
