@@ -21,6 +21,8 @@
   --signal: #c2410c;
   --signal-soft: #fff1e8;
   --on-signal: #ffffff;
+  --art-line: #000000;
+  --art-strength: 0.55;
   color-scheme: light;
 }
 
@@ -35,6 +37,8 @@
   --signal: #ff6b1a;
   --signal-soft: #2a1408;
   --on-signal: #000000;
+  --art-line: #ffffff;
+  --art-strength: 0.85;
   color-scheme: dark;
 }
 
@@ -52,6 +56,19 @@
 
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --animate-panel-in: panel-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @layer base {
@@ -62,6 +79,18 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+  }
+
+  /* Large and 4K displays: scale the whole type system up a step so text keeps its reading size. */
+  @media (min-width: 1920px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2880px) {
+    html {
+      font-size: 137.5%;
+    }
   }
 
   body {
@@ -79,6 +108,13 @@
     outline: 2px solid var(--signal);
     outline-offset: 3px;
     border-radius: 2px;
+  }
+
+  /* High-contrast modes replace page colours; decorative line art would only add noise. */
+  @media (forced-colors: active) {
+    .line-art {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
