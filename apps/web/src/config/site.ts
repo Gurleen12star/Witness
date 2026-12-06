@@ -22,7 +22,7 @@ export const site = {
 } as const;
 
 export const navigation = [
-  { label: "Tracks", href: "#tracks" },
+  { label: "Try it", href: "#tracks" },
   { label: "How it works", href: "#how-it-works" },
   { label: "For colleges", href: "#colleges" },
   { label: "FAQ", href: "#faq" },

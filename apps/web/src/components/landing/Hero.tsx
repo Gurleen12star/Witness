@@ -1,11 +1,12 @@
+import { Fragment } from "react";
 import { hero } from "@/content/landing";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
-import { TrackExplorer } from "@/features/explorer/TrackExplorer";
+import { CodeDemo } from "@/features/demo/CodeDemo";
 
 /**
- * Everything a student needs to decide sits in the first screen: what Witness is, who it is for,
- * the five tracks and three modes (in the explorer), and the call to action.
+ * Everything a student needs to decide sits in the first screen: the promise, the journey, a
+ * hands-on demo they complete themselves, and the call to action.
  */
 export function Hero() {
   return (
@@ -33,6 +34,26 @@ export function Hero() {
           <p className="mt-5 text-[clamp(1.25rem,1.05rem+0.9vw,1.625rem)] leading-snug font-medium tracking-[-0.015em] text-ink">
             {hero.tagline}
           </p>
+          {/* Each step appears in turn, once, as the page opens. */}
+          <p className="mt-2 text-[clamp(1.0625rem,0.95rem+0.5vw,1.25rem)] tracking-[-0.01em] text-muted">
+            {hero.journey.steps.map((step, index) => (
+              <Fragment key={step}>
+                <span
+                  className="animate-word-in inline-block"
+                  style={{ animationDelay: `${200 + index * 450}ms` }}
+                >
+                  {step}
+                  <span aria-hidden="true">…</span>
+                </span>{" "}
+              </Fragment>
+            ))}
+            <span
+              className="animate-word-in inline-block font-semibold text-ink"
+              style={{ animationDelay: `${200 + hero.journey.steps.length * 450 + 150}ms` }}
+            >
+              {hero.journey.end}
+            </span>
+          </p>
           <p className="mt-4 max-w-[34rem] text-[1.0625rem] leading-relaxed text-muted sm:text-[1.125rem]">
             {hero.lead}
           </p>
@@ -48,7 +69,7 @@ export function Hero() {
         </div>
 
         <div className="min-w-0">
-          <TrackExplorer />
+          <CodeDemo />
         </div>
       </Container>
     </section>

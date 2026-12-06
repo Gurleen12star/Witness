@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /**
  * Every common screen, from the smallest phone still in use to 4K. The layout must never scroll
- * sideways, and the headline, call to action and explorer must always be reachable.
+ * sideways, and the headline, call to action and demo must always be reachable.
  */
 const VIEWPORTS = [
   { name: "small-phone", width: 320, height: 568 },

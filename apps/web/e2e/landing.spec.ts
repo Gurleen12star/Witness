@@ -29,38 +29,47 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("the explorer shows every track and mode, and keeps the choice in the URL", async ({
-  page,
-}) => {
+test("the demo lets a student write the missing line, get hints and run it", async ({ page }) => {
   await page.goto("/");
-  const panel = page.getByRole("tabpanel");
-  await expect(panel).toContainText("Web development, prepare");
+  const line = page.getByLabel("Line 5: type the missing code");
+  await line.fill("total = price");
+  await page.getByRole("button", { name: "Run code" }).click();
+  await expect(page.getByText("Line 5 needs a fix.")).toBeVisible();
 
-  await page.getByRole("tab", { name: "HFT" }).click();
-  await page.getByRole("tab", { name: "Build" }).click();
-  await expect(panel).toContainText("HFT and low-level, build");
-  await expect(page).toHaveURL(/track=hft/);
-  await expect(page).toHaveURL(/mode=build/);
+  await page.getByRole("button", { name: "Get a hint (3 left)" }).click();
+  await expect(page.getByText(/Hint 1 of 3/)).toBeVisible();
 
-  await page.reload();
-  await expect(page.getByRole("tabpanel")).toContainText("HFT and low-level, build");
+  await line.fill("total += price;");
+  await line.press("Enter");
+  await expect(page.getByText("It works.")).toBeVisible();
+  await expect(page.getByText("Total: ₹797")).toBeVisible();
 });
 
-test("explorer tabs work from the keyboard", async ({ page }, testInfo) => {
+test("each track has its own exercise, kept in the URL", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Data" }).click();
+  await expect(page).toHaveURL(/track=data/);
+  await page.getByLabel("Line 4: type the missing code").fill("GROUP BY city");
+  await page.getByRole("button", { name: "Run code" }).click();
+  await expect(page.getByText(/Delhi\s+412/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("track tabs work from the keyboard", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.startsWith("mobile"), "No hardware keyboard on phones");
   await page.goto("/");
   await page.getByRole("tab", { name: "Web dev" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "AI/ML" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "AI/ML" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Data" })).toBeFocused();
-  await expect(page.getByRole("tabpanel")).toContainText("Data analyst");
+  await expect(page.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("a shared link opens the same explorer view", async ({ page }) => {
-  await page.goto("/?track=system-design&mode=learn");
-  await expect(page.getByRole("tabpanel")).toContainText("System design, learn");
+test("a shared link opens the same track", async ({ page }) => {
+  await page.goto("/?track=hft");
+  await expect(page.getByText(/without copying the whole book/)).toBeVisible();
 });
 
 test("the theme toggle switches and remembers the theme", async ({ page }) => {
@@ -78,7 +87,7 @@ test.describe("without JavaScript", () => {
   test("all content is readable", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("AI can write code.");
-    await expect(page.getByText("Web development, prepare")).toBeVisible();
+    await expect(page.getByText("Try it yourself. Pick a track:")).toBeVisible();
     await expect(page.getByText("Questions students ask")).toBeVisible();
   });
 });
