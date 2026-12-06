@@ -1,21 +1,39 @@
-/** The Witness mark: a recording indicator inside a lens. */
-export function LogoMark({ className = "size-6" }: { className?: string }) {
+/**
+ * The Witness wordmark: "Witness" set in Inter Regular, outlined to paths so it renders identically
+ * everywhere without loading a font. The dot of the i is a separate circle in the signal orange.
+ */
+const WORDMARK_PATH =
+  "M458 0 52 -1490H246L482 -576Q501 -503 518 -427.5Q535 -352 551 -275Q561 -227 570 -178Q579 -227 589 -275Q605 -352 623 -427.5Q641 -503 660 -576L901 -1490H1117L1356 -576Q1376 -503 1393.5 -427.5Q1411 -352 1428 -275Q1438 -230 1447 -184Q1456 -230 1465 -275Q1481 -352 1499 -427.5Q1517 -503 1535 -576L1770 -1490H1966L1558 0H1337L1081 -944Q1056 -1036 1033 -1145Q1020 -1205 1008 -1276Q996 -1212 985 -1156Q964 -1050 935 -944L680 0ZM2176 0V-1118H2356V0ZM3112 -1118V-964H2882V-290Q2882 -215 2912.5 -180.5Q2943 -146 3014 -146Q3031 -146 3057.5 -150Q3084 -154 3106 -158L3143 -6Q3115 4 3079.5 9Q3044 14 3009 14Q2864 14 2783 -62.5Q2702 -139 2702 -276V-964H2534V-1118H2702V-1384H2882V-1118ZM3522 -670V0H3342V-1118H3515L3516 -911Q3563 -1016 3637 -1067Q3731 -1132 3858 -1132Q3971 -1132 4056 -1085.5Q4141 -1039 4188.5 -945.5Q4236 -852 4236 -710V0H4056V-695Q4056 -824 3988.5 -897Q3921 -970 3804 -970Q3724 -970 3660 -935Q3596 -900 3559 -833Q3522 -766 3522 -670ZM5022 24Q4860 24 4742.5 -48Q4625 -120 4561.5 -249Q4498 -378 4498 -550Q4498 -722 4560 -853Q4622 -984 4735.5 -1058Q4849 -1132 5001 -1132Q5090 -1132 5176.5 -1102.5Q5263 -1073 5333.5 -1007.5Q5404 -942 5446 -835Q5488 -728 5488 -573V-498H4680Q4684 -390 4723 -312Q4766 -225 4843.5 -180.5Q4921 -136 5023 -136Q5089 -136 5143 -155Q5197 -174 5236 -212.5Q5275 -251 5296 -308L5470 -260Q5444 -176 5382 -112Q5320 -48 5228.5 -12Q5137 24 5022 24ZM4681 -650H5305Q5298 -726 5273 -790Q5238 -875 5170 -923.5Q5102 -972 5001 -972Q4900 -972 4828 -922.5Q4756 -873 4718 -794Q4686 -726 4681 -650ZM6126 24Q6011 24 5921.5 -9.5Q5832 -43 5774 -109Q5716 -175 5696 -271L5867 -312Q5891 -220 5957.5 -177Q6024 -134 6124 -134Q6241 -134 6310.5 -184Q6380 -234 6380 -303Q6380 -361 6339.5 -399.5Q6299 -438 6216 -457L6030 -501Q5878 -537 5804 -612.5Q5730 -688 5730 -806Q5730 -902 5784 -975.5Q5838 -1049 5931.5 -1090.5Q6025 -1132 6144 -1132Q6259 -1132 6339.5 -1097.5Q6420 -1063 6470.5 -1002.5Q6521 -942 6546 -863L6383 -821Q6360 -881 6306.5 -930Q6253 -979 6145 -979Q6045 -979 5978.5 -933Q5912 -887 5912 -817Q5912 -755 5957 -717.5Q6002 -680 6100 -657L6269 -617Q6421 -581 6494 -505.5Q6567 -430 6567 -315Q6567 -217 6511.5 -140.5Q6456 -64 6356.5 -20Q6257 24 6126 24ZM7207 24Q7092 24 7002.5 -9.5Q6913 -43 6855 -109Q6797 -175 6777 -271L6948 -312Q6972 -220 7038.5 -177Q7105 -134 7205 -134Q7322 -134 7391.5 -184Q7461 -234 7461 -303Q7461 -361 7420.5 -399.5Q7380 -438 7297 -457L7111 -501Q6959 -537 6885 -612.5Q6811 -688 6811 -806Q6811 -902 6865 -975.5Q6919 -1049 7012.5 -1090.5Q7106 -1132 7225 -1132Q7340 -1132 7420.5 -1097.5Q7501 -1063 7551.5 -1002.5Q7602 -942 7627 -863L7464 -821Q7441 -881 7387.5 -930Q7334 -979 7226 -979Q7126 -979 7059.5 -933Q6993 -887 6993 -817Q6993 -755 7038 -717.5Q7083 -680 7181 -657L7350 -617Q7502 -581 7575 -505.5Q7648 -430 7648 -315Q7648 -217 7592.5 -140.5Q7537 -64 7437.5 -20Q7338 24 7207 24Z";
+
+const VIEW_BOX = "0 -1539 7750 1539";
+
+type WordmarkProps = {
+  /** Height comes from the font size by default; pass a class such as `h-6` to fix it. */
+  className?: string;
+  /** Hidden from assistive technology when the surrounding element already names it. */
+  decorative?: boolean;
+};
+
+export function Wordmark({ className = "h-[1em]", decorative = false }: WordmarkProps) {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="none">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-      <circle cx="12" cy="12" r="4" className="fill-signal" />
+    <svg
+      viewBox={VIEW_BOX}
+      className={`w-auto ${className}`}
+      role={decorative ? undefined : "img"}
+      aria-hidden={decorative ? true : undefined}
+      aria-label={decorative ? undefined : "Witness"}
+      focusable="false"
+    >
+      <path d={WORDMARK_PATH} fill="currentColor" />
+      <circle cx="2267.5" cy="-1420.0" r="125.5" className="fill-signal" />
     </svg>
   );
 }
 
 export function Logo() {
   return (
-    <a
-      href="/"
-      className="inline-flex items-center gap-2 text-[1.0625rem] font-semibold tracking-tight text-ink"
-    >
-      <LogoMark />
-      <span>Witness</span>
+    <a href="/" aria-label="Witness home" className="inline-flex items-center text-ink">
+      <Wordmark className="h-[1.15rem] sm:h-5" decorative />
     </a>
   );
 }
