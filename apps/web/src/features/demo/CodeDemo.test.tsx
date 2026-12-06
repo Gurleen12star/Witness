@@ -61,7 +61,7 @@ describe("CodeDemo", () => {
     await user.click(screen.getByRole("button", { name: "Show the shape (−20)" }));
     await user.type(line5(), "total += price;{Enter}");
     expect(screen.getByRole("meter", { name: "Score" })).toHaveAttribute("aria-valuenow", "60");
-    expect(screen.getByText("2 hints −40")).toBeInTheDocument();
+    expect(screen.getByText("2 hints")).toBeInTheDocument();
   });
 
   it("scores 100 with no help, and offers the next track", async () => {

@@ -26,13 +26,24 @@ type Rule = { match: RegExp; output: readonly string[]; explanation: string };
  */
 export type Stage = { label: string; tip: string; match: RegExp };
 
+/**
+ * A box in the flowchart. The kind sets its colour and shape: data the program starts with, a
+ * loop, a yes/no check, an ordinary step, or the output.
+ */
+export type FlowNode = {
+  label: string;
+  kind: "data" | "loop" | "check" | "step" | "output";
+  /** Text on the arrow leaving this box, such as "yes" after a check. */
+  edge?: string;
+};
+
 export type Flow = {
-  /** Steps that happen before the student's line, in plain words. */
-  before: readonly string[];
+  /** Boxes before the student's line, in plain words. */
+  before: readonly FlowNode[];
   /** The ideas the student's line is made of, in typing order. */
   line: readonly Stage[];
-  /** Steps after it; the last one shows the program's output once it runs. */
-  after: readonly string[];
+  /** Boxes after it; an output box shows what the program printed once it runs. */
+  after: readonly FlowNode[];
 };
 
 export type Exercise = {
@@ -79,7 +90,11 @@ export const exercises: readonly Exercise[] = [
     placeholder: "add price to total",
     solution: "total += price;",
     flow: {
-      before: ["prices = 199, 499, 99", "total starts at 0", "for each price in the cart"],
+      before: [
+        { label: "prices = 199, 499, 99", kind: "data" },
+        { label: "total starts at 0", kind: "data" },
+        { label: "for each price in the cart", kind: "loop" },
+      ],
       line: [
         {
           label: "take total",
@@ -97,7 +112,7 @@ export const exercises: readonly Exercise[] = [
           match: /^total(\+=|=total\+)price/,
         },
       ],
-      after: ["print the total"],
+      after: [{ label: "print the total", kind: "output" }],
     },
     hints: [
       "Each time the loop runs, total should grow by one price.",
@@ -142,7 +157,7 @@ export const exercises: readonly Exercise[] = [
     placeholder: "average = ...",
     solution: "average = sum(marks) / len(marks)",
     flow: {
-      before: ["marks = 72, 85, 90, 64"],
+      before: [{ label: "marks = 72, 85, 90, 64", kind: "data" }],
       line: [
         { label: "average =", tip: "Name the result: average = ...", match: /^average=/ },
         {
@@ -156,7 +171,7 @@ export const exercises: readonly Exercise[] = [
           match: /^average=\(?sum\(marks\)\)?\/(len\(marks\)|4)/,
         },
       ],
-      after: ["print the average"],
+      after: [{ label: "print the average", kind: "output" }],
     },
     hints: [
       "An average is the total divided by how many there are.",
@@ -215,7 +230,10 @@ export const exercises: readonly Exercise[] = [
     placeholder: "use the cached profile",
     solution: "return cache[user_id]",
     flow: {
-      before: ["someone opens a profile", "is it already in the cache?"],
+      before: [
+        { label: "someone opens a profile", kind: "step" },
+        { label: "is it already in the cache?", kind: "check", edge: "yes" },
+      ],
       line: [
         {
           label: "yes: stop here",
@@ -228,7 +246,10 @@ export const exercises: readonly Exercise[] = [
           match: /^returncache(\[user_id\]|\.get\(user_id\))/,
         },
       ],
-      after: ["otherwise: load from the database and save it"],
+      after: [
+        { label: "no: load from the database (slow) and save it", kind: "step" },
+        { label: "time each visit", kind: "output" },
+      ],
     },
     hints: [
       "If the profile is already in the cache, the function can stop here.",
@@ -274,7 +295,7 @@ export const exercises: readonly Exercise[] = [
     placeholder: "type of book",
     solution: "const OrderBook& book) {",
     flow: {
-      before: ["best_price is called"],
+      before: [{ label: "best_price is called", kind: "step" }],
       line: [
         {
           label: "read-only",
@@ -288,7 +309,10 @@ export const exercises: readonly Exercise[] = [
           match: /orderbook(const)?&/i,
         },
       ],
-      after: ["read the front price"],
+      after: [
+        { label: "read the front price", kind: "step" },
+        { label: "time each call", kind: "output" },
+      ],
     },
     hints: [
       "Passing an object normally makes a full copy. You only want to read it.",
@@ -334,7 +358,10 @@ export const exercises: readonly Exercise[] = [
     placeholder: "group the rows",
     solution: "GROUP BY city",
     flow: {
-      before: ["take every order", "keep city and a count"],
+      before: [
+        { label: "take every order", kind: "data" },
+        { label: "keep city and a count", kind: "step" },
+      ],
       line: [
         {
           label: "group rows",
@@ -343,7 +370,10 @@ export const exercises: readonly Exercise[] = [
         },
         { label: "by city", tip: "Group by which column?", match: /^groupbycity/ },
       ],
-      after: ["sort, most orders first"],
+      after: [
+        { label: "sort, most orders first", kind: "step" },
+        { label: "show the table", kind: "output" },
+      ],
     },
     hints: [
       "COUNT(*) needs to know which rows belong together.",

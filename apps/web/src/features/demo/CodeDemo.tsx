@@ -7,7 +7,7 @@ import { Editor } from "./Editor";
 import { exercises, runExercise, type RunResult, type TrackId } from "./exercises";
 import { FlowChart } from "./FlowChart";
 import { HintLadder } from "./HintLadder";
-import { ResultCard } from "./ResultCard";
+import { ResultBar } from "./ResultBar";
 
 const TRACK_IDS = exercises.map((exercise) => exercise.track);
 const SHORT_NAMES: Record<TrackId, string> = {
@@ -124,6 +124,19 @@ export function CodeDemo() {
         className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]"
       >
         <div key={exercise.track} className="animate-panel-in min-w-0">
+          <div aria-live="polite">
+            {attempt.result && (
+              <ResultBar
+                result={attempt.result}
+                points={points}
+                hints={attempt.hints}
+                ghostAccepts={attempt.ghostAccepts}
+                line={line}
+                nextName={SHORT_NAMES[next.track]}
+                onNext={() => setTrack(next.track)}
+              />
+            )}
+          </div>
           <p className="text-[1rem] text-ink">
             <span className="text-muted">Your task in {exercise.language}: </span>
             {exercise.task}
@@ -170,20 +183,6 @@ export function CodeDemo() {
 
         <div className="min-w-0">
           <FlowChart exercise={exercise} progress={progress} result={attempt.result} />
-        </div>
-
-        <div aria-live="polite" className="empty:hidden lg:col-span-2">
-          {attempt.result && (
-            <ResultCard
-              result={attempt.result}
-              points={points}
-              hints={attempt.hints}
-              ghostAccepts={attempt.ghostAccepts}
-              line={line}
-              nextName={SHORT_NAMES[next.track]}
-              onNext={() => setTrack(next.track)}
-            />
-          )}
         </div>
       </div>
 
