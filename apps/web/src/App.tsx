@@ -1,3 +1,4 @@
+import { CursorAura } from "@/components/effects/CursorAura";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { SkipLink } from "@/components/layout/SkipLink";
@@ -17,6 +18,7 @@ export function App() {
     <>
       <SkipLink />
       <LineArtBackground />
+      <CursorAura />
       <Header />
       <main id="main">
         <Hero />
