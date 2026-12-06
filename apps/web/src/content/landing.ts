@@ -5,8 +5,9 @@
  */
 
 export const hero = {
-  title: ["Code with AI.", "Understand every line."],
-  lead: "Witness records every run of your code and shows why it worked or failed, line by line. Use AI to go faster, and still clear your practical, answer the viva and crack placement interviews on your own.",
+  title: ["AI can write code.", "Can you?"],
+  tagline: "Learn to code. Not to prompt.",
+  lead: "Witness records every run of your code and shows why it worked or failed, line by line. Use AI as a tool, and keep the skill for yourself.",
   audience: "For B.Tech, BCA and MCA students, from first year to placements.",
 };
 

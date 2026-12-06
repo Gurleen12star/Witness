@@ -1,7 +1,7 @@
 {
   "name": "Witness",
   "short_name": "Witness",
-  "description": "Code with AI. Understand every line.",
+  "description": "AI can write code. Can you? Learn to code, not to prompt.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -30,7 +30,10 @@ export function Hero() {
               </span>
             ))}
           </h1>
-          <p className="mt-6 max-w-[34rem] text-[1.0625rem] leading-relaxed text-muted sm:text-[1.1875rem]">
+          <p className="mt-5 text-[clamp(1.25rem,1.05rem+0.9vw,1.625rem)] leading-snug font-medium tracking-[-0.015em] text-ink">
+            {hero.tagline}
+          </p>
+          <p className="mt-4 max-w-[34rem] text-[1.0625rem] leading-relaxed text-muted sm:text-[1.125rem]">
             {hero.lead}
           </p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row">

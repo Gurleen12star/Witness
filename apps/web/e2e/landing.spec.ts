@@ -77,7 +77,7 @@ test.describe("without JavaScript", () => {
 
   test("all content is readable", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Code with AI.");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("AI can write code.");
     await expect(page.getByText("Web development, prepare")).toBeVisible();
     await expect(page.getByText("Questions students ask")).toBeVisible();
   });
