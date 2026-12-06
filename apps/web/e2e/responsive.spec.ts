@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Every common screen, from the smallest phone still in use to 4K. The layout must never scroll
@@ -19,44 +19,71 @@ const VIEWPORTS = [
   { name: "4k", width: 3840, height: 2160 },
 ] as const;
 
+/** Elements that poke past the sides of the screen, and how wide the page could scroll. */
+async function measureOverflow(page: Page) {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const offenders = [...document.querySelectorAll<HTMLElement>("body *")]
+      .filter((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && (rect.right > width + 1 || rect.left < -1);
+      })
+      // Content inside a scrollable or clipped area can extend past the edge without making
+      // the page scroll sideways.
+      .filter((element) => {
+        for (let node = element.parentElement; node; node = node.parentElement) {
+          const overflow = getComputedStyle(node).overflowX;
+          if (overflow !== "visible") return false;
+        }
+        return true;
+      })
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 120));
+    return { scrollWidth: document.documentElement.scrollWidth, width, offenders };
+  });
+}
+
 for (const viewport of VIEWPORTS) {
-  test(`${viewport.name} (${viewport.width}x${viewport.height}) has no sideways scroll`, async ({
-    page,
-  }, testInfo) => {
+  const size = `${viewport.name} (${viewport.width}x${viewport.height})`;
+
+  test(`${size} has no sideways scroll`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
 
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/");
 
-    const overflow = await page.evaluate(() => {
-      const width = document.documentElement.clientWidth;
-      const offenders = [...document.querySelectorAll<HTMLElement>("body *")]
-        .filter((element) => {
-          const rect = element.getBoundingClientRect();
-          return rect.width > 0 && (rect.right > width + 1 || rect.left < -1);
-        })
-        // Content inside a scrollable or clipped area can extend past the edge without making
-        // the page scroll sideways.
-        .filter((element) => {
-          for (let node = element.parentElement; node; node = node.parentElement) {
-            const overflow = getComputedStyle(node).overflowX;
-            if (overflow !== "visible") return false;
-          }
-          return true;
-        })
-        .map((element) => `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 120));
-      return { scrollWidth: document.documentElement.scrollWidth, width, offenders };
-    });
+    const overflow = await measureOverflow(page);
     expect(overflow.offenders, "elements wider than the viewport").toEqual([]);
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.width);
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole("main").getByRole("link", { name: "Get early access" }).first(),
+      page.getByRole("main").getByRole("link", { name: "Try now" }).first(),
     ).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Track" })).toBeAttached();
 
     await testInfo.attach(`${viewport.name}.png`, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
+  test(`${size} shows the account page without sideways scroll`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
+
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/auth/");
+
+    const overflow = await measureOverflow(page);
+    expect(overflow.offenders, "elements wider than the viewport").toEqual([]);
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.width);
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Create your account" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+    await expect(page.getByRole("img", { name: /Before Witness/ })).toBeAttached();
+
+    await testInfo.attach(`${viewport.name}-account.png`, {
       body: await page.screenshot(),
       contentType: "image/png",
     });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Section } from "@/components/landing/Section";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { links } from "@/config/site";
 import { nextChunk, remainder } from "@/features/demo/coach";
 import { CodeText } from "@/features/demo/CodeText";
 import {
@@ -209,7 +210,7 @@ export function FirstCode() {
               with hints and ghost writing when you are stuck.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <ButtonLink href="#early-access">Get early access</ButtonLink>
+              <ButtonLink href={links.account("signup")}>Create your account</ButtonLink>
               <ButtonLink href="#tracks" variant="secondary">
                 Try a track demo
               </ButtonLink>

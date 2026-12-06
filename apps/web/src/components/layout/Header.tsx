@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { navigation } from "@/config/site";
+import { links, navigation } from "@/config/site";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
 import { useActiveSection } from "@/hooks/useActiveSection";
@@ -64,8 +64,14 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <a
+            href={links.account("login")}
+            className="hidden h-10 items-center rounded-md px-3 text-[0.9375rem] text-muted transition-colors hover:text-ink sm:inline-flex"
+          >
+            Log in
+          </a>
           <span className="hidden sm:block">
-            <ButtonLink href="#early-access">Get early access</ButtonLink>
+            <ButtonLink href={links.account("signup")}>Try now</ButtonLink>
           </span>
           <button
             type="button"
@@ -105,14 +111,17 @@ export function Header() {
                   </a>
                 </li>
               ))}
-              <li className="pt-2 pb-2">
+              <li className="flex flex-col gap-2 pt-2 pb-2">
+                <ButtonLink href={links.account("signup")} size="lg" className="w-full">
+                  Try now
+                </ButtonLink>
                 <ButtonLink
-                  href="#early-access"
+                  href={links.account("login")}
+                  variant="secondary"
                   size="lg"
                   className="w-full"
-                  onClick={() => setOpen(false)}
                 >
-                  Get early access
+                  Log in
                 </ButtonLink>
               </li>
             </ul>

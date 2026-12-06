@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { hero } from "@/content/landing";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { links } from "@/config/site";
 import { Container } from "@/components/ui/Container";
 import { CodeDemo } from "@/features/demo/CodeDemo";
 import { Spotlight } from "@/components/effects/Spotlight";
@@ -29,8 +30,8 @@ export function Hero() {
             {hero.lead}
           </p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row">
-            <ButtonLink href="#early-access" size="lg">
-              Get early access
+            <ButtonLink href={links.account("signup")} size="lg">
+              Try now
             </ButtonLink>
             <ButtonLink href="#first-code" variant="secondary" size="lg">
               New to code? Start here
