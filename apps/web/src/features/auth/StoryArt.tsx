@@ -1,12 +1,23 @@
 /**
  * A black-and-white cartoon of one student at their laptop, before and after Witness. Every line
- * is the theme's ink and every fill its canvas, so the drawing inverts with the theme. Shared
+ * is the theme's ink and every fill its canvas, so the drawing inverts with the theme. Its words
+ * are outlined paths (see storyText.ts), so it holds no text of its own. Shared
  * parts (desk, body, laptop, window) stay put while the parts that change cross-fade, so the
  * student seems to change in place. Small loops (blinks, ticking clock, typing) live in
  * index.css under `.story-art`.
  */
 
+import { storyText } from "./storyText";
+
 export type Moment = "before" | "after";
+
+const LINE_NUMBERS = [
+  storyText.line1,
+  storyText.line2,
+  storyText.line3,
+  storyText.line4,
+  storyText.line5,
+];
 
 const ink = "stroke-current";
 const paper = "fill-canvas";
@@ -114,74 +125,32 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
           className="fill-current"
           stroke="none"
         />
-        <text
-          x="457"
-          y="122"
-          textAnchor="middle"
-          className="fill-canvas font-sans text-[10.5px]"
-          stroke="none"
-        >
-          write my lab code
-        </text>
+        <path d={storyText.request} className="fill-canvas" stroke="none" />
         <rect x="342" y="140" width="156" height="72" rx="12" />
         <path d="M356 156h76M366 168h88M366 180h56" strokeWidth="4" opacity="0.3" />
         <rect x="446" y="190" width="42" height="16" rx="8" />
-        <text
-          x="467"
-          y="201.5"
-          textAnchor="middle"
-          className="fill-current font-sans text-[9px]"
-          stroke="none"
-        >
-          Copy
-        </text>
+        <path d={storyText.copy} className="fill-current" stroke="none" />
         <g className="story-art-pointer">
           <path d="M0 0v17l4.5-4 3.2 7 2.6-1.2-3-6.8H14Z" className={paper} strokeWidth="1.8" />
         </g>
         <g className="story-art-keys" strokeWidth="2">
           <g className="story-art-key">
             <rect x="358" y="254" width="48" height="28" rx="6" className={paper} />
-            <text
-              x="382"
-              y="272.5"
-              textAnchor="middle"
-              className="fill-current font-sans text-[11px]"
-              stroke="none"
-            >
-              Ctrl
-            </text>
+            <path d={storyText.ctrl} className="fill-current" stroke="none" />
           </g>
-          <text
-            x="418"
-            y="273"
-            textAnchor="middle"
-            className="fill-current font-sans text-[13px]"
-            stroke="none"
-          >
-            +
-          </text>
+          <path d={storyText.plus} className="fill-current" stroke="none" />
           <g className="story-art-key story-art-key-late">
             <rect x="430" y="254" width="30" height="28" rx="6" className={paper} />
-            <text
-              x="445"
-              y="272.5"
-              textAnchor="middle"
-              className="fill-current font-sans text-[11px]"
-              stroke="none"
-            >
-              V
-            </text>
+            <path d={storyText.v} className="fill-current" stroke="none" />
           </g>
         </g>
       </Layer>
 
       {/* After: code they wrote, typing itself out, with the line they can explain checked. */}
       <Layer moment="after" shown={moment}>
-        <g className="fill-current font-mono text-[9px]" stroke="none" opacity="0.5">
-          {[1, 2, 3, 4, 5].map((line) => (
-            <text key={line} x="344" y={118 + (line - 1) * 22}>
-              {line}
-            </text>
+        <g className="fill-current" stroke="none" opacity="0.5">
+          {LINE_NUMBERS.map((d) => (
+            <path key={d} d={d} />
           ))}
         </g>
         <rect
@@ -220,15 +189,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
           stroke="none"
         />
         <path d="m372 268 3.5 3.5 6.5-7" className="stroke-canvas" strokeWidth="2.2" />
-        <text
-          x="440"
-          y="272.5"
-          textAnchor="middle"
-          className="fill-canvas font-sans text-[11.5px]"
-          stroke="none"
-        >
-          All tests pass
-        </text>
+        <path d={storyText.passed} className="fill-canvas" stroke="none" />
       </Layer>
 
       {/* The student's body, behind the laptop. */}
@@ -252,15 +213,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       <path d="M148 304l12-70h100l12 70Z" className={paper} />
       <path d="M124 304h172" strokeWidth="4" />
       <Layer moment="before" shown={moment}>
-        <text
-          x="210"
-          y="276"
-          textAnchor="middle"
-          className="fill-current font-sans text-[18px] font-bold"
-          stroke="none"
-        >
-          ?
-        </text>
+        <path d={storyText.lidMark} className="fill-current" stroke="none" />
       </Layer>
       <Layer moment="after" shown={moment}>
         <circle cx="210" cy="270" r="10" />
@@ -270,22 +223,14 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       <Layer moment="before" shown={moment}>
         <Head moment="before" />
         {/* Question marks over their head, and a scribble of panic. */}
-        {[
-          { x: 146, y: 92, delay: 0 },
-          { x: 268, y: 70, delay: 0.5 },
-          { x: 290, y: 122, delay: 1 },
-        ].map((mark) => (
-          <text
-            key={mark.x}
-            x={mark.x}
-            y={mark.y}
-            textAnchor="middle"
-            className="story-art-bob fill-current font-sans text-[30px] font-bold"
+        {[storyText.markLeft, storyText.markTop, storyText.markRight].map((d, index) => (
+          <path
+            key={d}
+            d={d}
+            className="story-art-bob fill-current"
             stroke="none"
-            style={{ animationDelay: `${mark.delay}s` }}
-          >
-            ?
-          </text>
+            style={{ animationDelay: `${index * 0.5}s` }}
+          />
         ))}
         <path
           d="M178 62l10-10 6 12 10-14 6 14 10-12 6 12 10-10"
@@ -314,15 +259,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
         <rect x="266" y="12" width="152" height="40" rx="14" className={paper} />
         <path d="M282 51l-18 26 30-25" className={paper} />
         <path d="M283 52h12" className="stroke-canvas" strokeWidth="3" />
-        <text
-          x="342"
-          y="37"
-          textAnchor="middle"
-          className="fill-current font-sans text-[12px]"
-          stroke="none"
-        >
-          Line 4 ends the loop.
-        </text>
+        <path d={storyText.explain} className="fill-current" stroke="none" />
         {/* A plant and a mug of tea, in place of the clock and the crumpled page. */}
         <path
           d="M82 276c-12-20-26-24-32-40 18 2 28 16 32 40Z"

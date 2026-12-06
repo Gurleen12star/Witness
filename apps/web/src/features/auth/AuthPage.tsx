@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { CursorAura } from "@/components/effects/CursorAura";
 import { Logo } from "@/components/layout/Logo";
 import { SkipLink } from "@/components/layout/SkipLink";
@@ -6,7 +7,14 @@ import { Container } from "@/components/ui/Container";
 import { links } from "@/config/site";
 import { LineArtBackground } from "@/features/line-art/LineArtBackground";
 import { AuthCard } from "./AuthCard";
-import { StudentStory } from "./StudentStory";
+
+/*
+ * The story loads as its own chunk after the form, which is what the visitor came for. The
+ * prerendered HTML already holds the drawing, so nothing shifts while its code arrives.
+ */
+const StudentStory = lazy(() =>
+  import("./StudentStory").then((module) => ({ default: module.StudentStory })),
+);
 
 /**
  * The account page: the white sign-up and log-in card beside the before-and-after story, on the
@@ -45,7 +53,9 @@ export function AuthPage() {
       <main id="main" className="relative">
         <Container className="grid items-center gap-14 pt-6 pb-16 sm:pt-10 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16 lg:py-12 xl:gap-24">
           <div className="order-2 lg:order-1">
-            <StudentStory />
+            <Suspense>
+              <StudentStory />
+            </Suspense>
           </div>
           <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:max-w-none">
             <AuthCard />
