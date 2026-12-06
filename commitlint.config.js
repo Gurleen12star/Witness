@@ -1,0 +1,10 @@
+export default {
+  extends: ["@commitlint/config-conventional"],
+  rules: {
+    "scope-enum": [
+      2,
+      "always",
+      ["repo", "web", "ui", "recorder", "extension", "ci", "deps", "docs"],
+    ],
+  },
+};

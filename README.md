@@ -31,14 +31,14 @@ pnpm dev          # start the web app at http://localhost:5173
 
 ## Scripts
 
-| Command             | What it does                                     |
-| ------------------- | ------------------------------------------------ |
-| `pnpm dev`          | Start the web app in development mode            |
-| `pnpm build`        | Build every package for production               |
-| `pnpm lint`         | Lint every package                               |
-| `pnpm typecheck`    | Type-check every package                         |
-| `pnpm test`         | Run every test suite                             |
-| `pnpm format`       | Format the whole repository with Prettier        |
+| Command          | What it does                              |
+| ---------------- | ----------------------------------------- |
+| `pnpm dev`       | Start the web app in development mode     |
+| `pnpm build`     | Build every package for production        |
+| `pnpm lint`      | Lint every package                        |
+| `pnpm typecheck` | Type-check every package                  |
+| `pnpm test`      | Run every test suite                      |
+| `pnpm format`    | Format the whole repository with Prettier |
 
 ## Contributing
 

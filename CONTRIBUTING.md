@@ -15,17 +15,17 @@ We use [Conventional Commits](https://www.conventionalcommits.org/). A commit ho
 <type>(<scope>): <summary in the imperative, lower case, no full stop>
 ```
 
-| Type       | Use for                                      |
-| ---------- | -------------------------------------------- |
-| `feat`     | A new feature                                |
-| `fix`      | A bug fix                                    |
-| `refactor` | Code change that neither fixes nor adds      |
-| `test`     | Adding or fixing tests                       |
-| `docs`     | Documentation only                           |
-| `chore`    | Tooling, dependencies, configuration         |
-| `ci`       | CI workflows                                 |
-| `perf`     | Performance improvements                     |
-| `style`    | Formatting only, no code change              |
+| Type       | Use for                                 |
+| ---------- | --------------------------------------- |
+| `feat`     | A new feature                           |
+| `fix`      | A bug fix                               |
+| `refactor` | Code change that neither fixes nor adds |
+| `test`     | Adding or fixing tests                  |
+| `docs`     | Documentation only                      |
+| `chore`    | Tooling, dependencies, configuration    |
+| `ci`       | CI workflows                            |
+| `perf`     | Performance improvements                |
+| `style`    | Formatting only, no code change         |
 
 Scopes follow the folder: `web`, `recorder`, `extension`, `ui`, `repo`.
 
