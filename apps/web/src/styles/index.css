@@ -122,7 +122,7 @@
   --spot-r: 90px;
 }
 
-/* The angle the chosen year's border light has travelled, registered so it can animate. */
+/* The angle a lit card's border light has travelled, registered so it can animate. */
 @property --ring-angle {
   syntax: "<angle>";
   inherits: false;
@@ -135,9 +135,49 @@
   }
 }
 
-/* The chosen year: a faint orange outline, with a brighter streak of light running around it. */
-.year-card[data-active]::before,
-.year-card[data-active]::after {
+/*
+ * A card under the pointer grows with a little spring and leans towards the cursor (the lean is
+ * set from script). Its neighbours step back slightly. The parent grid gives the lean depth.
+ */
+.glow-grid {
+  perspective: 1400px;
+}
+
+.glow-card {
+  transition:
+    scale 600ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    rotate 350ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 400ms ease-out,
+    border-color 300ms ease-out,
+    background-color 300ms ease-out,
+    padding 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.glow-card[data-active] {
+  z-index: 10;
+  scale: 1.045;
+  border-color: transparent;
+  box-shadow: 0 26px 60px -30px var(--signal);
+}
+
+.glow-grid:has(> [data-active]) > .glow-card:not([data-active]) {
+  scale: 0.975;
+}
+
+/* The title grows from its start, so it never pushes past the card's edge into the next one. */
+.glow-title {
+  display: block;
+  transform-origin: 0 60%;
+  transition: scale 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.glow-card[data-active] .glow-title {
+  scale: 1.16;
+}
+
+/* A lit card: a faint orange outline, with a brighter streak of light running around it. */
+.glow-card[data-active]::before,
+.glow-card[data-active]::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -151,12 +191,12 @@
   mask-composite: exclude;
 }
 
-.year-card[data-active]::before {
+.glow-card[data-active]::before {
   padding: 1px;
   background: color-mix(in oklab, var(--signal) 35%, transparent);
 }
 
-.year-card[data-active]::after {
+.glow-card[data-active]::after {
   padding: 2px;
   background: conic-gradient(
     from var(--ring-angle),
@@ -294,7 +334,13 @@
     }
 
     /* A still gradient outline instead of the running light. */
-    .year-card[data-active]::after {
+    .glow-card[data-active],
+    .glow-grid:has(> [data-active]) > .glow-card:not([data-active]) {
+      scale: none;
+      rotate: none !important;
+    }
+
+    .glow-card[data-active]::after {
       animation: none !important;
       background: linear-gradient(135deg, var(--signal), #fbbf24);
     }

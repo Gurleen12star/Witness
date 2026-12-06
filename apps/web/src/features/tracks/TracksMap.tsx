@@ -1,3 +1,4 @@
+import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Section } from "@/components/landing/Section";
 import { WORDMARK } from "@/components/layout/wordmark";
@@ -90,7 +91,7 @@ export function TracksMap() {
       >
         {/* The map, on wide screens. */}
         <div
-          className="relative hidden lg:block"
+          className="glow-grid relative hidden lg:block"
           style={{ aspectRatio: `${VIEW.width} / ${VIEW.height}` }}
         >
           <svg
@@ -171,12 +172,12 @@ export function TracksMap() {
           {tracks.map((track) => {
             const on = lit.tracks.has(track.id);
             return (
-              <button
+              <GlowCard
+                as="button"
                 key={track.id}
-                type="button"
                 onClick={() => pickTrack(track.id)}
                 aria-pressed={selection.kind === "track" && selection.id === track.id}
-                className={`absolute w-[23%] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-3.5 text-left transition-[border-color,box-shadow,background-color] duration-300 ${
+                className={`absolute w-[23%] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-3.5 text-left ${
                   on
                     ? "border-signal bg-canvas shadow-[0_16px_40px_-20px_var(--signal)]"
                     : "border-line bg-surface hover:border-line-strong"
@@ -188,7 +189,9 @@ export function TracksMap() {
                     aria-hidden="true"
                     className={`size-2 rounded-full transition-colors ${on ? "bg-signal" : "bg-line-strong"}`}
                   />
-                  <span className="text-[1rem] font-semibold text-ink">{track.name}</span>
+                  <span className="text-[1rem] font-semibold text-ink">
+                    <GlowTitle text={track.name} />
+                  </span>
                 </span>
                 <span className="mt-1 block text-[0.8125rem] text-muted">{track.about}</span>
                 <span className="mt-2.5 flex flex-wrap gap-1">
@@ -206,7 +209,7 @@ export function TracksMap() {
                     </span>
                   ))}
                 </span>
-              </button>
+              </GlowCard>
             );
           })}
         </div>
