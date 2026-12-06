@@ -1,52 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { detail, drawFigure, type Figure, type FigureKind, type PathSink } from "./figures";
-import { buildScene, sceneOpacity } from "./scene";
+import { artMeta, artwork } from "./artwork";
+import { buildScene, sceneOpacity, type SceneInput } from "./scene";
 
-function recorder() {
-  const points: [number, number][] = [];
-  let paths = 0;
-  const sink: PathSink = {
-    moveTo: (x, y) => {
-      paths += 1;
-      points.push([x, y]);
-    },
-    lineTo: (x, y) => points.push([x, y]),
-    closePath: () => {},
-  };
-  return { sink, points, paths: () => paths };
-}
-
-const base: Omit<Figure, "kind"> = {
-  x: 500,
-  y: 400,
-  radius: 200,
-  rotation: 0.3,
-  time: 12,
-  density: 1,
+const still: Omit<SceneInput, "width" | "height"> = {
+  time: 0,
+  scrollY: 0,
+  pointerX: 0,
+  pointerY: 0,
 };
 
-describe("line-art figures", () => {
-  it.each<FigureKind>(["trefoil", "lemniscate", "contour"])(
-    "draws %s as closed lines of finite points near its centre",
-    (kind) => {
-      const { sink, points, paths } = recorder();
-      drawFigure(sink, { ...base, kind });
-      expect(paths()).toBeGreaterThan(5);
-      for (const [x, y] of points) {
-        expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
-        expect(Math.hypot(x - base.x, y - base.y)).toBeLessThan(base.radius * 1.8);
-      }
-    },
-  );
+describe("brand artwork", () => {
+  it("contains the four figures from the brand PDF", () => {
+    expect(artwork.spiral.paths.length).toBeGreaterThan(0);
+    expect(artwork.spiralCore.paths.length).toBeGreaterThan(0);
+    expect(artwork.ribbon.paths.length).toBeGreaterThan(0);
+    expect(artwork.contours).toHaveLength(22);
+  });
 
-  it("draws fewer lines at lower density, but never nothing", () => {
-    expect(detail(1, 20, 200)).toEqual({ lines: 20, points: 200 });
-    expect(detail(0.5, 20, 200).lines).toBe(10);
-    expect(detail(0, 20, 200).lines).toBeGreaterThanOrEqual(5);
+  it("orders the contour rings from the inside out", () => {
+    const widths = artwork.contours.map((ring) => ring.size[0]);
+    expect(widths).toEqual([...widths].sort((a, b) => a - b));
   });
 });
 
 describe("line-art scene", () => {
+  it("opens on the original artwork: no rotation and no ripple at time zero", () => {
+    const scene = buildScene({ ...still, width: 1440, height: 900 }, artMeta);
+    expect(scene.spiral.rotation).toBe(0);
+    expect(scene.spiralCore.rotation).toBeCloseTo(0);
+    expect(scene.ribbon.rotation).toBeCloseTo(0);
+    const scales = scene.rings.map((ring) => ring.scale);
+    expect(new Set(scales.map((s) => s.toFixed(6))).size).toBe(1);
+    for (const ring of scene.rings) expect(ring.rotation).toBeCloseTo(0);
+  });
+
+  it("moves the figures over time without changing their size beyond a few percent", () => {
+    const a = buildScene({ ...still, width: 1440, height: 900 }, artMeta);
+    const b = buildScene({ ...still, time: 30, width: 1440, height: 900 }, artMeta);
+    expect(b.spiral.rotation).not.toBe(a.spiral.rotation);
+    expect(b.spiralCore.rotation).toBeLessThan(0);
+    for (const [index, ring] of b.rings.entries()) {
+      const base = a.rings[index]?.scale ?? 0;
+      expect(Math.abs(ring.scale / base - 1)).toBeLessThan(0.05);
+    }
+  });
+
   it("is strongest in the hero and quieter further down, never invisible", () => {
     expect(sceneOpacity(0, 900)).toBe(1);
     expect(sceneOpacity(400, 900)).toBeLessThan(1);
@@ -54,25 +52,21 @@ describe("line-art scene", () => {
   });
 
   it.each([
+    [320, 568],
     [390, 844],
     [1440, 900],
     [3840, 2160],
-  ])("keeps every figure's centre close to a %ix%i screen", (width, height) => {
-    const scene = buildScene({
-      width,
-      height,
-      time: 30,
-      scrollY: 5000,
-      pointerX: 1,
-      pointerY: -1,
-      density: 1,
-    });
-    expect(scene.map((figure) => figure.kind)).toEqual(["trefoil", "contour", "lemniscate"]);
-    for (const figure of scene) {
-      expect(figure.x).toBeGreaterThan(-width * 0.1);
-      expect(figure.x).toBeLessThan(width * 1.1);
-      expect(figure.y).toBeGreaterThan(-height * 0.1);
-      expect(figure.y).toBeLessThan(height * 1.1);
+  ])("keeps every figure anchored near a %ix%i screen", (width, height) => {
+    const scene = buildScene(
+      { width, height, time: 120, scrollY: 8000, pointerX: 1, pointerY: -1 },
+      artMeta,
+    );
+    for (const t of [scene.spiral, scene.ribbon, ...scene.rings]) {
+      expect(t.x).toBeGreaterThan(-width * 0.15);
+      expect(t.x).toBeLessThan(width * 1.15);
+      expect(t.y).toBeGreaterThan(-height * 0.15);
+      expect(t.y).toBeLessThan(height * 1.15);
+      expect(t.scale).toBeGreaterThan(0);
     }
   });
 });

@@ -55,6 +55,20 @@ Copy `apps/web/.env.example` to `apps/web/.env` and fill in what you need.
 `scripts/prerender.mjs` renders the page to static HTML with SEO tags, `robots.txt` and
 `sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
 
+### Brand line art
+
+The animated background uses the exact outlines from `apps/web/brand/line-art.pdf`, the design
+source of truth. When the artwork changes, replace the PDF and regenerate the data:
+
+```sh
+cd apps/web
+pip install pymupdf
+python3 scripts/brand/extract-line-art.py   # writes src/features/line-art/artwork.json
+```
+
+The figures are only moved, turned and scaled at run time, never reshaped, so every frame stays
+true to the artwork. With reduced motion the page shows the artwork as drawn.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages and pull requests.
