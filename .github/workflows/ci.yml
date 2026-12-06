@@ -45,6 +45,55 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Bundle budget
+        run: pnpm size
+
+  e2e:
+    name: End-to-end (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project=desktop-chromium --project=mobile-chromium --project=tablet-chromium
+          - browser: firefox
+            projects: --project=desktop-firefox
+          - browser: webkit
+            projects: --project=mobile-webkit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install ${{ matrix.browser }}
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run tests
+        working-directory: apps/web
+        run: pnpm exec playwright test ${{ matrix.projects }}
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: apps/web/playwright-report
+          retention-days: 14
+
   commitlint:
     name: Commit messages
     if: github.event_name == 'pull_request'
