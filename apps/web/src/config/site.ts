@@ -28,3 +28,19 @@ export const navigation = [
   { label: "For colleges", href: "#colleges" },
   { label: "FAQ", href: "#faq" },
 ] as const;
+
+export type AuthMode = "signup" | "login";
+
+/** Some hosts don't serve a folder's index.html, so links there name the file. */
+const explicitIndex = import.meta.env.VITE_EXPLICIT_INDEX === "true";
+
+/** Links between the pages, relative so the site works from any folder. */
+export const links = {
+  /** The landing page, from itself. */
+  home: explicitIndex ? "index.html" : "./",
+  /** The account page, from the landing page. Sign-up is the default mode. */
+  account: (mode: AuthMode) =>
+    `${explicitIndex ? "auth/index.html" : "auth/"}${mode === "login" ? "?mode=login" : ""}`,
+  /** The landing page, from the account page, optionally at a section such as "#tracks". */
+  homeFromAccount: (hash = "") => `${explicitIndex ? "../index.html" : "../"}${hash}`,
+};

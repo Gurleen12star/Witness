@@ -8,9 +8,12 @@
 
 /*
  * Design tokens. Components use the semantic names (canvas, surface, line, ink, muted, signal);
- * the two themes only change the values behind them.
+ * the two themes only change the values behind them. `.theme-light` keeps a panel in the light
+ * theme whichever theme the page is in, like the white account card. Inside one, avoid the
+ * `dark:` variant: it still follows the page.
  */
-:root {
+:root,
+.theme-light {
   --canvas: #ffffff;
   --surface: #f5f5f4;
   --surface-strong: #ebebea;
