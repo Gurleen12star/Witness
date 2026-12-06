@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { avoidFirefoxAriaReflectionCrash } from "./support/firefox";
 
 test("loads without console errors or hydration warnings", async ({ page }) => {
   const problems: string[] = [];
@@ -14,7 +15,8 @@ test("loads without console errors or hydration warnings", async ({ page }) => {
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`meets WCAG 2.2 AA in the ${theme} theme`, async ({ page }) => {
+  test(`meets WCAG 2.2 AA in the ${theme} theme`, async ({ page, browserName }) => {
+    await avoidFirefoxAriaReflectionCrash(page, browserName);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await page.goto("/auth/");
     await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
