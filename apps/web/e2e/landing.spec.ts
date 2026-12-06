@@ -29,20 +29,31 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("the demo lets a student write the missing line, get hints and run it", async ({ page }) => {
+test("the demo coaches a student through writing, running and scoring a line", async ({ page }) => {
   await page.goto("/");
   const line = page.getByLabel("Line 5: type the missing code");
   await line.fill("total = price");
   await page.getByRole("button", { name: "Run code" }).click();
-  await expect(page.getByText("Line 5 needs a fix.")).toBeVisible();
+  await expect(page.getByText("Not yet. Line 5 needs a fix.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Get a hint (3 left)" }).click();
-  await expect(page.getByText(/Hint 1 of 3/)).toBeVisible();
+  await page.getByRole("button", { name: "Show a nudge (−20)" }).click();
+  await expect(page.getByText(/grow by one price/)).toBeVisible();
 
   await line.fill("total += price;");
+  await expect(page.getByText("3 of 3 ideas in your line")).toBeVisible();
   await line.press("Enter");
-  await expect(page.getByText("It works.")).toBeVisible();
-  await expect(page.getByText("Total: ₹797")).toBeVisible();
+  await expect(page.getByText("Correct. Your code works.")).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Score" })).toHaveAttribute("aria-valuenow", "80");
+});
+
+test("ghost writing predicts the next characters when the student pauses", async ({ page }) => {
+  await page.goto("/");
+  const line = page.getByLabel("Line 5: type the missing code");
+  await line.click();
+  await line.pressSequentially("tot");
+  await expect(page.getByRole("button", { name: /Use the faded text “al”/ })).toBeVisible();
+  await line.press("Tab");
+  await expect(line).toHaveValue("total");
 });
 
 test("each track has its own exercise, kept in the URL", async ({ page }) => {
@@ -51,7 +62,7 @@ test("each track has its own exercise, kept in the URL", async ({ page }) => {
   await expect(page).toHaveURL(/track=data/);
   await page.getByLabel("Line 4: type the missing code").fill("GROUP BY city");
   await page.getByRole("button", { name: "Run code" }).click();
-  await expect(page.getByText(/Delhi\s+412/)).toBeVisible();
+  await expect(page.getByText("Correct. Your code works.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("tab", { name: "Data" })).toHaveAttribute("aria-selected", "true");
@@ -87,7 +98,7 @@ test.describe("without JavaScript", () => {
   test("all content is readable", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("AI can write code.");
-    await expect(page.getByText("Try it yourself. Pick a track:")).toBeVisible();
+    await expect(page.getByText("Try it yourself. No sign-up.")).toBeVisible();
     await expect(page.getByText("Questions students ask")).toBeVisible();
   });
 });

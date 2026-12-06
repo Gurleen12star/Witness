@@ -1,8 +1,13 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { modes } from "@/content/landing";
 import { Tabs } from "@/components/ui/Tabs";
 import { useSearchParam } from "@/hooks/useSearchParam";
+import { coach, score } from "./coach";
+import { Editor } from "./Editor";
 import { exercises, runExercise, type RunResult, type TrackId } from "./exercises";
+import { FlowChart } from "./FlowChart";
+import { HintLadder } from "./HintLadder";
+import { ResultCard } from "./ResultCard";
 
 const TRACK_IDS = exercises.map((exercise) => exercise.track);
 const SHORT_NAMES: Record<TrackId, string> = {
@@ -17,43 +22,88 @@ const TRACK_TABS = exercises.map((exercise) => ({
   label: SHORT_NAMES[exercise.track],
 }));
 const PANEL_ID = "demo-panel";
-const HINT_NAMES = ["A nudge", "The shape", "The answer"] as const;
+const STEPS = ["Pick a track", "Write the missing line", "Run it"] as const;
 
-type Attempt = { input: string; hints: number; result: RunResult | null };
-const EMPTY: Attempt = { input: "", hints: 0, result: null };
+type Attempt = { input: string; hints: number; ghostAccepts: number; result: RunResult | null };
+const EMPTY: Attempt = { input: "", hints: 0, ghostAccepts: 0, result: null };
 
 /**
- * A real taste of Witness: pick a track, write the one missing line yourself, ask for hints one
- * step at a time, run it, and see what happened and why. Each track keeps its own attempt.
+ * A real taste of Witness. Pick a track, write the one missing line yourself while Witness
+ * coaches: coloured code, a faded prediction when you pause, a comment on what to think about
+ * next, and a flowchart that draws itself as you type. Run it to see what happened and why, and
+ * score more the less help you take. Each track keeps its own attempt.
  */
 export function CodeDemo() {
   const [trackId, setTrack] = useSearchParam<TrackId>("track", TRACK_IDS, "web");
   const [attempts, setAttempts] = useState<Partial<Record<TrackId, Attempt>>>({});
-  const inputId = useId();
-  const exercise = exercises.find((item) => item.track === trackId) ?? exercises[0];
+  const index = Math.max(
+    0,
+    exercises.findIndex((item) => item.track === trackId),
+  );
+  const exercise = exercises[index];
   if (!exercise) return null;
+  const next = exercises[(index + 1) % exercises.length] ?? exercise;
 
   const attempt = attempts[exercise.track] ?? EMPTY;
-  const blankLine = exercise.before.length + 1;
   const update = (change: Partial<Attempt>) =>
     setAttempts((all) => ({ ...all, [exercise.track]: { ...attempt, ...change } }));
+  const progress = coach(exercise, attempt.input);
+  const verdict = attempt.result?.verdict;
+  const points = attempt.result
+    ? score(attempt.result.verdict, attempt.hints, attempt.ghostAccepts)
+    : null;
+  const solved = points !== null;
+  const step = solved ? 3 : progress.reached === progress.total ? 2 : 1;
+  const line = exercise.before.length + 1;
 
   function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!exercise) return;
-    update({ result: runExercise(exercise, attempt.input) });
+    if (exercise) update({ result: runExercise(exercise, attempt.input) });
   }
-
-  const status = attempt.result?.verdict;
-  const solved = status === "correct" || status === "almost";
 
   return (
     <div
       id="tracks"
-      className="scroll-mt-24 rounded-2xl border border-line-strong/70 bg-canvas/92 shadow-[0_24px_60px_-28px_rgb(0_0_0/0.45)]"
+      className="scroll-mt-20 overflow-hidden rounded-2xl border border-line-strong/70 bg-canvas/95 shadow-[0_30px_80px_-40px_rgb(0_0_0/0.5)]"
     >
-      <div className="border-b border-line p-4 sm:p-5">
-        <p className="text-[0.9375rem] font-medium text-ink">Try it yourself. Pick a track:</p>
+      <div className="flex flex-col gap-4 border-b border-line p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="text-[1.25rem] font-semibold tracking-[-0.015em] text-ink sm:text-[1.375rem]">
+            Try it yourself. No sign-up.
+          </h2>
+          <p className="mt-1 text-[0.9375rem] text-muted">
+            Write one line of real code. Witness coaches you, like it will in the app.
+          </p>
+        </div>
+        <ol className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Steps">
+          {STEPS.map((name, i) => {
+            const state = i < step ? "done" : i === step ? "now" : "next";
+            return (
+              <li
+                key={name}
+                aria-current={state === "now" ? "step" : undefined}
+                className={`flex items-center gap-2 text-[0.875rem] ${state === "next" ? "text-muted" : "text-ink"}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-6 items-center justify-center rounded-full text-[0.75rem] font-medium transition-colors ${
+                    state === "done"
+                      ? "bg-success text-on-success"
+                      : state === "now"
+                        ? "bg-ink text-canvas"
+                        : "border border-line-strong"
+                  }`}
+                >
+                  {state === "done" ? "✓" : i + 1}
+                </span>
+                {name}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className="border-b border-line p-4 sm:px-6">
         <Tabs
           items={TRACK_TABS}
           value={exercise.track}
@@ -61,176 +111,88 @@ export function CodeDemo() {
           label="Track"
           idPrefix="track"
           controls={PANEL_ID}
-          className="mt-3"
         />
+        <p key={exercise.track} className="animate-fade-in mt-3 text-[0.9375rem] text-muted">
+          <span className="font-medium text-ink">{exercise.name}:</span> {exercise.about}
+        </p>
       </div>
 
       <div
         id={PANEL_ID}
         role="tabpanel"
         aria-labelledby={`track-${exercise.track}`}
-        className="p-4 sm:p-5"
+        className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]"
       >
-        <div key={exercise.track} className="animate-panel-in">
-          <p className="text-[0.875rem] text-muted">
-            <span className="font-medium text-ink">{exercise.name}:</span> {exercise.about}
-          </p>
-
-          <p className="mt-4 text-[0.9375rem] text-ink">
+        <div key={exercise.track} className="animate-panel-in min-w-0">
+          <p className="text-[1rem] text-ink">
             <span className="text-muted">Your task in {exercise.language}: </span>
             {exercise.task}
           </p>
 
           <form onSubmit={run} className="mt-3">
-            <div
-              // Focusable so keyboard users can scroll long lines on narrow screens.
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-              tabIndex={0}
-              role="group"
-              aria-label={`${exercise.language} code with one missing line`}
-              className="overflow-x-auto rounded-lg border border-line bg-surface py-2.5 font-mono text-[0.78rem] leading-6 sm:text-[0.8125rem]"
-            >
-              {exercise.before.map((code, index) => (
-                <CodeLine key={`b${index}`} number={index + 1} code={code} />
-              ))}
-              <div
-                className={`flex min-w-max items-center pr-3 ${
-                  solved ? "bg-ink/[0.06]" : status === "wrong" ? "bg-signal-soft" : "bg-canvas/60"
-                }`}
-              >
-                <Gutter
-                  number={blankLine}
-                  mark={solved ? "yours" : status === "wrong" ? "fix" : null}
-                />
-                <label htmlFor={inputId} className="sr-only">
-                  Line {blankLine}: type the missing code
-                </label>
-                <span aria-hidden="true" className="whitespace-pre">
-                  {exercise.indent}
-                </span>
-                <input
-                  id={inputId}
-                  value={attempt.input}
-                  onChange={(event) => update({ input: event.target.value, result: null })}
-                  placeholder={exercise.placeholder}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  className="w-[min(22rem,62vw)] rounded-sm border-b border-dashed border-ink/50 bg-transparent px-1 text-[16px] text-ink placeholder:text-muted/70 focus:border-solid focus:border-signal focus:outline-none sm:text-[0.8125rem]"
-                />
-              </div>
-              {exercise.after.map((code, index) => (
-                <CodeLine key={`a${index}`} number={blankLine + 1 + index} code={code} />
-              ))}
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
+            <Editor
+              exercise={exercise}
+              value={attempt.input}
+              progress={progress}
+              verdict={verdict}
+              onChange={(input) => update({ input, result: null })}
+              onAcceptGhost={(ghost) =>
+                update({
+                  input: attempt.input + ghost,
+                  ghostAccepts: attempt.ghostAccepts + 1,
+                  result: null,
+                })
+              }
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                className="inline-flex h-10 items-center rounded-md bg-ink px-4 text-[0.9375rem] font-medium text-canvas transition-colors hover:bg-ink/85"
+                className="inline-flex h-11 items-center gap-2 rounded-md bg-ink px-5 text-[0.9375rem] font-medium text-canvas transition-colors hover:bg-ink/85"
               >
+                <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                  <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
+                </svg>
                 Run code
               </button>
-              <button
-                type="button"
-                disabled={attempt.hints >= exercise.hints.length}
-                onClick={() => update({ hints: attempt.hints + 1 })}
-                className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-[0.9375rem] text-ink transition-colors hover:border-ink disabled:opacity-50 disabled:hover:border-line-strong"
-              >
-                {attempt.hints >= exercise.hints.length
-                  ? "No hints left"
-                  : `Get a hint (${exercise.hints.length - attempt.hints} left)`}
-              </button>
+              <span className="text-[0.8125rem] text-muted">or press Enter</span>
             </div>
           </form>
 
-          <div aria-live="polite" className="mt-4 grid gap-3 empty:hidden">
-            {attempt.hints > 0 && !solved && (
-              <p className="rounded-lg border border-line px-4 py-3 text-[0.875rem] text-ink">
-                <span className="font-medium">
-                  Hint {attempt.hints} of {exercise.hints.length}: {HINT_NAMES[attempt.hints - 1]}.
-                </span>{" "}
-                <span className="font-mono text-[0.8125rem] whitespace-pre-wrap">
-                  {exercise.hints[attempt.hints - 1]}
-                </span>
-              </p>
-            )}
-            {attempt.result && (
-              <Result result={attempt.result} hints={attempt.hints} line={blankLine} />
-            )}
+          <div className="mt-4">
+            <HintLadder
+              exercise={exercise}
+              used={attempt.hints}
+              locked={solved}
+              onReveal={() => update({ hints: attempt.hints + 1 })}
+            />
           </div>
+        </div>
 
-          <p className="mt-5 border-t border-line pt-4 text-[0.8125rem] text-muted">
-            This is <span className="text-ink">{modes[0]?.name}</span>. In{" "}
-            <span className="text-ink">{modes[1]?.name}</span>, you upload your own lab practical or
-            notebook. In <span className="text-ink">{modes[2]?.name}</span>, you make a whole
-            project the same way.
-          </p>
+        <div className="min-w-0">
+          <FlowChart exercise={exercise} progress={progress} result={attempt.result} />
+        </div>
+
+        <div aria-live="polite" className="empty:hidden lg:col-span-2">
+          {attempt.result && (
+            <ResultCard
+              result={attempt.result}
+              points={points}
+              hints={attempt.hints}
+              ghostAccepts={attempt.ghostAccepts}
+              line={line}
+              nextName={SHORT_NAMES[next.track]}
+              onNext={() => setTrack(next.track)}
+            />
+          )}
         </div>
       </div>
-    </div>
-  );
-}
 
-function Gutter({ number, mark }: { number: number; mark?: "yours" | "fix" | null }) {
-  return (
-    <span className="sticky left-0 flex w-10 shrink-0 items-center justify-end gap-1 bg-inherit pr-3 text-muted select-none">
-      {mark === "yours" && (
-        <span aria-hidden="true" className="text-ink">
-          ✓
-        </span>
-      )}
-      {mark === "fix" && <span aria-hidden="true" className="size-1.5 rounded-full bg-signal" />}
-      {number}
-    </span>
-  );
-}
-
-function CodeLine({ number, code }: { number: number; code: string }) {
-  const comment = /^\s*(\/\/|#|--)/.test(code);
-  return (
-    <div className="flex min-w-max pr-3">
-      <Gutter number={number} />
-      <span className={`whitespace-pre ${comment ? "text-muted" : "text-ink"}`}>{code}</span>
-    </div>
-  );
-}
-
-function Result({ result, hints, line }: { result: RunResult; hints: number; line: number }) {
-  if (result.verdict === "empty") {
-    return <p className="text-[0.875rem] text-muted">{result.explanation}</p>;
-  }
-  const solved = result.verdict === "correct" || result.verdict === "almost";
-  const credit =
-    hints === 0
-      ? "Written by you, with no hints."
-      : hints < 3
-        ? `Written by you, with ${hints} hint${hints === 1 ? "" : "s"}.`
-        : "You saw the answer this time. Try another track without it.";
-
-  return (
-    <div className="overflow-hidden rounded-lg border border-line">
-      <div className="bg-surface px-4 py-3">
-        <p className="text-[0.75rem] text-muted">Output</p>
-        <pre className="mt-1 font-mono text-[0.8125rem] whitespace-pre-wrap text-ink">
-          {result.output.join("\n")}
-        </pre>
-      </div>
-      <div className="px-4 py-3 text-[0.875rem]">
-        <p className="text-ink">
-          <span className={`font-medium ${solved ? "text-ink" : "text-signal"}`}>
-            {result.verdict === "correct"
-              ? "It works."
-              : result.verdict === "almost"
-                ? "It works, with one thing to improve."
-                : `Line ${line} needs a fix.`}
-          </span>{" "}
-          <span className="text-muted">Witness:</span> {result.explanation}
-        </p>
-        {solved && <p className="mt-2 font-medium text-ink">✓ {credit}</p>}
-      </div>
+      <p className="border-t border-line px-4 py-4 text-[0.875rem] text-muted sm:px-6">
+        This is <span className="font-medium text-ink">{modes[0].name}</span>. In{" "}
+        <span className="font-medium text-ink">{modes[1].name}</span>, you upload your own lab
+        practical or notebook. In <span className="font-medium text-ink">{modes[2].name}</span>, you
+        make a whole project the same way.
+      </p>
     </div>
   );
 }

@@ -23,6 +23,15 @@
   --on-signal: #ffffff;
   --art-line: #000000;
   --art-strength: 0.55;
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --on-success: #ffffff;
+  --code-keyword: #7c3aed;
+  --code-string: #15803d;
+  --code-number: #c2410c;
+  --code-function: #1d4ed8;
+  --code-type: #0e7490;
+  --code-operator: #57534e;
   color-scheme: light;
 }
 
@@ -39,6 +48,15 @@
   --on-signal: #000000;
   --art-line: #ffffff;
   --art-strength: 0.85;
+  --success: #22c55e;
+  --success-soft: #0b2615;
+  --on-success: #00140a;
+  --code-keyword: #c4b5fd;
+  --code-string: #86efac;
+  --code-number: #fdba74;
+  --code-function: #93c5fd;
+  --code-type: #67e8f9;
+  --code-operator: #d4d4d4;
   color-scheme: dark;
 }
 
@@ -53,12 +71,63 @@
   --color-signal: var(--signal);
   --color-signal-soft: var(--signal-soft);
   --color-on-signal: var(--on-signal);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-on-success: var(--on-success);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-function: var(--code-function);
+  --color-code-type: var(--code-type);
+  --color-code-operator: var(--code-operator);
 
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --animate-panel-in: panel-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-word-in: word-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-chip-in: chip-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-draw-down: draw-down 420ms ease-out both;
+  --animate-bar-fill: bar-fill 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 240ms ease-out both;
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes draw-down {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes bar-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: var(--bar);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes word-in {

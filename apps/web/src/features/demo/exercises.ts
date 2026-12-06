@@ -1,3 +1,5 @@
+import type { Language } from "./highlight";
+
 /**
  * The hands-on demo: one short exercise per track, each missing a single line that the student
  * writes themselves. Witness gives hints in three steps (a nudge, then the shape, then the answer)
@@ -18,12 +20,27 @@ export type RunResult = {
 
 type Rule = { match: RegExp; output: readonly string[]; explanation: string };
 
+/**
+ * One idea inside the student's line. The flowchart draws it once the typed line contains it,
+ * and until then the side comment shows its tip.
+ */
+export type Stage = { label: string; tip: string; match: RegExp };
+
+export type Flow = {
+  /** Steps that happen before the student's line, in plain words. */
+  before: readonly string[];
+  /** The ideas the student's line is made of, in typing order. */
+  line: readonly Stage[];
+  /** Steps after it; the last one shows the program's output once it runs. */
+  after: readonly string[];
+};
+
 export type Exercise = {
   track: TrackId;
   /** Plain-language name and one line on what the track is, for students new to all of it. */
   name: string;
   about: string;
-  language: string;
+  language: Language;
   task: string;
   /** Code lines; the blank line is where the student types. */
   before: readonly string[];
@@ -31,6 +48,9 @@ export type Exercise = {
   /** Indentation shown before the blank, so the student types only the code. */
   indent: string;
   placeholder: string;
+  /** The line as an expert would type it; ghost writing predicts from this. */
+  solution: string;
+  flow: Flow;
   hints: readonly [nudge: string, shape: string, answer: string];
   correct: Rule;
   /** Answers that run but are not quite right, checked before `wrong`. */
@@ -57,6 +77,28 @@ export const exercises: readonly Exercise[] = [
     after: ["}", 'console.log("Total: ₹" + total);'],
     indent: "  ",
     placeholder: "add price to total",
+    solution: "total += price;",
+    flow: {
+      before: ["prices = 199, 499, 99", "total starts at 0", "for each price in the cart"],
+      line: [
+        {
+          label: "take total",
+          tip: "Start with the variable that keeps the sum.",
+          match: /^total/,
+        },
+        {
+          label: "add to it",
+          tip: "How do you add something to total?",
+          match: /^total(\+=|=total\+)/,
+        },
+        {
+          label: "this price",
+          tip: "Add what? The price from this loop.",
+          match: /^total(\+=|=total\+)price/,
+        },
+      ],
+      after: ["print the total"],
+    },
     hints: [
       "Each time the loop runs, total should grow by one price.",
       "Use the += operator:  total += ____;",
@@ -98,6 +140,24 @@ export const exercises: readonly Exercise[] = [
     after: ['print("Average:", average)'],
     indent: "",
     placeholder: "average = ...",
+    solution: "average = sum(marks) / len(marks)",
+    flow: {
+      before: ["marks = 72, 85, 90, 64"],
+      line: [
+        { label: "average =", tip: "Name the result: average = ...", match: /^average=/ },
+        {
+          label: "total of marks",
+          tip: "First add all the marks together.",
+          match: /^average=\(?sum\(marks\)/,
+        },
+        {
+          label: "divide by count",
+          tip: "Now divide by how many marks there are.",
+          match: /^average=\(?sum\(marks\)\)?\/(len\(marks\)|4)/,
+        },
+      ],
+      after: ["print the average"],
+    },
     hints: [
       "An average is the total divided by how many there are.",
       "Python has sum() and len():  average = sum(____) / len(____)",
@@ -153,6 +213,23 @@ export const exercises: readonly Exercise[] = [
     ],
     indent: "        ",
     placeholder: "use the cached profile",
+    solution: "return cache[user_id]",
+    flow: {
+      before: ["someone opens a profile", "is it already in the cache?"],
+      line: [
+        {
+          label: "yes: stop here",
+          tip: "If it's in the cache, end the function now.",
+          match: /^return/,
+        },
+        {
+          label: "send the cached profile",
+          tip: "Return what the cache holds for this user.",
+          match: /^returncache(\[user_id\]|\.get\(user_id\))/,
+        },
+      ],
+      after: ["otherwise: load from the database and save it"],
+    },
     hints: [
       "If the profile is already in the cache, the function can stop here.",
       "Send back what the cache holds:  return cache[____]",
@@ -195,6 +272,24 @@ export const exercises: readonly Exercise[] = [
     after: ["    return book.front().price;", "}"],
     indent: "    ",
     placeholder: "type of book",
+    solution: "const OrderBook& book) {",
+    flow: {
+      before: ["best_price is called"],
+      line: [
+        {
+          label: "read-only",
+          tip: "This function only reads the book. Which keyword says that?",
+          match: /const/i,
+        },
+        { label: "the book's type", tip: "What type is the book?", match: /orderbook/i },
+        {
+          label: "no copy (&)",
+          tip: "Use & so the book is not copied.",
+          match: /orderbook(const)?&/i,
+        },
+      ],
+      after: ["read the front price"],
+    },
     hints: [
       "Passing an object normally makes a full copy. You only want to read it.",
       "Pass it by reference, read-only:  const ________& book) {",
@@ -237,6 +332,19 @@ export const exercises: readonly Exercise[] = [
     after: ["ORDER BY orders DESC;"],
     indent: "",
     placeholder: "group the rows",
+    solution: "GROUP BY city",
+    flow: {
+      before: ["take every order", "keep city and a count"],
+      line: [
+        {
+          label: "group rows",
+          tip: "COUNT(*) needs rows grouped together first.",
+          match: /^groupby/,
+        },
+        { label: "by city", tip: "Group by which column?", match: /^groupbycity/ },
+      ],
+      after: ["sort, most orders first"],
+    },
     hints: [
       "COUNT(*) needs to know which rows belong together.",
       "Put rows with the same city together:  GROUP BY ____",
