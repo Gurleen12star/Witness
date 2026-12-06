@@ -22,7 +22,7 @@ export function Section({ id, title, lead, children, className = "" }: Props) {
         <div className="max-w-2xl">
           <h2
             id={headingId}
-            className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.12] font-semibold tracking-[-0.025em] text-balance text-ink"
+            className="text-[clamp(1.875rem,1.4rem+1.8vw,2.75rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
           >
             {title}
           </h2>
