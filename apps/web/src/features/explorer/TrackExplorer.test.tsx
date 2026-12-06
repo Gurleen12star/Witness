@@ -47,3 +47,20 @@ describe("TrackExplorer", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Data analyst, prepare");
   });
 });
+
+describe("TrackExplorer in a view that blocks history changes", () => {
+  it("still switches tracks, keeping the choice in memory", async () => {
+    const user = userEvent.setup();
+    const original = window.history.replaceState.bind(window.history);
+    window.history.replaceState = () => {
+      throw new DOMException("Blocked", "SecurityError");
+    };
+    try {
+      render(<TrackExplorer />);
+      await user.click(screen.getByRole("tab", { name: "System design" }));
+      expect(screen.getByRole("tabpanel")).toHaveTextContent("System design, prepare");
+    } finally {
+      window.history.replaceState = original;
+    }
+  });
+});

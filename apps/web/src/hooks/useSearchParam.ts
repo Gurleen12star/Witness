@@ -2,6 +2,16 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const CHANGE_EVENT = "witness:searchparams";
 
+/**
+ * Values the address bar refused. Some embedded and sandboxed views block history changes; the
+ * choice still applies for the visit, it just cannot be shared as a link there.
+ */
+const memory = new Map<string, string>();
+
+function read(key: string): string | null {
+  return memory.get(key) ?? new URLSearchParams(window.location.search).get(key);
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener("popstate", onChange);
   window.addEventListener(CHANGE_EVENT, onChange);
@@ -25,17 +35,22 @@ export function useSearchParam<T extends string>(
 ): [T, (next: T) => void] {
   const raw = useSyncExternalStore(
     subscribe,
-    () => new URLSearchParams(window.location.search).get(key),
+    () => read(key),
     () => null,
   );
   const value = allowed.find((option) => option === raw) ?? fallback;
 
   const setValue = useCallback(
     (next: T) => {
-      const url = new URL(window.location.href);
-      if (next === fallback) url.searchParams.delete(key);
-      else url.searchParams.set(key, next);
-      window.history.replaceState(window.history.state, "", url);
+      try {
+        const url = new URL(window.location.href);
+        if (next === fallback) url.searchParams.delete(key);
+        else url.searchParams.set(key, next);
+        window.history.replaceState(window.history.state, "", url);
+        memory.delete(key);
+      } catch {
+        memory.set(key, next);
+      }
       window.dispatchEvent(new Event(CHANGE_EVENT));
     },
     [key, fallback],
