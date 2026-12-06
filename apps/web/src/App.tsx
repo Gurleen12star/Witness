@@ -4,27 +4,29 @@ import { SkipLink } from "@/components/layout/SkipLink";
 import { Capabilities } from "@/components/landing/Capabilities";
 import { Colleges } from "@/components/landing/Colleges";
 import { EarlyAccess } from "@/components/landing/EarlyAccess";
+import { Faq } from "@/components/landing/Faq";
 import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
-import { Modes } from "@/components/landing/Modes";
 import { Privacy } from "@/components/landing/Privacy";
 import { Problem } from "@/components/landing/Problem";
-import { Tracks } from "@/components/landing/Tracks";
+import { Years } from "@/components/landing/Years";
+import { LineArtBackground } from "@/features/line-art/LineArtBackground";
 
 export function App() {
   return (
     <>
       <SkipLink />
+      <LineArtBackground />
       <Header />
       <main id="main">
         <Hero />
         <Problem />
         <HowItWorks />
+        <Years />
         <Capabilities />
-        <Tracks />
-        <Modes />
         <Colleges />
         <Privacy />
+        <Faq />
         <EarlyAccess />
       </main>
       <Footer />

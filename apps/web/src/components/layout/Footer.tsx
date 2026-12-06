@@ -23,7 +23,10 @@ export function Footer() {
         </nav>
       </Container>
       <Container className="border-t border-line py-6 text-sm text-muted">
-        <p>© {new Date().getFullYear()} Witness. All rights reserved.</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+          <p>© 2026 Witness. All rights reserved.</p>
+          <p>Built in Chandigarh, India.</p>
+        </div>
       </Container>
     </footer>
   );

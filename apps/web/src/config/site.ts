@@ -1,10 +1,10 @@
 /** Site-wide settings used by the page, the SEO tags and the prerender step. */
 export const site = {
   name: "Witness",
-  title: "Witness | Use AI. Keep the skill.",
+  title: "Witness | Code with AI. Understand every line.",
   description:
-    "Witness records every run of your code, explains why it failed from what actually happened, and tracks which lines you truly understand. Learn, prepare and build across web development, AI/ML, system design, HFT and data analytics.",
-  shortDescription: "Use AI. Keep the skill.",
+    "Witness records every run of your code and shows why it worked or failed, line by line. Learn, prepare and build in web development, AI/ML, system design, HFT and data analytics, and walk into practicals, vivas and placement interviews ready.",
+  shortDescription: "Code with AI. Understand every line.",
   locale: "en_IN",
   themeColor: { light: "#ffffff", dark: "#000000" },
   keywords: [
@@ -12,6 +12,8 @@ export const site = {
     "code debugging for students",
     "viva preparation",
     "lab practical preparation",
+    "placement preparation for engineering students",
+    "B.Tech coding practice",
     "system design practice",
     "AI engineer interview preparation",
     "HFT C++ preparation",
@@ -20,8 +22,8 @@ export const site = {
 } as const;
 
 export const navigation = [
-  { label: "How it works", href: "#how-it-works" },
   { label: "Tracks", href: "#tracks" },
+  { label: "How it works", href: "#how-it-works" },
   { label: "For colleges", href: "#colleges" },
-  { label: "Privacy", href: "#privacy" },
+  { label: "FAQ", href: "#faq" },
 ] as const;

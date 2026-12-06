@@ -4,36 +4,21 @@ import { Section } from "./Section";
 
 export function Colleges() {
   return (
-    <Section
-      id="colleges"
-      title={colleges.title}
-      lead={colleges.lead}
-      className="border-t border-line"
-    >
-      <ul className="grid gap-x-12 gap-y-5 md:grid-cols-2">
+    <Section id="colleges" title={colleges.title} lead={colleges.lead}>
+      <dl className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
         {colleges.points.map((point) => (
-          <li key={point} className="flex gap-3 text-ink">
-            <svg
-              viewBox="0 0 20 20"
-              aria-hidden="true"
-              className="mt-1 size-4 shrink-0 text-signal"
-              fill="none"
-            >
-              <path
-                d="m4 10.5 4 4 8-9"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>{point}</span>
-          </li>
+          <div key={point.name} className="bg-canvas p-6">
+            <dt className="font-semibold text-ink">{point.name}</dt>
+            <dd className="mt-2 text-[0.9375rem] text-muted">{point.detail}</dd>
+          </div>
         ))}
-      </ul>
-      <ButtonLink href="#early-access" variant="secondary" className="mt-10">
-        Bring Witness to your college
-      </ButtonLink>
+      </dl>
+      <div className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-xl text-[0.9375rem] text-muted">{colleges.note}</p>
+        <ButtonLink href="#early-access" variant="secondary">
+          Bring Witness to your college
+        </ButtonLink>
+      </div>
     </Section>
   );
 }

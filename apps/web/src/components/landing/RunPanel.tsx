@@ -117,7 +117,14 @@ export function RunPanel() {
 
       <div className="grid md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col border-b border-line md:border-r md:border-b-0">
-          <pre className="flex-1 overflow-x-auto py-3 font-mono text-[0.8125rem] leading-6">
+          <pre
+            // Focusable so keyboard users can scroll long lines on narrow screens.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
+            aria-label="checkout.py source"
+            data-scroll-x
+            className="flex-1 overflow-x-auto py-3 font-mono text-[0.8125rem] leading-6"
+          >
             <code>
               {lines.map((line) => {
                 const isActive = activeLine === line.number;

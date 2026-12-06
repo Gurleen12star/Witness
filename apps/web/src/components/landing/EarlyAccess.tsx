@@ -13,21 +13,21 @@ export function EarlyAccess({
     <section
       id="early-access"
       aria-labelledby="early-access-title"
-      className="scroll-mt-20 border-t border-line py-20 sm:py-28"
+      className="scroll-mt-16 border-t border-line py-20 sm:py-24 lg:py-28"
     >
       <Container>
-        <div className="grid gap-10 md:grid-cols-2 md:items-end">
+        <div className="grid gap-10 rounded-2xl border border-line-strong/70 bg-canvas p-6 sm:p-10 md:grid-cols-2 md:items-end lg:p-14">
           <div className="max-w-xl">
             <h2
               id="early-access-title"
-              className="text-[1.875rem] leading-[1.15] font-semibold tracking-[-0.02em] text-ink sm:text-[2.375rem]"
+              className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.12] font-semibold tracking-[-0.025em] text-ink"
             >
               Get early access
             </h2>
             <p className="mt-4 text-[1.0625rem] leading-relaxed text-muted">
               {endpoint
-                ? "Witness is in private beta with pilot colleges. Leave your email and we'll invite you as places open."
-                : "Witness is in private beta with pilot colleges. Public sign-ups open soon."}
+                ? "Witness is opening to students in batches. Leave your email and we'll invite you as places open."
+                : "Witness is opening to students in batches. Public sign-ups open soon."}
             </p>
           </div>
           {endpoint ? (

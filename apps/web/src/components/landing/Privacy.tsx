@@ -3,7 +3,7 @@ import { Section } from "./Section";
 
 export function Privacy() {
   return (
-    <Section id="privacy" title={privacy.title} className="border-t border-line">
+    <Section id="privacy" title={privacy.title}>
       <dl className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
         {privacy.points.map((point) => (
           <div key={point.name} className="bg-canvas p-6">

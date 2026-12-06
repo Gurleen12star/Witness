@@ -7,13 +7,13 @@ describe("App", () => {
     render(<App />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     for (const name of [
-      "AI writes the code. You still have to explain it.",
+      "AI writes the code. The viva asks you.",
       "One loop in every track",
+      "From first year to placements",
       "Built on what really ran",
-      "Five tracks, one way of working",
-      "Learn, prepare or build",
       "Built for colleges, not against students",
       "Your code stays yours",
+      "Questions students ask",
       "Get early access",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();

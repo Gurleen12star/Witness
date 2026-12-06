@@ -1,27 +1,64 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { navigation } from "@/config/site";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
+import { useActiveSection } from "@/hooks/useActiveSection";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
+const SECTION_IDS = navigation.map((item) => item.href.slice(1));
+
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const active = useActiveSection(SECTION_IDS);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const onResize = () => desktop.matches && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onResize);
+    };
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-md">
+    <header
+      data-scrolled={scrolled || open}
+      className="sticky top-0 z-40 border-b border-transparent transition-[background-color,border-color] duration-300 data-[scrolled=true]:border-line data-[scrolled=true]:bg-canvas/80 data-[scrolled=true]:backdrop-blur-md"
+    >
       <Container className="flex h-16 items-center justify-between gap-6">
         <Logo />
 
         <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-7 text-[0.9375rem] text-muted">
-            {navigation.map((item) => (
-              <li key={item.href}>
-                <a href={item.href} className="transition-colors hover:text-ink">
-                  {item.label}
-                </a>
-              </li>
-            ))}
+          <ul className="flex items-center gap-1 text-[0.9375rem]">
+            {navigation.map((item) => {
+              const current = active === item.href.slice(1);
+              return (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    aria-current={current ? "true" : undefined}
+                    className="rounded-md px-3 py-2 text-muted transition-colors hover:text-ink aria-[current=true]:text-ink"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </nav>
 
@@ -32,7 +69,7 @@ export function Header() {
           </span>
           <button
             type="button"
-            className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink md:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -50,22 +87,31 @@ export function Header() {
       </Container>
 
       {open && (
-        <nav id="mobile-menu" aria-label="Main" className="border-t border-line md:hidden">
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className="border-t border-line bg-canvas md:hidden"
+        >
           <Container className="py-3">
             <ul className="flex flex-col">
               {navigation.map((item) => (
                 <li key={item.href}>
                   <a
                     href={item.href}
-                    className="block py-3 text-ink"
+                    className="block py-3 text-[1.0625rem] text-ink"
                     onClick={() => setOpen(false)}
                   >
                     {item.label}
                   </a>
                 </li>
               ))}
-              <li className="pt-2 pb-1">
-                <ButtonLink href="#early-access" className="w-full" onClick={() => setOpen(false)}>
+              <li className="pt-2 pb-2">
+                <ButtonLink
+                  href="#early-access"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setOpen(false)}
+                >
                   Get early access
                 </ButtonLink>
               </li>
