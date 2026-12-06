@@ -27,8 +27,5 @@
     }
   ],
   "lang": "en-IN",
-  "categories": [
-    "education",
-    "developer tools"
-  ]
+  "categories": ["education", "developer tools"]
 }
