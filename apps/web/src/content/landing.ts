@@ -64,6 +64,64 @@ export const steps = [
   },
 ];
 
+/** "Works where you already code": the tools Witness connects to, and the workflow across them. */
+export const integrations = {
+  title: "Works where you already code",
+  lead: "No new editor, no new habits. Witness plugs into the tools you already use and follows your code from the first run to GitHub.",
+  workflow: [
+    {
+      id: "code",
+      name: "Code in VS Code",
+      detail:
+        "Install the extension and code as usual. Every run is recorded on your laptop, in VS Code, Jupyter or the terminal.",
+      nodes: ["vscode", "jupyter", "terminal"],
+    },
+    {
+      id: "ai",
+      name: "Use your AI, coached",
+      detail:
+        "Copilot, ChatGPT or Claude can still help. Witness marks which lines came from AI and coaches you until you can explain them.",
+      nodes: ["ai"],
+    },
+    {
+      id: "practise",
+      name: "Practise for labs",
+      detail:
+        "Upload your lab manual or practical. Witness turns it into guided practice and viva questions on your own code.",
+      nodes: ["labs"],
+    },
+    {
+      id: "ship",
+      name: "Push to GitHub, with proof",
+      detail:
+        "Push as usual. Witness adds a proof page that shows how the project was built, run by run, for recruiters and teachers.",
+      nodes: ["github", "proof"],
+    },
+  ],
+} as const;
+
+/** "Why Witness": shown under the flowing lines. */
+export const advantages = {
+  title: "Learn with AI, without losing the skill",
+  lead: "Chat tools only see the code you paste. Witness sees what really ran, so everything it tells you is grounded and everything you build is provably yours.",
+  points: [
+    {
+      name: "Evidence",
+      detail:
+        "Every answer comes from your recorded run, with the line and moment it points to. Not a guess.",
+    },
+    {
+      name: "Ownership",
+      detail:
+        "Lines you wrote and understood are marked as yours. Pasted lines wait until you can explain them.",
+    },
+    {
+      name: "Privacy",
+      detail: "Recordings stay on your laptop. Nothing leaves it unless you choose to share it.",
+    },
+  ],
+} as const;
+
 export const years = [
   {
     name: "First year",
