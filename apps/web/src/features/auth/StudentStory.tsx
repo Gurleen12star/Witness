@@ -61,7 +61,7 @@ export function StudentStory() {
         onPointerEnter={() => setPaused(true)}
         onPointerLeave={() => setPaused(false)}
       >
-        <div className="rounded-2xl border border-line bg-canvas/85 p-3 backdrop-blur-sm sm:p-5">
+        <div className="rounded-2xl border border-line bg-canvas/90 p-3 sm:p-5">
           <StoryArt moment={moment} title={current?.title ?? ""} />
         </div>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
