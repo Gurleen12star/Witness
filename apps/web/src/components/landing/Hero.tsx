@@ -11,10 +11,15 @@ export function Hero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative flex items-center py-12 sm:py-16 lg:min-h-[calc(100svh-4rem)] lg:py-14"
+      className="relative flex items-center overflow-x-clip py-12 sm:py-16 lg:min-h-[calc(100svh-4rem)] lg:py-14"
     >
       <Container className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 xl:gap-20">
-        <div className="min-w-0">
+        <div className="relative isolate min-w-0">
+          {/* A soft wash of the page colour keeps the line art from crossing the text. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-[12%] -inset-y-[18%] -z-10 bg-[radial-gradient(closest-side,var(--canvas)_58%,transparent)]"
+          />
           <h1
             id="hero-title"
             className="text-[clamp(2.375rem,1.2rem+4.6vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance text-ink lg:text-[2.75rem] xl:text-[3.25rem]"

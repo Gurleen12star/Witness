@@ -35,8 +35,15 @@ for (const viewport of VIEWPORTS) {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && (rect.right > width + 1 || rect.left < -1);
         })
-        // Children of horizontally scrollable areas are allowed to extend past the edge.
-        .filter((element) => !element.closest("pre, [data-scroll-x]"))
+        // Content inside a scrollable or clipped area can extend past the edge without making
+        // the page scroll sideways.
+        .filter((element) => {
+          for (let node = element.parentElement; node; node = node.parentElement) {
+            const overflow = getComputedStyle(node).overflowX;
+            if (overflow !== "visible") return false;
+          }
+          return true;
+        })
         .map((element) => `${element.tagName.toLowerCase()}.${element.className}`.slice(0, 120));
       return { scrollWidth: document.documentElement.scrollWidth, width, offenders };
     });
