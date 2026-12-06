@@ -215,6 +215,185 @@
   animation: ring-run 3s linear infinite;
 }
 
+/*
+ * The before-and-after student on the account page. Each loop is small and slow, so the drawing
+ * feels alive without pulling the eye from the form. Origins are in the drawing's own units.
+ */
+.story-art-bob {
+  animation: story-bob 2.6s ease-in-out infinite;
+}
+.story-art-jitter {
+  transform-origin: 214px 58px;
+  animation: story-jitter 0.9s steps(3) infinite;
+}
+.story-art-spin {
+  transform-origin: 82px 274px;
+  animation: story-spin 1.6s linear infinite;
+}
+.story-art-drip {
+  animation: story-drip 2.4s ease-in infinite;
+}
+.story-art-pointer {
+  /* Resting on the Copy button when the drawing holds still. */
+  transform: translate(462px, 200px);
+  animation: story-pointer 3.4s ease-in-out infinite;
+}
+.story-art-key {
+  animation: story-key 3.4s ease-in-out infinite;
+}
+.story-art-key-late {
+  animation-delay: 0.25s;
+}
+.story-art-blink {
+  transform-origin: 210px 153px;
+  animation: story-blink 4.2s ease-in-out infinite;
+}
+.story-art-type {
+  stroke-dasharray: 1;
+  animation: story-type 6s ease-out infinite both;
+}
+.story-art-caret {
+  animation: story-caret 1s steps(1) infinite;
+}
+.story-art-explain {
+  transform-origin: 262px 250px;
+  animation: story-explain 3s ease-in-out infinite;
+}
+.story-art-glow {
+  transform-origin: 210px 40px;
+  animation: story-glow 2.4s ease-in-out infinite;
+}
+.story-art-sway {
+  transform-origin: 82px 276px;
+  animation: story-sway 4s ease-in-out infinite;
+}
+.story-art-sway-late {
+  animation-delay: -2s;
+}
+.story-art-steam {
+  animation: story-steam 3s ease-out infinite;
+}
+
+@keyframes story-bob {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes story-jitter {
+  0% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg) translateY(1px);
+  }
+  100% {
+    transform: rotate(-1deg);
+  }
+}
+@keyframes story-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes story-drip {
+  0%,
+  30% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  90% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes story-pointer {
+  0% {
+    transform: translate(508px, 232px);
+  }
+  45%,
+  60% {
+    transform: translate(462px, 200px);
+  }
+  52% {
+    transform: translate(462px, 200px) scale(0.85);
+  }
+  100% {
+    transform: translate(508px, 232px);
+  }
+}
+@keyframes story-key {
+  0%,
+  62%,
+  80%,
+  100% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(3px);
+  }
+}
+@keyframes story-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes story-type {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  14%,
+  82% {
+    stroke-dashoffset: 0;
+  }
+  94%,
+  100% {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes story-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes story-explain {
+  50% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes story-glow {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+}
+@keyframes story-sway {
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes story-steam {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
 @keyframes chip-in {
   from {
     opacity: 0;
@@ -337,6 +516,11 @@
     *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+    }
+
+    /* The account page's drawing holds still, in its resting pose. */
+    .story-art * {
+      animation: none !important;
     }
 
     /* A still gradient outline instead of the running light. */
