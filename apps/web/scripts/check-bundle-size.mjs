@@ -12,9 +12,9 @@ const KB = 1024;
 
 const BUDGETS = [
   { label: "Entry JavaScript", match: /^index-[\w-]+\.js$/, maxBytes: 95 * KB },
-  // The background carries the exact brand outlines from brand/line-art.pdf. It loads after the
+  // The background carries brand outlines from brand/line-art.pdf. It loads after the
   // page is interactive, so it never delays the first screen.
-  { label: "Line art", match: /^renderer-[\w-]+\.js$/, maxBytes: 70 * KB },
+  { label: "Line art", match: /^renderer-[\w-]+\.js$/, maxBytes: 40 * KB },
   {
     label: "Lazy chunk",
     match: /^(?!index-|renderer-)[\w-]+\.js$/,

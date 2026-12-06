@@ -57,17 +57,23 @@ Copy `apps/web/.env.example` to `apps/web/.env` and fill in what you need.
 
 ### Brand line art
 
-The animated background uses the exact outlines from `apps/web/brand/line-art.pdf`, the design
-source of truth. When the artwork changes, replace the PDF and regenerate the data:
+The animated background has three figures, each drawn as if by hand in a loop: traced, held
+complete, erased and traced again.
+
+- **Top left:** a twisted trefoil ribbon generated in code (`src/features/line-art/trefoil.ts`).
+- **Bottom right and centre:** the ribbon and the contour rings from `apps/web/brand/line-art.pdf`,
+  the design source of truth. The contour rings are drawn as strokes. The ribbon keeps its exact
+  outlines and is revealed by a pen that travels along the middle of the band, lobe by lobe.
+
+When the artwork changes, replace the PDF and regenerate the data:
 
 ```sh
 cd apps/web
-pip install pymupdf
+pip install pymupdf numpy pillow scipy scikit-image
 python3 scripts/brand/extract-line-art.py   # writes src/features/line-art/artwork.json
 ```
 
-The figures are only moved, turned and scaled at run time, never reshaped, so every frame stays
-true to the artwork. With reduced motion the page shows the artwork as drawn.
+With reduced motion the page shows every figure complete and still.
 
 ## Contributing
 
