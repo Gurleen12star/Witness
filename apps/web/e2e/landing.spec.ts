@@ -83,6 +83,22 @@ test("a shared link opens the same track", async ({ page }) => {
   await expect(page.getByText(/without copying the whole book/)).toBeVisible();
 });
 
+test("the loop section takes a visitor from run to defend", async ({ page }) => {
+  await page.goto("/#how-it-works");
+  await page.getByRole("button", { name: /Run checkout\.py/ }).click();
+  await expect(page.getByText("Returned 1200.")).toBeVisible();
+  await page.getByRole("button", { name: "Next: Ask why" }).click();
+  await page.getByRole("button", { name: "Why didn't the discount apply?" }).click();
+  await page.getByRole("button", { name: "Next: Understand" }).click();
+  await page.getByRole("button", { name: "1080" }).click();
+  await page.getByRole("button", { name: 'if code.upper() == "STUDENT10":' }).click();
+  await page.getByRole("button", { name: "Run it with your fix" }).click();
+  await expect(page.getByText("Returned 1080.0.")).toBeVisible();
+  await page.getByRole("button", { name: "Next: Defend" }).click();
+  await page.getByRole("button", { name: /Customers can type the code in any case/ }).click();
+  await expect(page.getByText("Loop complete.")).toBeVisible();
+});
+
 test("the theme toggle switches and remembers the theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
