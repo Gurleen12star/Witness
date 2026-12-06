@@ -53,7 +53,7 @@ export function placements(width: number, height: number) {
   }
 
   return {
-    spiral: { x: width * 0.09, y: height * 0.15, width: unit * 0.74 },
+    spiral: { x: width * 0.05, y: height * 0.12, width: unit * 0.68 },
     contours: { x: width * 0.52, y: height * 0.8, width: unit * 0.6 },
     ribbon: { x: width * 0.9, y: height * 0.86, width: unit * 0.66 },
   } satisfies Record<string, Placement>;

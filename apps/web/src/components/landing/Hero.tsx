@@ -18,7 +18,7 @@ export function Hero() {
           {/* A soft wash of the page colour keeps the line art from crossing the text. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-[12%] -inset-y-[18%] -z-10 bg-[radial-gradient(closest-side,var(--canvas)_58%,transparent)]"
+            className="pointer-events-none absolute -inset-x-[14%] -inset-y-[22%] -z-10 bg-[radial-gradient(closest-side,var(--canvas)_68%,transparent)]"
           />
           <h1
             id="hero-title"
