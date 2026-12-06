@@ -1,9 +1,11 @@
-import { site } from "@/config/site";
+import { pageMeta, site, type PageId } from "@/config/site";
 import { faqs } from "@/content/landing";
 
 type HeadOptions = {
   /** Public origin, for example https://witness.example. Canonical and absolute URLs need it. */
   siteUrl?: string | undefined;
+  /** Which page the tags are for. */
+  page?: PageId;
 };
 
 const escapeHtml = (value: string) =>
@@ -48,18 +50,19 @@ export function structuredData(siteUrl?: string) {
   };
 }
 
-/** Builds the <head> tags for the landing page. Values are escaped. */
-export function buildHeadTags({ siteUrl }: HeadOptions = {}): string {
+/** Builds the <head> tags for a page. Values are escaped. */
+export function buildHeadTags({ siteUrl, page = "home" }: HeadOptions = {}): string {
   const origin = normalizeSiteUrl(siteUrl);
   const absolute = (path: string) => (origin ? `${origin}${path}` : path);
-  const title = escapeHtml(site.title);
-  const description = escapeHtml(site.description);
+  const meta = pageMeta[page];
+  const title = escapeHtml(meta.title);
+  const description = escapeHtml(meta.description);
 
   const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
-    `<meta name="robots" content="index, follow" />`,
-    origin ? `<link rel="canonical" href="${escapeHtml(`${origin}/`)}" />` : "",
+    `<meta name="robots" content="${meta.indexed ? "index, follow" : "noindex, follow"}" />`,
+    origin ? `<link rel="canonical" href="${escapeHtml(absolute(meta.path))}" />` : "",
     `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${site.themeColor.light}" />`,
     `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${site.themeColor.dark}" />`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
@@ -70,7 +73,7 @@ export function buildHeadTags({ siteUrl }: HeadOptions = {}): string {
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:locale" content="${site.locale}" />`,
-    origin ? `<meta property="og:url" content="${escapeHtml(`${origin}/`)}" />` : "",
+    origin ? `<meta property="og:url" content="${escapeHtml(absolute(meta.path))}" />` : "",
     `<meta property="og:image" content="${escapeHtml(absolute("/og-image.png"))}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
@@ -79,7 +82,10 @@ export function buildHeadTags({ siteUrl }: HeadOptions = {}): string {
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${escapeHtml(absolute("/og-image.png"))}" />`,
-    `<script type="application/ld+json">${safeJson(structuredData(origin))}</script>`,
+    // Structured data describes the product and its FAQ, which only the landing page shows.
+    page === "home"
+      ? `<script type="application/ld+json">${safeJson(structuredData(origin))}</script>`
+      : "",
   ];
 
   return tags.filter(Boolean).join("\n    ");

@@ -1,5 +1,5 @@
 /**
- * Prerenders the landing page into dist/index.html and writes robots.txt and sitemap.xml.
+ * Prerenders every page into dist and writes robots.txt and sitemap.xml.
  * Set SITE_URL (for example https://witness.example) to emit canonical URLs and a sitemap.
  */
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -15,20 +15,28 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const distDir = `${root}dist`;
 const ssrDir = `${root}dist-ssr`;
 
+/** Each page and the HTML file Vite built for it. */
+const PAGES = [
+  { id: "home", file: "index.html" },
+  { id: "auth", file: "auth/index.html" },
+];
+
 const server = await import(pathToFileURL(`${ssrDir}/entry-server.js`).href);
 const siteUrl = server.normalizeSiteUrl(process.env.SITE_URL);
+const fontPreloads = buildFontPreloads(await readdir(`${distDir}/assets`));
 
-const template = await readFile(`${distDir}/index.html`, "utf8");
-const html = injectIntoTemplate(template, {
-  appHtml: await server.render(),
-  headTags: [
-    server.buildHeadTags({ siteUrl }),
-    buildFontPreloads(await readdir(`${distDir}/assets`)),
-  ]
-    .filter(Boolean)
-    .join("\n    "),
-});
-await writeFile(`${distDir}/index.html`, html);
+for (const page of PAGES) {
+  const path = `${distDir}/${page.file}`;
+  const template = await readFile(path, "utf8");
+  const html = injectIntoTemplate(template, {
+    appHtml: await server.render(page.id),
+    headTags: [server.buildHeadTags({ siteUrl, page: page.id }), fontPreloads]
+      .filter(Boolean)
+      .join("\n    "),
+  });
+  await writeFile(path, html);
+  console.log(`Prerendered dist/${page.file}`);
+}
 
 await writeFile(`${distDir}/robots.txt`, buildRobots(siteUrl));
 if (siteUrl) {
@@ -39,4 +47,3 @@ if (siteUrl) {
 }
 
 await rm(ssrDir, { recursive: true, force: true });
-console.log("Prerendered dist/index.html");

@@ -1,0 +1,73 @@
+import { CursorAura } from "@/components/effects/CursorAura";
+import { Logo } from "@/components/layout/Logo";
+import { SkipLink } from "@/components/layout/SkipLink";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { Container } from "@/components/ui/Container";
+import { links } from "@/config/site";
+import { LineArtBackground } from "@/features/line-art/LineArtBackground";
+import { AuthCard } from "./AuthCard";
+import { StudentStory } from "./StudentStory";
+
+/**
+ * The account page: the white sign-up and log-in card beside the before-and-after story, on the
+ * same line-art background as the landing page.
+ */
+export function AuthPage() {
+  return (
+    <>
+      <SkipLink />
+      <LineArtBackground />
+      <CursorAura />
+      <header>
+        <Container className="flex h-16 items-center justify-between gap-6">
+          <Logo href={links.homeFromAccount()} />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <ThemeToggle />
+            <a
+              href={links.homeFromAccount()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[0.9375rem] text-muted transition-colors hover:bg-surface hover:text-ink"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none">
+                <path
+                  d="M9.5 3.5 5 8l4.5 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Back to home
+            </a>
+          </div>
+        </Container>
+      </header>
+
+      <main id="main" className="relative">
+        <Container className="grid items-center gap-14 pt-6 pb-16 sm:pt-10 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16 lg:py-12 xl:gap-24">
+          <div className="order-2 lg:order-1">
+            <StudentStory />
+          </div>
+          <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:max-w-none">
+            <AuthCard />
+            <p className="mt-5 text-center text-[0.9375rem] text-muted">
+              Not ready yet?{" "}
+              <a
+                href={links.homeFromAccount("#tracks")}
+                className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
+              >
+                Try the demo without an account
+              </a>
+            </p>
+          </div>
+        </Container>
+      </main>
+
+      <footer>
+        <Container className="flex flex-col gap-2 border-t border-line py-6 text-sm text-muted sm:flex-row sm:justify-between">
+          <p>© 2026 Witness. All rights reserved.</p>
+          <p>Built in Chandigarh, India.</p>
+        </Container>
+      </footer>
+    </>
+  );
+}

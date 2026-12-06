@@ -29,6 +29,24 @@ export const navigation = [
   { label: "FAQ", href: "#faq" },
 ] as const;
 
+export type PageId = "home" | "auth";
+
+/** What each page tells search engines and link previews. */
+export const pageMeta: Record<
+  PageId,
+  { path: string; title: string; description: string; indexed: boolean }
+> = {
+  home: { path: "/", title: site.title, description: site.description, indexed: true },
+  auth: {
+    path: "/auth/",
+    title: "Sign up or log in | Witness",
+    description:
+      "Create your Witness account or log in. Learn to code, not to prompt, from first year to placements.",
+    // An account form has nothing for search results; links from it still count.
+    indexed: false,
+  },
+};
+
 export type AuthMode = "signup" | "login";
 
 /** Some hosts don't serve a folder's index.html, so links there name the file. */

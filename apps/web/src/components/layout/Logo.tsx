@@ -1,3 +1,4 @@
+import { links } from "@/config/site";
 import { WORDMARK } from "./wordmark";
 /**
  * The Witness wordmark: WITNESS in Michroma with an enlarged W and an orange dot over the I. The
@@ -39,9 +40,10 @@ export function Wordmark({ className = "h-[1em]", decorative = false }: Wordmark
   );
 }
 
-export function Logo() {
+/** The wordmark, linking to the landing page (from the landing page itself by default). */
+export function Logo({ href = links.home }: { href?: string }) {
   return (
-    <a href="/" aria-label="Witness home" className="inline-flex items-center text-ink">
+    <a href={href} aria-label="Witness home" className="inline-flex items-center text-ink">
       <Wordmark className="h-5 sm:h-6" decorative />
     </a>
   );

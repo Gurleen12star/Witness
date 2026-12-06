@@ -36,6 +36,16 @@ describe("buildHeadTags", () => {
   });
 });
 
+describe("buildHeadTags for the account page", () => {
+  it("has its own title and canonical URL, stays out of search results and skips JSON-LD", () => {
+    const html = buildHeadTags({ siteUrl: "https://witness.example", page: "auth" });
+    expect(html).toContain("<title>Sign up or log in | Witness</title>");
+    expect(html).toContain('<link rel="canonical" href="https://witness.example/auth/" />');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(html).not.toContain("application/ld+json");
+  });
+});
+
 describe("normalizeSiteUrl", () => {
   it("trims whitespace and trailing slashes and treats empty as missing", () => {
     expect(normalizeSiteUrl(" https://a.example/// ")).toBe("https://a.example");
