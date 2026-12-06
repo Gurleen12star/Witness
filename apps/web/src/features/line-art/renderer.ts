@@ -1,5 +1,12 @@
 import { artMeta, artwork } from "./artwork";
-import { buildScene, placements, sceneOpacity, type Stroke, type Transform } from "./scene";
+import {
+  buildScene,
+  CONTOUR_OPACITY,
+  placements,
+  sceneOpacity,
+  type Stroke,
+  type Transform,
+} from "./scene";
 import { trefoilLines, type Polyline } from "./trefoil";
 
 export type LineArtOptions = {
@@ -223,7 +230,8 @@ export function createLineArt(
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     // Narrow screens put text over more of the art, so it is drawn more quietly there.
-    ctx.globalAlpha = strength * (narrow ? 0.7 : 1) * sceneOpacity(window.scrollY, height);
+    const alpha = strength * (narrow ? 0.7 : 1) * sceneOpacity(window.scrollY, height);
+    ctx.globalAlpha = alpha;
     ctx.imageSmoothingQuality = "high";
 
     const scene = buildScene(
@@ -259,7 +267,8 @@ export function createLineArt(
     const image = complete ? ribbonSprite.image : revealRibbon(ribbonSprite, ribbonMask, stroke);
     drawSprite(image, ribbonSprite, scene.ribbon);
 
-    // Centre: the contour rings, inside out.
+    // Centre: the contour rings, inside out, fainter than the corner figures.
+    ctx.globalAlpha = alpha * CONTOUR_OPACITY;
     ctx.lineCap = "butt";
     scene.rings.forEach((t, index) => {
       const ring = rings[index];

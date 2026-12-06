@@ -51,17 +51,23 @@ export function placements(width: number, height: number) {
   if (portrait) {
     return {
       trefoil: { x: width * 1.0, y: height * 0.02, radius: unit * 0.44 },
-      contours: { x: width * 0.28, y: height * 0.88, width: width * 0.8 },
+      contours: { x: width * 0.5, y: height * 0.5, width: width * 0.86 },
       ribbon: { x: width * 0.98, y: height * 0.56, width: width * 0.72 },
     };
   }
 
   return {
     trefoil: { x: width * 0.07, y: height * 0.08, radius: unit * 0.36 },
-    contours: { x: width * 0.52, y: height * 0.8, width: unit * 0.6 },
+    contours: { x: width * 0.5, y: height * 0.5, width: unit * 0.62 },
     ribbon: { x: width * 0.9, y: height * 0.86, width: unit * 0.66 },
   };
 }
+
+/**
+ * The contour figure sits in the middle of the screen, behind the content, so it is drawn more
+ * faintly than the corner figures: present, never competing with the text.
+ */
+export const CONTOUR_OPACITY = 0.38;
 
 /** How strongly the art shows: full in the hero, quieter behind reading content. */
 export function sceneOpacity(scrollY: number, height: number) {
