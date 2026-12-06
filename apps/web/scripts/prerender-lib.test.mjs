@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { buildRobots, buildSitemap, injectIntoTemplate } from "./prerender-lib.mjs";
+
+describe("injectIntoTemplate", () => {
+  it("fills both placeholders", () => {
+    const out = injectIntoTemplate("<head><!--head-tags--></head><div><!--app-html--></div>", {
+      appHtml: "<main>hi</main>",
+      headTags: "<title>t</title>",
+    });
+    expect(out).toBe("<head><title>t</title></head><div><main>hi</main></div>");
+  });
+
+  it("fails loudly when a placeholder is missing", () => {
+    expect(() => injectIntoTemplate("<div></div>", { appHtml: "", headTags: "" })).toThrow();
+  });
+});
+
+describe("robots and sitemap", () => {
+  it("points robots.txt at the sitemap only when the site URL is known", () => {
+    expect(buildRobots(undefined)).not.toContain("Sitemap");
+    expect(buildRobots("https://witness.example")).toContain(
+      "Sitemap: https://witness.example/sitemap.xml",
+    );
+  });
+
+  it("lists the home page in the sitemap", () => {
+    const xml = buildSitemap("https://witness.example", "2026-12-06");
+    expect(xml).toContain("<loc>https://witness.example/</loc>");
+    expect(xml).toContain("<lastmod>2026-12-06</lastmod>");
+  });
+});

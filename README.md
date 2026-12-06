@@ -40,6 +40,21 @@ pnpm dev          # start the web app at http://localhost:5173
 | `pnpm test`      | Run every test suite                      |
 | `pnpm format`    | Format the whole repository with Prettier |
 
+## Configuration
+
+Copy `apps/web/.env.example` to `apps/web/.env` and fill in what you need.
+
+| Variable                     | Used for                                                     |
+| ---------------------------- | ------------------------------------------------------------ |
+| `SITE_URL`                   | Canonical URL, social image URLs and `sitemap.xml` at build  |
+| `VITE_EARLY_ACCESS_ENDPOINT` | Optional URL that receives early access sign-ups (JSON POST) |
+
+## How the landing page is built
+
+`pnpm build` type-checks, builds the client bundle, builds a server bundle, and then
+`scripts/prerender.mjs` renders the page to static HTML with SEO tags, `robots.txt` and
+`sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commit messages and pull requests.
