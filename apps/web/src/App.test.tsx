@@ -6,12 +6,9 @@ describe("App", () => {
   it("renders one page heading and every landing section", async () => {
     render(<App />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    // The sections below the first screen load lazily.
-    await screen.findByRole("heading", {
-      level: 2,
-      name: "Learn with AI, without losing the skill",
-    });
+    // Some sections below the first screen load lazily, each in its own chunk, so wait for each.
     for (const name of [
+      "Learn with AI, without losing the skill",
       "AI writes the code. The viva asks you.",
       "Never written code? Start here.",
       "Five tracks. One place to learn them.",
@@ -22,7 +19,7 @@ describe("App", () => {
       "Questions students ask",
       "Get early access",
     ]) {
-      expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
   });
 
