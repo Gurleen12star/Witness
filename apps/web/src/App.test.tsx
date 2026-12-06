@@ -3,12 +3,18 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("App", () => {
-  it("renders one page heading and every landing section", () => {
+  it("renders one page heading and every landing section", async () => {
     render(<App />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The sections below the first screen load lazily.
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Learn with AI, without losing the skill",
+    });
     for (const name of [
       "AI writes the code. The viva asks you.",
       "One loop in every track",
+      "Works where you already code",
       "From first year to placements",
       "Built on what really ran",
       "Built for colleges, not against students",
@@ -20,8 +26,9 @@ describe("App", () => {
     }
   });
 
-  it("links every in-page navigation target to a section", () => {
+  it("links every in-page navigation target to a section", async () => {
     const { container } = render(<App />);
+    await screen.findByRole("heading", { level: 2, name: "One loop in every track" });
     const hashes = [...container.querySelectorAll('a[href^="#"]')].map((a) =>
       a.getAttribute("href"),
     );

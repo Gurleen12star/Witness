@@ -20,7 +20,7 @@ const siteUrl = server.normalizeSiteUrl(process.env.SITE_URL);
 
 const template = await readFile(`${distDir}/index.html`, "utf8");
 const html = injectIntoTemplate(template, {
-  appHtml: server.render(),
+  appHtml: await server.render(),
   headTags: [
     server.buildHeadTags({ siteUrl }),
     buildFontPreloads(await readdir(`${distDir}/assets`)),
