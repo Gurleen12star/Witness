@@ -122,6 +122,53 @@
   --spot-r: 90px;
 }
 
+/* The angle the chosen year's border light has travelled, registered so it can animate. */
+@property --ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes ring-run {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+
+/* The chosen year: a faint orange outline, with a brighter streak of light running around it. */
+.year-card[data-active]::before,
+.year-card[data-active]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.year-card[data-active]::before {
+  padding: 1px;
+  background: color-mix(in oklab, var(--signal) 35%, transparent);
+}
+
+.year-card[data-active]::after {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--ring-angle),
+    transparent 0deg 140deg,
+    color-mix(in oklab, var(--signal) 40%, transparent) 220deg,
+    var(--signal) 300deg,
+    #fbbf24 340deg,
+    transparent 360deg
+  );
+  animation: ring-run 3s linear infinite;
+}
+
 @keyframes chip-in {
   from {
     opacity: 0;
@@ -244,6 +291,12 @@
     *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+    }
+
+    /* A still gradient outline instead of the running light. */
+    .year-card[data-active]::after {
+      animation: none !important;
+      background: linear-gradient(135deg, var(--signal), #fbbf24);
     }
   }
 }
