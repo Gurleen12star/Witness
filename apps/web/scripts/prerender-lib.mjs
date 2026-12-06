@@ -23,3 +23,16 @@ export function buildSitemap(siteUrl, lastModified) {
 </urlset>
 `;
 }
+
+/** Fonts the first screen needs, preloaded so the headline never reflows when they arrive. */
+const CRITICAL_FONTS = [/^ibm-plex-sans-latin-wght-normal-[\w-]+\.woff2$/];
+
+export function buildFontPreloads(assetNames) {
+  return assetNames
+    .filter((name) => CRITICAL_FONTS.some((pattern) => pattern.test(name)))
+    .map(
+      (name) =>
+        `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`,
+    )
+    .join("\n    ");
+}

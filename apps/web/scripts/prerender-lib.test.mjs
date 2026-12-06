@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildRobots, buildSitemap, injectIntoTemplate } from "./prerender-lib.mjs";
+import {
+  buildFontPreloads,
+  buildRobots,
+  buildSitemap,
+  injectIntoTemplate,
+} from "./prerender-lib.mjs";
 
 describe("injectIntoTemplate", () => {
   it("fills both placeholders", () => {
@@ -27,5 +32,19 @@ describe("robots and sitemap", () => {
     const xml = buildSitemap("https://witness.example", "2026-12-06");
     expect(xml).toContain("<loc>https://witness.example/</loc>");
     expect(xml).toContain("<lastmod>2026-12-06</lastmod>");
+  });
+});
+
+describe("buildFontPreloads", () => {
+  it("preloads only the Latin body font", () => {
+    const html = buildFontPreloads([
+      "ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2",
+      "ibm-plex-sans-latin-ext-wght-normal-CIII54If.woff2",
+      "ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2",
+      "index-C2IAck-r.js",
+    ]);
+    expect(html).toBe(
+      '<link rel="preload" href="/assets/ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2" as="font" type="font/woff2" crossorigin />',
+    );
   });
 });
