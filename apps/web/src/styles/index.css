@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+
+/* Dark mode follows the `dark` class on <html>, set before first paint by index.html. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use the semantic names (canvas, surface, line, ink, muted, signal);
+ * the two themes only change the values behind them.
+ */
+:root {
+  --canvas: #ffffff;
+  --surface: #f5f5f4;
+  --surface-strong: #ebebea;
+  --line: #e2e2e0;
+  --line-strong: #c9c9c6;
+  --ink: #0a0a0a;
+  --muted: #5c5c5a;
+  --signal: #d9480f;
+  --signal-soft: #fff1e8;
+  --on-signal: #ffffff;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #000000;
+  --surface: #121212;
+  --surface-strong: #1c1c1c;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --ink: #f5f5f5;
+  --muted: #a1a1a1;
+  --signal: #ff6b1a;
+  --signal-soft: #2a1408;
+  --on-signal: #000000;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-on-signal: var(--on-signal);
+
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  ::selection {
+    background-color: var(--signal);
+    color: var(--on-signal);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
