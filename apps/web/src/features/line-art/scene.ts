@@ -57,8 +57,8 @@ export function placements(width: number, height: number) {
   }
 
   return {
-    trefoil: { x: width * 0.07, y: height * 0.08, radius: unit * 0.36 },
-    contours: { x: width * 0.5, y: height * 0.5, width: unit * 0.62 },
+    trefoil: { x: width * 0.03, y: height * 0.05, radius: unit * 0.34 },
+    contours: { x: width * 0.68, y: height * 0.36, width: unit * 0.56 },
     ribbon: { x: width * 0.9, y: height * 0.86, width: unit * 0.66 },
   };
 }
