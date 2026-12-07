@@ -32,6 +32,9 @@
       "prettier --write",
       "eslint --fix --no-warn-ignored"
     ],
+    "packages/*/src/**/*.ts": [
+      "prettier --write"
+    ],
     "apps/api/**/*.{ts,js}": [
       "prettier --write",
       "eslint --fix --no-warn-ignored"
