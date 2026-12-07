@@ -79,6 +79,7 @@ export function oauthRoutes(app: FastifyInstance) {
 
   /** Back to the website, with a reason it can explain when something went wrong. */
   const toWebsite = (reply: FastifyReply, path: string, error?: string) => {
+    // `path` may carry its own query (?step=finish); the error is added alongside it.
     const url = new URL(path, config.APP_ORIGIN);
     if (error) url.searchParams.set("error", error);
     return reply.redirect(url.toString(), 303);
@@ -164,7 +165,7 @@ export function oauthRoutes(app: FastifyInstance) {
         outcome.token,
         cookieOptions(config, PENDING_OAUTH_SECONDS),
       );
-      return toWebsite(reply, "/auth/finish/");
+      return toWebsite(reply, "/auth/continue/?step=finish");
     }
     setSessionCookie(reply, config, outcome.session.token, outcome.session.expiresAt);
     return toWebsite(reply, "/");

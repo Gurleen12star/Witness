@@ -43,10 +43,10 @@ const BREACHED = "This password has appeared in a data breach elsewhere. Choose 
 
 /** Where links in emails lead on the website. Tokens go in the fragment, never sent to servers. */
 export const links = (deps: Deps) => ({
-  verify: (token: string) => `${deps.config.APP_ORIGIN}/auth/verify/#token=${token}`,
-  reset: (token: string) => `${deps.config.APP_ORIGIN}/auth/reset/#token=${token}`,
+  verify: (token: string) => `${deps.config.APP_ORIGIN}/auth/continue/?step=verify#token=${token}`,
+  reset: (token: string) => `${deps.config.APP_ORIGIN}/auth/continue/?step=reset#token=${token}`,
   login: `${deps.config.APP_ORIGIN}/auth/?mode=login`,
-  forgot: `${deps.config.APP_ORIGIN}/auth/forgot/`,
+  forgot: `${deps.config.APP_ORIGIN}/auth/continue/?step=forgot`,
 });
 
 /**

@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { FastifyBaseLogger } from "fastify";
 
 export type Email = {
@@ -34,5 +36,20 @@ export class LogMailer implements Mailer {
   send(email: Email): Promise<void> {
     this.log.info({ to: email.to, subject: email.subject, text: email.text }, "email (not sent)");
     return Promise.resolve();
+  }
+}
+
+/**
+ * Saves each email as a JSON file in a folder, for local development and full-stack tests that
+ * need to open the links. Development only, like LogMailer.
+ */
+export class FolderMailer implements Mailer {
+  private count = 0;
+  constructor(private readonly folder: string) {}
+  async send(email: Email): Promise<void> {
+    await mkdir(this.folder, { recursive: true });
+    this.count += 1;
+    const name = `${Date.now()}-${String(this.count).padStart(4, "0")}.json`;
+    await writeFile(join(this.folder, name), JSON.stringify(email, null, 2));
   }
 }

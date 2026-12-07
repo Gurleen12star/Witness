@@ -113,7 +113,7 @@ describe("coming back from the provider", () => {
     google.codes.set("new", identity());
     const b = browser();
     const back = await b.signIn("new");
-    expect(location(back).toString()).toBe(`${APP_ORIGIN}/auth/finish/`);
+    expect(location(back).toString()).toBe(`${APP_ORIGIN}/auth/continue/?step=finish`);
     expect(await h.db.selectFrom("users").selectAll().execute()).toEqual([]);
 
     const pending = await b.get("/auth/oauth/pending");
