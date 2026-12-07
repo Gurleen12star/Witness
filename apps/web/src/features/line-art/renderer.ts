@@ -1,0 +1,370 @@
+import { artMeta, artwork } from "./artwork";
+import {
+  buildScene,
+  CONTOUR_OPACITY,
+  placements,
+  sceneOpacity,
+  type Stroke,
+  type Transform,
+} from "./scene";
+import { trefoilLines, type Polyline } from "./trefoil";
+
+export type LineArtOptions = {
+  /** Draw every figure complete and still, and never animate. */
+  reducedMotion: boolean;
+};
+
+export type LineArtController = {
+  refreshColors(): void;
+  setReducedMotion(value: boolean): void;
+  destroy(): void;
+};
+
+const MAX_DPR = 2;
+const MAX_SPRITE_PX = 2048;
+const IDLE_FRAME_MS = 1000 / 30;
+const ACTIVE_FRAME_MS = 1000 / 60;
+const SLOW_FRAME_MS = 1000 / 20;
+const POINTER_ACTIVE_MS = 1200;
+const BUDGET_MS = 9;
+
+type Sprite = {
+  image: HTMLCanvasElement;
+  width: number;
+  height: number;
+  pxPerUnit: number;
+};
+
+/** The ribbon's pen loops joined end to end, with the distance travelled at each point. */
+function preparePen() {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const radii: number[] = [];
+  const distance: number[] = [];
+  let travelled = 0;
+  for (const loop of artwork.ribbon.pen) {
+    // Close each loop so the pen finishes where it started.
+    const points = loop.length > 0 && loop[0] ? [...loop, loop[0]] : loop;
+    points.forEach(([x, y, r], index) => {
+      if (index > 0) travelled += Math.hypot(x - (xs.at(-1) ?? x), y - (ys.at(-1) ?? y));
+      xs.push(x);
+      ys.push(y);
+      radii.push(r);
+      distance.push(travelled);
+    });
+  }
+  return { xs, ys, radii, distance, total: travelled };
+}
+
+/**
+ * Draws the brand line art into a fixed, full-viewport canvas, as if each figure were being drawn
+ * by hand in a loop.
+ *
+ * - Top left: the twisted trefoil ribbon, its lines traced one after another
+ * - Bottom right: the exact ribbon from the brand PDF, revealed by a pen that travels along the
+ *   middle of the band, lobe by lobe
+ * - Centre: the 22 contour rings from the PDF, drawn from the inside out
+ *
+ * 30 fps, rising to 60 fps while the pointer moves, 20 fps on devices that fall behind; paused in
+ * hidden tabs; complete and still with reduced motion.
+ */
+export function createLineArt(
+  canvas: HTMLCanvasElement,
+  options: LineArtOptions,
+): LineArtController {
+  const context = canvas.getContext("2d", { alpha: true });
+  if (!context || typeof Path2D === "undefined") {
+    return { refreshColors() {}, setReducedMotion() {}, destroy() {} };
+  }
+  const ctx = context;
+  const rings = artwork.contours.map((ring) => new Path2D(ring.path));
+  const pen = preparePen();
+
+  let reducedMotion = options.reducedMotion;
+  let width = 0;
+  let height = 0;
+  let ratio = 1;
+  let color = "#ffffff";
+  let strength = 0.9;
+  let ribbonSprite: Sprite | null = null;
+  let ribbonMask: HTMLCanvasElement | null = null;
+  let frameId = 0;
+  let lastFrame = 0;
+  let idleInterval = IDLE_FRAME_MS;
+  let startedAt = performance.now();
+  let pausedAt = 0;
+  let slowFrames = 0;
+  let pointerAt = -Infinity;
+  const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+  function readColors() {
+    const styles = getComputedStyle(document.documentElement);
+    color = styles.getPropertyValue("--art-line").trim() || styles.getPropertyValue("--ink").trim();
+    const value = Number.parseFloat(styles.getPropertyValue("--art-strength"));
+    strength = Number.isFinite(value) ? value : 0.9;
+  }
+
+  /** The exact ribbon, rasterised once per size and colour. */
+  function buildRibbon() {
+    const figure = artwork.ribbon;
+    const cssWidth = placements(width, height).ribbon.width;
+    let pxPerUnit = (cssWidth / figure.size[0]) * ratio;
+    pxPerUnit = Math.min(pxPerUnit, MAX_SPRITE_PX / Math.max(...figure.size));
+    const w = Math.ceil(figure.size[0] * pxPerUnit) + 4;
+    const h = Math.ceil(figure.size[1] * pxPerUnit) + 4;
+    const image = document.createElement("canvas");
+    image.width = w;
+    image.height = h;
+    const g = image.getContext("2d");
+    if (g) {
+      g.translate(w / 2, h / 2);
+      g.scale(pxPerUnit, pxPerUnit);
+      g.fillStyle = color;
+      for (const d of figure.paths) g.fill(new Path2D(d));
+    }
+    ribbonSprite = { image, width: w, height: h, pxPerUnit };
+    ribbonMask = document.createElement("canvas");
+    ribbonMask.width = w;
+    ribbonMask.height = h;
+  }
+
+  /** The part of the ribbon the pen has drawn: the band between tail and head. */
+  function revealRibbon(sprite: Sprite, mask: HTMLCanvasElement, stroke: Stroke) {
+    const m = mask.getContext("2d");
+    if (!m) return sprite.image;
+    m.globalCompositeOperation = "source-over";
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.clearRect(0, 0, mask.width, mask.height);
+    const from = stroke.tail * pen.total;
+    const to = stroke.head * pen.total;
+    if (to <= from) return mask;
+
+    m.setTransform(sprite.pxPerUnit, 0, 0, sprite.pxPerUnit, sprite.width / 2, sprite.height / 2);
+    m.beginPath();
+    for (let i = 0; i < pen.distance.length; i++) {
+      const d = pen.distance[i] ?? 0;
+      if (d < from || d > to) continue;
+      const x = pen.xs[i] ?? 0;
+      const y = pen.ys[i] ?? 0;
+      const r = pen.radii[i] ?? 0;
+      m.moveTo(x + r, y);
+      m.arc(x, y, r, 0, Math.PI * 2);
+    }
+    m.fillStyle = "#000";
+    m.fill();
+    m.globalCompositeOperation = "source-in";
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.drawImage(sprite.image, 0, 0);
+    return mask;
+  }
+
+  function drawSprite(image: CanvasImageSource, sprite: Sprite, t: Transform) {
+    const size = t.scale / sprite.pxPerUnit;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.rotation);
+    ctx.drawImage(
+      image,
+      (-sprite.width / 2) * size,
+      (-sprite.height / 2) * size,
+      sprite.width * size,
+      sprite.height * size,
+    );
+    ctx.restore();
+  }
+
+  /** Draws the part of a polyline between tail and head, in CSS pixels. */
+  function tracePolyline(line: Polyline, stroke: Stroke, t: Transform) {
+    const from = stroke.tail * line.length;
+    const to = stroke.head * line.length;
+    if (to <= from) return;
+    const cos = Math.cos(t.rotation) * t.scale;
+    const sin = Math.sin(t.rotation) * t.scale;
+    const p = line.points;
+    let travelled = 0;
+    let drawing = false;
+    for (let j = 2; j < p.length; j += 2) {
+      const ax = p[j - 2] ?? 0;
+      const ay = p[j - 1] ?? 0;
+      const bx = p[j] ?? 0;
+      const by = p[j + 1] ?? 0;
+      const segment = Math.hypot(bx - ax, by - ay);
+      const start = travelled;
+      travelled += segment;
+      if (travelled < from) continue;
+      if (start > to) break;
+      // Clip the first and last segments to the exact tail and head.
+      const s = segment > 0 ? Math.max(0, (from - start) / segment) : 0;
+      const e = segment > 0 ? Math.min(1, (to - start) / segment) : 1;
+      const x0 = ax + (bx - ax) * s;
+      const y0 = ay + (by - ay) * s;
+      const x1 = ax + (bx - ax) * e;
+      const y1 = ay + (by - ay) * e;
+      if (!drawing) {
+        ctx.moveTo(t.x + x0 * cos - y0 * sin, t.y + x0 * sin + y0 * cos);
+        drawing = true;
+      }
+      ctx.lineTo(t.x + x1 * cos - y1 * sin, t.y + x1 * sin + y1 * cos);
+    }
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    ratio = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    buildRibbon();
+    if (reducedMotion || !frameId) draw(performance.now());
+  }
+
+  function draw(now: number) {
+    if (!ribbonSprite || !ribbonMask) return;
+    const time = (now - startedAt) / 1000;
+    pointer.x += (pointer.targetX - pointer.x) * 0.06;
+    pointer.y += (pointer.targetY - pointer.y) * 0.06;
+    const narrow = width < 640;
+    const lineCount = narrow ? 12 : 18;
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    // Narrow screens put text over more of the art, so it is drawn more quietly there.
+    const alpha = strength * (narrow ? 0.7 : 1) * sceneOpacity(window.scrollY, height);
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingQuality = "high";
+
+    const scene = buildScene(
+      {
+        width,
+        height,
+        time,
+        scrollY: window.scrollY,
+        pointerX: reducedMotion ? 0 : pointer.x,
+        pointerY: reducedMotion ? 0 : pointer.y,
+        still: reducedMotion,
+        trefoilLines: lineCount,
+      },
+      artMeta,
+    );
+
+    // Top left: the trefoil ribbon, line by line.
+    const lines = trefoilLines(reducedMotion ? 4 : time, lineCount, narrow ? 200 : 260);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = narrow ? 0.8 : 1;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    lines.forEach((line, index) => {
+      const stroke = scene.trefoil.strokes[index];
+      if (stroke) tracePolyline(line, stroke, scene.trefoil);
+    });
+    ctx.stroke();
+
+    // Bottom right: the exact ribbon, revealed along its band.
+    const { stroke } = scene.ribbon;
+    const complete = stroke.head >= 1 && stroke.tail <= 0;
+    const image = complete ? ribbonSprite.image : revealRibbon(ribbonSprite, ribbonMask, stroke);
+    drawSprite(image, ribbonSprite, scene.ribbon);
+
+    // Centre: the contour rings, inside out, fainter than the corner figures.
+    ctx.globalAlpha = alpha * CONTOUR_OPACITY;
+    ctx.lineCap = "butt";
+    scene.rings.forEach((t, index) => {
+      const ring = rings[index];
+      const data = artwork.contours[index];
+      if (!ring || !data) return;
+      const visible = (t.stroke.head - t.stroke.tail) * data.length;
+      if (visible <= 0) return;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.translate(t.x, t.y);
+      ctx.rotate(t.rotation);
+      ctx.scale(t.scale, t.scale);
+      ctx.lineWidth = data.width;
+      const whole = t.stroke.head >= 1 && t.stroke.tail <= 0;
+      ctx.setLineDash(whole ? [] : [visible, data.length * 2]);
+      ctx.lineDashOffset = -t.stroke.tail * data.length;
+      ctx.stroke(ring);
+    });
+    ctx.setLineDash([]);
+  }
+
+  function loop(now: number) {
+    frameId = requestAnimationFrame(loop);
+    const interval = now - pointerAt < POINTER_ACTIVE_MS ? ACTIVE_FRAME_MS : idleInterval;
+    if (now - lastFrame < interval - 1) return;
+    lastFrame = now;
+
+    const began = performance.now();
+    draw(now);
+    const took = performance.now() - began;
+    slowFrames = took > BUDGET_MS ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+    if (slowFrames > 12) idleInterval = SLOW_FRAME_MS;
+  }
+
+  function start() {
+    if (reducedMotion || frameId || document.hidden) return;
+    if (pausedAt) {
+      startedAt += performance.now() - pausedAt;
+      pausedAt = 0;
+    }
+    frameId = requestAnimationFrame(loop);
+  }
+
+  function stop() {
+    if (!frameId) return;
+    cancelAnimationFrame(frameId);
+    frameId = 0;
+    pausedAt = performance.now();
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    if (event.pointerType === "touch") return;
+    pointer.targetX = (event.clientX / Math.max(1, width)) * 2 - 1;
+    pointer.targetY = (event.clientY / Math.max(1, height)) * 2 - 1;
+    pointerAt = performance.now();
+  }
+
+  function onScroll() {
+    if (reducedMotion) draw(performance.now());
+  }
+
+  function onVisibility() {
+    if (document.hidden) stop();
+    else start();
+  }
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("visibilitychange", onVisibility);
+
+  readColors();
+  resize();
+  start();
+
+  return {
+    refreshColors() {
+      readColors();
+      buildRibbon();
+      if (reducedMotion) draw(performance.now());
+    },
+    setReducedMotion(value) {
+      reducedMotion = value;
+      if (value) {
+        stop();
+        draw(performance.now());
+      } else {
+        start();
+      }
+    },
+    destroy() {
+      stop();
+      observer.disconnect();
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibility);
+    },
+  };
+}

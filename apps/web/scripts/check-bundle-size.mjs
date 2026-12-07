@@ -1,0 +1,51 @@
+/**
+ * Fails the build when a page's JavaScript or CSS grows past its budget (gzipped), so
+ * performance regressions are caught in review instead of by users on slow phones.
+ */
+import { readFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+import { evaluateBudgets, lazyChunks, pageAssets } from "./bundle-budget-lib.mjs";
+
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const KB = 1024;
+
+const manifest = JSON.parse(await readFile(`${dist}.vite/manifest.json`, "utf8"));
+const home = pageAssets(manifest, "index.html");
+const account = pageAssets(manifest, "auth/index.html");
+const lazy = lazyChunks(manifest, ["index.html", "auth/index.html"]);
+// The background carries brand outlines from brand/line-art.pdf. It loads after the page is
+// interactive, so it never delays the first screen, and it has a budget of its own.
+const isLineArt = (file) => /\/renderer-[\w-]+\.js$/.test(file);
+
+const BUDGETS = [
+  { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
+  { label: "Landing page CSS", files: home.css, maxBytes: 12 * KB },
+  // React and React DOM alone are about 60 KB of this; the page itself is under 10 KB.
+  { label: "Account page JavaScript", files: account.js, maxBytes: 85 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 12 * KB },
+  { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
+  {
+    label: "Lazy chunk",
+    files: lazy.filter((file) => !isLineArt(file)),
+    maxBytes: 15 * KB,
+    each: true,
+  },
+];
+
+const files = [...new Set(BUDGETS.flatMap((budget) => budget.files))];
+const sizes = Object.fromEntries(
+  await Promise.all(
+    files.map(async (file) => [file, gzipSync(await readFile(`${dist}${file}`)).length]),
+  ),
+);
+
+const results = evaluateBudgets(sizes, BUDGETS);
+for (const result of results) {
+  const used = `${(result.bytes / KB).toFixed(1)} KB of ${(result.maxBytes / KB).toFixed(0)} KB`;
+  console.log(`${result.ok ? "ok  " : "OVER"} ${result.label}: ${used}`);
+}
+if (results.some((result) => !result.ok)) {
+  console.error("Bundle budget exceeded. Split the code or raise the budget with a reason.");
+  process.exit(1);
+}

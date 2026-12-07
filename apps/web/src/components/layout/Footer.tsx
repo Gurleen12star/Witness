@@ -1,0 +1,35 @@
+import { navigation, site } from "@/config/site";
+import { Container } from "@/components/ui/Container";
+import { Logo } from "./Logo";
+
+export function Footer() {
+  return (
+    <footer className="border-t border-line">
+      <Container className="flex flex-col gap-8 py-12 md:flex-row md:items-start md:justify-between">
+        <div className="max-w-xs">
+          <Logo />
+          <p className="mt-3 text-sm text-muted">{site.shortDescription}</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul className="flex flex-wrap gap-x-7 gap-y-3 text-sm text-muted">
+            {navigation.map((item) => (
+              <li key={item.href}>
+                <a href={item.href} className="transition-colors hover:text-ink">
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Container>
+      <Container className="border-t border-line py-6 text-sm text-muted">
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+          <p>
+            © {site.year} {site.name}. All rights reserved.
+          </p>
+          <p>Built in Chandigarh, India.</p>
+        </div>
+      </Container>
+    </footer>
+  );
+}
