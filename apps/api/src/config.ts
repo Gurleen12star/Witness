@@ -17,6 +17,13 @@ const schema = z
     API_ORIGIN: origin,
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     NOTICE_VERSION: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-12-01"),
+    /** Youngest age that may have an account at all. Under 18 also needs a parent's consent. */
+    MIN_AGE: z.coerce.number().int().min(5).max(17).default(13),
+    /** Check new passwords against Have I Been Pwned (only a hash prefix is sent). */
+    BREACH_CHECK: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

@@ -12,6 +12,8 @@ export type PasswordHasher = {
   verify(hash: string, password: string): Promise<boolean>;
   /** Spends the same time as a real check, for accounts that don't exist (see logIn). */
   burn(password: string): Promise<void>;
+  /** True when a stored hash used weaker settings than today's, so it should be redone. */
+  needsRehash(hash: string): boolean;
 };
 
 /**
@@ -22,8 +24,10 @@ const normalise = (password: string) => password.normalize("NFC");
 
 export function createPasswordHasher(options: Options = PRODUCTION): PasswordHasher {
   const params: Options = { ...options };
+  const current = `$argon2id$v=19$m=${options.memoryCost ?? 19_456},t=${options.timeCost ?? 2},p=${options.parallelism ?? 1}$`;
   let dummy: Promise<string> | undefined;
   return {
+    needsRehash: (stored) => !stored.startsWith(current),
     hash: (password) => hash(normalise(password), params),
     verify: async (stored, password) => {
       try {

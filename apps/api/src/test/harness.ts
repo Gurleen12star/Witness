@@ -6,6 +6,7 @@ import { loadConfig } from "../config.js";
 import { createDb, type Db } from "../db/db.js";
 import type { Clock } from "../lib/clock.js";
 import { createPasswordHasher } from "../lib/passwords.js";
+import { noBreachCheck } from "../lib/pwned.js";
 import { MemoryMailer } from "../mail/mailer.js";
 import { registerRoutes } from "../routes.js";
 import { adminUrl, TEMPLATE, urlFor } from "./global-setup.js";
@@ -14,8 +15,12 @@ export const APP_ORIGIN = "https://witness.test";
 
 /** A clock tests can move forward. */
 export class TestClock implements Clock {
-  constructor(private current = new Date("2026-12-07T06:00:00Z")) {}
+  static readonly START = new Date("2026-12-07T06:00:00Z");
+  private current = new Date(TestClock.START);
   now = () => new Date(this.current);
+  reset() {
+    this.current = new Date(TestClock.START);
+  }
   advance(seconds: number) {
     this.current = new Date(this.current.getTime() + seconds * 1000);
   }
@@ -62,6 +67,7 @@ export async function createHarness(
       clock,
       mailer,
       passwords: createPasswordHasher({ memoryCost: 1024, timeCost: 1, parallelism: 1 }),
+      breachCheck: noBreachCheck,
       ...overrides,
     },
     async (instance) => {

@@ -12,6 +12,7 @@ import type { Db } from "./db/db.js";
 import type { Clock } from "./lib/clock.js";
 import { AppError } from "./lib/errors.js";
 import type { PasswordHasher } from "./lib/passwords.js";
+import type { BreachCheck } from "./lib/pwned.js";
 import type { Mailer } from "./mail/mailer.js";
 
 export type Deps = {
@@ -20,6 +21,7 @@ export type Deps = {
   clock: Clock;
   mailer: Mailer;
   passwords: PasswordHasher;
+  breachCheck: BreachCheck;
 };
 
 declare module "fastify" {
