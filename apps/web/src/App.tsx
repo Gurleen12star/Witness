@@ -24,6 +24,9 @@ const HowItWorks = lazy(() =>
 const TracksMap = lazy(() =>
   import("@/features/tracks/TracksMap").then((module) => ({ default: module.TracksMap })),
 );
+const LabManual = lazy(() =>
+  import("@/features/lab-manual/LabManual").then((module) => ({ default: module.LabManual })),
+);
 const Advantages = lazy(() =>
   import("@/features/advantages/Advantages").then((module) => ({ default: module.Advantages })),
 );
@@ -43,6 +46,9 @@ export function App() {
         </Suspense>
         <Suspense>
           <TracksMap />
+        </Suspense>
+        <Suspense>
+          <LabManual />
         </Suspense>
         <Suspense>
           <Advantages />

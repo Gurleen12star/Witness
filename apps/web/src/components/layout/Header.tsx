@@ -25,7 +25,7 @@ export function Header() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    const desktop = window.matchMedia("(min-width: 1024px)");
+    const desktop = window.matchMedia("(min-width: 1280px)");
     const onResize = () => desktop.matches && setOpen(false);
     window.addEventListener("keydown", onKey);
     desktop.addEventListener("change", onResize);
@@ -43,7 +43,7 @@ export function Header() {
       <Container className="flex h-16 items-center justify-between gap-6">
         <Logo />
 
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="Main" className="hidden xl:block">
           <ul className="flex items-center gap-1 text-[0.9375rem]">
             {navigation.map((item) => {
               const current = active === item.href.slice(1);
@@ -75,7 +75,7 @@ export function Header() {
           </span>
           <button
             type="button"
-            className="inline-flex size-10 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink lg:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink xl:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -96,7 +96,7 @@ export function Header() {
         <nav
           id="mobile-menu"
           aria-label="Main"
-          className="border-t border-line bg-canvas lg:hidden"
+          className="border-t border-line bg-canvas xl:hidden"
         >
           <Container className="py-3">
             <ul className="flex flex-col">

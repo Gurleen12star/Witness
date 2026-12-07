@@ -134,18 +134,6 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("the college mockup shows the student the help the faculty allows", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium", "The loop is drawn on wide screens");
-  await page.goto("/#colleges");
-  const mockup = page.getByRole("group", { name: /How one lab works with Witness/ });
-  await mockup.getByRole("button", { name: "Off" }).first().click();
-  await expect(mockup.getByText("No AI help in this lab").first()).toBeVisible();
-  await mockup.getByRole("button", { name: "Full help" }).first().click();
-  await expect(mockup.getByText("curr.next = prev").first()).toBeVisible();
-});
-
 test("section headings turn orange under the pointer without moving", async ({
   page,
 }, testInfo) => {

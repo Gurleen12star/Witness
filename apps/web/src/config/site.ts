@@ -25,6 +25,7 @@ export const navigation = [
   { label: "Try it", href: "#tracks" },
   { label: "New to code", href: "#first-code" },
   { label: "Tracks", href: "#paths" },
+  { label: "Lab manuals", href: "#lab-manual" },
   { label: "For colleges", href: "#colleges" },
   { label: "FAQ", href: "#faq" },
 ] as const;
