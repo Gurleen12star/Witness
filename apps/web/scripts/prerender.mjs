@@ -5,6 +5,7 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  assertInOrder,
   buildFontPreloads,
   buildRobots,
   buildSitemap,
@@ -34,6 +35,7 @@ for (const page of PAGES) {
       .filter(Boolean)
       .join("\n    "),
   });
+  assertInOrder(html, `dist/${page.file}`);
   await writeFile(path, html);
   console.log(`Prerendered dist/${page.file}`);
 }

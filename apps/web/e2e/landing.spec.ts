@@ -230,3 +230,21 @@ test("follows the system's dark mode even when the browser blocks storage", asyn
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every section is already in the page and visible", async ({ page }) => {
+    await page.goto("/");
+    for (const id of ["first-code", "paths", "lab-manual", "advantages", "faq"]) {
+      await expect(page.locator(`#${id}`)).toBeVisible();
+    }
+    await expect(page.locator('[hidden][id^="S:"]')).toHaveCount(0);
+  });
+
+  test("the account page shows its form and story", async ({ page }) => {
+    await page.goto("/auth/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("figure").first()).toBeVisible();
+  });
+});

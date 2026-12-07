@@ -3,6 +3,7 @@ import {
   buildFontPreloads,
   buildRobots,
   buildSitemap,
+  assertInOrder,
   injectIntoTemplate,
 } from "./prerender-lib.mjs";
 
@@ -15,9 +16,31 @@ describe("injectIntoTemplate", () => {
     expect(out).toBe("<head><title>t</title></head><div><main>hi</main></div>");
   });
 
+  it("copies the page's text exactly, even where it looks like a replacement pattern", () => {
+    const appHtml = "<p>Costs $& and $' and $` and $$</p>";
+    const out = injectIntoTemplate("<head><!--head-tags--></head><div><!--app-html--></div>", {
+      appHtml,
+      headTags: "<title>$&</title>",
+    });
+    expect(out).toBe(`<head><title>$&</title></head><div>${appHtml}</div>`);
+  });
+
   it("fails loudly when a placeholder is missing", () => {
     expect(() => injectIntoTemplate("<div></div>", { appHtml: "", headTags: "" })).toThrow();
   });
+});
+
+describe("assertInOrder", () => {
+  it("accepts a page rendered in order", () => {
+    expect(() => assertInOrder("<main><section>…</section></main>", "x")).not.toThrow();
+  });
+
+  it.each(['<div hidden id="S:0"><section></section></div>', '<script>$RC("B:1","S:1")</script>'])(
+    "fails the build for out-of-order output: %s",
+    (html) => {
+      expect(() => assertInOrder(html, "dist/index.html")).toThrow(/out of order/);
+    },
+  );
 });
 
 describe("robots and sitemap", () => {
