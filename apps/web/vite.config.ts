@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { themeBootScript } from "./src/lib/theme-boot";
+import { themeBootScript } from "./src/lib/theme-boot.ts";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
