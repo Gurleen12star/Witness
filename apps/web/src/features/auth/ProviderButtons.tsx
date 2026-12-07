@@ -6,7 +6,8 @@ import { PROVIDERS, type Provider } from "./auth";
  */
 const LOGOS: Record<string, string> = import.meta.glob("./providers/*.{svg,png}", {
   eager: true,
-  query: "?url",
+  // Kept as files, not inlined into the script, so the page's JavaScript stays small.
+  query: "?no-inline",
   import: "default",
 });
 
