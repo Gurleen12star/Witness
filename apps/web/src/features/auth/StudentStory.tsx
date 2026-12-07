@@ -86,57 +86,70 @@ export function StudentStory() {
   const caption = CAPTIONS[moment];
 
   return (
-    <section aria-labelledby="story-title" className="max-w-xl lg:max-w-none">
-      <HoverHeading
-        id="story-title"
-        className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
-      >
-        Same student. One semester apart.
-      </HoverHeading>
-      <p className="mt-3 max-w-lg text-[1rem] leading-relaxed text-muted">
-        Witness doesn't write your code for you. It shows you what your code did, so next time you
-        can explain it yourself.
-      </p>
-
-      <figure ref={figure} className="mt-8">
-        <div className="relative rounded-2xl border border-line bg-canvas/90 p-3 sm:p-5">
-          <StoryArt ref={art} title={TITLE} paused={!playing} typing={arrivals} />
-          <button
-            type="button"
-            onClick={() => setChoice(!playing)}
-            aria-label={playing ? "Pause the story" : "Play the story"}
-            className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full border border-line-strong bg-canvas text-muted transition-colors hover:border-ink hover:text-ink"
-          >
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
-              {playing ? (
-                <path d="M4.5 3h2.2v10H4.5zM9.3 3h2.2v10H9.3z" />
-              ) : (
-                <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
-              )}
-            </svg>
-          </button>
-        </div>
-
-        {/* How far the student has come: a line that fills from before to after. */}
+    <section
+      aria-labelledby="story-title"
+      // On wide screens the story fills its column, so the drawing's box ends level with the card.
+      className="flex max-w-xl flex-col lg:h-full lg:max-w-none"
+    >
+      <div className="relative isolate">
+        {/* A soft wash of the page colour keeps the line art from crossing the words, as in the
+            landing page's hero. */}
         <div
           aria-hidden="true"
-          className="mt-4 flex items-center gap-3 text-[0.8125rem] font-medium"
+          className="pointer-events-none absolute -inset-x-[18%] -inset-y-[35%] -z-10 hidden bg-[radial-gradient(closest-side,var(--canvas)_70%,transparent)] md:block"
+        />
+        <HoverHeading
+          id="story-title"
+          className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
         >
-          <span className={moment === "before" ? "text-ink" : "text-muted"}>Before</span>
-          <span className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-line-strong">
-            <span
-              ref={progress}
-              className="absolute inset-0 origin-left rounded-full bg-ink"
-              style={{ transform: "scaleX(0)" }}
-            />
-          </span>
-          <span className={moment === "after" ? "text-ink" : "text-muted"}>After</span>
-        </div>
+          Same student. One semester apart.
+        </HoverHeading>
+        <p className="mt-3 max-w-lg text-[1rem] leading-relaxed text-muted">
+          Witness doesn't write your code for you. It shows you what your code did, so next time you
+          can explain it yourself.
+        </p>
+      </div>
 
-        <figcaption className="mt-3 max-w-lg text-[0.9375rem] leading-relaxed text-ink">
-          <span className="font-semibold">{caption.label}. </span>
-          <span className="text-muted">{caption.text}</span>
-        </figcaption>
+      <figure
+        ref={figure}
+        className="relative mt-8 flex flex-1 flex-col rounded-2xl border border-line bg-canvas/90"
+      >
+        <div className="flex flex-1 items-center p-3 sm:p-5">
+          <StoryArt ref={art} title={TITLE} paused={!playing} typing={arrivals} />
+        </div>
+        <button
+          type="button"
+          onClick={() => setChoice(!playing)}
+          aria-label={playing ? "Pause the story" : "Play the story"}
+          className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full border border-line-strong bg-canvas text-muted transition-colors hover:border-ink hover:text-ink"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+            {playing ? (
+              <path d="M4.5 3h2.2v10H4.5zM9.3 3h2.2v10H9.3z" />
+            ) : (
+              <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
+            )}
+          </svg>
+        </button>
+
+        <div className="border-t border-line px-4 py-4 sm:px-5">
+          {/* How far the student has come: a line that fills from before to after. */}
+          <div aria-hidden="true" className="flex items-center gap-3 text-[0.8125rem] font-medium">
+            <span className={moment === "before" ? "text-ink" : "text-muted"}>Before</span>
+            <span className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-line-strong">
+              <span
+                ref={progress}
+                className="absolute inset-0 origin-left rounded-full bg-ink"
+                style={{ transform: "scaleX(0)" }}
+              />
+            </span>
+            <span className={moment === "after" ? "text-ink" : "text-muted"}>After</span>
+          </div>
+          <figcaption className="mt-3 text-[0.9375rem] leading-relaxed text-ink">
+            <span className="font-semibold">{caption.label}. </span>
+            <span className="text-muted">{caption.text}</span>
+          </figcaption>
+        </div>
       </figure>
     </section>
   );

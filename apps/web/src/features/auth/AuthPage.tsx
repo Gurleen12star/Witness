@@ -50,24 +50,17 @@ export function AuthPage() {
         </Container>
       </header>
 
-      <main id="main" className="relative">
-        <Container className="grid items-center gap-14 pt-6 pb-16 sm:pt-10 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16 lg:py-12 xl:gap-24">
+      <main id="main" className="relative overflow-x-clip">
+        <Container className="grid gap-14 pt-6 pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16 lg:py-12 xl:gap-24">
+          {/* Both columns share one height on wide screens: the story's heading starts level with
+              the card's top, and its drawing's box ends level with the card's bottom. */}
           <div className="order-2 lg:order-1">
             <Suspense>
               <StudentStory />
             </Suspense>
           </div>
-          <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:max-w-none lg:self-start">
+          <div className="order-1 mx-auto flex w-full max-w-md flex-col lg:order-2 lg:max-w-none">
             <AuthCard />
-            <p className="mt-5 text-center text-[0.9375rem] text-muted">
-              Not ready yet?{" "}
-              <a
-                href={links.homeFromAccount("#tracks")}
-                className="font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
-              >
-                Try the demo without an account
-              </a>
-            </p>
           </div>
         </Container>
       </main>

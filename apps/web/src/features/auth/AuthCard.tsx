@@ -165,7 +165,7 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
 
   if (waitlisted) {
     return (
-      <Card>
+      <Card footer={false}>
         <Waitlisted name={values.name} email={values.email} />
       </Card>
     );
@@ -303,10 +303,21 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
   );
 }
 
-function Card({ children }: { children: React.ReactNode }) {
+/** The white card. On wide screens it fills its column, and its last line sits at the bottom. */
+function Card({ children, footer = true }: { children: React.ReactNode; footer?: boolean }) {
   return (
-    <div className="theme-light rounded-[1.25rem] bg-canvas p-6 text-ink shadow-[0_24px_60px_-30px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.08)] sm:p-9">
+    <div className="theme-light flex flex-1 flex-col rounded-[1.25rem] bg-canvas p-6 text-ink shadow-[0_24px_60px_-30px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.08)] sm:p-9">
       {children}
+      {footer && (
+        <div className="mt-auto pt-7">
+          <p className="border-t border-line pt-5 text-center text-[0.875rem] text-muted">
+            Not ready yet?{" "}
+            <a href={links.homeFromAccount("#tracks")} className={cardLink}>
+              Try the demo without an account
+            </a>
+          </p>
+        </div>
+      )}
     </div>
   );
 }
