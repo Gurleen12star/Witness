@@ -12,7 +12,7 @@ type Props<T extends string> = {
   idPrefix: string;
   /** Id of the panel these tabs control. */
   controls: string;
-  variant?: "pill" | "segment";
+  variant?: "pill" | "segment" | "underline";
   className?: string;
 };
 
@@ -22,6 +22,12 @@ const styles = {
     tab: "h-9 rounded-full border px-3.5 text-[0.875rem] font-medium transition-colors",
     active: "border-ink bg-ink text-canvas",
     idle: "border-line-strong text-muted hover:border-ink hover:text-ink",
+  },
+  underline: {
+    list: "flex gap-6 border-b border-line",
+    tab: "-mb-px h-10 border-b-2 text-[0.9375rem] font-medium transition-colors",
+    active: "border-ink text-ink",
+    idle: "border-transparent text-muted hover:text-ink",
   },
   segment: {
     list: "grid auto-cols-fr grid-flow-col rounded-lg border border-line bg-surface p-1",
