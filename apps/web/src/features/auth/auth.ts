@@ -27,7 +27,7 @@ export type AuthOutcome =
   | { kind: "not-open" }
   | { kind: "rejected"; message: string; field?: Field };
 
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
 
 /** The rules a new password must meet, in the order the form lists them. */
 export function passwordChecks(password: string) {

@@ -13,7 +13,7 @@ type WordmarkProps = {
   decorative?: boolean;
 };
 
-export function Wordmark({ className = "h-[1em]", decorative = false }: WordmarkProps) {
+function Wordmark({ className = "h-[1em]", decorative = false }: WordmarkProps) {
   return (
     <svg
       viewBox={WORDMARK.viewBox}

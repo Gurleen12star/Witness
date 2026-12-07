@@ -66,7 +66,7 @@ export function coach(exercise: Exercise, input: string): Progress {
 }
 
 /** Points lost for each piece of ghost writing the student accepted. */
-export const GHOST_COST = 5;
+const GHOST_COST = 5;
 const HINT_SCORES = [100, 80, 60, 30] as const;
 
 export type Score = { points: number; label: string };
