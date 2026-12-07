@@ -39,7 +39,7 @@ const PENDING_SIGNUP_SECONDS = 24 * 60 * 60;
 const BREACHED = "This password has appeared in a data breach elsewhere. Choose a different one.";
 
 /** Where links in emails lead on the website. Tokens go in the fragment, never sent to servers. */
-const links = (deps: Deps) => ({
+export const links = (deps: Deps) => ({
   verify: (token: string) => `${deps.config.APP_ORIGIN}/auth/verify/#token=${token}`,
   reset: (token: string) => `${deps.config.APP_ORIGIN}/auth/reset/#token=${token}`,
   login: `${deps.config.APP_ORIGIN}/auth/?mode=login`,
@@ -50,7 +50,7 @@ const links = (deps: Deps) => ({
  * Sends an email without making the request wait for it. Besides speed, this keeps response times
  * the same whether or not an account exists, so timing can't reveal who has signed up.
  */
-function deliver(ctx: AuthContext, email: Email) {
+export function deliver(ctx: AuthContext, email: Email) {
   ctx.deps.mailer.send(email).catch((error: unknown) => {
     ctx.log.error({ err: error, subject: email.subject }, "email could not be sent");
   });
@@ -143,18 +143,19 @@ export async function completeSignUp(ctx: AuthContext, token: string) {
   if (!TOKEN_PATTERN.test(token)) throw badRequest("invalid_link", INVALID_LINK);
   const now = clock.now();
 
-  const user = await db.transaction().execute(async (trx) => {
-    // Deleting the row is what uses the link up: a second click finds nothing.
-    const pending = await trx
-      .deleteFrom("pending_signups")
-      .where("token_hash", "=", hashToken(token))
-      .where("expires_at", ">", now)
-      .returningAll()
-      .executeTakeFirst();
-    if (!pending) throw badRequest("invalid_link", INVALID_LINK);
+  // Deleting the row is what uses the link up: a second click finds nothing. It's committed on
+  // its own, so a refusal below can't roll it back.
+  const pending = await db
+    .deleteFrom("pending_signups")
+    .where("token_hash", "=", hashToken(token))
+    .where("expires_at", ">", now)
+    .returningAll()
+    .executeTakeFirst();
+  if (!pending) throw badRequest("invalid_link", INVALID_LINK);
+  // Any other sign-ups for this email (repeats, or someone else's attempt) are void now.
+  await db.deleteFrom("pending_signups").where("email", "=", pending.email).execute();
 
-    // Any other sign-ups for this email (repeats, or someone else's attempt) are void now.
-    await trx.deleteFrom("pending_signups").where("email", "=", pending.email).execute();
+  const user = await db.transaction().execute(async (trx) => {
     const taken = await trx
       .selectFrom("users")
       .select("id")

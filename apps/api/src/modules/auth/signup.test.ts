@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { newId } from "../../lib/ids.js";
 import { adult, client, linkToken, sessionCookie, signUpAndVerify } from "../../test/client.js";
 import { createHarness, type Harness } from "../../test/harness.js";
 
@@ -118,6 +119,32 @@ describe("sign-up", () => {
     expect((await attacker.post("/auth/signup/verify", { token: attackersLink })).statusCode).toBe(
       400,
     );
+  });
+
+  it("clears every pending sign-up for an email once one link is opened, even if it's refused", async () => {
+    const c = client(h);
+    await c.post("/auth/signup", adult);
+    const first = linkToken(h, adult.email);
+    await c.post("/auth/signup", adult);
+    const second = linkToken(h, adult.email);
+    expect((await c.post("/auth/signup/verify", { token: second })).statusCode).toBe(201);
+    expect(await h.db.selectFrom("pending_signups").selectAll().execute()).toEqual([]);
+    expect((await c.post("/auth/signup/verify", { token: first })).statusCode).toBe(400);
+  });
+
+  it("refuses a link whose email got an account another way meanwhile, and still clears it", async () => {
+    const c = client(h);
+    await c.post("/auth/signup", adult);
+    const token = linkToken(h, adult.email);
+    // Meanwhile the student signed up with Google using the same email.
+    await h.db
+      .insertInto("users")
+      .values({ id: newId(), email: adult.email, display_name: "Priya", status: "active" })
+      .execute();
+    const response = await c.post("/auth/signup/verify", { token });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error.code).toBe("account_exists");
+    expect(await h.db.selectFrom("pending_signups").selectAll().execute()).toEqual([]);
   });
 
   it("explains each problem with the details", async () => {
