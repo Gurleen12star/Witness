@@ -5,7 +5,7 @@ import { Logo } from "@/components/layout/Logo";
 import { SkipLink } from "@/components/layout/SkipLink";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Container } from "@/components/ui/Container";
-import { links } from "@/config/site";
+import { links, site } from "@/config/site";
 import { LineArtBackground } from "@/features/line-art/LineArtBackground";
 import { lazyWithRetry } from "@/lib/lazy";
 import { AuthCard } from "./AuthCard";
@@ -75,7 +75,9 @@ export function AuthPage() {
 
       <footer>
         <Container className="flex flex-col gap-2 border-t border-line py-6 text-sm text-muted sm:flex-row sm:justify-between">
-          <p>© 2026 Witness. All rights reserved.</p>
+          <p>
+            © {site.year} {site.name}. All rights reserved.
+          </p>
           <p>Built in Chandigarh, India.</p>
         </Container>
       </footer>

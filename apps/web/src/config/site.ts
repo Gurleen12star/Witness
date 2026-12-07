@@ -1,6 +1,8 @@
 /** Site-wide settings used by the page, the SEO tags and the prerender step. */
 export const site = {
   name: "Witness",
+  /** For the copyright line; set at build time so it never goes stale. */
+  year: __BUILD_YEAR__,
   title: "Witness | AI can write code. Can you?",
   description:
     "AI can write code. Can you? Witness helps students learn to code, not to prompt: it records every run of your code and shows why it worked or failed, line by line. Learn, prepare and build in web development, AI/ML, system design, HFT and data analytics.",

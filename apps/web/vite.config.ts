@@ -16,6 +16,9 @@ function themeBoot(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), themeBoot()],
+  // Set once per build and baked into both the prerendered HTML and the browser bundle, so the
+  // two always agree (a year read in the browser would mismatch the HTML after New Year).
+  define: { __BUILD_YEAR__: JSON.stringify(new Date().getFullYear()) },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
