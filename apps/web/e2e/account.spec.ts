@@ -56,10 +56,17 @@ test("a student can fill in the sign-up form and is told honestly what happened"
 
   await page.getByLabel("Full name").fill("Priya Sharma");
   await page.getByLabel("Email").fill("priya@college.edu");
+  await page.getByLabel("Date of birth").fill("2004-05-17");
+  await expect(page.getByText(/^You're \d+\.$/)).toBeVisible();
+  await page.getByLabel("I am a").selectOption("professional");
+  await page.getByLabel("Do you work in tech?").selectOption("tech");
+  await page.getByLabel("Your role").selectOption("software_developer");
   const password = page.getByLabel("Password", { exact: true });
   await password.fill("loops2026");
-  await page.getByRole("button", { name: "Show password" }).click();
+  await page.getByRole("button", { name: "Show password" }).first().click();
   await expect(password).toHaveAttribute("type", "text");
+  await page.getByLabel("Confirm password").fill("loops2026");
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
 
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status").filter({ hasText: "nothing was sent" })).toBeVisible();

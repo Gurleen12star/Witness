@@ -1,4 +1,11 @@
-import { useId, useState, type InputHTMLAttributes, type Ref } from "react";
+import {
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+} from "react";
 import { passwordChecks } from "./auth";
 
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className"> & {
@@ -149,6 +156,147 @@ export function PasswordField({
           ))}
         </ul>
       )}
+      {error && <ErrorText id={errorId} message={error} />}
+    </div>
+  );
+}
+
+type SelectProps = Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  "id" | "className" | "children"
+> & {
+  label: string;
+  options: readonly { id: string; label: string }[];
+  /** Shown first while nothing is chosen. */
+  placeholder: string;
+  error?: string | undefined;
+  selectRef?: Ref<HTMLSelectElement>;
+};
+
+/**
+ * A labelled dropdown. Native, so phones show their own picker and screen readers know it; the
+ * empty first option means nothing is chosen until the student chooses.
+ */
+export function SelectField({
+  label,
+  options,
+  placeholder,
+  error,
+  selectRef,
+  ...select
+}: SelectProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[0.875rem] font-medium text-ink">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          {...select}
+          id={id}
+          ref={selectRef}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={`${inputBase} ${borderFor(error)} appearance-none pr-10 ${select.value ? "" : "text-muted"}`}
+        >
+          <option value="" disabled>
+            {placeholder}
+          </option>
+          {options.map((option) => (
+            <option key={option.id} value={option.id} className="text-ink">
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted"
+          fill="none"
+        >
+          <path
+            d="m4 6 4 4 4-4"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+      {error && <ErrorText id={errorId} message={error} />}
+    </div>
+  );
+}
+
+type DateProps = Omit<FieldProps, "type" | "max" | "min"> & {
+  /** A line under the field, such as the age the date gives. Read out with the field. */
+  hint?: string | undefined;
+  /** The latest date allowed. Set after the page loads, so the prerendered HTML never holds it. */
+  max?: string | undefined;
+};
+
+/** A date of birth. Phones show their own date picker; the hint confirms the age it gives. */
+export function DateField({ label, error, inputRef, hint, max, ...input }: DateProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [hint && !error ? hintId : "", error ? errorId : ""]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[0.875rem] font-medium text-ink">
+        {label}
+      </label>
+      <input
+        {...input}
+        id={id}
+        ref={inputRef}
+        type="date"
+        min="1900-01-01"
+        max={max}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+        className={`${inputBase} ${borderFor(error)}`}
+      />
+      {hint && !error && (
+        <p id={hintId} aria-live="polite" className="mt-1.5 text-[0.8125rem] text-muted">
+          {hint}
+        </p>
+      )}
+      {error && <ErrorText id={errorId} message={error} />}
+    </div>
+  );
+}
+
+type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className" | "type"> & {
+  children: ReactNode;
+  error?: string | undefined;
+  inputRef?: Ref<HTMLInputElement>;
+};
+
+/** A checkbox whose label can hold links, such as accepting the Terms. */
+export function CheckboxField({ children, error, inputRef, ...input }: CheckboxProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <div className="flex items-start gap-3">
+        <input
+          {...input}
+          id={id}
+          ref={inputRef}
+          type="checkbox"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={`mt-0.5 size-5 shrink-0 cursor-pointer rounded border accent-ink ${borderFor(error)}`}
+        />
+        <label htmlFor={id} className="cursor-pointer text-[0.875rem] leading-relaxed text-ink">
+          {children}
+        </label>
+      </div>
       {error && <ErrorText id={errorId} message={error} />}
     </div>
   );

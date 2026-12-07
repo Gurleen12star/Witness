@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthCard } from "./AuthCard";
@@ -9,7 +9,12 @@ afterEach(() => vi.unstubAllGlobals());
 async function fillSignUp(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Full name"), "Priya Sharma");
   await user.type(screen.getByLabelText("Email"), "priya@college.edu");
+  fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2004-05-17" } });
+  await user.selectOptions(screen.getByLabelText("I am a"), "student");
+  await user.selectOptions(screen.getByLabelText("What are you studying?"), "be_btech");
   await user.type(screen.getByLabelText("Password"), "loops2026");
+  await user.type(screen.getByLabelText("Confirm password"), "loops2026");
+  await user.click(screen.getByRole("checkbox", { name: /I agree to the Terms of Use/ }));
 }
 
 describe("AuthCard", () => {
@@ -72,9 +77,135 @@ describe("AuthCard", () => {
     await user.type(password, "loops2026");
     expect(screen.getByText(/At least 8 characters/)).toHaveTextContent("done");
     expect(password).toHaveAttribute("type", "password");
-    await user.click(screen.getByRole("button", { name: "Show password" }));
+    const [show] = screen.getAllByRole("button", { name: "Show password" });
+    await user.click(show as HTMLElement);
     expect(password).toHaveAttribute("type", "text");
     expect(screen.getByRole("button", { name: "Hide password" })).toBeInTheDocument();
+  });
+
+  it("asks the one follow-up question for each role", async () => {
+    const user = userEvent.setup();
+    render(<AuthCard config={{}} />);
+    const role = screen.getByLabelText("I am a");
+    expect(screen.queryByLabelText("What are you studying?")).not.toBeInTheDocument();
+
+    await user.selectOptions(role, "student");
+    expect(screen.getByLabelText("What are you studying?")).toBeInTheDocument();
+
+    await user.selectOptions(role, "professional");
+    expect(screen.queryByLabelText("What are you studying?")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Do you work in tech?"), "tech");
+    const jobRole = screen.getByLabelText("Your role");
+    expect(
+      within(jobRole).getByRole("option", { name: "Data, AI or machine learning" }),
+    ).toBeInTheDocument();
+    await user.selectOptions(jobRole, "data_ai");
+    // Switching to non-tech offers non-tech roles and clears the tech one.
+    await user.selectOptions(screen.getByLabelText("Do you work in tech?"), "non_tech");
+    expect(screen.getByLabelText("Your role")).toHaveValue("");
+    expect(
+      within(screen.getByLabelText("Your role")).getByRole("option", { name: "Marketing" }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(role, "faculty");
+    expect(screen.getByLabelText("Your department")).toBeInTheDocument();
+  });
+
+  it("says the age back as the date of birth is entered", () => {
+    render(<AuthCard config={{}} />);
+    const dob = screen.getByLabelText("Date of birth");
+    fireEvent.change(dob, { target: { value: "2004-05-17" } });
+    expect(dob).toHaveAccessibleDescription(/^You're \d+\.$/);
+    fireEvent.change(dob, { target: { value: `${new Date().getFullYear() - 15}-01-01` } });
+    expect(dob).toHaveAccessibleDescription(/need a parent's permission/);
+  });
+
+  it("checks the password is typed the same twice, and the Terms are accepted", async () => {
+    const user = userEvent.setup();
+    render(<AuthCard config={{}} />);
+    await fillSignUp(user);
+    await user.type(screen.getByLabelText("Confirm password"), "x");
+    await user.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    const confirm = screen.getByLabelText("Confirm password");
+    expect(confirm).toHaveFocus();
+    expect(confirm).toHaveAccessibleDescription("The passwords don't match.");
+    expect(screen.getByRole("checkbox", { name: /I agree/ })).toHaveAccessibleDescription(
+      /Accept the Terms/,
+    );
+  });
+
+  it("links the Terms and Privacy Notice in a new tab, so the form keeps its answers", () => {
+    render(<AuthCard config={{}} />);
+    const terms = screen.getByRole("link", { name: "Terms of Use" });
+    expect(terms).toHaveAttribute("href", "../legal/#terms");
+    expect(terms).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Privacy Notice" })).toHaveAttribute(
+      "href",
+      "../legal/#privacy",
+    );
+  });
+
+  it("asks the student to check their email once the API accepts the sign-up", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ status: "verify_email" }), { status: 202 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AuthCard config={{ authEndpoint: "https://api.example/auth" }} />);
+    await fillSignUp(user);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
+    expect(screen.getByText("priya@college.edu")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect(screen.getByLabelText("Email")).toHaveValue("priya@college.edu");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+  });
+
+  it("puts the API's reasons on the right fields", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              error: {
+                code: "role_needs_adult",
+                message: "x",
+                fields: { role: "Professionals must be 18 or over." },
+              },
+            }),
+            { status: 400 },
+          ),
+      ),
+    );
+    render(<AuthCard config={{ authEndpoint: "https://api.example/auth" }} />);
+    await fillSignUp(user);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    const role = await screen.findByLabelText("I am a");
+    expect(role).toHaveAccessibleDescription("Professionals must be 18 or over.");
+    expect(role).toHaveFocus();
+  });
+
+  it("explains a sign-in with a provider that came back without signing in, until the student moves on", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/auth/?mode=login&error=email_unverified");
+    render(<AuthCard config={{}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/email isn't verified/);
+    await user.click(screen.getByRole("tab", { name: "Sign up" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
+  it("offers a way back in for a forgotten password", () => {
+    window.history.replaceState(null, "", "/auth/?mode=login");
+    render(<AuthCard config={{}} />);
+    expect(screen.getByRole("link", { name: "Forgot your password?" })).toHaveAttribute(
+      "href",
+      "../auth/continue/?step=forgot",
+    );
   });
 
   it("says plainly that nothing was sent while accounts aren't open", async () => {

@@ -88,4 +88,19 @@ for (const viewport of VIEWPORTS) {
       contentType: "image/png",
     });
   });
+
+  for (const [path, heading] of [
+    ["/auth/continue/?step=forgot", "Forgot your password?"],
+    ["/legal/", "Terms and privacy"],
+  ] as const) {
+    test(`${size} shows ${path} without sideways scroll`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      const overflow = await measureOverflow(page);
+      expect(overflow.offenders, "elements wider than the viewport").toEqual([]);
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.width);
+    });
+  }
 }

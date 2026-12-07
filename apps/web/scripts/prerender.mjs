@@ -28,6 +28,8 @@ const ssrDir = `${root}dist-ssr`;
 const PAGES = [
   { id: "home", file: "index.html" },
   { id: "auth", file: "auth/index.html" },
+  { id: "continue", file: "auth/continue/index.html" },
+  { id: "legal", file: "legal/index.html" },
 ];
 
 const server = await import(pathToFileURL(`${ssrDir}/entry-server.js`).href);

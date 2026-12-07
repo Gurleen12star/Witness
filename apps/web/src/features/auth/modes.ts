@@ -8,12 +8,26 @@ import {
   validateSignUp,
   type AuthConfig,
   type AuthOutcome,
-  type Field,
   type FieldErrors,
+  type SignUpInput,
 } from "./auth";
 
-/** What the student has typed into the account form. */
-export type Values = { name: string; email: string; password: string };
+/** What the student has typed into the account form. Log-in uses only the email and password. */
+export type Values = SignUpInput;
+
+export const EMPTY: Values = {
+  name: "",
+  email: "",
+  password: "",
+  confirmPassword: "",
+  dateOfBirth: "",
+  role: "",
+  degree: "",
+  track: "",
+  jobRole: "",
+  department: "",
+  acceptTerms: false,
+};
 
 /** A message under the form: an error to fix, or information with an optional demo link. */
 export type Notice = { tone: "error" | "info"; message: string; demo?: boolean };
@@ -24,8 +38,8 @@ export type ModeSpec = {
   lead: string;
   submit: string;
   busy: string;
-  /** The inputs the form shows, in order. */
-  fields: readonly Field[];
+  /** Whether this form is the full sign-up, with its extra questions. */
+  signUp: boolean;
   emailLabel: string;
   emailPlaceholder: string;
   passwordLabel: string;
@@ -45,15 +59,15 @@ export const MODES: Record<AuthMode, ModeSpec> = {
     title: "Create your account",
     lead: "Learn to code, not to prompt. It takes a minute.",
     submit: "Create account",
-    busy: "Creating your account",
-    fields: ["name", "email", "password"],
+    busy: "Sending your confirmation link",
+    signUp: true,
     emailLabel: "Email",
     emailPlaceholder: "name@example.com",
     passwordLabel: "Password",
     passwordAutocomplete: "new-password",
     passwordRules: true,
     providers: "signup",
-    validate: validateSignUp,
+    validate: (values) => validateSignUp(values),
     send: (values, config) => signUp(values, config),
     notOpen: {
       tone: "info",
@@ -66,7 +80,7 @@ export const MODES: Record<AuthMode, ModeSpec> = {
     lead: "Log in to pick up where you left off.",
     submit: "Log in",
     busy: "Logging you in",
-    fields: ["email", "password"],
+    signUp: false,
     emailLabel: "Email",
     emailPlaceholder: "name@example.com",
     passwordLabel: "Password",
@@ -86,7 +100,7 @@ export const MODES: Record<AuthMode, ModeSpec> = {
     lead: "Your college has already made your account. Use the college email and password it gave you.",
     submit: "Log in",
     busy: "Logging you in",
-    fields: ["email", "password"],
+    signUp: false,
     emailLabel: "College email",
     emailPlaceholder: "roll.number@college.edu.in",
     passwordLabel: "Password from your college",
@@ -101,6 +115,36 @@ export const MODES: Record<AuthMode, ModeSpec> = {
       demo: true,
     },
   },
+};
+
+/**
+ * Why a sign-in with Google, Microsoft or GitHub came back without signing in. The API sends the
+ * student back to this page with one of these codes in `?error=`.
+ */
+export const SIGN_IN_ERROR_CODES = [
+  "oauth_cancelled",
+  "oauth_failed",
+  "oauth_expired",
+  "email_unverified",
+  "account_conflict",
+  "account_suspended",
+  "parental_consent_pending",
+  "provider_unavailable",
+] as const;
+export type SignInError = (typeof SIGN_IN_ERROR_CODES)[number] | "none";
+
+export const SIGN_IN_ERRORS: Record<Exclude<SignInError, "none">, string> = {
+  oauth_cancelled: "Sign-in was cancelled. Choose another way to continue, or try again.",
+  oauth_failed:
+    "We couldn't finish signing you in with that account. Try again, or use your email.",
+  oauth_expired: "That sign-in took too long or started in another browser. Try again here.",
+  email_unverified:
+    "That account's email isn't verified, so it can't sign you in. Verify it with the provider, or sign up with your email.",
+  account_conflict:
+    "Your Witness account is already connected to a different account with that provider. Use that one, or your email.",
+  account_suspended: "This account is suspended. Write to us if you think that's a mistake.",
+  parental_consent_pending: "This account is waiting for a parent's permission.",
+  provider_unavailable: "That sign-in option isn't available yet. Use your email for now.",
 };
 
 export const FAILED: Notice = {

@@ -4,6 +4,8 @@ import { App } from "./App";
 import { ErrorBoundary } from "./components/errors/ErrorBoundary";
 import { PageFallback } from "./components/errors/SectionFallback";
 import { AuthPage } from "./features/auth/AuthPage";
+import { ContinuePage } from "./features/auth/ContinuePage";
+import { LegalPage } from "./features/legal/LegalPage";
 import type { PageId } from "./config/site";
 
 export { buildHeadTags, normalizeSiteUrl } from "./seo/head";
@@ -11,6 +13,8 @@ export { buildHeadTags, normalizeSiteUrl } from "./seo/head";
 const pages: Record<PageId, () => ReactNode> = {
   home: () => <App />,
   auth: () => <AuthPage />,
+  continue: () => <ContinuePage />,
+  legal: () => <LegalPage />,
 };
 
 /** The same tree the browser hydrates, boundary included, so the two always match. */

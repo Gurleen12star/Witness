@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LEGAL_VERSIONS } from "@witness/shared";
 import {
+  ageToday,
   institutionLogIn,
+  needsParent,
+  readError,
+  type SignUpInput,
   isPersonalEmail,
   logIn,
   passwordChecks,
@@ -11,26 +16,110 @@ import {
   validateSignUp,
 } from "./auth";
 
-const student = { name: "Priya Sharma", email: "priya@college.edu", password: "loops2026" };
+const NOW = new Date("2026-12-07T06:00:00Z");
+
+const student: SignUpInput = {
+  name: "Priya Sharma",
+  email: "priya@college.edu",
+  password: "loops2026",
+  confirmPassword: "loops2026",
+  dateOfBirth: "2004-05-17",
+  role: "student",
+  degree: "be_btech",
+  track: "",
+  jobRole: "",
+  department: "",
+  acceptTerms: true,
+};
 
 function respond(status: number, body?: unknown) {
   const fetchMock = vi.fn(
-    async () => new Response(body === undefined ? null : JSON.stringify(body), { status }),
+    // The parameters give the mock's calls a type tests can read.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    async (_url: string, _init?: RequestInit) =>
+      new Response(body === undefined ? null : JSON.stringify(body), { status }),
   );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
+const sentBody = (fetchMock: ReturnType<typeof respond>) =>
+  JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("validation", () => {
   it("accepts a complete sign-up and explains each missing piece", () => {
-    expect(validateSignUp(student)).toEqual({});
-    expect(validateSignUp({ name: " ", email: "priya@", password: "short" })).toEqual({
+    expect(validateSignUp(student, NOW)).toEqual({});
+    expect(
+      validateSignUp(
+        {
+          ...student,
+          name: " ",
+          email: "priya@",
+          password: "short",
+          confirmPassword: "",
+          dateOfBirth: "",
+          role: "",
+          acceptTerms: false,
+        },
+        NOW,
+      ),
+    ).toEqual({
       name: "Enter your name.",
       email: "Enter an email address like name@college.edu.",
+      dateOfBirth: "Enter your date of birth.",
+      role: "Choose whether you're a student, a professional or faculty.",
       password: "Use at least 8 characters, with a letter and a number.",
+      confirmPassword: "Type your password again.",
+      acceptTerms: "Accept the Terms and Privacy Notice to continue.",
     });
+  });
+
+  it("needs the password typed the same twice", () => {
+    expect(validateSignUp({ ...student, confirmPassword: "loops2027" }, NOW)).toEqual({
+      confirmPassword: "The passwords don't match.",
+    });
+  });
+
+  it("asks the follow-up for the chosen role only", () => {
+    expect(validateSignUp({ ...student, degree: "" }, NOW)).toEqual({
+      degree: "Choose what you're studying.",
+    });
+    expect(validateSignUp({ ...student, role: "professional", degree: "" }, NOW)).toEqual({
+      track: "Choose tech or non-tech.",
+    });
+    expect(validateSignUp({ ...student, role: "professional", track: "tech" }, NOW)).toEqual({
+      jobRole: "Choose your role.",
+    });
+    expect(validateSignUp({ ...student, role: "faculty", department: "cse_it" }, NOW)).toEqual({});
+  });
+
+  it("checks the age: real date, old enough, adults for professional and faculty", () => {
+    expect(validateSignUp({ ...student, dateOfBirth: "2004-02-30" }, NOW).dateOfBirth).toBe(
+      "Enter your date of birth.",
+    );
+    expect(validateSignUp({ ...student, dateOfBirth: "2030-01-01" }, NOW).dateOfBirth).toBe(
+      "Enter your date of birth.",
+    );
+    expect(validateSignUp({ ...student, dateOfBirth: "2016-01-01" }, NOW).dateOfBirth).toMatch(
+      /13 and over/,
+    );
+    expect(validateSignUp({ ...student, dateOfBirth: "2009-01-01" }, NOW)).toEqual({});
+    expect(
+      validateSignUp(
+        { ...student, dateOfBirth: "2009-01-01", role: "faculty", department: "civil" },
+        NOW,
+      ).role,
+    ).toMatch(/18 or over/);
+  });
+
+  it("says the age back, in India's calendar", () => {
+    expect(ageToday("2008-12-08", new Date("2026-12-07T18:00:00Z"))).toBe(17);
+    expect(ageToday("2008-12-08", new Date("2026-12-07T20:00:00Z"))).toBe(18);
+    expect(ageToday("2008-13-08", NOW)).toBeNull();
+    expect(needsParent("2009-01-01", NOW)).toBe(true);
+    expect(needsParent("2004-01-01", NOW)).toBe(false);
   });
 
   it("checks password length and the letter-and-number mix separately", () => {
@@ -57,53 +146,82 @@ describe("signUp", () => {
     expect(await signUp(student, { earlyAccessEndpoint: "https://api.example/early" })).toEqual({
       kind: "waitlisted",
     });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.example/early",
-      expect.objectContaining({ body: JSON.stringify({ email: "priya@college.edu" }) }),
-    );
+    expect(sentBody(fetchMock)).toEqual({ email: "priya@college.edu" });
   });
 
-  it("creates the account and follows a same-site redirect only", async () => {
-    const fetchMock = respond(201, { redirect: "/app/" });
-    expect(await signUp(student, { authEndpoint: "https://api.example/auth/" })).toEqual({
-      kind: "signed-in",
-      redirect: "/app/",
-    });
-    expect(fetchMock).toHaveBeenCalledWith("https://api.example/auth/signup", expect.anything());
-
-    for (const elsewhere of ["https://evil.example", "//evil.example", "/\\evil.example"]) {
-      respond(201, { redirect: elsewhere });
-      expect(await signUp(student, { authEndpoint: "https://api.example/auth" })).toEqual({
-        kind: "signed-in",
-        redirect: "/",
-      });
-    }
-  });
-
-  it("asks a visitor who signs up too often to wait", async () => {
-    respond(429);
-    expect(await signUp(student, { authEndpoint: "https://api.example/auth" })).toMatchObject({
-      kind: "rejected",
-      message: expect.stringMatching(/wait a minute/i),
+  it("sends the answers for the chosen role and the versions accepted, then asks to check email", async () => {
+    const fetchMock = respond(202, { status: "verify_email" });
+    expect(
+      await signUp(
+        { ...student, track: "tech", jobRole: "data_ai", department: "civil" },
+        { authEndpoint: "https://api.example/auth/" },
+      ),
+    ).toEqual({ kind: "check-email" });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.example/auth/signup");
+    expect(sentBody(fetchMock)).toEqual({
+      name: "Priya Sharma",
+      email: "priya@college.edu",
+      password: "loops2026",
+      confirmPassword: "loops2026",
+      dateOfBirth: "2004-05-17",
+      role: "student",
+      degree: "be_btech",
+      acceptTerms: true,
+      termsVersion: LEGAL_VERSIONS.terms,
+      privacyVersion: LEGAL_VERSIONS.privacy,
     });
   });
 
-  it("points a taken email to log in, and passes on the server's reason for bad details", async () => {
-    respond(409);
-    expect(await signUp(student, { authEndpoint: "https://api.example" })).toMatchObject({
-      kind: "rejected",
-      field: "email",
+  it("puts the server's reasons on the fields they belong to", async () => {
+    respond(400, {
+      error: {
+        code: "invalid_request",
+        message: "Check the highlighted details.",
+        fields: { role: "Choose one." },
+      },
     });
-    respond(422, { message: "Use your college email." });
     expect(await signUp(student, { authEndpoint: "https://api.example" })).toEqual({
       kind: "rejected",
-      message: "Use your college email.",
+      fields: { role: "Choose one." },
     });
   });
 
-  it("throws when the server fails, so the form can offer to try again", async () => {
+  it("explains refusals that aren't about one field", async () => {
+    respond(403, {
+      error: {
+        code: "parental_consent_required",
+        message: "Students under 18 need a parent's permission.",
+      },
+    });
+    expect(await signUp(student, { authEndpoint: "https://api.example" })).toEqual({
+      kind: "rejected",
+      message: "Students under 18 need a parent's permission.",
+    });
+    respond(429);
+    expect(await signUp(student, { authEndpoint: "https://api.example" })).toMatchObject({
+      message: expect.stringMatching(/Too many tries/),
+    });
+  });
+
+  it("throws when the server fails or answers oddly, so the form can offer to try again", async () => {
     respond(503);
     await expect(signUp(student, { authEndpoint: "https://api.example" })).rejects.toThrow(/503/);
+    respond(400, "not json we know");
+    await expect(signUp(student, { authEndpoint: "https://api.example" })).rejects.toThrow(/400/);
+  });
+});
+
+describe("readError", () => {
+  it("keeps only the strings it expects, cut to size", async () => {
+    const error = await readError(
+      new Response(
+        JSON.stringify({
+          error: { code: "x", message: "m".repeat(500), fields: { email: "e", role: 3 } },
+        }),
+      ),
+    );
+    expect(error).toEqual({ code: "x", message: "m".repeat(300), fields: { email: "e" } });
+    expect(await readError(new Response("<html>"))).toBeNull();
   });
 });
 
@@ -125,7 +243,12 @@ describe("logIn", () => {
     respond(401);
     expect(await logIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
       kind: "rejected",
-      field: "password",
+      fields: { password: expect.any(String) },
+    });
+    respond(403, { error: { code: "account_suspended", message: "This account is suspended." } });
+    expect(await logIn(details, { authEndpoint: "https://api.example" })).toEqual({
+      kind: "rejected",
+      message: "This account is suspended.",
     });
     respond(429);
     expect(await logIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
@@ -167,11 +290,11 @@ describe("college accounts", () => {
     );
     respond(401);
     expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
-      field: "password",
+      fields: { password: expect.any(String) },
     });
     respond(404);
     expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
-      field: "email",
+      fields: { email: expect.any(String) },
     });
     respond(403);
     expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({

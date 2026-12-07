@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Tabs } from "@/components/ui/Tabs";
-import { links, type AuthMode } from "@/config/site";
+import { links, pageHref, type AuthMode } from "@/config/site";
 import { useSearchParam } from "@/hooks/useSearchParam";
 import {
+  defaultAuthConfig,
+  focusField,
   PROVIDERS,
   providerUrl,
   type AuthConfig,
@@ -13,9 +15,19 @@ import {
   type Provider,
 } from "./auth";
 import { PasswordField, TextField } from "./fields";
-import { FAILED, MODES, type Notice, type Values } from "./modes";
+import {
+  EMPTY,
+  FAILED,
+  MODES,
+  SIGN_IN_ERROR_CODES,
+  SIGN_IN_ERRORS,
+  type Notice,
+  type SignInError,
+  type Values,
+} from "./modes";
+import { ProfileFields, TermsField } from "./ProfileFields";
 import { ProviderButtons } from "./ProviderButtons";
-import { cardLink, NoticeBox, Spinner, Waitlisted } from "./ui";
+import { cardLink, CheckEmail, NoticeBox, Spinner, Waitlisted } from "./ui";
 
 const MODE_IDS: readonly AuthMode[] = ["signup", "login", "institution"];
 
@@ -32,15 +44,20 @@ const PERSONAL_MODES = [
   { id: "login", label: "Log in" },
 ] as const satisfies readonly { id: PersonalMode; label: string }[];
 
-/** Field order, so the first field with a problem gets focus. */
-const FIELD_ORDER: readonly Field[] = ["name", "email", "password"];
-
-const EMPTY: Values = { name: "", email: "", password: "" };
-
-const defaultConfig: AuthConfig = {
-  authEndpoint: import.meta.env.VITE_AUTH_ENDPOINT,
-  earlyAccessEndpoint: import.meta.env.VITE_EARLY_ACCESS_ENDPOINT,
-};
+/** Field order on the page, so the first field with a problem gets focus. */
+const FIELD_ORDER: readonly Field[] = [
+  "name",
+  "email",
+  "dateOfBirth",
+  "role",
+  "degree",
+  "track",
+  "jobRole",
+  "department",
+  "password",
+  "confirmPassword",
+  "acceptTerms",
+];
 
 /**
  * The white account card. Students joining on their own sign up or log in with an email or
@@ -48,7 +65,7 @@ const defaultConfig: AuthConfig = {
  * email and password the college gave them. The form shown lives in the address bar
  * (`?mode=login`, `?mode=institution`), so each can be linked to directly.
  */
-export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
+export function AuthCard({ config = defaultAuthConfig }: { config?: AuthConfig }) {
   const [mode, setMode] = useSearchParam<AuthMode>("mode", MODE_IDS, "signup");
   // Coming back from the college form returns to whichever personal form was open last.
   const [lastPersonal, setLastPersonal] = useState<PersonalMode>(
@@ -60,7 +77,14 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [waitlisted, setWaitlisted] = useState(false);
-  const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // A sign-in with Google, Microsoft or GitHub that didn't work comes back with ?error=.
+  const [signInError, setSignInError] = useSearchParam<SignInError>(
+    "error",
+    SIGN_IN_ERROR_CODES,
+    "none",
+  );
 
   // Coming back with the browser's Back button after leaving for a provider restores this page
   // from memory, still busy; make it usable again.
@@ -87,26 +111,35 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
     if (next === mode) return;
     setMode(next);
     if (next !== "institution") setLastPersonal(next);
-    // The email carries over between forms; the password never does.
-    setValues((current) => ({ ...current, password: "" }));
+    // The email carries over between forms; passwords never do.
+    setValues((current) => ({ ...current, password: "", confirmPassword: "" }));
     setAttempted(false);
     setServerErrors({});
     setNotice(null);
+    setSignInError("none");
   }
 
-  function edit(field: Field, value: string) {
+  function edit<F extends Field>(field: F, value: Values[F]) {
     setValues((current) => ({ ...current, [field]: value }));
     if (serverErrors[field]) setServerErrors((current) => ({ ...current, [field]: undefined }));
   }
 
   function focus(field: Field) {
-    inputs.current[field]?.focus();
+    focusField(form.current, field);
   }
+
+  // The provider's reason shows until the student does something else.
+  const shown: Notice | null =
+    notice ??
+    (signInError === "none" ? null : { tone: "error", message: SIGN_IN_ERRORS[signInError] });
 
   function handle(outcome: AuthOutcome) {
     switch (outcome.kind) {
       case "signed-in":
         window.location.assign(outcome.redirect);
+        return;
+      case "check-email":
+        setSentTo(values.email.trim());
         return;
       case "waitlisted":
         setWaitlisted(true);
@@ -114,13 +147,15 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
       case "not-open":
         setNotice(spec.notOpen);
         return;
-      case "rejected":
-        if (outcome.field) {
-          setServerErrors({ [outcome.field]: outcome.message });
-          focus(outcome.field);
+      case "rejected": {
+        const first = FIELD_ORDER.find((field) => outcome.fields?.[field]);
+        if (first && outcome.fields) {
+          setServerErrors(outcome.fields);
+          focus(first);
         } else {
-          setNotice({ tone: "error", message: outcome.message });
+          setNotice({ tone: "error", message: outcome.message ?? FAILED.message });
         }
+      }
     }
   }
 
@@ -130,6 +165,7 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
     setAttempted(true);
     setServerErrors({});
     setNotice(null);
+    setSignInError("none");
     const problems = spec.validate(values);
     const first = FIELD_ORDER.find((field) => problems[field]);
     if (first) {
@@ -161,6 +197,20 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
     // The accounts API takes over from here and sends the student back when done.
     setBusy(true);
     window.location.assign(url);
+  }
+
+  if (sentTo) {
+    return (
+      <Card footer={false}>
+        <CheckEmail
+          email={sentTo}
+          onChangeEmail={() => {
+            setSentTo(null);
+            setValues((current) => ({ ...current, password: "", confirmPassword: "" }));
+          }}
+        />
+      </Card>
+    );
   }
 
   if (waitlisted) {
@@ -224,13 +274,14 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
           )}
 
           <form
+            ref={form}
             onSubmit={onSubmit}
             noValidate
             aria-labelledby="auth-title"
             aria-busy={busy}
             className="mt-5 flex flex-col gap-4"
           >
-            {spec.fields.includes("name") && (
+            {spec.signUp && (
               <TextField
                 label="Full name"
                 name="name"
@@ -238,9 +289,6 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
                 value={values.name}
                 onChange={(event) => edit("name", event.target.value)}
                 error={errors.name}
-                inputRef={(element) => {
-                  inputs.current.name = element;
-                }}
               />
             )}
             <TextField
@@ -255,26 +303,51 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
               value={values.email}
               onChange={(event) => edit("email", event.target.value)}
               error={errors.email}
-              inputRef={(element) => {
-                inputs.current.email = element;
-              }}
             />
-            <PasswordField
-              // A fresh field per form, so a revealed password is hidden again after switching.
-              key={mode}
-              label={spec.passwordLabel}
-              name="password"
-              autoComplete={spec.passwordAutocomplete}
-              value={values.password}
-              onChange={(event) => edit("password", event.target.value)}
-              error={errors.password}
-              showRules={spec.passwordRules}
-              inputRef={(element) => {
-                inputs.current.password = element;
-              }}
-            />
+            {spec.signUp && <ProfileFields values={values} errors={errors} onChange={edit} />}
+            <div>
+              <PasswordField
+                // A fresh field per form, so a revealed password is hidden again after switching.
+                key={mode}
+                label={spec.passwordLabel}
+                name="password"
+                autoComplete={spec.passwordAutocomplete}
+                value={values.password}
+                onChange={(event) => edit("password", event.target.value)}
+                error={errors.password}
+                showRules={spec.passwordRules}
+              />
+              {mode === "login" && (
+                <p className="mt-2 text-right text-[0.8125rem]">
+                  <a
+                    href={pageHref("continue", { from: "auth", query: "?step=forgot" })}
+                    className={cardLink}
+                  >
+                    Forgot your password?
+                  </a>
+                </p>
+              )}
+            </div>
+            {spec.signUp && (
+              <>
+                <PasswordField
+                  label="Confirm password"
+                  name="confirmPassword"
+                  autoComplete="new-password"
+                  value={values.confirmPassword}
+                  onChange={(event) => edit("confirmPassword", event.target.value)}
+                  error={errors.confirmPassword}
+                />
+                <TermsField
+                  checked={values.acceptTerms}
+                  onChange={(checked) => edit("acceptTerms", checked)}
+                  error={errors.acceptTerms}
+                  from="auth"
+                />
+              </>
+            )}
 
-            {notice && <NoticeBox notice={notice} />}
+            {shown && <NoticeBox notice={shown} />}
 
             <button
               type="submit"
@@ -285,16 +358,6 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
               {busy ? spec.busy : spec.submit}
             </button>
           </form>
-
-          {mode === "signup" && (
-            <p className="mt-4 text-[0.8125rem] leading-relaxed text-muted">
-              Your code stays yours.{" "}
-              <a href={links.homeFromAccount("#privacy")} className={cardLink}>
-                See how Witness handles it
-              </a>
-              .
-            </p>
-          )}
 
           {mode === "institution" && <CollegeHelp />}
         </div>

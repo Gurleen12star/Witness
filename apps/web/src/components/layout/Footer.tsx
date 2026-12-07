@@ -1,4 +1,4 @@
-import { navigation, site } from "@/config/site";
+import { navigation, pageHref, site } from "@/config/site";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "./Logo";
 
@@ -27,7 +27,15 @@ export function Footer() {
           <p>
             © {site.year} {site.name}. All rights reserved.
           </p>
-          <p>Built in Chandigarh, India.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <a href={pageHref("legal", { hash: "#terms" })} className="hover:text-ink">
+              Terms
+            </a>
+            <a href={pageHref("legal", { hash: "#privacy" })} className="hover:text-ink">
+              Privacy
+            </a>
+            <span>Built in Chandigarh, India.</span>
+          </div>
         </div>
       </Container>
     </footer>

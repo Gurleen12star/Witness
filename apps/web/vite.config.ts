@@ -27,7 +27,12 @@ export default defineConfig({
     manifest: true,
     rolldownOptions: {
       // Each page is its own HTML entry, so the account page never loads the landing page's code.
-      input: { index: page("./index.html"), auth: page("./auth/index.html") },
+      input: {
+        index: page("./index.html"),
+        auth: page("./auth/index.html"),
+        continue: page("./auth/continue/index.html"),
+        legal: page("./legal/index.html"),
+      },
     },
   },
 });

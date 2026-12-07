@@ -7,6 +7,11 @@ export const site = {
   description:
     "AI can write code. Can you? Witness helps students learn to code, not to prompt: it records every run of your code and shows why it worked or failed, line by line. Learn, prepare and build in web development, AI/ML, system design, HFT and data analytics.",
   shortDescription: "Learn to code. Not to prompt.",
+  /**
+   * Where students write about their data and accounts. Named in the Privacy Notice, as the DPDP
+   * Act requires. Replace with the real inbox once the domain is bought.
+   */
+  privacyEmail: "privacy@witness.example",
   locale: "en_IN",
   themeColor: { light: "#ffffff", dark: "#000000" },
   keywords: [
@@ -32,7 +37,7 @@ export const navigation = [
   { label: "FAQ", href: "#faq" },
 ] as const;
 
-export type PageId = "home" | "auth";
+export type PageId = "home" | "auth" | "continue" | "legal";
 
 /** What each page tells search engines and link previews. */
 export const pageMeta: Record<
@@ -48,6 +53,19 @@ export const pageMeta: Record<
     // An account form has nothing for search results; links from it still count.
     indexed: false,
   },
+  continue: {
+    path: "/auth/continue/",
+    title: "Your account | Witness",
+    description: "Confirm your email, reset your password or finish creating your Witness account.",
+    indexed: false,
+  },
+  legal: {
+    path: "/legal/",
+    title: "Terms of Use and Privacy Notice | Witness",
+    description:
+      "The terms for using Witness, and how Witness collects, uses and protects your personal data under India's DPDP Act.",
+    indexed: true,
+  },
 };
 
 /** The account page's forms: a personal sign-up or log-in, or a college account's log-in. */
@@ -56,13 +74,36 @@ export type AuthMode = "signup" | "login" | "institution";
 /** Some hosts don't serve a folder's index.html, so links there name the file. */
 const explicitIndex = import.meta.env.VITE_EXPLICIT_INDEX === "true";
 
+/** Each page's folder, and how deep it sits, for building links that work from any folder. */
+const FOLDERS: Record<PageId, string> = {
+  home: "",
+  auth: "auth/",
+  continue: "auth/continue/",
+  legal: "legal/",
+};
+const depth = (page: PageId) => FOLDERS[page].split("/").filter(Boolean).length;
+
+/** A relative link from one page to another, with an optional query string and hash. */
+export function pageHref(
+  to: PageId,
+  { from = "home", query = "", hash = "" }: { from?: PageId; query?: string; hash?: string } = {},
+): string {
+  const up = "../".repeat(depth(from));
+  const folder = FOLDERS[to];
+  const target = explicitIndex ? `${folder}index.html` : folder || (up ? "" : "./");
+  return `${up}${target}${query}${hash}`;
+}
+
+/** The steps the "continue" page handles; each arrives from an email or a provider. */
+export type ContinueStep = "verify" | "reset" | "forgot" | "finish";
+
 /** Links between the pages, relative so the site works from any folder. */
 export const links = {
   /** The landing page, from itself. */
-  home: explicitIndex ? "index.html" : "./",
+  home: pageHref("home"),
   /** The account page, from the landing page. Sign-up is the default mode. */
   account: (mode: AuthMode) =>
-    `${explicitIndex ? "auth/index.html" : "auth/"}${mode === "signup" ? "" : `?mode=${mode}`}`,
+    pageHref("auth", { query: mode === "signup" ? "" : `?mode=${mode}` }),
   /** The landing page, from the account page, optionally at a section such as "#tracks". */
-  homeFromAccount: (hash = "") => `${explicitIndex ? "../index.html" : "../"}${hash}`,
+  homeFromAccount: (hash = "") => pageHref("home", { from: "auth", hash }),
 };
