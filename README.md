@@ -44,10 +44,11 @@ pnpm dev          # start the web app at http://localhost:5173
 
 Copy `apps/web/.env.example` to `apps/web/.env` and fill in what you need.
 
-| Variable                     | Used for                                                     |
-| ---------------------------- | ------------------------------------------------------------ |
-| `SITE_URL`                   | Canonical URL, social image URLs and `sitemap.xml` at build  |
-| `VITE_EARLY_ACCESS_ENDPOINT` | Optional URL that receives early access sign-ups (JSON POST) |
+| Variable                     | Used for                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_URL`                   | Canonical URL, social image URLs and `sitemap.xml` at build                                                               |
+| `VITE_EARLY_ACCESS_ENDPOINT` | Optional URL that receives early access sign-ups (JSON POST)                                                              |
+| `VITE_AUTH_ENDPOINT`         | Optional accounts API: email, college and Google, Microsoft and GitHub sign-in; the routes it needs are in `.env.example` |
 
 ## How the landing page is built
 

@@ -100,3 +100,35 @@ test("the story waits to be played when less motion is asked for", async ({ page
     page.getByRole("figure").getByText("Before Witness.", { exact: true }),
   ).toBeVisible();
 });
+
+test("students with a college account log in with their college's details", async ({
+  page,
+  browserName,
+}) => {
+  await avoidFirefoxAriaReflectionCrash(page, browserName);
+  await page.goto("/auth/");
+  await page.getByRole("tab", { name: "College" }).click();
+  await expect(page).toHaveURL(/\?mode=institution$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Log in with your college" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /with Google/ })).toHaveCount(0);
+
+  await page.getByLabel("College email").fill("riya@gmail.com");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByText(/not a personal one like Gmail/)).toBeVisible();
+
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+});
+
+test("Google, Microsoft and GitHub are offered for personal accounts", async ({ page }) => {
+  await page.goto("/auth/?mode=login");
+  for (const name of ["Google", "Microsoft", "GitHub"]) {
+    await expect(page.getByRole("button", { name: `Log in with ${name}` })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Log in with Google" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Google sign-in" })).toBeVisible();
+});

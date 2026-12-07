@@ -27,7 +27,7 @@ describe("AuthCard", () => {
     expect(screen.getByLabelText("Password")).toHaveValue("");
     expect(window.location.search).toBe("?mode=login");
 
-    await user.click(screen.getByRole("button", { name: "Create an account" }));
+    await user.click(screen.getByRole("tab", { name: "Sign up" }));
     expect(window.location.search).toBe("");
   });
 
@@ -113,5 +113,72 @@ describe("AuthCard", () => {
     );
     await user.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't reach Witness/);
+  });
+
+  it("offers Google, Microsoft and GitHub, and says so plainly when they aren't connected", async () => {
+    const user = userEvent.setup();
+    render(<AuthCard config={{}} />);
+    for (const name of ["Google", "Microsoft", "GitHub"]) {
+      expect(screen.getByRole("button", { name: `Sign up with ${name}` })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("button", { name: "Sign up with GitHub" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/GitHub sign-in isn't connected yet/);
+  });
+
+  it("sends the browser to the accounts API to sign in with a provider", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/auth/?mode=login");
+    // jsdom can't navigate, so catch where the card sends the browser.
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    render(<AuthCard config={{ authEndpoint: "https://api.example/auth/" }} />);
+    await user.click(screen.getByRole("button", { name: "Log in with Microsoft" }));
+    expect(assign).toHaveBeenCalledWith("https://api.example/auth/oauth/microsoft?intent=login");
+    expect(screen.getByRole("button", { name: "Log in with Google" })).toBeDisabled();
+  });
+
+  it("switches to the college login, which asks for the college's details only", async () => {
+    const user = userEvent.setup();
+    render(<AuthCard config={{}} />);
+    await user.type(screen.getByLabelText("Email"), "riya@gmail.com");
+    await user.click(screen.getByRole("tab", { name: "College" }));
+
+    expect(window.location.search).toBe("?mode=institution");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Log in with your college" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Sign up" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /with Google/ })).not.toBeInTheDocument();
+
+    const email = screen.getByLabelText("College email");
+    expect(email).toHaveValue("riya@gmail.com");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(email).toHaveAccessibleDescription(/not a personal one like Gmail/);
+    expect(screen.getByLabelText("Password from your college")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+
+    // Back to the personal form that was open before.
+    await user.click(screen.getByRole("tab", { name: "Personal" }));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Create your account" }),
+    ).toBeInTheDocument();
+  });
+
+  it("logs in to a college account and explains an unknown college email", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/auth/?mode=institution");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    render(<AuthCard config={{ authEndpoint: "https://api.example" }} />);
+    const email = screen.getByLabelText("College email");
+    await user.type(email, "21cse042@college.edu.in");
+    await user.type(screen.getByLabelText("Password from your college"), "Temp-2026");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    expect(email).toHaveAccessibleDescription(/no college account for this email/);
+    expect(email).toHaveFocus();
   });
 });

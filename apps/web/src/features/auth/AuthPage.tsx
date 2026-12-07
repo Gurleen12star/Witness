@@ -57,7 +57,7 @@ export function AuthPage() {
               <StudentStory />
             </Suspense>
           </div>
-          <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:max-w-none">
+          <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:max-w-none lg:self-start">
             <AuthCard />
             <p className="mt-5 text-center text-[0.9375rem] text-muted">
               Not ready yet?{" "}

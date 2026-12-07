@@ -48,7 +48,8 @@ export const pageMeta: Record<
   },
 };
 
-export type AuthMode = "signup" | "login";
+/** The account page's forms: a personal sign-up or log-in, or a college account's log-in. */
+export type AuthMode = "signup" | "login" | "institution";
 
 /** Some hosts don't serve a folder's index.html, so links there name the file. */
 const explicitIndex = import.meta.env.VITE_EXPLICIT_INDEX === "true";
@@ -59,7 +60,7 @@ export const links = {
   home: explicitIndex ? "index.html" : "./",
   /** The account page, from the landing page. Sign-up is the default mode. */
   account: (mode: AuthMode) =>
-    `${explicitIndex ? "auth/index.html" : "auth/"}${mode === "login" ? "?mode=login" : ""}`,
+    `${explicitIndex ? "auth/index.html" : "auth/"}${mode === "signup" ? "" : `?mode=${mode}`}`,
   /** The landing page, from the account page, optionally at a section such as "#tracks". */
   homeFromAccount: (hash = "") => `${explicitIndex ? "../index.html" : "../"}${hash}`,
 };
