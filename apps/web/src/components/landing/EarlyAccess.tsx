@@ -90,6 +90,10 @@ function SignupForm({ endpoint }: { endpoint: string }) {
           type="email"
           name="email"
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={254}
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}

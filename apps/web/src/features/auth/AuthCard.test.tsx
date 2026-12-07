@@ -31,6 +31,20 @@ describe("AuthCard", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("keeps phone keyboards from changing emails and passwords, and caps their length", () => {
+    render(<AuthCard config={{}} />);
+    const email = screen.getByLabelText(/email/i);
+    const password = screen.getByLabelText(/^password/i);
+    for (const input of [email, password]) {
+      expect(input).toHaveAttribute("autocapitalize", "none");
+      expect(input).toHaveAttribute("autocorrect", "off");
+      expect(input).toHaveAttribute("spellcheck", "false");
+    }
+    expect(email).toHaveAttribute("maxlength", "254");
+    expect(password).toHaveAttribute("maxlength", "128");
+    expect(screen.getByLabelText(/name/i)).toHaveAttribute("maxlength", "100");
+  });
+
   it("opens on log in from a link", () => {
     window.history.replaceState(null, "", "/auth/?mode=login");
     render(<AuthCard config={{}} />);

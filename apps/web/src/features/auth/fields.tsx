@@ -12,6 +12,19 @@ const inputBase =
 
 const borderFor = (error?: string) => (error ? "border-signal" : "border-line-strong");
 
+/** Longest values the fields accept: the email limit from RFC 5321, generous room for the rest. */
+const MAX_LENGTH = { email: 254, password: 128, text: 100 } as const;
+
+/**
+ * Phone keyboards capitalise, autocorrect and spell-check by default. In an email or password
+ * that turns "ravi@" into "Ravi@" or a password into a dictionary word, so it's switched off.
+ */
+const literal = {
+  autoCapitalize: "none",
+  autoCorrect: "off",
+  spellCheck: false,
+} as const;
+
 function ErrorText({ id, message }: { id: string; message: string }) {
   return (
     <p id={id} className="mt-1.5 flex gap-1.5 text-[0.8125rem] leading-snug text-signal">
@@ -44,6 +57,8 @@ export function TextField({ label, error, inputRef, ...input }: FieldProps) {
         {label}
       </label>
       <input
+        maxLength={input.type === "email" ? MAX_LENGTH.email : MAX_LENGTH.text}
+        {...(input.type === "email" ? literal : {})}
         {...input}
         id={id}
         ref={inputRef}
@@ -84,6 +99,8 @@ export function PasswordField({
       </label>
       <div className="relative">
         <input
+          maxLength={MAX_LENGTH.password}
+          {...literal}
           {...input}
           id={id}
           ref={inputRef}
