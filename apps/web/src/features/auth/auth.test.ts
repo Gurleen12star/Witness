@@ -71,10 +71,20 @@ describe("signUp", () => {
     });
     expect(fetchMock).toHaveBeenCalledWith("https://api.example/auth/signup", expect.anything());
 
-    respond(201, { redirect: "https://evil.example" });
-    expect(await signUp(student, { authEndpoint: "https://api.example/auth" })).toEqual({
-      kind: "signed-in",
-      redirect: "/",
+    for (const elsewhere of ["https://evil.example", "//evil.example", "/\\evil.example"]) {
+      respond(201, { redirect: elsewhere });
+      expect(await signUp(student, { authEndpoint: "https://api.example/auth" })).toEqual({
+        kind: "signed-in",
+        redirect: "/",
+      });
+    }
+  });
+
+  it("asks a visitor who signs up too often to wait", async () => {
+    respond(429);
+    expect(await signUp(student, { authEndpoint: "https://api.example/auth" })).toMatchObject({
+      kind: "rejected",
+      message: expect.stringMatching(/wait a minute/i),
     });
   });
 

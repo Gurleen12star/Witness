@@ -1,4 +1,5 @@
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
+import { postJson, sameSitePath } from "@/lib/http";
 
 export type SignUpInput = { name: string; email: string; password: string };
 export type LogInInput = { email: string; password: string };
@@ -108,14 +109,7 @@ async function serverMessage(response: Response): Promise<string | undefined> {
   return undefined;
 }
 
-async function post(url: string, body: unknown): Promise<Response> {
-  return fetch(url, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-}
+const post = (url: string, body: unknown) => postJson(url, body, { credentials: "include" });
 
 async function signedIn(response: Response): Promise<AuthOutcome> {
   let redirect = "/";
@@ -128,8 +122,7 @@ async function signedIn(response: Response): Promise<AuthOutcome> {
       typeof body.redirect === "string"
     ) {
       // Only follow redirects within this site.
-      if (body.redirect.startsWith("/") && !body.redirect.startsWith("//"))
-        redirect = body.redirect;
+      redirect = sameSitePath(body.redirect) ?? redirect;
     }
   } catch {
     // No body: go to the site's home.
@@ -158,6 +151,9 @@ export async function signUp(input: SignUpInput, config: AuthConfig): Promise<Au
         field: "email",
         message: "An account already uses this email. Log in instead.",
       };
+    }
+    if (response.status === 429) {
+      return { kind: "rejected", message: "Too many tries. Wait a minute, then try again." };
     }
     if (response.status === 400 || response.status === 422) {
       return {
