@@ -78,7 +78,7 @@ test("the story plays the student before and after Witness by itself, and can be
   await figure.scrollIntoViewIfNeeded();
   await expect(figure.getByText("Before Witness.", { exact: true })).toBeVisible();
   await expect(figure.getByText("After Witness.", { exact: true })).toBeVisible({
-    timeout: 10_000,
+    timeout: 15_000,
   });
 
   await page.getByRole("button", { name: "Pause the story" }).click();
@@ -88,7 +88,7 @@ test("the story plays the student before and after Witness by itself, and can be
   );
   await page.getByRole("button", { name: "Play the story" }).click();
   await expect(figure.getByText("Before Witness.", { exact: true })).toBeVisible({
-    timeout: 10_000,
+    timeout: 15_000,
   });
 });
 

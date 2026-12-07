@@ -17,8 +17,11 @@ const CAPTIONS: Record<Moment, { label: string; text: string }> = {
 const TITLE =
   "The same student before and after Witness. Before: tired, under question marks, copying lab code from an AI chat while a clock races. After: smiling under a lightbulb, explaining their own code, with every test passing.";
 
-/** A long gap between frames (a hidden tab, a slow device) counts as one ordinary frame. */
-const MAX_FRAME_MS = 100;
+/**
+ * A gap this long between frames means the page was hidden, not slow, so the story picks up
+ * where it was instead of jumping ahead. Slow devices still play at the real speed.
+ */
+const HIDDEN_GAP_MS = 500;
 
 /** Whether the element is on screen; true until known, and where it can't be known. */
 function useOnScreen(ref: React.RefObject<Element | null>) {
@@ -60,7 +63,10 @@ export function StudentStory() {
     let frame = 0;
     let last: number | undefined;
     const tick = (now: number) => {
-      if (last !== undefined) elapsed.current += Math.min(now - last, MAX_FRAME_MS);
+      if (last !== undefined) {
+        const gap = now - last;
+        elapsed.current += gap > HIDDEN_GAP_MS ? 16 : gap;
+      }
       last = now;
       const story = storyAt(elapsed.current);
       art.current?.show(story.reveal);
