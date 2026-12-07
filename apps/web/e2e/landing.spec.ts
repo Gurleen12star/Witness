@@ -88,9 +88,13 @@ test("a shared link opens the same track", async ({ page }) => {
 test("a first-time coder can finish the four beginner levels", async ({ page }) => {
   await page.goto("/#first-code");
   const name = page.getByLabel("Your name");
-  await name.fill("Gurleen");
-  await name.press("Enter");
-  await expect(page.getByText("Hello, Gurleen")).toBeVisible();
+  // The lesson loads lazily. Typing into its prerendered HTML before React takes over is lost,
+  // so retry the first answer until the lesson responds.
+  await expect(async () => {
+    await name.fill("Gurleen");
+    await name.press("Enter");
+    await expect(page.getByText("Hello, Gurleen")).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await page.getByRole("button", { name: "Next level: Fill in the blank" }).click();
   const city = page.getByLabel("Value for city");
   await city.fill('"Delhi"');
@@ -148,4 +152,45 @@ test("section headings turn orange under the pointer without moving", async ({
   await heading.hover();
   await expect(heading.locator("xpath=..")).toHaveAttribute("data-spot", "on");
   expect(await heading.boundingBox()).toEqual(before);
+});
+
+test("a student writes a whole practical from the lab manual", async ({ page }) => {
+  await page.goto("/#lab-manual");
+  const section = page.locator("#lab-manual");
+  const tap = (name: string) => section.getByRole("button", { name, exact: true }).click();
+
+  // The section loads lazily; retry the first choice until React has taken it over.
+  await expect(async () => {
+    await tap("C");
+    await expect(section.getByRole("button", { name: "C", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 1000 },
+    );
+  }).toPass();
+  await tap("largest");
+  await tap("Next: Algorithm");
+  for (const step of [
+    "Start.",
+    "Read three numbers a, b and c.",
+    "If a is greater than both b and c, a is the largest.",
+    "Otherwise, if b is greater than c, b is the largest.",
+    "Otherwise, c is the largest.",
+    "Print the largest number.",
+    "Stop.",
+  ]) {
+    await tap(step);
+  }
+  await tap("Next: Flowchart");
+  await section.getByRole("button", { name: /^Parallelogram/ }).click();
+  await section.getByRole("button", { name: /^Diamond/ }).click();
+  await section.getByRole("button", { name: /^Oval/ }).click();
+  await tap("Next: Program");
+  await tap("b > c");
+  await tap("Next: Output and result");
+  await tap("Run");
+  await section.getByRole("button", { name: /written, run and its output verified/ }).click();
+  await expect(section.getByRole("article", { name: "Your practical file" })).toContainText(
+    "else if (b > c)",
+  );
 });

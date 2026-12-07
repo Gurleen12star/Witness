@@ -1,21 +1,12 @@
-import { lazy, Suspense } from "react";
 import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
 import { colleges } from "@/content/landing";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Section } from "./Section";
 
-/* The mockup loads as its own chunk; the prerendered HTML already holds it. */
-const CampusMap = lazy(() =>
-  import("@/features/colleges/CampusMap").then((module) => ({ default: module.CampusMap })),
-);
-
 export function Colleges() {
   return (
     <Section id="colleges" title={colleges.title} lead={colleges.lead}>
-      <Suspense>
-        <CampusMap />
-      </Suspense>
-      <dl className="glow-grid mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="glow-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {colleges.points.map((point) => (
           <GlowCard
             key={point.name}
