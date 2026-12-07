@@ -41,7 +41,7 @@ test("Try now and Log in on the landing page open the right form", async ({ page
 
   // The header's Log in link shows from tablet width; on phones it's in the menu.
   const login = page.getByRole("banner").getByRole("link", { name: "Log in" });
-  if (!(await login.isVisible())) await page.getByRole("button", { name: "Open menu" }).click();
+  if (!(await login.isVisible())) await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("link", { name: "Log in" }).first().click();
   await expect(page).toHaveURL(/\/auth\/\?mode=login$/);
   await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();

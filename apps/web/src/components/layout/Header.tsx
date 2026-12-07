@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { links, navigation } from "@/config/site";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
@@ -10,6 +10,7 @@ const SECTION_IDS = navigation.map((item) => item.href.slice(1));
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const active = useActiveSection(SECTION_IDS);
 
@@ -23,7 +24,10 @@ export function Header() {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      // Focus was in the menu, which is now hidden; put it back on the button that opened it.
+      menuButton.current?.focus();
     };
     const desktop = window.matchMedia("(min-width: 1280px)");
     const onResize = () => desktop.matches && setOpen(false);
@@ -74,11 +78,13 @@ export function Header() {
             <ButtonLink href={links.account("signup")}>Try now</ButtonLink>
           </span>
           <button
+            ref={menuButton}
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink xl:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
-            aria-label={open ? "Close menu" : "Open menu"}
+            // One name in both states; aria-expanded says whether it's open.
+            aria-label="Menu"
             onClick={() => setOpen((value) => !value)}
           >
             <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true" fill="none">
@@ -92,42 +98,42 @@ export function Header() {
         </div>
       </Container>
 
-      {open && (
-        <nav
-          id="mobile-menu"
-          aria-label="Main"
-          className="border-t border-line bg-canvas xl:hidden"
-        >
-          <Container className="py-3">
-            <ul className="flex flex-col">
-              {navigation.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className="block py-3 text-[1.0625rem] text-ink"
-                    onClick={() => setOpen(false)}
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-              <li className="flex flex-col gap-2 pt-2 pb-2">
-                <ButtonLink href={links.account("signup")} size="lg" className="w-full">
-                  Try now
-                </ButtonLink>
-                <ButtonLink
-                  href={links.account("login")}
-                  variant="secondary"
-                  size="lg"
-                  className="w-full"
+      {/* Always in the page, so the button's aria-controls points at something; hidden when closed. */}
+      <nav
+        id="mobile-menu"
+        aria-label="Main"
+        hidden={!open}
+        className="border-t border-line bg-canvas xl:hidden"
+      >
+        <Container className="py-3">
+          <ul className="flex flex-col">
+            {navigation.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  className="block py-3 text-[1.0625rem] text-ink"
+                  onClick={() => setOpen(false)}
                 >
-                  Log in
-                </ButtonLink>
+                  {item.label}
+                </a>
               </li>
-            </ul>
-          </Container>
-        </nav>
-      )}
+            ))}
+            <li className="flex flex-col gap-2 pt-2 pb-2">
+              <ButtonLink href={links.account("signup")} size="lg" className="w-full">
+                Try now
+              </ButtonLink>
+              <ButtonLink
+                href={links.account("login")}
+                variant="secondary"
+                size="lg"
+                className="w-full"
+              >
+                Log in
+              </ButtonLink>
+            </li>
+          </ul>
+        </Container>
+      </nav>
     </header>
   );
 }
