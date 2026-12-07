@@ -82,6 +82,18 @@ export interface AuditEventsTable {
   created_at: CreatedAt;
 }
 
+export interface PendingSignupsTable {
+  id: string;
+  token_hash: Buffer;
+  email: string;
+  display_name: string;
+  date_of_birth: string;
+  password_hash: string;
+  notice_version: string;
+  created_at: CreatedAt;
+  expires_at: Date;
+}
+
 export interface RateLimitsTable {
   key: string;
   hits: number;
@@ -96,6 +108,7 @@ export interface Database {
   one_time_tokens: OneTimeTokensTable;
   consents: ConsentsTable;
   audit_events: AuditEventsTable;
+  pending_signups: PendingSignupsTable;
   rate_limits: RateLimitsTable;
 }
 

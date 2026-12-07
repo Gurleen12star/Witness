@@ -1,5 +1,6 @@
 import type { Migration } from "kysely/migration";
 import * as accounts from "./0001_accounts.js";
+import * as pendingSignups from "./0002_pending_signups.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -8,4 +9,5 @@ import * as accounts from "./0001_accounts.js";
  */
 export const migrations: Record<string, Migration> = {
   "0001_accounts": accounts,
+  "0002_pending_signups": pendingSignups,
 };
