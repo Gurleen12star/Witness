@@ -68,6 +68,7 @@ export async function createHarness(
       mailer,
       passwords: createPasswordHasher({ memoryCost: 1024, timeCost: 1, parallelism: 1 }),
       breachCheck: noBreachCheck,
+      providers: {},
       ...overrides,
     },
     async (instance) => {

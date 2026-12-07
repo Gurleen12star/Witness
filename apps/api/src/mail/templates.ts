@@ -66,3 +66,15 @@ export const passwordChangedEmail = (to: string, resetUrl: string) =>
     "The password for your Witness account was just changed, and you were logged out on your other devices.",
     `If you didn't do this, reset your password now: ${resetUrl}`,
   ]);
+
+const PROVIDER_NAMES = { google: "Google", microsoft: "Microsoft", github: "GitHub" } as const;
+
+export const providerLinkedEmail = (
+  to: string,
+  provider: keyof typeof PROVIDER_NAMES,
+  resetUrl: string,
+) =>
+  layout(to, `${PROVIDER_NAMES[provider]} can now sign you in to Witness`, [
+    `You signed in to Witness with ${PROVIDER_NAMES[provider]} for the first time, so it's now connected to your account.`,
+    `If this wasn't you, reset your password now and write to us: ${resetUrl}`,
+  ]);

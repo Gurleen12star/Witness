@@ -12,7 +12,8 @@ export type AuditEvent =
   | "session_revoked"
   | "password_reset_requested"
   | "password_reset"
-  | "password_changed";
+  | "password_changed"
+  | "oauth_linked";
 
 export async function audit(
   db: Db,

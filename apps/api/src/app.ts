@@ -14,6 +14,7 @@ import { AppError } from "./lib/errors.js";
 import type { PasswordHasher } from "./lib/passwords.js";
 import type { BreachCheck } from "./lib/pwned.js";
 import type { Mailer } from "./mail/mailer.js";
+import type { Providers } from "./modules/oauth/providers.js";
 
 export type Deps = {
   config: Config;
@@ -22,6 +23,7 @@ export type Deps = {
   mailer: Mailer;
   passwords: PasswordHasher;
   breachCheck: BreachCheck;
+  providers: Providers;
 };
 
 declare module "fastify" {

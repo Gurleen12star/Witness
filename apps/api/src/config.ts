@@ -24,6 +24,18 @@ const schema = z
       .enum(["true", "false"])
       .default("true")
       .transform((value) => value === "true"),
+    /*
+     * Sign-in providers. Each is on only when both its id and secret are set; the callback URL
+     * to register with each is {API_ORIGIN}/auth/oauth/{google|microsoft|github}/callback.
+     */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    MICROSOFT_CLIENT_ID: z.string().min(1).optional(),
+    MICROSOFT_CLIENT_SECRET: z.string().min(1).optional(),
+    /** "common" lets personal Microsoft accounts and work or school accounts sign in. */
+    MICROSOFT_TENANT: z.string().min(1).default("common"),
+    GITHUB_CLIENT_ID: z.string().min(1).optional(),
+    GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

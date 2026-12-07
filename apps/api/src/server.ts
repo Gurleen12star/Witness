@@ -5,6 +5,7 @@ import { systemClock } from "./lib/clock.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
+import { createProviders } from "./modules/oauth/providers.js";
 import { registerRoutes } from "./routes.js";
 
 const config = loadConfig();
@@ -17,6 +18,7 @@ const app = await buildApp(
     clock: systemClock,
     passwords: createPasswordHasher(),
     breachCheck: config.BREACH_CHECK ? createBreachCheck() : noBreachCheck,
+    providers: createProviders(config, systemClock),
     // Filled in below, once the app's logger exists.
     mailer: { send: () => Promise.reject(new Error("mailer not ready")) },
   },
