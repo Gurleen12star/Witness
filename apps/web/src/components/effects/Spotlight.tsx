@@ -6,6 +6,8 @@ type Props = {
   /** A copy of the same content for the orange layer; hidden from assistive technology. */
   copy: ReactNode;
   className?: string;
+  /** Shows the orange at full size straight away, with no opening or closing. */
+  instant?: boolean;
 };
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";
@@ -25,7 +27,7 @@ const canHover = () =>
  * and leaves. Only for mice and trackpads; elsewhere the content is unchanged. The copy is added
  * in the browser only, so search engines and screen readers see the content once.
  */
-export function Spotlight({ children, copy, className = "" }: Props) {
+export function Spotlight({ children, copy, className = "", instant = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const enabled = useSyncExternalStore(subscribe, canHover, () => false);
 
@@ -56,7 +58,9 @@ export function Spotlight({ children, copy, className = "" }: Props) {
       {enabled && (
         <div
           aria-hidden="true"
-          className="spotlight-copy pointer-events-none absolute inset-0 select-none"
+          className={`spotlight-copy pointer-events-none absolute inset-0 select-none ${
+            instant ? "spotlight-instant" : ""
+          }`}
         >
           {copy}
         </div>

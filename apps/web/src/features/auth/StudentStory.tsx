@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/motion";
 import { StoryArt, type Moment, type StoryArtHandle } from "./StoryArt";
 import { storyAt } from "./timeline";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 const CAPTIONS: Record<Moment, { label: string; text: string }> = {
   before: {
@@ -86,12 +87,12 @@ export function StudentStory() {
 
   return (
     <section aria-labelledby="story-title" className="max-w-xl lg:max-w-none">
-      <h2
+      <HoverHeading
         id="story-title"
         className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
       >
         Same student. One semester apart.
-      </h2>
+      </HoverHeading>
       <p className="mt-3 max-w-lg text-[1rem] leading-relaxed text-muted">
         Witness doesn't write your code for you. It shows you what your code did, so next time you
         can explain it yourself.

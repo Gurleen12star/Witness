@@ -13,6 +13,7 @@ import {
   type FieldErrors,
 } from "./auth";
 import { PasswordField, TextField } from "./fields";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 const MODES = [
   { id: "signup", label: "Sign up" },
@@ -185,12 +186,13 @@ export function AuthCard({ config = defaultConfig }: { config?: AuthConfig }) {
             aria-labelledby={`auth-mode-${mode}`}
             className="mt-7"
           >
-            <h1
+            <HoverHeading
+              as="h1"
               id="auth-title"
               className="text-[1.625rem] leading-tight font-[650] tracking-[-0.02em]"
             >
               {copy.title}
-            </h1>
+            </HoverHeading>
             <p className="mt-1.5 text-[0.9375rem] text-muted">{copy.lead}</p>
 
             <form
@@ -328,9 +330,11 @@ function Waitlisted({ name, email }: { name: string; email: string }) {
           />
         </svg>
       </span>
-      <h1 className="mt-5 text-[1.5rem] leading-tight font-[650] tracking-[-0.02em]">
-        You're on the list{first ? `, ${first}` : ""}.
-      </h1>
+      <div className="mt-5">
+        <HoverHeading as="h1" className="text-[1.5rem] leading-tight font-[650] tracking-[-0.02em]">
+          {`You're on the list${first ? `, ${first}` : ""}.`}
+        </HoverHeading>
+      </div>
       <p className="mx-auto mt-2 max-w-xs text-[0.9375rem] text-muted">
         Witness accounts open in batches. We'll email {email.trim()} when yours is ready.
       </p>

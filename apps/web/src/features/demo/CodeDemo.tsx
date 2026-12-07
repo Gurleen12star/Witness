@@ -8,6 +8,7 @@ import { exercises, runExercise, type RunResult, type TrackId } from "./exercise
 import { FlowChart } from "./FlowChart";
 import { HintLadder } from "./HintLadder";
 import { ResultBar } from "./ResultBar";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 const TRACK_IDS = exercises.map((exercise) => exercise.track);
 const SHORT_NAMES: Record<TrackId, string> = {
@@ -68,9 +69,9 @@ export function CodeDemo() {
     >
       <div className="flex flex-col gap-4 border-b border-line p-4 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-[1.375rem] font-[650] tracking-[-0.015em] text-ink sm:text-[1.5rem]">
+          <HoverHeading className="text-[1.375rem] font-[650] tracking-[-0.015em] text-ink sm:text-[1.5rem]">
             Try it yourself. No sign-up.
-          </h2>
+          </HoverHeading>
           <p className="mt-1 text-[0.9375rem] text-muted">
             Write one line of real code. Witness coaches you, like it will in the app.
           </p>

@@ -125,6 +125,11 @@
   --spot-r: 90px;
 }
 
+/* Section headings: the orange simply appears under the pointer, with nothing opening. */
+.spotlight-instant {
+  transition: none;
+}
+
 /* The angle a lit card's border light has travelled, registered so it can animate. */
 @property --ring-angle {
   syntax: "<angle>";

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { Container } from "@/components/ui/Container";
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 type Status = "idle" | "submitting" | "done" | "error";
 
@@ -18,12 +19,12 @@ export function EarlyAccess({
       <Container>
         <div className="grid gap-10 rounded-2xl border border-line-strong/70 bg-canvas p-6 sm:p-10 md:grid-cols-2 md:items-end lg:p-14">
           <div className="max-w-xl">
-            <h2
+            <HoverHeading
               id="early-access-title"
               className="text-[clamp(1.875rem,1.4rem+1.8vw,2.75rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-ink"
             >
               Get early access
-            </h2>
+            </HoverHeading>
             <p className="mt-4 text-[1.0625rem] leading-relaxed text-muted">
               {endpoint
                 ? "Witness is opening to students in batches. Leave your email and we'll invite you as places open."

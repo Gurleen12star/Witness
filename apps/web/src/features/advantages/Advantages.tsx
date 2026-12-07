@@ -3,6 +3,7 @@ import { Container } from "@/components/ui/Container";
 import { advantages } from "@/content/landing";
 import { subscribeToTheme } from "@/lib/theme";
 import type { WaveController } from "./waveRenderer";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 /**
  * Why Witness, under a flowing band of orange lines. The band is drawn by a separate chunk loaded
@@ -41,12 +42,12 @@ export function Advantages() {
     >
       <Container>
         <div className="max-w-2xl">
-          <h2
+          <HoverHeading
             id="advantages-title"
             className="text-[clamp(1.875rem,1.4rem+1.8vw,2.75rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
           >
             {advantages.title}
-          </h2>
+          </HoverHeading>
           <p className="mt-4 text-[1.0625rem] leading-relaxed text-pretty text-muted">
             {advantages.lead}
           </p>
