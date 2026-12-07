@@ -1,7 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Section } from "@/components/landing/Section";
 import { WORDMARK } from "@/components/layout/wordmark";
+import { useReducedMotion } from "@/lib/motion";
 import {
   curveTo,
   highlighted,
@@ -17,17 +18,6 @@ import {
 } from "./map";
 
 const CYCLE_MS = 3600;
-const REDUCED = "(prefers-reduced-motion: reduce)";
-
-function subscribeMotion(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => {};
-  const query = window.matchMedia(REDUCED);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const prefersStill = () =>
-  typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
-
 const pct = (value: number, total: number) => `${(value / total) * 100}%`;
 
 /**
@@ -41,7 +31,7 @@ export function TracksMap() {
   const [chosen, setChosen] = useState(false);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
-  const still = useSyncExternalStore(subscribeMotion, prefersStill, () => true);
+  const still = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const lit = highlighted(selection);
 
