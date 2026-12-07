@@ -1,12 +1,21 @@
 import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { themeBootScript } from "./src/lib/theme-boot";
 
 const page = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+/** Adds the theme script to every page's <head>, from the one copy in src/lib/theme.ts. */
+function themeBoot(): Plugin {
+  return {
+    name: "witness:theme-boot",
+    transformIndexHtml: () => [{ tag: "script", children: themeBootScript, injectTo: "head" }],
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), themeBoot()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

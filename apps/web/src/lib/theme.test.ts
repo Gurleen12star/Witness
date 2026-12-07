@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTheme, getPreferredTheme, saveTheme, THEME_STORAGE_KEY } from "./theme";
+import { themeBootScript } from "./theme-boot";
 
 function mockSystemDark(dark: boolean) {
   vi.stubGlobal(
@@ -40,5 +41,42 @@ describe("theme", () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
     applyTheme("light");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("uses the system preference when there's no matchMedia at all", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    expect(getPreferredTheme()).toBe("light");
+  });
+
+  describe("the script that runs before first paint", () => {
+    const runBootScript = () => new Function(themeBootScript)();
+    const isDark = () => document.documentElement.classList.contains("dark");
+
+    it("uses the stored theme over the system's", () => {
+      mockSystemDark(true);
+      localStorage.setItem(THEME_STORAGE_KEY, "light");
+      runBootScript();
+      expect(isDark()).toBe(false);
+    });
+
+    it("still follows the system's dark mode when storage is blocked", () => {
+      mockSystemDark(true);
+      const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+      runBootScript();
+      expect(isDark()).toBe(true);
+      blocked.mockRestore();
+    });
+
+    it("never throws, even with neither storage nor matchMedia", () => {
+      vi.stubGlobal("matchMedia", undefined);
+      const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+      expect(runBootScript).not.toThrow();
+      expect(isDark()).toBe(false);
+      blocked.mockRestore();
+    });
   });
 });

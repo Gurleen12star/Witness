@@ -214,3 +214,19 @@ test("a section whose code can't load is replaced, and the rest of the page keep
   await expect(page.getByRole("contentinfo")).toBeVisible();
   await page.getByRole("button", { name: /theme/i }).first().click();
 });
+
+test("follows the system's dark mode even when the browser blocks storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage is blocked", "SecurityError");
+      },
+    });
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const problems = collectProblems(page);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(problems).toEqual([]);
+});
