@@ -1,0 +1,105 @@
+import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
+
+/** Set by the database on insert and never written by the API. */
+type CreatedAt = ColumnType<Date, never, never>;
+/** Set by a trigger; the API never writes it. */
+type UpdatedAt = ColumnType<Date, never, never>;
+/** Has a default; may be given on insert. */
+type Defaulted<T> = ColumnType<T, T | undefined, T>;
+
+export type UserStatus = "pending_profile" | "pending_parental_consent" | "active" | "suspended";
+export type OAuthProvider = "google" | "microsoft" | "github";
+export type TokenPurpose = "verify_email" | "reset_password";
+
+export interface UsersTable {
+  id: string;
+  email: string;
+  email_verified_at: Date | null;
+  display_name: string;
+  /** Postgres date, read as a YYYY-MM-DD string (see db.ts). */
+  date_of_birth: string | null;
+  status: UserStatus;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export interface PasswordCredentialsTable {
+  user_id: string;
+  hash: string;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export interface OAuthIdentitiesTable {
+  id: string;
+  user_id: string;
+  provider: OAuthProvider;
+  subject: string;
+  email: string | null;
+  email_verified: Defaulted<boolean>;
+  created_at: CreatedAt;
+  last_used_at: Defaulted<Date>;
+}
+
+export interface SessionsTable {
+  id: string;
+  token_hash: Buffer;
+  user_id: string;
+  created_at: CreatedAt;
+  last_active_at: Defaulted<Date>;
+  expires_at: Date;
+  ip: string | null;
+  user_agent: string | null;
+}
+
+export interface OneTimeTokensTable {
+  token_hash: Buffer;
+  user_id: string;
+  purpose: TokenPurpose;
+  email: string;
+  created_at: CreatedAt;
+  expires_at: Date;
+  consumed_at: Date | null;
+}
+
+export interface ConsentsTable {
+  id: string;
+  user_id: string;
+  purpose: "account";
+  notice_version: string;
+  given_by: "self" | "parent";
+  granted_at: Defaulted<Date>;
+  withdrawn_at: Date | null;
+}
+
+export interface AuditEventsTable {
+  id: Generated<string>;
+  user_id: string | null;
+  event: string;
+  ip: string | null;
+  user_agent: string | null;
+  metadata: Defaulted<Record<string, unknown>>;
+  created_at: CreatedAt;
+}
+
+export interface RateLimitsTable {
+  key: string;
+  hits: number;
+  reset_at: Date;
+}
+
+export interface Database {
+  users: UsersTable;
+  password_credentials: PasswordCredentialsTable;
+  oauth_identities: OAuthIdentitiesTable;
+  sessions: SessionsTable;
+  one_time_tokens: OneTimeTokensTable;
+  consents: ConsentsTable;
+  audit_events: AuditEventsTable;
+  rate_limits: RateLimitsTable;
+}
+
+export type User = Selectable<UsersTable>;
+export type NewUser = Insertable<UsersTable>;
+export type UserUpdate = Updateable<UsersTable>;
+export type Session = Selectable<SessionsTable>;

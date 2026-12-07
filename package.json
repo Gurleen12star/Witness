@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @witness/web dev",
+    "dev:api": "pnpm --filter @witness/api dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
@@ -28,6 +29,10 @@
   "type": "module",
   "lint-staged": {
     "apps/web/**/*.{ts,tsx,js,mjs}": [
+      "prettier --write",
+      "eslint --fix --no-warn-ignored"
+    ],
+    "apps/api/**/*.{ts,js}": [
       "prettier --write",
       "eslint --fix --no-warn-ignored"
     ],

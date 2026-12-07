@@ -1,0 +1,52 @@
+import { buildApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { createDb } from "./db/db.js";
+import { systemClock } from "./lib/clock.js";
+import { createPasswordHasher } from "./lib/passwords.js";
+import { createMailer } from "./mail/create.js";
+import { registerRoutes } from "./routes.js";
+
+const config = loadConfig();
+const db = createDb({ connectionString: config.DATABASE_URL, max: config.DATABASE_POOL_MAX });
+
+const app = await buildApp(
+  {
+    config,
+    db,
+    clock: systemClock,
+    passwords: createPasswordHasher(),
+    // Filled in below, once the app's logger exists.
+    mailer: { send: () => Promise.reject(new Error("mailer not ready")) },
+  },
+  registerRoutes,
+);
+app.deps.mailer = createMailer(config, app.log);
+
+/*
+ * Graceful shutdown: on SIGTERM (a deploy or scale-in) stop taking new requests, let the ones in
+ * flight finish, then close the database pool. A second signal, or 25 seconds, forces the exit.
+ */
+let closing = false;
+async function shutdown(signal: string) {
+  if (closing) process.exit(1);
+  closing = true;
+  app.log.info({ signal }, "shutting down");
+  const force = setTimeout(() => process.exit(1), 25_000);
+  force.unref();
+  try {
+    await app.close();
+    await db.destroy();
+    process.exit(0);
+  } catch (error) {
+    app.log.error({ err: error }, "shutdown failed");
+    process.exit(1);
+  }
+}
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => {
+  app.log.fatal({ err: reason }, "unhandled rejection");
+  void shutdown("unhandledRejection");
+});
+
+await app.listen({ port: config.PORT, host: config.HOST });

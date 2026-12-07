@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const origin = z
+  .url()
+  .transform((value) => new URL(value).origin)
+  .describe("An origin such as https://witness.app");
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
+    HOST: z.string().min(1).default("127.0.0.1"),
+    DATABASE_URL: z.url().refine((url) => url.startsWith("postgres"), "must be a postgres:// URL"),
+    /** Most connections one API instance opens. Azure's smallest servers allow about 50 in all. */
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    APP_ORIGIN: origin,
+    API_ORIGIN: origin,
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    NOTICE_VERSION: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-12-01"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+  })
+  .superRefine((config, context) => {
+    if (config.NODE_ENV !== "production") return;
+    // In production every origin must be https, or cookies marked Secure would never be sent.
+    for (const key of ["APP_ORIGIN", "API_ORIGIN"] as const) {
+      if (!config[key].startsWith("https://")) {
+        context.addIssue({ code: "custom", path: [key], message: "must be https in production" });
+      }
+    }
+  });
+
+export type Config = z.infer<typeof schema>;
+
+/**
+ * Reads and checks the configuration once at start-up, so a missing or malformed setting stops
+ * the server immediately with a clear message instead of failing on some later request.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((issue) => `  ${issue.path.join(".") || "(config)"}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Invalid configuration:\n${problems}`);
+  }
+  return parsed.data;
+}
+
+export const isProduction = (config: Config) => config.NODE_ENV === "production";
