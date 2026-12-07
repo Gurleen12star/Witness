@@ -133,3 +133,31 @@ test.describe("without JavaScript", () => {
     await expect(page.getByText("Questions students ask")).toBeVisible();
   });
 });
+
+test("the college mockup shows the student the help the faculty allows", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "The loop is drawn on wide screens");
+  await page.goto("/#colleges");
+  const mockup = page.getByRole("group", { name: /How one lab works with Witness/ });
+  await mockup.getByRole("button", { name: "Off" }).first().click();
+  await expect(mockup.getByText("No AI help in this lab").first()).toBeVisible();
+  await mockup.getByRole("button", { name: "Full help" }).first().click();
+  await expect(mockup.getByText("curr.next = prev").first()).toBeVisible();
+});
+
+test("section headings turn orange under the pointer without moving", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Needs a mouse");
+  await page.goto("/#paths");
+  const heading = page.getByRole("heading", {
+    level: 2,
+    name: "Five tracks. One place to learn them.",
+  });
+  await heading.scrollIntoViewIfNeeded();
+  const before = await heading.boundingBox();
+  await heading.hover();
+  await expect(heading.locator("xpath=..")).toHaveAttribute("data-spot", "on");
+  expect(await heading.boundingBox()).toEqual(before);
+});
