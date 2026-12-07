@@ -44,7 +44,12 @@ describe("LabManual", () => {
     // Output and result.
     const a = screen.getByLabelText("a");
     await user.clear(a);
+    await user.type(a, "1.5");
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(a).toHaveAccessibleDescription(/whole numbers/i);
+    await user.clear(a);
     await user.type(a, "99");
+    expect(a).not.toHaveAttribute("aria-invalid");
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText("Largest is 99", { selector: "pre" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /written, run and its output verified/ }));

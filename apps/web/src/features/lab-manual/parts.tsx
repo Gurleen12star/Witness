@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { CodeText } from "@/features/demo/CodeText";
 import {
   AIM_TARGETS,
@@ -17,6 +17,7 @@ import {
   SHUFFLED,
   type Condition,
   type Shape,
+  readInt,
 } from "./experiment";
 import { Flowchart, ShapeIcon } from "./Flowchart";
 import type { Work } from "./work";
@@ -387,10 +388,9 @@ export function ProgramPart({ work, update }: PartProps) {
 export function ResultPart({ work, update }: PartProps) {
   const [numbers, setNumbers] = useState({ a: "12", b: "45", c: "7" });
   const [tried, setTried] = useState<number | null>(work.result);
-  const values = { a: Number(numbers.a), b: Number(numbers.b), c: Number(numbers.c) };
-  const valid = Object.values(numbers).every(
-    (value) => value.trim() !== "" && Number.isFinite(Number(value)),
-  );
+  const hintId = useId();
+  const values = { a: readInt(numbers.a), b: readInt(numbers.b), c: readInt(numbers.c) };
+  const valid = values.a !== null && values.b !== null && values.c !== null;
   const chosen = tried === null ? null : RESULTS[tried];
 
   return (
@@ -403,7 +403,9 @@ export function ResultPart({ work, update }: PartProps) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid) update({ output: run(values.a, values.b, values.c) });
+          if (values.a !== null && values.b !== null && values.c !== null) {
+            update({ output: run(values.a, values.b, values.c) });
+          }
         }}
         className="flex flex-wrap items-end gap-3"
       >
@@ -411,9 +413,13 @@ export function ResultPart({ work, update }: PartProps) {
           <label key={name} className="flex flex-col gap-1 text-[0.8125rem] font-medium text-muted">
             {name}
             <input
-              type="number"
+              type="text"
               inputMode="numeric"
+              autoComplete="off"
+              maxLength={11}
               value={numbers[name]}
+              aria-invalid={values[name] === null || undefined}
+              aria-describedby={values[name] === null ? hintId : undefined}
               onChange={(event) =>
                 setNumbers((current) => ({ ...current, [name]: event.target.value }))
               }
@@ -428,6 +434,11 @@ export function ResultPart({ work, update }: PartProps) {
         >
           Run
         </button>
+        {!valid && (
+          <p id={hintId} className="basis-full text-[0.8125rem] text-signal">
+            Use whole numbers, like 12 or -3. The program reads each one as an int.
+          </p>
+        )}
       </form>
 
       {work.output && (

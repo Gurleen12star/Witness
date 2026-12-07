@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  readInt,
   algorithm,
   checkAim,
   checkCondition,
@@ -56,5 +57,31 @@ describe("lab manual experiment", () => {
 
   it("has exactly one right result", () => {
     expect(RESULTS.filter((result) => result.ok)).toHaveLength(1);
+  });
+});
+
+describe("readInt", () => {
+  it("reads whole numbers in an int's range", () => {
+    expect(readInt("12")).toBe(12);
+    expect(readInt(" -3 ")).toBe(-3);
+    expect(readInt("0")).toBe(0);
+    expect(readInt("2147483647")).toBe(2_147_483_647);
+    expect(readInt("-2147483648")).toBe(-2_147_483_648);
+  });
+
+  it.each([
+    "",
+    " ",
+    "1.5",
+    "1e5",
+    "0x10",
+    "12abc",
+    "--1",
+    "+",
+    "2147483648",
+    "-2147483649",
+    "99999999999",
+  ])("refuses %j, which the real program would read differently", (typed) => {
+    expect(readInt(typed)).toBeNull();
   });
 });

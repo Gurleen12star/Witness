@@ -167,6 +167,22 @@ export function checkCondition(condition: Condition): { ok: boolean; nudge?: str
 /* ---------------------------------------------------------------- Output and result */
 
 /** What the program prints for these numbers, exactly as the student's program would. */
+/** The range of a C int, which is what the program reads. */
+const INT_MIN = -2_147_483_648;
+const INT_MAX = 2_147_483_647;
+
+/**
+ * Reads what the student typed as the program would: a whole number in the range of an int.
+ * Anything else (1.5, 1e5, a number too big for an int) returns null, because the real program
+ * would print something different from what this page shows.
+ */
+export function readInt(typed: string): number | null {
+  const text = typed.trim();
+  if (!/^-?\d{1,10}$/.test(text)) return null;
+  const value = Number(text);
+  return value >= INT_MIN && value <= INT_MAX ? value : null;
+}
+
 export function run(a: number, b: number, c: number): string {
   const largest = a > b && a > c ? a : b > c ? b : c;
   return `Largest is ${largest}`;
