@@ -1,3 +1,4 @@
+import { MIN_AGE as SHARED_MIN_AGE } from "@witness/shared";
 import { z } from "zod";
 
 const origin = z
@@ -16,9 +17,8 @@ const schema = z
     APP_ORIGIN: origin,
     API_ORIGIN: origin,
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
-    NOTICE_VERSION: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-12-01"),
     /** Youngest age that may have an account at all. Under 18 also needs a parent's consent. */
-    MIN_AGE: z.coerce.number().int().min(5).max(17).default(13),
+    MIN_AGE: z.coerce.number().int().min(SHARED_MIN_AGE).max(17).default(SHARED_MIN_AGE),
     /** Check new passwords against Have I Been Pwned (only a hash prefix is sent). */
     BREACH_CHECK: z
       .enum(["true", "false"])

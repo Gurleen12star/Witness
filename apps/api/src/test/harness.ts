@@ -56,7 +56,6 @@ export async function createHarness(
     DATABASE_URL: urlFor(name),
     APP_ORIGIN,
     API_ORIGIN: "https://api.witness.test",
-    NOTICE_VERSION: "2026-12-01",
   });
   const mailer = new MemoryMailer();
   const clock = new TestClock();

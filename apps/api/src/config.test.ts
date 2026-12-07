@@ -5,7 +5,6 @@ const base = {
   DATABASE_URL: "postgres://u:p@localhost:5432/db",
   APP_ORIGIN: "http://localhost:5173/",
   API_ORIGIN: "http://localhost:8787",
-  NOTICE_VERSION: "2026-12-01",
 };
 
 describe("loadConfig", () => {
@@ -20,7 +19,7 @@ describe("loadConfig", () => {
 
   it("names every problem at once", () => {
     expect(() => loadConfig({ APP_ORIGIN: "nope" })).toThrow(
-      /DATABASE_URL[\s\S]*APP_ORIGIN[\s\S]*API_ORIGIN[\s\S]*NOTICE_VERSION/,
+      /DATABASE_URL[\s\S]*APP_ORIGIN[\s\S]*API_ORIGIN/,
     );
   });
 

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { LEGAL_VERSIONS } from "@witness/shared";
 import { newId } from "../../lib/ids.js";
 import { adult, client, linkToken, sessionCookie, signUpAndVerify } from "../../test/client.js";
 import { createHarness, type Harness } from "../../test/harness.js";
@@ -55,19 +56,23 @@ describe("sign-up", () => {
     expect(stored.token_hash.toString("base64url")).not.toBe(cookie?.value);
   });
 
-  it("records consent to the notice version the student accepted", async () => {
+  it("records acceptance of the exact Terms and Privacy Notice versions", async () => {
     const user = await signUpAndVerify(h, client(h));
-    const consent = await h.db
+    const consents = await h.db
       .selectFrom("consents")
-      .selectAll()
+      .select(["purpose", "version", "given_by", "withdrawn_at"])
       .where("user_id", "=", user.id)
-      .executeTakeFirstOrThrow();
-    expect(consent).toMatchObject({
-      purpose: "account",
-      notice_version: "2026-12-01",
-      given_by: "self",
-      withdrawn_at: null,
-    });
+      .orderBy("purpose")
+      .execute();
+    expect(consents).toEqual([
+      {
+        purpose: "privacy_notice",
+        version: LEGAL_VERSIONS.privacy,
+        given_by: "self",
+        withdrawn_at: null,
+      },
+      { purpose: "terms", version: LEGAL_VERSIONS.terms, given_by: "self", withdrawn_at: null },
+    ]);
   });
 
   it("uses each link once, and not after a day", async () => {
@@ -89,7 +94,11 @@ describe("sign-up", () => {
   it("answers the same for an email that already has an account, and tells its owner", async () => {
     await signUpAndVerify(h, client(h));
     h.mailer.sent.length = 0;
-    const again = await client(h).post("/auth/signup", { ...adult, password: "another-2026" });
+    const again = await client(h).post("/auth/signup", {
+      ...adult,
+      password: "another-2026",
+      confirmPassword: "another-2026",
+    });
     expect(again.statusCode).toBe(202);
     expect(again.json()).toEqual({ status: "verify_email" });
     expect(h.mailer.lastTo(adult.email)?.subject).toBe("You already have a Witness account");
@@ -98,7 +107,11 @@ describe("sign-up", () => {
 
   it("can't be pre-hijacked: someone else's sign-up with your email never sets your password", async () => {
     const attacker = client(h);
-    await attacker.post("/auth/signup", { ...adult, password: "attacker-2026" });
+    await attacker.post("/auth/signup", {
+      ...adult,
+      password: "attacker-2026",
+      confirmPassword: "attacker-2026",
+    });
     const attackersLink = linkToken(h, adult.email);
 
     const owner = client(h);
@@ -147,21 +160,95 @@ describe("sign-up", () => {
     expect(await h.db.selectFrom("pending_signups").selectAll().execute()).toEqual([]);
   });
 
-  it("explains each problem with the details", async () => {
+  it("explains each problem with the details, all at once", async () => {
     const response = await client(h).post("/auth/signup", {
       name: "  ",
       email: "not-an-email",
       password: "short",
+      confirmPassword: "shorter",
       dateOfBirth: "2004-02-30",
-      noticeVersion: "2026-12-01",
+      termsVersion: LEGAL_VERSIONS.terms,
+      privacyVersion: LEGAL_VERSIONS.privacy,
     });
     expect(response.statusCode).toBe(400);
     expect(Object.keys(response.json().error.fields).sort()).toEqual([
+      "acceptTerms",
+      "confirmPassword",
       "dateOfBirth",
       "email",
       "name",
       "password",
+      "role",
     ]);
+  });
+
+  it("needs the password typed the same twice", async () => {
+    const response = await client(h).post("/auth/signup", {
+      ...adult,
+      confirmPassword: "loops-and-2027",
+    });
+    expect(response.json().error.fields).toEqual({ confirmPassword: "The passwords don't match." });
+  });
+
+  it("needs the Terms accepted", async () => {
+    const response = await client(h).post("/auth/signup", { ...adult, acceptTerms: false });
+    expect(response.json().error.fields).toEqual({
+      acceptTerms: "Accept the Terms and Privacy Notice to continue.",
+    });
+  });
+
+  it("asks the follow-up question for each role", async () => {
+    const fields = async (answers: Record<string, unknown>) =>
+      (
+        await client(h).post("/auth/signup", {
+          ...adult,
+          role: undefined,
+          degree: undefined,
+          ...answers,
+        })
+      ).json().error?.fields;
+    expect(await fields({})).toEqual({ role: expect.any(String) });
+    expect(await fields({ role: "student" })).toEqual({ degree: "Choose what you're studying." });
+    expect(await fields({ role: "professional" })).toEqual({ track: "Choose tech or non-tech." });
+    expect(await fields({ role: "professional", track: "tech", jobRole: "design" })).toEqual({
+      jobRole: "Choose your role.",
+    });
+    expect(await fields({ role: "faculty" })).toEqual({ department: "Choose your department." });
+    expect(await fields({ role: "admin" })).toEqual({ role: expect.any(String) });
+  });
+
+  it.each([
+    [
+      { role: "student", degree: "bca" },
+      { role: "student", degree: "bca", description: "Student, BCA" },
+    ],
+    [
+      { role: "professional", track: "tech", jobRole: "data_ai" },
+      {
+        role: "professional",
+        track: "tech",
+        jobRole: "data_ai",
+        description: "Professional, Data, AI or machine learning",
+      },
+    ],
+    [
+      { role: "professional", track: "non_tech", jobRole: "marketing" },
+      {
+        role: "professional",
+        track: "non_tech",
+        jobRole: "marketing",
+        description: "Professional, Marketing",
+      },
+    ],
+    [
+      { role: "faculty", department: "cse_it", degree: "ignored" },
+      { role: "faculty", department: "cse_it", description: "Faculty, Computer science or IT" },
+    ],
+  ])("saves the profile %j", async (answers, expected) => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { degree: undefined, ...answers });
+    const session = await c.get("/auth/session");
+    expect(session.json().user.profile).toEqual(expected);
   });
 
   it("normalises the email and the name", async () => {
@@ -175,13 +262,27 @@ describe("sign-up", () => {
     expect(pending.display_name).toBe("Priya Sharma");
   });
 
-  it("asks for a reload when the privacy notice has changed", async () => {
+  it("asks for a reload when the Terms or Privacy Notice changed", async () => {
+    for (const outdated of [{ termsVersion: "2025-01-01" }, { privacyVersion: "2025-01-01" }]) {
+      const response = await client(h).post("/auth/signup", { ...adult, ...outdated });
+      expect(response.statusCode).toBe(409);
+      expect(response.json().error.code).toBe("legal_outdated");
+    }
+  });
+
+  it("only lets adults sign up as professionals or faculty", async () => {
     const response = await client(h).post("/auth/signup", {
       ...adult,
-      noticeVersion: "2025-01-01",
+      dateOfBirth: "2009-06-01",
+      role: "faculty",
+      department: "cse_it",
     });
-    expect(response.statusCode).toBe(409);
-    expect(response.json().error.code).toBe("notice_outdated");
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toMatchObject({
+      code: "role_needs_adult",
+      fields: { role: expect.any(String) },
+    });
+    expect(await h.db.selectFrom("pending_signups").selectAll().execute()).toEqual([]);
   });
 
   it("stores nothing about a student under 18 before a parent consents", async () => {

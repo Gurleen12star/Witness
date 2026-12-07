@@ -1,7 +1,9 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { z } from "zod";
 import type { Deps } from "../../app.js";
-import type { User } from "../../db/schema.js";
+import { readProfile, type Profile } from "@witness/shared";
+import type { Transaction } from "kysely";
+import type { Database, User } from "../../db/schema.js";
 import { audit } from "../../lib/audit.js";
 import { addSeconds, ageOn, todayInIndia } from "../../lib/clock.js";
 import { hashToken, newToken, TOKEN_PATTERN } from "../../lib/crypto.js";
@@ -17,6 +19,7 @@ import {
   verifySignupEmail,
 } from "../../mail/templates.js";
 import { consumeToken, issueToken } from "./one-time-tokens.js";
+import { assertAgeAllowed, assertCurrentLegal, profileRow } from "./profile.js";
 import type { logInBody, signUpBody } from "./schemas.js";
 import { createSession, revokeAllSessions, type ActiveSession } from "./sessions.js";
 
@@ -81,27 +84,11 @@ export async function startSignUp(
   await limitIp(ctx, "signup", LIMITS.signupPerIp);
   await limitEmail(ctx, "signup", input.email, LIMITS.signupPerEmail);
 
-  if (input.noticeVersion !== config.NOTICE_VERSION) {
-    throw conflict(
-      "notice_outdated",
-      "Our privacy notice has changed. Reload the page to read the new one.",
-    );
-  }
+  assertCurrentLegal(input);
   const now = clock.now();
-  const age = ageOn(input.dateOfBirth, todayInIndia(now));
-  if (age < config.MIN_AGE) {
-    throw forbidden(
-      "too_young",
-      `Witness accounts are for students aged ${config.MIN_AGE} and over.`,
-    );
-  }
-  if (age < 18) {
-    // Nothing about the student is stored before a parent consents (DPDP Act, section 9).
-    throw forbidden(
-      "parental_consent_required",
-      "Students under 18 need a parent's permission to create an account.",
-    );
-  }
+  // Checked before anything is stored: nothing about an under-18 student is kept before a
+  // parent consents (DPDP Act, section 9).
+  assertAgeAllowed(ageOn(input.dateOfBirth, todayInIndia(now)), input.profile, config.MIN_AGE);
   await assertNotBreached(ctx, input.password, "password");
 
   // Hash before checking the email, so both answers take the same time.
@@ -126,12 +113,55 @@ export async function startSignUp(
       display_name: input.name,
       date_of_birth: input.dateOfBirth,
       password_hash: passwordHash,
-      notice_version: input.noticeVersion,
+      profile: input.profile,
+      privacy_version: input.privacyVersion,
+      terms_version: input.termsVersion,
       expires_at: addSeconds(now, PENDING_SIGNUP_SECONDS),
     })
     .execute();
   await audit(db, "signup_started", ctx.info, null, { email: emailKey(input.email) });
   deliver(ctx, verifySignupEmail(input.email, input.name, links(ctx.deps).verify(token)));
+}
+
+/** A profile read back from a pending sign-up, checked again in case the lists changed since. */
+function readStoredProfile(stored: Profile): Profile {
+  const result = readProfile(stored);
+  if (!result.ok) throw new Error(`A pending sign-up holds an invalid profile (${result.field})`);
+  return result.profile;
+}
+
+/** Saves who the student is and their acceptance of the Terms and the Privacy Notice. */
+export async function saveProfileAndConsents(
+  trx: Transaction<Database>,
+  userId: string,
+  profile: Profile,
+  legal: { termsVersion: string; privacyVersion: string; at: Date },
+) {
+  await trx
+    .insertInto("user_profiles")
+    .values({ user_id: userId, ...profileRow(profile) })
+    .execute();
+  await trx
+    .insertInto("consents")
+    .values([
+      {
+        id: newId(),
+        user_id: userId,
+        purpose: "privacy_notice",
+        version: legal.privacyVersion,
+        given_by: "self",
+        granted_at: legal.at,
+      },
+      {
+        id: newId(),
+        user_id: userId,
+        purpose: "terms",
+        version: legal.termsVersion,
+        given_by: "self",
+        granted_at: legal.at,
+      },
+    ])
+    .execute();
 }
 
 const INVALID_LINK = "This link has expired or was already used. Sign up again to get a new one.";
@@ -180,17 +210,11 @@ export async function completeSignUp(ctx: AuthContext, token: string) {
       .insertInto("password_credentials")
       .values({ user_id: created.id, hash: pending.password_hash })
       .execute();
-    await trx
-      .insertInto("consents")
-      .values({
-        id: newId(),
-        user_id: created.id,
-        purpose: "account",
-        notice_version: pending.notice_version,
-        given_by: "self",
-        granted_at: pending.created_at,
-      })
-      .execute();
+    await saveProfileAndConsents(trx, created.id, readStoredProfile(pending.profile), {
+      termsVersion: pending.terms_version,
+      privacyVersion: pending.privacy_version,
+      at: pending.created_at,
+    });
     return created;
   });
 

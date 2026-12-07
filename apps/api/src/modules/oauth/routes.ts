@@ -8,6 +8,7 @@ import { limit } from "../../lib/rate-limit.js";
 import { ipBucket, requestInfo } from "../../lib/request-info.js";
 import type { AuthContext } from "../auth/service.js";
 import { setSessionCookie } from "../auth/sessions.js";
+import { loadProfile } from "../auth/profile.js";
 import { publicUser } from "../auth/users.js";
 import { IdentityError } from "./identity.js";
 import { callbackQuery, finishBody, providerParam, startQuery } from "./schemas.js";
@@ -189,6 +190,6 @@ export function oauthRoutes(app: FastifyInstance) {
       finishBody.parse(request.body),
     );
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.status(201).send({ user: publicUser(user) });
+    return reply.status(201).send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
   });
 }

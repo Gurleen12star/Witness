@@ -29,6 +29,7 @@ import {
   setSessionCookie,
   type ActiveSession,
 } from "./sessions.js";
+import { loadProfile } from "./profile.js";
 import { publicUser } from "./users.js";
 
 declare module "fastify" {
@@ -76,18 +77,19 @@ export function authRoutes(app: FastifyInstance) {
     const { token } = tokenBody.parse(request.body);
     const { user, session } = await completeSignUp(ctx(request), token);
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.status(201).send({ user: publicUser(user) });
+    return reply.status(201).send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
   });
 
   app.post("/login", async (request, reply) => {
     const { user, session } = await logIn(ctx(request), logInBody.parse(request.body));
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.send({ user: publicUser(user) });
+    return reply.send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
   });
 
-  app.get("/session", { preHandler: authenticate }, (request) => ({
-    user: publicUser(signedIn(request).user),
-  }));
+  app.get("/session", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    return { user: publicUser(user, await loadProfile(deps.db, user.id)) };
+  });
 
   app.post("/logout", async (request, reply) => {
     const token = sessionToken(request, config);
@@ -157,7 +159,7 @@ export function authRoutes(app: FastifyInstance) {
     const { token, password } = resetBody.parse(request.body);
     const { user, session } = await resetPassword(ctx(request), token, password);
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.send({ user: publicUser(user) });
+    return reply.send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
   });
 
   app.post("/password/change", { preHandler: authenticate }, async (request, reply) => {

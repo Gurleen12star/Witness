@@ -1,7 +1,7 @@
 import type { LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { OAuthProvider } from "../../db/schema.js";
-import { adult, client, signUpAndVerify } from "../../test/client.js";
+import { accepted, adult, client, signUpAndVerify } from "../../test/client.js";
 import { APP_ORIGIN, createHarness, type Harness } from "../../test/harness.js";
 import type { Identity } from "./identity.js";
 import type { IdentityProvider } from "./providers.js";
@@ -83,7 +83,7 @@ function browser() {
 }
 
 const location = (response: LightMyRequestResponse) => new URL(String(response.headers.location));
-const finishDetails = { dateOfBirth: "2005-03-02", noticeVersion: "2026-12-01" };
+const finishDetails = { dateOfBirth: "2005-03-02", role: "student", degree: "bca", ...accepted };
 
 describe("starting sign-in", () => {
   it("sends the student to the provider with a fresh state, remembered in a short-lived cookie", async () => {
@@ -133,7 +133,8 @@ describe("coming back from the provider", () => {
     expect(b.jar.has("__Host-witness_session")).toBe(true);
     expect(b.jar.has("__Host-witness_pending")).toBe(false);
     const consents = await h.db.selectFrom("consents").selectAll().execute();
-    expect(consents).toHaveLength(1);
+    expect(consents.map((c) => c.purpose).sort()).toEqual(["privacy_notice", "terms"]);
+    expect(finished.json().user.profile).toMatchObject({ role: "student", degree: "bca" });
   });
 
   it("signs a returning student straight in", async () => {
@@ -254,6 +255,19 @@ describe("finishing a new account", () => {
     expect((await b.post("/auth/oauth/finish", finishDetails)).statusCode).toBe(400);
     expect((await browser().post("/auth/oauth/finish", finishDetails)).statusCode).toBe(400);
     expect((await browser().get("/auth/oauth/pending")).statusCode).toBe(404);
+  });
+
+  it("asks the same questions as the email sign-up", async () => {
+    google.codes.set("q", identity());
+    const b = browser();
+    await b.signIn("q");
+    const response = await b.post("/auth/oauth/finish", {
+      dateOfBirth: "2005-03-02",
+      termsVersion: accepted.termsVersion,
+      privacyVersion: accepted.privacyVersion,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(Object.keys(response.json().error.fields).sort()).toEqual(["acceptTerms", "role"]);
   });
 
   it("lets the student correct their name", async () => {

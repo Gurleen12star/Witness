@@ -3,14 +3,21 @@ import type { User } from "../../db/schema.js";
 import { audit } from "../../lib/audit.js";
 import { addSeconds, ageOn, todayInIndia } from "../../lib/clock.js";
 import { hashToken, newToken, TOKEN_PATTERN } from "../../lib/crypto.js";
-import { AppError, conflict, forbidden } from "../../lib/errors.js";
+import { AppError, conflict } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import { providerLinkedEmail } from "../../mail/templates.js";
-import { assertCanSignIn, deliver, links, type AuthContext } from "../auth/service.js";
+import { assertAgeAllowed, assertCurrentLegal } from "../auth/profile.js";
+import {
+  assertCanSignIn,
+  deliver,
+  links,
+  saveProfileAndConsents,
+  type AuthContext,
+} from "../auth/service.js";
 import { displayName } from "../auth/schemas.js";
 import { createSession } from "../auth/sessions.js";
 import type { Identity } from "./identity.js";
-import type { finishBody } from "./schemas.js";
+import type { finishBody } from "../auth/schemas.js";
 
 export const PENDING_OAUTH_SECONDS = 30 * 60;
 
@@ -152,12 +159,7 @@ export async function finishSignUp(
 ) {
   const { db, clock, config } = ctx.deps;
   if (!TOKEN_PATTERN.test(token)) throw new AppError(400, "invalid_link", EXPIRED);
-  if (input.noticeVersion !== config.NOTICE_VERSION) {
-    throw conflict(
-      "notice_outdated",
-      "Our privacy notice has changed. Reload the page to read the new one.",
-    );
-  }
+  assertCurrentLegal(input);
   const now = clock.now();
   const age = ageOn(input.dateOfBirth, todayInIndia(now));
 
@@ -170,18 +172,7 @@ export async function finishSignUp(
     .returningAll()
     .executeTakeFirst();
   if (!pending) throw new AppError(400, "invalid_link", EXPIRED);
-  if (age < config.MIN_AGE) {
-    throw forbidden(
-      "too_young",
-      `Witness accounts are for students aged ${config.MIN_AGE} and over.`,
-    );
-  }
-  if (age < 18) {
-    throw forbidden(
-      "parental_consent_required",
-      "Students under 18 need a parent's permission to create an account.",
-    );
-  }
+  assertAgeAllowed(age, input.profile, config.MIN_AGE);
 
   const user = await db.transaction().execute(async (trx) => {
     const taken = await trx
@@ -216,17 +207,11 @@ export async function finishSignUp(
         last_used_at: now,
       })
       .execute();
-    await trx
-      .insertInto("consents")
-      .values({
-        id: newId(),
-        user_id: created.id,
-        purpose: "account",
-        notice_version: input.noticeVersion,
-        given_by: "self",
-        granted_at: now,
-      })
-      .execute();
+    await saveProfileAndConsents(trx, created.id, input.profile, {
+      termsVersion: input.termsVersion,
+      privacyVersion: input.privacyVersion,
+      at: now,
+    });
     return { user: created, provider: pending.provider };
   });
 

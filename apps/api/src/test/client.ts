@@ -1,3 +1,4 @@
+import { LEGAL_VERSIONS } from "@witness/shared";
 import type { LightMyRequestResponse } from "fastify";
 import { APP_ORIGIN, type Harness } from "./harness.js";
 
@@ -46,24 +47,41 @@ export function linkToken(h: Harness, to: string): string {
   return match[1];
 }
 
+/** What the website sends to accept the current Terms and Privacy Notice. */
+export const accepted = {
+  acceptTerms: true,
+  termsVersion: LEGAL_VERSIONS.terms,
+  privacyVersion: LEGAL_VERSIONS.privacy,
+} as const;
+
 export const adult = {
   name: "Priya Sharma",
   email: "priya@college.edu",
   password: "loops-and-2026",
+  confirmPassword: "loops-and-2026",
   dateOfBirth: "2004-05-17",
-  noticeVersion: "2026-12-01",
+  role: "student",
+  degree: "be_btech",
+  ...accepted,
 };
 
 /** Signs up and confirms the email, leaving the client signed in. */
 export async function signUpAndVerify(
   h: Harness,
   c: ReturnType<typeof client>,
-  overrides: Partial<typeof adult> = {},
+  overrides: Record<string, string | undefined> = {},
 ) {
-  const details = { ...adult, ...overrides };
+  const details: Record<string, unknown> = { ...adult, ...overrides };
+  // A changed password is typed the same in both fields unless a test says otherwise.
+  if (overrides.password !== undefined && overrides.confirmPassword === undefined) {
+    details.confirmPassword = overrides.password;
+  }
+  const email = overrides.email ?? adult.email;
   const started = await c.post("/auth/signup", details);
   if (started.statusCode !== 202) throw new Error(`sign-up failed: ${started.body}`);
-  const verified = await c.post("/auth/signup/verify", { token: linkToken(h, details.email) });
+  const verified = await c.post("/auth/signup/verify", {
+    token: linkToken(h, email),
+  });
   if (verified.statusCode !== 201) throw new Error(`verify failed: ${verified.body}`);
   return verified.json<{ user: { id: string; email: string } }>().user;
 }

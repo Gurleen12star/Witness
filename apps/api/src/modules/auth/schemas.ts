@@ -1,23 +1,29 @@
+import {
+  EMAIL_MAX,
+  isRealDate,
+  NAME_MAX,
+  PASSWORD_MAX,
+  PASSWORD_MESSAGE,
+  passwordChecks,
+  readProfile,
+  type Profile,
+} from "@witness/shared";
 import { z } from "zod";
-
-/** Same rules as the website's forms, so a form that passes there passes here. */
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 128;
 
 export const email = z
   .string({ error: "Enter your email." })
   .trim()
   .toLowerCase()
   .normalize("NFC")
-  .max(254, "That email is too long.")
+  .max(EMAIL_MAX, "That email is too long.")
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter an email like name@college.edu.");
 
+/** A new password: the same rules the website lists under the field. */
 export const password = z
   .string({ error: "Enter a password." })
-  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters, with a letter and a number.`)
   .max(PASSWORD_MAX, `Use at most ${PASSWORD_MAX} characters.`)
-  .refine((value) => /\p{L}/u.test(value) && /\p{N}/u.test(value), {
-    error: `Use at least ${PASSWORD_MIN} characters, with a letter and a number.`,
+  .refine((value) => passwordChecks(value).every((check) => check.met), {
+    error: PASSWORD_MESSAGE,
   });
 
 /** A password being checked at log-in: only its length is limited, never its content. */
@@ -36,27 +42,90 @@ export const displayName = z
       .replace(/\s+/g, " ")
       .trim(),
   )
-  .pipe(z.string().min(1, "Enter your name.").max(100, "Use at most 100 characters."));
+  .pipe(z.string().min(1, "Enter your name.").max(NAME_MAX, `Use at most ${NAME_MAX} characters.`));
 
 export const dateOfBirth = z
   .string({ error: "Enter your date of birth." })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your date of birth.")
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00Z`);
-    return (
-      !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) && value >= "1900-01-01"
-    );
-  }, "Enter a real date of birth.");
+  .refine((value) => isRealDate(value) && value >= "1900-01-01", {
+    error: "Enter a real date of birth.",
+  });
 
 export const token = z.string({ error: "This link is incomplete." }).min(1).max(100);
 
-export const signUpBody = z.object({
-  name: displayName,
-  email,
-  password,
-  dateOfBirth,
-  noticeVersion: z.string().max(20),
-});
+/** "I am a…" and its follow-up question, flat so each maps to one form field. */
+const profileAnswers = {
+  role: z.string().max(32).optional(),
+  degree: z.string().max(32).optional(),
+  track: z.string().max(32).optional(),
+  jobRole: z.string().max(32).optional(),
+  department: z.string().max(32).optional(),
+};
+
+/** Acceptance of the Terms and the Privacy Notice, with the versions the page showed. */
+const legal = {
+  acceptTerms: z.literal(true, { error: "Accept the Terms and Privacy Notice to continue." }),
+  termsVersion: z.string().max(20),
+  privacyVersion: z.string().max(20),
+};
+
+type ProfileInput = {
+  role?: string | undefined;
+  degree?: string | undefined;
+  track?: string | undefined;
+  jobRole?: string | undefined;
+  department?: string | undefined;
+};
+
+/**
+ * Problems that involve more than one field: the follow-up question for the chosen role, and
+ * (for sign-up) the password typed twice. `when` makes them run even when other fields have
+ * problems, so the form shows everything to fix at once rather than one round at a time.
+ */
+function crossFieldChecks(confirm: boolean) {
+  return (
+    value: ProfileInput & { password?: unknown; confirmPassword?: unknown },
+    context: z.RefinementCtx,
+  ) => {
+    if (confirm && typeof value.password === "string" && value.confirmPassword !== value.password) {
+      context.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "The passwords don't match.",
+      });
+    }
+    const result = readProfile(value);
+    if (!result.ok)
+      context.addIssue({ code: "custom", path: [result.field], message: result.message });
+  };
+}
+const always = { when: () => true };
+
+/**
+ * Turns the answers into a Profile. Zod runs a transform even after a check reported a problem,
+ * so incomplete answers report their problem here too and never pass as a success.
+ */
+function withProfile<T extends ProfileInput>(
+  value: T,
+  context: z.RefinementCtx,
+): T & { profile: Profile } {
+  const result = readProfile(value);
+  if (result.ok) return { ...value, profile: result.profile };
+  context.addIssue({ code: "custom", path: [result.field], message: result.message });
+  return z.NEVER;
+}
+
+export const signUpBody = z
+  .object({
+    name: displayName,
+    email,
+    password,
+    confirmPassword: z.string({ error: "Type your password again." }).max(PASSWORD_MAX),
+    dateOfBirth,
+    ...profileAnswers,
+    ...legal,
+  })
+  .superRefine(crossFieldChecks(true), always)
+  .transform(withProfile);
 
 export const logInBody = z.object({ email, password: existingPassword });
 export const emailBody = z.object({ email });
@@ -66,3 +135,14 @@ export const changePasswordBody = z.object({
   currentPassword: existingPassword,
   newPassword: password,
 });
+
+/** Finishing a first sign-in with a provider: the same questions, minus email and password. */
+export const finishBody = z
+  .object({
+    dateOfBirth,
+    name: displayName.optional(),
+    ...profileAnswers,
+    ...legal,
+  })
+  .superRefine(crossFieldChecks(false), always)
+  .transform(withProfile);
