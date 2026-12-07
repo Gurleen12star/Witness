@@ -49,12 +49,38 @@ Copy `apps/web/.env.example` to `apps/web/.env` and fill in what you need.
 | `SITE_URL`                   | Canonical URL, social image URLs and `sitemap.xml` at build                                                               |
 | `VITE_EARLY_ACCESS_ENDPOINT` | Optional URL that receives early access sign-ups (JSON POST)                                                              |
 | `VITE_AUTH_ENDPOINT`         | Optional accounts API: email, college and Google, Microsoft and GitHub sign-in; the routes it needs are in `.env.example` |
+| `VITE_VITALS_ENDPOINT`       | Optional URL that receives Core Web Vitals from real visitors                                                             |
+| `VITE_ERRORS_ENDPOINT`       | Optional URL that receives error reports from real visitors (JSON beacons, no personal data)                              |
+| `VITE_RELEASE`               | Optional name for the deployed build in error reports, such as the commit hash                                            |
+
+Endpoints are read at build time and also go into the Content-Security-Policy, so set them before
+`pnpm build`.
 
 ## How the landing page is built
 
 `pnpm build` type-checks, builds the client bundle, builds a server bundle, and then
 `scripts/prerender.mjs` renders the page to static HTML with SEO tags, `robots.txt` and
 `sitemap.xml`. The result in `apps/web/dist` is fully static and can be served by any static host.
+
+### Deploying
+
+The build also writes the security headers for the two common static hosts:
+
+- `dist/_headers` for Netlify and Cloudflare Pages
+- `dist/staticwebapp.config.json` for Azure Static Web Apps, which also serves `404.html` for
+  missing pages
+
+Both set a strict Content-Security-Policy (scripts only from the site plus the hashed theme
+script; requests only to the site and the configured endpoints), HSTS, `nosniff`, a referrer
+policy, a permissions policy and `Cross-Origin-Opener-Policy`, and cache `/assets/*` for a year.
+Pages themselves are not given a long cache, so a new release is picked up at once. On any other
+host, copy the headers from `dist/_headers` into its configuration.
+
+If a lazily loaded section's code can't be fetched (a dropped connection, or a release that
+removed it while someone had the page open), it is retried, then the page reloads once, and
+failing that only that section is replaced with a short note. Keep the previous release's
+`/assets/` files for a day after deploying if the host allows it, so open pages never hit a
+missing chunk.
 
 ### Brand line art
 
