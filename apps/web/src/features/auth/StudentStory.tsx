@@ -1,47 +1,82 @@
-import { useEffect, useState } from "react";
-import { prefersReducedMotion } from "@/lib/motion";
-import { StoryArt, type Moment } from "./StoryArt";
+import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "@/lib/motion";
+import { StoryArt, type Moment, type StoryArtHandle } from "./StoryArt";
+import { storyAt } from "./timeline";
 
-const MOMENTS: readonly { id: Moment; label: string; caption: string; title: string }[] = [
-  {
-    id: "before",
+const CAPTIONS: Record<Moment, { label: string; text: string }> = {
+  before: {
     label: "Before Witness",
-    caption:
-      "Copied the lab code from a chat. The viva is in ten minutes, and line 4 is a mystery.",
-    title:
-      "Before Witness: a tired student at a laptop, surrounded by question marks, copying code from an AI chat while a clock races.",
+    text: "Copied the lab code from a chat. The viva is in ten minutes, and line 4 is a mystery.",
   },
-  {
-    id: "after",
+  after: {
     label: "After Witness",
-    caption: "Wrote it, ran it, watched what it did. Now they can say why line 4 is there.",
-    title:
-      "After Witness: the same student, smiling under a lightbulb, explaining their own code. Every test passes.",
+    text: "Wrote it, ran it, watched what it did. Now they can say why line 4 is there.",
   },
-];
+};
 
-/** How long each moment shows before the story moves on by itself. */
-const DWELL_MS = 4500;
+const TITLE =
+  "The same student before and after Witness. Before: tired, under question marks, copying lab code from an AI chat while a clock races. After: smiling under a lightbulb, explaining their own code, with every test passing.";
+
+/** A long gap between frames (a hidden tab, a slow device) counts as one ordinary frame. */
+const MAX_FRAME_MS = 100;
+
+/** Whether the element is on screen; true until known, and where it can't be known. */
+function useOnScreen(ref: React.RefObject<Element | null>) {
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setOnScreen(entry?.isIntersecting ?? true),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return onScreen;
+}
 
 /**
- * The same student before and after Witness. It plays by itself until the visitor picks a
- * moment, pauses while they point at it, and stays still for anyone who asked for less motion.
+ * The same student before and after Witness, told as a story that repeats by itself. It only
+ * runs while on screen, can be paused, and starts paused for anyone who asked for less motion.
  */
 export function StudentStory() {
+  const figure = useRef<HTMLElement>(null);
+  const art = useRef<StoryArtHandle>(null);
+  const progress = useRef<HTMLSpanElement>(null);
+  const elapsed = useRef(0);
+  // The visitor's own choice wins; until they make one, the story plays unless they asked the
+  // system for less motion.
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const reducedMotion = useReducedMotion();
+  const playing = choice ?? !reducedMotion;
   const [moment, setMoment] = useState<Moment>("before");
-  const [chosen, setChosen] = useState(false);
-  const [paused, setPaused] = useState(false);
+  // Counts the student's arrivals after Witness, so the drawing types their code each time.
+  const [arrivals, setArrivals] = useState(0);
+  const shown = useRef<Moment>("before");
+  const onScreen = useOnScreen(figure);
 
   useEffect(() => {
-    if (chosen || paused || prefersReducedMotion()) return;
-    const timer = window.setTimeout(
-      () => setMoment((current) => (current === "before" ? "after" : "before")),
-      DWELL_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [moment, chosen, paused]);
+    if (!playing || !onScreen) return;
+    let frame = 0;
+    let last: number | undefined;
+    const tick = (now: number) => {
+      if (last !== undefined) elapsed.current += Math.min(now - last, MAX_FRAME_MS);
+      last = now;
+      const story = storyAt(elapsed.current);
+      art.current?.show(story.reveal);
+      if (progress.current) progress.current.style.transform = `scaleX(${story.reveal})`;
+      if (story.moment !== shown.current) {
+        shown.current = story.moment;
+        setMoment(story.moment);
+        if (story.moment === "after") setArrivals((count) => count + 1);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, onScreen]);
 
-  const current = MOMENTS.find((item) => item.id === moment) ?? MOMENTS[0];
+  const caption = CAPTIONS[moment];
 
   return (
     <section aria-labelledby="story-title" className="max-w-xl lg:max-w-none">
@@ -56,40 +91,45 @@ export function StudentStory() {
         can explain it yourself.
       </p>
 
-      <figure
-        className="mt-8"
-        onPointerEnter={() => setPaused(true)}
-        onPointerLeave={() => setPaused(false)}
-      >
-        <div className="rounded-2xl border border-line bg-canvas/90 p-3 sm:p-5">
-          <StoryArt moment={moment} title={current?.title ?? ""} />
+      <figure ref={figure} className="mt-8">
+        <div className="relative rounded-2xl border border-line bg-canvas/90 p-3 sm:p-5">
+          <StoryArt ref={art} title={TITLE} paused={!playing} typing={arrivals} />
+          <button
+            type="button"
+            onClick={() => setChoice(!playing)}
+            aria-label={playing ? "Pause the story" : "Play the story"}
+            className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full border border-line-strong bg-canvas text-muted transition-colors hover:border-ink hover:text-ink"
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+              {playing ? (
+                <path d="M4.5 3h2.2v10H4.5zM9.3 3h2.2v10H9.3z" />
+              ) : (
+                <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
+              )}
+            </svg>
+          </button>
         </div>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          <figcaption className="max-w-md text-[0.9375rem] leading-relaxed text-ink">
-            <span className="font-semibold">{current?.label}. </span>
-            <span className="text-muted">{current?.caption}</span>
-          </figcaption>
-          <div role="group" aria-label="Show the student" className="flex shrink-0 gap-1.5">
-            {MOMENTS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={item.id === moment}
-                onClick={() => {
-                  setMoment(item.id);
-                  setChosen(true);
-                }}
-                className={`h-8 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors ${
-                  item.id === moment
-                    ? "border-ink bg-ink text-canvas"
-                    : "border-line-strong text-muted hover:border-ink hover:text-ink"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+
+        {/* How far the student has come: a line that fills from before to after. */}
+        <div
+          aria-hidden="true"
+          className="mt-4 flex items-center gap-3 text-[0.8125rem] font-medium"
+        >
+          <span className={moment === "before" ? "text-ink" : "text-muted"}>Before</span>
+          <span className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-line-strong">
+            <span
+              ref={progress}
+              className="absolute inset-0 origin-left rounded-full bg-ink"
+              style={{ transform: "scaleX(0)" }}
+            />
+          </span>
+          <span className={moment === "after" ? "text-ink" : "text-muted"}>After</span>
         </div>
+
+        <figcaption className="mt-3 max-w-lg text-[0.9375rem] leading-relaxed text-ink">
+          <span className="font-semibold">{caption.label}. </span>
+          <span className="text-muted">{caption.text}</span>
+        </figcaption>
       </figure>
     </section>
   );

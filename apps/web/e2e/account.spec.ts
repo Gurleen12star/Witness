@@ -69,11 +69,34 @@ test("a student can fill in the sign-up form and is told honestly what happened"
   await expect(page.getByLabel("Email")).toHaveValue("priya@college.edu");
 });
 
-test("the story shows the student before and after Witness", async ({ page }) => {
+test("the story plays the student before and after Witness by itself, and can be paused", async ({
+  page,
+}) => {
+  await page.goto("/auth/");
+  const figure = page.getByRole("figure");
+  // The story only plays while it is on screen; on phones it sits below the form.
+  await figure.scrollIntoViewIfNeeded();
+  await expect(figure.getByText("Before Witness.", { exact: true })).toBeVisible();
+  await expect(figure.getByText("After Witness.", { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+
+  await page.getByRole("button", { name: "Pause the story" }).click();
+  await expect(page.getByRole("img", { name: /before and after Witness/ })).toHaveAttribute(
+    "data-paused",
+    "true",
+  );
+  await page.getByRole("button", { name: "Play the story" }).click();
+  await expect(figure.getByText("Before Witness.", { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+test("the story waits to be played when less motion is asked for", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/auth/");
-  await expect(page.getByRole("img", { name: /^Before Witness/ })).toBeVisible();
-  await page.getByRole("button", { name: "After Witness" }).click();
-  await expect(page.getByRole("img", { name: /^After Witness/ })).toBeVisible();
-  await expect(page.getByText(/Now they can say why line 4 is there/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play the story" })).toBeVisible();
+  await expect(
+    page.getByRole("figure").getByText("Before Witness.", { exact: true }),
+  ).toBeVisible();
 });

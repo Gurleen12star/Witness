@@ -81,7 +81,7 @@ for (const viewport of VIEWPORTS) {
       page.getByRole("heading", { level: 1, name: "Create your account" }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
-    await expect(page.getByRole("img", { name: /Before Witness/ })).toBeAttached();
+    await expect(page.getByRole("img", { name: /before and after Witness/ })).toBeAttached();
 
     await testInfo.attach(`${viewport.name}-account.png`, {
       body: await page.screenshot(),

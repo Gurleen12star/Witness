@@ -1,12 +1,13 @@
 /**
  * A black-and-white cartoon of one student at their laptop, before and after Witness. Every line
  * is the theme's ink and every fill its canvas, so the drawing inverts with the theme. Its words
- * are outlined paths (see storyText.ts), so it holds no text of its own. Shared
- * parts (desk, body, laptop, window) stay put while the parts that change cross-fade, so the
- * student seems to change in place. Small loops (blinks, ticking clock, typing) live in
- * index.css under `.story-art`.
+ * are outlined paths (see storyText.ts), so it holds no text of its own. Shared parts (desk,
+ * body, laptop, window) stay put; the parts that change are clipped on either side of a line
+ * that sweeps across, so the student changes in place. `show` moves that line without
+ * re-rendering. Small loops (blinks, ticking clock, typing) live in index.css under `.story-art`.
  */
 
+import { useId, useImperativeHandle, useRef, type Ref } from "react";
 import { storyText } from "./storyText";
 
 export type Moment = "before" | "after";
@@ -22,22 +23,22 @@ const LINE_NUMBERS = [
 const ink = "stroke-current";
 const paper = "fill-canvas";
 
-/** One state's layer, faded in when it is the moment being shown. */
+/** The clips reach a little past the drawing so nothing is cut at its edges. */
+const LEFT = -20;
+const RIGHT = 580;
+
+/** One moment's parts, clipped to its side of the sweeping line. */
 function Layer({
   moment,
-  shown,
+  clips,
   children,
 }: {
   moment: Moment;
-  shown: Moment;
+  clips: string;
   children: React.ReactNode;
 }) {
   return (
-    <g
-      data-moment={moment}
-      className="transition-opacity duration-700 ease-out"
-      style={{ opacity: moment === shown ? 1 : 0 }}
-    >
+    <g data-moment={moment} clipPath={`url(#${clips}-${moment})`}>
       {children}
     </g>
   );
@@ -90,12 +91,47 @@ function Head({ moment }: { moment: Moment }) {
   );
 }
 
-export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
+export type StoryArtHandle = {
+  /** Shows `reveal` (0 to 1) of the drawing as the student after Witness, from the left. */
+  show: (reveal: number) => void;
+};
+
+type Props = {
+  title: string;
+  /** Holds the small loops still while the story is paused. */
+  paused?: boolean;
+  /** Changes each time the student after Witness comes into view, to type their code again. */
+  typing?: number;
+  ref?: Ref<StoryArtHandle>;
+};
+
+export function StoryArt({ title, paused = false, typing = 0, ref }: Props) {
+  const clips = useId();
+  const beforeClip = useRef<SVGRectElement>(null);
+  const afterClip = useRef<SVGRectElement>(null);
+  const sweep = useRef<SVGGElement>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      show(reveal) {
+        const x = LEFT + Math.min(1, Math.max(0, reveal)) * (RIGHT - LEFT);
+        afterClip.current?.setAttribute("width", String(x - LEFT));
+        beforeClip.current?.setAttribute("x", String(x));
+        beforeClip.current?.setAttribute("width", String(RIGHT - x));
+        sweep.current?.setAttribute("transform", `translate(${x.toFixed(1)} 0)`);
+        sweep.current?.setAttribute("opacity", reveal > 0.001 && reveal < 0.999 ? "1" : "0");
+      },
+    }),
+    [],
+  );
+
   return (
     <svg
       viewBox="0 0 560 328"
       role="img"
       aria-labelledby="story-art-title"
+      data-paused={paused || undefined}
       className="story-art block h-auto w-full text-ink"
       fill="none"
       strokeWidth="2.5"
@@ -104,6 +140,14 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       stroke="currentColor"
     >
       <title id="story-art-title">{title}</title>
+      <defs>
+        <clipPath id={`${clips}-before`}>
+          <rect ref={beforeClip} x={LEFT} y="-20" width={RIGHT - LEFT} height="368" />
+        </clipPath>
+        <clipPath id={`${clips}-after`}>
+          <rect ref={afterClip} x={LEFT} y="-20" width="0" height="368" />
+        </clipPath>
+      </defs>
 
       {/* Desk and the app window, the same in both moments. */}
       <path d="M36 304h488" />
@@ -115,7 +159,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       <circle cx="370" cy="82" r="3.5" />
 
       {/* Before: chat with an AI, a pointer heading for Copy, and Ctrl + V. */}
-      <Layer moment="before" shown={moment}>
+      <Layer moment="before" clips={clips}>
         <rect
           x="400"
           y="106"
@@ -147,7 +191,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       </Layer>
 
       {/* After: code they wrote, typing itself out, with the line they can explain checked. */}
-      <Layer moment="after" shown={moment}>
+      <Layer moment="after" clips={clips}>
         <g className="fill-current" stroke="none" opacity="0.5">
           {LINE_NUMBERS.map((d) => (
             <path key={d} d={d} />
@@ -163,7 +207,8 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
           stroke="none"
           opacity="0.08"
         />
-        <g strokeWidth="4">
+        {/* A fresh group each time, so the lines type out again on every visit. */}
+        <g key={typing} strokeWidth="4">
           {["M358 115h60", "M368 137h74", "M378 159h92", "M378 181h70", "M368 203h36"].map(
             (d, index) => (
               <path
@@ -171,7 +216,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
                 d={d}
                 pathLength={1}
                 className="story-art-type"
-                style={{ animationDelay: `${index * 0.45}s` }}
+                style={{ animationDelay: `${0.3 + index * 0.35}s` }}
               />
             ),
           )}
@@ -201,7 +246,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       <circle cx="222" cy="248" r="2" className="fill-current" stroke="none" />
 
       {/* After: one hand up, explaining. Drawn before the laptop so the laptop hides the elbow. */}
-      <Layer moment="after" shown={moment}>
+      <Layer moment="after" clips={clips}>
         <g className="story-art-explain">
           <Tube d="M262 250q26-12 38-46" width={12} />
           <circle cx="301" cy="198" r="9.5" className={paper} />
@@ -212,15 +257,15 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
       {/* Laptop, seen from behind. */}
       <path d="M148 304l12-70h100l12 70Z" className={paper} />
       <path d="M124 304h172" strokeWidth="4" />
-      <Layer moment="before" shown={moment}>
+      <Layer moment="before" clips={clips}>
         <path d={storyText.lidMark} className="fill-current" stroke="none" />
       </Layer>
-      <Layer moment="after" shown={moment}>
+      <Layer moment="after" clips={clips}>
         <circle cx="210" cy="270" r="10" />
         <path d="m205 270 3.5 3.5 6-7" strokeWidth="2" />
       </Layer>
 
-      <Layer moment="before" shown={moment}>
+      <Layer moment="before" clips={clips}>
         <Head moment="before" />
         {/* Question marks over their head, and a scribble of panic. */}
         {[storyText.markLeft, storyText.markTop, storyText.markRight].map((d, index) => (
@@ -247,7 +292,7 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
         <path d="M305 290l5 4 3-6 4 7M306 298l8-3" strokeWidth="1.6" />
       </Layer>
 
-      <Layer moment="after" shown={moment}>
+      <Layer moment="after" clips={clips}>
         <Head moment="after" />
         {/* A lightbulb, and what they can now say about their own code. */}
         <g className="story-art-glow">
@@ -278,6 +323,18 @@ export function StoryArt({ moment, title }: { moment: Moment; title: string }) {
           className="story-art-steam"
         />
       </Layer>
+
+      {/* The line that turns one student into the other, with the Witness W riding on it. */}
+      <g ref={sweep} opacity="0" stroke="none">
+        <path d="M0 0v328" className="stroke-current" strokeWidth="2" />
+        <circle cy="164" r="15" className="fill-current" />
+        <path
+          d="m-7.5-4.5 3.5 10 4-8 4 8 3.5-10"
+          transform="translate(0 164)"
+          className="stroke-canvas"
+          strokeWidth="2.2"
+        />
+      </g>
     </svg>
   );
 }
