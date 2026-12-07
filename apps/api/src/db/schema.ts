@@ -1,3 +1,4 @@
+import type { Profile, Role, Track } from "@witness/shared";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
 /** Set by the database on insert and never written by the API. */
@@ -65,8 +66,8 @@ export interface OneTimeTokensTable {
 export interface ConsentsTable {
   id: string;
   user_id: string;
-  purpose: "account";
-  notice_version: string;
+  purpose: "privacy_notice" | "terms";
+  version: string;
   given_by: "self" | "parent";
   granted_at: Defaulted<Date>;
   withdrawn_at: Date | null;
@@ -89,9 +90,23 @@ export interface PendingSignupsTable {
   display_name: string;
   date_of_birth: string;
   password_hash: string;
-  notice_version: string;
+  /** The validated answers to "I am a…", as the shared Profile type. */
+  profile: ColumnType<Profile, Profile, Profile>;
+  privacy_version: string;
+  terms_version: string;
   created_at: CreatedAt;
   expires_at: Date;
+}
+
+export interface UserProfilesTable {
+  user_id: string;
+  role: Role;
+  degree: string | null;
+  track: Track | null;
+  job_role: string | null;
+  department: string | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
 }
 
 export interface PendingOAuthSignupsTable {
@@ -121,6 +136,7 @@ export interface Database {
   audit_events: AuditEventsTable;
   pending_signups: PendingSignupsTable;
   pending_oauth_signups: PendingOAuthSignupsTable;
+  user_profiles: UserProfilesTable;
   rate_limits: RateLimitsTable;
 }
 
