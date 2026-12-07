@@ -1,6 +1,8 @@
 import { StrictMode, type ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import { App } from "./App";
+import { ErrorBoundary } from "./components/errors/ErrorBoundary";
+import { PageFallback } from "./components/errors/SectionFallback";
 import { AuthPage } from "./features/auth/AuthPage";
 import type { PageId } from "./config/site";
 
@@ -17,6 +19,13 @@ const pages: Record<PageId, () => ReactNode> = {
  * though the browser loads those sections' code separately.
  */
 export async function render(page: PageId): Promise<string> {
-  const { prelude } = await prerender(<StrictMode>{pages[page]()}</StrictMode>);
+  // The same tree the browser hydrates, boundary included, so the two always match.
+  const { prelude } = await prerender(
+    <StrictMode>
+      <ErrorBoundary where="page" fallback={<PageFallback />}>
+        {pages[page]()}
+      </ErrorBoundary>
+    </StrictMode>,
+  );
   return new Response(prelude).text();
 }

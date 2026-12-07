@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { ErrorBoundary } from "@/components/errors/ErrorBoundary";
 import { CursorAura } from "@/components/effects/CursorAura";
 import { Logo } from "@/components/layout/Logo";
 import { SkipLink } from "@/components/layout/SkipLink";
@@ -6,13 +7,15 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Container } from "@/components/ui/Container";
 import { links } from "@/config/site";
 import { LineArtBackground } from "@/features/line-art/LineArtBackground";
+import { lazyWithRetry } from "@/lib/lazy";
 import { AuthCard } from "./AuthCard";
 
 /*
  * The story loads as its own chunk after the form, which is what the visitor came for. The
- * prerendered HTML already holds the drawing, so nothing shifts while its code arrives.
+ * prerendered HTML already holds the drawing, so nothing shifts while its code arrives. If its
+ * code can't be loaded the story is left out; the form never depends on it.
  */
-const StudentStory = lazy(() =>
+const StudentStory = lazyWithRetry(() =>
   import("./StudentStory").then((module) => ({ default: module.StudentStory })),
 );
 
@@ -58,9 +61,11 @@ export function AuthPage() {
           {/* Both columns share one height on wide screens: the story's heading starts level with
               the card's top, and its drawing's box ends level with the card's bottom. */}
           <div className="order-2 lg:order-1">
-            <Suspense>
-              <StudentStory />
-            </Suspense>
+            <ErrorBoundary where="section:story" fallback={null}>
+              <Suspense>
+                <StudentStory />
+              </Suspense>
+            </ErrorBoundary>
           </div>
           <div className="order-1 mx-auto flex w-full max-w-md flex-col lg:order-2 lg:max-w-none">
             <AuthCard />

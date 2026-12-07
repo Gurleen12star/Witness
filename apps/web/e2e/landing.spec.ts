@@ -194,3 +194,23 @@ test("a student writes a whole practical from the lab manual", async ({ page }) 
     "else if (b > c)",
   );
 });
+
+test("a section whose code can't load is replaced, and the rest of the page keeps working", async ({
+  page,
+}) => {
+  // Every request for the tracks map's chunk fails, as on a dropped connection or after a
+  // release removed it. The page may reload once to look for a newer release.
+  await page.route(/\/TracksMap-[^/]+\.js$/, (route) => route.abort());
+  await page.goto("/");
+
+  const fallback = page.locator("#paths");
+  await expect(fallback.getByRole("button", { name: "Load the page again" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The other lazy sections still load and respond.
+  await expect(page.locator("#lab-manual")).toBeVisible();
+  await expect(page.locator("#first-code")).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await page.getByRole("button", { name: /theme/i }).first().click();
+});

@@ -10,6 +10,10 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_ENDPOINT?: string;
   /** URL that accepts beacon POSTs of Core Web Vitals from real visitors. Optional. */
   readonly VITE_VITALS_ENDPOINT?: string;
+  /** URL that accepts beacon POSTs of errors from real visitors. Optional. */
+  readonly VITE_ERRORS_ENDPOINT?: string;
+  /** Names the deployed build in error reports, for example a commit hash. Optional. */
+  readonly VITE_RELEASE?: string;
   /** "true" for hosts that don't serve a folder's index.html, so links name the file. */
   readonly VITE_EXPLICIT_INDEX?: string;
 }
