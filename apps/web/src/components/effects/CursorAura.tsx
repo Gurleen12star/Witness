@@ -28,7 +28,7 @@ export function CursorAura() {
     let scale = 1;
     let goalScale = 1;
     let frame = 0;
-    let checkQueued = false;
+    let checkFrame = 0;
     let element: Element | null = null;
     let state: keyof typeof OPACITY | "hidden" = "hidden";
 
@@ -50,7 +50,7 @@ export function CursorAura() {
 
     /** Works out what is under the pointer once per frame, however often it moves. */
     function check() {
-      checkQueued = false;
+      checkFrame = 0;
       if (element?.closest(TEXT_FIELDS)) {
         setState("hidden");
         return;
@@ -79,10 +79,7 @@ export function CursorAura() {
       target.x = event.clientX;
       target.y = event.clientY;
       element = event.target instanceof Element ? event.target : null;
-      if (!checkQueued) {
-        checkQueued = true;
-        requestAnimationFrame(check);
-      }
+      if (!checkFrame) checkFrame = requestAnimationFrame(check);
       if (!frame) frame = requestAnimationFrame(tick);
     }
 
@@ -91,6 +88,7 @@ export function CursorAura() {
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(checkFrame);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
