@@ -94,6 +94,17 @@ export interface PendingSignupsTable {
   expires_at: Date;
 }
 
+export interface PendingOAuthSignupsTable {
+  id: string;
+  token_hash: Buffer;
+  provider: OAuthProvider;
+  subject: string;
+  email: string;
+  display_name: string;
+  created_at: CreatedAt;
+  expires_at: Date;
+}
+
 export interface RateLimitsTable {
   key: string;
   hits: number;
@@ -109,6 +120,7 @@ export interface Database {
   consents: ConsentsTable;
   audit_events: AuditEventsTable;
   pending_signups: PendingSignupsTable;
+  pending_oauth_signups: PendingOAuthSignupsTable;
   rate_limits: RateLimitsTable;
 }
 
