@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logIn, passwordChecks, signUp, validateLogIn, validateSignUp } from "./auth";
+import {
+  institutionLogIn,
+  isPersonalEmail,
+  logIn,
+  passwordChecks,
+  providerUrl,
+  signUp,
+  validateInstitution,
+  validateLogIn,
+  validateSignUp,
+} from "./auth";
 
 const student = { name: "Priya Sharma", email: "priya@college.edu", password: "loops2026" };
 
@@ -112,5 +122,69 @@ describe("logIn", () => {
       kind: "rejected",
       message: expect.stringMatching(/Too many tries/),
     });
+  });
+});
+
+describe("college accounts", () => {
+  const details = { email: "21CSE042@College.edu.in ", password: "Temp-2026" };
+
+  it("needs a college email, not a personal one, and the college's password", () => {
+    expect(validateInstitution(details)).toEqual({});
+    expect(isPersonalEmail("riya@Gmail.com")).toBe(true);
+    expect(isPersonalEmail("riya@college.edu.in")).toBe(false);
+    expect(validateInstitution({ email: "riya@yahoo.co.in", password: "" })).toEqual({
+      email: "Use the email your college gave you, not a personal one like Gmail.",
+      password: "Enter the password your college gave you.",
+    });
+    expect(validateInstitution({ email: "riya", password: "x" }).email).toMatch(/college email/);
+  });
+
+  it("can't log in before college accounts open", async () => {
+    expect(await institutionLogIn(details, {})).toEqual({ kind: "not-open" });
+  });
+
+  it("logs in with the email in lower case, and explains each refusal", async () => {
+    const fetchMock = respond(200, { redirect: "/app/" });
+    expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toEqual({
+      kind: "signed-in",
+      redirect: "/app/",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example/institution/login",
+      expect.objectContaining({
+        body: JSON.stringify({ email: "21cse042@college.edu.in", password: "Temp-2026" }),
+      }),
+    );
+    respond(401);
+    expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
+      field: "password",
+    });
+    respond(404);
+    expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
+      field: "email",
+    });
+    respond(403);
+    expect(await institutionLogIn(details, { authEndpoint: "https://api.example" })).toMatchObject({
+      message: expect.stringMatching(/paused/),
+    });
+    respond(500);
+    await expect(
+      institutionLogIn(details, { authEndpoint: "https://api.example" }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("providerUrl", () => {
+  it("points at the accounts API's OAuth start for each provider", () => {
+    expect(providerUrl("google", "signup", { authEndpoint: "https://api.example/auth/" })).toBe(
+      "https://api.example/auth/oauth/google?intent=signup",
+    );
+    expect(providerUrl("github", "login", { authEndpoint: "/api/auth" })).toBe(
+      `${window.location.origin}/api/auth/oauth/github?intent=login`,
+    );
+  });
+
+  it("is null with no accounts API", () => {
+    expect(providerUrl("google", "login", {})).toBeNull();
   });
 });

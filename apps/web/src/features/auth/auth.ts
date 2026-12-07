@@ -2,6 +2,8 @@ import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
 
 export type SignUpInput = { name: string; email: string; password: string };
 export type LogInInput = { email: string; password: string };
+/** A college-made account: the college email and the password the college handed out. */
+export type InstitutionInput = LogInInput;
 export type Field = "name" | "email" | "password";
 export type FieldErrors = Partial<Record<Field, string>>;
 
@@ -51,6 +53,38 @@ export function validateSignUp({ name, email, password }: SignUpInput): FieldErr
   if (!passwordChecks(password).every((check) => check.met)) {
     errors.password = `Use at least ${PASSWORD_MIN_LENGTH} characters, with a letter and a number.`;
   }
+  return errors;
+}
+
+/** Free email services, which can't be a college email. */
+const PERSONAL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.co.in",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+  "rediffmail.com",
+]);
+
+/** True for an address at a free email service rather than an organisation. */
+export function isPersonalEmail(email: string): boolean {
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  return PERSONAL_DOMAINS.has(domain);
+}
+
+export function validateInstitution({ email, password }: InstitutionInput): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!isValidEmail(email)) {
+    errors.email = "Enter your college email, like roll.number@college.edu.in.";
+  } else if (isPersonalEmail(email)) {
+    errors.email = "Use the email your college gave you, not a personal one like Gmail.";
+  }
+  if (!password) errors.password = "Enter the password your college gave you.";
   return errors;
 }
 
@@ -159,4 +193,69 @@ export async function logIn(input: LogInInput, config: AuthConfig): Promise<Auth
     return { kind: "rejected", message: "Too many tries. Wait a minute, then log in again." };
   }
   throw new Error(`Log-in failed with status ${response.status}`);
+}
+
+/**
+ * Logs in to an account the college made. Throws when the request can't be completed, so the
+ * form can offer to try again.
+ */
+export async function institutionLogIn(
+  input: InstitutionInput,
+  config: AuthConfig,
+): Promise<AuthOutcome> {
+  if (!config.authEndpoint) return { kind: "not-open" };
+  const response = await post(endpoint(config.authEndpoint, "institution/login"), {
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+  });
+  if (response.ok) return signedIn(response);
+  if (response.status === 401) {
+    return {
+      kind: "rejected",
+      field: "password",
+      message: "That college email and password don't match. Check the details your college sent.",
+    };
+  }
+  if (response.status === 404) {
+    return {
+      kind: "rejected",
+      field: "email",
+      message: "There's no college account for this email. Check it, or ask your college.",
+    };
+  }
+  if (response.status === 403) {
+    return {
+      kind: "rejected",
+      message: "Your college has paused Witness accounts. Ask your college's Witness admin.",
+    };
+  }
+  if (response.status === 429) {
+    return { kind: "rejected", message: "Too many tries. Wait a minute, then log in again." };
+  }
+  throw new Error(`College log-in failed with status ${response.status}`);
+}
+
+/** The accounts a student can sign up or log in with, besides an email and password. */
+export const PROVIDERS = [
+  { id: "google", name: "Google" },
+  { id: "microsoft", name: "Microsoft" },
+  { id: "github", name: "GitHub" },
+] as const;
+
+export type Provider = (typeof PROVIDERS)[number]["id"];
+
+/**
+ * Where to send the browser to sign up or log in with a provider. The accounts API runs the
+ * OAuth flow and sends the student back. Null when no accounts API is connected.
+ */
+export function providerUrl(
+  provider: Provider,
+  intent: "signup" | "login",
+  config: AuthConfig,
+): string | null {
+  if (!config.authEndpoint) return null;
+  // The endpoint may be relative to this site, such as /api/auth.
+  const url = new URL(endpoint(config.authEndpoint, `oauth/${provider}`), window.location.href);
+  url.searchParams.set("intent", intent);
+  return url.toString();
 }
