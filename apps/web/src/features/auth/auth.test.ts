@@ -152,6 +152,29 @@ describe("signUp", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("signs in a pretend student in a demo build, sending nothing", async () => {
+    const fetchMock = respond(200);
+    expect(await signUp(student, { demo: true })).toEqual({
+      kind: "signed-in",
+      redirect: "../start/",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(JSON.parse(sessionStorage.getItem("witness-demo-student") ?? "null")).toEqual({
+      name: student.name,
+      role: student.role,
+    });
+    sessionStorage.clear();
+  });
+
+  it("uses the real accounts API even when demo is set", async () => {
+    respond(202);
+    expect(await signUp(student, { demo: true, authEndpoint: "https://api.example/auth" })).toEqual(
+      {
+        kind: "check-email",
+      },
+    );
+  });
+
   it("joins early access, with the email only, while accounts aren't open", async () => {
     const fetchMock = respond(200);
     expect(await signUp(student, { earlyAccessEndpoint: "https://api.example/early" })).toEqual({
@@ -238,6 +261,14 @@ describe("readError", () => {
 
 describe("logIn", () => {
   const details = { email: student.email, password: student.password };
+
+  it("logs in as a pretend student in a demo build", async () => {
+    expect(await logIn(details, { demo: true })).toEqual({
+      kind: "signed-in",
+      redirect: "../start/",
+    });
+    sessionStorage.clear();
+  });
 
   it("can't log in before accounts open", async () => {
     expect(await logIn(details, { earlyAccessEndpoint: "https://api.example/early" })).toEqual({

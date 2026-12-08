@@ -16,6 +16,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Container } from "@/components/ui/Container";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
+import { readDemoStudent } from "@/features/auth/demo";
 import { Spinner } from "@/features/auth/ui";
 import { prefersReducedMotion } from "@/lib/motion";
 import { completeAnswers, loadOnboarding, saveAnswers } from "./api";
@@ -77,7 +78,13 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   // Load who's signed in and where their questionnaire stands.
   useEffect(() => {
     if (preview) {
-      const timer = setTimeout(() => setPhase({ name: "asking" }), 0);
+      // A demo sign-in (see demo.ts) says who the pretend student is; it acts as the API would.
+      const timer = setTimeout(() => {
+        const student = readDemoStudent();
+        if (student) setFirstName(student.name.split(/\s+/)[0] ?? "");
+        const available = !student || student.role === "college_student";
+        setPhase(available ? { name: "asking" } : { name: "unavailable" });
+      }, 0);
       return () => clearTimeout(timer);
     }
     let live = true;

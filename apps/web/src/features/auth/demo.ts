@@ -1,0 +1,42 @@
+import { pageHref } from "@/config/site";
+
+/**
+ * Demo mode, for previews with no accounts API: signing up or logging in goes straight on as a
+ * pretend student, so every screen after sign-in can be tried. It's on only in builds made with
+ * VITE_DEMO=true and no VITE_AUTH_ENDPOINT; a real deployment never pretends to sign anyone in.
+ */
+export type DemoStudent = { name: string; role: string };
+
+const KEY = "witness-demo-student";
+
+/** Where a demo sign-in goes: the questionnaire, as a new student would. */
+export const demoRedirect = () => pageHref("start", { from: "auth" });
+
+/** Keeps who the pretend student is for this tab, so the next page can greet them. */
+export function rememberDemoStudent(student: DemoStudent) {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(student));
+  } catch {
+    // Storage can be off; the demo then just doesn't know the name.
+  }
+}
+
+/** The pretend student from this tab's demo sign-in, if any. */
+export function readDemoStudent(): DemoStudent | null {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+    if (
+      value &&
+      typeof value === "object" &&
+      "name" in value &&
+      "role" in value &&
+      typeof value.name === "string" &&
+      typeof value.role === "string"
+    ) {
+      return { name: value.name, role: value.role };
+    }
+  } catch {
+    // Missing, unreadable or blocked: no demo student.
+  }
+  return null;
+}

@@ -406,3 +406,26 @@ describe("StartPage (with the accounts API)", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
+
+describe("StartPage after a demo sign-in", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("greets the pretend student, and tells other roles theirs is coming", async () => {
+    sessionStorage.setItem(
+      "witness-demo-student",
+      JSON.stringify({ name: "Priya Sharma", role: "college_student" }),
+    );
+    const { unmount } = render(<StartPage config={{}} />);
+    expect(await screen.findByText(/Hi Priya\./)).toBeInTheDocument();
+    unmount();
+
+    sessionStorage.setItem(
+      "witness-demo-student",
+      JSON.stringify({ name: "Aarav", role: "professional" }),
+    );
+    render(<StartPage config={{}} />);
+    expect(
+      await screen.findByRole("heading", { name: "Your set-up is coming soon" }),
+    ).toBeInTheDocument();
+  });
+});

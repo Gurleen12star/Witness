@@ -12,6 +12,7 @@ import {
   type ProfileAnswers,
 } from "@witness/shared";
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
+import { demoRedirect, rememberDemoStudent } from "./demo";
 import { postJson, sameSitePath } from "@/lib/http";
 
 /** Everything the sign-up form asks. Profile answers that don't apply to the role are ignored. */
@@ -46,13 +47,22 @@ export type FieldErrors = Partial<Record<Field, string>>;
 export type AuthConfig = {
   authEndpoint?: string | undefined;
   earlyAccessEndpoint?: string | undefined;
+  /** With no accounts API, sign in as a pretend student (previews only; see demo.ts). */
+  demo?: boolean | undefined;
 };
 
 /** The endpoints this build was configured with. */
 export const defaultAuthConfig: AuthConfig = {
   authEndpoint: import.meta.env.VITE_AUTH_ENDPOINT,
   earlyAccessEndpoint: import.meta.env.VITE_EARLY_ACCESS_ENDPOINT,
+  demo: import.meta.env.VITE_DEMO === "true",
 };
+
+/** A pretend sign-in, for a demo build with no accounts API. */
+function demoSignIn(name: string, role: string): AuthOutcome {
+  rememberDemoStudent({ name: name.trim(), role });
+  return { kind: "signed-in", redirect: demoRedirect() };
+}
 
 /**
  * What came of a request:
@@ -261,6 +271,7 @@ export async function signUp(input: SignUpInput, config: AuthConfig): Promise<Au
     if (response.status === 202) return { kind: "check-email" };
     return refusal(response, "Sign-up");
   }
+  if (config.demo) return demoSignIn(input.name, input.role);
   if (config.earlyAccessEndpoint) {
     await requestEarlyAccess(config.earlyAccessEndpoint, input.email);
     return { kind: "waitlisted" };
@@ -272,7 +283,9 @@ const WRONG_DETAILS = "That email and password don't match. Check them and try a
 
 /** Logs in. Throws when the request can't be completed, so the form can offer to try again. */
 export async function logIn(input: LogInInput, config: AuthConfig): Promise<AuthOutcome> {
-  if (!config.authEndpoint) return { kind: "not-open" };
+  if (!config.authEndpoint) {
+    return config.demo ? demoSignIn("", "college_student") : { kind: "not-open" };
+  }
   const response = await post(endpoint(config.authEndpoint, "login"), {
     email: input.email.trim(),
     password: input.password,

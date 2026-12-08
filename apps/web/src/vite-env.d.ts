@@ -8,6 +8,8 @@ interface ImportMetaEnv {
    * POST { email, password } to `/login`. Optional: without it, sign-ups join early access.
    */
   readonly VITE_AUTH_ENDPOINT?: string;
+  /** "true" in preview builds: with no VITE_AUTH_ENDPOINT, sign-in goes on as a pretend student. */
+  readonly VITE_DEMO?: string;
   /** URL that accepts beacon POSTs of Core Web Vitals from real visitors. Optional. */
   readonly VITE_VITALS_ENDPOINT?: string;
   /** URL that accepts beacon POSTs of errors from real visitors. Optional. */
