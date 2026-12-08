@@ -150,16 +150,40 @@ describe("readAnswers", () => {
 describe("the plan", () => {
   it("decides the stack from the target companies", () => {
     expect(decideStack({ target: "service", goals: ["placement"] })).toEqual({
-      frontend: "react",
+      frontend: "angular",
       backend: "spring_boot",
       database: "mysql",
     });
-    expect(decideStack({ target: "product", goals: ["placement"] })).toMatchObject({
+    expect(decideStack({ target: "product", goals: ["placement"] })).toEqual({
+      frontend: "react",
       backend: "node_express",
       database: "postgresql",
     });
-    expect(decideStack({ target: "startups", goals: ["own_project"] })).toMatchObject({
+    expect(decideStack({ target: "startups", goals: ["internship"] })).toEqual({
+      frontend: "nextjs",
+      backend: "node_express",
+      database: "postgresql",
+    });
+    expect(decideStack({ target: "not_sure", goals: ["foundations"] })).toEqual({
+      frontend: "react",
+      backend: "node_express",
       database: "mongodb",
+    });
+  });
+
+  it("lets goals adjust the pick, except for service companies", () => {
+    expect(decideStack({ target: "not_sure", goals: ["freelance"] })).toEqual({
+      frontend: "nextjs",
+      backend: "node_express",
+      database: "postgresql",
+    });
+    expect(decideStack({ target: "product", goals: ["own_project"] })).toEqual({
+      frontend: "nextjs",
+      backend: "node_express",
+      database: "postgresql",
+    });
+    expect(decideStack({ target: "service", goals: ["freelance", "own_project"] })).toMatchObject({
+      frontend: "angular",
     });
   });
 

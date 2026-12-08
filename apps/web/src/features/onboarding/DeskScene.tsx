@@ -100,11 +100,15 @@ function Label({
 
 const STICKERS: Record<string, string> = {
   react: "React",
+  nextjs: "Next.js",
   angular: "Angular",
   vue: "Vue",
   node_express: "Node",
   spring_boot: "Spring",
   django: "Django",
+  fastapi: "FastAPI",
+  aspnet: ".NET",
+  go: "Go",
   mongodb: "MongoDB",
   postgresql: "Postgres",
   mysql: "MySQL",

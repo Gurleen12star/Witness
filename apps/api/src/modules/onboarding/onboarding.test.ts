@@ -90,7 +90,7 @@ describe("the questionnaire", () => {
     expect(done.statusCode).toBe(200);
     expect(done.json().plan).toEqual(buildPlan(complete));
     expect(done.json().plan.stack).toEqual({
-      frontend: "react",
+      frontend: "angular",
       backend: "spring_boot",
       database: "mysql",
     });

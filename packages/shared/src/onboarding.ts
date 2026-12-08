@@ -198,6 +198,11 @@ export const STACK_MODES = [
 
 export const FRONTENDS = [
   { id: "react", label: "React", description: "The most asked-for front end in job listings." },
+  {
+    id: "nextjs",
+    label: "Next.js (React)",
+    description: "React with routing and a server built in; what startups ship with.",
+  },
   { id: "angular", label: "Angular", description: "Common in large companies and service firms." },
   { id: "vue", label: "Vue", description: "Gentle to learn, popular with startups." },
 ] as const satisfies readonly Choice<string>[];
@@ -218,6 +223,17 @@ export const BACKENDS = [
     label: "Python and Django",
     description: "Batteries included, quick to build with.",
   },
+  {
+    id: "fastapi",
+    label: "Python and FastAPI",
+    description: "Small, fast APIs; popular for AI products.",
+  },
+  {
+    id: "aspnet",
+    label: "C# and ASP.NET Core",
+    description: "Microsoft's stack; common in banks and enterprises.",
+  },
+  { id: "go", label: "Go", description: "Simple, very fast servers; loved by product teams." },
 ] as const satisfies readonly Choice<string>[];
 
 export const DATABASES = [
@@ -487,14 +503,31 @@ const PRACTICE_DAYS_PER_WEEK = 6;
  * The stack Witness picks when asked to decide: what the student's target companies hire for,
  * adjusted by their goals.
  */
+/** The stack each kind of target company hires for. */
+const STACK_FOR_TARGET: Record<Target, Stack> = {
+  // Their full stack openings ask for Java and Spring Boot with Angular or React.
+  service: { frontend: "angular", backend: "spring_boot", database: "mysql" },
+  // One language end to end, so practice time goes to fundamentals and DSA.
+  product: { frontend: "react", backend: "node_express", database: "postgresql" },
+  // What small teams ship fastest with today.
+  startups: { frontend: "nextjs", backend: "node_express", database: "postgresql" },
+  // The most common student stack (MERN); easy to switch from later.
+  not_sure: { frontend: "react", backend: "node_express", database: "mongodb" },
+};
+
+/**
+ * The stack Witness picks: by target companies first, then goals. Freelancers and students
+ * building their own app get Next.js, which covers both ends in one project, unless they're
+ * aiming for service companies, whose stack comes first.
+ */
 export function decideStack(answers: Pick<OnboardingAnswers, "target" | "goals">): Stack {
-  if (answers.target === "service")
-    return { frontend: "react", backend: "spring_boot", database: "mysql" };
-  if (answers.target === "product") {
-    return { frontend: "react", backend: "node_express", database: "postgresql" };
+  const base = STACK_FOR_TARGET[answers.target];
+  if (answers.target === "service") return base;
+  if (answers.goals.includes("freelance")) {
+    return { frontend: "nextjs", backend: "node_express", database: "postgresql" };
   }
-  // Startups, freelancing, own apps and the undecided: one language end to end is fastest.
-  return { frontend: "react", backend: "node_express", database: "mongodb" };
+  if (answers.goals.includes("own_project")) return { ...base, frontend: "nextjs" };
+  return base;
 }
 
 /** The student's starting level, from their code experience and their web experience. */
