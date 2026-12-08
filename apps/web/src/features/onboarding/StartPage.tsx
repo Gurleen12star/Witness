@@ -354,10 +354,11 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
           )}
 
           {phase.name === "asking" && (
-            <div className="mt-6 grid gap-6 xl:mt-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-10">
-              {/* The desk sits above the question until there is room for both side by side. */}
+            <div className="mt-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] sm:gap-5 lg:gap-8 xl:mt-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-10">
+              {/* Questions on the left, the desk on the right. Only on phones, where two columns
+                  would leave neither readable, does the desk sit above the question. */}
               <DeskCard
-                className="mx-auto w-full max-w-md xl:hidden"
+                className="mx-auto w-full max-w-md sm:hidden"
                 answers={answers}
                 says={reactionFor(stepId, answers)}
                 hop={hop}
@@ -460,7 +461,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                   </div>
                 </div>
               </form>
-              <div className="hidden xl:block">
+              <div className="hidden sm:block">
                 <div className="sticky top-6 flex flex-col gap-4">
                   <DeskCard
                     answers={answers}
@@ -468,7 +469,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                     hop={hop}
                     onJump={jump}
                   />
-                  <PlanSoFar answers={answers} current={stepId} onJump={jump} />
+                  {/* The written plan joins the desk where the column is wide enough for it. */}
+                  <div className="hidden md:block">
+                    <PlanSoFar answers={answers} current={stepId} onJump={jump} />
+                  </div>
                 </div>
               </div>
             </div>

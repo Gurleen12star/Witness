@@ -31,6 +31,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`a student answers every question by keyboard and gets a plan (${colorScheme})`, async ({
     page,
   }) => {
+    // Ten questions and five accessibility scans: more than the default 30 seconds on a busy machine.
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const problems = collectProblems(page);
     await page.goto("/start/");

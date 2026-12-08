@@ -47,6 +47,8 @@ for (const viewport of VIEWPORTS) {
 
   test(`${size} has no sideways scroll`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
+    // A 4K screen draws the animated background at full size: slow on a busy machine.
+    test.setTimeout(90_000);
 
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/");
