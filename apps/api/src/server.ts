@@ -5,6 +5,7 @@ import { systemClock } from "./lib/clock.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
+import { createAzureAi } from "./modules/coach/azure.js";
 import { createWorkerGrader } from "./modules/grading/pool.js";
 import { createProviders } from "./modules/oauth/providers.js";
 import { registerRoutes } from "./routes.js";
@@ -26,6 +27,7 @@ const app = await buildApp(
     breachCheck: config.BREACH_CHECK ? createBreachCheck() : noBreachCheck,
     providers: createProviders(config, systemClock),
     grader,
+    ai: createAzureAi(config),
     // Filled in below, once the app's logger exists.
     mailer: { send: () => Promise.reject(new Error("mailer not ready")) },
   },

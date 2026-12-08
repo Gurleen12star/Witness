@@ -15,6 +15,8 @@ import { jsLessons, jsTasks } from "./javascript/content.js";
 
 export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 export { EXPLAIN } from "./explain.js";
+export { coachRule, mayWrite, offlineCoach } from "./coach.js";
+export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
 
 /** Everything a student may see. Hidden checks and solutions are in `@witness/content/private`. */
 export const LESSONS: Lesson[] = [...htmlLessons, ...jsLessons];

@@ -70,6 +70,7 @@ export async function createHarness(
       breachCheck: noBreachCheck,
       providers: {},
       grader: quickjsGrader,
+      ai: {},
       ...overrides,
     },
     async (instance) => {

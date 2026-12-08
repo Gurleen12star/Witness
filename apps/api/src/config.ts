@@ -36,6 +36,16 @@ const schema = z
     MICROSOFT_TENANT: z.string().min(1).default("common"),
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+    /*
+     * Azure OpenAI, for Witty. Without these, Witty answers with its built-in brain and voice
+     * uses the browser's own speech recognition and synthesis.
+     */
+    AZURE_OPENAI_ENDPOINT: z.url().optional(),
+    AZURE_OPENAI_API_KEY: z.string().min(1).optional(),
+    /** A chat model deployment (for example gpt-4.1-mini) for typed questions. */
+    AZURE_OPENAI_CHAT_DEPLOYMENT: z.string().min(1).optional(),
+    /** A GPT Realtime deployment (for example gpt-realtime) for voice, over WebRTC. */
+    AZURE_OPENAI_REALTIME_DEPLOYMENT: z.string().min(1).optional(),
     /** Worker threads that grade submissions. Unset: the cores less one, between 1 and 4. */
     GRADER_WORKERS: z.coerce.number().int().min(1).max(32).optional(),
     /** A submission that grades for longer than this is stopped. */
