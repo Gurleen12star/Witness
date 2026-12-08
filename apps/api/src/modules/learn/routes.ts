@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { forbidden } from "../../lib/errors.js";
 import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
 import {
@@ -13,6 +14,7 @@ import {
   saveTaskDraft,
 } from "./service.js";
 import { recordIntegrity, submitTask, takeHint } from "./tasks.js";
+import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
 export const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Unknown id.");
@@ -118,5 +120,89 @@ export function learnRoutes(app: FastifyInstance) {
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
     await recordIntegrity(deps.db, user.id, request.body, deps.clock.now());
     return reply.status(204).send();
+  });
+
+  /* ------------------------------------------------------------------------- Tests */
+
+  app.get("/tests/:id", { preHandler: authenticate }, async (request) => ({
+    test: await readTest(
+      deps.db,
+      deps.grader,
+      signedIn(request).user.id,
+      params.parse(request.params).id,
+      deps.clock.now(),
+    ),
+  }));
+
+  app.post("/tests/:id/start", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return {
+      session: await startTest(
+        deps.db,
+        deps.grader,
+        user.id,
+        params.parse(request.params).id,
+        deps.clock.now(),
+      ),
+    };
+  });
+
+  const sessionParams = z.object({ id: z.string().max(64) });
+
+  app.put(
+    "/test-sessions/:id/answers",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request, reply) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+      await saveAnswer(
+        deps.db,
+        user.id,
+        sessionParams.parse(request.params).id,
+        request.body,
+        deps.clock.now(),
+      );
+      return reply.status(204).send();
+    },
+  );
+
+  app.post("/test-sessions/:id/leave", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return {
+      leave: await leftTest(
+        deps.db,
+        deps.grader,
+        user.id,
+        sessionParams.parse(request.params).id,
+        request.body,
+        deps.clock.now(),
+      ),
+    };
+  });
+
+  app.post("/test-sessions/:id/submit", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `submit:user:${user.id}`, SUBMIT_LIMIT, deps.clock.now());
+    return {
+      result: await submitTest(
+        deps.db,
+        deps.grader,
+        user.id,
+        sessionParams.parse(request.params).id,
+        deps.clock.now(),
+      ),
+    };
+  });
+
+  app.get("/test-sessions/:id/result", { preHandler: authenticate }, async (request) => {
+    const result = await resultOf(
+      deps.db,
+      signedIn(request).user.id,
+      sessionParams.parse(request.params).id,
+    );
+    if (!result) throw forbidden("test_running", "Results show once the test is submitted.");
+    return { result };
   });
 }

@@ -356,3 +356,144 @@ describe("tasks: hints, submitting and scoring", () => {
     expect(rows).toEqual([{ kind: "tab_hidden", ref_id: "js-2-hard" }]);
   });
 });
+
+describe("tests: timed, one set at a time, results after", () => {
+  const html = (c: Awaited<ReturnType<typeof student>>) =>
+    Promise.all(
+      [
+        "html-1-1",
+        "html-1-2",
+        "html-2-1",
+        "html-2-2",
+        "html-3-1",
+        "html-3-2",
+        "html-4-1",
+        "html-4-2",
+        "html-5-1",
+        "html-5-2",
+      ].map((id) => c.post(`/learn/lessons/${id}/complete`)),
+    );
+  const good =
+    '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Code Club</title></head><body><h1>Code Club</h1><p>We build things.</p><ul><li>Monday</li><li>Wednesday</li><li>Friday</li></ul><a href="join.html">Join the club</a></body></html>';
+
+  it("opens after the level's lessons, runs to a deadline, and shows results only once submitted", async () => {
+    const c = await student();
+    expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("locked");
+    expect((await c.post("/learn/tests/html-test-foundation/start")).statusCode).toBe(403);
+    await html(c);
+    expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("ready");
+
+    const session = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    expect(session.questions.map((question: { id: string }) => question.id)).toEqual([
+      "html-ft-1",
+      "html-ft-2",
+    ]);
+    expect(JSON.stringify(session)).not.toMatch(/hint|hiddenChecks|solution/);
+    expect(new Date(session.deadlineAt).getTime() - new Date(session.startedAt).getTime()).toBe(
+      45 * 60 * 1000,
+    );
+    // Starting again resumes the same test.
+    expect((await c.post("/learn/tests/html-test-foundation/start")).json().session.id).toBe(
+      session.id,
+    );
+    // Witty is off while it runs.
+    expect(
+      (
+        await c.post("/coach/messages", {
+          refId: "html-1-1",
+          question: "help",
+          files: {},
+          activeFile: "index.html",
+          cursorLine: 1,
+          run: null,
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect((await c.get(`/learn/test-sessions/${session.id}/result`)).statusCode).toBe(403);
+
+    expect(
+      (
+        await c.put(`/learn/test-sessions/${session.id}/answers`, {
+          taskId: "html-ft-1",
+          files: { "index.html": good },
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await c.put(`/learn/test-sessions/${session.id}/answers`, {
+          taskId: "html-1-easy",
+          files: {},
+        })
+      ).statusCode,
+    ).toBe(404);
+    const result = (await c.post(`/learn/test-sessions/${session.id}/submit`)).json().result;
+    expect(result.questions[0]).toMatchObject({ taskId: "html-ft-1", points: 200, max: 200 });
+    expect(result.questions[1].points).toBeLessThan(200);
+    expect(result).toMatchObject({ max: 400, passMark: 60, autoSubmitted: false });
+    expect(result.passed).toBe(result.points >= 240);
+
+    // Each answer replays now, and not before.
+    const run = await c.get(`/learn/runs/${result.questions[0].runId}`);
+    expect(run.statusCode).toBe(200);
+    expect(run.json().run.files["index.html"]).toBe(good);
+    expect(
+      (
+        await c.put(`/learn/test-sessions/${session.id}/answers`, {
+          taskId: "html-ft-1",
+          files: {},
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+
+  it("waits a day for a retake, which gets the other set", async () => {
+    const c = await student();
+    await html(c);
+    const first = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    await c.post(`/learn/test-sessions/${first.id}/submit`);
+    const waiting = (await c.get("/learn/tests/html-test-foundation")).json().test;
+    expect(waiting.status).toBe("waiting");
+    expect((await c.post("/learn/tests/html-test-foundation/start")).statusCode).toBe(409);
+    h.clock.advance(24 * 60 * 60 + 1);
+    const second = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    expect(second.questions.map((question: { id: string }) => question.id)).toEqual([
+      "html-ft-3",
+      "html-ft-4",
+    ]);
+  });
+
+  it("submits itself when the tab is left twice, or when time runs out", async () => {
+    const c = await student();
+    await html(c);
+    const session = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    const once = (
+      await c.post(`/learn/test-sessions/${session.id}/leave`, { kind: "tab_hidden" })
+    ).json().leave;
+    expect(once).toMatchObject({ leaves: 1, submitted: false });
+    expect(
+      (await c.post(`/learn/test-sessions/${session.id}/leave`, { kind: "fullscreen_exit" })).json()
+        .leave.submitted,
+    ).toBe(false);
+    const twice = (
+      await c.post(`/learn/test-sessions/${session.id}/leave`, { kind: "tab_hidden" })
+    ).json().leave;
+    expect(twice).toMatchObject({ leaves: 2, submitted: true, result: { autoSubmitted: true } });
+
+    h.clock.advance(24 * 60 * 60 + 1);
+    const next = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    h.clock.advance(46 * 60);
+    const state = (await c.get("/learn/tests/html-test-foundation")).json().test;
+    expect(state.status).toBe("waiting");
+    expect(state.attempts[0]).toMatchObject({ id: next.id, autoSubmitted: true });
+  });
+
+  it("keeps tests to their owner", async () => {
+    const c = await student();
+    await html(c);
+    const session = (await c.post("/learn/tests/html-test-foundation/start")).json().session;
+    const other = await student();
+    expect((await other.post(`/learn/test-sessions/${session.id}/submit`)).statusCode).toBe(404);
+    expect((await other.get("/learn/tests/nope-test")).statusCode).toBe(404);
+  });
+});

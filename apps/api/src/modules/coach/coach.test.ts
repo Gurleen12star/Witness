@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { client, signUpAndVerify } from "../../test/client.js";
 import { createHarness, type Harness } from "../../test/harness.js";
 import type { ChatMessage, CoachAi } from "./azure.js";
-import { changedLines, guardTaskReply } from "./service.js";
+import { changedLines } from "@witness/content";
+import { guardTaskReply } from "./service.js";
 
 let h: Harness;
 let model: { calls: ChatMessage[][]; answer: string } = { calls: [], answer: "{}" };

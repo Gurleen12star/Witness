@@ -13,7 +13,7 @@ import { htmlLessons } from "./html/lessons.js";
 import { htmlTasks } from "./html/tasks.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 
-export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
+export { COURSES, coursePath, findModule, findTest, getCourse } from "./outlines.js";
 export { EXPLAIN } from "./explain.js";
 export { changedLines, coachRule, mayWrite, offlineCoach } from "./coach.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
@@ -46,7 +46,7 @@ export type TestSummary = {
   questions: number;
 };
 
-const summarise = (test: Course["finalTest"]): TestSummary => ({
+export const summariseTest = (test: Course["finalTest"]): TestSummary => ({
   id: test.id,
   title: test.title,
   minutes: test.minutes,
@@ -59,8 +59,8 @@ export const outlineOf = (course: Course): CourseOutline => ({
   id: course.id,
   title: course.title,
   summary: course.summary,
-  levels: course.levels.map((level) => ({ ...level, test: summarise(level.test) })),
-  finalTest: summarise(course.finalTest),
+  levels: course.levels.map((level) => ({ ...level, test: summariseTest(level.test) })),
+  finalTest: summariseTest(course.finalTest),
   ...itemsOf(course),
 });
 
@@ -162,3 +162,57 @@ export function nextStep(
   }
   return null;
 }
+
+/** A test question as the student sees it during a test: no hints. */
+export type TestQuestion = Omit<PublicTask, "hintsTaken" | "hintsLeft">;
+
+export function toTestQuestion(task: Task): TestQuestion {
+  const { hints: _hints, ...rest } = task;
+  return { ...rest, points: TASK_POINTS[task.difficulty] };
+}
+
+export type TestState = {
+  test: TestSummary;
+  /** locked: lessons first; soon: not written; ready: can start; running: under way; waiting: retake later. */
+  status: "locked" | "soon" | "ready" | "running" | "waiting";
+  /** When a retake opens, while waiting. */
+  retakeAt: string | null;
+  attempts: {
+    id: string;
+    passed: boolean;
+    points: number;
+    max: number;
+    submittedAt: string;
+    autoSubmitted: boolean;
+  }[];
+  session: TestSession | null;
+};
+
+export type TestSession = {
+  id: string;
+  testId: string;
+  startedAt: string;
+  deadlineAt: string;
+  tabLeaves: number;
+  questions: TestQuestion[];
+  answers: Record<string, Draft>;
+};
+
+export type TestResult = {
+  sessionId: string;
+  testId: string;
+  passed: boolean;
+  points: number;
+  max: number;
+  passMark: number;
+  autoSubmitted: boolean;
+  submittedAt: string;
+  questions: {
+    taskId: string;
+    title: string;
+    points: number;
+    max: number;
+    results: CheckResult[];
+    runId: string | null;
+  }[];
+};
