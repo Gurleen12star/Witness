@@ -1,4 +1,4 @@
-import { buildPlan, type OnboardingAnswers } from "@witness/shared";
+import { buildPlan, type OnboardingAnswers, type OnboardingDraft } from "@witness/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,8 @@ import { OptionCards } from "./OptionCards";
 import { PlanView } from "./Setup";
 import { dailyFor, setupLines } from "./setup-plan";
 import { StartPage } from "./StartPage";
-import { isAnswered, resumeAt, STEP_IDS } from "./steps";
+import { reactionFor, stackOnDesk } from "./reactions";
+import { isAnswered, resumeAt, STEP_IDS, STEPS } from "./steps";
 
 /** Pretends the student asked for reduced motion, so nothing waits on an animation. */
 function reduceMotion(reduce: boolean) {
@@ -427,5 +428,70 @@ describe("StartPage after a demo sign-in", () => {
     expect(
       await screen.findByRole("heading", { name: "Your set-up is coming soon" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the desk", () => {
+  it("has a line for every answer to every question", () => {
+    for (const step of STEP_IDS) {
+      const options =
+        step === "stack"
+          ? [{ id: "decide" }, { id: "choose" }]
+          : STEPS[step].options.filter((o) => !o.soon);
+      for (const option of options) {
+        const draft =
+          step === "goals"
+            ? { goals: [option.id] }
+            : step === "stack"
+              ? { stackMode: option.id }
+              : { [step]: option.id };
+        const line = reactionFor(step, draft as OnboardingDraft);
+        expect(line, `${step}: ${option.id}`).not.toMatch(/^Hi!/);
+      }
+    }
+    expect(reactionFor("intent", {})).toMatch(/^Hi!/);
+    // Moving on keeps the last answer's line until the new question is answered.
+    expect(
+      reactionFor("goals", {
+        intent: "learn",
+        track: "full_stack",
+        experience: "none",
+        webLevel: "new",
+      }),
+    ).toBe("A blank page. My favourite kind.");
+  });
+
+  it("puts the decided stack on the laptop", () => {
+    expect(stackOnDesk({ stackMode: "decide", target: "service" })).toEqual({
+      frontend: "react",
+      backend: "spring_boot",
+      database: "mysql",
+    });
+    expect(stackOnDesk({ stackMode: "choose", stack: { frontend: "vue" } })).toEqual({
+      frontend: "vue",
+    });
+    expect(stackOnDesk({})).toEqual({});
+  });
+
+  it("reacts to each pick, and a click on the desk goes back to that question", async () => {
+    const user = userEvent.setup();
+    render(<StartPage config={{}} />);
+    await screen.findByRole("heading", { name: "What are you here for?" });
+    expect(screen.getAllByText(/^Hi! Answer a few questions/).length).toBeGreaterThan(0);
+    await user.click(card(/Start learning/));
+    await waitFor(() => expect(question()).toHaveTextContent("Which track"));
+    expect(
+      screen.getAllByText("Learning it properly, line by line. Love it.").length,
+    ).toBeGreaterThan(0);
+
+    const desk = screen.getAllByRole("img", {
+      name: "Your desk, set up from your answers so far",
+    })[0];
+    const books = desk?.querySelector('[data-step="intent"]');
+    expect(books).not.toBeNull();
+    fireEvent.click(books as Element);
+    expect(question()).toHaveTextContent("What are you here for?");
+    // Questions not answered yet aren't clickable.
+    expect(desk?.querySelector('[data-step="track"]')).toBeNull();
   });
 });

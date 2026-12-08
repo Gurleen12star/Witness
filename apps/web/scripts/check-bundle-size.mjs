@@ -39,8 +39,9 @@ const BUDGETS = [
   { label: "Account page CSS", files: account.css, maxBytes: 14 * KB },
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 90 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 80 * KB },
-  // The questionnaire carries its questions, the plan rules and the interactive cards.
-  { label: "Start page JavaScript", files: start.js, maxBytes: 95 * KB },
+  // The questionnaire carries its questions, the plan rules, the interactive cards and the
+  // desk scene that fills in as the student answers.
+  { label: "Start page JavaScript", files: start.js, maxBytes: 105 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
   {
     label: "Lazy chunk",

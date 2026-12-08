@@ -660,3 +660,139 @@
     scale: 1 1;
   }
 }
+
+/*
+ * The questionnaire's desk scene (DeskScene.tsx). New answers pop in with a little overshoot, the
+ * student hops at each one, and small loops (blinks, a dripping worry, a drifting cloud) keep it
+ * alive. Everything here stops with reduced motion.
+ */
+@keyframes scene-pop {
+  0% {
+    opacity: 0;
+    scale: 0.55;
+  }
+  60% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes scene-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes scene-blink {
+  0%,
+  92%,
+  100% {
+    scale: 1 1;
+  }
+  95% {
+    scale: 1 0.1;
+  }
+}
+@keyframes scene-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+}
+@keyframes scene-drift {
+  from {
+    translate: -6px 0;
+  }
+  to {
+    translate: 10px 0;
+  }
+}
+@keyframes scene-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes scene-twinkle {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 0.6;
+    opacity: 0.6;
+  }
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.96;
+  }
+}
+
+.desk-scene .scene-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scene-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.desk-scene .scene-draw {
+  stroke-dasharray: 1;
+  animation: scene-draw 700ms 200ms ease-out both;
+}
+.desk-scene .scene-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scene-blink 4.2s ease-in-out infinite;
+}
+.desk-scene .scene-drip {
+  animation: scene-float 1.6s ease-in-out infinite;
+}
+.desk-scene .scene-bob,
+.desk-scene .scene-rocket {
+  animation: scene-float 2.4s ease-in-out infinite;
+}
+.desk-scene .scene-drift {
+  animation: scene-drift 6s ease-in-out infinite alternate;
+}
+.desk-scene .scene-caret,
+.desk-scene .scene-flame {
+  animation: scene-flicker 1s steps(2) infinite;
+}
+.desk-scene .scene-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: scene-twinkle 1.8s ease-in-out infinite;
+}
+.desk-scene .scene-ghost {
+  opacity: 0.28;
+}
+.desk-scene .scene-item[data-clickable] {
+  cursor: pointer;
+  transition: translate 200ms ease-out;
+}
+.desk-scene .scene-item[data-clickable]:hover {
+  translate: 0 -3px;
+}
+.desk-bubble {
+  animation: bubble-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-scene *,
+  .desk-bubble {
+    animation: none !important;
+    transition: none !important;
+  }
+}

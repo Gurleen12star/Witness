@@ -11,7 +11,9 @@ import {
   type Plan,
 } from "@witness/shared";
 import { HoverHeading } from "@/components/effects/HoverHeading";
+import { DeskCard } from "./DeskCard";
 import { dailyFor, LINE_MS, MOST_MINUTES } from "./setup-plan";
+import type { StepId } from "./steps";
 
 /**
  * "Setting up your environment": each line of the plan appears and ticks in turn, as CSS
@@ -95,6 +97,7 @@ export function PlanView({
   onUseDaily,
   onChangeAnswers,
   onChangeDeadline,
+  onChangeAt,
   continueHref,
 }: {
   plan: Plan;
@@ -104,6 +107,8 @@ export function PlanView({
   onUseDaily: (daily: DailyTarget) => void;
   onChangeAnswers: () => void;
   onChangeDeadline: () => void;
+  /** Goes back to one question, from the desk. */
+  onChangeAt?: ((step: StepId) => void) | undefined;
   continueHref: string;
 }) {
   const stack = [
@@ -117,15 +122,26 @@ export function PlanView({
   const suggestion = needed > 0 && needed <= MOST_MINUTES ? dailyFor(needed) : null;
   return (
     <div className="plan-in">
-      <HoverHeading
-        as="h1"
-        className="text-[clamp(1.875rem,1.4rem+1.8vw,2.75rem)] leading-[1.08] font-[650] tracking-[-0.03em] text-ink"
-      >
-        {firstName ? `${firstName}, your workspace is ready` : "Your workspace is ready"}
-      </HoverHeading>
-      <p className="mt-2 max-w-[60ch] text-[1.0625rem] text-muted">
-        Full stack web development, built around what you told us. You can change any of it later.
-      </p>
+      <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div>
+          <HoverHeading
+            as="h1"
+            className="text-[clamp(1.875rem,1.4rem+1.8vw,2.75rem)] leading-[1.08] font-[650] tracking-[-0.03em] text-ink"
+          >
+            {firstName ? `${firstName}, your workspace is ready` : "Your workspace is ready"}
+          </HoverHeading>
+          <p className="mt-2 max-w-[60ch] text-[1.0625rem] text-muted">
+            Full stack web development, built around what you told us. You can change any of it
+            later.
+          </p>
+        </div>
+        <DeskCard
+          answers={answers}
+          says="All set. This desk is yours. Tap anything to change it."
+          hop={0}
+          onJump={onChangeAt}
+        />
+      </div>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-line bg-canvas p-5">

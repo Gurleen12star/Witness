@@ -21,7 +21,9 @@ import { Spinner } from "@/features/auth/ui";
 import { prefersReducedMotion } from "@/lib/motion";
 import { completeAnswers, loadOnboarding, saveAnswers } from "./api";
 import { OptionCards, type PickedBy } from "./OptionCards";
+import { DeskCard } from "./DeskCard";
 import { PlanSoFar } from "./PlanSoFar";
+import { reactionFor } from "./reactions";
 import { PlanView, SettingUp } from "./Setup";
 import { LINE_MS, setupLines } from "./setup-plan";
 import { isAnswered, resumeAt, STEP_IDS, STEPS, type StepId } from "./steps";
@@ -61,6 +63,8 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState<"idle" | "saved" | "offline">("idle");
   const [replanning, setReplanning] = useState(false);
+  // Counts answers given on this page, so the student at the desk hops at each one.
+  const [hop, setHop] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const dirty = useRef(false);
   // Once a plan exists, changes are kept on this page until the student finishes again: the
@@ -142,6 +146,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
     dirty.current = true;
     setProblem(null);
     latest.current = { ...latest.current, ...change };
+    setHop((count) => count + 1);
     setAnswers((current) => ({ ...current, ...change }));
   }, []);
 
@@ -155,6 +160,9 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
     },
     [stepIndex],
   );
+
+  /** Goes back to a question from the desk or the plan beside it. */
+  const jump = useCallback((id: StepId) => goTo(STEP_IDS.indexOf(id)), [goTo]);
 
   /** Saves the complete answers, plays the set-up, and shows the plan. */
   const finish = useCallback(
@@ -231,6 +239,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   const toggleGoal = useCallback((id: string) => {
     dirty.current = true;
     setProblem(null);
+    setHop((count) => count + 1);
     setAnswers((current) => {
       const goals: string[] = current.goals ?? [];
       const has = goals.includes(id);
@@ -345,13 +354,21 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
           )}
 
           {phase.name === "asking" && (
-            <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-14">
+            <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-10">
+              {/* On narrow screens the desk sits above the question; on wide ones, beside it. */}
+              <DeskCard
+                className="mx-auto w-full max-w-md lg:hidden"
+                answers={answers}
+                says={reactionFor(stepId, answers)}
+                hop={hop}
+                onJump={jump}
+              />
               <form
                 onSubmit={onSubmit}
                 noValidate
                 aria-describedby="question-why"
                 // On a panel, like the account pages, so the line art never runs through the words.
-                className="rounded-3xl border border-line bg-canvas/90 p-5 backdrop-blur-sm sm:p-8"
+                className="self-start rounded-3xl border border-line bg-canvas/90 p-5 backdrop-blur-sm sm:p-8"
               >
                 <div key={stepId} data-direction={direction} className="onboarding-step">
                   {stepIndex === 0 && (
@@ -444,12 +461,14 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                 </div>
               </form>
               <div className="hidden lg:block">
-                <div className="sticky top-8">
-                  <PlanSoFar
+                <div className="sticky top-6 flex flex-col gap-4">
+                  <DeskCard
                     answers={answers}
-                    current={stepId}
-                    onJump={(id) => goTo(STEP_IDS.indexOf(id))}
+                    says={reactionFor(stepId, answers)}
+                    hop={hop}
+                    onJump={jump}
                   />
+                  <PlanSoFar answers={answers} current={stepId} onJump={jump} />
                 </div>
               </div>
             </div>
@@ -481,6 +500,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                 onChangeDeadline={() => {
                   setPhase({ name: "asking" });
                   goTo(STEP_IDS.indexOf("deadline"));
+                }}
+                onChangeAt={(step) => {
+                  setPhase({ name: "asking" });
+                  jump(step);
                 }}
               />
             </div>
