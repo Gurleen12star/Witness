@@ -63,6 +63,8 @@ type Props = {
   controls?: Ref<CodeAreaControls>;
   /** Tells the coach about each run, so it can talk about what happened. */
   onRan?: (result: RunResult) => void;
+  /** Where the cursor is, for the coach. */
+  onCursor?: (file: FileName, line: number) => void;
 };
 
 const runnerSrc = "../runner/index.html";
@@ -85,6 +87,7 @@ export function CodeArea({
   actions,
   controls,
   onRan,
+  onCursor,
 }: Props) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const files = viewing?.files ?? editor.files;
@@ -415,7 +418,10 @@ export function CodeArea({
               onRun={() => {
                 if (!readOnly) void execute(editor.files, "run");
               }}
-              onCursor={setCursorLine}
+              onCursor={(line) => {
+                setCursorLine(line);
+                onCursor?.(file, line);
+              }}
               reveal={reveal}
             />
           </div>

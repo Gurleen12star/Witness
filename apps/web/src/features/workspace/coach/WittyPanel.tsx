@@ -1,0 +1,545 @@
+import { coachRule, type CoachEdit, type CoachRun } from "@witness/content";
+import type { FileName, Files } from "@witness/shared";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { RichText } from "../blocks/RichText";
+import type { CoachMessage, LearnSource } from "../source";
+import { WittyFace, type WittyMood } from "../WittyFace";
+import {
+  canListen,
+  listenOnce,
+  speak,
+  startRealtime,
+  stopSpeaking,
+  type RealtimeCall,
+  type VoiceLanguage,
+} from "./voice";
+
+type Props = {
+  source: LearnSource;
+  refId: string | null;
+  mode: "lesson" | "task" | "test";
+  submitted: boolean;
+  files: Files;
+  activeFile: FileName;
+  cursorLine: number;
+  run: CoachRun | null;
+  /** Witty changed a file: apply it in the editor, tinted. */
+  onEdit: (edit: CoachEdit) => void;
+  /** Undo Witty's last change. */
+  onUndo: (() => void) | null;
+  /** Set when the task was just solved, for a moment of joy. */
+  celebrate: number;
+  onClose?: (() => void) | undefined;
+};
+
+type Shown = CoachMessage & { edit?: CoachEdit | undefined };
+
+const LANGUAGES: { id: VoiceLanguage; label: string }[] = [
+  { id: "en-IN", label: "English" },
+  { id: "hi-IN", label: "हिन्दी / Hinglish" },
+];
+
+const SUGGESTIONS = {
+  lesson: ["Why doesn't my code work?", "What is href?", "Add a numbered list"],
+  task: ["Give me a nudge", "Why is a test failing?", "What does my error mean?"],
+  test: [],
+} as const;
+
+/**
+ * Witty's column: talk or type. Captions show every word, spoken or not. What Witty may do follows
+ * where the student is (see `coachRule`); the API enforces it.
+ */
+export function WittyPanel({
+  source,
+  refId,
+  mode,
+  submitted,
+  files,
+  activeFile,
+  cursorLine,
+  run,
+  onEdit,
+  onUndo,
+  celebrate,
+  onClose,
+}: Props) {
+  const [messages, setMessages] = useState<Shown[]>([]);
+  const [draft, setDraft] = useState("");
+  const [mood, setMood] = useState<WittyMood>(mode === "test" ? "off" : "idle");
+  const [caption, setCaption] = useState<{ who: "student" | "witty"; text: string } | null>(null);
+  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const [speakReplies, setSpeakReplies] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [notes, setNotes] = useState<string[]>([]);
+  const call = useRef<RealtimeCall | null>(null);
+  const [inCall, setInCall] = useState(false);
+  const stopListening = useRef<(() => void) | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const inputId = useId();
+  const off = mode === "test";
+
+  // The conversation so far, for this lesson or task.
+  useEffect(() => {
+    if (!refId || off) return;
+    let live = true;
+    source.coach.history(refId).then(
+      (earlier) => live && setMessages(earlier),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [refId, source, off]);
+
+  useEffect(() => {
+    list.current?.lastElementChild?.scrollIntoView({ block: "end" });
+  }, [messages, caption]);
+
+  const [celebrated, setCelebrated] = useState(celebrate);
+  if (celebrate !== celebrated) {
+    setCelebrated(celebrate);
+    setMood("happy");
+  }
+
+  // End voice when leaving, and when a test starts.
+  useEffect(
+    () => () => {
+      call.current?.close();
+      stopListening.current?.();
+      stopSpeaking();
+    },
+    [],
+  );
+
+  const send = useCallback(
+    async (question: string, spoken: boolean) => {
+      if (!refId || !question.trim() || off) return;
+      const at = new Date().toISOString();
+      setMessages((current) => [
+        ...current,
+        { id: `s-${at}`, role: "student", text: question.trim(), at },
+      ]);
+      setDraft("");
+      setProblem(null);
+      setMood("thinking");
+      try {
+        const reply = await source.coach.ask({
+          refId,
+          question: question.trim(),
+          files,
+          activeFile,
+          cursorLine,
+          run,
+        });
+        setMessages((current) => [
+          ...current,
+          {
+            id: `w-${Date.now()}`,
+            role: "witty",
+            text: reply.text,
+            at: new Date().toISOString(),
+            edit: reply.edit ?? undefined,
+          },
+        ]);
+        if (reply.edit) onEdit(reply.edit);
+        if (spoken || speakReplies) {
+          setMood("speaking");
+          setCaption({ who: "witty", text: reply.text });
+          speak(reply.text, language, () => {
+            setMood(reply.mood === "happy" ? "happy" : "idle");
+            setCaption(null);
+          });
+        } else {
+          setMood(reply.mood === "happy" ? "happy" : "idle");
+        }
+      } catch (error) {
+        setMood("idle");
+        setProblem(error instanceof Error ? error.message : "Witty couldn't answer. Try again.");
+      }
+    },
+    [refId, off, source, files, activeFile, cursorLine, run, onEdit, speakReplies, language],
+  );
+
+  /** Shares what's on screen with Witty during a voice call. */
+  const share = useCallback(() => {
+    const code = Object.entries(files)
+      .map(([name, text]) => `--- ${name} ---\n${(text ?? "").slice(0, 6000)}`)
+      .join("\n");
+    const results = run
+      ? `Tests ${run.passed}/${run.total}. ${run.failing.map((test) => `Failing: ${test.label}`).join(". ")} ${run.errors.map((error) => `Error: ${error.text}`).join(". ")}`
+      : "Not run yet.";
+    call.current?.share(`Cursor: ${activeFile} line ${cursorLine}\n${code}\n${results}`);
+  }, [files, run, activeFile, cursorLine]);
+
+  useEffect(() => {
+    if (!inCall) return;
+    const timer = setTimeout(share, 2500);
+    return () => clearTimeout(timer);
+  }, [inCall, share]);
+
+  async function talk() {
+    setProblem(null);
+    if (inCall) {
+      call.current?.close();
+      return;
+    }
+    if (listening) {
+      stopListening.current?.();
+      return;
+    }
+    stopSpeaking();
+    if (!refId) return;
+    try {
+      const voice = await source.coach.voice(refId);
+      if (voice.available) {
+        setMood("listening");
+        call.current = await startRealtime(voice.secret, voice.callsUrl, {
+          onStudent: (text) =>
+            setMessages((current) => [
+              ...current,
+              { id: `s-${Date.now()}`, role: "student", text, at: new Date().toISOString() },
+            ]),
+          onWitty: (text, done) => {
+            setCaption(done ? null : { who: "witty", text });
+            if (done)
+              setMessages((current) => [
+                ...current,
+                { id: `w-${Date.now()}`, role: "witty", text, at: new Date().toISOString() },
+              ]);
+          },
+          onSpeaking: (speaking) => setMood(speaking ? "speaking" : "listening"),
+          onWrite: (file, content, summary) => {
+            if (
+              voice.mayWrite &&
+              (file === "index.html" || file === "style.css" || file === "script.js")
+            ) {
+              onEdit({ file, content, lines: [], summary: summary || `Changed ${file}` });
+            }
+          },
+          onClosed: (reason) => {
+            call.current = null;
+            setInCall(false);
+            setMood("idle");
+            setCaption(null);
+            if (reason) setProblem(reason);
+          },
+        });
+        setInCall(true);
+        share();
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotAllowedError") {
+        setProblem(
+          "The microphone is blocked for this site. Allow it in the address bar, or type instead.",
+        );
+        return;
+      }
+      // Realtime voice isn't available or failed: the browser's own voice takes over below.
+    }
+    if (!canListen()) {
+      setProblem(
+        "This browser can't listen. Type your question instead; Witty can still read answers aloud.",
+      );
+      setSpeakReplies(true);
+      return;
+    }
+    setListening(true);
+    setMood("listening");
+    setCaption({ who: "student", text: "" });
+    const session = listenOnce(language, (words) => setCaption({ who: "student", text: words }));
+    stopListening.current = session.stop;
+    try {
+      const heard = await session.done;
+      setCaption(null);
+      if (heard) await send(heard, true);
+      else setMood("idle");
+    } catch (error) {
+      setCaption(null);
+      setMood("idle");
+      setProblem(error instanceof Error ? error.message : "Voice didn't work.");
+    } finally {
+      setListening(false);
+      stopListening.current = null;
+    }
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void send(draft, false);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void send(draft, false);
+    }
+  }
+
+  async function openMemory() {
+    setMemoryOpen((value) => !value);
+    if (!memoryOpen) setNotes(await source.coach.memory().catch(() => []));
+  }
+
+  return (
+    <section
+      aria-labelledby="coach-title"
+      data-tour="coach"
+      className="flex h-full min-h-0 flex-col bg-canvas"
+    >
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
+        <WittyFace mood={off ? "off" : mood} size={44} />
+        <div className="min-w-0 flex-1">
+          <h2 id="coach-title" className="text-[0.9375rem] font-semibold text-ink">
+            Witty
+          </h2>
+          <p className="text-[0.75rem] break-words text-muted">{coachRule(mode, submitted)}</p>
+        </div>
+        {!off && (
+          <button
+            type="button"
+            onClick={() => void openMemory()}
+            aria-expanded={memoryOpen}
+            aria-label="What Witty remembers about you"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            >
+              <path d="M5.5 2.5h5l3 3v8h-11v-11z" />
+              <path d="M5 8h6M5 10.5h4" />
+            </svg>
+          </button>
+        )}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Witty"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            >
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        )}
+      </header>
+
+      {memoryOpen && (
+        <div className="shrink-0 border-b border-line bg-surface px-4 py-3 text-[0.8125rem]">
+          <p className="font-medium text-ink">What Witty remembers about how you learn</p>
+          {notes.length ? (
+            <ul className="mt-1.5 grid list-disc gap-1 pl-5 text-ink/85">
+              {notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1 text-muted">Nothing yet.</p>
+          )}
+          {notes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                void source.coach.forget().then(() => setNotes([]));
+              }}
+              className="mt-2 h-8 rounded-md border border-line-strong px-2.5 text-ink hover:border-ink"
+            >
+              Forget all of it
+            </button>
+          )}
+        </div>
+      )}
+
+      {off ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+          <p className="text-[0.9375rem] font-medium text-ink">Witty is off during tests.</p>
+          <p className="text-[0.875rem] text-muted">
+            Everything here is yours alone. Witty will be back to go through it with you afterwards.
+          </p>
+        </div>
+      ) : (
+        <>
+          <ol
+            ref={list}
+            aria-label="Conversation with Witty"
+            className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-4"
+          >
+            {messages.length === 0 && (
+              <li className="rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-ink">
+                {mode === "task"
+                  ? "Plan it first in your flowchart. Stuck? Ask me for a nudge."
+                  : "Hi! Ask me anything about this lesson, by voice or by typing."}
+              </li>
+            )}
+            {messages.map((message) => (
+              <li
+                key={message.id}
+                className={`max-w-[92%] rounded-xl px-3 py-2 text-[0.875rem] break-words whitespace-pre-wrap ${
+                  message.role === "student"
+                    ? "self-end rounded-br-sm bg-ink text-canvas"
+                    : "self-start rounded-bl-sm bg-surface text-ink"
+                }`}
+              >
+                <span className="sr-only">{message.role === "student" ? "You: " : "Witty: "}</span>
+                {message.role === "witty" ? <RichText text={message.text} /> : message.text}
+                {message.edit && (
+                  <span className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-[0.75rem] text-muted">
+                    <span
+                      className="inline-block size-2 rounded-full bg-code-keyword"
+                      aria-hidden="true"
+                    />
+                    {message.edit.summary}
+                    {onUndo &&
+                      message.id === [...messages].reverse().find((entry) => entry.edit)?.id && (
+                        <button
+                          type="button"
+                          onClick={onUndo}
+                          className="ml-auto rounded px-1.5 py-0.5 font-medium text-ink underline underline-offset-2"
+                        >
+                          Undo
+                        </button>
+                      )}
+                  </span>
+                )}
+              </li>
+            ))}
+            {caption && (
+              <li
+                aria-live="polite"
+                className={`max-w-[92%] rounded-xl border border-dashed px-3 py-2 text-[0.875rem] italic ${caption.who === "student" ? "self-end border-line-strong text-muted" : "self-start border-code-keyword/50 text-ink"}`}
+              >
+                {caption.text || "Listening…"}
+              </li>
+            )}
+            {mood === "thinking" && (
+              <li
+                className="self-start rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-muted"
+                aria-live="polite"
+              >
+                Witty is thinking…
+              </li>
+            )}
+          </ol>
+
+          {messages.length === 0 && (
+            <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
+              {SUGGESTIONS[mode].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void send(suggestion, false)}
+                  className="rounded-full border border-line-strong px-2.5 py-1 text-[0.75rem] text-ink hover:border-ink"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {problem && (
+            <p
+              role="alert"
+              className="mx-4 mb-2 rounded-lg bg-signal-soft px-3 py-2 text-[0.8125rem] text-ink"
+            >
+              {problem}
+            </p>
+          )}
+
+          <form onSubmit={onSubmit} className="shrink-0 border-t border-line p-3">
+            <label htmlFor={inputId} className="sr-only">
+              Ask Witty
+            </label>
+            <textarea
+              id={inputId}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+              rows={2}
+              maxLength={1000}
+              placeholder={
+                inCall ? "Voice is on: just talk, or type here." : "Ask, or press the mic and talk"
+              }
+              className="block w-full resize-none rounded-lg border border-line-strong bg-canvas px-3 py-2 text-[0.875rem] text-ink outline-none placeholder:text-muted focus:border-ink"
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void talk()}
+                aria-pressed={listening || inCall}
+                aria-label={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium ${listening || inCall ? "bg-signal text-on-signal" : "border border-line-strong text-ink hover:border-ink"}`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                >
+                  <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+                  <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" />
+                </svg>
+                {inCall ? "End voice" : listening ? "Listening" : "Talk"}
+              </button>
+              <select
+                value={language}
+                onChange={(event) => setLanguage(event.target.value as VoiceLanguage)}
+                aria-label="Voice language"
+                className="h-9 min-w-0 rounded-md border border-line bg-canvas px-1.5 text-[0.75rem] text-ink"
+              >
+                {LANGUAGES.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <label className="flex min-w-0 items-center gap-1 text-[0.75rem] text-muted">
+                <input
+                  type="checkbox"
+                  checked={speakReplies}
+                  onChange={(event) => setSpeakReplies(event.target.checked)}
+                  className="accent-[var(--signal)]"
+                />
+                Read aloud
+              </label>
+              <button
+                type="submit"
+                disabled={!draft.trim() || mood === "thinking"}
+                className="ml-auto h-9 shrink-0 rounded-lg bg-ink px-3 text-[0.8125rem] font-semibold text-canvas disabled:opacity-40"
+              >
+                Send
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}

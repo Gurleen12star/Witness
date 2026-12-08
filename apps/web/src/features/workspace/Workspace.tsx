@@ -1,8 +1,11 @@
-import type {
-  PublicTask,
-  SubmitResult,
-  TaskProgress,
-  Workspace as WorkspaceData,
+import {
+  changedLines,
+  type CoachEdit,
+  type CoachRun,
+  type PublicTask,
+  type SubmitResult,
+  type TaskProgress,
+  type Workspace as WorkspaceData,
 } from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +14,9 @@ import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { Shortcuts } from "./editor/Shortcuts";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
-import { CoachPanel } from "./CoachPanel";
+import { WittyPanel } from "./coach/WittyPanel";
+import type { LineMark } from "./editor/CodeEditor";
+import type { RunResult } from "./run/runner";
 import { CourseDrawer } from "./CourseDrawer";
 import { LessonPanel } from "./LessonPanel";
 import {
@@ -59,6 +64,14 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [shortcuts, setShortcuts] = useState(false);
   const codeArea = useRef<CodeAreaControls>(null);
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
+  const [cursor, setCursor] = useState<{
+    file: "index.html" | "style.css" | "script.js";
+    line: number;
+  }>({ file: "index.html", line: 1 });
+  const [coachRun, setCoachRun] = useState<CoachRun | null>(null);
+  const [wittyMarks, setWittyMarks] = useState<LineMark[]>([]);
+  const [undo, setUndo] = useState<EditorState | null>(null);
+  const [celebrate, setCelebrate] = useState(0);
   const [submission, setSubmission] = useState<SubmitResult | null>(null);
   const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "offline">("idle");
@@ -167,6 +180,60 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   }, [editor, content, source, locked]);
 
   const taskId = content.kind === "task" ? content.task.id : null;
+  /** What Witty needs to know about a run: errors, failing tests and what was printed. */
+  const noteRun = useCallback((result: RunResult) => {
+    const errors = [
+      ...result.problems.map((problem) => ({
+        text: `SyntaxError: ${problem.message}`,
+        file: problem.file,
+        line: problem.line,
+      })),
+      ...result.logs
+        .filter((line) => line.uncaught)
+        .map((line) => ({ text: line.text, file: line.at?.f, line: line.at?.l })),
+      // A check that called the code and hit an error: the error is the problem to explain.
+      ...result.results
+        .filter((check) => !check.passed && check.got?.startsWith("error: "))
+        .map((check) => ({
+          text: (check.got ?? "").slice("error: ".length),
+          file: undefined,
+          line: undefined,
+        })),
+    ];
+    setCoachRun({
+      errors: errors.slice(0, 10),
+      failing: result.results
+        .filter((check) => !check.passed)
+        .map((check) => ({ label: check.label, expected: check.expected, got: check.got })),
+      printed: result.logs
+        .filter((line) => !line.uncaught && line.level === "log")
+        .map((line) => line.text)
+        .slice(0, 30),
+      passed: result.results.filter((check) => check.passed).length,
+      total: result.results.length,
+    });
+  }, []);
+
+  /** Witty changed a file: show it in the editor with its lines tinted, and keep a way back. */
+  const applyWittyEdit = useCallback((edit: CoachEdit) => {
+    setEditor((current) => {
+      setUndo(current);
+      const before = current.files[edit.file] ?? "";
+      const lines = edit.lines.length ? edit.lines : changedLines(before, edit.content);
+      setWittyMarks([{ file: edit.file, lines, tone: "witty" }]);
+      return { ...current, files: { ...current.files, [edit.file]: edit.content } };
+    });
+    editing.current = true;
+    setNotice({ text: `Witty: ${edit.summary}. The tinted lines are Witty's.`, at: Date.now() });
+  }, []);
+
+  const undoWittyEdit = useCallback(() => {
+    if (!undo) return;
+    setEditor(undo);
+    setUndo(null);
+    setWittyMarks([]);
+  }, [undo]);
+
   const pasteBlocked = useCallback(() => {
     setNotice({
       text: "Pasting is off in tasks. Type it yourself: that's how it sticks.",
@@ -260,6 +327,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           : "Not yet. The tests and Replay show where it went wrong.",
         at: Date.now(),
       });
+      if (outcome.passed) setCelebrate((value) => value + 1);
     } catch (error) {
       setNotice({
         text: error instanceof LearnError ? error.message : "Submitting didn't work. Try again.",
@@ -318,10 +386,6 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     : ["Witness"];
   const share = place ? courseShare(place.course, data.progress) : 0;
   const mode = content.kind === "task" ? "task" : "lesson";
-  const coachRule =
-    mode === "task"
-      ? "Hints only until you submit. Then Witty can fix code with you."
-      : "Ask anything. Witty can write and fix code with you here.";
 
   return (
     <div
@@ -420,6 +484,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             fontSize={fontSize}
             onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
             controls={codeArea}
+            marks={wittyMarks}
+            onRan={noteRun}
+            onCursor={(file, line) => setCursor({ file, line })}
             actions={
               <>
                 {mode === "task" && <SaveState state={saved} />}
@@ -446,21 +513,21 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               : ""
           }`}
         >
-          <CoachPanel
-            mood="idle"
-            rule={coachRule}
+          <WittyPanel
+            key={view ? `${view.kind}:${view.id}` : "none"}
+            source={source}
+            refId={view?.id ?? null}
+            mode={mode}
+            submitted={content.kind === "task" && content.progress.submitted}
+            files={editor.files}
+            activeFile={cursor.file}
+            cursorLine={cursor.line}
+            run={coachRun}
+            onEdit={applyWittyEdit}
+            onUndo={undo ? undoWittyEdit : null}
+            celebrate={celebrate}
             onClose={coachOpen ? () => setCoachOpen(false) : undefined}
-          >
-            <div className="flex flex-1 flex-col justify-end gap-3 p-4">
-              <p className="rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-ink">
-                {content.kind === "lesson"
-                  ? `Hi! This lesson is “${content.lesson.title}”. Ask me about anything in it.`
-                  : content.kind === "task"
-                    ? "Plan it first. If you get stuck, ask me for a hint."
-                    : "Hi! I'm Witty."}
-              </p>
-            </div>
-          </CoachPanel>
+          />
         </div>
       </main>
 

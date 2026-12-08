@@ -270,6 +270,44 @@ test.describe("writing and running code", () => {
     });
   });
 
+  test("Witty writes with the student in a lesson, and only hints in a task before submitting", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, ["js-1-1", "js-1-2"]);
+    await page.goto("/learn/?lesson=html-1-1");
+    await page.getByRole("button", { name: "Start in the editor" }).click();
+    await expect(page.locator("[data-editor=monaco] .view-lines")).toBeVisible({ timeout: 30_000 });
+    const ask = page.getByLabel("Ask Witty");
+    await ask.fill("please add a numbered list");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(
+      page
+        .getByRole("list", { name: "Conversation with Witty" })
+        .getByText("Added a numbered list"),
+    ).toBeVisible();
+    await expect(page.locator(".editor-line-witty")).toHaveCount(4);
+    await expect(pageFrame(page).getByText("First step")).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator("[data-editor=monaco] .view-lines")).not.toContainText("First step");
+
+    await page.goto("/learn/?task=js-1-medium");
+    await typeCode(page, "function area(width, height) {\nreturn widht * height;");
+    await page.getByRole("button", { name: /^Run/ }).click();
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/2");
+    await page.getByLabel("Ask Witty").fill("write the code for me");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText("I can't write code for a task before you submit it"),
+    ).toBeVisible();
+    await page.getByLabel("Ask Witty").fill("why is there an error?");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "You declared width" }),
+    ).toBeVisible();
+    await expect(page.locator(".editor-line-witty")).toHaveCount(0);
+  });
+
   test("the shortcuts open with ? and close with Escape", async ({ page }) => {
     await doneLessons(page, []);
     await page.goto("/learn/?lesson=html-1-1");

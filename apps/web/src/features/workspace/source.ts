@@ -1,4 +1,6 @@
 import type {
+  CoachReply,
+  CoachRun,
   Draft,
   HintResult,
   PublicTask,
@@ -33,7 +35,30 @@ export interface LearnSource {
   submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
   /** Notes a refused paste or leaving the tab during a task. Never throws. */
   integrity(refId: string, kind: "paste_blocked" | "tab_hidden"): Promise<void>;
+  coach: {
+    ask(question: CoachQuestion): Promise<CoachReply>;
+    history(refId: string): Promise<CoachMessage[]>;
+    memory(): Promise<string[]>;
+    forget(): Promise<void>;
+    /** A voice session with Azure GPT Realtime, where the API has it. */
+    voice(refId: string): Promise<VoiceSession>;
+  };
 }
+
+export type CoachQuestion = {
+  refId: string;
+  question: string;
+  files: Files;
+  activeFile: "index.html" | "style.css" | "script.js";
+  cursorLine: number;
+  run: CoachRun | null;
+};
+
+export type CoachMessage = { id: string; role: "student" | "witty"; text: string; at: string };
+
+export type VoiceSession =
+  | { available: false }
+  | { available: true; secret: string; expiresAt: string; callsUrl: string; mayWrite: boolean };
 
 export type RunRecord = {
   refId: string;
@@ -151,6 +176,23 @@ export function remoteSource(config: AuthConfig): LearnSource {
       ).submission,
     integrity: async (refId, kind) => {
       await call(config, "learn/integrity", post({ refId, kind })).catch(() => undefined);
+    },
+    coach: {
+      ask: async (question) =>
+        (await call<{ reply: CoachReply }>(config, "coach/messages", post(question))).reply,
+      history: async (refId) =>
+        (
+          await call<{ messages: CoachMessage[] }>(
+            config,
+            `coach/messages?ref=${encodeURIComponent(refId)}`,
+          )
+        ).messages,
+      memory: async () => (await call<{ notes: string[] }>(config, "coach/memory")).notes,
+      forget: async () => {
+        await call(config, "coach/memory", { method: "DELETE" });
+      },
+      voice: async (refId) =>
+        (await call<{ voice: VoiceSession }>(config, "coach/voice", post({ refId }))).voice,
     },
   };
 }

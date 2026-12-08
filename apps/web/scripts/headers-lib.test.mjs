@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   buildAzureConfig,
+  buildRunnerCsp,
   buildCsp,
   buildHeadersFile,
   inlineScriptHashes,
@@ -53,11 +54,26 @@ describe("host files", () => {
     expect(file).toMatch(/^\/\*\n {2}Content-Security-Policy: default-src 'self'\n/);
     expect(file).toContain("X-Content-Type-Options: nosniff");
     expect(file).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
+    expect(file).toContain(
+      "/runner/*\n  ! Content-Security-Policy\n  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'",
+    );
+  });
+
+  it("gives the runner a policy that runs students' pages but reaches nothing", () => {
+    const runner = buildRunnerCsp();
+    expect(runner).toContain("connect-src 'none'");
+    expect(runner).toContain("form-action 'none'");
+    expect(runner).toContain("frame-ancestors 'self'");
+    expect(runner).not.toMatch(/script-src[^;]*'self'/);
   });
 
   it("writes an Azure Static Web Apps config with the same headers and the 404 page", () => {
     const config = JSON.parse(buildAzureConfig(headers));
     expect(config.globalHeaders).toEqual(headers);
     expect(config.responseOverrides["404"].rewrite).toBe("/404.html");
+    expect(config.routes).toContainEqual({
+      route: "/runner/*",
+      headers: { "Content-Security-Policy": buildRunnerCsp() },
+    });
   });
 });

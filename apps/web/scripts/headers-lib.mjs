@@ -48,6 +48,28 @@ export function buildCsp({ scriptHashes, endpoints }) {
   ].join("; ");
 }
 
+/**
+ * The runner page (/runner/) shows students' own pages, so it allows inline scripts and styles,
+ * which no other page may. It's framed only by Witness, sandboxed with an origin of its own, and
+ * can fetch, send or submit nothing.
+ */
+export function buildRunnerCsp() {
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline'",
+    "style-src 'unsafe-inline'",
+    "img-src data: blob: https:",
+    "media-src data: blob: https:",
+    "font-src data:",
+    "frame-src 'self' about: data:",
+    "child-src 'self' about: data:",
+    "connect-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'self'",
+  ].join("; ");
+}
+
 /** Headers every response gets. */
 export function securityHeaders(csp) {
   return {
@@ -55,7 +77,8 @@ export function securityHeaders(csp) {
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    // The microphone is for talking to Witty, on this site only, and only when the student asks.
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Opener-Policy": "same-origin",
   };
 }
@@ -63,19 +86,32 @@ export function securityHeaders(csp) {
 /** Files under /assets/ have content hashes in their names, so they can be cached for good. */
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
-/** `_headers`, read by Netlify and Cloudflare Pages. */
-export function buildHeadersFile(headers) {
+/**
+ * `_headers`, read by Cloudflare Pages (and Netlify). The runner's policy replaces the site's:
+ * `! Content-Security-Policy` removes the one set for every path first.
+ */
+export function buildHeadersFile(headers, runnerCsp = buildRunnerCsp()) {
   const lines = ["/*", ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`)];
   lines.push("", "/assets/*", `  Cache-Control: ${IMMUTABLE}`);
+  lines.push(
+    "",
+    "/runner/*",
+    "  ! Content-Security-Policy",
+    `  Content-Security-Policy: ${runnerCsp}`,
+  );
   return `${lines.join("\n")}\n`;
 }
 
 /** `staticwebapp.config.json`, read by Azure Static Web Apps. */
-export function buildAzureConfig(headers) {
+export function buildAzureConfig(headers, runnerCsp = buildRunnerCsp()) {
   return `${JSON.stringify(
     {
       globalHeaders: headers,
-      routes: [{ route: "/assets/*", headers: { "Cache-Control": IMMUTABLE } }],
+      routes: [
+        { route: "/assets/*", headers: { "Cache-Control": IMMUTABLE } },
+        // A route's headers replace the global ones of the same name.
+        { route: "/runner/*", headers: { "Content-Security-Policy": runnerCsp } },
+      ],
       responseOverrides: { 404: { rewrite: "/404.html" } },
     },
     null,

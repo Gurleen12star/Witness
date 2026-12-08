@@ -1,5 +1,7 @@
 import {
   coursePath,
+  getLesson as lessonById,
+  offlineCoach,
   findModule,
   getCourse,
   getLesson,
@@ -20,7 +22,7 @@ import {
   type Stack,
 } from "@witness/shared";
 import { DEMO_STACK_KEY } from "@/features/auth/demo";
-import { LearnError, type LearnSource, type SavedRun } from "./source";
+import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
 /**
  * The preview's source: the bundled content, with progress in this browser. Only preview builds
@@ -264,6 +266,50 @@ export function localSource(): LearnSource {
     integrity() {
       return Promise.resolve();
     },
+    coach: {
+      ask(question) {
+        const task = getTask(question.refId);
+        const lesson = lessonById(question.refId);
+        const entry = load().tasks[question.refId];
+        const submitted = Boolean(entry?.solved) || (entry?.failed ?? 0) > 0;
+        const reply = offlineCoach(question.question, {
+          mode: task ? "task" : "lesson",
+          submitted,
+          title: task?.title ?? lesson?.title ?? "",
+          files: question.files,
+          activeFile: question.activeFile,
+          cursorLine: question.cursorLine,
+          run: question.run,
+        });
+        const at = new Date().toISOString();
+        const messages = loadCoach();
+        const list = messages[question.refId] ?? [];
+        list.push(
+          { id: `${at}-s`, role: "student", text: question.question, at },
+          { id: `${at}-w`, role: "witty", text: reply.text, at },
+        );
+        messages[question.refId] = list.slice(-40);
+        storeCoach(messages);
+        if (reply.note) {
+          const notes = loadNotes();
+          if (!notes.includes(reply.note)) storeNotes([...notes, reply.note].slice(-12));
+        }
+        return Promise.resolve(reply);
+      },
+      history(refId) {
+        return Promise.resolve(loadCoach()[refId] ?? []);
+      },
+      memory() {
+        return Promise.resolve(loadNotes());
+      },
+      forget() {
+        storeNotes([]);
+        return Promise.resolve();
+      },
+      voice() {
+        return Promise.resolve({ available: false as const });
+      },
+    },
     saveDraft(taskId, draft) {
       const saved = load();
       saved.drafts[taskId] = { files: cleanFiles(draft.files), flowchart: draft.flowchart };
@@ -297,5 +343,46 @@ function storeRuns(runs: SavedRun[]) {
     localStorage.setItem(RUNS_KEY, JSON.stringify(runs.slice(0, 200)));
   } catch {
     // Full: the oldest runs are dropped next time; this one lasts for the visit.
+  }
+}
+
+const COACH_KEY = "witness-demo-coach";
+const NOTES_KEY = "witness-demo-notes";
+
+function loadCoach(): Record<string, CoachMessage[]> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, CoachMessage[]>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function storeCoach(messages: Record<string, CoachMessage[]>) {
+  try {
+    localStorage.setItem(COACH_KEY, JSON.stringify(messages));
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+function loadNotes(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(NOTES_KEY) ?? "[]");
+    return Array.isArray(value)
+      ? value.filter((note): note is string => typeof note === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeNotes(notes: string[]) {
+  try {
+    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  } catch {
+    // Kept for this visit only.
   }
 }

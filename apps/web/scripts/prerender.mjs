@@ -77,6 +77,9 @@ const csp = buildCsp({
     env.VITE_EARLY_ACCESS_ENDPOINT,
     env.VITE_ERRORS_ENDPOINT,
     env.VITE_VITALS_ENDPOINT,
+    // Witty's voice: the browser connects to Azure OpenAI's realtime endpoint with a client
+    // secret from the API.
+    env.VITE_REALTIME_ORIGIN,
   ],
 });
 const headers = securityHeaders(csp);

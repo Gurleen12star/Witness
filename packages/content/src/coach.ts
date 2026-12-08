@@ -43,6 +43,23 @@ export type CoachReply = {
   note: string | null;
 };
 
+/** The lines of `after` that are new or changed compared with `before`. */
+export function changedLines(before: string, after: string): number[] {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  let endA = a.length - 1;
+  let endB = b.length - 1;
+  while (endA >= start && endB >= start && a[endA] === b[endB]) {
+    endA -= 1;
+    endB -= 1;
+  }
+  const lines: number[] = [];
+  for (let line = start; line <= endB; line += 1) lines.push(line + 1);
+  return lines.slice(0, 200);
+}
+
 /** Whether Witty may change the student's code here. */
 export const mayWrite = (context: Pick<CoachContext, "mode" | "submitted">) =>
   context.mode === "lesson" || (context.mode === "task" && context.submitted);
