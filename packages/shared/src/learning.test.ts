@@ -182,3 +182,18 @@ describe("scoring", () => {
     expect(scoreTask({ ...base, difficulty: "easy", flowchartRequired: false }).points).toBe(100);
   });
 });
+
+describe("files from the browser", () => {
+  it("accepts only the known files, as text, within the limit", async () => {
+    const { readFiles, MAX_FILE_LENGTH } = await import("./curriculum.js");
+    expect(readFiles({ "index.html": "<p>hi</p>", "script.js": "" })).toEqual({
+      "index.html": "<p>hi</p>",
+      "script.js": "",
+    });
+    expect(readFiles({ "evil.sh": "rm -rf" })).toBeNull();
+    expect(readFiles({ "index.html": 42 })).toBeNull();
+    expect(readFiles({ "index.html": "x".repeat(MAX_FILE_LENGTH + 1) })).toBeNull();
+    expect(readFiles(["index.html"])).toBeNull();
+    expect(readFiles(null)).toBeNull();
+  });
+});

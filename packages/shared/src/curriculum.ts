@@ -202,3 +202,18 @@ export const TASK_POINTS: Record<Difficulty, number> = { easy: 100, medium: 200,
 /** All the modules of a course, in order. */
 export const modulesOf = (course: Course): Module[] =>
   course.levels.flatMap((level) => level.modules);
+
+/** The most one file may hold, in characters. */
+export const MAX_FILE_LENGTH = 64 * 1024;
+
+/** Checks files sent by a browser: only the known names, text only, none too long. */
+export function readFiles(input: unknown): Files | null {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return null;
+  const files: Files = {};
+  for (const [name, text] of Object.entries(input)) {
+    if (!(FILE_NAMES as readonly string[]).includes(name)) return null;
+    if (typeof text !== "string" || text.length > MAX_FILE_LENGTH) return null;
+    files[name as FileName] = text;
+  }
+  return files;
+}

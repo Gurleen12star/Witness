@@ -27,9 +27,11 @@ const answers: OnboardingAnswers = {
   stackMode: "decide",
 };
 
+let students = 0;
 async function student(onboarded = true) {
   const c = client(h);
-  await signUpAndVerify(h, c);
+  students += 1;
+  await signUpAndVerify(h, c, { email: `student${students}@college.edu` });
   if (onboarded)
     expect((await c.post("/me/onboarding/complete", { answers })).statusCode).toBe(200);
   return c;
@@ -118,5 +120,103 @@ describe("lessons and tasks", () => {
     const c = await student();
     expect((await c.get("/learn/tasks/html-ft-1")).statusCode).toBe(404);
     expect((await c.get("/learn/tasks/html-final-1")).statusCode).toBe(404);
+  });
+});
+
+describe("drafts and runs", () => {
+  const chart = {
+    nodes: [
+      { id: "s", kind: "start", label: "Start", x: 240, y: 40 },
+      { id: "e", kind: "end", label: "Stop", x: 240, y: 150 },
+    ],
+    edges: [{ id: "s-e", from: "s", to: "e" }],
+  };
+
+  it("keeps a task's draft for the next visit, and refuses anything that isn't code", async () => {
+    const c = await student();
+    const saved = await c.put("/learn/tasks/js-1-easy/draft", {
+      files: { "script.js": "console.log(1);" },
+      flowchart: chart,
+    });
+    expect(saved.statusCode).toBe(204);
+    const { progress } = (await c.get("/learn/tasks/js-1-easy")).json();
+    expect(progress.draft).toEqual({ files: { "script.js": "console.log(1);" }, flowchart: chart });
+
+    expect(
+      (await c.put("/learn/tasks/js-1-easy/draft", { files: { "run.sh": "x" } })).statusCode,
+    ).toBe(400);
+    expect(
+      (await c.put("/learn/tasks/js-1-easy/draft", { files: {}, flowchart: { nodes: "no" } }))
+        .statusCode,
+    ).toBe(400);
+    expect((await c.put("/learn/tasks/html-ft-1/draft", { files: {} })).statusCode).toBe(404);
+  });
+
+  it("refuses a body bigger than three full files", async () => {
+    const c = await student();
+    const huge = { files: { "index.html": "x".repeat(300 * 1024) } };
+    expect((await c.put("/learn/tasks/js-1-easy/draft", huge)).statusCode).toBe(413);
+  });
+
+  it("records each run for replay, newest first, and only its owner can open it", async () => {
+    const c = await student();
+    const first = await c.post("/learn/runs", {
+      refId: "html-1-1",
+      mode: "lesson",
+      files: { "index.html": "<h1>Hi</h1>" },
+      results: [],
+    });
+    expect(first.statusCode).toBe(200);
+    h.clock.advance(5);
+    const second = await c.post("/learn/runs", {
+      refId: "html-1-1",
+      mode: "lesson",
+      files: { "index.html": "<h1>Hello</h1>" },
+      results: [{ label: "A heading", passed: true }],
+    });
+    const runs = (await c.get("/learn/runs?ref=html-1-1")).json().runs;
+    expect(runs.map((run: { id: string }) => run.id)).toEqual([
+      second.json().run.id,
+      first.json().run.id,
+    ]);
+    expect(runs[0]).toMatchObject({ kind: "run", passed: true });
+
+    const run = (await c.get(`/learn/runs/${second.json().run.id}`)).json().run;
+    expect(run).toMatchObject({
+      refId: "html-1-1",
+      files: { "index.html": "<h1>Hello</h1>" },
+      results: [{ label: "A heading", passed: true }],
+    });
+
+    const other = await student();
+    expect((await other.get(`/learn/runs/${second.json().run.id}`)).statusCode).toBe(404);
+    expect((await other.get("/learn/runs/not-a-uuid")).statusCode).toBe(404);
+  });
+
+  it("keeps the latest runs only", async () => {
+    const c = await student();
+    const { RUNS_KEPT } = await import("./service.js");
+    const { user } = (await c.get("/auth/session")).json();
+    const rows = Array.from({ length: RUNS_KEPT + 3 }, (_, index) => ({
+      id: `0190a0a0-0000-7000-8000-${String(index).padStart(12, "0")}`,
+      user_id: user.id,
+      ref_id: "html-1-1",
+      mode: "lesson" as const,
+      kind: "run" as const,
+      files: { "index.html": `${index}` },
+      created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+    }));
+    await h.db.insertInto("runs").values(rows).execute();
+    await c.post("/learn/runs", {
+      refId: "html-1-1",
+      mode: "lesson",
+      files: { "index.html": "new" },
+    });
+    const count = await h.db
+      .selectFrom("runs")
+      .select((eb) => eb.fn.countAll<string>().as("n"))
+      .where("user_id", "=", user.id)
+      .executeTakeFirstOrThrow();
+    expect(Number(count.n)).toBe(RUNS_KEPT);
   });
 });

@@ -2,11 +2,23 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
-import { completeLesson, lessonFor, readTask, readWorkspace } from "./service.js";
+import {
+  completeLesson,
+  lessonFor,
+  listRuns,
+  readRun,
+  readTask,
+  readWorkspace,
+  recordRun,
+  saveTaskDraft,
+} from "./service.js";
 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
 export const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Unknown id.");
 const params = z.object({ id: contentId });
+
+/** Code and a flowchart fit comfortably: three files of 64 KB at most, and the boxes. */
+export const WORK_BODY_LIMIT = 256 * 1024;
 
 /** Writes are frequent while learning (runs, autosave), but bounded per student. */
 export const WRITE_LIMIT = { max: 600, windowSeconds: 15 * 60 };
@@ -43,4 +55,31 @@ export function learnRoutes(app: FastifyInstance) {
   app.get("/tasks/:id", { preHandler: authenticate }, async (request) =>
     readTask(deps.db, signedIn(request).user.id, params.parse(request.params).id),
   );
+
+  app.put(
+    "/tasks/:id/draft",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request, reply) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+      await saveTaskDraft(deps.db, user.id, params.parse(request.params).id, request.body);
+      return reply.status(204).send();
+    },
+  );
+
+  app.post("/runs", { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return { run: await recordRun(deps.db, user.id, request.body, deps.clock.now()) };
+  });
+
+  app.get("/runs", { preHandler: authenticate }, async (request) => {
+    const { ref } = z.object({ ref: contentId }).parse(request.query);
+    return { runs: await listRuns(deps.db, signedIn(request).user.id, ref) };
+  });
+
+  app.get("/runs/:id", { preHandler: authenticate }, async (request) => {
+    const { id } = z.object({ id: z.string().max(64) }).parse(request.params);
+    return { run: await readRun(deps.db, signedIn(request).user.id, id) };
+  });
 }
