@@ -24,7 +24,13 @@ type Props = {
 export function ProviderButtons({ intent, disabled, onChoose }: Props) {
   const verb = intent === "signup" ? "Sign up" : "Log in";
   return (
-    <div role="group" aria-label={`${verb} with another account`} className="flex flex-col gap-2.5">
+    // Side by side, to keep the form short. The provider's name shows when the card is wide
+    // enough; each button's accessible name is always the full "Sign up with Google".
+    <div
+      role="group"
+      aria-label={`${verb} with another account`}
+      className="@container grid grid-cols-3 gap-2"
+    >
       {PROVIDERS.map((provider) => {
         const logo = logoFor(provider.id);
         return (
@@ -33,7 +39,9 @@ export function ProviderButtons({ intent, disabled, onChoose }: Props) {
             type="button"
             disabled={disabled}
             onClick={() => onChoose(provider.id)}
-            className="relative inline-flex h-12 min-w-0 items-center justify-center rounded-xl border border-line bg-canvas px-12 text-[0.875rem] font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-[border-color,box-shadow,background-color] hover:border-line-strong hover:bg-surface hover:shadow-[0_4px_14px_-6px_rgb(0_0_0/0.18)] disabled:cursor-progress disabled:opacity-60"
+            aria-label={`${verb} with ${provider.name}`}
+            title={`${verb} with ${provider.name}`}
+            className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-line bg-canvas px-2 text-[0.8125rem] font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-[border-color,box-shadow,background-color] hover:border-line-strong hover:bg-surface hover:shadow-[0_4px_14px_-6px_rgb(0_0_0/0.18)] disabled:cursor-progress disabled:opacity-60"
           >
             {logo && (
               <img
@@ -42,12 +50,11 @@ export function ProviderButtons({ intent, disabled, onChoose }: Props) {
                 width={20}
                 height={20}
                 decoding="async"
-                // Pinned to the left so the three logos line up, with the words centred.
-                className="absolute top-1/2 left-4 size-5 -translate-y-1/2"
+                className="size-5 shrink-0"
               />
             )}
-            <span className="truncate">
-              {verb} with {provider.name}
+            <span aria-hidden="true" className="hidden truncate @[19rem]:inline">
+              {provider.name}
             </span>
           </button>
         );

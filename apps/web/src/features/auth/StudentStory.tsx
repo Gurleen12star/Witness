@@ -86,21 +86,11 @@ export function StudentStory() {
   const caption = CAPTIONS[moment];
 
   return (
-    <section
-      aria-labelledby="story-title"
-      // On wide screens the story fills its column, so the drawing's box ends level with the card.
-      className="flex max-w-xl flex-col lg:h-full lg:max-w-none"
-    >
-      <div className="relative isolate">
-        {/* A soft wash of the page colour keeps the line art from crossing the words, as in the
-            landing page's hero. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-[18%] -inset-y-[35%] -z-10 hidden bg-[radial-gradient(closest-side,var(--canvas)_70%,transparent)] md:block"
-        />
+    <section aria-labelledby="story-title" className="flex max-w-xl flex-col lg:max-w-none">
+      <div>
         <HoverHeading
           id="story-title"
-          className="text-[clamp(1.75rem,1.3rem+1.6vw,2.5rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
+          className="text-[clamp(1.625rem,1.25rem+1.3vw,2.25rem)] leading-[1.1] font-[650] tracking-[-0.025em] text-balance text-ink"
         >
           Same student. One semester apart.
         </HoverHeading>
@@ -112,9 +102,9 @@ export function StudentStory() {
 
       <figure
         ref={figure}
-        className="relative mt-8 flex flex-1 flex-col rounded-2xl border border-line bg-canvas/90"
+        className="relative mt-6 flex flex-col rounded-2xl border border-line bg-canvas"
       >
-        <div className="flex flex-1 items-center p-3 sm:p-5">
+        <div className="p-3 sm:p-4">
           <StoryArt ref={art} title={TITLE} paused={!playing} typing={arrivals} />
         </div>
         <button

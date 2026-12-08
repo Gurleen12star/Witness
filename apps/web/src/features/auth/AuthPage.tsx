@@ -22,18 +22,23 @@ export function AuthPage() {
   return (
     <PageShell page="auth">
       <main id="main" className="relative overflow-x-clip">
-        <Container className="grid grid-cols-[minmax(0,1fr)] gap-14 pt-6 pb-16 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16 lg:py-12 xl:gap-24">
-          {/* Both columns share one height on wide screens: the story's heading starts level with
-              the card's top, and its drawing's box ends level with the card's bottom. */}
-          <div className="order-2 lg:order-1">
-            <ErrorBoundary where="section:story" fallback={null}>
-              <Suspense>
-                <StudentStory />
-              </Suspense>
-            </ErrorBoundary>
-          </div>
-          <div className="order-1 mx-auto flex w-full max-w-md flex-col lg:order-2 lg:max-w-none">
-            <AuthCard />
+        <Container className="pt-4 pb-16 sm:pt-8 lg:pb-20">
+          {/* One panel: the story on one side, the form joined to it on the other. `overflow-clip`
+              (not hidden) rounds the corners without stopping the story from sticking. */}
+          <div className="grid grid-cols-[minmax(0,1fr)] overflow-clip rounded-[1.5rem] border border-line shadow-[0_30px_80px_-40px_rgb(0_0_0/0.35)] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+            <div className="order-2 border-t border-line bg-surface p-6 sm:p-10 lg:order-1 lg:border-t-0 lg:border-r">
+              {/* The story starts at the top and stays in view while the form scrolls past it. */}
+              <div className="lg:sticky lg:top-8">
+                <ErrorBoundary where="section:story" fallback={null}>
+                  <Suspense>
+                    <StudentStory />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            </div>
+            <div className="order-1 flex flex-col lg:order-2">
+              <AuthCard />
+            </div>
           </div>
         </Container>
       </main>

@@ -75,15 +75,18 @@ export function ProfileFields({ values, errors, onChange }: Props) {
       />
 
       {values.role === "student" && (
-        <SelectField
-          label="What are you studying?"
-          name="degree"
-          placeholder="Choose your course"
-          options={DEGREES}
-          value={values.degree}
-          onChange={(event) => onChange("degree", event.target.value)}
-          error={errors.degree}
-        />
+        // Alone on its row, so it takes the whole row where fields sit two to a row.
+        <div className="@md:col-span-2">
+          <SelectField
+            label="What are you studying?"
+            name="degree"
+            placeholder="Choose your course"
+            options={DEGREES}
+            value={values.degree}
+            onChange={(event) => onChange("degree", event.target.value)}
+            error={errors.degree}
+          />
+        </div>
       )}
 
       {values.role === "professional" && (
@@ -116,15 +119,17 @@ export function ProfileFields({ values, errors, onChange }: Props) {
       )}
 
       {values.role === "faculty" && (
-        <SelectField
-          label="Your department"
-          name="department"
-          placeholder="Choose your department"
-          options={DEPARTMENTS}
-          value={values.department}
-          onChange={(event) => onChange("department", event.target.value)}
-          error={errors.department}
-        />
+        <div className="@md:col-span-2">
+          <SelectField
+            label="Your department"
+            name="department"
+            placeholder="Choose your department"
+            options={DEPARTMENTS}
+            value={values.department}
+            onChange={(event) => onChange("department", event.target.value)}
+            error={errors.department}
+          />
+        </div>
       )}
     </>
   );

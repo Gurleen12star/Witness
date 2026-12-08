@@ -279,7 +279,12 @@ export function AuthCard({ config = defaultAuthConfig }: { config?: AuthConfig }
             noValidate
             aria-labelledby="auth-title"
             aria-busy={busy}
-            className="mt-5 flex flex-col gap-4"
+            // Sign-up's fields sit two to a row when the card is wide enough; log-in stays one column.
+            className={
+              spec.signUp
+                ? "mt-5 grid items-start gap-4 @md:grid-cols-2"
+                : "mt-5 flex flex-col gap-4"
+            }
           >
             {spec.signUp && (
               <TextField
@@ -338,21 +343,27 @@ export function AuthCard({ config = defaultAuthConfig }: { config?: AuthConfig }
                   onChange={(event) => edit("confirmPassword", event.target.value)}
                   error={errors.confirmPassword}
                 />
-                <TermsField
-                  checked={values.acceptTerms}
-                  onChange={(checked) => edit("acceptTerms", checked)}
-                  error={errors.acceptTerms}
-                  from="auth"
-                />
+                <div className="@md:col-span-2">
+                  <TermsField
+                    checked={values.acceptTerms}
+                    onChange={(checked) => edit("acceptTerms", checked)}
+                    error={errors.acceptTerms}
+                    from="auth"
+                  />
+                </div>
               </>
             )}
 
-            {shown && <NoticeBox notice={shown} />}
+            {shown && (
+              <div className="@md:col-span-2">
+                <NoticeBox notice={shown} />
+              </div>
+            )}
 
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-ink text-[0.9375rem] font-medium text-canvas transition-colors hover:bg-ink/85 disabled:cursor-progress disabled:bg-ink/70"
+              className="mt-1 inline-flex @md:col-span-2 h-11 items-center justify-center gap-2 rounded-lg bg-ink text-[0.9375rem] font-medium text-canvas transition-colors hover:bg-ink/85 disabled:cursor-progress disabled:bg-ink/70"
             >
               {busy && <Spinner />}
               {busy ? spec.busy : spec.submit}
@@ -369,7 +380,9 @@ export function AuthCard({ config = defaultAuthConfig }: { config?: AuthConfig }
 /** The white card. On wide screens it fills its column, and its last line sits at the bottom. */
 function Card({ children, footer = true }: { children: React.ReactNode; footer?: boolean }) {
   return (
-    <div className="theme-light flex flex-1 flex-col rounded-[1.25rem] bg-canvas p-6 text-ink shadow-[0_24px_60px_-30px_rgb(0_0_0/0.28),0_0_0_1px_rgb(0_0_0/0.08)] sm:p-9">
+    // The form half of the account page's panel (the page draws its frame), always light. A
+    // container, so fields sit two to a row only when the card itself is wide enough.
+    <div className="theme-light @container flex flex-1 flex-col bg-canvas p-6 text-ink sm:p-10">
       {children}
       {footer && (
         <div className="mt-auto pt-7">
