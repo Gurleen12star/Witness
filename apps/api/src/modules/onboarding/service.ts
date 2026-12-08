@@ -8,7 +8,7 @@ import {
 } from "@witness/shared";
 import type { Db } from "../../db/db.js";
 import { audit } from "../../lib/audit.js";
-import { badRequest, forbidden } from "../../lib/errors.js";
+import { badRequest, conflict, forbidden } from "../../lib/errors.js";
 import type { RequestInfo } from "../../lib/request-info.js";
 import { loadProfile } from "../auth/profile.js";
 
@@ -57,18 +57,37 @@ const fieldsFor = (field: string, message: string) =>
 /**
  * Saves the answers so far, so the student can leave and pick up on any device. Every answer
  * given must be a real option; missing ones are fine.
+ *
+ * Once finished, the answers behind the plan change only by finishing again: a half-changed
+ * draft must never replace a working plan (or leave a student "onboarded" with no plan).
  */
 export async function saveDraft(db: Db, userId: string, input: unknown): Promise<OnboardingDraft> {
   await assertAvailable(db, userId);
   const read = readDraft(input);
   if (!read.ok) throw fieldsFor(read.field, read.message);
-  await db
+  const saved = await db
     .insertInto("onboarding")
     .values({ user_id: userId, version: ONBOARDING_VERSION, answers: read.draft })
     .onConflict((oc) =>
-      oc.column("user_id").doUpdateSet({ version: ONBOARDING_VERSION, answers: read.draft }),
+      oc
+        .column("user_id")
+        .doUpdateSet({ version: ONBOARDING_VERSION, answers: read.draft, completed_at: null })
+        // A finished set-up from an older version of the questions starts over as a draft.
+        .where((eb) =>
+          eb.or([
+            eb("onboarding.completed_at", "is", null),
+            eb("onboarding.version", "<>", ONBOARDING_VERSION),
+          ]),
+        ),
     )
-    .execute();
+    .returning("user_id")
+    .executeTakeFirst();
+  if (!saved) {
+    throw conflict(
+      "onboarding_completed",
+      "Your plan is already set. Finish your changes to update it.",
+    );
+  }
   return read.draft;
 }
 

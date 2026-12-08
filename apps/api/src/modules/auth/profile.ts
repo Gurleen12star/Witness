@@ -1,4 +1,11 @@
-import { ADULT_AGE, ADULT_ROLES, LEGAL_VERSIONS, readProfile, type Profile } from "@witness/shared";
+import {
+  ADULT_AGE,
+  ADULT_ROLES,
+  LEGAL_VERSIONS,
+  ONBOARDING_VERSION,
+  readProfile,
+  type Profile,
+} from "@witness/shared";
 import type { Selectable } from "kysely";
 import type { Db } from "../../db/db.js";
 import type { UserProfilesTable } from "../../db/schema.js";
@@ -50,10 +57,11 @@ export async function loadProfile(db: Db, userId: string): Promise<Profile | nul
 export async function isOnboarded(db: Db, userId: string): Promise<boolean> {
   const row = await db
     .selectFrom("onboarding")
-    .select("completed_at")
+    .select(["completed_at", "version"])
     .where("user_id", "=", userId)
     .executeTakeFirst();
-  return row?.completed_at != null;
+  // Finished answers to an older version of the questions send the student back to answer anew.
+  return row?.completed_at != null && row.version === ONBOARDING_VERSION;
 }
 
 /**

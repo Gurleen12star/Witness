@@ -109,6 +109,24 @@ describe("the questionnaire", () => {
     expect(events.map((e) => e.event)).toContain("onboarding_completed");
   });
 
+  it("keeps a finished plan until the student finishes again", async () => {
+    const c = await collegeStudent();
+    await c.post("/me/onboarding/complete", { answers: complete });
+
+    // A half-changed draft can't replace the plan.
+    const draft = await c.put("/me/onboarding", { answers: { intent: "learn" } });
+    expect(draft.statusCode).toBe(409);
+    expect(draft.json().error.code).toBe("onboarding_completed");
+    expect((await c.get("/me/onboarding")).json().onboarding.plan).toEqual(buildPlan(complete));
+
+    // Finishing again does.
+    const faster = { ...complete, daily: "min_120" } as const;
+    expect((await c.post("/me/onboarding/complete", { answers: faster })).statusCode).toBe(200);
+    const state = (await c.get("/me/onboarding")).json().onboarding;
+    expect(state.answers.daily).toBe("min_120");
+    expect(state.plan).toEqual(buildPlan(faster));
+  });
+
   it("sends a new student to the questionnaire after confirming their email and after log-in", async () => {
     const c = client(h);
     await c.post("/auth/signup", adult);
@@ -156,6 +174,11 @@ describe("the questionnaire", () => {
       .execute();
     const state = (await c.get("/me/onboarding")).json().onboarding;
     expect(state).toMatchObject({ answers: {}, completedAt: null, plan: null });
+    // They're sent back to answer the new questions, and can save a new draft.
+    expect((await c.get("/auth/session")).json().user.onboarded).toBe(false);
+    expect((await c.put("/me/onboarding", { answers: { intent: "learn" } })).statusCode).toBe(200);
+    const row = await h.db.selectFrom("onboarding").selectAll().executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ version: ONBOARDING_VERSION, completed_at: null });
   });
 
   it("is deleted with the account", async () => {
