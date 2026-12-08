@@ -1,0 +1,36 @@
+{
+  "name": "@witness/content",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The courses: lessons and tasks the students see, and, apart, the checks and answers only the server sees.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./private": {
+      "types": "./dist/private.d.ts",
+      "default": "./dist/private.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@witness/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

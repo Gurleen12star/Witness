@@ -1,0 +1,15 @@
+import type { TaskPrivate } from "@witness/shared";
+import { htmlTasksPrivate } from "./html/tasks.private.js";
+import { jsTasksPrivate } from "./javascript/content.private.js";
+
+/**
+ * Server only: hidden checks, reference solutions and common mistakes. Never import this from
+ * the website; the bundle-size check fails the build if any of it reaches the client.
+ */
+export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
+  ...htmlTasksPrivate,
+  ...jsTasksPrivate,
+};
+
+export const getTaskPrivate = (id: string): TaskPrivate | undefined =>
+  Object.hasOwn(TASKS_PRIVATE, id) ? TASKS_PRIVATE[id] : undefined;

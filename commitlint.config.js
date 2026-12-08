@@ -4,7 +4,20 @@ export default {
     "scope-enum": [
       2,
       "always",
-      ["repo", "web", "api", "db", "shared", "ui", "recorder", "extension", "ci", "deps", "docs"],
+      [
+        "repo",
+        "web",
+        "api",
+        "db",
+        "shared",
+        "ui",
+        "recorder",
+        "extension",
+        "ci",
+        "deps",
+        "docs",
+        "content",
+      ],
     ],
   },
 };

@@ -1,0 +1,298 @@
+import type {
+  Course,
+  CourseId,
+  CourseLevel,
+  LevelId,
+  Module,
+  Stack,
+  TestDefinition,
+} from "@witness/shared";
+
+type ModuleSpec = [title: string, summary: string, lessonIds?: string[], taskIds?: string[]];
+
+const LEVEL_TITLES: Record<LevelId, string> = {
+  foundation: "Foundation",
+  intermediate: "Intermediate",
+  advanced: "Advanced",
+};
+
+/** A course from its module titles, three levels of them; modules with lessons are ready. */
+function course(
+  id: CourseId,
+  prefix: string,
+  title: string,
+  summary: string,
+  levels: Record<LevelId, ModuleSpec[]>,
+  tests: Partial<Record<LevelId | "final", string[][]>> = {},
+): Course {
+  let number = 0;
+  const built: CourseLevel[] = (Object.keys(LEVEL_TITLES) as LevelId[]).map((level) => {
+    const modules: Module[] = levels[level].map(
+      ([moduleTitle, moduleSummary, lessonIds = [], taskIds]) => {
+        number += 1;
+        const moduleId = `${prefix}-${number}`;
+        const ready = lessonIds.length > 0;
+        return {
+          id: moduleId,
+          number,
+          title: moduleTitle,
+          summary: moduleSummary,
+          ready,
+          lessonIds,
+          taskIds:
+            taskIds ??
+            (ready ? [`${moduleId}-easy`, `${moduleId}-medium`, `${moduleId}-hard`] : []),
+        };
+      },
+    );
+    const test: TestDefinition = {
+      id: `${prefix}-test-${level}`,
+      title: `${LEVEL_TITLES[level]} test`,
+      minutes: 45,
+      passMark: 60,
+      sets: tests[level] ?? [],
+    };
+    return { id: level, title: LEVEL_TITLES[level], modules, test };
+  });
+  return {
+    id,
+    title,
+    summary,
+    levels: built,
+    finalTest: {
+      id: `${prefix}-test-final`,
+      title: "Final test",
+      minutes: 90,
+      passMark: 60,
+      sets: tests.final ?? [],
+    },
+  };
+}
+
+export const COURSES: Course[] = [
+  course(
+    "html",
+    "html",
+    "HTML",
+    "The structure of every web page: text, links, images, lists, tables and forms.",
+    {
+      foundation: [
+        [
+          "Your first web page",
+          "Tags, elements and the boilerplate every page starts with.",
+          ["html-1-1", "html-1-2"],
+        ],
+        [
+          "Headings, paragraphs and text",
+          "An outline of headings, and text that says what matters.",
+          ["html-2-1", "html-2-2"],
+        ],
+        [
+          "Links and images",
+          "Joining pages together, and pictures everyone can understand.",
+          ["html-3-1", "html-3-2"],
+        ],
+        [
+          "Lists and tables",
+          "Grouping items, and data in rows and columns.",
+          ["html-4-1", "html-4-2"],
+        ],
+        [
+          "Simple forms",
+          "Fields, labels and choices that collect information.",
+          ["html-5-1", "html-5-2"],
+        ],
+      ],
+      intermediate: [
+        ["Page layout with semantic tags", "header, nav, main, section, article, aside, footer."],
+        ["Forms that check their input", "Patterns, lengths, ranges and helpful errors."],
+        ["Audio, video and embeds", "Media elements, captions and safe embeds."],
+        ["Pages everyone can use", "Alt text, labels, landmarks and keyboard use."],
+      ],
+      advanced: [
+        ["Meta tags and search", "How search engines and social sites read your page."],
+        ["Fast pages", "Responsive and lazy images, and what slows pages down."],
+        ["ARIA and keyboard use", "When HTML isn't enough, and how not to make it worse."],
+        ["A multi-page site", "Planning, linking and checking a site of several pages."],
+      ],
+    },
+    {
+      foundation: [
+        ["html-ft-1", "html-ft-2"],
+        ["html-ft-3", "html-ft-4"],
+      ],
+      final: [["html-final-1"]],
+    },
+  ),
+  course(
+    "css",
+    "css",
+    "CSS",
+    "How pages look: colours, type, spacing and layouts that fit every screen.",
+    {
+      foundation: [
+        ["Selectors and the cascade", "Choosing elements, and which rule wins."],
+        ["Colours and text", "Colour, fonts, sizes and readable text."],
+        ["The box model", "Content, padding, border and margin."],
+        ["Display and position", "Block, inline, and taking things out of the flow."],
+      ],
+      intermediate: [
+        ["Flexbox", "Rows and columns that share space."],
+        ["Grid", "Two-dimensional layouts."],
+        ["Responsive design", "Media queries and fluid sizes."],
+        ["Transitions and animation", "Motion that helps, and respecting reduced motion."],
+      ],
+      advanced: [
+        ["Custom properties and themes", "Variables, light and dark themes."],
+        ["Architecture", "Naming, layers and keeping CSS maintainable."],
+        ["Modern CSS", "Container queries, :has() and nesting."],
+      ],
+    },
+  ),
+  course(
+    "javascript",
+    "js",
+    "JavaScript",
+    "Logic, data and making pages respond: the language of the web.",
+    {
+      foundation: [
+        [
+          "Values, variables and output",
+          "Printing, numbers, strings and variables.",
+          ["js-1-1", "js-1-2"],
+        ],
+        ["Making decisions", "if, else, else if, and and or.", ["js-2-1", "js-2-2"]],
+        ["Repeating with loops", "for and while, and avoiding loops that never end."],
+        ["Functions", "Parameters, return values and scope."],
+      ],
+      intermediate: [
+        ["Arrays", "Lists of values and the methods that work on them."],
+        ["Objects", "Grouping related values with names."],
+        ["The DOM", "Reading and changing the page from JavaScript."],
+        ["Events", "Responding to clicks, typing and forms."],
+      ],
+      advanced: [
+        ["Asynchronous code", "Promises, async and await."],
+        ["Talking to servers", "fetch, JSON and handling failures."],
+        ["Modules and tooling", "import, export and how projects are organised."],
+        ["Testing your code", "Writing tests that catch bugs early."],
+      ],
+    },
+  ),
+  ...(
+    [
+      ["react", "react", "React", "Components, state and effects: the most asked-for front end."],
+      ["nextjs", "next", "Next.js", "React with routing, server rendering and APIs built in."],
+      ["angular", "ng", "Angular", "Components, services and TypeScript, the enterprise way."],
+      ["vue", "vue", "Vue", "A gentle, reactive front end."],
+    ] as const
+  ).map(([id, prefix, title, summary]) =>
+    course(id, prefix, title, summary, {
+      foundation: [
+        ["Components", "Building a page from small reusable pieces."],
+        ["Props and state", "Passing data down and remembering it."],
+        ["Lists and conditions", "Showing many items, and showing things only sometimes."],
+      ],
+      intermediate: [
+        ["Forms", "Controlled inputs and validation."],
+        ["Fetching data", "Loading, errors and empty states."],
+        ["Routing", "Pages and links in a single-page app."],
+      ],
+      advanced: [
+        ["Performance", "Rendering less and loading faster."],
+        ["Testing components", "Tests that use the page like a person."],
+        ["A complete project", "From plan to deployed app."],
+      ],
+    }),
+  ),
+  ...(
+    [
+      [
+        "node_express",
+        "node",
+        "Node.js and Express",
+        "JavaScript on the server: APIs with Express.",
+      ],
+      [
+        "spring_boot",
+        "spring",
+        "Java and Spring Boot",
+        "REST APIs the way service companies build them.",
+      ],
+      ["django", "django", "Python and Django", "A batteries-included web framework."],
+      ["fastapi", "fastapi", "Python and FastAPI", "Small, fast, typed APIs."],
+      ["aspnet", "aspnet", "C# and ASP.NET Core", "Microsoft's web stack."],
+      ["go", "go", "Go", "Simple, fast servers."],
+    ] as const
+  ).map(([id, prefix, title, summary]) =>
+    course(id, prefix, title, summary, {
+      foundation: [
+        ["Your first server", "Requests, responses and routes."],
+        ["Handling input", "Reading parameters and bodies, and validating them."],
+        ["Errors", "Status codes and answers that help the caller."],
+      ],
+      intermediate: [
+        ["Connecting a database", "Queries, models and migrations."],
+        ["Authentication", "Sign-up, log-in and sessions done safely."],
+        ["Testing an API", "Tests for every route."],
+      ],
+      advanced: [
+        ["Security", "The mistakes attackers look for, and how to avoid them."],
+        ["Performance and caching", "Fast answers under load."],
+        ["Deploying", "From your laptop to the cloud."],
+      ],
+    }),
+  ),
+  ...(
+    [
+      ["postgresql", "pg", "PostgreSQL", "The relational database used everywhere."],
+      ["mysql", "mysql", "MySQL", "The relational database common in service companies."],
+      ["mongodb", "mongo", "MongoDB", "Documents, collections and flexible data."],
+    ] as const
+  ).map(([id, prefix, title, summary]) =>
+    course(id, prefix, title, summary, {
+      foundation: [
+        ["Storing data", "Tables or collections, and the types of data."],
+        ["Reading data", "Queries that find what you need."],
+        ["Changing data", "Inserting, updating and deleting safely."],
+      ],
+      intermediate: [
+        ["Relationships", "Linking data together."],
+        ["Indexes", "Making queries fast."],
+        ["Transactions", "Changes that happen completely or not at all."],
+      ],
+      advanced: [
+        ["Designing a schema", "Modelling a real application's data."],
+        ["Backups and safety", "Not losing data, ever."],
+        ["Scaling", "When one server isn't enough."],
+      ],
+    }),
+  ),
+];
+
+const byId = new Map(COURSES.map((entry) => [entry.id, entry]));
+
+export const getCourse = (id: string): Course | undefined => byId.get(id as CourseId);
+
+/** The courses a student takes, in order: the web basics, then their stack. */
+export const coursePath = (stack: Stack): CourseId[] => [
+  "html",
+  "css",
+  "javascript",
+  stack.frontend,
+  stack.backend,
+  stack.database,
+];
+
+/** Where a module sits: its course and level. */
+export function findModule(
+  moduleId: string,
+): { course: Course; level: CourseLevel; module: Module } | undefined {
+  for (const entry of COURSES) {
+    for (const level of entry.levels) {
+      const module = level.modules.find((item) => item.id === moduleId);
+      if (module) return { course: entry, level, module };
+    }
+  }
+  return undefined;
+}

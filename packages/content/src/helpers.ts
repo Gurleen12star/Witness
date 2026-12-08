@@ -1,0 +1,124 @@
+import type { Block, Check, Flowchart, FlowEdge, FlowNode, JsonValue } from "@witness/shared";
+
+/** Short ways to write lesson blocks, so the content reads like the lesson it is. */
+export const p = (text: string): Block => ({ type: "p", text });
+export const h = (text: string): Block => ({ type: "h", text });
+export const list = (items: string[], ordered = false): Block =>
+  ordered ? { type: "list", items, ordered } : { type: "list", items };
+export const html = (code: string, caption?: string): Block =>
+  caption
+    ? { type: "code", language: "html", code, caption }
+    : { type: "code", language: "html", code };
+export const js = (code: string, caption?: string): Block =>
+  caption
+    ? { type: "code", language: "javascript", code, caption }
+    : { type: "code", language: "javascript", code };
+export const tip = (text: string): Block => ({ type: "note", tone: "tip", text });
+export const warn = (text: string): Block => ({ type: "note", tone: "warning", text });
+export const check = (
+  id: string,
+  question: string,
+  options: string[],
+  answer: number,
+  why: string,
+): Block => ({ type: "check", id, question, options, answer, why });
+
+/** Builds a page from the parts that change, around the standard boilerplate. */
+export const page = (title: string, body: string, head = "") =>
+  `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>${head ? `\n    ${head}` : ""}
+  </head>
+  <body>
+${body
+  .split("\n")
+  .map((line) => (line ? `    ${line}` : line))
+  .join("\n")}
+  </body>
+</html>
+`;
+
+/** Common HTML checks, so each task states only what is special about it. */
+export const doctype = (): Check => ({
+  kind: "doctype",
+  label: "The page starts with <!DOCTYPE html>",
+});
+export const exists = (selector: string, label: string): Check => ({
+  kind: "exists",
+  selector,
+  label,
+});
+export const count = (selector: string, label: string, min?: number, max?: number): Check => ({
+  kind: "count",
+  selector,
+  label,
+  ...(min === undefined ? {} : { min }),
+  ...(max === undefined ? {} : { max }),
+});
+export const text = (selector: string, label: string, equals: string): Check => ({
+  kind: "text",
+  selector,
+  label,
+  equals,
+});
+export const contains = (selector: string, label: string, includes: string): Check => ({
+  kind: "text",
+  selector,
+  label,
+  includes,
+});
+export const attr = (selector: string, name: string, label: string, equals?: string): Check =>
+  equals === undefined
+    ? { kind: "attr", selector, name, label }
+    : { kind: "attr", selector, name, label, equals };
+export const order = (selectors: string[], label: string): Check => ({
+  kind: "order",
+  selectors,
+  label,
+});
+export const call = (
+  fn: string,
+  args: JsonValue[],
+  expected: JsonValue,
+  label?: string,
+): Check => ({
+  kind: "call",
+  fn,
+  args,
+  expected,
+  label:
+    label ??
+    `${fn}(${args.map((arg) => JSON.stringify(arg)).join(", ")}) gives ${JSON.stringify(expected)}`,
+});
+export const prints = (expected: string[], label: string): Check => ({
+  kind: "output",
+  expected,
+  label,
+});
+
+/**
+ * A flowchart laid out top to bottom from a compact description: each step is
+ * [id, kind, label, lines?], and edges are [from, to, label?]. Positions are worked out here so
+ * content never deals in pixels; `side` moves a box left or right of the main column.
+ */
+export function chart(
+  steps: [id: string, kind: FlowNode["kind"], label: string, lines?: number[], side?: number][],
+  edges: [from: string, to: string, label?: "yes" | "no"][],
+): Flowchart {
+  // Boxes side by side (a decision's two branches) share a row; everything else goes down.
+  let row = -1;
+  let previousSide = 0;
+  const nodes: FlowNode[] = steps.map(([id, kind, label, lines, side = 0]) => {
+    if (!(side !== 0 && previousSide !== 0 && side !== previousSide)) row += 1;
+    previousSide = side;
+    const node: FlowNode = { id, kind, label, x: 240 + side * 210, y: 40 + row * 110 };
+    return lines ? { ...node, lines } : node;
+  });
+  const flowEdges: FlowEdge[] = edges.map(([from, to, label]) =>
+    label ? { id: `${from}-${to}`, from, to, label } : { id: `${from}-${to}`, from, to },
+  );
+  return { nodes, edges: flowEdges };
+}
