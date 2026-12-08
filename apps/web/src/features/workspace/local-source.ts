@@ -10,7 +10,15 @@ import {
   type Draft,
   type Workspace,
 } from "@witness/content";
-import { readFlowchart, type Files, type Stack } from "@witness/shared";
+import {
+  flowchartProblems,
+  hideDetails,
+  HINT_COSTS,
+  readFlowchart,
+  scoreTask,
+  type Files,
+  type Stack,
+} from "@witness/shared";
 import { DEMO_STACK_KEY } from "@/features/auth/demo";
 import { LearnError, type LearnSource, type SavedRun } from "./source";
 
@@ -127,6 +135,7 @@ export function localSource(): LearnSource {
           failedSubmissions: entry?.failed ?? 0,
           bestPoints: entry?.points ?? 0,
           solved: entry?.solved ?? false,
+          submitted: Boolean(entry?.solved) || (entry?.failed ?? 0) > 0,
           draft: draft
             ? { files: cleanFiles(draft.files), flowchart: readFlowchart(draft.flowchart) }
             : null,
@@ -176,6 +185,84 @@ export function localSource(): LearnSource {
     run(id) {
       const found = loadRuns().find((entry) => entry.id === id);
       return found ? Promise.resolve(found) : Promise.reject(notFound("run"));
+    },
+    takeHint(taskId) {
+      const task = getTask(taskId);
+      if (!task) return Promise.reject(notFound("task"));
+      const saved = load();
+      const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
+      if (entry.hintsUsed >= task.hints.length) {
+        return Promise.reject(new LearnError("refused", "You've taken every hint for this task."));
+      }
+      entry.hintsUsed += 1;
+      saved.tasks[taskId] = entry;
+      store(saved);
+      const number = entry.hintsUsed;
+      return Promise.resolve({
+        hint: task.hints[number - 1] ?? "",
+        number,
+        hintsTaken: task.hints.slice(0, number),
+        hintsLeft: task.hints.length - number,
+        cost: HINT_COSTS[number - 1] ?? 0,
+      });
+    },
+    submit(taskId, draft, browserResults) {
+      const task = getTask(taskId);
+      if (!task) return Promise.reject(notFound("task"));
+      const saved = load();
+      const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
+      // No server here: the visible tests the browser ran are the grade. Hidden tests need the API.
+      const results = browserResults.map((result) =>
+        result.hidden ? hideDetails(result) : result,
+      );
+      const passed = results.length > 0 && results.every((result) => result.passed);
+      const chart = draft.flowchart;
+      const problems =
+        task.flowchartRequired && chart
+          ? flowchartProblems(chart).map((problem) => problem.message)
+          : [];
+      const score = scoreTask({
+        difficulty: task.difficulty,
+        passed,
+        flowchartRequired: task.flowchartRequired,
+        flowchartValid: chart !== null && chart.nodes.length >= 3 && problems.length === 0,
+        hintsUsed: entry.hintsUsed,
+        failedSubmissions: entry.failed,
+      });
+      if (!passed && !entry.solved) entry.failed += 1;
+      entry.solved ||= passed;
+      entry.points = Math.max(entry.points, score.points);
+      saved.tasks[taskId] = entry;
+      saved.drafts[taskId] = { files: cleanFiles(draft.files), flowchart: chart };
+      store(saved);
+      const id = `${Date.now().toString(36)}-submit`;
+      const files = cleanFiles(draft.files);
+      const createdAt = new Date().toISOString();
+      const run: SavedRun = {
+        id,
+        kind: "submit",
+        passed,
+        points: score.points,
+        createdAt,
+        refId: taskId,
+        mode: "task",
+        files,
+        flowchart: chart,
+        results,
+      };
+      storeRuns([run, ...loadRuns()]);
+      return Promise.resolve({
+        passed,
+        results,
+        score,
+        flowchartProblems: problems,
+        solved: entry.solved,
+        bestPoints: entry.points,
+        runId: id,
+      });
+    },
+    integrity() {
+      return Promise.resolve();
     },
     saveDraft(taskId, draft) {
       const saved = load();

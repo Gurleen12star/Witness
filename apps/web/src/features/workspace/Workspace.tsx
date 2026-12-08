@@ -1,4 +1,9 @@
-import type { PublicTask, TaskProgress, Workspace as WorkspaceData } from "@witness/content";
+import type {
+  PublicTask,
+  SubmitResult,
+  TaskProgress,
+  Workspace as WorkspaceData,
+} from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pageHref } from "@/config/site";
@@ -20,6 +25,7 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
+import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { TopBar } from "./TopBar";
 import { Tour } from "./Tour";
 import { tourDone } from "./tour-state";
@@ -52,6 +58,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [quiet, setQuiet] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const codeArea = useRef<CodeAreaControls>(null);
+  const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
+  const [submission, setSubmission] = useState<SubmitResult | null>(null);
   const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "offline">("idle");
   const [fontSize, setFontSize] = useEditorSize();
@@ -87,6 +95,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       .then((loaded) => {
         if (!live) return;
         setContent(loaded);
+        setSubmission(null);
         editing.current = false;
         setEditor(editorFor(loaded));
         if (focusOnLoad.current) {
@@ -157,12 +166,109 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     return () => clearTimeout(timer);
   }, [editor, content, source, locked]);
 
+  const taskId = content.kind === "task" ? content.task.id : null;
   const pasteBlocked = useCallback(() => {
     setNotice({
       text: "Pasting is off in tasks. Type it yourself: that's how it sticks.",
       at: Date.now(),
     });
-  }, []);
+    if (taskId) void source.integrity(taskId, "paste_blocked");
+  }, [taskId, source]);
+
+  // Leaving the tab during a task is noted (never penalised in practice); it matters in tests.
+  useEffect(() => {
+    if (!taskId || locked) return;
+    let left = false;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        left = true;
+        void source.integrity(taskId, "tab_hidden");
+      } else if (left) {
+        left = false;
+        setNotice({
+          text: "You left the tab. In tasks that's only noted; in tests, leaving twice submits the test.",
+          at: Date.now(),
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [taskId, locked, source]);
+
+  async function takeHint() {
+    if (content.kind !== "task") return;
+    setBusy("hint");
+    try {
+      const hint = await source.takeHint(content.task.id);
+      setContent({
+        ...content,
+        task: { ...content.task, hintsTaken: hint.hintsTaken, hintsLeft: hint.hintsLeft },
+      });
+      setPane("learn");
+      requestAnimationFrame(() =>
+        document
+          .getElementById("hints-title")
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      );
+    } catch (error) {
+      setNotice({
+        text: error instanceof LearnError ? error.message : "The hint didn't load. Try again.",
+        at: Date.now(),
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submit() {
+    if (content.kind !== "task") return;
+    setBusy("submit");
+    try {
+      const browser = await codeArea.current?.runForSubmit();
+      const outcome = await source.submit(
+        content.task.id,
+        { files: editor.files, flowchart: editor.flowchart },
+        browser?.results ?? [],
+      );
+      codeArea.current?.showSubmission(outcome.results);
+      setSubmission(outcome);
+      setContent({
+        ...content,
+        progress: {
+          ...content.progress,
+          solved: outcome.solved,
+          bestPoints: outcome.bestPoints,
+          submitted: true,
+          failedSubmissions:
+            content.progress.failedSubmissions +
+            (outcome.passed || content.progress.solved ? 0 : 1),
+        },
+      });
+      setData((current) => ({
+        ...current,
+        progress: {
+          ...current.progress,
+          tasks: {
+            ...current.progress.tasks,
+            [content.task.id]: { points: outcome.bestPoints, solved: outcome.solved },
+          },
+        },
+      }));
+      setNotice({
+        text: outcome.passed
+          ? `Solved! ${outcome.score.points} points.`
+          : "Not yet. The tests and Replay show where it went wrong.",
+        at: Date.now(),
+      });
+    } catch (error) {
+      setNotice({
+        text: error instanceof LearnError ? error.message : "Submitting didn't work. Try again.",
+        at: Date.now(),
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   // Shortcuts that work anywhere in the workspace.
   useEffect(() => {
@@ -290,6 +396,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             />
           ) : (
             <TaskPanel task={content.task} progress={content.progress}>
+              <HintList hints={content.task.hintsTaken} />
+              {submission && <SubmissionCard submission={submission} preview={source.local} />}
               {locked && (
                 <p className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
                   Finish this module's lessons to open its tasks. You can read the task now.
@@ -315,6 +423,16 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             actions={
               <>
                 {mode === "task" && <SaveState state={saved} />}
+                {content.kind === "task" && (
+                  <TaskControls
+                    task={content.task}
+                    flowchart={editor.flowchart}
+                    busy={busy}
+                    onHint={() => void takeHint()}
+                    onSubmit={() => void submit()}
+                    disabled={locked}
+                  />
+                )}
                 <ZoomButtons size={fontSize} onSize={setFontSize} />
               </>
             }

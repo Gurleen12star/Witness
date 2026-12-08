@@ -3,6 +3,8 @@ import { judgeCall, judgeHtml, judgeOutput } from "@witness/shared";
 import type { ComposeProblem } from "./compose";
 
 export type LogLine = {
+  /** An error the page didn't catch, rather than something it printed. */
+  uncaught?: boolean;
   level: "log" | "info" | "warn" | "error" | "debug";
   text: string;
   at: { f: string; l: number } | null;
@@ -124,8 +126,14 @@ export class Runner {
       const listen = (message: Message) => {
         if (message.run !== id) return;
         if (message.type === "log") result.logs.push(logLine(message));
-        if (message.type === "error")
-          result.logs.push({ level: "error", text: String(message.message), at: atOf(message.at) });
+        if (message.type === "error") {
+          result.logs.push({
+            level: "error",
+            text: String(message.message),
+            at: atOf(message.at),
+            uncaught: true,
+          });
+        }
         if (message.type === "done") {
           result.steps = Array.isArray(message.steps) ? (message.steps as Step[]) : [];
           clearTimeout(timer);

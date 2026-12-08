@@ -1,4 +1,11 @@
-import type { Draft, PublicTask, TaskProgress, Workspace } from "@witness/content";
+import type {
+  Draft,
+  HintResult,
+  PublicTask,
+  SubmitResult,
+  TaskProgress,
+  Workspace,
+} from "@witness/content";
 import type { CheckResult, Files, Flowchart, Lesson } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
@@ -18,6 +25,14 @@ export interface LearnSource {
   recordRun(run: RunRecord): Promise<{ id: string; createdAt: string }>;
   runs(refId: string): Promise<RunSummary[]>;
   run(id: string): Promise<SavedRun>;
+  takeHint(taskId: string): Promise<HintResult>;
+  /**
+   * Submits a task for grading. The API grades on the server and ignores `browserResults`; the
+   * preview, with no server, scores the visible tests the browser just ran.
+   */
+  submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
+  /** Notes a refused paste or leaving the tab during a task. Never throws. */
+  integrity(refId: string, kind: "paste_blocked" | "tab_hidden"): Promise<void>;
 }
 
 export type RunRecord = {
@@ -47,7 +62,7 @@ export type SavedRun = RunSummary & {
 /** Why loading stopped, in a form the page can act on. */
 export class LearnError extends Error {
   constructor(
-    readonly kind: "signed-out" | "needs-plan" | "not-found" | "offline" | "failed",
+    readonly kind: "signed-out" | "needs-plan" | "not-found" | "offline" | "refused" | "failed",
     message: string,
   ) {
     super(message);
@@ -85,6 +100,9 @@ async function send(config: AuthConfig, path: string, init: RequestInit): Promis
   const error = await readError(response);
   if (response.status === 401) throw new LearnError("signed-out", "Log in to continue.");
   if (error?.code === "onboarding_required") throw new LearnError("needs-plan", error.message);
+  if (response.status === 403 || response.status === 409 || response.status === 429) {
+    throw new LearnError("refused", error?.message ?? "That can't be done now.");
+  }
   if (response.status === 404) throw new LearnError("not-found", error?.message ?? "Not found.");
   throw new LearnError("failed", error?.message ?? `Something went wrong (${response.status}).`);
 }
@@ -115,6 +133,25 @@ export function remoteSource(config: AuthConfig): LearnSource {
         .runs,
     run: async (id) =>
       (await call<{ run: SavedRun }>(config, `learn/runs/${encodeURIComponent(id)}`)).run,
+    takeHint: async (taskId) =>
+      (
+        await call<{ hint: HintResult }>(
+          config,
+          `learn/tasks/${encodeURIComponent(taskId)}/hints`,
+          post(),
+        )
+      ).hint,
+    submit: async (taskId, draft) =>
+      (
+        await call<{ submission: SubmitResult }>(
+          config,
+          `learn/tasks/${encodeURIComponent(taskId)}/submit`,
+          post(draft),
+        )
+      ).submission,
+    integrity: async (refId, kind) => {
+      await call(config, "learn/integrity", post({ refId, kind })).catch(() => undefined);
+    },
   };
 }
 

@@ -228,6 +228,48 @@ test.describe("writing and running code", () => {
     await expect(editor.locator(".view-lines")).not.toContainText("copied");
   });
 
+  test("a student takes a hint, submits, replays to the difference, then solves it", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await doneLessons(page, ["js-1-1", "js-1-2"]);
+    await page.goto("/learn/?task=js-1-easy");
+    await typeCode(page, 'console.log("Namaste, Witness");\nconsole.log("Let\'s code.");');
+
+    await page.getByRole("button", { name: /^Hint/ }).click();
+    const ask = page.getByRole("dialog", { name: "Take a hint?" });
+    await expect(ask).toContainText("10%");
+    await ask.getByRole("button", { name: "Take the hint" }).click();
+    await expect(page.getByRole("heading", { name: "Hints you took" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hint (2 left)" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "Submit for grading?" });
+    await expect(confirm).toContainText("no flowchart yet");
+    await confirm.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible({
+      timeout: 20_000,
+    });
+
+    await page.getByRole("tab", { name: "Replay" }).click();
+    await page.getByRole("button", { name: "Jump to the difference" }).click();
+    await expect(
+      page.getByText('Line 1 printed "Namaste, Witness" where "Namaste, Witness!" was expected.'),
+    ).toBeVisible();
+    await expect(page.getByText("script.js, line 1")).toBeVisible();
+
+    await typeCode(page, 'console.log("Namaste, Witness!");\nconsole.log("Let\'s code.");');
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Submit for grading?" })
+      .getByRole("button", { name: "Submit" })
+      .click();
+    // 100 points, less the flowchart's 20 (none drawn) and 10% for the hint.
+    await expect(page.getByRole("heading", { name: "Solved: 70 of 100 points" })).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
   test("the shortcuts open with ? and close with Escape", async ({ page }) => {
     await doneLessons(page, []);
     await page.goto("/learn/?lesson=html-1-1");

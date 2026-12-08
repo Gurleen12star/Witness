@@ -1,5 +1,13 @@
 import type { PublicTask } from "@witness/content";
-import { FILE_NAMES, type FileName, type FlowNode } from "@witness/shared";
+import {
+  FILE_NAMES,
+  nodesForLine,
+  type CheckResult,
+  type FileName,
+  type Files,
+  type Flowchart,
+  type FlowNode,
+} from "@witness/shared";
 import {
   lazy,
   Suspense,
@@ -18,13 +26,23 @@ import { CodeEditor, type LineMark } from "./editor/CodeEditor";
 import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
+import { ReplayPanel } from "./output/ReplayPanel";
 import { Runner, type LogLine, type RunResult } from "./run/runner";
-import type { LearnSource } from "./source";
+import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
 
 const FlowEditor = lazy(() =>
   import("./flow/FlowEditor").then((module) => ({ default: module.FlowEditor })),
 );
+
+export type CodeAreaControls = {
+  /** Runs the code and its visible tests, as the Run button does. */
+  run: () => void;
+  /** Runs the code for a submission (no history entry: the submission is kept instead). */
+  runForSubmit: () => Promise<RunResult | null>;
+  /** Shows a submission's results (hidden tests included) and keeps its run for replay. */
+  showSubmission: (results: CheckResult[]) => void;
+};
 
 type Props = {
   editor: EditorState;
@@ -41,24 +59,16 @@ type Props = {
   marks?: readonly LineMark[];
   /** Task controls beside Run: hints and Submit. */
   actions?: ReactNode;
-  /** Called after each Run, with what it produced. */
-  onRan?: (result: RunResult) => void;
-  /** A replay panel to show in the output, and the step it's on. */
-  replay?: {
-    panel: ReactNode;
-    line: { file: FileName; line: number } | null;
-    nodes: string[];
-  } | null;
-  /** Lets the workspace run the code (its keyboard shortcut). */
+  /** Lets the workspace run the code (its keyboard shortcut) and show submissions. */
   controls?: Ref<CodeAreaControls>;
-  /** The output tab to open, asked for from outside (replay). */
-  openTab?: { tab: OutputTab; at: number } | undefined;
+  /** Tells the coach about each run, so it can talk about what happened. */
+  onRan?: (result: RunResult) => void;
 };
-
-export type CodeAreaControls = { run: () => void };
 
 const runnerSrc = "../runner/index.html";
 const NO_MARKS: readonly LineMark[] = [];
+
+type Viewing = { files: Files; flowchart: Flowchart | null; label: string };
 
 /** The middle column: files, the flowchart beside them, and the output below. */
 export function CodeArea({
@@ -73,16 +83,21 @@ export function CodeArea({
   onPasteBlocked,
   marks = NO_MARKS,
   actions,
-  onRan,
-  replay,
   controls,
-  openTab,
+  onRan,
 }: Props) {
-  const names = FILE_NAMES.filter((name) => editor.files[name] !== undefined);
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+  const files = viewing?.files ?? editor.files;
+  const flowchart = viewing ? viewing.flowchart : editor.flowchart;
+  const readOnly = locked || viewing !== null;
+  const names = FILE_NAMES.filter((name) => files[name] !== undefined);
   const [active, setActive] = useState<FileName>(names[0] ?? "index.html");
   const file: FileName = names.includes(active) ? active : (names[0] ?? "index.html");
   const [runner] = useState(() => new Runner());
   const [result, setResult] = useState<RunResult | null>(null);
+  const [replayed, setReplayed] = useState<RunResult | null>(null);
+  const [step, setStep] = useState(0);
+  const [history, setHistory] = useState<RunSummary[]>([]);
   const [live, setLive] = useState<LogLine[]>([]);
   const [running, setRunning] = useState(false);
   const [tab, setTab] = useState<OutputTab>(names.includes("index.html") ? "preview" : "console");
@@ -95,9 +110,9 @@ export function CodeArea({
   const lastRun = useRef(0);
   const runFinished = useRef(false);
   const column = useRef<HTMLDivElement>(null);
-  const hasPage = editor.files["index.html"] !== undefined;
-  const wantsFlow = Boolean(editor.flowchart) || Boolean(task?.flowchartRequired);
-  const editableFlow = mode === "task" && Boolean(task?.flowchartRequired) && !locked;
+  const hasPage = files["index.html"] !== undefined;
+  const wantsFlow = Boolean(flowchart) || Boolean(task?.flowchartRequired);
+  const editableFlow = mode === "task" && Boolean(task?.flowchartRequired) && !readOnly;
 
   const frameRef = useCallback((frame: HTMLIFrameElement | null) => runner.attach(frame), [runner]);
   useEffect(() => {
@@ -106,7 +121,10 @@ export function CodeArea({
       // Only what the latest run prints after it finished (a click on its page).
       if (message.run !== lastRun.current || !runFinished.current) return;
       if (message.type === "error") {
-        setLive((lines) => [...lines, { level: "error", text: String(message.message), at: null }]);
+        setLive((lines) => [
+          ...lines,
+          { level: "error", text: String(message.message), at: null, uncaught: true },
+        ]);
       } else if (message.type === "log") {
         const level =
           typeof message.level === "string" ? (message.level as LogLine["level"]) : "log";
@@ -119,13 +137,20 @@ export function CodeArea({
     };
   }, [runner]);
 
-  const run = useCallback(
-    async (record: boolean) => {
+  const refreshHistory = useCallback(() => {
+    if (!refId) return;
+    source.runs(refId).then(setHistory, () => undefined);
+  }, [refId, source]);
+  useEffect(refreshHistory, [refreshHistory]);
+
+  /** Runs some files; `record` makes it a Run the student asked for (tests, history, replay). */
+  const execute = useCallback(
+    async (target: Files, record: "run" | "submit" | false) => {
       setRunning(true);
       runFinished.current = false;
       const checks = record ? (task?.visibleChecks ?? []) : [];
       try {
-        const outcome = await runner.run(editor.files, checks);
+        const outcome = await runner.run(target, checks);
         lastRun.current = outcome.id;
         runFinished.current = true;
         // Lines printed during the run are in the result; only later ones (clicks) are live.
@@ -134,26 +159,35 @@ export function CodeArea({
           record ? outcome : { ...outcome, results: previous?.results ?? [] },
         );
         if (record) {
+          setReplayed(outcome);
+          setStep(0);
           setMinimised(false);
-          setTab(checks.length ? "tests" : outcome.logs.length || !hasPage ? "console" : "preview");
+          setTab(
+            checks.length
+              ? "tests"
+              : outcome.logs.length || target["index.html"] === undefined
+                ? "console"
+                : "preview",
+          );
           onRan?.(outcome);
-          if (refId) {
-            void source
-              .recordRun({
-                refId,
-                mode,
-                files: editor.files,
-                flowchart: editor.flowchart,
-                results: outcome.results,
-              })
-              .catch(() => undefined);
-          }
         }
+        if (record === "run" && refId) {
+          source
+            .recordRun({
+              refId,
+              mode,
+              files: target,
+              flowchart: editor.flowchart,
+              results: outcome.results,
+            })
+            .then(refreshHistory, () => undefined);
+        }
+        return outcome;
       } finally {
         setRunning(false);
       }
     },
-    [runner, task, editor.files, editor.flowchart, hasPage, onRan, refId, source, mode],
+    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory],
   );
 
   // The page redraws as the student types (not recorded).
@@ -161,25 +195,57 @@ export function CodeArea({
   const style = editor.files["style.css"];
   const script = editor.files["script.js"];
   useEffect(() => {
-    if (page === undefined || locked) return;
-    const timer = setTimeout(() => void run(false), 700);
+    if (page === undefined || readOnly) return;
+    const timer = setTimeout(() => void execute(editor.files, false), 700);
     return () => clearTimeout(timer);
-    // Only the files' text: re-running when `run` changes identity would loop.
+    // Only the files' text: re-running when `execute` changes identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, style, script, locked]);
+  }, [page, style, script, readOnly]);
 
-  // The workspace's keyboard shortcut runs the code from anywhere on the page.
-  useImperativeHandle(controls, () => ({ run: () => (locked ? undefined : void run(true)) }), [
-    run,
-    locked,
-  ]);
+  useImperativeHandle(
+    controls,
+    () => ({
+      run: () => {
+        if (!readOnly) void execute(editor.files, "run");
+      },
+      runForSubmit: () => (readOnly ? Promise.resolve(null) : execute(editor.files, "submit")),
+      showSubmission: (results) => {
+        setResult((previous) => (previous ? { ...previous, results } : previous));
+        setReplayed((previous) => (previous ? { ...previous, results } : previous));
+        setTab("tests");
+        setMinimised(false);
+        refreshHistory();
+      },
+    }),
+    [execute, editor.files, readOnly, refreshHistory],
+  );
 
-  // A tab asked for from outside opens once per request (adjusted while rendering).
-  const [shownTab, setShownTab] = useState(openTab?.at);
-  if (openTab && openTab.at !== shownTab) {
-    setShownTab(openTab.at);
-    setTab(openTab.tab);
-    setMinimised(false);
+  /** Opens an earlier run: its code, read-only, run again to replay it step by step. */
+  async function openRun(id: string) {
+    try {
+      const saved = await source.run(id);
+      setViewing({
+        files: saved.files,
+        flowchart: saved.flowchart,
+        label: new Date(saved.createdAt).toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      });
+      const outcome = await execute(saved.files, false);
+      setReplayed({ ...outcome, results: saved.results });
+      setStep(0);
+      setTab("replay");
+    } catch {
+      // The list refreshes; an old run that's gone simply doesn't open.
+      refreshHistory();
+    }
+  }
+
+  function closeRun() {
+    setViewing(null);
+    setReplayed(result);
+    setStep(0);
   }
 
   const errorMarks = useMemo<LineMark[]>(() => {
@@ -200,9 +266,26 @@ export function CodeArea({
     }));
   }, [result]);
 
-  const replayLine = replay?.line ?? null;
+  // While replaying, the step's line is lit in the editor and its boxes in the flowchart.
+  const replaying = tab === "replay" && !minimised && replayed !== null;
+  const current = replaying ? replayed.steps[step] : undefined;
+  const replayFile =
+    current && (FILE_NAMES as readonly string[]).includes(current.f)
+      ? (current.f as FileName)
+      : null;
+  const replayAt = current?.l ?? 0;
+  const replayLine = useMemo(
+    () => (replayFile ? { file: replayFile, line: replayAt } : null),
+    [replayFile, replayAt],
+  );
+  const replayNodes =
+    replayLine &&
+    flowchart &&
+    replayLine.file === (files["script.js"] !== undefined ? "script.js" : "index.html")
+      ? nodesForLine(flowchart, replayLine.line)
+      : [];
   const allMarks: LineMark[] = [
-    ...errorMarks,
+    ...(viewing ? [] : errorMarks),
     ...marks,
     ...(picked?.lines?.length ? [{ file, lines: picked.lines, tone: "focus" as const }] : []),
     ...(replayLine
@@ -211,7 +294,7 @@ export function CodeArea({
   ];
 
   // Following a replay: the step's file opens and its line comes into view.
-  const followed = useRef<string>("");
+  const followed = useRef("");
   useEffect(() => {
     if (!replayLine) return;
     const key = `${replayLine.file}:${replayLine.line}`;
@@ -260,9 +343,9 @@ export function CodeArea({
     ...(hasPage ? (["preview"] as const) : []),
     "console",
     ...(task ? (["tests"] as const) : []),
-    ...(replay ? (["replay"] as const) : []),
+    ...(replayed || history.length ? (["replay"] as const) : []),
   ];
-  const lit = [...(picked ? [picked.id] : []), ...(replay?.nodes ?? [])];
+  const lit = [...(picked ? [picked.id] : []), ...replayNodes];
 
   return (
     <div ref={column} className="flex h-full min-h-0 flex-col" data-tour="code">
@@ -298,8 +381,8 @@ export function CodeArea({
         {actions}
         <button
           type="button"
-          onClick={() => void run(true)}
-          disabled={running || locked}
+          onClick={() => void execute(editor.files, "run")}
+          disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition-opacity hover:bg-ink/85 disabled:opacity-50"
         >
@@ -321,15 +404,17 @@ export function CodeArea({
           <div role="tabpanel" aria-label={file} className="min-h-[140px] min-w-0 flex-1">
             <CodeEditor
               file={file}
-              value={editor.files[file] ?? ""}
-              onChange={(value) =>
-                onChange({ ...editor, files: { ...editor.files, [file]: value } })
-              }
-              readOnly={locked}
+              value={files[file] ?? ""}
+              onChange={(value) => {
+                if (!viewing) onChange({ ...editor, files: { ...editor.files, [file]: value } });
+              }}
+              readOnly={readOnly}
               fontSize={fontSize}
               marks={allMarks}
               onPasteBlocked={onPasteBlocked}
-              onRun={() => void run(true)}
+              onRun={() => {
+                if (!readOnly) void execute(editor.files, "run");
+              }}
               onCursor={setCursorLine}
               reveal={reveal}
             />
@@ -346,22 +431,22 @@ export function CodeArea({
                   }
                 >
                   <FlowEditor
-                    chart={editor.flowchart}
-                    onChange={(flowchart) => onChange({ ...editor, flowchart })}
+                    chart={flowchart}
+                    onChange={(chart) => onChange({ ...editor, flowchart: chart })}
                     readOnly={false}
                     cursorLine={cursorLine}
                     onSelect={pickNode}
-                    active={replay?.nodes ?? []}
+                    active={replayNodes}
                   />
                 </Suspense>
-              ) : editor.flowchart ? (
+              ) : flowchart ? (
                 <div className="min-h-0 flex-1 overflow-auto p-3">
                   <p className="mb-2 text-[0.75rem] text-muted">Click a box to see its lines.</p>
                   <FlowchartView
-                    chart={editor.flowchart}
+                    chart={flowchart}
                     active={lit}
                     onSelect={(id) =>
-                      pickNode(editor.flowchart?.nodes.find((node) => node.id === id) ?? null)
+                      pickNode(flowchart.nodes.find((node) => node.id === id) ?? null)
                     }
                   />
                 </div>
@@ -404,9 +489,40 @@ export function CodeArea({
             minimised={minimised}
             onMinimise={setMinimised}
             onLine={jump}
-            replay={replay?.panel}
             emptyTests={
               mode === "task" ? "Run your code to check it against the tests." : "No tests here."
+            }
+            replay={
+              replayed ? (
+                <ReplayPanel
+                  result={replayed}
+                  step={Math.min(step, Math.max(0, replayed.steps.length - 1))}
+                  onStep={(next) => setStep(Math.max(0, Math.min(next, replayed.steps.length - 1)))}
+                  checks={task?.visibleChecks ?? []}
+                  css={replayed.files["style.css"] ?? ""}
+                  history={history}
+                  onOpenRun={(id) => void openRun(id)}
+                  viewing={viewing ? { label: viewing.label, onBack: closeRun } : null}
+                />
+              ) : (
+                <div className="p-3 text-[0.875rem] text-muted">
+                  <p>Run your code to replay it step by step, or open an earlier run.</p>
+                  <ul className="mt-2 grid gap-1">
+                    {history.slice(0, 10).map((entry) => (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          onClick={() => void openRun(entry.id)}
+                          className="text-ink underline underline-offset-2"
+                        >
+                          {entry.kind === "submit" ? "Submitted" : "Ran"} at{" "}
+                          {new Date(entry.createdAt).toLocaleTimeString()}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
             }
           />
         </div>
