@@ -14,6 +14,7 @@ import { AppError } from "./lib/errors.js";
 import type { PasswordHasher } from "./lib/passwords.js";
 import type { BreachCheck } from "./lib/pwned.js";
 import type { Mailer } from "./mail/mailer.js";
+import type { Grader } from "./modules/grading/grader.js";
 import type { Providers } from "./modules/oauth/providers.js";
 
 export type Deps = {
@@ -24,6 +25,8 @@ export type Deps = {
   passwords: PasswordHasher;
   breachCheck: BreachCheck;
   providers: Providers;
+  /** Grades submissions: in worker threads in production, in-process in tests. */
+  grader: Grader;
 };
 
 declare module "fastify" {

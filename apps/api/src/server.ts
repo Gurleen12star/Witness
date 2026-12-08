@@ -5,11 +5,17 @@ import { systemClock } from "./lib/clock.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
+import { createWorkerGrader } from "./modules/grading/pool.js";
 import { createProviders } from "./modules/oauth/providers.js";
 import { registerRoutes } from "./routes.js";
 
 const config = loadConfig();
 const db = createDb({ connectionString: config.DATABASE_URL, max: config.DATABASE_POOL_MAX });
+
+const grader = createWorkerGrader({
+  ...(config.GRADER_WORKERS ? { size: config.GRADER_WORKERS } : {}),
+  timeoutMs: config.GRADER_TIMEOUT_MS,
+});
 
 const app = await buildApp(
   {
@@ -19,6 +25,7 @@ const app = await buildApp(
     passwords: createPasswordHasher(),
     breachCheck: config.BREACH_CHECK ? createBreachCheck() : noBreachCheck,
     providers: createProviders(config, systemClock),
+    grader,
     // Filled in below, once the app's logger exists.
     mailer: { send: () => Promise.reject(new Error("mailer not ready")) },
   },
@@ -39,6 +46,7 @@ async function shutdown(signal: string) {
   force.unref();
   try {
     await app.close();
+    await grader.close();
     await db.destroy();
     process.exit(0);
   } catch (error) {

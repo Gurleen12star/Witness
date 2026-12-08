@@ -8,6 +8,7 @@ import type { Clock } from "../lib/clock.js";
 import { createPasswordHasher } from "../lib/passwords.js";
 import { noBreachCheck } from "../lib/pwned.js";
 import { MemoryMailer } from "../mail/mailer.js";
+import { quickjsGrader } from "../modules/grading/grader.js";
 import { registerRoutes } from "../routes.js";
 import { adminUrl, TEMPLATE, urlFor } from "./global-setup.js";
 
@@ -68,6 +69,7 @@ export async function createHarness(
       passwords: createPasswordHasher({ memoryCost: 1024, timeCost: 1, parallelism: 1 }),
       breachCheck: noBreachCheck,
       providers: {},
+      grader: quickjsGrader,
       ...overrides,
     },
     async (instance) => {

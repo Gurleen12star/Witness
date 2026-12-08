@@ -12,6 +12,7 @@ import {
   recordRun,
   saveTaskDraft,
 } from "./service.js";
+import { recordIntegrity, submitTask, takeHint } from "./tasks.js";
 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
 export const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Unknown id.");
@@ -19,6 +20,9 @@ const params = z.object({ id: contentId });
 
 /** Code and a flowchart fit comfortably: three files of 64 KB at most, and the boxes. */
 export const WORK_BODY_LIMIT = 256 * 1024;
+
+/** Submissions are graded on the server: generous for honest work, a wall for floods. */
+export const SUBMIT_LIMIT = { max: 40, windowSeconds: 15 * 60 };
 
 /** Writes are frequent while learning (runs, autosave), but bounded per student. */
 export const WRITE_LIMIT = { max: 600, windowSeconds: 15 * 60 };
@@ -81,5 +85,38 @@ export function learnRoutes(app: FastifyInstance) {
   app.get("/runs/:id", { preHandler: authenticate }, async (request) => {
     const { id } = z.object({ id: z.string().max(64) }).parse(request.params);
     return { run: await readRun(deps.db, signedIn(request).user.id, id) };
+  });
+
+  app.post("/tasks/:id/hints", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return { hint: await takeHint(deps.db, user.id, params.parse(request.params).id) };
+  });
+
+  app.post(
+    "/tasks/:id/submit",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `submit:user:${user.id}`, SUBMIT_LIMIT, deps.clock.now());
+      const taskId = params.parse(request.params).id;
+      return {
+        submission: await submitTask(
+          deps.db,
+          deps.grader,
+          user.id,
+          taskId,
+          request.body,
+          deps.clock.now(),
+        ),
+      };
+    },
+  );
+
+  app.post("/integrity", { preHandler: authenticate }, async (request, reply) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    await recordIntegrity(deps.db, user.id, request.body, deps.clock.now());
+    return reply.status(204).send();
   });
 }

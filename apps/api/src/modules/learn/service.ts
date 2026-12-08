@@ -121,6 +121,7 @@ export async function readTask(db: Db, userId: string, taskId: string) {
       failedSubmissions: progress?.failed_submissions ?? 0,
       bestPoints: progress?.best_points ?? 0,
       solved: Boolean(progress?.solved_at),
+      submitted: Boolean(progress?.solved_at) || (progress?.failed_submissions ?? 0) > 0,
       draft: progress?.draft ?? null,
     },
   };
@@ -131,7 +132,7 @@ export async function readTask(db: Db, userId: string, taskId: string) {
 const draftBody = z.object({ files: z.unknown(), flowchart: z.unknown().optional() });
 
 /** Checks a draft or run's code and flowchart, as sent by the browser. */
-function readWork(input: unknown): { files: Files; flowchart: Flowchart | null } {
+export function readWork(input: unknown): { files: Files; flowchart: Flowchart | null } {
   const body = draftBody.safeParse(input);
   const files = body.success ? readFiles(body.data.files) : null;
   if (!body.success || !files) throw badRequest("invalid_files", "Those files can't be saved.");

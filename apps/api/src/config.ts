@@ -36,6 +36,10 @@ const schema = z
     MICROSOFT_TENANT: z.string().min(1).default("common"),
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+    /** Worker threads that grade submissions. Unset: the cores less one, between 1 and 4. */
+    GRADER_WORKERS: z.coerce.number().int().min(1).max(32).optional(),
+    /** A submission that grades for longer than this is stopped. */
+    GRADER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

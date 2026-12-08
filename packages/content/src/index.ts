@@ -1,9 +1,11 @@
 import {
   TASK_POINTS,
+  type CheckResult,
   type Course,
   type Files,
   type Flowchart,
   type Lesson,
+  type Score,
   type Stack,
   type Task,
 } from "@witness/shared";
@@ -105,7 +107,30 @@ export type TaskProgress = {
   failedSubmissions: number;
   bestPoints: number;
   solved: boolean;
+  /** Submitted at least once: from then on, Witty may write code for this task. */
+  submitted: boolean;
   draft: Draft | null;
+};
+
+/** What a submission came to, as the student sees it. */
+export type SubmitResult = {
+  passed: boolean;
+  /** Visible tests in full; hidden ones say only whether they passed. */
+  results: CheckResult[];
+  score: Score;
+  /** The rules the flowchart breaks, when one is needed. */
+  flowchartProblems: string[];
+  solved: boolean;
+  bestPoints: number;
+  runId: string;
+};
+
+export type HintResult = {
+  hint: string;
+  number: number;
+  hintsTaken: string[];
+  hintsLeft: number;
+  cost: number;
 };
 
 /** Where a student is: their courses in order, what they've done and where to pick up. */

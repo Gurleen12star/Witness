@@ -1,0 +1,140 @@
+import { availableParallelism } from "node:os";
+import { Worker } from "node:worker_threads";
+import type { Check, CheckResult, Files } from "@witness/shared";
+import type { Grader } from "./grader.js";
+
+type Job = {
+  id: number;
+  files: Files;
+  checks: Check[];
+  resolve: (results: CheckResult[]) => void;
+  reject: (error: Error) => void;
+};
+
+type Slot = { worker: Worker; job: Job | null; timer: NodeJS.Timeout | null; retired: boolean };
+
+export type PoolOptions = {
+  /** Workers grading at once. Defaults to the cores less one, between 1 and 4. */
+  size?: number;
+  /** A submission that takes longer is stopped and its worker replaced. */
+  timeoutMs?: number;
+  /** Submissions waiting beyond this are refused, so a burst can't build an endless queue. */
+  maxQueue?: number;
+};
+
+export class GraderBusyError extends Error {
+  constructor() {
+    super("Grading is busy");
+    this.name = "GraderBusyError";
+  }
+}
+
+/** The worker's file: compiled JavaScript in production, TypeScript (through tsx) in development. */
+function spawn(): Worker {
+  const typescript = import.meta.url.endsWith(".ts");
+  const file = new URL(typescript ? "./worker.ts" : "./worker.js", import.meta.url);
+  return new Worker(file, {
+    ...(typescript ? { execArgv: ["--import", "tsx"] } : {}),
+    // Each worker has its own small heap: a submission can't take the server's memory.
+    resourceLimits: { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32 },
+  });
+}
+
+/**
+ * Grades on worker threads, so student code never runs on the thread that answers requests.
+ * A submission that overruns its time is stopped by ending its worker; a new one takes its place.
+ */
+export function createWorkerGrader({
+  size,
+  timeoutMs = 10_000,
+  maxQueue = 200,
+}: PoolOptions = {}): Grader & { close(): Promise<void> } {
+  const count = size ?? Math.min(4, Math.max(1, availableParallelism() - 1));
+  const queue: Job[] = [];
+  let nextId = 1;
+  let closed = false;
+
+  const finish = (slot: Slot) => {
+    if (slot.timer) clearTimeout(slot.timer);
+    slot.timer = null;
+    slot.job = null;
+    pump();
+  };
+
+  const start = (): Slot => {
+    const slot: Slot = { worker: spawn(), job: null, timer: null, retired: false };
+    slot.worker.on(
+      "message",
+      (message: { id: number; results?: CheckResult[]; error?: string }) => {
+        const job = slot.job;
+        if (!job || message.id !== job.id) return;
+        if (message.results) job.resolve(message.results);
+        else job.reject(new Error(message.error ?? "Grading failed"));
+        finish(slot);
+      },
+    );
+    const replace = (reason: string) => {
+      if (slot.retired) return;
+      slot.retired = true;
+      const job = slot.job;
+      if (job) job.reject(new Error(reason));
+      if (slot.timer) clearTimeout(slot.timer);
+      const index = slots.indexOf(slot);
+      if (!closed && index !== -1) slots[index] = start();
+      pump();
+    };
+    slot.worker.on("error", () => {
+      replace("The grader stopped");
+    });
+    slot.worker.on("exit", (code) => {
+      if (code !== 0 && !closed) replace("The grader stopped");
+    });
+    slot.worker.unref();
+    return slot;
+  };
+
+  const slots: Slot[] = Array.from({ length: count }, start);
+
+  function pump() {
+    for (const slot of slots) {
+      if (slot.job || queue.length === 0) continue;
+      const job = queue.shift();
+      if (!job) return;
+      slot.job = job;
+      slot.timer = setTimeout(() => {
+        // Out of time: everything still waiting on this submission fails as too slow.
+        job.resolve(
+          job.checks.map((check) => ({
+            label: check.label,
+            passed: false,
+            got: "error: Your code ran for too long, so it was stopped.",
+          })),
+        );
+        // The worker is stuck in the student's code: a new one takes its place straight away.
+        slot.job = null;
+        slot.retired = true;
+        void slot.worker.terminate();
+        const index = slots.indexOf(slot);
+        if (!closed && index !== -1) slots[index] = start();
+        pump();
+      }, timeoutMs);
+      slot.worker.postMessage({ id: job.id, files: job.files, checks: job.checks });
+    }
+  }
+
+  return {
+    grade(files, checks) {
+      if (closed) return Promise.reject(new Error("The grader is closed"));
+      if (queue.length >= maxQueue) return Promise.reject(new GraderBusyError());
+      return new Promise<CheckResult[]>((resolve, reject) => {
+        queue.push({ id: nextId++, files, checks: [...checks], resolve, reject });
+        pump();
+      });
+    },
+    async close() {
+      closed = true;
+      for (const job of queue.splice(0)) job.reject(new Error("The grader is closed"));
+      await Promise.all(slots.map((slot) => slot.worker.terminate()));
+    },
+  };
+}

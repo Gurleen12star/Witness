@@ -113,7 +113,13 @@ describe("lessons and tasks", () => {
     expect(text).not.toContain("hiddenChecks");
     expect(text).not.toContain("solution");
     expect(text).not.toContain("a >= b && a >= c");
-    expect(progress).toEqual({ failedSubmissions: 0, bestPoints: 0, solved: false, draft: null });
+    expect(progress).toEqual({
+      failedSubmissions: 0,
+      bestPoints: 0,
+      solved: false,
+      submitted: false,
+      draft: null,
+    });
   });
 
   it("keeps test questions out of practice", async () => {
@@ -218,5 +224,135 @@ describe("drafts and runs", () => {
       .where("user_id", "=", user.id)
       .executeTakeFirstOrThrow();
     expect(Number(count.n)).toBe(RUNS_KEPT);
+  });
+});
+
+describe("tasks: hints, submitting and scoring", () => {
+  const open = async () => {
+    const c = await student();
+    for (const id of ["js-2-1", "js-2-2"]) await c.post(`/learn/lessons/${id}/complete`);
+    return c;
+  };
+  const good =
+    'function grade(marks) {\n  if (marks < 0 || marks > 100) return "Invalid";\n  if (marks >= 90) return "A";\n  if (marks >= 75) return "B";\n  if (marks >= 50) return "C";\n  return "F";\n}';
+  const chart = {
+    nodes: [
+      { id: "s", kind: "start", label: "Start", x: 240, y: 40 },
+      { id: "p", kind: "process", label: "Work out the grade", x: 240, y: 150 },
+      { id: "e", kind: "end", label: "Stop", x: 240, y: 260 },
+    ],
+    edges: [
+      { id: "s-p", from: "s", to: "p" },
+      { id: "p-e", from: "p", to: "e" },
+    ],
+  };
+
+  it("keeps tasks closed until the module's lessons are done", async () => {
+    const c = await student();
+    const response = await c.post("/learn/tasks/js-2-hard/submit", {
+      files: { "script.js": good },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe("tasks_locked");
+    expect((await c.post("/learn/tasks/js-2-hard/hints")).statusCode).toBe(403);
+  });
+
+  it("gives hints one at a time, three at most, each costing more", async () => {
+    const c = await open();
+    const first = (await c.post("/learn/tasks/js-2-hard/hints")).json().hint;
+    expect(first).toMatchObject({ number: 1, hintsLeft: 2, cost: 0.1 });
+    await c.post("/learn/tasks/js-2-hard/hints");
+    const third = (await c.post("/learn/tasks/js-2-hard/hints")).json().hint;
+    expect(third).toMatchObject({ number: 3, hintsLeft: 0, cost: 0.3 });
+    const none = await c.post("/learn/tasks/js-2-hard/hints");
+    expect(none.statusCode).toBe(409);
+    const { task } = (await c.get("/learn/tasks/js-2-hard")).json();
+    expect(task.hintsTaken).toHaveLength(3);
+  });
+
+  it("grades on the server with hidden tests, and counts failures after two free ones", async () => {
+    const c = await open();
+    const wrong =
+      'function grade(marks) {\n  if (marks >= 90) return "A";\n  if (marks >= 75) return "B";\n  if (marks >= 50) return "C";\n  return "F";\n}';
+    const first = (
+      await c.post("/learn/tasks/js-2-hard/submit", {
+        files: { "script.js": wrong },
+        flowchart: chart,
+      })
+    ).json().submission;
+    expect(first.passed).toBe(false);
+    expect(first.score.points).toBe(0);
+    // The hidden tests say only whether they passed.
+    const hidden = first.results.filter((result: { hidden?: boolean }) => result.hidden);
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const result of hidden)
+      expect(Object.keys(result).sort()).toEqual(["hidden", "label", "passed"]);
+    expect(JSON.stringify(first)).not.toContain("grade(-1)");
+
+    await c.post("/learn/tasks/js-2-hard/submit", {
+      files: { "script.js": wrong },
+      flowchart: chart,
+    });
+    await c.post("/learn/tasks/js-2-hard/submit", {
+      files: { "script.js": wrong },
+      flowchart: chart,
+    });
+    const solved = (
+      await c.post("/learn/tasks/js-2-hard/submit", {
+        files: { "script.js": good },
+        flowchart: chart,
+      })
+    ).json().submission;
+    expect(solved.passed).toBe(true);
+    // 300 points, less 5% for the one failure after the two free ones.
+    expect(solved.score.points).toBe(285);
+    expect(solved).toMatchObject({ solved: true, bestPoints: 285 });
+
+    // Practising after solving costs nothing and never lowers the best.
+    const after = (
+      await c.post("/learn/tasks/js-2-hard/submit", {
+        files: { "script.js": wrong },
+        flowchart: chart,
+      })
+    ).json().submission;
+    expect(after).toMatchObject({ passed: false, solved: true, bestPoints: 285 });
+    const { progress } = (await c.get("/learn/tasks/js-2-hard")).json();
+    expect(progress).toMatchObject({
+      failedSubmissions: 3,
+      bestPoints: 285,
+      solved: true,
+      submitted: true,
+    });
+    const { workspace } = (await c.get("/learn/workspace")).json();
+    expect(workspace.progress.tasks["js-2-hard"]).toEqual({ points: 285, solved: true });
+
+    const runs = (await c.get("/learn/runs?ref=js-2-hard")).json().runs;
+    expect(runs.filter((run: { kind: string }) => run.kind === "submit")).toHaveLength(5);
+  });
+
+  it("gives the flowchart's share only for a flowchart that follows the rules", async () => {
+    const c = await open();
+    const broken = { nodes: [{ id: "s", kind: "start", label: "Start", x: 0, y: 0 }], edges: [] };
+    const result = (
+      await c.post("/learn/tasks/js-2-hard/submit", {
+        files: { "script.js": good },
+        flowchart: broken,
+      })
+    ).json().submission;
+    expect(result.passed).toBe(true);
+    expect(result.score.points).toBe(240);
+    expect(result.flowchartProblems.length).toBeGreaterThan(0);
+  });
+
+  it("notes pastes and tab leaving during tasks", async () => {
+    const c = await open();
+    expect(
+      (await c.post("/learn/integrity", { refId: "js-2-hard", kind: "tab_hidden" })).statusCode,
+    ).toBe(204);
+    expect(
+      (await c.post("/learn/integrity", { refId: "js-2-hard", kind: "nonsense" })).statusCode,
+    ).toBe(400);
+    const rows = await h.db.selectFrom("integrity_events").select(["kind", "ref_id"]).execute();
+    expect(rows).toEqual([{ kind: "tab_hidden", ref_id: "js-2-hard" }]);
   });
 });
