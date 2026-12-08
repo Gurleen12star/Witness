@@ -1,0 +1,137 @@
+import type { Block, Files, Flowchart } from "@witness/shared";
+import { FlowchartView } from "../flow/FlowchartView";
+import { CheckQuestion } from "./CheckQuestion";
+import { CodeBlock } from "./CodeBlock";
+import { LessonFigure } from "./Figures";
+import { RichText } from "./RichText";
+
+type Props = {
+  blocks: Block[];
+  /** Check questions already answered correctly. */
+  answered: ReadonlySet<string>;
+  onAnswered: (checkId: string) => void;
+  /** Puts code into the editor, to run and change. */
+  onTry: (files: Files, flowchart?: Flowchart) => void;
+};
+
+const tryButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.8125rem] font-medium text-ink transition-colors hover:border-ink";
+
+/** A lesson's blocks, in order. */
+export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
+  return (
+    <div className="grid min-w-0 gap-4 text-[0.9375rem] leading-[1.7] text-ink/90">
+      {blocks.map((block, index) => {
+        switch (block.type) {
+          case "p":
+            return (
+              <p key={index} className="break-words">
+                <RichText text={block.text} />
+              </p>
+            );
+          case "h":
+            return (
+              <h3 key={index} className="mt-2 text-[1.0625rem] font-semibold text-ink">
+                <RichText text={block.text} />
+              </h3>
+            );
+          case "list": {
+            const items = block.items.map((item) => (
+              <li key={item} className="break-words pl-1">
+                <RichText text={item} />
+              </li>
+            ));
+            return block.ordered ? (
+              <ol key={index} className="grid list-decimal gap-1.5 pl-6 marker:text-muted">
+                {items}
+              </ol>
+            ) : (
+              <ul key={index} className="grid list-disc gap-1.5 pl-6 marker:text-muted">
+                {items}
+              </ul>
+            );
+          }
+          case "code":
+            return (
+              <CodeBlock
+                key={index}
+                code={block.code}
+                language={block.language}
+                caption={block.caption}
+              />
+            );
+          case "note":
+            return (
+              <aside
+                key={index}
+                className={`rounded-xl border-l-[3px] px-4 py-3 text-[0.9rem] ${
+                  block.tone === "tip"
+                    ? "border-success bg-success-soft"
+                    : "border-signal bg-signal-soft"
+                }`}
+              >
+                <p className="text-[0.75rem] font-semibold text-ink">
+                  {block.tone === "tip" ? "Tip" : "Watch out"}
+                </p>
+                <p className="mt-0.5 break-words">
+                  <RichText text={block.text} />
+                </p>
+              </aside>
+            );
+          case "figure":
+            return <LessonFigure key={index} figure={block.figure} caption={block.caption} />;
+          case "flowchart":
+            return (
+              <div key={index} className="rounded-xl border border-line bg-canvas p-3">
+                <FlowchartView chart={block.chart} caption={block.caption} />
+              </div>
+            );
+          case "tryit": {
+            const files: Files =
+              block.language === "html"
+                ? { "index.html": block.code }
+                : { "script.js": block.code };
+            return (
+              <div key={index} className="grid gap-2">
+                <CodeBlock
+                  code={block.code}
+                  language={block.language}
+                  caption="Try it"
+                  action={
+                    <button type="button" className={tryButton} onClick={() => onTry(files)}>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 16 16"
+                        className="size-3.5"
+                        fill="currentColor"
+                      >
+                        <path d="M4.5 3v10l8-5z" />
+                      </svg>
+                      Open in editor
+                    </button>
+                  }
+                />
+                <p className="text-[0.875rem] text-muted">
+                  <span className="font-medium text-ink">Your turn: </span>
+                  <RichText text={block.prompt} />
+                </p>
+              </div>
+            );
+          }
+          case "check":
+            return (
+              <CheckQuestion
+                key={block.id}
+                question={block.question}
+                options={block.options}
+                answer={block.answer}
+                why={block.why}
+                done={answered.has(block.id)}
+                onCorrect={() => onAnswered(block.id)}
+              />
+            );
+        }
+      })}
+    </div>
+  );
+}

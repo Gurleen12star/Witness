@@ -7,6 +7,7 @@ import { AuthPage } from "./features/auth/AuthPage";
 import { ContinuePage } from "./features/auth/ContinuePage";
 import { LegalPage } from "./features/legal/LegalPage";
 import { StartPage } from "./features/onboarding/StartPage";
+import { WorkspacePage } from "./features/workspace/WorkspacePage";
 import type { PageId } from "./config/site";
 
 export { buildHeadTags, normalizeSiteUrl } from "./seo/head";
@@ -17,6 +18,7 @@ const pages: Record<PageId, () => ReactNode> = {
   continue: () => <ContinuePage />,
   legal: () => <LegalPage />,
   start: () => <StartPage />,
+  learn: () => <WorkspacePage />,
 };
 
 /** The same tree the browser hydrates, boundary included, so the two always match. */

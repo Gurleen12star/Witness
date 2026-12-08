@@ -37,6 +37,7 @@ export default defineConfig({
         continue: page("./auth/continue/index.html"),
         legal: page("./legal/index.html"),
         start: page("./start/index.html"),
+        learn: page("./learn/index.html"),
       },
     },
   },

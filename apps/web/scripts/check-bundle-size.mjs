@@ -16,36 +16,44 @@ const account = pageAssets(manifest, "auth/index.html");
 const continuePage = pageAssets(manifest, "auth/continue/index.html");
 const legal = pageAssets(manifest, "legal/index.html");
 const start = pageAssets(manifest, "start/index.html");
+const learn = pageAssets(manifest, "learn/index.html");
 const lazy = lazyChunks(manifest, [
   "index.html",
   "auth/index.html",
   "auth/continue/index.html",
   "legal/index.html",
   "start/index.html",
+  "learn/index.html",
 ]);
 // The background carries brand outlines from brand/line-art.pdf. It loads after the page is
 // interactive, so it never delays the first screen, and it has a budget of its own.
 const isLineArt = (file) => /\/renderer-[\w-]+\.js$/.test(file);
+// Builds with no API carry the course content for the preview; builds with one never include it.
+const isPreviewContent = (file) => /\/local-source-[\w-]+\.js$/.test(file);
 
 const BUDGETS = [
   { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
   // One stylesheet serves every page (and is cached across them); the legal page's long-form text
   // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
-  // transitions past 13 KB.
-  { label: "Landing page CSS", files: home.css, maxBytes: 14 * KB },
+  // transitions past 13 KB. The workspace (editor, flowcharts, output, coach, tests) shares it too,
+  // which is cheaper than a second stylesheet that every signed-in page would load.
+  { label: "Landing page CSS", files: home.css, maxBytes: 20 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
   { label: "Account page JavaScript", files: account.js, maxBytes: 90 * KB },
-  { label: "Account page CSS", files: account.css, maxBytes: 14 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 20 * KB },
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 90 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 80 * KB },
   // The questionnaire carries its questions, the plan rules, the interactive cards and the
   // desk scene that fills in as the student answers.
   { label: "Start page JavaScript", files: start.js, maxBytes: 105 * KB },
+  // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 110 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
+  { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 60 * KB },
   {
     label: "Lazy chunk",
-    files: lazy.filter((file) => !isLineArt(file)),
+    files: lazy.filter((file) => !isLineArt(file) && !isPreviewContent(file)),
     maxBytes: 15 * KB,
     each: true,
   },

@@ -128,6 +128,37 @@ const STATES: State[] = [
       await expect(page.getByRole("heading", { name: /workspace is ready/ })).toBeVisible();
     },
   },
+  ...(
+    [
+      ["workspace lesson", "/learn/?lesson=html-1-1"],
+      ["workspace lesson with a flowchart", "/learn/?lesson=js-2-1"],
+      ["workspace task", "/learn/?task=js-2-medium"],
+    ] as const
+  ).map(([name, path]) => ({
+    name,
+    open: async (page: Page) => {
+      await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+      await page.goto(path);
+      await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
+    },
+  })),
+  {
+    name: "workspace course map",
+    open: async (page) => {
+      await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+      await page.goto("/learn/?lesson=html-1-1");
+      await page.getByRole("button", { name: "Open the course map" }).click();
+      await expect(page.getByRole("dialog", { name: "Your courses" })).toBeVisible();
+    },
+  },
+  {
+    name: "workspace tour",
+    open: async (page) => {
+      await page.addInitScript(() => localStorage.removeItem("witness-tour-done"));
+      await page.goto("/learn/?lesson=html-1-1");
+      await expect(page.getByRole("dialog", { name: "Your course map" })).toBeVisible();
+    },
+  },
 ];
 
 const report = (problems: LayoutProblem[]) =>

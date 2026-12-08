@@ -10,7 +10,14 @@ const csp = /Content-Security-Policy: (.+)/
   .exec(readFileSync(new URL("../dist/_headers", import.meta.url), "utf8"))?.[1]
   ?.replace(/;\s*upgrade-insecure-requests/, "");
 
-for (const path of ["/", "/auth/", "/auth/continue/?step=forgot", "/legal/", "/start/"]) {
+for (const path of [
+  "/",
+  "/auth/",
+  "/auth/continue/?step=forgot",
+  "/legal/",
+  "/start/",
+  "/learn/",
+]) {
   test(`${path} works under the production Content-Security-Policy`, async ({ page }) => {
     expect(csp, "dist/_headers has a Content-Security-Policy; run pnpm build").toBeTruthy();
     await page.route("**/*", async (route) => {

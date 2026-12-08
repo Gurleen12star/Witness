@@ -5,31 +5,15 @@ import {
   getCourse,
   getLesson,
   getTask,
+  nextStep,
   outlineOf,
-  type CourseOutline,
+  toPublicTask,
+  type Workspace,
 } from "@witness/content";
-import { TASK_POINTS, type Lesson, type Stack, type Task } from "@witness/shared";
+import type { Lesson, Stack, Task } from "@witness/shared";
 import type { Db } from "../../db/db.js";
 import { conflict, notFound } from "../../lib/errors.js";
 import { readOnboarding } from "../onboarding/service.js";
-
-/** A task as the student sees it: hints only once they've been taken (and paid for). */
-export type PublicTask = Omit<Task, "hints"> & {
-  points: number;
-  hintsTaken: string[];
-  hintsLeft: number;
-};
-
-export type Workspace = {
-  stack: Stack;
-  courses: CourseOutline[];
-  progress: {
-    lessons: string[];
-    tasks: Record<string, { points: number; solved: boolean }>;
-  };
-  /** Where to pick up: the first lesson or task not yet done. */
-  next: { kind: "lesson" | "task"; id: string } | null;
-};
 
 /** The student's stack, from their finished questionnaire. Learning starts after it. */
 export async function stackOf(db: Db, userId: string): Promise<Stack> {
@@ -63,27 +47,8 @@ export async function readWorkspace(db: Db, userId: string): Promise<Workspace> 
     stack,
     courses,
     progress: { lessons: [...lessons].sort(), tasks },
-    next: nextStep(courses, lessons, tasks),
+    next: nextStep(courses, { lessons: [...lessons], tasks }),
   };
-}
-
-function nextStep(
-  courses: CourseOutline[],
-  lessons: Set<string>,
-  tasks: Workspace["progress"]["tasks"],
-): Workspace["next"] {
-  for (const course of courses) {
-    for (const level of course.levels) {
-      for (const module of level.modules) {
-        if (!module.ready) continue;
-        const lesson = module.lessonIds.find((id) => !lessons.has(id));
-        if (lesson) return { kind: "lesson", id: lesson };
-        const task = module.taskIds.find((id) => !tasks[id]?.solved);
-        if (task) return { kind: "task", id: task };
-      }
-    }
-  }
-  return null;
 }
 
 /** A lesson of a module that's ready. Anything else is not found, never a hint of what exists. */
@@ -137,22 +102,12 @@ export async function readTask(db: Db, userId: string, taskId: string) {
     .where("task_id", "=", taskId)
     .executeTakeFirst();
   return {
-    task: publicTask(task, progress?.hints_used ?? 0),
+    task: toPublicTask(task, progress?.hints_used ?? 0),
     progress: {
       failedSubmissions: progress?.failed_submissions ?? 0,
       bestPoints: progress?.best_points ?? 0,
       solved: Boolean(progress?.solved_at),
       draft: progress?.draft ?? null,
     },
-  };
-}
-
-export function publicTask(task: Task, hintsUsed: number): PublicTask {
-  const { hints, ...rest } = task;
-  return {
-    ...rest,
-    points: TASK_POINTS[task.difficulty],
-    hintsTaken: hints.slice(0, hintsUsed),
-    hintsLeft: hints.filter(Boolean).length - Math.min(hintsUsed, hints.length),
   };
 }

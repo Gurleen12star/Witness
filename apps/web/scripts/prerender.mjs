@@ -32,6 +32,7 @@ const PAGES = [
   { id: "continue", file: "auth/continue/index.html" },
   { id: "legal", file: "legal/index.html" },
   { id: "start", file: "start/index.html" },
+  { id: "learn", file: "learn/index.html" },
 ];
 
 const server = await import(pathToFileURL(`${ssrDir}/entry-server.js`).href);

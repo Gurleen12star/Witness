@@ -37,7 +37,7 @@ export const navigation = [
   { label: "FAQ", href: "#faq" },
 ] as const;
 
-export type PageId = "home" | "auth" | "continue" | "legal" | "start";
+export type PageId = "home" | "auth" | "continue" | "legal" | "start" | "learn";
 
 /** What each page tells search engines and link previews. */
 export const pageMeta: Record<
@@ -65,6 +65,13 @@ export const pageMeta: Record<
     description: "A few questions so Witness builds a learning plan and workspace that fit you.",
     indexed: false,
   },
+  learn: {
+    path: "/learn/",
+    title: "Your workspace | Witness",
+    description:
+      "Lessons, tasks and your coach, in one place. Write the code yourself and see every run.",
+    indexed: false,
+  },
   legal: {
     path: "/legal/",
     title: "Terms of Use and Privacy Notice | Witness",
@@ -87,6 +94,7 @@ const FOLDERS: Record<PageId, string> = {
   continue: "auth/continue/",
   legal: "legal/",
   start: "start/",
+  learn: "learn/",
 };
 const depth = (page: PageId) => FOLDERS[page].split("/").filter(Boolean).length;
 

@@ -1,3 +1,4 @@
+import type { Stack } from "@witness/shared";
 import { pageHref } from "@/config/site";
 
 /**
@@ -39,4 +40,15 @@ export function readDemoStudent(): DemoStudent | null {
     // Missing, unreadable or blocked: no demo student.
   }
   return null;
+}
+
+/** The stack the pretend student's questionnaire chose, for the preview's workspace. */
+export const DEMO_STACK_KEY = "witness-demo-stack";
+
+export function rememberDemoStack(stack: Stack) {
+  try {
+    sessionStorage.setItem(DEMO_STACK_KEY, JSON.stringify(stack));
+  } catch {
+    // Storage off: the workspace uses the most common stack.
+  }
 }

@@ -1,4 +1,12 @@
-import type { Course, Lesson, Task } from "@witness/shared";
+import {
+  TASK_POINTS,
+  type Course,
+  type Files,
+  type Flowchart,
+  type Lesson,
+  type Stack,
+  type Task,
+} from "@witness/shared";
 import { htmlLessons } from "./html/lessons.js";
 import { htmlTasks } from "./html/tasks.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
@@ -20,6 +28,10 @@ export const getTask = (id: string): Task | undefined => taskById.get(id);
 export type CourseOutline = Omit<Course, "levels" | "finalTest"> & {
   levels: (Omit<Course["levels"][number], "test"> & { test: TestSummary })[];
   finalTest: TestSummary;
+  /** The titles of its lessons and practice tasks, for the course map. */
+  titles: Record<string, string>;
+  /** Each practice task's difficulty, for its label. */
+  difficulties: Record<string, Task["difficulty"]>;
 };
 export type TestSummary = {
   id: string;
@@ -45,4 +57,81 @@ export const outlineOf = (course: Course): CourseOutline => ({
   summary: course.summary,
   levels: course.levels.map((level) => ({ ...level, test: summarise(level.test) })),
   finalTest: summarise(course.finalTest),
+  ...itemsOf(course),
 });
+
+function itemsOf(course: Course) {
+  const titles: Record<string, string> = {};
+  const difficulties: Record<string, Task["difficulty"]> = {};
+  for (const module of course.levels.flatMap((level) => level.modules)) {
+    if (!module.ready) continue;
+    for (const id of module.lessonIds) {
+      const lesson = lessonById.get(id);
+      if (lesson) titles[id] = lesson.title;
+    }
+    for (const id of module.taskIds) {
+      const task = taskById.get(id);
+      if (task) {
+        titles[id] = task.title;
+        difficulties[id] = task.difficulty;
+      }
+    }
+  }
+  return { titles, difficulties };
+}
+
+/** A task as the student sees it: hints only once they've been taken (and paid for). */
+export type PublicTask = Omit<Task, "hints"> & {
+  points: number;
+  hintsTaken: string[];
+  hintsLeft: number;
+};
+
+export function toPublicTask(task: Task, hintsUsed: number): PublicTask {
+  const { hints, ...rest } = task;
+  const taken = Math.max(0, Math.min(hintsUsed, hints.length));
+  return {
+    ...rest,
+    points: TASK_POINTS[task.difficulty],
+    hintsTaken: hints.slice(0, taken),
+    hintsLeft: hints.length - taken,
+  };
+}
+
+/** What the editor keeps for a task between visits. */
+export type Draft = { files: Files; flowchart: Flowchart | null };
+
+export type TaskProgress = {
+  failedSubmissions: number;
+  bestPoints: number;
+  solved: boolean;
+  draft: Draft | null;
+};
+
+/** Where a student is: their courses in order, what they've done and where to pick up. */
+export type Workspace = {
+  stack: Stack;
+  courses: CourseOutline[];
+  progress: { lessons: string[]; tasks: Record<string, { points: number; solved: boolean }> };
+  next: { kind: "lesson" | "task"; id: string } | null;
+};
+
+/** The first lesson or task not yet done, in course order. */
+export function nextStep(
+  courses: CourseOutline[],
+  progress: Workspace["progress"],
+): Workspace["next"] {
+  const lessons = new Set(progress.lessons);
+  for (const course of courses) {
+    for (const level of course.levels) {
+      for (const module of level.modules) {
+        if (!module.ready) continue;
+        const lesson = module.lessonIds.find((id) => !lessons.has(id));
+        if (lesson) return { kind: "lesson", id: lesson };
+        const task = module.taskIds.find((id) => !progress.tasks[id]?.solved);
+        if (task) return { kind: "task", id: task };
+      }
+    }
+  }
+  return null;
+}

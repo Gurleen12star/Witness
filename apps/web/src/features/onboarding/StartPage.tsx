@@ -16,7 +16,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Container } from "@/components/ui/Container";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
-import { readDemoStudent } from "@/features/auth/demo";
+import { readDemoStudent, rememberDemoStack } from "@/features/auth/demo";
 import { Spinner } from "@/features/auth/ui";
 import { prefersReducedMotion } from "@/lib/motion";
 import { completeAnswers, loadOnboarding, saveAnswers } from "./api";
@@ -44,6 +44,7 @@ const ADVANCE_MS = 420;
 const SAVE_MS = 500;
 
 const home = pageHref("home", { from: "start" });
+const workspace = pageHref("learn", { from: "start" });
 const logIn = pageHref("auth", { from: "start", query: "?mode=login" });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -179,6 +180,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         focusOnStep.current = true;
         finished.current = true;
         setSaving("idle");
+        if (preview) rememberDemoStack(plan.stack);
         setPhase({ name: "planned", plan });
       } catch (error) {
         setPhase({ name: "asking" });
@@ -281,6 +283,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       const plan = preview
         ? buildPlan(complete.answers)
         : await completeAnswers(config, complete.answers);
+      if (preview) rememberDemoStack(plan.stack);
       setPhase({ name: "planned", plan });
     } catch {
       setProblem("We couldn't update your plan. Try again.");
@@ -630,5 +633,5 @@ function PlanFor(
 ) {
   const complete = readAnswers(props.answers);
   if (!complete.ok) return null;
-  return <PlanView {...props} answers={complete.answers} continueHref={home} />;
+  return <PlanView {...props} answers={complete.answers} continueHref={workspace} />;
 }

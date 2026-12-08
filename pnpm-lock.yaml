@@ -108,6 +108,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@witness/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@witness/shared':
         specifier: workspace:*
         version: link:../../packages/shared

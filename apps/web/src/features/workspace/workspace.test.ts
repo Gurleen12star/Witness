@@ -1,0 +1,126 @@
+import { COURSES, outlineOf } from "@witness/content";
+import { describe, expect, it } from "vitest";
+import { boxOf, routes, wrapLabel } from "./flow/geometry";
+import { highlight } from "./highlight";
+import {
+  courseShare,
+  locate,
+  neighbours,
+  searchFor,
+  tasksOpen,
+  testState,
+  viewFromSearch,
+} from "./progress";
+
+/** The value, or a failed test if it's missing. */
+function need<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("Expected a value");
+  return value;
+}
+
+const courses = COURSES.filter((course) => ["html", "javascript"].includes(course.id)).map(
+  outlineOf,
+);
+const html = need(courses[0]);
+const foundation = need(html.levels[0]);
+const none = { lessons: [], tasks: {} };
+
+describe("where a student is", () => {
+  it("finds an item's course and module, and its neighbours in path order", () => {
+    expect(locate(courses, { kind: "lesson", id: "html-2-1" })?.module.title).toBe(
+      "Headings, paragraphs and text",
+    );
+    expect(locate(courses, { kind: "task", id: "nope" })).toBeUndefined();
+    const { previous, next } = neighbours(courses, { kind: "lesson", id: "html-1-2" });
+    expect(previous).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(next).toEqual({ kind: "task", id: "html-1-easy" });
+    // HTML's last task leads into JavaScript.
+    expect(neighbours(courses, { kind: "task", id: "html-5-hard" }).next).toEqual({
+      kind: "lesson",
+      id: "js-1-1",
+    });
+  });
+
+  it("opens tasks after their module's lessons, and tests after the level's lessons", () => {
+    const module = need(foundation.modules[0]);
+    expect(tasksOpen(module, none)).toBe(false);
+    expect(tasksOpen(module, { lessons: ["html-1-1", "html-1-2"], tasks: {} })).toBe(true);
+    expect(testState(foundation, none)).toBe("locked");
+    const all = foundation.modules.flatMap((entry) => entry.lessonIds);
+    expect(testState(foundation, { lessons: all, tasks: {} })).toBe("open");
+    expect(testState(need(html.levels[1]), none)).toBe("soon");
+  });
+
+  it("counts a course's share done over its written lessons and tasks", () => {
+    expect(courseShare(html, none)).toBe(0);
+    const share = courseShare(html, {
+      lessons: ["html-1-1"],
+      tasks: { "html-1-easy": { points: 100, solved: true } },
+    });
+    expect(share).toBeCloseTo(2 / 25);
+  });
+
+  it("reads only well-formed ids from the address", () => {
+    expect(viewFromSearch("?lesson=html-1-1")).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(viewFromSearch("?task=js-2-hard")).toEqual({ kind: "task", id: "js-2-hard" });
+    expect(viewFromSearch("?lesson=../../etc")).toBeNull();
+    expect(viewFromSearch("?lesson=<script>")).toBeNull();
+    expect(searchFor({ kind: "task", id: "js-1-easy" })).toBe("?task=js-1-easy");
+  });
+});
+
+describe("lesson code", () => {
+  it("colours tags, attributes and strings in HTML, and code inside script", () => {
+    const tokens = highlight('<a href="x.html">Go</a><script>const n = 1;</script>', "html");
+    expect(tokens.find((token) => token.kind === "attr")?.text).toBe("href");
+    expect(tokens.find((token) => token.kind === "string")?.text).toBe('"x.html"');
+    expect(tokens.some((token) => token.kind === "keyword" && token.text === "const")).toBe(true);
+    expect(tokens.map((token) => token.text).join("")).toBe(
+      '<a href="x.html">Go</a><script>const n = 1;</script>',
+    );
+  });
+
+  it("never loses text, whatever the input", () => {
+    for (const code of [
+      "<!-- open",
+      "<p class='x",
+      "a < b && c > d",
+      "`tmpl ${x}`",
+      "/* x",
+      "p { color: red }",
+    ]) {
+      for (const language of ["html", "css", "javascript"] as const) {
+        expect(
+          highlight(code, language)
+            .map((token) => token.text)
+            .join(""),
+        ).toBe(code);
+      }
+    }
+  });
+});
+
+describe("flowchart drawing", () => {
+  it("wraps long labels onto two lines at a space", () => {
+    expect(wrapLabel("Print Namaste")).toEqual(["Print Namaste"]);
+    expect(wrapLabel("Store name and college and city")).toHaveLength(2);
+  });
+
+  it("routes branches out of a decision's side and loops round the right", () => {
+    const chart = {
+      nodes: [
+        { id: "d", kind: "decision" as const, label: "x > 0?", x: 240, y: 100 },
+        { id: "y", kind: "process" as const, label: "x = x - 1", x: 30, y: 210 },
+      ],
+      edges: [
+        { id: "d-y", from: "d", to: "y", label: "yes" as const },
+        { id: "y-d", from: "y", to: "d" },
+      ],
+    };
+    const boxes = new Map(chart.nodes.map((node) => [node.id, boxOf(node)]));
+    const { routes: paths, loops } = routes(chart, boxes);
+    expect(paths[0]?.d.startsWith(`M${240 - need(boxes.get("d")).w / 2} 100`)).toBe(true);
+    expect(paths[0]?.label?.text).toBe("Yes");
+    expect(loops).toBe(1);
+  });
+});

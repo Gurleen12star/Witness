@@ -463,7 +463,7 @@ describe("the desk", () => {
 
   it("puts the decided stack on the laptop", () => {
     expect(stackOnDesk({ stackMode: "decide", target: "service" })).toEqual({
-      frontend: "react",
+      frontend: "angular",
       backend: "spring_boot",
       database: "mysql",
     });

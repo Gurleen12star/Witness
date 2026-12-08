@@ -1,0 +1,90 @@
+import type { CourseOutline, Workspace } from "@witness/content";
+import type { Module } from "@witness/shared";
+
+/** What the workspace shows: a lesson or a task, named in the address so it can be shared. */
+export type View = { kind: "lesson" | "task"; id: string };
+
+export type Place = {
+  course: CourseOutline;
+  level: CourseOutline["levels"][number];
+  module: Module;
+};
+
+/** The course, level and module an item belongs to, if it's on the student's path. */
+export function locate(courses: CourseOutline[], view: View): Place | undefined {
+  for (const course of courses) {
+    for (const level of course.levels) {
+      for (const module of level.modules) {
+        const ids = view.kind === "lesson" ? module.lessonIds : module.taskIds;
+        if (ids.includes(view.id)) return { course, level, module };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Tasks open once every lesson of their module is done: the lessons teach what they test. */
+export function tasksOpen(module: Module, progress: Workspace["progress"]): boolean {
+  return module.lessonIds.every((id) => progress.lessons.includes(id));
+}
+
+/** A level's test opens once every lesson of its written modules is done. */
+export function testState(level: CourseOutline["levels"][number], progress: Workspace["progress"]) {
+  if (!level.test.ready) return "soon" as const;
+  const ready = level.modules.filter((module) => module.ready);
+  return ready.every((module) => tasksOpen(module, progress))
+    ? ("open" as const)
+    : ("locked" as const);
+}
+
+/** Share of a course's written lessons and tasks done, from 0 to 1. */
+export function courseShare(course: CourseOutline, progress: Workspace["progress"]): number {
+  let total = 0;
+  let done = 0;
+  for (const level of course.levels) {
+    for (const module of level.modules) {
+      if (!module.ready) continue;
+      total += module.lessonIds.length + module.taskIds.length;
+      done += module.lessonIds.filter((id) => progress.lessons.includes(id)).length;
+      done += module.taskIds.filter((id) => progress.tasks[id]?.solved).length;
+    }
+  }
+  return total === 0 ? 0 : done / total;
+}
+
+/** Every lesson and task in path order, for previous and next. */
+export function sequence(courses: CourseOutline[]): View[] {
+  return courses.flatMap((course) =>
+    course.levels.flatMap((level) =>
+      level.modules
+        .filter((module) => module.ready)
+        .flatMap((module) => [
+          ...module.lessonIds.map((id) => ({ kind: "lesson" as const, id })),
+          ...module.taskIds.map((id) => ({ kind: "task" as const, id })),
+        ]),
+    ),
+  );
+}
+
+export function neighbours(courses: CourseOutline[], view: View) {
+  const list = sequence(courses);
+  const index = list.findIndex((item) => item.kind === view.kind && item.id === view.id);
+  return {
+    previous: index > 0 ? list[index - 1] : undefined,
+    next: index >= 0 ? list[index + 1] : undefined,
+  };
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** The view named in a query string, if it's well formed. */
+export function viewFromSearch(search: string): View | null {
+  const params = new URLSearchParams(search);
+  const lesson = params.get("lesson");
+  if (lesson && ID.test(lesson)) return { kind: "lesson", id: lesson };
+  const task = params.get("task");
+  if (task && ID.test(task)) return { kind: "task", id: task };
+  return null;
+}
+
+export const searchFor = (view: View) => `?${view.kind}=${encodeURIComponent(view.id)}`;

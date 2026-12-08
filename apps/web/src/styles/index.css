@@ -797,3 +797,75 @@
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------------------------------ Workspace */
+
+/* Witty: blinks now and then, talks while speaking, its antenna pulses while listening. */
+.witty-face .witty-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: witty-blink 5.5s infinite;
+}
+.witty-speaking .witty-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: witty-talk 0.28s ease-in-out infinite alternate;
+}
+.witty-listening .witty-antenna {
+  animation: witty-pulse 1.1s ease-in-out infinite;
+}
+.witty-thinking .witty-dots {
+  animation: witty-pulse 1.4s ease-in-out infinite;
+}
+.witty-off .witty-antenna {
+  opacity: 0.25;
+}
+
+@keyframes witty-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes witty-talk {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1.15);
+  }
+}
+@keyframes witty-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The course map slides in from the left. */
+dialog.drawer[open] {
+  animation: drawer-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+dialog.drawer::backdrop {
+  animation: fade-in 220ms ease-out both;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .witty-face *,
+  dialog.drawer[open],
+  dialog.drawer::backdrop {
+    animation: none !important;
+  }
+}

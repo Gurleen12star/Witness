@@ -1,0 +1,92 @@
+import type { Draft, PublicTask, TaskProgress, Workspace } from "@witness/content";
+import type { Lesson } from "@witness/shared";
+import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
+
+/**
+ * Where the workspace gets its data. In a real deployment that's the API; in a preview build
+ * with no API it's the content bundled into the page, with progress kept in this browser.
+ */
+export interface LearnSource {
+  /** True when nothing is saved to an account (the preview). */
+  readonly local: boolean;
+  workspace(): Promise<Workspace>;
+  lesson(id: string): Promise<Lesson>;
+  task(id: string): Promise<{ task: PublicTask; progress: TaskProgress }>;
+  completeLesson(id: string): Promise<void>;
+  saveDraft(taskId: string, draft: Draft): Promise<void>;
+}
+
+/** Why loading stopped, in a form the page can act on. */
+export class LearnError extends Error {
+  constructor(
+    readonly kind: "signed-out" | "needs-plan" | "not-found" | "offline" | "failed",
+    message: string,
+  ) {
+    super(message);
+    this.name = "LearnError";
+  }
+}
+
+const TIMEOUT_MS = 15_000;
+
+/** The API's base: the accounts endpoint is …/auth, so its parent. */
+const apiBase = (config: AuthConfig) => (config.authEndpoint ?? "").replace(/\/auth\/?$/, "");
+
+async function call<T>(config: AuthConfig, path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(endpoint(apiBase(config), path), {
+      credentials: "include",
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new LearnError("offline", "Witness can't be reached. Check your connection.");
+  }
+  if (response.ok) return (await response.json()) as T;
+  const error = await readError(response);
+  if (response.status === 401) throw new LearnError("signed-out", "Log in to continue.");
+  if (error?.code === "onboarding_required") throw new LearnError("needs-plan", error.message);
+  if (response.status === 404) throw new LearnError("not-found", error?.message ?? "Not found.");
+  throw new LearnError("failed", error?.message ?? `Something went wrong (${response.status}).`);
+}
+
+const post = (body: unknown = {}): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+export function remoteSource(config: AuthConfig): LearnSource {
+  return {
+    local: false,
+    workspace: async () =>
+      (await call<{ workspace: Workspace }>(config, "learn/workspace")).workspace,
+    lesson: async (id) =>
+      (await call<{ lesson: Lesson }>(config, `learn/lessons/${encodeURIComponent(id)}`)).lesson,
+    task: (id) => call(config, `learn/tasks/${encodeURIComponent(id)}`),
+    completeLesson: async (id) => {
+      await call(config, `learn/lessons/${encodeURIComponent(id)}/complete`, post());
+    },
+    saveDraft: async (taskId, draft) => {
+      await call(config, `learn/tasks/${encodeURIComponent(taskId)}/draft`, {
+        method: "PUT",
+        body: JSON.stringify(draft),
+      });
+    },
+  };
+}
+
+/**
+ * The source for this build. The preview's source (and the content it bundles, hints included)
+ * is only built into builds with no API: a build with VITE_AUTH_ENDPOINT drops the branch at
+ * build time, so a real deployment never ships hints or grading to the browser.
+ */
+export async function sourceFor(config: AuthConfig): Promise<LearnSource> {
+  if (config.authEndpoint) return remoteSource(config);
+  if (!import.meta.env.VITE_AUTH_ENDPOINT) {
+    const { localSource } = await import("./local-source");
+    return localSource();
+  }
+  throw new LearnError("signed-out", "Log in to continue.");
+}

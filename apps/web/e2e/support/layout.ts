@@ -69,7 +69,35 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
       };
     };
 
-    type Piece = { node: Text; element: Element; rect: DOMRect; text: string };
+    // While a modal is open (the course map, a tour stop), the page behind it is inert and
+    // covered: only the modal counts.
+    const modals = Array.from(document.querySelectorAll("dialog, [aria-modal='true']")).filter(
+      (element) => element.matches(":modal") || element.getAttribute("aria-modal") === "true",
+    );
+    const inScope = (element: Element) =>
+      modals.length === 0 || modals.some((modal) => modal.contains(element));
+
+    // The part of a rectangle that's actually visible: boxes that scroll or clip hide the rest.
+    const visiblePart = (element: Element, rect: DOMRect): DOMRect | null => {
+      let { left, top, right, bottom } = rect;
+      for (
+        let node = element.parentElement;
+        node && node !== document.documentElement;
+        node = node.parentElement
+      ) {
+        const style = getComputedStyle(node);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const edges = innerEdges(node);
+        left = Math.max(left, edges.left);
+        right = Math.min(right, edges.right);
+        top = Math.max(top, edges.top);
+        bottom = Math.min(bottom, edges.bottom);
+        if (right - left < 1 || bottom - top < 1) return null;
+      }
+      return new DOMRect(left, top, right - left, bottom - top);
+    };
+
+    type Piece = { node: Text; element: Element; rect: DOMRect; seen: DOMRect; text: string };
     const pieces: Piece[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (
@@ -79,7 +107,7 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
     ) {
       const text = node.textContent?.trim() ?? "";
       const element = node.parentElement;
-      if (!text || !element || !shown(element)) continue;
+      if (!text || !element || !shown(element) || !inScope(element)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       // A line's box is the font's full height, taller than the line itself when lines are set
@@ -92,7 +120,8 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
             ? (box.height - lineHeight) / 2
             : 0;
         const rect = new DOMRect(box.left, box.top + trim, box.width, box.height - trim * 2);
-        pieces.push({ node, element, rect, text });
+        const seen = visiblePart(element, rect);
+        if (seen) pieces.push({ node, element, rect, seen, text });
       }
     }
 
@@ -106,6 +135,8 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
       // A box that scrolls (a code editor) shows the rest when scrolled: nothing is lost.
       const overflow = getComputedStyle(box);
       if (/auto|scroll/.test(overflow.overflowX + overflow.overflowY)) continue;
+      // Text cut short with an ellipsis is shortened on purpose, and says so.
+      if (overflow.textOverflow === "ellipsis") continue;
       const edges = innerEdges(box);
       const { rect } = piece;
       const past = {
@@ -133,8 +164,8 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
       for (let j = i + 1; j < pieces.length; j += 1) {
         const b = pieces[j];
         if (!b || a.node === b.node) continue;
-        const width = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
-        const height = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        const width = Math.min(a.seen.right, b.seen.right) - Math.max(a.seen.left, b.seen.left);
+        const height = Math.min(a.seen.bottom, b.seen.bottom) - Math.max(a.seen.top, b.seen.top);
         if (width <= 1 || height <= 1) continue;
         const area = width * height;
         const smaller = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
@@ -157,7 +188,7 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
 
     // Text cut off by a box that hides its overflow.
     for (const element of Array.from(root.querySelectorAll<HTMLElement>("*"))) {
-      if (!shown(element) || element.closest("svg")) continue;
+      if (!shown(element) || element.closest("svg") || !inScope(element)) continue;
       const style = getComputedStyle(element);
       const hidesX = style.overflowX === "hidden" || style.overflowX === "clip";
       if (!hidesX || !element.textContent?.trim()) continue;
