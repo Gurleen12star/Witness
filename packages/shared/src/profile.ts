@@ -4,16 +4,25 @@
  * remove an id that accounts already use.
  */
 
-type Option<Id extends string> = { readonly id: Id; readonly label: string };
+export type Option<Id extends string> = { readonly id: Id; readonly label: string };
 
 export const ROLES = [
-  { id: "student", label: "Student" },
+  { id: "school_student", label: "School student" },
+  { id: "college_student", label: "College student" },
   { id: "professional", label: "Working professional" },
-  { id: "faculty", label: "Faculty or teacher" },
+] as const satisfies readonly Option<string>[];
+
+export const SCHOOL_CLASSES = [
+  { id: "class_6", label: "Class 6" },
+  { id: "class_7", label: "Class 7" },
+  { id: "class_8", label: "Class 8" },
+  { id: "class_9", label: "Class 9" },
+  { id: "class_10", label: "Class 10" },
+  { id: "class_11", label: "Class 11" },
+  { id: "class_12", label: "Class 12" },
 ] as const satisfies readonly Option<string>[];
 
 export const DEGREES = [
-  { id: "school", label: "School (class 6 to 12)" },
   { id: "diploma", label: "Diploma or polytechnic" },
   { id: "be_btech", label: "B.E. or B.Tech" },
   { id: "bca", label: "BCA" },
@@ -28,7 +37,8 @@ export const DEGREES = [
   { id: "other", label: "Something else" },
 ] as const satisfies readonly Option<string>[];
 
-export const TRACKS = [
+/** A professional's field. Not the learning tracks, which are in onboarding.ts. */
+export const WORK_TRACKS = [
   { id: "tech", label: "Tech" },
   { id: "non_tech", label: "Non-tech" },
 ] as const satisfies readonly Option<string>[];
@@ -55,55 +65,51 @@ export const JOB_ROLES = {
   ],
 } as const satisfies Record<string, readonly Option<string>[]>;
 
-export const DEPARTMENTS = [
-  { id: "cse_it", label: "Computer science or IT" },
-  { id: "ece_eee", label: "Electronics or electrical" },
-  { id: "mechanical", label: "Mechanical" },
-  { id: "civil", label: "Civil" },
-  { id: "sciences", label: "Physics, chemistry or maths" },
-  { id: "management", label: "Management or commerce" },
-  { id: "school", label: "School teacher" },
-  { id: "other", label: "Another department" },
-] as const satisfies readonly Option<string>[];
-
 export type Role = (typeof ROLES)[number]["id"];
+export type SchoolClass = (typeof SCHOOL_CLASSES)[number]["id"];
 export type Degree = (typeof DEGREES)[number]["id"];
-export type Track = (typeof TRACKS)[number]["id"];
+export type Track = (typeof WORK_TRACKS)[number]["id"];
 export type TechRole = (typeof JOB_ROLES)["tech"][number]["id"];
 export type NonTechRole = (typeof JOB_ROLES)["non_tech"][number]["id"];
 export type JobRole = TechRole | NonTechRole;
-export type Department = (typeof DEPARTMENTS)[number]["id"];
 
-/** The answers to "I am a…" and its follow-up questions. */
+/** The answers to "I am a…" and its follow-up question. */
 export type Profile =
-  | { role: "student"; degree: Degree }
+  | { role: "school_student"; schoolClass: SchoolClass }
+  | { role: "college_student"; degree: Degree }
   | { role: "professional"; track: "tech"; jobRole: TechRole }
-  | { role: "professional"; track: "non_tech"; jobRole: NonTechRole }
-  | { role: "faculty"; department: Department };
+  | { role: "professional"; track: "non_tech"; jobRole: NonTechRole };
 
-/** Roles only an adult can have. Anyone under 18 signs up as a student. */
-export const ADULT_ROLES: readonly Role[] = ["professional", "faculty"];
+/** Roles only an adult can have. Anyone under 18 signs up as a school or college student. */
+export const ADULT_ROLES: readonly Role[] = ["professional"];
 
 /** The form's answers, which may be incomplete or made up. */
 export type ProfileAnswers = {
   role?: string | undefined;
+  schoolClass?: string | undefined;
   degree?: string | undefined;
   track?: string | undefined;
   jobRole?: string | undefined;
-  department?: string | undefined;
 };
 
-export type ProfileField = "role" | "degree" | "track" | "jobRole" | "department";
+export type ProfileField = "role" | "schoolClass" | "degree" | "track" | "jobRole";
 
-const has = <Id extends string>(options: readonly Option<Id>[], id: string | undefined): id is Id =>
-  options.some((option) => option.id === id);
+/** True when `id` is one of the options. Narrows it to that option's id. */
+export const isOption = <Id extends string>(
+  options: readonly Option<Id>[],
+  id: unknown,
+): id is Id => typeof id === "string" && options.some((option) => option.id === id);
+
+/** The label of an option, or the id itself if the list doesn't have it. */
+export const labelOf = <Id extends string>(options: readonly Option<Id>[], id: Id): string =>
+  options.find((option) => option.id === id)?.label ?? id;
 
 export const PROFILE_MESSAGES = {
-  role: "Choose whether you're a student, a professional or faculty.",
+  role: "Choose school student, college student or working professional.",
+  schoolClass: "Choose your class.",
   degree: "Choose what you're studying.",
   track: "Choose tech or non-tech.",
   jobRole: "Choose your role.",
-  department: "Choose your department.",
 } as const satisfies Record<ProfileField, string>;
 
 /**
@@ -119,18 +125,22 @@ export function readProfile(
     message: PROFILE_MESSAGES[field],
   });
   switch (answers.role) {
-    case "student":
-      return has(DEGREES, answers.degree)
-        ? { ok: true, profile: { role: "student", degree: answers.degree } }
+    case "school_student":
+      return isOption(SCHOOL_CLASSES, answers.schoolClass)
+        ? { ok: true, profile: { role: "school_student", schoolClass: answers.schoolClass } }
+        : fail("schoolClass");
+    case "college_student":
+      return isOption(DEGREES, answers.degree)
+        ? { ok: true, profile: { role: "college_student", degree: answers.degree } }
         : fail("degree");
     case "professional":
       if (answers.track === "tech") {
-        return has(JOB_ROLES.tech, answers.jobRole)
+        return isOption(JOB_ROLES.tech, answers.jobRole)
           ? { ok: true, profile: { role: "professional", track: "tech", jobRole: answers.jobRole } }
           : fail("jobRole");
       }
       if (answers.track === "non_tech") {
-        return has(JOB_ROLES.non_tech, answers.jobRole)
+        return isOption(JOB_ROLES.non_tech, answers.jobRole)
           ? {
               ok: true,
               profile: { role: "professional", track: "non_tech", jobRole: answers.jobRole },
@@ -138,27 +148,21 @@ export function readProfile(
           : fail("jobRole");
       }
       return fail("track");
-    case "faculty":
-      return has(DEPARTMENTS, answers.department)
-        ? { ok: true, profile: { role: "faculty", department: answers.department } }
-        : fail("department");
     default:
       return fail("role");
   }
 }
 
-/** The label to show for a profile, such as "Student, B.E. or B.Tech". */
+/** A profile in words, such as "College student, B.E. or B.Tech". */
 export function describeProfile(profile: Profile): string {
-  const label = <Id extends string>(options: readonly Option<Id>[], id: Id) =>
-    options.find((option) => option.id === id)?.label ?? id;
   switch (profile.role) {
-    case "student":
-      return `Student, ${label(DEGREES, profile.degree)}`;
+    case "school_student":
+      return `School student, ${labelOf(SCHOOL_CLASSES, profile.schoolClass)}`;
+    case "college_student":
+      return `College student, ${labelOf(DEGREES, profile.degree)}`;
     case "professional":
       return profile.track === "tech"
-        ? `Professional, ${label(JOB_ROLES.tech, profile.jobRole)}`
-        : `Professional, ${label(JOB_ROLES.non_tech, profile.jobRole)}`;
-    case "faculty":
-      return `Faculty, ${label(DEPARTMENTS, profile.department)}`;
+        ? `Professional, ${labelOf(JOB_ROLES.tech, profile.jobRole)}`
+        : `Professional, ${labelOf(JOB_ROLES.non_tech, profile.jobRole)}`;
   }
 }

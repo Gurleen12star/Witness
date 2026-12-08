@@ -1,4 +1,4 @@
-import { ADULT_AGE, ADULT_ROLES, LEGAL_VERSIONS, type Profile } from "@witness/shared";
+import { ADULT_AGE, ADULT_ROLES, LEGAL_VERSIONS, readProfile, type Profile } from "@witness/shared";
 import type { Selectable } from "kysely";
 import type { Db } from "../../db/db.js";
 import type { UserProfilesTable } from "../../db/schema.js";
@@ -6,43 +6,54 @@ import { AppError, conflict, forbidden } from "../../lib/errors.js";
 
 type ProfileRow = Pick<
   Selectable<UserProfilesTable>,
-  "role" | "degree" | "track" | "job_role" | "department"
+  "role" | "school_class" | "degree" | "track" | "job_role"
 >;
 
 /** A profile as database columns: exactly the answers its role has, the rest null. */
 export function profileRow(profile: Profile): ProfileRow {
-  const empty = { degree: null, track: null, job_role: null, department: null };
+  const empty = { school_class: null, degree: null, track: null, job_role: null };
   switch (profile.role) {
-    case "student":
-      return { ...empty, role: "student", degree: profile.degree };
+    case "school_student":
+      return { ...empty, role: "school_student", school_class: profile.schoolClass };
+    case "college_student":
+      return { ...empty, role: "college_student", degree: profile.degree };
     case "professional":
       return { ...empty, role: "professional", track: profile.track, job_role: profile.jobRole };
-    case "faculty":
-      return { ...empty, role: "faculty", department: profile.department };
   }
 }
 
-/** The stored columns as a Profile. The database's constraint guarantees they fit together. */
-export function readProfileRow(row: ProfileRow): Profile {
-  switch (row.role) {
-    case "student":
-      return { role: "student", degree: row.degree as never };
-    case "professional":
-      return row.track === "tech"
-        ? { role: "professional", track: "tech", jobRole: row.job_role as never }
-        : { role: "professional", track: "non_tech", jobRole: row.job_role as never };
-    case "faculty":
-      return { role: "faculty", department: row.department as never };
-  }
+/**
+ * The stored columns as a Profile, checked against today's lists. A value no longer offered
+ * reads as no profile rather than a wrong one.
+ */
+export function readProfileRow(row: ProfileRow): Profile | null {
+  const result = readProfile({
+    role: row.role,
+    schoolClass: row.school_class ?? undefined,
+    degree: row.degree ?? undefined,
+    track: row.track ?? undefined,
+    jobRole: row.job_role ?? undefined,
+  });
+  return result.ok ? result.profile : null;
 }
 
 export async function loadProfile(db: Db, userId: string): Promise<Profile | null> {
   const row = await db
     .selectFrom("user_profiles")
-    .select(["role", "degree", "track", "job_role", "department"])
+    .select(["role", "school_class", "degree", "track", "job_role"])
     .where("user_id", "=", userId)
     .executeTakeFirst();
   return row ? readProfileRow(row) : null;
+}
+
+/** Whether a student has finished the questionnaire that sets up their learning. */
+export async function isOnboarded(db: Db, userId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("onboarding")
+    .select("completed_at")
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  return row?.completed_at != null;
 }
 
 /**
@@ -64,7 +75,7 @@ export function assertCurrentLegal(input: { termsVersion: string; privacyVersion
 /**
  * Who may sign up at this age:
  * - below the minimum age, nobody;
- * - professionals and faculty must be adults (anyone younger is a student);
+ * - professionals must be adults (anyone younger signs up as a school or college student);
  * - a student under 18 needs a parent's consent first, and nothing about them is kept until then.
  */
 export function assertAgeAllowed(age: number, profile: Profile, minAge: number) {

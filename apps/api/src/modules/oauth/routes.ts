@@ -8,8 +8,8 @@ import { limit } from "../../lib/rate-limit.js";
 import { ipBucket, requestInfo } from "../../lib/request-info.js";
 import type { AuthContext } from "../auth/service.js";
 import { setSessionCookie } from "../auth/sessions.js";
-import { loadProfile } from "../auth/profile.js";
-import { publicUser } from "../auth/users.js";
+import { isOnboarded } from "../auth/profile.js";
+import { accountResponse } from "../auth/users.js";
 import { IdentityError } from "./identity.js";
 import { callbackQuery, finishBody, providerParam, startQuery } from "./schemas.js";
 import {
@@ -168,7 +168,8 @@ export function oauthRoutes(app: FastifyInstance) {
       return toWebsite(reply, "/auth/continue/?step=finish");
     }
     setSessionCookie(reply, config, outcome.session.token, outcome.session.expiresAt);
-    return toWebsite(reply, "/");
+    // New students go to the questionnaire first; others straight in.
+    return toWebsite(reply, (await isOnboarded(deps.db, outcome.user.id)) ? "/" : "/start/");
   });
 
   // What the "finish creating your account" page shows: provider, email and suggested name.
@@ -191,6 +192,6 @@ export function oauthRoutes(app: FastifyInstance) {
       finishBody.parse(request.body),
     );
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.status(201).send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
+    return reply.status(201).send(await accountResponse(deps.db, user));
   });
 }

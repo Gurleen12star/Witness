@@ -2,28 +2,42 @@ import { describe, expect, it } from "vitest";
 import {
   ageOn,
   DEGREES,
-  DEPARTMENTS,
   describeProfile,
   isRealDate,
   isStrongEnough,
   JOB_ROLES,
   readProfile,
   ROLES,
+  SCHOOL_CLASSES,
   todayInIndia,
-  TRACKS,
+  WORK_TRACKS,
 } from "./index.js";
 
 describe("option lists", () => {
   it("never repeat an id within a list", () => {
-    for (const list of [ROLES, DEGREES, TRACKS, DEPARTMENTS, JOB_ROLES.tech, JOB_ROLES.non_tech]) {
+    for (const list of [
+      ROLES,
+      SCHOOL_CLASSES,
+      DEGREES,
+      WORK_TRACKS,
+      JOB_ROLES.tech,
+      JOB_ROLES.non_tech,
+    ]) {
       const ids = list.map((option) => option.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
 
   it("use ids safe to store and short enough for the database", () => {
-    const all = [ROLES, DEGREES, TRACKS, DEPARTMENTS, JOB_ROLES.tech, JOB_ROLES.non_tech].flat();
-    for (const option of all) expect(option.id).toMatch(/^[a-z][a-z_]{1,31}$/);
+    const all = [
+      ROLES,
+      SCHOOL_CLASSES,
+      DEGREES,
+      WORK_TRACKS,
+      JOB_ROLES.tech,
+      JOB_ROLES.non_tech,
+    ].flat();
+    for (const option of all) expect(option.id).toMatch(/^[a-z][a-z0-9_]{1,31}$/);
   });
 
   it("keep tech and non-tech roles apart", () => {
@@ -34,9 +48,13 @@ describe("option lists", () => {
 
 describe("readProfile", () => {
   it("accepts each complete answer", () => {
-    expect(readProfile({ role: "student", degree: "bca" })).toEqual({
+    expect(readProfile({ role: "college_student", degree: "bca" })).toEqual({
       ok: true,
-      profile: { role: "student", degree: "bca" },
+      profile: { role: "college_student", degree: "bca" },
+    });
+    expect(readProfile({ role: "school_student", schoolClass: "class_11" })).toEqual({
+      ok: true,
+      profile: { role: "school_student", schoolClass: "class_11" },
     });
     expect(readProfile({ role: "professional", track: "tech", jobRole: "data_ai" })).toMatchObject({
       ok: true,
@@ -44,23 +62,26 @@ describe("readProfile", () => {
     expect(
       readProfile({ role: "professional", track: "non_tech", jobRole: "design" }),
     ).toMatchObject({ ok: true });
-    expect(readProfile({ role: "faculty", department: "cse_it" })).toMatchObject({ ok: true });
   });
 
   it("names the first missing question", () => {
     expect(readProfile({})).toMatchObject({ ok: false, field: "role" });
-    expect(readProfile({ role: "student" })).toMatchObject({ ok: false, field: "degree" });
+    expect(readProfile({ role: "school_student" })).toMatchObject({
+      ok: false,
+      field: "schoolClass",
+    });
+    expect(readProfile({ role: "college_student" })).toMatchObject({ ok: false, field: "degree" });
     expect(readProfile({ role: "professional" })).toMatchObject({ ok: false, field: "track" });
     expect(readProfile({ role: "professional", track: "tech" })).toMatchObject({
       ok: false,
       field: "jobRole",
     });
-    expect(readProfile({ role: "faculty" })).toMatchObject({ ok: false, field: "department" });
   });
 
-  it("refuses made-up answers and a role from the other track", () => {
+  it("refuses made-up answers, retired roles and a role from the other track", () => {
     expect(readProfile({ role: "admin" })).toMatchObject({ ok: false, field: "role" });
-    expect(readProfile({ role: "student", degree: "hacker" })).toMatchObject({
+    expect(readProfile({ role: "faculty" })).toMatchObject({ ok: false, field: "role" });
+    expect(readProfile({ role: "college_student", degree: "hacker" })).toMatchObject({
       ok: false,
       field: "degree",
     });
@@ -72,16 +93,19 @@ describe("readProfile", () => {
 
   it("keeps only the answers for the chosen role", () => {
     expect(
-      readProfile({ role: "faculty", department: "civil", degree: "bca", jobRole: "hr" }),
+      readProfile({ role: "school_student", schoolClass: "class_9", degree: "bca", jobRole: "hr" }),
     ).toEqual({
       ok: true,
-      profile: { role: "faculty", department: "civil" },
+      profile: { role: "school_student", schoolClass: "class_9" },
     });
   });
 
   it("describes a profile in words", () => {
-    expect(describeProfile({ role: "student", degree: "be_btech" })).toBe(
-      "Student, B.E. or B.Tech",
+    expect(describeProfile({ role: "college_student", degree: "be_btech" })).toBe(
+      "College student, B.E. or B.Tech",
+    );
+    expect(describeProfile({ role: "school_student", schoolClass: "class_10" })).toBe(
+      "School student, Class 10",
     );
     expect(describeProfile({ role: "professional", track: "non_tech", jobRole: "hr" })).toBe(
       "Professional, HR or recruiting",

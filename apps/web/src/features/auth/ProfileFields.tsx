@@ -1,11 +1,11 @@
 import {
   ADULT_AGE,
   DEGREES,
-  DEPARTMENTS,
   JOB_ROLES,
   ROLES,
-  TRACKS,
+  SCHOOL_CLASSES,
   todayInIndia,
+  WORK_TRACKS,
 } from "@witness/shared";
 import { useSyncExternalStore } from "react";
 import { pageHref, type PageId } from "@/config/site";
@@ -15,7 +15,7 @@ import { cardLink } from "./ui";
 
 export type ProfileValues = Pick<
   SignUpInput,
-  "dateOfBirth" | "role" | "degree" | "track" | "jobRole" | "department"
+  "dateOfBirth" | "role" | "schoolClass" | "degree" | "track" | "jobRole"
 >;
 
 type Props = {
@@ -45,7 +45,7 @@ function ageHint(dateOfBirth: string): string | undefined {
 
 /**
  * Date of birth, then "I am a…" and the one follow-up question for that answer: what they study,
- * tech or non-tech and their role, or their department. Questions for other answers stay hidden
+ * tech or non-tech and their role, or their class. Questions for other answers stay hidden
  * (and aren't sent), so the form stays short.
  */
 export function ProfileFields({ values, errors, onChange }: Props) {
@@ -74,8 +74,22 @@ export function ProfileFields({ values, errors, onChange }: Props) {
         error={errors.role}
       />
 
-      {values.role === "student" && (
+      {values.role === "school_student" && (
         // Alone on its row, so it takes the whole row where fields sit two to a row.
+        <div className="@md:col-span-2">
+          <SelectField
+            label="Which class are you in?"
+            name="schoolClass"
+            placeholder="Choose your class"
+            options={SCHOOL_CLASSES}
+            value={values.schoolClass}
+            onChange={(event) => onChange("schoolClass", event.target.value)}
+            error={errors.schoolClass}
+          />
+        </div>
+      )}
+
+      {values.role === "college_student" && (
         <div className="@md:col-span-2">
           <SelectField
             label="What are you studying?"
@@ -95,7 +109,7 @@ export function ProfileFields({ values, errors, onChange }: Props) {
             label="Do you work in tech?"
             name="track"
             placeholder="Choose tech or non-tech"
-            options={TRACKS}
+            options={WORK_TRACKS}
             value={values.track}
             onChange={(event) => {
               onChange("track", event.target.value);
@@ -116,20 +130,6 @@ export function ProfileFields({ values, errors, onChange }: Props) {
             />
           )}
         </>
-      )}
-
-      {values.role === "faculty" && (
-        <div className="@md:col-span-2">
-          <SelectField
-            label="Your department"
-            name="department"
-            placeholder="Choose your department"
-            options={DEPARTMENTS}
-            value={values.department}
-            onChange={(event) => onChange("department", event.target.value)}
-            error={errors.department}
-          />
-        </div>
       )}
     </>
   );

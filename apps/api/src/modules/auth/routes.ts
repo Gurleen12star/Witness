@@ -1,6 +1,6 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { isUuid } from "../../lib/ids.js";
-import { notFound, unauthorized } from "../../lib/errors.js";
+import { notFound } from "../../lib/errors.js";
 import { audit } from "../../lib/audit.js";
 import { requestInfo } from "../../lib/request-info.js";
 import {
@@ -27,16 +27,9 @@ import {
   revokeSession,
   sessionToken,
   setSessionCookie,
-  type ActiveSession,
 } from "./sessions.js";
-import { loadProfile } from "./profile.js";
-import { publicUser } from "./users.js";
-
-declare module "fastify" {
-  interface FastifyRequest {
-    session?: ActiveSession;
-  }
-}
+import { requireSession, signedIn } from "./guard.js";
+import { accountResponse } from "./users.js";
 
 /** Account routes, under /auth. */
 export function authRoutes(app: FastifyInstance) {
@@ -48,20 +41,7 @@ export function authRoutes(app: FastifyInstance) {
     log: request.log,
   });
 
-  /** Requires a signed-in student; puts their session on the request. */
-  async function authenticate(request: FastifyRequest, reply: FastifyReply) {
-    const token = sessionToken(request, config);
-    const session = token ? await readSession(deps.db, token, deps.clock.now()) : null;
-    if (!session) {
-      if (token) clearSessionCookie(reply, config);
-      throw unauthorized();
-    }
-    request.session = session;
-  }
-  const signedIn = (request: FastifyRequest): ActiveSession => {
-    if (!request.session) throw unauthorized();
-    return request.session;
-  };
+  const authenticate = requireSession(deps);
 
   // Account responses are personal: never cached by browsers or anything in between.
   app.addHook("onSend", async (_request, reply) => {
@@ -77,18 +57,18 @@ export function authRoutes(app: FastifyInstance) {
     const { token } = tokenBody.parse(request.body);
     const { user, session } = await completeSignUp(ctx(request), token);
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.status(201).send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
+    return reply.status(201).send(await accountResponse(deps.db, user));
   });
 
   app.post("/login", async (request, reply) => {
     const { user, session } = await logIn(ctx(request), logInBody.parse(request.body));
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
+    return reply.send(await accountResponse(deps.db, user));
   });
 
   app.get("/session", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
-    return { user: publicUser(user, await loadProfile(deps.db, user.id)) };
+    return { user: (await accountResponse(deps.db, user)).user };
   });
 
   app.post("/logout", async (request, reply) => {
@@ -159,7 +139,7 @@ export function authRoutes(app: FastifyInstance) {
     const { token, password } = resetBody.parse(request.body);
     const { user, session } = await resetPassword(ctx(request), token, password);
     setSessionCookie(reply, config, session.token, session.expiresAt);
-    return reply.send({ user: publicUser(user, await loadProfile(deps.db, user.id)) });
+    return reply.send(await accountResponse(deps.db, user));
   });
 
   app.post("/password/change", { preHandler: authenticate }, async (request, reply) => {

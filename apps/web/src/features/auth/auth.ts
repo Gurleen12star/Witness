@@ -22,10 +22,10 @@ export type SignUpInput = {
   confirmPassword: string;
   dateOfBirth: string;
   role: string;
+  schoolClass: string;
   degree: string;
   track: string;
   jobRole: string;
-  department: string;
   acceptTerms: boolean;
 };
 export type LogInInput = { email: string; password: string };
@@ -82,7 +82,7 @@ export function ageToday(dateOfBirth: string, now = new Date()): number | null {
 
 /** Checks the date of birth and the "I am a…" answers, shared by sign-up and finishing a sign-in. */
 export function validateProfile(
-  input: Pick<SignUpInput, "dateOfBirth" | "role" | "degree" | "track" | "jobRole" | "department">,
+  input: Pick<SignUpInput, "dateOfBirth" | "role" | "schoolClass" | "degree" | "track" | "jobRole">,
   now = new Date(),
 ): FieldErrors {
   const errors: FieldErrors = {};
@@ -97,7 +97,7 @@ export function validateProfile(
     errors[profile.field] = profile.message;
   } else if (age !== null && age < ADULT_AGE && ADULT_ROLES.includes(profile.profile.role)) {
     errors.role =
-      "Professionals and faculty must be 18 or over. If you're still studying, choose Student.";
+      "Working professionals must be 18 or over. If you're still studying, choose school or college student.";
   }
   return errors;
 }
@@ -229,12 +229,12 @@ async function refusal(response: Response, what: string): Promise<AuthOutcome> {
 
 /** The body the API expects for "I am a…", Terms acceptance and the versions shown. */
 export const profileBody = (
-  input: Pick<SignUpInput, "role" | "degree" | "track" | "jobRole" | "department">,
+  input: Pick<SignUpInput, "role" | "schoolClass" | "degree" | "track" | "jobRole">,
 ) => ({
   role: input.role,
-  ...(input.role === "student" ? { degree: input.degree } : {}),
+  ...(input.role === "school_student" ? { schoolClass: input.schoolClass } : {}),
+  ...(input.role === "college_student" ? { degree: input.degree } : {}),
   ...(input.role === "professional" ? { track: input.track, jobRole: input.jobRole } : {}),
-  ...(input.role === "faculty" ? { department: input.department } : {}),
 });
 export const legalBody = (accepted: boolean) => ({
   acceptTerms: accepted,

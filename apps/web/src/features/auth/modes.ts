@@ -22,10 +22,10 @@ export const EMPTY: Values = {
   confirmPassword: "",
   dateOfBirth: "",
   role: "",
+  schoolClass: "",
   degree: "",
   track: "",
   jobRole: "",
-  department: "",
   acceptTerms: false,
 };
 

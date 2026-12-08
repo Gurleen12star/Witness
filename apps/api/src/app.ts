@@ -92,7 +92,7 @@ export async function buildApp(
       callback(null, origin === config.APP_ORIGIN);
     },
     credentials: true,
-    methods: ["GET", "POST", "DELETE"],
+    methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Accept"],
     maxAge: 600,
   });

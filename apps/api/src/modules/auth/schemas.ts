@@ -55,10 +55,10 @@ export const token = z.string({ error: "This link is incomplete." }).min(1).max(
 /** "I am a…" and its follow-up question, flat so each maps to one form field. */
 const profileAnswers = {
   role: z.string().max(32).optional(),
+  schoolClass: z.string().max(32).optional(),
   degree: z.string().max(32).optional(),
   track: z.string().max(32).optional(),
   jobRole: z.string().max(32).optional(),
-  department: z.string().max(32).optional(),
 };
 
 /** Acceptance of the Terms and the Privacy Notice, with the versions the page showed. */
@@ -70,10 +70,10 @@ const legal = {
 
 type ProfileInput = {
   role?: string | undefined;
+  schoolClass?: string | undefined;
   degree?: string | undefined;
   track?: string | undefined;
   jobRole?: string | undefined;
-  department?: string | undefined;
 };
 
 /**

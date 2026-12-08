@@ -24,11 +24,11 @@ const student: SignUpInput = {
   password: "loops2026",
   confirmPassword: "loops2026",
   dateOfBirth: "2004-05-17",
-  role: "student",
+  role: "college_student",
+  schoolClass: "",
   degree: "be_btech",
   track: "",
   jobRole: "",
-  department: "",
   acceptTerms: true,
 };
 
@@ -69,7 +69,7 @@ describe("validation", () => {
       name: "Enter your name.",
       email: "Enter an email address like name@college.edu.",
       dateOfBirth: "Enter your date of birth.",
-      role: "Choose whether you're a student, a professional or faculty.",
+      role: "Choose school student, college student or working professional.",
       password: "Use at least 8 characters, with a letter and a number.",
       confirmPassword: "Type your password again.",
       acceptTerms: "Accept the Terms and Privacy Notice to continue.",
@@ -92,10 +92,15 @@ describe("validation", () => {
     expect(validateSignUp({ ...student, role: "professional", track: "tech" }, NOW)).toEqual({
       jobRole: "Choose your role.",
     });
-    expect(validateSignUp({ ...student, role: "faculty", department: "cse_it" }, NOW)).toEqual({});
+    expect(validateSignUp({ ...student, role: "school_student" }, NOW)).toEqual({
+      schoolClass: "Choose your class.",
+    });
+    expect(
+      validateSignUp({ ...student, role: "school_student", schoolClass: "class_10" }, NOW),
+    ).toEqual({});
   });
 
-  it("checks the age: real date, old enough, adults for professional and faculty", () => {
+  it("checks the age: real date, old enough, adults for working professionals", () => {
     expect(validateSignUp({ ...student, dateOfBirth: "2004-02-30" }, NOW).dateOfBirth).toBe(
       "Enter your date of birth.",
     );
@@ -108,7 +113,13 @@ describe("validation", () => {
     expect(validateSignUp({ ...student, dateOfBirth: "2009-01-01" }, NOW)).toEqual({});
     expect(
       validateSignUp(
-        { ...student, dateOfBirth: "2009-01-01", role: "faculty", department: "civil" },
+        {
+          ...student,
+          dateOfBirth: "2009-01-01",
+          role: "professional",
+          track: "tech",
+          jobRole: "security",
+        },
         NOW,
       ).role,
     ).toMatch(/18 or over/);
@@ -153,7 +164,7 @@ describe("signUp", () => {
     const fetchMock = respond(202, { status: "verify_email" });
     expect(
       await signUp(
-        { ...student, track: "tech", jobRole: "data_ai", department: "civil" },
+        { ...student, track: "tech", jobRole: "data_ai", schoolClass: "class_9" },
         { authEndpoint: "https://api.example/auth/" },
       ),
     ).toEqual({ kind: "check-email" });
@@ -164,7 +175,7 @@ describe("signUp", () => {
       password: "loops2026",
       confirmPassword: "loops2026",
       dateOfBirth: "2004-05-17",
-      role: "student",
+      role: "college_student",
       degree: "be_btech",
       acceptTerms: true,
       termsVersion: LEGAL_VERSIONS.terms,

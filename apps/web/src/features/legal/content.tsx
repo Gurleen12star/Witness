@@ -33,7 +33,7 @@ export const terms = (contact: string): LegalSection[] => [
           If you are under 18, a parent or lawful guardian must give their verifiable consent before
           your account is created, as India's Digital Personal Data Protection Act requires.
         </li>
-        <li>Accounts for working professionals and faculty are for adults only.</li>
+        <li>Accounts for working professionals are for adults only.</li>
         <li>
           Students whose college runs Witness use the account their college gives them, and their
           college's agreement with us also applies.
@@ -191,10 +191,17 @@ export const privacy = (contact: string): LegalSection[] => [
           </li>
           <li>
             <strong>
-              Whether you're a student, a professional or faculty, and your course, role or
-              department:
+              Whether you're a school student, a college student or a working professional, and your
+              class, course or role:
             </strong>{" "}
             to fit what Witness shows you to where you are.
+          </li>
+          <li>
+            <strong>
+              Your answers to the questions after sign-up (what you want to learn, your experience,
+              goals, target companies, learning style, daily time, deadline and stack):
+            </strong>{" "}
+            to build your learning plan and set up your workspace.
           </li>
           <li>
             <strong>If you sign in with Google, Microsoft or GitHub:</strong> that service's id for

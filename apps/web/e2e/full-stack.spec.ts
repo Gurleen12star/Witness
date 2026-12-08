@@ -57,7 +57,7 @@ test("a student signs up, confirms the email and is signed in", async ({ page })
   await page.getByLabel("Full name").fill("Priya Sharma");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Date of birth").fill("2004-05-17");
-  await page.getByLabel("I am a").selectOption("student");
+  await page.getByLabel("I am a").selectOption("college_student");
   await page.getByLabel("What are you studying?").selectOption("be_btech");
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Confirm password").fill(PASSWORD);
@@ -72,7 +72,7 @@ test("a student signs up, confirms the email and is signed in", async ({ page })
   expect(page.url()).not.toContain("token");
   const me = await whoAmI(page);
   expect(me?.email).toBe(email);
-  expect(me?.profile.description).toBe("Student, B.E. or B.Tech");
+  expect(me?.profile.description).toBe("College student, B.E. or B.Tech");
 });
 
 test("signing up again with the same email reveals nothing, and tells the owner", async ({
@@ -82,8 +82,9 @@ test("signing up again with the same email reveals nothing, and tells the owner"
   await page.getByLabel("Full name").fill("Someone Else");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Date of birth").fill("2001-01-01");
-  await page.getByLabel("I am a").selectOption("faculty");
-  await page.getByLabel("Your department").selectOption("cse_it");
+  await page.getByLabel("I am a").selectOption("professional");
+  await page.getByLabel("Do you work in tech?").selectOption("non_tech");
+  await page.getByLabel("Your role").selectOption("marketing");
   await page.getByLabel("Password", { exact: true }).fill("another-2026");
   await page.getByLabel("Confirm password").fill("another-2026");
   await page.getByRole("checkbox", { name: /I agree/ }).check();

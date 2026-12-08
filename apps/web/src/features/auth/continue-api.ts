@@ -105,7 +105,7 @@ export async function readPendingSignUp(config: AuthConfig): Promise<PendingSign
 
 export type FinishInput = Pick<
   SignUpInput,
-  "name" | "dateOfBirth" | "role" | "degree" | "track" | "jobRole" | "department" | "acceptTerms"
+  "name" | "dateOfBirth" | "role" | "schoolClass" | "degree" | "track" | "jobRole" | "acceptTerms"
 >;
 
 /** Creates the account for a first provider sign-in, once the student has answered the questions. */

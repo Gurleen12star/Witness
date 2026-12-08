@@ -208,19 +208,23 @@ describe("sign-up", () => {
         })
       ).json().error?.fields;
     expect(await fields({})).toEqual({ role: expect.any(String) });
-    expect(await fields({ role: "student" })).toEqual({ degree: "Choose what you're studying." });
+    expect(await fields({ role: "college_student" })).toEqual({
+      degree: "Choose what you're studying.",
+    });
+    expect(await fields({ role: "school_student" })).toEqual({ schoolClass: "Choose your class." });
     expect(await fields({ role: "professional" })).toEqual({ track: "Choose tech or non-tech." });
     expect(await fields({ role: "professional", track: "tech", jobRole: "design" })).toEqual({
       jobRole: "Choose your role.",
     });
-    expect(await fields({ role: "faculty" })).toEqual({ department: "Choose your department." });
+    // Faculty get their own portal later; it isn't a sign-up role.
+    expect(await fields({ role: "faculty" })).toEqual({ role: expect.any(String) });
     expect(await fields({ role: "admin" })).toEqual({ role: expect.any(String) });
   });
 
   it.each([
     [
-      { role: "student", degree: "bca" },
-      { role: "student", degree: "bca", description: "Student, BCA" },
+      { role: "college_student", degree: "bca" },
+      { role: "college_student", degree: "bca", description: "College student, BCA" },
     ],
     [
       { role: "professional", track: "tech", jobRole: "data_ai" },
@@ -241,8 +245,8 @@ describe("sign-up", () => {
       },
     ],
     [
-      { role: "faculty", department: "cse_it", degree: "ignored" },
-      { role: "faculty", department: "cse_it", description: "Faculty, Computer science or IT" },
+      { role: "school_student", schoolClass: "class_12", degree: "ignored" },
+      { role: "school_student", schoolClass: "class_12", description: "School student, Class 12" },
     ],
   ])("saves the profile %j", async (answers, expected) => {
     const c = client(h);
@@ -270,12 +274,13 @@ describe("sign-up", () => {
     }
   });
 
-  it("only lets adults sign up as professionals or faculty", async () => {
+  it("only lets adults sign up as working professionals", async () => {
     const response = await client(h).post("/auth/signup", {
       ...adult,
       dateOfBirth: "2009-06-01",
-      role: "faculty",
-      department: "cse_it",
+      role: "professional",
+      track: "tech",
+      jobRole: "software_developer",
     });
     expect(response.statusCode).toBe(400);
     expect(response.json().error).toMatchObject({

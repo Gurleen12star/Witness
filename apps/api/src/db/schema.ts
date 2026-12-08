@@ -1,4 +1,4 @@
-import type { Profile, Role, Track } from "@witness/shared";
+import type { OnboardingDraft, Profile, Role, Track } from "@witness/shared";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
 /** Set by the database on insert and never written by the API. */
@@ -101,10 +101,10 @@ export interface PendingSignupsTable {
 export interface UserProfilesTable {
   user_id: string;
   role: Role;
+  school_class: string | null;
   degree: string | null;
   track: Track | null;
   job_role: string | null;
-  department: string | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }
@@ -118,6 +118,16 @@ export interface PendingOAuthSignupsTable {
   display_name: string;
   created_at: CreatedAt;
   expires_at: Date;
+}
+
+export interface OnboardingTable {
+  user_id: string;
+  version: number;
+  /** Checked against the shared definitions of `version` before it's written. */
+  answers: ColumnType<OnboardingDraft, OnboardingDraft | undefined, OnboardingDraft>;
+  completed_at: Date | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
 }
 
 export interface RateLimitsTable {
@@ -137,6 +147,7 @@ export interface Database {
   pending_signups: PendingSignupsTable;
   pending_oauth_signups: PendingOAuthSignupsTable;
   user_profiles: UserProfilesTable;
+  onboarding: OnboardingTable;
   rate_limits: RateLimitsTable;
 }
 

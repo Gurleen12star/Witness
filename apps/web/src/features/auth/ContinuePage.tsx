@@ -381,20 +381,20 @@ const FINISH_ORDER: readonly Field[] = [
   "name",
   "dateOfBirth",
   "role",
+  "schoolClass",
   "degree",
   "track",
   "jobRole",
-  "department",
   "acceptTerms",
 ];
 const EMPTY_FINISH: FinishInput = {
   name: "",
   dateOfBirth: "",
   role: "",
+  schoolClass: "",
   degree: "",
   track: "",
   jobRole: "",
-  department: "",
   acceptTerms: false,
 };
 

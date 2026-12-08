@@ -83,7 +83,12 @@ function browser() {
 }
 
 const location = (response: LightMyRequestResponse) => new URL(String(response.headers.location));
-const finishDetails = { dateOfBirth: "2005-03-02", role: "student", degree: "bca", ...accepted };
+const finishDetails = {
+  dateOfBirth: "2005-03-02",
+  role: "college_student",
+  degree: "bca",
+  ...accepted,
+};
 
 describe("starting sign-in", () => {
   it("sends the student to the provider with a fresh state, remembered in a short-lived cookie", async () => {
@@ -134,7 +139,7 @@ describe("coming back from the provider", () => {
     expect(b.jar.has("__Host-witness_pending")).toBe(false);
     const consents = await h.db.selectFrom("consents").selectAll().execute();
     expect(consents.map((c) => c.purpose).sort()).toEqual(["privacy_notice", "terms"]);
-    expect(finished.json().user.profile).toMatchObject({ role: "student", degree: "bca" });
+    expect(finished.json().user.profile).toMatchObject({ role: "college_student", degree: "bca" });
   });
 
   it("signs a returning student straight in", async () => {
@@ -146,7 +151,8 @@ describe("coming back from the provider", () => {
     google.codes.set("again", identity({ email: "changed@gmail.com" }));
     const b = browser();
     const back = await b.signIn("again");
-    expect(location(back).toString()).toBe(`${APP_ORIGIN}/`);
+    // Not onboarded yet, so the questionnaire comes first.
+    expect(location(back).toString()).toBe(`${APP_ORIGIN}/start/`);
     const session = await b.get("/auth/session");
     // The same account, matched by the provider's id, not the email it now reports.
     expect(session.json().user.email).toBe("meera@gmail.com");
@@ -156,7 +162,7 @@ describe("coming back from the provider", () => {
     await signUpAndVerify(h, client(h), { email: "meera@gmail.com" });
     google.codes.set("link", identity());
     const b = browser();
-    expect(location(await b.signIn("link")).pathname).toBe("/");
+    expect(location(await b.signIn("link")).pathname).toBe("/start/");
     expect(h.mailer.lastTo("meera@gmail.com")?.subject).toBe(
       "Google can now sign you in to Witness",
     );

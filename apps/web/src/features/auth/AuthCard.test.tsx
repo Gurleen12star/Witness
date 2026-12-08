@@ -10,7 +10,7 @@ async function fillSignUp(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Full name"), "Priya Sharma");
   await user.type(screen.getByLabelText("Email"), "priya@college.edu");
   fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2004-05-17" } });
-  await user.selectOptions(screen.getByLabelText("I am a"), "student");
+  await user.selectOptions(screen.getByLabelText("I am a"), "college_student");
   await user.selectOptions(screen.getByLabelText("What are you studying?"), "be_btech");
   await user.type(screen.getByLabelText("Password"), "loops2026");
   await user.type(screen.getByLabelText("Confirm password"), "loops2026");
@@ -89,7 +89,11 @@ describe("AuthCard", () => {
     const role = screen.getByLabelText("I am a");
     expect(screen.queryByLabelText("What are you studying?")).not.toBeInTheDocument();
 
-    await user.selectOptions(role, "student");
+    expect(within(role).queryByRole("option", { name: /faculty/i })).not.toBeInTheDocument();
+    await user.selectOptions(role, "school_student");
+    expect(screen.getByLabelText("Which class are you in?")).toBeInTheDocument();
+    await user.selectOptions(role, "college_student");
+    expect(screen.queryByLabelText("Which class are you in?")).not.toBeInTheDocument();
     expect(screen.getByLabelText("What are you studying?")).toBeInTheDocument();
 
     await user.selectOptions(role, "professional");
@@ -106,9 +110,6 @@ describe("AuthCard", () => {
     expect(
       within(screen.getByLabelText("Your role")).getByRole("option", { name: "Marketing" }),
     ).toBeInTheDocument();
-
-    await user.selectOptions(role, "faculty");
-    expect(screen.getByLabelText("Your department")).toBeInTheDocument();
   });
 
   it("says the age back as the date of birth is entered", () => {

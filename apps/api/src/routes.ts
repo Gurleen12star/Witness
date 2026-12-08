@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { authRoutes } from "./modules/auth/routes.js";
 import { oauthRoutes } from "./modules/oauth/routes.js";
+import { onboardingRoutes } from "./modules/onboarding/routes.js";
 
 /** Every route the API serves, besides health checks. */
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -17,5 +18,12 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       done();
     },
     { prefix: "/auth/oauth" },
+  );
+  await app.register(
+    (instance, _options, done) => {
+      onboardingRoutes(instance);
+      done();
+    },
+    { prefix: "/me/onboarding" },
   );
 }
