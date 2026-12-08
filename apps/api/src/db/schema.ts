@@ -1,4 +1,12 @@
-import type { OnboardingDraft, Profile, Role, Track } from "@witness/shared";
+import type {
+  CheckResult,
+  Files,
+  Flowchart,
+  OnboardingDraft,
+  Profile,
+  Role,
+  Track,
+} from "@witness/shared";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
 /** Set by the database on insert and never written by the API. */
@@ -130,6 +138,91 @@ export interface OnboardingTable {
   updated_at: UpdatedAt;
 }
 
+export interface LessonProgressTable {
+  user_id: string;
+  lesson_id: string;
+  completed_at: Defaulted<Date>;
+}
+
+export interface TaskProgressTable {
+  user_id: string;
+  task_id: string;
+  hints_used: Defaulted<number>;
+  failed_submissions: Defaulted<number>;
+  best_points: Defaulted<number>;
+  solved_at: Date | null;
+  /** The editor's files and flowchart, saved as the student types. */
+  draft: TaskDraft | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export type TaskDraft = { files: Files; flowchart: Flowchart | null };
+
+/** A test's results per question, kept so the student can replay them after the test. */
+export type TestResults = Record<string, { points: number; max: number; results: CheckResult[] }>;
+
+export interface TestSessionsTable {
+  id: string;
+  user_id: string;
+  test_id: string;
+  set_index: number;
+  task_ids: string[];
+  answers: Defaulted<Record<string, TaskDraft>>;
+  started_at: Date;
+  deadline_at: Date;
+  submitted_at: Date | null;
+  tab_leaves: Defaulted<number>;
+  auto_submitted: Defaulted<boolean>;
+  points: number | null;
+  max_points: number | null;
+  passed: boolean | null;
+  results: TestResults | null;
+}
+
+export type RunMode = "lesson" | "task" | "test";
+
+export interface RunsTable {
+  id: string;
+  user_id: string;
+  ref_id: string;
+  mode: RunMode;
+  kind: "run" | "submit";
+  test_session_id: string | null;
+  files: Files;
+  flowchart: Flowchart | null;
+  results: CheckResult[] | null;
+  passed: boolean | null;
+  points: number | null;
+  created_at: Defaulted<Date>;
+}
+
+export type IntegrityKind = "paste_blocked" | "tab_hidden" | "fullscreen_exit";
+
+export interface IntegrityEventsTable {
+  id: string;
+  user_id: string;
+  ref_id: string;
+  kind: IntegrityKind;
+  test_session_id: string | null;
+  created_at: Defaulted<Date>;
+}
+
+export interface CoachMessagesTable {
+  id: string;
+  user_id: string;
+  ref_id: string;
+  role: "student" | "witty";
+  text: string;
+  created_at: Defaulted<Date>;
+}
+
+export interface CoachMemoryTable {
+  user_id: string;
+  notes: Defaulted<string[]>;
+  updated_at: UpdatedAt;
+}
+
 export interface RateLimitsTable {
   key: string;
   hits: number;
@@ -149,6 +242,13 @@ export interface Database {
   user_profiles: UserProfilesTable;
   onboarding: OnboardingTable;
   rate_limits: RateLimitsTable;
+  lesson_progress: LessonProgressTable;
+  task_progress: TaskProgressTable;
+  test_sessions: TestSessionsTable;
+  runs: RunsTable;
+  integrity_events: IntegrityEventsTable;
+  coach_messages: CoachMessagesTable;
+  coach_memory: CoachMemoryTable;
 }
 
 export type User = Selectable<UsersTable>;
