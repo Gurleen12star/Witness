@@ -15,6 +15,10 @@ function themeBoot(): Plugin {
 }
 
 export default defineConfig({
+  // Where the site is served from. "/" for a real domain. Previews that serve it from a sub-path
+  // build with VITE_BASE=./ so every page, stylesheet and lazily loaded chunk is found relative to
+  // the page, not the server's root.
+  base: process.env.VITE_BASE || "/",
   plugins: [react(), tailwindcss(), themeBoot()],
   // Set once per build and baked into both the prerendered HTML and the browser bundle, so the
   // two always agree (a year read in the browser would mismatch the HTML after New Year).

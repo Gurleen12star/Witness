@@ -53,3 +53,18 @@ export function buildFontPreloads(assetNames) {
     )
     .join("\n    ");
 }
+
+/** Files at the site's root that pages link to from their <head>. */
+const ROOT_LINKS =
+  /(\s(?:href|src)=")\/(assets\/|favicon\.svg|apple-touch-icon\.png|site\.webmanifest)/g;
+
+/**
+ * For a build served from a sub-path (VITE_BASE=./): points the root links that the prerender
+ * adds (icons, manifest, font preloads) at the right place from this page's folder, as Vite
+ * already does for scripts and styles. `file` is the page's path in dist, e.g. "auth/index.html".
+ */
+export function relativeToPage(html, file) {
+  const depth = file.split("/").length - 1;
+  const prefix = depth === 0 ? "./" : "../".repeat(depth);
+  return html.replace(ROOT_LINKS, (_, attribute, target) => `${attribute}${prefix}${target}`);
+}

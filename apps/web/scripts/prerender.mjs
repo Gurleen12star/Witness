@@ -18,6 +18,7 @@ import {
   buildRobots,
   buildSitemap,
   injectIntoTemplate,
+  relativeToPage,
 } from "./prerender-lib.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -36,18 +37,21 @@ const PAGES = [
 const server = await import(pathToFileURL(`${ssrDir}/entry-server.js`).href);
 const siteUrl = server.normalizeSiteUrl(process.env.SITE_URL);
 const fontPreloads = buildFontPreloads(await readdir(`${distDir}/assets`));
+// A preview served from a sub-path builds with VITE_BASE=./ (see vite.config.ts).
+const relativeBase = process.env.VITE_BASE === "./";
 
 const scriptHashes = new Set();
 
 for (const page of PAGES) {
   const path = `${distDir}/${page.file}`;
   const template = await readFile(path, "utf8");
-  const html = injectIntoTemplate(template, {
+  const injected = injectIntoTemplate(template, {
     appHtml: await server.render(page.id),
     headTags: [server.buildHeadTags({ siteUrl, page: page.id }), fontPreloads]
       .filter(Boolean)
       .join("\n    "),
   });
+  const html = relativeBase ? relativeToPage(injected, page.file) : injected;
   assertInOrder(html, `dist/${page.file}`);
   for (const hash of inlineScriptHashes(html)) scriptHashes.add(hash);
   await writeFile(path, html);

@@ -5,6 +5,7 @@ import {
   buildSitemap,
   assertInOrder,
   injectIntoTemplate,
+  relativeToPage,
 } from "./prerender-lib.mjs";
 
 describe("injectIntoTemplate", () => {
@@ -69,5 +70,23 @@ describe("buildFontPreloads", () => {
     expect(html).toBe(
       '<link rel="preload" href="/assets/ibm-plex-sans-latin-wght-normal-IvpUvPa2.woff2" as="font" type="font/woff2" crossorigin />',
     );
+  });
+});
+
+describe("relativeToPage", () => {
+  const head =
+    '<link rel="icon" href="/favicon.svg" /><link rel="preload" href="/assets/font.woff2" />' +
+    '<link rel="manifest" href="/site.webmanifest" /><a href="/elsewhere/">x</a>';
+
+  it("points root links at the right place from each page's folder", () => {
+    expect(relativeToPage(head, "index.html")).toContain('href="./favicon.svg"');
+    const nested = relativeToPage(head, "auth/continue/index.html");
+    expect(nested).toContain('href="../../favicon.svg"');
+    expect(nested).toContain('href="../../assets/font.woff2"');
+    expect(nested).toContain('href="../../site.webmanifest"');
+  });
+
+  it("leaves other links alone", () => {
+    expect(relativeToPage(head, "auth/index.html")).toContain('href="/elsewhere/"');
   });
 });
