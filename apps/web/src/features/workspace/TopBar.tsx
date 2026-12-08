@@ -13,6 +13,7 @@ type Props = {
   quiet: boolean;
   onQuiet: () => void;
   onTour: () => void;
+  onShortcuts: () => void;
   children?: ReactNode;
 };
 
@@ -29,6 +30,7 @@ export function TopBar({
   quiet,
   onQuiet,
   onTour,
+  onShortcuts,
   children,
 }: Props) {
   return (
@@ -105,6 +107,26 @@ export function TopBar({
         >
           <circle cx="10" cy="10" r="7.5" />
           <path d="M7.8 7.8a2.3 2.3 0 1 1 3.1 2.2c-.6.2-.9.7-.9 1.3v.4M10 14.2v.1" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        onClick={onShortcuts}
+        aria-label="Keyboard shortcuts"
+        aria-keyshortcuts="?"
+        className={`${iconButton} hidden lg:inline-flex`}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <rect x="2.5" y="5" width="15" height="10" rx="2" />
+          <path d="M5.5 8h1M9.5 8h1M13.5 8h1M5.5 12h9" />
         </svg>
       </button>
       <button

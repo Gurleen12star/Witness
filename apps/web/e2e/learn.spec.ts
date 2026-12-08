@@ -26,7 +26,13 @@ async function expectAccessible(page: Page, where: string) {
 }
 
 const skipTour = (page: Page) =>
-  page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+  page.addInitScript(() => {
+    try {
+      localStorage.setItem("witness-tour-done", "1");
+    } catch {
+      // The sandboxed frames that run code have no storage.
+    }
+  });
 
 test("a new student gets the tour, and it doesn't come back once skipped", async ({ page }) => {
   await page.goto("/learn/");
@@ -115,4 +121,121 @@ test("an unknown lesson says so and offers to try again", async ({ page }) => {
   await skipTour(page);
   await page.goto("/learn/?lesson=html-9-9");
   await expect(page.getByRole("alert")).toContainText("doesn't exist");
+});
+
+/** Types into the code editor at a person's pace (Monaco drops keys typed faster than anyone can). */
+async function typeCode(page: Page, text: string) {
+  const editor = page.locator("[data-editor=monaco]");
+  await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 30_000 });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type(text, { delay: 20 });
+}
+
+const pageFrame = (page: Page) =>
+  page.frameLocator('iframe[title="Your page"]').frameLocator('iframe[title="Your page"]');
+
+const doneLessons = (page: Page, lessons: string[]) =>
+  page.addInitScript((ids) => {
+    try {
+      localStorage.setItem("witness-tour-done", "1");
+      // Only on the first visit: a reload keeps what the test saved.
+      if (!localStorage.getItem("witness-demo-progress")) {
+        localStorage.setItem(
+          "witness-demo-progress",
+          JSON.stringify({ lessons: ids, tasks: {}, drafts: {} }),
+        );
+      }
+    } catch {
+      // The sandboxed frames have no storage.
+    }
+  }, lessons);
+
+test.describe("writing and running code", () => {
+  test.skip(({ isMobile }) => isMobile, "Tasks need a laptop or tablet; phones get lessons");
+
+  test("a student writes a page, sees it as they type, and sees what its script prints", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, []);
+    await page.goto("/learn/?lesson=html-1-1");
+    await page.getByRole("button", { name: "Start in the editor" }).click();
+    await typeCode(page, "<h1>Hello, Witness</h1>");
+    await expect(pageFrame(page).getByRole("heading", { name: "Hello, Witness" })).toBeVisible();
+    await page.keyboard.type("\n<script>\nconsole.log('made by me');\n</script>", { delay: 20 });
+    await page.getByRole("button", { name: /^Run/ }).click();
+    await expect(page.getByRole("tab", { name: /Console/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(
+      page.getByRole("tabpanel", { name: "Console" }).getByText("made by me", { exact: true }),
+    ).toBeVisible();
+    // The message says where it came from, and clicking that goes to the line.
+    await expect(page.getByRole("button", { name: "index.html:3" })).toBeVisible();
+  });
+
+  test("a student solves a task's visible tests, and the work is saved", async ({ page }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, ["js-1-1", "js-1-2"]);
+    await page.goto("/learn/?task=js-1-medium");
+    await typeCode(page, "function area(width, height) {\nreturn width + height;");
+    await page.getByRole("button", { name: /^Run/ }).click();
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/2");
+    await expect(page.getByText("Expected").first()).toBeVisible();
+    await typeCode(page, "function area(width, height) {\nreturn width * height;");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("2/2");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.locator("[data-editor=monaco] .view-lines")).toContainText("width * height", {
+      timeout: 30_000,
+    });
+  });
+
+  test("a loop that never ends is stopped, and the page stays usable", async ({ page }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, ["js-1-1", "js-1-2"]);
+    await page.goto("/learn/?task=js-1-easy");
+    await typeCode(page, "let i = 0;\nwhile (true) {\ni = i + 1;");
+    await page.getByRole("button", { name: /^Run/ }).click();
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/1", {
+      timeout: 15_000,
+    });
+    await page.getByRole("tab", { name: /Console/ }).click();
+    await expect(page.getByText(/ran for too long/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled();
+  });
+
+  test("pasting into a task is refused, with a reason", async ({ page }) => {
+    test.setTimeout(60_000);
+    await doneLessons(page, ["js-1-1", "js-1-2"]);
+    await page.goto("/learn/?task=js-1-easy");
+    const editor = page.locator("[data-editor=monaco]");
+    await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 30_000 });
+    await editor.click();
+    await editor.evaluate((element) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "console.log('copied');");
+      const target = element.querySelector("textarea, .native-edit-context") ?? element;
+      target.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await expect(page.getByText("Pasting is off in tasks.")).toBeVisible();
+    await expect(editor.locator(".view-lines")).not.toContainText("copied");
+  });
+
+  test("the shortcuts open with ? and close with Escape", async ({ page }) => {
+    await doneLessons(page, []);
+    await page.goto("/learn/?lesson=html-1-1");
+    await expect(page.locator("#lesson-title")).toBeVisible();
+    await page.locator("body").press("?");
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
 });

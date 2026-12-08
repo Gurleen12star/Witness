@@ -12,13 +12,17 @@ import {
 } from "@witness/content";
 import { readFlowchart, type Files, type Stack } from "@witness/shared";
 import { DEMO_STACK_KEY } from "@/features/auth/demo";
-import { LearnError, type LearnSource } from "./source";
+import { LearnError, type LearnSource, type SavedRun } from "./source";
 
 /**
  * The preview's source: the bundled content, with progress in this browser. Only preview builds
  * include this file (see `sourceFor`).
  */
 const PROGRESS_KEY = "witness-demo-progress";
+
+/** The preview keeps the last few runs of each lesson or task. */
+const RUNS_KEPT = 20;
+const RUNS_KEY = "witness-demo-runs";
 
 type Saved = {
   lessons: string[];
@@ -135,6 +139,44 @@ export function localSource(): LearnSource {
       store(saved);
       return Promise.resolve();
     },
+    recordRun(run) {
+      const runs = loadRuns();
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const createdAt = new Date().toISOString();
+      const passed = run.results.length ? run.results.every((result) => result.passed) : null;
+      const saved: SavedRun = {
+        id,
+        kind: "run",
+        passed,
+        points: null,
+        createdAt,
+        refId: run.refId,
+        mode: run.mode,
+        files: cleanFiles(run.files),
+        flowchart: run.flowchart,
+        results: run.results,
+      };
+      const others = runs.filter((entry) => entry.refId === run.refId).slice(0, RUNS_KEPT - 1);
+      storeRuns([saved, ...others, ...runs.filter((entry) => entry.refId !== run.refId)]);
+      return Promise.resolve({ id, createdAt });
+    },
+    runs(refId) {
+      return Promise.resolve(
+        loadRuns()
+          .filter((entry) => entry.refId === refId)
+          .map(({ id, kind, passed, points, createdAt }) => ({
+            id,
+            kind,
+            passed,
+            points,
+            createdAt,
+          })),
+      );
+    },
+    run(id) {
+      const found = loadRuns().find((entry) => entry.id === id);
+      return found ? Promise.resolve(found) : Promise.reject(notFound("run"));
+    },
     saveDraft(taskId, draft) {
       const saved = load();
       saved.drafts[taskId] = { files: cleanFiles(draft.files), flowchart: draft.flowchart };
@@ -148,4 +190,25 @@ function courseModules() {
   return coursePath(stack()).flatMap(
     (id) => getCourse(id)?.levels.flatMap((level) => level.modules) ?? [],
   );
+}
+
+function loadRuns(): SavedRun[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(RUNS_KEY) ?? "[]");
+    return Array.isArray(value)
+      ? (value as SavedRun[]).filter(
+          (entry) => typeof entry.id === "string" && typeof entry.refId === "string",
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeRuns(runs: SavedRun[]) {
+  try {
+    localStorage.setItem(RUNS_KEY, JSON.stringify(runs.slice(0, 200)));
+  } catch {
+    // Full: the oldest runs are dropped next time; this one lasts for the visit.
+  }
 }

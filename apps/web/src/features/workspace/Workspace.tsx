@@ -2,7 +2,10 @@ import type { PublicTask, TaskProgress, Workspace as WorkspaceData } from "@witn
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pageHref } from "@/config/site";
-import { CodeArea } from "./CodeArea";
+import { CodeArea, type CodeAreaControls } from "./CodeArea";
+import { Shortcuts } from "./editor/Shortcuts";
+import { ZoomButtons } from "./editor/zoom";
+import { useEditorSize } from "./editor/zoom-state";
 import { CoachPanel } from "./CoachPanel";
 import { CourseDrawer } from "./CourseDrawer";
 import { LessonPanel } from "./LessonPanel";
@@ -47,6 +50,12 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [tour, setTour] = useState(() => !tourDone());
   const [coachOpen, setCoachOpen] = useState(false);
   const [quiet, setQuiet] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const codeArea = useRef<CodeAreaControls>(null);
+  const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
+  const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "offline">("idle");
+  const [fontSize, setFontSize] = useEditorSize();
+  const editing = useRef(false);
   const heading = useRef<HTMLDivElement>(null);
   const focusOnLoad = useRef(false);
 
@@ -78,6 +87,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       .then((loaded) => {
         if (!live) return;
         setContent(loaded);
+        editing.current = false;
         setEditor(editorFor(loaded));
         if (focusOnLoad.current) {
           focusOnLoad.current = false;
@@ -128,6 +138,75 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     setPane("code");
   }, []);
 
+  const changeEditor = useCallback((next: EditorState) => {
+    editing.current = true;
+    setEditor(next);
+  }, []);
+
+  // Task work saves itself a moment after the student stops typing.
+  useEffect(() => {
+    if (content.kind !== "task" || !editing.current || locked) return;
+    const taskId = content.task.id;
+    const timer = setTimeout(() => {
+      setSaved("saving");
+      source
+        .saveDraft(taskId, { files: editor.files, flowchart: editor.flowchart })
+        .then(() => setSaved("saved"))
+        .catch(() => setSaved("offline"));
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [editor, content, source, locked]);
+
+  const pasteBlocked = useCallback(() => {
+    setNotice({
+      text: "Pasting is off in tasks. Type it yourself: that's how it sticks.",
+      at: Date.now(),
+    });
+  }, []);
+
+  // Shortcuts that work anywhere in the workspace.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      const typing =
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
+      if (mod && event.key === "Enter") {
+        event.preventDefault();
+        codeArea.current?.run();
+      } else if (mod && (event.key === "=" || event.key === "+")) {
+        event.preventDefault();
+        setFontSize((size) => size + 1);
+      } else if (mod && event.key === "-") {
+        event.preventDefault();
+        setFontSize((size) => size - 1);
+      } else if (mod && event.key === ".") {
+        event.preventDefault();
+        setQuiet((value) => !value);
+      } else if (mod && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        setNotice({
+          text:
+            content.kind === "task"
+              ? "Saved. Your work also saves as you type."
+              : "Lessons keep your code while this page is open.",
+          at: Date.now(),
+        });
+      } else if (event.key === "?" && !typing && !mod) {
+        event.preventDefault();
+        setShortcuts(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [content.kind, setFontSize]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const trail = place
     ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
     : ["Witness"];
@@ -157,6 +236,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         quiet={quiet}
         onQuiet={() => setQuiet((value) => !value)}
         onTour={() => setTour(true)}
+        onShortcuts={() => setShortcuts(true)}
       >
         <button
           type="button"
@@ -220,7 +300,25 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         </div>
 
         <div className={`min-h-0 min-w-0 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}>
-          <CodeArea editor={editor} onChange={setEditor} mode={mode} locked={locked} />
+          <CodeArea
+            key={view ? `${view.kind}:${view.id}` : "none"}
+            editor={editor}
+            onChange={changeEditor}
+            mode={mode}
+            refId={view?.id ?? null}
+            task={content.kind === "task" ? content.task : null}
+            locked={locked}
+            source={source}
+            fontSize={fontSize}
+            onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
+            controls={codeArea}
+            actions={
+              <>
+                {mode === "task" && <SaveState state={saved} />}
+                <ZoomButtons size={fontSize} onSize={setFontSize} />
+              </>
+            }
+          />
         </div>
 
         <div
@@ -272,6 +370,20 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       </nav>
 
       {tour && <Tour onDone={() => setTour(false)} />}
+      <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-16 z-40 flex justify-center px-4 lg:bottom-6"
+      >
+        {notice && (
+          <p
+            key={notice.at}
+            className="animate-fade-in rounded-xl bg-ink px-4 py-2.5 text-center text-[0.875rem] text-canvas shadow-xl"
+          >
+            {notice.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -294,6 +406,18 @@ function editorFor(content: Content): EditorState {
       : { files: content.task.starter, flowchart: null, given: false };
   }
   return EMPTY;
+}
+
+function SaveState({ state }: { state: "idle" | "saving" | "saved" | "offline" }) {
+  if (state === "idle") return null;
+  return (
+    <span
+      aria-live="polite"
+      className={`hidden shrink-0 px-1 text-[0.75rem] sm:inline ${state === "offline" ? "text-signal" : "text-muted"}`}
+    >
+      {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Not saved: offline"}
+    </span>
+  );
 }
 
 function PanelSkeleton() {

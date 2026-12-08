@@ -1,5 +1,5 @@
 import type { Draft, PublicTask, TaskProgress, Workspace } from "@witness/content";
-import type { Lesson } from "@witness/shared";
+import type { CheckResult, Files, Flowchart, Lesson } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
 /**
@@ -14,7 +14,35 @@ export interface LearnSource {
   task(id: string): Promise<{ task: PublicTask; progress: TaskProgress }>;
   completeLesson(id: string): Promise<void>;
   saveDraft(taskId: string, draft: Draft): Promise<void>;
+  /** Keeps a run for replay. */
+  recordRun(run: RunRecord): Promise<{ id: string; createdAt: string }>;
+  runs(refId: string): Promise<RunSummary[]>;
+  run(id: string): Promise<SavedRun>;
 }
+
+export type RunRecord = {
+  refId: string;
+  mode: "lesson" | "task";
+  files: Files;
+  flowchart: Flowchart | null;
+  results: CheckResult[];
+};
+
+export type RunSummary = {
+  id: string;
+  kind: "run" | "submit";
+  passed: boolean | null;
+  points: number | null;
+  createdAt: string;
+};
+
+export type SavedRun = RunSummary & {
+  refId: string;
+  mode: "lesson" | "task" | "test";
+  files: Files;
+  flowchart: Flowchart | null;
+  results: CheckResult[];
+};
 
 /** Why loading stopped, in a form the page can act on. */
 export class LearnError extends Error {
@@ -33,6 +61,12 @@ const TIMEOUT_MS = 15_000;
 const apiBase = (config: AuthConfig) => (config.authEndpoint ?? "").replace(/\/auth\/?$/, "");
 
 async function call<T>(config: AuthConfig, path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(config, path, init);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+async function send(config: AuthConfig, path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(endpoint(apiBase(config), path), {
@@ -47,7 +81,7 @@ async function call<T>(config: AuthConfig, path: string, init: RequestInit = {})
   } catch {
     throw new LearnError("offline", "Witness can't be reached. Check your connection.");
   }
-  if (response.ok) return (await response.json()) as T;
+  if (response.ok) return response;
   const error = await readError(response);
   if (response.status === 401) throw new LearnError("signed-out", "Log in to continue.");
   if (error?.code === "onboarding_required") throw new LearnError("needs-plan", error.message);
@@ -74,6 +108,13 @@ export function remoteSource(config: AuthConfig): LearnSource {
         body: JSON.stringify(draft),
       });
     },
+    recordRun: async (run) =>
+      (await call<{ run: { id: string; createdAt: string } }>(config, "learn/runs", post(run))).run,
+    runs: async (refId) =>
+      (await call<{ runs: RunSummary[] }>(config, `learn/runs?ref=${encodeURIComponent(refId)}`))
+        .runs,
+    run: async (id) =>
+      (await call<{ run: SavedRun }>(config, `learn/runs/${encodeURIComponent(id)}`)).run,
   };
 }
 

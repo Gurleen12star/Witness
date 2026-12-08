@@ -14,7 +14,7 @@ export type LayoutProblem = { kind: string; where: string; text: string; detail:
  * - `sideways`: anything making the page scroll sideways
  *
  * Text inside SVG drawings is checked by the drawing's own tests, and screen-reader-only text is
- * skipped.
+ * skipped, as is text in the code editor and the flowchart canvas, which scroll and zoom by design.
  */
 export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutProblem[]> {
   return page.evaluate((scopeSelector) => {
@@ -38,6 +38,8 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
 
     const shown = (element: Element) => {
       if (element.closest(".sr-only, [hidden], svg, noscript, template")) return false;
+      // The code editor and the flowchart canvas draw, scroll and zoom their own contents.
+      if (element.closest(".monaco-editor, .react-flow")) return false;
       // A closed disclosure's answer isn't drawn; its question (the summary) is.
       const closed = element.closest("details:not([open])");
       if (closed && !element.closest("summary")) return false;

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <!--
+      Runs students' code, apart from Witness. Witness frames this page with
+      sandbox="allow-scripts" (no allow-same-origin), so it has an origin of its own and can't
+      read Witness's cookies or storage. Each run gets a fresh inner frame, sandboxed the same way,
+      which inherits this policy: inline scripts and styles run, but nothing can be fetched or
+      sent, and no form can submit anywhere.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: https:; font-src data:; frame-src 'self' about: data:; child-src 'self' about: data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Your page</title>
+    <style>
+      html,
+      body,
+      iframe {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      (function () {
+        "use strict";
+        var inner = null;
+        var run = 0;
+
+        function start(message) {
+          if (inner) inner.remove();
+          run = message.id;
+          inner = document.createElement("iframe");
+          inner.setAttribute("sandbox", "allow-scripts");
+          inner.setAttribute("title", "Your page");
+          inner.srcdoc = String(message.html);
+          document.body.appendChild(inner);
+        }
+
+        window.addEventListener("message", function (event) {
+          var data = event.data;
+          if (!data || typeof data !== "object") return;
+          if (event.source === window.parent) {
+            if (data.type === "run" && typeof data.html === "string") start(data);
+            else if (data.type === "call" && inner && inner.contentWindow)
+              inner.contentWindow.postMessage(data, "*");
+            else if (data.type === "clear" && inner) {
+              inner.remove();
+              inner = null;
+            }
+            return;
+          }
+          if (inner && event.source === inner.contentWindow && data.source === "witness-run") {
+            var relay = {};
+            for (var key in data) relay[key] = data[key];
+            relay.run = run;
+            window.parent.postMessage(relay, "*");
+          }
+        });
+
+        window.parent.postMessage({ source: "witness-runner", type: "ready" }, "*");
+      })();
+    </script>
+  </body>
+</html>

@@ -869,3 +869,64 @@ dialog.drawer::backdrop {
     animation: none !important;
   }
 }
+
+/* Lines lit in the editor: a flowchart box's lines or a replay step, Witty's edits, an error. */
+.editor-line-focus {
+  background: color-mix(in srgb, var(--signal) 14%, transparent);
+}
+.editor-line-focus-gutter {
+  border-left: 3px solid var(--signal);
+}
+.editor-line-witty {
+  background: color-mix(in srgb, var(--code-keyword) 12%, transparent);
+}
+.editor-line-witty-gutter {
+  border-left: 3px solid var(--code-keyword);
+}
+.editor-line-error {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+}
+.editor-line-error-gutter {
+  border-left: 3px solid #dc2626;
+}
+
+/* The flowchart canvas, in the site's colours. */
+.flow-canvas {
+  --xy-background-color: var(--surface);
+  --xy-background-pattern-dots-color-default: var(--line-strong);
+  --xy-edge-stroke-default: var(--muted);
+  --xy-edge-stroke-selected-default: var(--signal);
+  --xy-edge-label-background-color-default: var(--surface);
+  --xy-edge-label-color-default: var(--ink);
+  --xy-connectionline-stroke-default: var(--signal);
+  --xy-controls-button-background-color-default: var(--canvas);
+  --xy-controls-button-background-color-hover-default: var(--surface-strong);
+  --xy-controls-button-color-default: var(--ink);
+  --xy-controls-button-border-color-default: var(--line);
+  --xy-node-boxshadow-selected-default: none;
+  --xy-selection-background-color-default: color-mix(in srgb, var(--signal) 10%, transparent);
+  --xy-selection-border-default: 1px dashed var(--signal);
+}
+.flow-canvas .react-flow__node-box {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.flow-canvas .react-flow__node-box.selected,
+.flow-canvas .react-flow__node-box:focus-visible {
+  outline: none;
+}
+.flow-canvas .react-flow__edge-textbg {
+  fill: var(--surface);
+}
+.flow-canvas .react-flow__edge-text {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.flow-handle {
+  width: 9px;
+  height: 9px;
+  background: var(--canvas);
+  border: 1.5px solid var(--signal);
+}

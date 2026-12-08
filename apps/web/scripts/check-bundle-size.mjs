@@ -30,6 +30,12 @@ const lazy = lazyChunks(manifest, [
 const isLineArt = (file) => /\/renderer-[\w-]+\.js$/.test(file);
 // Builds with no API carry the course content for the preview; builds with one never include it.
 const isPreviewContent = (file) => /\/local-source-[\w-]+\.js$/.test(file);
+// The code editor (Monaco, the editor inside VS Code) and the flowchart canvas load after the
+// workspace is interactive, with a plain editor standing in until then, and are cached for good.
+const isEditor = (file) => /\/monaco-setup-[\w-]+\.js$/.test(file);
+const isFlowEditor = (file) => /\/FlowEditor-[\w-]+\.js$/.test(file);
+// What a first Run loads: a JavaScript parser, to instrument code so every run can be replayed.
+const isRunner = (file) => /\/compose-[\w-]+\.js$/.test(file);
 
 const BUDGETS = [
   { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
@@ -48,12 +54,23 @@ const BUDGETS = [
   // desk scene that fills in as the student answers.
   { label: "Start page JavaScript", files: start.js, maxBytes: 105 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 110 * KB },
+  // React and React DOM are about 60 KB of it.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 120 * KB },
+  { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
+  { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
+  { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 60 * KB },
   {
     label: "Lazy chunk",
-    files: lazy.filter((file) => !isLineArt(file) && !isPreviewContent(file)),
+    files: lazy.filter(
+      (file) =>
+        !isLineArt(file) &&
+        !isPreviewContent(file) &&
+        !isEditor(file) &&
+        !isFlowEditor(file) &&
+        !isRunner(file),
+    ),
     maxBytes: 15 * KB,
     each: true,
   },

@@ -137,7 +137,13 @@ const STATES: State[] = [
   ).map(([name, path]) => ({
     name,
     open: async (page: Page) => {
-      await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem("witness-tour-done", "1");
+        } catch {
+          // The sandboxed frames that run code have no storage.
+        }
+      });
       await page.goto(path);
       await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
     },
@@ -145,7 +151,13 @@ const STATES: State[] = [
   {
     name: "workspace course map",
     open: async (page) => {
-      await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem("witness-tour-done", "1");
+        } catch {
+          // The sandboxed frames that run code have no storage.
+        }
+      });
       await page.goto("/learn/?lesson=html-1-1");
       await page.getByRole("button", { name: "Open the course map" }).click();
       await expect(page.getByRole("dialog", { name: "Your courses" })).toBeVisible();
@@ -154,7 +166,13 @@ const STATES: State[] = [
   {
     name: "workspace tour",
     open: async (page) => {
-      await page.addInitScript(() => localStorage.removeItem("witness-tour-done"));
+      await page.addInitScript(() => {
+        try {
+          localStorage.removeItem("witness-tour-done");
+        } catch {
+          // The sandboxed frames that run code have no storage.
+        }
+      });
       await page.goto("/learn/?lesson=html-1-1");
       await expect(page.getByRole("dialog", { name: "Your course map" })).toBeVisible();
     },
