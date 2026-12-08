@@ -23,11 +23,15 @@ type Props = {
   numbered?: boolean;
 };
 
+/**
+ * Columns follow the width of the panel the cards are in (a container query), not the window:
+ * the same window can give the questions a wide panel or a narrow one beside the desk.
+ */
 const LAYOUTS = {
   list: "grid gap-3",
-  grid: "grid gap-3 sm:grid-cols-2",
-  tiles: "grid grid-cols-2 gap-3 md:grid-cols-4",
-  compact: "grid gap-2.5 sm:grid-cols-3",
+  grid: "grid gap-3 @lg:grid-cols-2",
+  tiles: "grid gap-3 @xs:grid-cols-2 @2xl:grid-cols-4",
+  compact: "grid gap-2.5 @xl:grid-cols-3",
 } as const;
 
 function Tick({ on, round }: { on: boolean; round: boolean }) {
@@ -79,147 +83,151 @@ export function OptionCards({
   const full = multiple && max !== undefined && chosen.size >= max;
 
   return (
-    <div
-      role={multiple ? "group" : "radiogroup"}
-      aria-labelledby={labelledBy}
-      className={`glow-grid ${LAYOUTS[layout]}`}
-    >
-      {options.map((option, index) => {
-        const selected = chosen.has(option.id);
-        const soon = option.soon === true;
-        const waiting = !selected && full;
-        const inputId = `${name}-${option.id}`;
-        const descriptionId = `${inputId}-description`;
+    // The cards' columns follow this box's width (see LAYOUTS).
+    <div className="@container">
+      <div
+        role={multiple ? "group" : "radiogroup"}
+        aria-labelledby={labelledBy}
+        className={`glow-grid ${LAYOUTS[layout]}`}
+      >
+        {options.map((option, index) => {
+          const selected = chosen.has(option.id);
+          const soon = option.soon === true;
+          const waiting = !selected && full;
+          const inputId = `${name}-${option.id}`;
+          const descriptionId = `${inputId}-description`;
 
-        if (soon) {
-          return (
-            <div
-              key={option.id}
-              className="relative flex items-start gap-4 rounded-2xl border border-dashed border-line-strong bg-canvas/90 p-4 sm:p-5"
-            >
-              <input
-                id={inputId}
-                type={multiple ? "checkbox" : "radio"}
-                name={name}
-                value={option.id}
-                disabled
-                aria-describedby={descriptionId}
-                className="sr-only"
-              />
-              {icons && (
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-muted">
-                  <OptionIcon id={option.id} />
-                </span>
-              )}
-              <label htmlFor={inputId} className="min-w-0 flex-1">
-                <span className="block text-[1rem] font-semibold text-muted">
-                  {option.label}
-                  <span className="sr-only"> (coming soon)</span>
-                </span>
-                <span id={descriptionId} className="mt-0.5 block text-[0.875rem] text-muted">
-                  {option.description}
-                </span>
-              </label>
-              <span
-                aria-hidden="true"
-                className="shrink-0 rounded-full border border-line-strong px-2.5 py-0.5 text-[0.75rem] font-medium text-muted"
+          if (soon) {
+            return (
+              <div
+                key={option.id}
+                className="relative flex items-start gap-4 rounded-2xl border border-dashed border-line-strong bg-canvas/90 p-4 sm:p-5"
               >
-                Soon
-              </span>
-            </div>
-          );
-        }
-
-        const tile = layout === "tiles";
-        return (
-          <GlowCard
-            key={option.id}
-            active={selected}
-            className={`relative rounded-2xl border bg-canvas ${
-              selected ? "border-signal" : "border-line hover:border-line-strong"
-            } ${waiting ? "opacity-55" : ""}`}
-          >
-            <label
-              htmlFor={inputId}
-              onPointerDown={() => {
-                pressed.current = true;
-              }}
-              onPointerCancel={() => {
-                pressed.current = false;
-              }}
-              onPointerLeave={() => {
-                pressed.current = false;
-              }}
-              className={`flex h-full cursor-pointer gap-4 rounded-2xl p-4 sm:p-5 ${
-                tile ? "flex-col justify-between" : "items-start"
-              } ${waiting ? "cursor-not-allowed" : ""}`}
-            >
-              <input
-                id={inputId}
-                type={multiple ? "checkbox" : "radio"}
-                name={name}
-                value={option.id}
-                checked={selected}
-                disabled={waiting}
-                aria-describedby={descriptionId}
-                // The card shows the choice; the input stays for keyboards and screen readers.
-                className="peer sr-only"
-                onChange={() => {
-                  const by: PickedBy = pressed.current ? "pointer" : "keyboard";
-                  pressed.current = false;
-                  onPick(option.id, by);
-                }}
-                onClick={() => {
-                  // Clicking the answer already chosen changes nothing, so no change event comes;
-                  // it still means "this one", so move on.
-                  if (selected && !multiple && pressed.current) {
-                    pressed.current = false;
-                    onPick(option.id, "pointer");
-                  }
-                }}
-              />
-              {icons && (
-                <span
-                  className={`grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-300 ${
-                    selected ? "bg-signal-soft text-signal" : "bg-surface text-ink"
-                  }`}
-                >
-                  <OptionIcon id={option.id} />
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span
-                  className={`block font-semibold text-ink ${tile ? "text-[1.25rem] leading-tight" : "text-[1rem]"}`}
-                >
-                  <GlowTitle text={option.label} />
-                </span>
-                <span
-                  id={descriptionId}
-                  className="mt-1 block text-[0.875rem] leading-snug text-muted"
-                >
-                  {option.description}
-                </span>
-              </span>
-              <span className={`flex shrink-0 items-center gap-2 ${tile ? "self-end" : ""}`}>
-                {numbered && index < 9 && (
-                  <kbd
-                    aria-hidden="true"
-                    className="hidden rounded-md border border-line px-1.5 font-mono text-[0.75rem] text-muted md:inline"
-                  >
-                    {index + 1}
-                  </kbd>
+                <input
+                  id={inputId}
+                  type={multiple ? "checkbox" : "radio"}
+                  name={name}
+                  value={option.id}
+                  disabled
+                  aria-describedby={descriptionId}
+                  className="sr-only"
+                />
+                {icons && (
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-muted">
+                    <OptionIcon id={option.id} />
+                  </span>
                 )}
-                <Tick on={selected} round={!multiple} />
-              </span>
-              {/* The keyboard focus ring sits on the whole card. */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-2xl ring-signal ring-offset-2 ring-offset-canvas peer-focus-visible:ring-2"
-              />
-            </label>
-          </GlowCard>
-        );
-      })}
+                <label htmlFor={inputId} className="min-w-0 flex-1">
+                  <span className="block text-[1rem] font-semibold text-muted">
+                    {option.label}
+                    <span className="sr-only"> (coming soon)</span>
+                  </span>
+                  <span id={descriptionId} className="mt-0.5 block text-[0.875rem] text-muted">
+                    {option.description}
+                  </span>
+                </label>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-full border border-line-strong px-2.5 py-0.5 text-[0.75rem] font-medium text-muted"
+                >
+                  Soon
+                </span>
+              </div>
+            );
+          }
+
+          const tile = layout === "tiles";
+          return (
+            <GlowCard
+              key={option.id}
+              active={selected}
+              className={`relative rounded-2xl border bg-canvas ${
+                selected ? "border-signal" : "border-line hover:border-line-strong"
+              } ${waiting ? "opacity-55" : ""}`}
+            >
+              <label
+                htmlFor={inputId}
+                onPointerDown={() => {
+                  pressed.current = true;
+                }}
+                onPointerCancel={() => {
+                  pressed.current = false;
+                }}
+                onPointerLeave={() => {
+                  pressed.current = false;
+                }}
+                className={`flex h-full cursor-pointer gap-4 rounded-2xl p-4 sm:p-5 ${
+                  tile ? "flex-col justify-between" : "items-start"
+                } ${waiting ? "cursor-not-allowed" : ""}`}
+              >
+                <input
+                  id={inputId}
+                  type={multiple ? "checkbox" : "radio"}
+                  name={name}
+                  value={option.id}
+                  checked={selected}
+                  disabled={waiting}
+                  aria-describedby={descriptionId}
+                  // The card shows the choice; the input stays for keyboards and screen readers.
+                  className="peer sr-only"
+                  onChange={() => {
+                    const by: PickedBy = pressed.current ? "pointer" : "keyboard";
+                    pressed.current = false;
+                    onPick(option.id, by);
+                  }}
+                  onClick={() => {
+                    // Clicking the answer already chosen changes nothing, so no change event comes;
+                    // it still means "this one", so move on.
+                    if (selected && !multiple && pressed.current) {
+                      pressed.current = false;
+                      onPick(option.id, "pointer");
+                    }
+                  }}
+                />
+                {icons && (
+                  <span
+                    className={`grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-300 ${
+                      selected ? "bg-signal-soft text-signal" : "bg-surface text-ink"
+                    }`}
+                  >
+                    <OptionIcon id={option.id} />
+                  </span>
+                )}
+                {/* The title's column: its hover growth stays clear of the number and tick. */}
+                <span data-title-bounds="" className="relative min-w-0 flex-1">
+                  <span
+                    className={`block font-semibold text-ink ${tile ? "text-[1.25rem] leading-tight" : "text-[1rem]"}`}
+                  >
+                    <GlowTitle text={option.label} />
+                  </span>
+                  <span
+                    id={descriptionId}
+                    className="mt-1 block text-[0.875rem] leading-snug text-muted"
+                  >
+                    {option.description}
+                  </span>
+                </span>
+                <span className={`flex shrink-0 items-center gap-2 ${tile ? "self-end" : ""}`}>
+                  {numbered && index < 9 && (
+                    <kbd
+                      aria-hidden="true"
+                      className="hidden rounded-md border border-line px-1.5 font-mono text-[0.75rem] text-muted md:inline"
+                    >
+                      {index + 1}
+                    </kbd>
+                  )}
+                  <Tick on={selected} round={!multiple} />
+                </span>
+                {/* The keyboard focus ring sits on the whole card. */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-2xl ring-signal ring-offset-2 ring-offset-canvas peer-focus-visible:ring-2"
+                />
+              </label>
+            </GlowCard>
+          );
+        })}
+      </div>
     </div>
   );
 }

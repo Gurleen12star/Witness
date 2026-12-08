@@ -119,13 +119,14 @@ export function Editor({ exercise, value, progress, verdict, onChange, onAcceptG
         </div>
       </div>
 
-      {/* The coach's side comment, under the line it talks about. */}
-      <div className="flex min-w-max items-start pr-4">
+      {/* The coach's side comment, under the line it talks about. It's prose, so it wraps to the
+          editor's width instead of scrolling with the code. */}
+      <div className="flex items-start pr-4">
         <Gutter />
         <p
           id={tipId}
           key={progress.comment}
-          className="animate-fade-in whitespace-pre text-muted italic"
+          className="animate-fade-in min-w-0 whitespace-pre-wrap text-muted italic"
           aria-live="polite"
         >
           {exercise.indent}
@@ -136,13 +137,12 @@ export function Editor({ exercise, value, progress, verdict, onChange, onAcceptG
         </p>
       </div>
       {ghost && (
-        <div className="flex min-w-max items-center pr-4">
+        <div className="flex items-center pr-4">
           <Gutter />
-          <span className="whitespace-pre">{exercise.indent}</span>
           <button
             type="button"
             onClick={accept}
-            className="animate-fade-in rounded-md border border-line-strong bg-canvas px-2 py-0.5 font-sans text-[0.75rem] text-ink hover:border-ink"
+            className="animate-fade-in min-w-0 rounded-md border border-line-strong bg-canvas px-2 py-0.5 text-left font-sans text-[0.75rem] text-ink hover:border-ink"
           >
             Use the faded text “{ghost.trim()}” <span className="text-muted">(Tab, −5 points)</span>
           </button>

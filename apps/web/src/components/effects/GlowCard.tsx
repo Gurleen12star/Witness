@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -124,11 +125,53 @@ export function GlowCard({
   );
 }
 
-/** A card title that swells when its card lights up, with the magnifying lens across it. */
+/** How much a lit card's title grows, when its card has room for it. */
+const TITLE_GROW = 1.16;
+/** Room the grown title keeps from the card's edge, in pixels. */
+const TITLE_EDGE = 8;
+
+/**
+ * A card title that swells when its card lights up, with the magnifying lens across it. It grows
+ * from its start, and only as much as still ends inside the card (or the title's own column,
+ * marked data-title-bounds and positioned): a title that already fills its space grows less, so
+ * it never spills past it at any screen width.
+ */
 export function GlowTitle({ text }: { text: string }) {
   const sweep = useContext(SweepContext);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const title = ref.current;
+    // The title's own column when the card has other things beside it, else the card.
+    const card =
+      title?.closest<HTMLElement>("[data-title-bounds]") ??
+      title?.closest<HTMLElement>(".glow-card");
+    if (!title || !card) return;
+    const fit = () => {
+      // Layout sizes, which no scale or tilt changes.
+      let left = 0;
+      for (let node: HTMLElement | null = title; node && node !== card;) {
+        left += node.offsetLeft;
+        const parent = node.offsetParent as HTMLElement | null;
+        if (!parent || !card.contains(parent)) break;
+        node = parent;
+      }
+      // offsetLeft counts from the card's inner (padding) edge, which clientWidth spans.
+      const room = card.clientWidth - TITLE_EDGE - left;
+      const width = title.offsetWidth;
+      const grow = width > 0 ? Math.min(TITLE_GROW, Math.max(1, room / width)) : TITLE_GROW;
+      title.style.setProperty("--title-grow", grow.toFixed(3));
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(card);
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [text]);
+
   return (
-    <span className="glow-title">
+    <span ref={ref} className="glow-title">
       <MagnifyTitle text={text} sweep={sweep} />
     </span>
   );

@@ -1,0 +1,216 @@
+import { expect, test, type Page } from "@playwright/test";
+import { findLayoutProblems, WIDTHS, type LayoutProblem } from "./support/layout";
+
+/**
+ * Every page, in every state a visitor can reach, at every common width: no text outside its
+ * box, over other text, or cut off, and nothing scrolling sideways. Then the same while the
+ * cards' hover effects (the card growing and the magnifying lens) are at their largest.
+ */
+test.describe.configure({ mode: "parallel" });
+
+type State = { name: string; open: (page: Page) => Promise<void> };
+
+const question = (page: Page) => page.getByRole("heading", { level: 1 });
+
+async function answer(page: Page, label: string, next?: string) {
+  await page.locator("form label", { hasText: label }).first().click();
+  if (next) await expect(question(page)).toContainText(next);
+}
+
+/** Answers the questionnaire up to `upTo` questions in. */
+async function answerUpTo(page: Page, upTo: number) {
+  await page.goto("/start/");
+  await expect(question(page)).toHaveText("What are you here for?");
+  const steps: [string, string][] = [
+    ["Start learning", "Which track"],
+    ["Full stack web development", "How much code"],
+    ["I know the basics", "How well do you know"],
+    ["HTML and CSS", "What do you want"],
+  ];
+  for (const [label, next] of steps.slice(0, upTo)) await answer(page, label, next);
+  if (upTo <= 4) return;
+  await page.locator("form label", { hasText: "Interview prep" }).count();
+  await page.locator("form label", { hasText: "Get placed" }).click();
+  await page.locator("form label", { hasText: "Build my own app" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(question(page)).toContainText("Which companies");
+  const rest: [string, string][] = [
+    ["Product companies", "How do you like"],
+    ["Project based", "How much time"],
+    ["30 minutes", "When do you want"],
+    ["In 3 months", "Your language and stack"],
+  ];
+  for (const [label, next] of rest.slice(0, upTo - 5)) await answer(page, label, next);
+}
+
+const STATES: State[] = [
+  {
+    name: "landing",
+    open: async (page) => {
+      await page.goto("/");
+      // Bring every lazily loaded section in.
+      const height = await page.evaluate(() => document.body.scrollHeight);
+      for (let y = 0; y < height; y += 600) {
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(60);
+      }
+      await page.waitForTimeout(400);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
+  { name: "sign-up", open: (page) => page.goto("/auth/").then(() => undefined) },
+  {
+    name: "sign-up errors",
+    open: async (page) => {
+      await page.goto("/auth/");
+      await page.getByRole("button", { name: "Create account" }).click();
+    },
+  },
+  {
+    name: "sign-up college student",
+    open: async (page) => {
+      await page.goto("/auth/");
+      await page.getByLabel("I am a").selectOption("college_student");
+    },
+  },
+  {
+    name: "sign-up professional",
+    open: async (page) => {
+      await page.goto("/auth/");
+      await page.getByLabel("I am a").selectOption("professional");
+      await page.getByLabel("Do you work in tech?").selectOption("non_tech");
+    },
+  },
+  { name: "log in", open: (page) => page.goto("/auth/?mode=login").then(() => undefined) },
+  {
+    name: "log in errors",
+    open: async (page) => {
+      await page.goto("/auth/?mode=login");
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
+    },
+  },
+  {
+    name: "college log in",
+    open: (page) => page.goto("/auth/?mode=institution").then(() => undefined),
+  },
+  {
+    name: "forgot",
+    open: (page) => page.goto("/auth/continue/?step=forgot").then(() => undefined),
+  },
+  {
+    name: "reset",
+    open: (page) =>
+      page.goto(`/auth/continue/?step=reset#token=${"A".repeat(43)}`).then(() => undefined),
+  },
+  {
+    name: "verify",
+    open: (page) => page.goto("/auth/continue/?step=verify").then(() => undefined),
+  },
+  { name: "legal", open: (page) => page.goto("/legal/").then(() => undefined) },
+  ...Array.from({ length: 10 }, (_, index) => ({
+    name: `question ${index + 1}`,
+    open: (page: Page) => answerUpTo(page, index),
+  })),
+  {
+    name: "stack chosen",
+    open: async (page) => {
+      await answerUpTo(page, 9);
+      await page.locator("form label", { hasText: "I'll choose" }).click();
+      await page.locator("form label", { hasText: "Java and Spring Boot" }).click();
+    },
+  },
+  {
+    name: "plan",
+    open: async (page) => {
+      await answerUpTo(page, 9);
+      await page.locator("form label", { hasText: "Decide for me" }).click();
+      await page.getByRole("button", { name: "Set up my workspace" }).click();
+      await expect(page.getByRole("heading", { name: /workspace is ready/ })).toBeVisible();
+    },
+  },
+];
+
+const report = (problems: LayoutProblem[]) =>
+  problems.map((p) => `${p.kind}: "${p.text}" at ${p.where}: ${p.detail}`);
+
+for (const state of STATES) {
+  test(`${state.name}: text stays in its box at every width`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "The widths are set here; runs once");
+    test.setTimeout(900_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const found: string[] = [];
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await state.open(page);
+      await page.waitForTimeout(150);
+      for (const line of report(await findLayoutProblems(page))) found.push(`${width}px ${line}`);
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+/** Lights each card in turn and sweeps the lens across its title, checking at each stop. */
+async function hoverEveryCard(page: Page, width: number, found: string[]) {
+  const titles = page.locator(".glow-card .glow-title:visible");
+  const count = await titles.count();
+  for (let index = 0; index < count; index += 1) {
+    const title = titles.nth(index);
+    await title.scrollIntoViewIfNeeded();
+    const box = await title.boundingBox();
+    if (!box) continue;
+    for (const along of [0.05, 0.5, 0.95]) {
+      await page.mouse.move(box.x + box.width * along, box.y + box.height / 2);
+      await page.waitForTimeout(450);
+      const card = await title.evaluate((node) => {
+        const host = node.closest(".glow-card");
+        if (host && !host.id) host.id = `layout-card-${Math.random().toString(36).slice(2)}`;
+        return host ? `#${host.id}` : "body";
+      });
+      for (const line of report(await findLayoutProblems(page, card))) {
+        found.push(`${width}px card ${index + 1} at ${Math.round(along * 100)}% ${line}`);
+      }
+    }
+  }
+  await page.mouse.move(0, 0);
+}
+
+test("every FAQ answer stays in its box at every width", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "The widths are set here; runs once");
+  test.setTimeout(300_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const found: string[] = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const questions = page.locator("#faq summary");
+    const count = await questions.count();
+    for (let index = 0; index < count; index += 1) {
+      await questions.nth(index).click();
+      for (const line of report(await findLayoutProblems(page, "#faq"))) {
+        found.push(`${width}px answer ${index + 1} ${line}`);
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});
+
+const HOVER_WIDTHS = [320, 390, 600, 768, 1024, 1440] as const;
+const HOVER_STATES = STATES.filter((state) =>
+  ["landing", "question 1", "question 2", "question 4", "question 5", "question 7"].includes(
+    state.name,
+  ),
+);
+
+for (const state of HOVER_STATES) {
+  test(`${state.name}: hover effects keep text in its box`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "The widths are set here; runs once");
+    test.setTimeout(1_800_000);
+    const found: string[] = [];
+    for (const width of HOVER_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await state.open(page);
+      await hoverEveryCard(page, width, found);
+    }
+    expect(found).toEqual([]);
+  });
+}

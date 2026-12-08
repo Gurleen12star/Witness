@@ -183,7 +183,8 @@
 }
 
 .glow-card[data-active] .glow-title {
-  scale: 1.16;
+  /* Set per title by GlowTitle: as much growth as still ends inside the card. */
+  scale: var(--title-grow, 1.16);
 }
 
 /* A lit card: a faint orange outline, with a brighter streak of light running around it. */

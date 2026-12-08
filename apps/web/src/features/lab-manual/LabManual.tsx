@@ -34,7 +34,8 @@ export function LabManual() {
 
         <div className="flex min-w-0 flex-col border-t border-line lg:border-t-0 lg:border-l">
           <nav aria-label="Parts of the practical file" className="border-b border-line p-3">
-            <ol className="flex gap-1 overflow-x-auto">
+            {/* The parts wrap onto a second row on narrow screens, so none is ever hidden. */}
+            <ol className="flex flex-wrap gap-1">
               {parts.map((item, at) => {
                 const locked = firstOpen !== -1 && at > firstOpen;
                 const current = item.id === part;

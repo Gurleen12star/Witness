@@ -40,3 +40,45 @@ export function lensOffsets(widths: readonly number[], scales: readonly number[]
   });
   return offsets;
 }
+
+/**
+ * The lens over one row of letters, kept inside a box. Letters grow as `lensScales` says, but
+ * never past the box: the row grows to the right while there's room, slides left into the room
+ * on that side when there isn't, and when there's not enough room either side the whole lens
+ * grows less. `lefts` and `inside` are in the row's own pixels.
+ */
+export function fitLens({
+  widths,
+  lefts,
+  lensX,
+  max = LENS_MAX,
+  radius = LENS_RADIUS,
+  inside,
+}: {
+  widths: readonly number[];
+  lefts: readonly number[];
+  lensX: number | null;
+  max?: number;
+  radius?: number;
+  inside: { left: number; right: number };
+}): { scales: number[]; offsets: number[] } {
+  const centers = widths.map((width, index) => (lefts[index] ?? 0) + width / 2);
+  let scales = lensScales(centers, lensX, radius, max);
+  const growth = (all: number[]) =>
+    all.reduce((sum, scale, index) => sum + (scale - 1) * (widths[index] ?? 0), 0);
+
+  const start = lefts[0] ?? 0;
+  const end = (lefts.at(-1) ?? 0) + (widths.at(-1) ?? 0);
+  const roomRight = Math.max(0, inside.right - end);
+  const roomLeft = Math.max(0, start - inside.left);
+
+  const total = growth(scales);
+  if (total > roomLeft + roomRight && total > 0) {
+    const share = (roomLeft + roomRight) / total;
+    scales = scales.map((scale) => 1 + (scale - 1) * share);
+  }
+  const grown = growth(scales);
+  const slide = Math.min(roomLeft, Math.max(0, grown - roomRight));
+  const offsets = lensOffsets(widths, scales).map((offset) => offset - slide);
+  return { scales, offsets };
+}

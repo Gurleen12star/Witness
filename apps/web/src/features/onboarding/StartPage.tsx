@@ -354,10 +354,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
           )}
 
           {phase.name === "asking" && (
-            <div className="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-10">
-              {/* On narrow screens the desk sits above the question; on wide ones, beside it. */}
+            <div className="mt-6 grid gap-6 xl:mt-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-10">
+              {/* The desk sits above the question until there is room for both side by side. */}
               <DeskCard
-                className="mx-auto w-full max-w-md lg:hidden"
+                className="mx-auto w-full max-w-md xl:hidden"
                 answers={answers}
                 says={reactionFor(stepId, answers)}
                 hop={hop}
@@ -460,7 +460,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                   </div>
                 </div>
               </form>
-              <div className="hidden lg:block">
+              <div className="hidden xl:block">
                 <div className="sticky top-6 flex flex-col gap-4">
                   <DeskCard
                     answers={answers}
