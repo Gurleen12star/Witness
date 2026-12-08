@@ -39,6 +39,8 @@ import {
 import { isStrongEnough, PASSWORD_MESSAGE } from "@witness/shared";
 
 const home = pageHref("home", { from: "continue" });
+// A new account goes on to set up its learning; the page shows the plan if that's done already.
+const setUp = pageHref("start", { from: "continue" });
 const signUpPage = pageHref("auth", { from: "continue" });
 const logInPage = pageHref("auth", { from: "continue", query: "?mode=login" });
 const forgotPage = pageHref("continue", { from: "continue", query: "?step=forgot" });
@@ -159,7 +161,7 @@ function VerifyStep({ config, token }: { config: AuthConfig; token: string }) {
       <ResultCard
         kind="done"
         title={`Welcome to Witness${state.value ? `, ${state.value}` : ""}`}
-        action={{ label: "Start learning", href: home }}
+        action={{ label: "Set up my learning", href: setUp }}
       >
         Your email is confirmed and your account is ready. You're signed in on this device.
       </ResultCard>
@@ -465,7 +467,7 @@ function FinishStep({ config }: { config: AuthConfig }) {
       <ResultCard
         kind="done"
         title={`Welcome to Witness${done ? `, ${done}` : ""}`}
-        action={{ label: "Start learning", href: home }}
+        action={{ label: "Set up my learning", href: setUp }}
       >
         Your account is ready, and you're signed in on this device.
       </ResultCard>

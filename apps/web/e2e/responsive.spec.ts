@@ -92,6 +92,7 @@ for (const viewport of VIEWPORTS) {
   for (const [path, heading] of [
     ["/auth/continue/?step=forgot", "Forgot your password?"],
     ["/legal/", "Terms and privacy"],
+    ["/start/", "What are you here for?"],
   ] as const) {
     test(`${size} shows ${path} without sideways scroll`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");

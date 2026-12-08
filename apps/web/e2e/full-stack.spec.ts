@@ -75,6 +75,51 @@ test("a student signs up, confirms the email and is signed in", async ({ page })
   expect(me?.profile.description).toBe("College student, B.E. or B.Tech");
 });
 
+test("the new student is sent to set up their learning, which is kept across visits", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/auth/?mode=login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/start/");
+  const question = page.getByRole("heading", { level: 1 });
+  await expect(question).toHaveText("What are you here for?");
+  await expect(page.getByText("Hi Priya.", { exact: false })).toBeVisible();
+
+  const answer = async (name: RegExp, next: string) => {
+    await page.getByRole("radio", { name }).click({ force: true });
+    await expect(question).toHaveText(next);
+  };
+  await answer(/Start learning/, "Which track do you want to learn?");
+  await answer(/Full stack web development/, "How much code have you written?");
+  await answer(/None yet/, "How well do you know web development?");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+  // Leaving and coming back picks up at the next question.
+  await page.reload();
+  await expect(question).toHaveText("How well do you know web development?");
+  await answer(/New to it/, "What do you want from full stack?");
+  await page.getByRole("checkbox", { name: /Get placed/ }).check({ force: true });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await answer(/Service companies/, "How do you like to learn?");
+  await answer(/Code first/, "How much time can you give each day?");
+  await answer(/1 hour/, "When do you want to finish?");
+  await answer(/In 6 months/, "Your language and stack");
+  await page.getByRole("radio", { name: /Decide for me/ }).check({ force: true });
+  await page.getByRole("button", { name: "Set up my workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Priya, your workspace is ready" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Your stack" }).getByText("Java and Spring Boot"),
+  ).toBeVisible();
+
+  // The plan is the account's: it's there on the next visit.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Priya, your workspace is ready" })).toBeVisible();
+  await expect(page.getByText("HTML, lecture 1: your first web page")).toBeVisible();
+});
+
 test("signing up again with the same email reveals nothing, and tells the owner", async ({
   page,
 }) => {

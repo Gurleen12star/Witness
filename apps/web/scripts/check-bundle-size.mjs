@@ -15,11 +15,13 @@ const home = pageAssets(manifest, "index.html");
 const account = pageAssets(manifest, "auth/index.html");
 const continuePage = pageAssets(manifest, "auth/continue/index.html");
 const legal = pageAssets(manifest, "legal/index.html");
+const start = pageAssets(manifest, "start/index.html");
 const lazy = lazyChunks(manifest, [
   "index.html",
   "auth/index.html",
   "auth/continue/index.html",
   "legal/index.html",
+  "start/index.html",
 ]);
 // The background carries brand outlines from brand/line-art.pdf. It loads after the page is
 // interactive, so it never delays the first screen, and it has a budget of its own.
@@ -28,14 +30,17 @@ const isLineArt = (file) => /\/renderer-[\w-]+\.js$/.test(file);
 const BUDGETS = [
   { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
   // One stylesheet serves every page (and is cached across them); the legal page's long-form text
-  // styles and the sign-up form's fields took it past 12 KB.
-  { label: "Landing page CSS", files: home.css, maxBytes: 13 * KB },
+  // styles and the sign-up form's fields took it past 12 KB, and the questionnaire's
+  // transitions past 13 KB.
+  { label: "Landing page CSS", files: home.css, maxBytes: 14 * KB },
   // React and React DOM alone are about 60 KB of this. The sign-up form's fields, role questions
   // and checks are about 7 KB, shared with the continue page (cached after the first).
   { label: "Account page JavaScript", files: account.js, maxBytes: 90 * KB },
-  { label: "Account page CSS", files: account.css, maxBytes: 13 * KB },
+  { label: "Account page CSS", files: account.css, maxBytes: 14 * KB },
   { label: "Continue page JavaScript", files: continuePage.js, maxBytes: 90 * KB },
   { label: "Legal page JavaScript", files: legal.js, maxBytes: 80 * KB },
+  // The questionnaire carries its questions, the plan rules and the interactive cards.
+  { label: "Start page JavaScript", files: start.js, maxBytes: 95 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
   {
     label: "Lazy chunk",
