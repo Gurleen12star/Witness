@@ -535,6 +535,212 @@ describe("grading React tasks", () => {
     expect(results[1]?.got).toMatch(/Asha/);
   }, 180_000);
 
+  it("drives checkboxes, radios and selects like a person would", async () => {
+    const results = await quickjsGrader.grade(
+      {
+        "App.jsx": `import { useState } from "react";
+          export default function App() {
+            const [on, setOn] = useState(false);
+            const [color, setColor] = useState("red");
+            const [size, setSize] = useState("s");
+            return (
+              <div>
+                <input id="c" type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+                <p id="s">{on ? "on" : "off"}</p>
+                <select id="sel" value={color} onChange={(e) => setColor(e.target.value)}>
+                  <option value="red">Red</option>
+                  <option value="blue">Blue</option>
+                </select>
+                <p id="col">{color}</p>
+                <input id="rs" type="radio" name="z" checked={size === "s"} onChange={() => setSize("s")} />
+                <input id="rl" type="radio" name="z" checked={size === "l"} onChange={() => setSize("l")} />
+                <p id="size">{size}</p>
+              </div>
+            );
+          }`,
+      },
+      [
+        scenario(
+          "check",
+          [{ click: "#c" }],
+          [
+            { selector: "#s", text: "on" },
+            { selector: "#c", checked: true },
+          ],
+        ),
+        scenario(
+          "check twice",
+          [{ click: "#c" }, { click: "#c" }],
+          [
+            { selector: "#s", text: "off" },
+            { selector: "#c", checked: false },
+          ],
+        ),
+        scenario(
+          "select",
+          [{ select: "#sel", value: "blue" }],
+          [{ selector: "#col", text: "blue" }],
+        ),
+        scenario(
+          "radio",
+          [{ click: "#rl" }],
+          [
+            { selector: "#size", text: "l" },
+            { selector: "#rl", checked: true },
+          ],
+        ),
+      ],
+      "react",
+    );
+    expect(results.filter((result) => !result.passed)).toEqual([]);
+  }, 120_000);
+
+  it("routes like React Router: links, params, layouts, active links, redirects and search", async () => {
+    const files = {
+      "App.jsx": `import { BrowserRouter, Routes, Route, Link, NavLink, Outlet, Navigate, useParams, useNavigate, useSearchParams } from "react-router-dom";
+        const students = [{ id: 1, name: "Asha" }, { id: 2, name: "Ravi" }];
+        function Layout() {
+          return (
+            <div>
+              <nav>
+                <NavLink id="home" to="/" end>Home</NavLink>
+                <NavLink id="list" to="/students">Students</NavLink>
+              </nav>
+              <Outlet />
+            </div>
+          );
+        }
+        function Home() { return <h1 id="title">Home</h1>; }
+        function List() {
+          const [params, setParams] = useSearchParams();
+          const q = params.get("q") || "";
+          const shown = students.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()));
+          return (
+            <div>
+              <h1 id="title">Students</h1>
+              <input id="q" value={q} onChange={(e) => setParams({ q: e.target.value })} />
+              <ul>{shown.map((s) => <li key={s.id}><Link to={"/students/" + s.id}>{s.name}</Link></li>)}</ul>
+            </div>
+          );
+        }
+        function Detail() {
+          const { id } = useParams();
+          const navigate = useNavigate();
+          const student = students.find((s) => s.id === Number(id));
+          if (!student) return <p id="title">No such student</p>;
+          return (
+            <div>
+              <h1 id="title">{student.name}</h1>
+              <button id="back" onClick={() => navigate(-1)}>Back</button>
+              <button id="home-btn" onClick={() => navigate("/")}>Home</button>
+            </div>
+          );
+        }
+        export default function App() {
+          return (
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<Layout />}>
+                  <Route index element={<Home />} />
+                  <Route path="students" element={<List />} />
+                  <Route path="students/:id" element={<Detail />} />
+                  <Route path="old" element={<Navigate to="/students" replace />} />
+                  <Route path="*" element={<p id="title">Not found</p>} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          );
+        }`,
+    };
+    const here = (
+      label: string,
+      steps: Parameters<typeof scenario>[1],
+      expect: Parameters<typeof scenario>[2],
+      at?: string,
+    ): Check => ({
+      ...scenario(label, steps, expect),
+      ...(at ? { at } : {}),
+    });
+    const results = await quickjsGrader.grade(
+      files,
+      [
+        here(
+          "starts at home",
+          [],
+          [
+            { selector: "#title", text: "Home" },
+            { selector: "#home.active" },
+            { selector: "#list.active", exists: false },
+          ],
+        ),
+        here(
+          "a link goes to the list",
+          [{ click: "#list" }],
+          [
+            { selector: "#title", text: "Students" },
+            { selector: "#list.active" },
+            { selector: "#home.active", exists: false },
+            { selector: "#list", attr: ["aria-current", "page"] },
+          ],
+        ),
+        here(
+          "a link with a parameter shows that student",
+          [{ click: "#list" }, { click: "li:nth-of-type(2) a" }],
+          [{ selector: "#title", text: "Ravi" }],
+        ),
+        here(
+          "back goes back, and list is still active",
+          [{ click: "#list" }, { click: "li:nth-of-type(1) a" }, { click: "#back" }],
+          [{ selector: "#title", text: "Students" }],
+        ),
+        here(
+          "navigate sends you home",
+          [{ click: "#list" }, { click: "li:nth-of-type(1) a" }, { click: "#home-btn" }],
+          [{ selector: "#title", text: "Home" }],
+        ),
+        here(
+          "a deep link opens the right page",
+          [],
+          [{ selector: "#title", text: "Asha" }],
+          "/students/1",
+        ),
+        here(
+          "an unknown student is explained",
+          [],
+          [{ selector: "#title", text: "No such student" }],
+          "/students/99",
+        ),
+        here(
+          "an unknown address is not found",
+          [],
+          [{ selector: "#title", text: "Not found" }],
+          "/nowhere/at/all",
+        ),
+        here("an old address redirects", [], [{ selector: "#title", text: "Students" }], "/old"),
+        here(
+          "search lives in the address",
+          [{ click: "#list" }, { type: "#q", text: "rav" }],
+          [
+            { selector: "li", count: 1 },
+            { selector: "li", text: "Ravi" },
+            { selector: "#q", value: "rav" },
+          ],
+        ),
+        here(
+          "a search in the address is read on arrival",
+          [],
+          [
+            { selector: "li", count: 1 },
+            { selector: "li", text: "Asha" },
+          ],
+          "/students?q=as",
+        ),
+      ],
+      "react",
+    );
+    expect(results.filter((result) => !result.passed)).toEqual([]);
+  }, 180_000);
+
   it("splits an app into components and explains mistakes", async () => {
     const results = await quickjsGrader.grade(
       {

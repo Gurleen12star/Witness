@@ -91,7 +91,7 @@ export function judgeOutput(
 
 /** The arguments `__scenario` takes, from a scenario check (the same for the browser and the server). */
 export function scenarioArgs(check: Extract<Check, { kind: "scenario" }>): unknown[] {
-  return [check.steps, check.expect, check.api ?? null, check.sent ?? []];
+  return [check.steps, check.expect, check.api ?? null, check.sent ?? [], check.at ?? "/"];
 }
 
 /** What a scenario found: it passed, or what was expected and what the page showed. */

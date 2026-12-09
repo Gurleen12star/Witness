@@ -190,8 +190,15 @@ function scenarioRuntime() {
     return null;
   };
 
-  g.__scenario = async (steps: any[], expects: any[], api?: any, mustSend?: any[]) => {
+  g.__scenario = async (
+    steps: any[],
+    expects: any[],
+    api?: any,
+    mustSend?: any[],
+    startAt?: string,
+  ) => {
     holding = true;
+    g.__startPath = startAt || "/";
     waiting = [];
     sent = [];
     if (api) fixtures = api;
@@ -217,7 +224,17 @@ function scenarioRuntime() {
         if ("click" in step) {
           const el = find(step.click);
           if (el.disabled) throw new Error(`${step.click} is disabled, so it can't be clicked.`);
-          if (typeof el.click === "function") el.click();
+          const kind = String(el.type || "").toLowerCase();
+          if (el.tagName === "INPUT" && (kind === "checkbox" || kind === "radio")) {
+            // Like a browser: the box flips first, then the click reaches the page. Set the way
+            // a person's click would, so React notices the change.
+            const proto = Object.getPrototypeOf(el);
+            const descriptor = proto && Object.getOwnPropertyDescriptor(proto, "checked");
+            const next = kind === "radio" ? true : !el.checked;
+            if (descriptor && typeof descriptor.set === "function") descriptor.set.call(el, next);
+            else el.checked = next;
+            el.dispatchEvent(event("click"));
+          } else if (typeof el.click === "function") el.click();
           else el.dispatchEvent(event("click"));
         } else if ("type" in step) {
           const el = find(step.type);
@@ -228,6 +245,12 @@ function scenarioRuntime() {
         } else if ("select" in step) {
           const el = find(step.select);
           setValue(el, step.value);
+          if (el.tagName === "SELECT" && el.value !== step.value) {
+            const options = Array.from(el.querySelectorAll("option")) as any[];
+            if (!options.some((option) => option.value === step.value))
+              throw new Error(`${step.select} has no option with the value "${step.value}".`);
+            for (const option of options) option.selected = option.value === step.value;
+          }
           el.dispatchEvent(event("change"));
         } else if ("submit" in step) {
           find(step.submit).dispatchEvent(event("submit"));

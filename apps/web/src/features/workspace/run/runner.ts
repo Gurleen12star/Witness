@@ -209,9 +209,17 @@ export class Runner {
           : await this.call(id, this.nextCall++, "__scenario", scenarioArgs(check) as JsonValue[]),
       );
     }
-    // A scenario leaves the app as it ended; start it again so the preview shows it fresh.
-    if (done && language === "react" && calls.some((check) => check.kind === "scenario"))
+    // A scenario leaves the app as it ended; start it again so the preview shows it fresh. An app
+    // that talks to a server gets the task's pretend one, answering after a moment, so the
+    // student sees "Loading..." and then their data.
+    if (done && language === "react" && calls.some((check) => check.kind === "scenario")) {
+      const withApi = calls.find(
+        (check): check is Extract<Check, { kind: "scenario" }> =>
+          check.kind === "scenario" && check.api !== undefined,
+      );
+      if (withApi) void this.call(id, this.nextCall++, "__setFixtures", [withApi.api as JsonValue]);
       void this.call(id, this.nextCall++, "__mountApp", []);
+    }
     let index = 0;
     result.results = checks.map((check) => {
       if (check.kind === "scenario") {

@@ -219,6 +219,8 @@ export type Check = (
       api?: ApiMock;
       /** Requests the app must have sent by the end. */
       sent?: SentRequest[];
+      /** The page the app starts on, as a path such as `/students/2` (default `/`). */
+      at?: string;
     }
   /**
    * PostgreSQL: the student's script runs (after `setup`), then `query` runs (it may be several

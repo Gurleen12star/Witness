@@ -4,6 +4,8 @@ declare const __cache: Record<string, unknown>;
 declare function __find(path: string): string | null;
 declare function __load(path: string): any;
 
+import { ROUTER_RUNTIME } from "./router.js";
+
 /** The file a React task starts from: it exports the component to show. */
 export const REACT_ENTRY = "App.jsx";
 
@@ -65,4 +67,4 @@ function reactRuntime(entry: string) {
 }
 
 export const reactRuntimeSource = (entry: string = REACT_ENTRY) =>
-  `(${reactRuntime.toString()})(${JSON.stringify(entry)});\n`;
+  `${ROUTER_RUNTIME}(${reactRuntime.toString()})(${JSON.stringify(entry)});\n`;
