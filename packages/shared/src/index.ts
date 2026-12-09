@@ -8,3 +8,4 @@ export * from "./grading.js";
 export * from "./page-checks.js";
 export * from "./css.js";
 export * from "./git.js";
+export * from "./integrity.js";

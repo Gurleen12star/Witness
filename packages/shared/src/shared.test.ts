@@ -136,3 +136,23 @@ describe("rules", () => {
     expect(ageOn("2008-02-29", "2026-03-01")).toBe(18);
   });
 });
+
+describe("integrity report", () => {
+  it("is clean with no events, noted with a few, and for review with many", async () => {
+    const { summariseIntegrity, integrityReport, formatDuration, readIntegrity } =
+      await import("./integrity.js");
+    expect(integrityReport(summariseIntegrity([])).level).toBe("clean");
+    const few = integrityReport(summariseIntegrity(["tab_hidden", "window_blur"]));
+    expect(few.level).toBe("noted");
+    expect(few.lines[0]?.kind).toBe("tab_hidden");
+    const many = integrityReport(summariseIntegrity(["burst", "burst", "paste_blocked", "bogus"]));
+    expect(many.level).toBe("review");
+    expect(many.score).toBe(8);
+    expect(readIntegrity({ burst: 3, tab_hidden: -2, junk: 9 }).burst).toBe(3);
+    expect(readIntegrity("x").burst).toBe(0);
+    expect(formatDuration(0)).toBe("0s");
+    expect(formatDuration(42)).toBe("42s");
+    expect(formatDuration(252)).toBe("4m 12s");
+    expect(formatDuration(3780)).toBe("1h 03m");
+  });
+});
