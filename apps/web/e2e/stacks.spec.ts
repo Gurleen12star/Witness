@@ -99,6 +99,24 @@ const CASES = [
     lessons: ["react-5-1", "react-5-2", "react-6-1", "react-6-2"],
   },
   {
+    stack: "Express with a database",
+    task: "node-4-hard",
+    file: "server.js",
+    lessons: ["node-3-1", "node-3-2", "node-4-1", "node-4-2"],
+  },
+  {
+    stack: "Express with logins",
+    task: "node-5-hard",
+    file: "server.js",
+    lessons: ["node-4-1", "node-4-2", "node-5-1", "node-5-2"],
+  },
+  {
+    stack: "Express pagination fix",
+    task: "node-6-medium",
+    file: "server.js",
+    lessons: ["node-5-1", "node-5-2", "node-6-1", "node-6-2"],
+  },
+  {
     stack: "Express",
     task: "node-2-medium",
     file: "server.js",
@@ -133,7 +151,8 @@ for (const { stack, task, file, lessons } of CASES) {
     });
 
     // Nothing the page does should be logged as an error (a refused request, a CSP violation, ...).
-    expect(problems.filter((line) => !/favicon/.test(line))).toEqual([]);
+    // The stand-in database fails on purpose, and the answer logs it, as the lesson advises.
+    expect(problems.filter((line) => !/favicon|connection lost|disk full/.test(line))).toEqual([]);
   });
 }
 

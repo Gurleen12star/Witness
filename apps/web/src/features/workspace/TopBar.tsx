@@ -67,12 +67,12 @@ export function TopBar({
           {trail.map((part, index) => (
             <li
               key={`${index}-${part}`}
-              className={`flex min-w-0 items-center gap-1.5 ${index === trail.length - 1 ? "font-medium text-ink" : index === 0 ? "hidden shrink-0 md:flex" : "hidden min-w-0 lg:flex"}`}
+              className={`flex min-w-0 items-center gap-1.5 ${index === trail.length - 1 ? "font-medium text-ink" : index === 0 ? "hidden shrink-0 md:flex" : "hidden min-w-0 overflow-hidden lg:flex"}`}
             >
               {index > 0 && (
                 <span
                   aria-hidden="true"
-                  className={`text-line-strong ${index === trail.length - 1 ? "hidden md:inline" : ""}`}
+                  className={`shrink-0 text-line-strong ${index === trail.length - 1 ? "hidden md:inline" : ""}`}
                 >
                   /
                 </span>

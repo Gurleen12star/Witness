@@ -122,7 +122,11 @@ export function CodeArea({
     project || stack
       ? Object.keys(files)
           .filter((name) => files[name] !== undefined)
-          .sort((a, b) => a.localeCompare(b))
+          // The file the student writes in comes first (server.js, App.jsx), then the rest by name:
+          // a task can hand over files such as db.js, which are there to be read and used.
+          .sort((a, b) =>
+            a === ENTRY_FILE[language] ? -1 : b === ENTRY_FILE[language] ? 1 : a.localeCompare(b),
+          )
       : FILE_NAMES.filter((name) => files[name] !== undefined);
   const [active, setActive] = useState<FilePath>(names[0] ?? ENTRY_FILE[language]);
   // When Witty writes in a file, that file opens, so the student sees the tinted lines.
