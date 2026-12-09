@@ -8,6 +8,11 @@ import { expect, test, type Page } from "@playwright/test";
  * every visible test pass. The Request panel and the result table work, nothing is logged as an
  * error, and nothing runs off the page.
  */
+// Phones get lessons; tasks need a laptop or a tablet.
+test.beforeEach(({ isMobile }) => {
+  test.skip(isMobile, "Tasks need a laptop or tablet; phones get lessons");
+});
+
 function collectProblems(page: Page) {
   const problems: string[] = [];
   page.on("console", (message) => {
@@ -34,6 +39,9 @@ const openTask = (page: Page, lessons: string[]) =>
 
 /** Replaces the code in the editor in one go, the way a paste would. */
 async function pasteCode(page: Page, text: string) {
+  // On a phone the editor is on its own tab, and the Task tab is open first.
+  const codeTab = page.getByRole("tab", { name: "Code", exact: true });
+  if (await codeTab.isVisible()) await codeTab.click();
   const editor = page.locator("[data-editor=monaco]");
   await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 45_000 });
   await editor.click();
