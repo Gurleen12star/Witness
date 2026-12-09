@@ -37,6 +37,14 @@ const isFlowEditor = (file) => /\/FlowEditor-[\w-]+\.js$/.test(file);
 // What a first Run loads: a JavaScript parser, to instrument code so every run can be replayed.
 const isRunner = (file) => /\/compose-[\w-]+\.js$/.test(file);
 
+// Loaded only when a student first runs a React task: the compiler that turns JSX into
+// JavaScript (Sucrase), and React 18 itself, which the page the task runs in carries as text.
+const isJsxCompiler = (file) => /\/sucrase-[\w-]+\.js$/.test(file);
+const isReactRuntime = (file) => /\/react(-dom)?\.production\.min-[\w-]+\.js$/.test(file);
+// Loaded only when a student first runs a SQL task: PostgreSQL (PGlite) runs in a worker. Its
+// 9 MB of WebAssembly and 5 MB of data files are downloaded then too, and cached for good.
+const isSqlWorker = (file) => /\/sql\.worker-[\w-]+\.js$/.test(file);
+
 const BUDGETS = [
   { label: "Landing page JavaScript", files: home.js, maxBytes: 95 * KB },
   // One stylesheet serves every page (and is cached across them); the legal page's long-form text
@@ -54,13 +62,20 @@ const BUDGETS = [
   // desk scene that fills in as the student answers.
   { label: "Start page JavaScript", files: start.js, maxBytes: 105 * KB },
   // The workspace: its layout, course map, lesson blocks and figures, and the coach's panel.
-  // React and React DOM are about 60 KB of it.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 120 * KB },
+  // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
+  // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
+  // and JSX highlighters; the engines themselves (Sucrase, React 18, PostgreSQL) load on demand.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 130 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
+  { label: "JSX compiler", files: lazy.filter(isJsxCompiler), maxBytes: 60 * KB },
+  { label: "React task runtime", files: lazy.filter(isReactRuntime), maxBytes: 55 * KB },
+  { label: "SQL engine worker", files: lazy.filter(isSqlWorker), maxBytes: 110 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
-  { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 60 * KB },
+  // The preview carries the lesson text, tasks and checks of every course that is written: four
+  // front end languages and three stacks. Builds with an API never include this chunk.
+  { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 90 * KB },
   {
     label: "Lazy chunk",
     files: lazy.filter(
@@ -69,7 +84,10 @@ const BUDGETS = [
         !isPreviewContent(file) &&
         !isEditor(file) &&
         !isFlowEditor(file) &&
-        !isRunner(file),
+        !isRunner(file) &&
+        !isJsxCompiler(file) &&
+        !isReactRuntime(file) &&
+        !isSqlWorker(file),
     ),
     maxBytes: 15 * KB,
     each: true,

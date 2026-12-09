@@ -110,11 +110,16 @@ test("the course map works by keyboard and closes with Escape", async ({ page },
   await expect(page.locator("#lesson-title")).toBeFocused();
 });
 
-test("tasks stay closed until their module's lessons are done", async ({ page }) => {
+test("a task can be tried before its lessons, and the lessons are suggested first", async ({
+  page,
+}) => {
   await skipTour(page);
   await page.goto("/learn/?task=html-1-easy");
   await expect(page.locator("#task-title")).toBeVisible();
-  await expect(page.getByText("Finish this module's lessons to open its tasks.")).toBeVisible();
+  await expect(page.getByText("We suggest the lessons first.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open the lesson" })).toBeVisible();
+  // Nothing is locked: the editor is there, ready to type in.
+  await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled();
 });
 
 test("an unknown lesson says so and offers to try again", async ({ page }) => {
@@ -402,7 +407,7 @@ test.describe("placement: skipping what a student knows", () => {
     await offer.getByRole("button", { name: "Decide later" }).click();
     await expect(offer).toBeHidden();
     await page.reload();
-    await expect(page.locator("#lesson-title")).toBeVisible();
+    await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
     await expect(offer).toBeHidden();
     // A new visit asks again, until they decide.
     await page.evaluate(() => sessionStorage.removeItem("witness-placement-later"));
@@ -411,7 +416,7 @@ test.describe("placement: skipping what a student knows", () => {
     await expect(offer).toBeHidden();
     await page.evaluate(() => sessionStorage.removeItem("witness-placement-later"));
     await page.reload();
-    await expect(page.locator("#lesson-title")).toBeVisible();
+    await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
     await expect(offer).toBeHidden();
     // The tests are still in the course map.
     await page.getByRole("button", { name: /course map/i }).click();
@@ -457,8 +462,11 @@ test.describe("placement: skipping what a student knows", () => {
     await expect(page.getByRole("heading", { name: "Placed: 0%" })).toBeVisible();
     await expect(page.getByText("You'll start CSS from the beginning.")).toBeVisible();
     await page.getByRole("button", { name: "Continue learning" }).click();
-    // HTML's first two modules are skipped: the path starts at module 3.
-    await expect(page.locator("#lesson-title")).toHaveText("Links");
+    // HTML's first two modules are skipped: the path starts at module 3. This student knows some
+    // HTML, so they start with its task, and the lessons are a click away.
+    await expect(page.getByRole("navigation", { name: "You are here" })).toContainText(
+      "Links and images",
+    );
     await page.getByRole("button", { name: /course map/i }).click();
     await expect(page.getByText("Skipped", { exact: true })).toHaveCount(2);
   });

@@ -49,7 +49,7 @@ export async function composeStack(files: Files, language: "node" | "react"): Pr
   }
 
   // Sucrase turns `import` and JSX into plain JavaScript; it loads with the first such run.
-  const { transform } = await import("sucrase");
+  const { transform } = await import("./sucrase");
   const built = bundleStack(files, language, transform);
   for (const problem of built.problems)
     problems.push({ file: problem.file, line: 1, message: problem.message });

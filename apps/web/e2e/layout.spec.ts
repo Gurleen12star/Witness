@@ -137,6 +137,12 @@ const STATES: State[] = [
       ["workspace css task", "/learn/?task=css-2-hard"],
       ["workspace project task", "/learn/?task=html-3-project"],
       ["workspace git lesson", "/learn/?lesson=git-1-1"],
+      ["workspace react lesson", "/learn/?lesson=react-2-2"],
+      ["workspace express lesson", "/learn/?lesson=node-3-2"],
+      ["workspace sql lesson", "/learn/?lesson=pg-2-2"],
+      ["workspace react task", "/learn/?task=react-3-hard"],
+      ["workspace express task", "/learn/?task=node-3-hard"],
+      ["workspace sql task", "/learn/?task=pg-3-hard"],
     ] as const
   ).map(([name, path]) => ({
     name,

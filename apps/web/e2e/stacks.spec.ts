@@ -1,0 +1,136 @@
+import { getTask } from "@witness/content";
+import { TASKS_PRIVATE } from "@witness/content/private";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * The stack courses in a real browser, in the preview build (no API): a student opens a React, an
+ * Express and a SQL task, runs the starter and sees it fail, then runs a correct answer and sees
+ * every visible test pass. The Request panel and the result table work, nothing is logged as an
+ * error, and nothing runs off the page.
+ */
+function collectProblems(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  return problems;
+}
+
+const openTask = (page: Page, lessons: string[]) =>
+  page.addInitScript((ids) => {
+    try {
+      localStorage.setItem("witness-tour-done", "1");
+      if (!localStorage.getItem("witness-demo-progress")) {
+        localStorage.setItem(
+          "witness-demo-progress",
+          JSON.stringify({ lessons: ids, tasks: {}, drafts: {} }),
+        );
+      }
+    } catch {
+      // The sandboxed frames have no storage.
+    }
+  }, lessons);
+
+/** Replaces the code in the editor in one go, the way a paste would. */
+async function pasteCode(page: Page, text: string) {
+  const editor = page.locator("[data-editor=monaco]");
+  await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 45_000 });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.insertText(text);
+}
+
+const run = (page: Page) => page.getByRole("button", { name: /^Run/ }).click();
+
+const CASES = [
+  {
+    stack: "SQL",
+    task: "pg-2-easy",
+    file: "answer.sql",
+    lessons: ["pg-1-1", "pg-1-2", "pg-2-1", "pg-2-2"],
+  },
+  {
+    stack: "React",
+    task: "react-2-medium",
+    file: "App.jsx",
+    lessons: ["react-1-1", "react-1-2", "react-2-1", "react-2-2"],
+  },
+  {
+    stack: "Express",
+    task: "node-2-medium",
+    file: "server.js",
+    lessons: ["node-1-1", "node-1-2", "node-2-1", "node-2-2"],
+  },
+] as const;
+
+for (const { stack, task, file, lessons } of CASES) {
+  test(`${stack}: the starter fails, and the reference answer passes every visible test`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const total = getTask(task)?.visibleChecks.length ?? 0;
+    const solution = TASKS_PRIVATE[task]?.solution[file];
+    expect(solution, "the reference answer").toBeTruthy();
+    const problems = collectProblems(page);
+
+    await openTask(page, [...lessons]);
+    await page.goto(`/learn/?task=${task}`);
+    await expect(page.locator("#task-title")).toBeVisible();
+
+    await pasteCode(page, "");
+    await run(page);
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`0/${total}`, {
+      timeout: 120_000,
+    });
+
+    await pasteCode(page, solution as string);
+    await run(page);
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`${total}/${total}`, {
+      timeout: 120_000,
+    });
+
+    // Nothing the page does should be logged as an error (a refused request, a CSP violation, ...).
+    expect(problems.filter((line) => !/favicon/.test(line))).toEqual([]);
+  });
+}
+
+test("Express: the Request panel sends a request to the student's server and shows the answer", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const solution = TASKS_PRIVATE["node-2-medium"]?.solution["server.js"] as string;
+  await openTask(page, ["node-1-1", "node-1-2", "node-2-1", "node-2-2"]);
+  await page.goto("/learn/?task=node-2-medium");
+  await pasteCode(page, solution);
+  await run(page);
+  await page.getByRole("tab", { name: /Request/ }).click();
+  const panel = page.getByRole("tabpanel", { name: "Request" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("textbox").first().fill("/add?a=2&b=3");
+  await panel.getByRole("button", { name: /^Send/ }).click();
+  await expect(panel).toContainText("200");
+  await expect(panel).toContainText('"sum": 5');
+});
+
+test("SQL: the result tab shows the rows of the student's query", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openTask(page, ["pg-1-1", "pg-1-2", "pg-2-1", "pg-2-2"]);
+  await page.goto("/learn/?task=pg-2-easy");
+  // The task's own students table is already there for the student's query to read.
+  await pasteCode(
+    page,
+    "select name, marks from students where name in ('Asha', 'Ravi') order by marks desc;",
+  );
+  await run(page);
+  // A finished run shows its tests first; the student then opens the Result tab for the rows.
+  await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("0/1", {
+    timeout: 120_000,
+  });
+  await page.getByRole("tab", { name: /Result/ }).click();
+  const panel = page.getByRole("tabpanel", { name: "Result" });
+  await expect(panel.getByRole("table")).toBeVisible({ timeout: 120_000 });
+  await expect(panel.getByRole("cell", { name: "Asha" })).toBeVisible();
+  await expect(panel.getByRole("cell", { name: "78" })).toBeVisible();
+});

@@ -7,7 +7,14 @@ import type {
   RunLanguage,
   ScenarioOutcome,
 } from "@witness/shared";
-import { ENTRY_FILE, judgeCall, judgeOutput, judgeScenario, judgeSql } from "@witness/shared";
+import {
+  ENTRY_FILE,
+  judgeCall,
+  judgeOutput,
+  judgeScenario,
+  judgeSql,
+  scenarioArgs,
+} from "@witness/shared";
 import { SqlEngine } from "./sql";
 import type { ComposeProblem } from "./compose";
 
@@ -199,10 +206,7 @@ export class Runner {
       outcomes.push(
         check.kind === "call"
           ? await this.call(id, this.nextCall++, check.fn, check.args)
-          : await this.call(id, this.nextCall++, "__scenario", [
-              check.steps,
-              check.expect,
-            ] as unknown as JsonValue[]),
+          : await this.call(id, this.nextCall++, "__scenario", scenarioArgs(check) as JsonValue[]),
       );
     }
     // A scenario leaves the app as it ended; start it again so the preview shows it fresh.

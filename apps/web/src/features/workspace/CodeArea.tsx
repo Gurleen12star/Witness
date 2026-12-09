@@ -33,8 +33,6 @@ import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayPanel } from "./output/ReplayPanel";
-import { RequestPanel } from "./output/RequestPanel";
-import { ResultTable } from "./output/ResultTable";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -42,6 +40,14 @@ import type { EditorState } from "./Workspace";
 const FlowEditor = lazy(() =>
   import("./flow/FlowEditor").then((module) => ({ default: module.FlowEditor })),
 );
+// Only Node and SQL tasks have these tabs, so the other courses never download them.
+const RequestPanel = lazy(() =>
+  import("./output/RequestPanel").then((module) => ({ default: module.RequestPanel })),
+);
+const ResultTable = lazy(() =>
+  import("./output/ResultTable").then((module) => ({ default: module.ResultTable })),
+);
+const OPENING = <p className="p-4 text-[0.875rem] text-muted">Opening…</p>;
 
 export type CodeAreaControls = {
   /** Runs the code and its visible tests, as the Run button does. */
@@ -739,17 +745,21 @@ export function CodeArea({
             onMinimise={setMinimised}
             onLine={jump}
             request={
-              <RequestPanel
-                send={(method, url, body) => runner.request(method, url, body)}
-                ready={result !== null && !result.timedOut && result.problems.length === 0}
-              />
+              <Suspense fallback={OPENING}>
+                <RequestPanel
+                  send={(method, url, body) => runner.request(method, url, body)}
+                  ready={result !== null && !result.timedOut && result.problems.length === 0}
+                />
+              </Suspense>
             }
             resultView={
-              <ResultTable
-                table={result?.table}
-                error={result?.logs.find((line) => line.level === "error")?.text}
-                empty="Press Run to run your SQL here."
-              />
+              <Suspense fallback={OPENING}>
+                <ResultTable
+                  table={result?.table}
+                  error={result?.logs.find((line) => line.level === "error")?.text}
+                  empty="Press Run to run your SQL here."
+                />
+              </Suspense>
             }
             emptyTests={
               mode === "task" ? "Run your code to check it against the tests." : "No tests here."
