@@ -25,6 +25,7 @@ import type { Db } from "../../db/db.js";
 import { badRequest, conflict, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import { readOnboarding } from "../onboarding/service.js";
+import { readPlacements, skippedModules } from "./placement.js";
 
 /** A value stored as JSON. Arrays need this: the driver would otherwise send a Postgres array. */
 export const jsonb = <T>(value: T) => sql<T>`${JSON.stringify(value)}::jsonb`;
@@ -38,15 +39,22 @@ export async function stackOf(db: Db, userId: string): Promise<Stack> {
   return onboarding.plan.stack;
 }
 
-export async function readWorkspace(db: Db, userId: string): Promise<Workspace> {
-  const stack = await stackOf(db, userId);
-  const [lessonRows, taskRows] = await Promise.all([
+export async function readWorkspace(db: Db, userId: string, now = new Date()): Promise<Workspace> {
+  const onboarding = await readOnboarding(db, userId);
+  if (!onboarding.plan) {
+    throw conflict("onboarding_required", "Finish setting up your plan first.");
+  }
+  const stack = onboarding.plan.stack;
+  const webLevel = onboarding.answers.webLevel ?? null;
+  const [lessonRows, taskRows, skipped, placements] = await Promise.all([
     db.selectFrom("lesson_progress").select("lesson_id").where("user_id", "=", userId).execute(),
     db
       .selectFrom("task_progress")
       .select(["task_id", "best_points", "solved_at"])
       .where("user_id", "=", userId)
       .execute(),
+    skippedModules(db, userId),
+    readPlacements(db, userId, webLevel, now),
   ]);
   const lessons = new Set(lessonRows.map((row) => row.lesson_id));
   const tasks: Workspace["progress"]["tasks"] = {};
@@ -57,12 +65,8 @@ export async function readWorkspace(db: Db, userId: string): Promise<Workspace> 
     const course = getCourse(id);
     return course ? [outlineOf(course)] : [];
   });
-  return {
-    stack,
-    courses,
-    progress: { lessons: [...lessons].sort(), tasks },
-    next: nextStep(courses, { lessons: [...lessons], tasks }),
-  };
+  const progress = { lessons: [...lessons].sort(), tasks, skipped: [...skipped].sort() };
+  return { stack, courses, progress, placements, next: nextStep(courses, progress) };
 }
 
 /** A lesson of a module that's ready. Anything else is not found, never a hint of what exists. */

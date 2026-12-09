@@ -5,6 +5,7 @@ import * as pendingOAuthSignups from "./0003_pending_oauth_signups.js";
 import * as profilesAndTerms from "./0004_profiles_and_terms.js";
 import * as learnerRoles from "./0005_learner_roles_and_onboarding.js";
 import * as learning from "./0006_learning.js";
+import * as placements from "./0007_placements.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -18,4 +19,5 @@ export const migrations: Record<string, Migration> = {
   "0004_profiles_and_terms": profilesAndTerms,
   "0005_learner_roles_and_onboarding": learnerRoles,
   "0006_learning": learning,
+  "0007_placements": placements,
 };

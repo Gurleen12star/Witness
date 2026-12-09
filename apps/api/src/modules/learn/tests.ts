@@ -1,6 +1,7 @@
 import {
   findTest,
   getTask,
+  placementOutcome,
   summariseTest,
   toTestQuestion,
   type Draft,
@@ -25,6 +26,7 @@ import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
 import { jsonb, stackOf } from "./service.js";
+import { placementOffered, recordPlacement, skippedModules } from "./placement.js";
 import { flowchartCounts } from "./tasks.js";
 
 /** A retake opens this long after the last attempt, with the next set of questions. */
@@ -42,12 +44,18 @@ const testFor = (testId: string) => {
   return found;
 };
 
-/** A level's test opens once every lesson of its written modules is done; a final test, the whole course's. */
+/**
+ * A level's test opens once every lesson of its written modules is done (modules a placement
+ * skipped count as done); a final test, the whole course's. A placement test is open to the
+ * students it's offered to.
+ */
 async function opens(db: Db, userId: string, testId: string): Promise<boolean> {
-  const { course, level } = testFor(testId);
+  const { course, level, placement } = testFor(testId);
+  if (placement) return placementOffered(db, userId, testId);
+  const skipped = await skippedModules(db, userId);
   const modules = (level ? [level] : course.levels)
     .flatMap((entry) => entry.modules)
-    .filter((module) => module.ready);
+    .filter((module) => module.ready && !skipped.has(module.id));
   const lessons = modules.flatMap((module) => module.lessonIds);
   if (lessons.length === 0) return true;
   const done = await db
@@ -248,7 +256,7 @@ async function finish(
   now: Date,
   auto: boolean,
 ): Promise<TestResult> {
-  const { test } = testFor(row.test_id);
+  const { test, placement } = testFor(row.test_id);
   const questions: TestResult["questions"] = [];
   for (const taskId of row.task_ids) {
     const task = getTask(taskId);
@@ -268,9 +276,11 @@ async function finish(
       ? graded.filter((result) => result.passed).length / graded.length
       : 0;
     // Partial credit in tests: each check is worth the same; the flowchart, where needed, a fifth.
-    const points = task.flowchartRequired
-      ? Math.round(max * 0.8 * share + (flowchartCounts(answer.flowchart) ? max * 0.2 : 0))
-      : Math.round(max * share);
+    // A placement asks what the student can already do, so only the code counts there.
+    const points =
+      task.flowchartRequired && !placement
+        ? Math.round(max * 0.8 * share + (flowchartCounts(answer.flowchart) ? max * 0.2 : 0))
+        : Math.round(max * share);
     questions.push({ taskId, title: task.title, points, max, results, runId: newId() });
   }
   const points = questions.reduce((sum, question) => sum + question.points, 0);
@@ -299,6 +309,9 @@ async function finish(
       .executeTakeFirst();
     // Submitted twice at once: the first one counted; this one reads its result.
     if (!updated) return (await resultOf(trx, row.user_id, row.id)) as TestResult;
+    const outcome = placement
+      ? await recordPlacement(trx, row.user_id, placement, row.id, questions, now)
+      : null;
     for (const question of questions) {
       const answer = row.answers[question.taskId];
       await trx
@@ -328,6 +341,9 @@ async function finish(
       passMark: test.passMark,
       autoSubmitted: auto,
       submittedAt: now.toISOString(),
+      placement: outcome
+        ? { testedOut: outcome.testedOut, skippedModules: outcome.skippedModules }
+        : null,
       questions,
     };
   });
@@ -423,12 +439,24 @@ export async function resultOf(
 ): Promise<TestResult | null> {
   const row = await ownSession(db, userId, sessionId);
   if (!row.submitted_at || !row.results) return null;
-  const { test } = testFor(row.test_id);
+  const { test, placement } = testFor(row.test_id);
   const runs = await db
     .selectFrom("runs")
     .select(["id", "ref_id"])
     .where("test_session_id", "=", sessionId)
     .execute();
+  const questions = row.task_ids.map((taskId) => {
+    const entry = (row.results ?? {})[taskId];
+    return {
+      taskId,
+      title: getTask(taskId)?.title ?? taskId,
+      points: entry?.points ?? 0,
+      max: entry?.max ?? 0,
+      results: entry?.results ?? [],
+      runId: runs.find((run) => run.ref_id === taskId)?.id ?? null,
+    };
+  });
+  const outcome = placement ? placementOutcome(placement, questions) : null;
   return {
     sessionId: row.id,
     testId: row.test_id,
@@ -438,16 +466,9 @@ export async function resultOf(
     passMark: test.passMark,
     autoSubmitted: row.auto_submitted,
     submittedAt: row.submitted_at.toISOString(),
-    questions: row.task_ids.map((taskId) => {
-      const entry = (row.results ?? {})[taskId];
-      return {
-        taskId,
-        title: getTask(taskId)?.title ?? taskId,
-        points: entry?.points ?? 0,
-        max: entry?.max ?? 0,
-        results: entry?.results ?? [],
-        runId: runs.find((run) => run.ref_id === taskId)?.id ?? null,
-      };
-    }),
+    placement: outcome
+      ? { testedOut: outcome.testedOut, skippedModules: outcome.skippedModules }
+      : null,
+    questions,
   };
 }

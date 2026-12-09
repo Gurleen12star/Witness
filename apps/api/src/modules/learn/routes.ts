@@ -13,6 +13,7 @@ import {
   recordRun,
   saveTaskDraft,
 } from "./service.js";
+import { declinePlacement } from "./placement.js";
 import { recordIntegrity, submitTask, takeHint } from "./tasks.js";
 import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
@@ -39,7 +40,7 @@ export function learnRoutes(app: FastifyInstance) {
   });
 
   app.get("/workspace", { preHandler: authenticate }, async (request) => ({
-    workspace: await readWorkspace(deps.db, signedIn(request).user.id),
+    workspace: await readWorkspace(deps.db, signedIn(request).user.id, deps.clock.now()),
   }));
 
   app.get("/lessons/:id", { preHandler: authenticate }, (request, reply) => {
@@ -119,6 +120,19 @@ export function learnRoutes(app: FastifyInstance) {
     const { user } = signedIn(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
     await recordIntegrity(deps.db, user.id, request.body, deps.clock.now());
+    return reply.status(204).send();
+  });
+
+  /* --------------------------------------------------------------------- Placement */
+
+  /** "Start me from the beginning": the placement offer for a course is put away. */
+  app.post("/placements/:course/decline", { preHandler: authenticate }, async (request, reply) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    const { course } = z
+      .object({ course: z.string().regex(/^[a-z][a-z_]{0,31}$/, "Unknown course.") })
+      .parse(request.params);
+    await declinePlacement(deps.db, user.id, course);
     return reply.status(204).send();
   });
 

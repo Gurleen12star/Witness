@@ -15,7 +15,18 @@ import { cssLessons, cssTasks } from "./css/content.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 import { jsLoopLessons, jsLoopTasks } from "./javascript/loops-functions.js";
 
-export { COURSES, coursePath, findModule, findTest, getCourse } from "./outlines.js";
+import { findTest as findCourseTest, getCourse } from "./outlines.js";
+import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
+
+export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
+export {
+  getPlacement,
+  PLACEMENT_PASS,
+  PLACEMENTS,
+  placementOutcome,
+  placementsFor,
+} from "./placement.js";
+export type { PlacementTest, PlacementView } from "./placement.js";
 export { EXPLAIN } from "./explain.js";
 export { changedLines, coachRule, mayWrite, offlineCoach } from "./coach.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
@@ -141,7 +152,14 @@ export type HintResult = {
 export type Workspace = {
   stack: Stack;
   courses: CourseOutline[];
-  progress: { lessons: string[]; tasks: Record<string, { points: number; solved: boolean }> };
+  progress: {
+    lessons: string[];
+    tasks: Record<string, { points: number; solved: boolean }>;
+    /** Modules a placement test showed they know: skipped on the path, still open to read. */
+    skipped: string[];
+  };
+  /** Placement tests offered from what they said they know. */
+  placements: PlacementView[];
   next: { kind: "lesson" | "task"; id: string } | null;
 };
 
@@ -151,10 +169,11 @@ export function nextStep(
   progress: Workspace["progress"],
 ): Workspace["next"] {
   const lessons = new Set(progress.lessons);
+  const skipped = new Set(progress.skipped);
   for (const course of courses) {
     for (const level of course.levels) {
       for (const module of level.modules) {
-        if (!module.ready) continue;
+        if (!module.ready || skipped.has(module.id)) continue;
         const lesson = module.lessonIds.find((id) => !lessons.has(id));
         if (lesson) return { kind: "lesson", id: lesson };
         const task = module.taskIds.find((id) => !progress.tasks[id]?.solved);
@@ -163,6 +182,21 @@ export function nextStep(
     }
   }
   return null;
+}
+
+/**
+ * A test and where it sits: a level's test, a course's final test (level null), or a placement
+ * test (level null, with `placement`).
+ */
+export function findTest(
+  testId: string,
+): (NonNullable<ReturnType<typeof findCourseTest>> & { placement?: PlacementTest }) | undefined {
+  const placement = getPlacement(testId);
+  if (placement) {
+    const course = getCourse(placement.courseId);
+    return course ? { course, level: null, test: placement, placement } : undefined;
+  }
+  return findCourseTest(testId);
 }
 
 /** A test question as the student sees it during a test: no hints. */
@@ -209,6 +243,8 @@ export type TestResult = {
   passMark: number;
   autoSubmitted: boolean;
   submittedAt: string;
+  /** For a placement test: whether they tested out, and the modules they skip. */
+  placement: { testedOut: boolean; skippedModules: string[] } | null;
   questions: {
     taskId: string;
     title: string;

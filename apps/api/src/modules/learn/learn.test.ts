@@ -1,4 +1,5 @@
 import type { OnboardingAnswers } from "@witness/shared";
+import { TASKS_PRIVATE } from "@witness/content/private";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { client, signUpAndVerify } from "../../test/client.js";
 import { createHarness, type Harness } from "../../test/harness.js";
@@ -28,12 +29,14 @@ const answers: OnboardingAnswers = {
 };
 
 let students = 0;
-async function student(onboarded = true) {
+async function student(onboarded = true, changes: Partial<OnboardingAnswers> = {}) {
   const c = client(h);
   students += 1;
   await signUpAndVerify(h, c, { email: `student${students}@college.edu` });
   if (onboarded)
-    expect((await c.post("/me/onboarding/complete", { answers })).statusCode).toBe(200);
+    expect(
+      (await c.post("/me/onboarding/complete", { answers: { ...answers, ...changes } })).statusCode,
+    ).toBe(200);
   return c;
 }
 
@@ -66,7 +69,9 @@ describe("the workspace", () => {
       "postgresql",
     ]);
     expect(workspace.next).toEqual({ kind: "lesson", id: "html-1-1" });
-    expect(workspace.progress).toEqual({ lessons: [], tasks: {} });
+    expect(workspace.progress).toEqual({ lessons: [], tasks: {}, skipped: [] });
+    // New to the web: nothing to test out of.
+    expect(workspace.placements).toEqual([]);
     // Test questions are never listed, only how many there are.
     expect(JSON.stringify(workspace)).not.toContain("html-ft-1");
   });
@@ -505,5 +510,108 @@ describe("tests: timed, one set at a time, results after", () => {
     const other = await student();
     expect((await other.post(`/learn/test-sessions/${session.id}/submit`)).statusCode).toBe(404);
     expect((await other.get("/learn/tests/nope-test")).statusCode).toBe(404);
+  });
+});
+
+describe("placement: skipping what a student already knows", () => {
+  type Placement = {
+    courseId: string;
+    status: string;
+    skippedModules: string[];
+    testedOut: boolean;
+  };
+  const placements = async (c: Awaited<ReturnType<typeof student>>) =>
+    (await c.get("/learn/workspace")).json().workspace as {
+      placements: Placement[];
+      progress: { skipped: string[] };
+      next: { kind: string; id: string } | null;
+    };
+
+  /** Takes a placement, answering the questions named with the reference answer. */
+  async function take(c: Awaited<ReturnType<typeof student>>, testId: string, right: number) {
+    const session = (await c.post(`/learn/tests/${testId}/start`)).json().session;
+    const ids: string[] = session.questions.map((question: { id: string }) => question.id);
+    for (const id of ids.slice(0, right)) {
+      const answer = await c.put(`/learn/test-sessions/${session.id}/answers`, {
+        taskId: id,
+        files: TASKS_PRIVATE[id]?.solution,
+      });
+      expect(answer.statusCode).toBe(204);
+    }
+    return {
+      ids,
+      result: (await c.post(`/learn/test-sessions/${session.id}/submit`)).json().result,
+    };
+  }
+
+  it("offers HTML and CSS to those who know them, and JavaScript too to those who know it", async () => {
+    const some = await placements(await student(true, { webLevel: "html_css" }));
+    expect(some.placements.map((test) => [test.courseId, test.status])).toEqual([
+      ["html", "offered"],
+      ["css", "offered"],
+    ]);
+    const more = await placements(await student(true, { webLevel: "javascript" }));
+    expect(more.placements.map((test) => test.courseId)).toEqual(["html", "css", "javascript"]);
+    // Nobody else can take one.
+    const fresh = await student();
+    expect((await fresh.get("/learn/tests/html-placement")).json().test.status).toBe("locked");
+    expect((await fresh.post("/learn/tests/html-placement/start")).statusCode).toBe(403);
+    expect((await fresh.post("/learn/placements/html/decline")).statusCode).toBe(404);
+  });
+
+  it("tests a student out of a course, opening its tasks and its test", async () => {
+    const c = await student(true, { webLevel: "html_css" });
+    const { ids, result } = await take(c, "html-placement", 5);
+    expect(ids).toEqual([
+      "html-1-medium",
+      "html-2-medium",
+      "html-3-medium",
+      "html-4-medium",
+      "html-5-medium",
+    ]);
+    expect(result).toMatchObject({ passed: true, passMark: 80, points: result.max });
+    expect(result.placement).toEqual({
+      testedOut: true,
+      skippedModules: ["html-1", "html-2", "html-3", "html-4", "html-5"],
+    });
+    const workspace = await placements(c);
+    expect(workspace.progress.skipped).toEqual(["html-1", "html-2", "html-3", "html-4", "html-5"]);
+    expect(workspace.placements[0]).toMatchObject({ status: "done", testedOut: true });
+    // Straight on to CSS; HTML's lessons stay open to read, and its tasks and test are open.
+    expect(workspace.next).toEqual({ kind: "lesson", id: "css-1-1" });
+    expect((await c.get("/learn/lessons/html-1-1")).statusCode).toBe(200);
+    expect((await c.post("/learn/tasks/html-3-easy/hints")).statusCode).toBe(200);
+    expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("ready");
+  });
+
+  it("starts at the first module not known, and a worse retake changes nothing", async () => {
+    const c = await student(true, { webLevel: "html_css" });
+    const first = await take(c, "html-placement", 2);
+    expect(first.result.placement).toEqual({
+      testedOut: false,
+      skippedModules: ["html-1", "html-2"],
+    });
+    expect((await placements(c)).next).toEqual({ kind: "lesson", id: "html-3-1" });
+    // Module 3's tasks still wait for its lessons.
+    expect((await c.post("/learn/tasks/html-3-easy/hints")).statusCode).toBe(403);
+
+    expect((await c.post("/learn/tests/html-placement/start")).statusCode).toBe(409);
+    h.clock.advance(24 * 60 * 60 + 1);
+    const retake = await take(c, "html-placement", 0);
+    expect(retake.ids[0]).toBe("html-1-hard");
+    expect(retake.result.placement.skippedModules).toEqual([]);
+    expect((await placements(c)).progress.skipped).toEqual(["html-1", "html-2"]);
+  });
+
+  it("puts the offer away for a student who starts from the beginning", async () => {
+    const c = await student(true, { webLevel: "html_css" });
+    expect((await c.post("/learn/placements/css/decline")).statusCode).toBe(204);
+    expect((await c.post("/learn/placements/javascript/decline")).statusCode).toBe(404);
+    expect((await c.post("/learn/placements/NOPE/decline")).statusCode).toBe(400);
+    const workspace = await placements(c);
+    expect(workspace.placements.map((test) => test.status)).toEqual(["offered", "declined"]);
+    expect(workspace.next).toEqual({ kind: "lesson", id: "html-1-1" });
+    // Changed their mind: the test is still there.
+    expect((await c.get("/learn/tests/css-placement")).json().test.status).toBe("ready");
   });
 });

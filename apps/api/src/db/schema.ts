@@ -144,6 +144,18 @@ export interface LessonProgressTable {
   completed_at: Defaulted<Date>;
 }
 
+export interface PlacementsTable {
+  user_id: string;
+  course_id: string;
+  declined: Defaulted<boolean>;
+  tested_out: Defaulted<boolean>;
+  skipped_modules: Defaulted<string[]>;
+  points: number | null;
+  max_points: number | null;
+  test_session_id: string | null;
+  updated_at: Defaulted<Date>;
+}
+
 export interface TaskProgressTable {
   user_id: string;
   task_id: string;
@@ -249,6 +261,7 @@ export interface Database {
   integrity_events: IntegrityEventsTable;
   coach_messages: CoachMessagesTable;
   coach_memory: CoachMemoryTable;
+  placements: PlacementsTable;
 }
 
 export type User = Selectable<UsersTable>;

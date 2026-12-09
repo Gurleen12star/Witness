@@ -18,10 +18,16 @@ import {
   coursePath,
   EXPLAIN,
   findModule,
+  findTest,
   getLesson,
+  getPlacement,
   getTask,
   LESSONS,
+  nextStep,
   outlineOf,
+  PLACEMENTS,
+  placementOutcome,
+  placementsFor,
   TASKS,
 } from "./index.js";
 import { getTaskPrivate, TASKS_PRIVATE } from "./private.js";
@@ -205,5 +211,68 @@ describe("courses", () => {
   it("explain words in one short line", () => {
     for (const words of Object.values(EXPLAIN))
       for (const line of Object.values(words)) expect(line.length).toBeLessThan(120);
+  });
+});
+
+describe("placement tests", () => {
+  it("are offered from what the student said they know", () => {
+    expect(placementsFor("new")).toEqual([]);
+    expect(placementsFor(null)).toEqual([]);
+    expect(placementsFor("html_css").map((test) => test.courseId)).toEqual(["html", "css"]);
+    expect(placementsFor("javascript").map((test) => test.courseId)).toEqual([
+      "html",
+      "css",
+      "javascript",
+    ]);
+    expect(placementsFor("frameworks")).toEqual(placementsFor("javascript"));
+  });
+
+  it("ask one question per Foundation module, from tasks that exist, in 20 minutes", () => {
+    for (const test of PLACEMENTS) {
+      const course = COURSES.find((entry) => entry.id === test.courseId)!;
+      const modules = course.levels[0]!.modules.filter((module) => module.ready);
+      expect(test.sets.length, test.id).toBe(2);
+      expect(test.minutes).toBe(20);
+      expect(test.passMark).toBe(80);
+      for (const set of test.sets) {
+        expect(set.map((id) => test.covers[id])).toEqual(modules.map((module) => module.id));
+        for (const id of set) expect(getTask(id), id).toBeDefined();
+      }
+      expect(findTest(test.id)?.placement?.id).toBe(test.id);
+      expect(findTest(test.id)?.course.id).toBe(test.courseId);
+    }
+  });
+
+  it("skip every module at 80%, otherwise the known ones before the first gap", () => {
+    const test = getPlacement("html-placement")!;
+    const [a, b, c, d, e] = test.sets[0]!;
+    const answer = (taskId: string, points: number) => ({ taskId: taskId!, points, max: 100 });
+    const all = placementOutcome(
+      test,
+      [a, b, c, d, e].map((id) => answer(id!, 85)),
+    );
+    expect(all).toMatchObject({ testedOut: true, points: 425, max: 500 });
+    expect(all.skippedModules).toEqual(["html-1", "html-2", "html-3", "html-4", "html-5"]);
+    const gap = placementOutcome(test, [
+      answer(a!, 100),
+      answer(b!, 80),
+      answer(c!, 0),
+      answer(d!, 60),
+      answer(e!, 100),
+    ]);
+    expect(gap).toMatchObject({ testedOut: false, skippedModules: ["html-1", "html-2"] });
+    expect(placementOutcome(test, [answer(a!, 0)]).skippedModules).toEqual([]);
+  });
+
+  it("leave skipped modules off the path", () => {
+    const courses = COURSES.filter((course) => course.id === "html").map(outlineOf);
+    const empty = { lessons: [], tasks: {}, skipped: [] };
+    expect(nextStep(courses, empty)).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(nextStep(courses, { ...empty, skipped: ["html-1", "html-2"] })).toEqual({
+      kind: "lesson",
+      id: "html-3-1",
+    });
+    const everything = ["html-1", "html-2", "html-3", "html-4", "html-5"];
+    expect(nextStep(courses, { ...empty, skipped: everything })).toBeNull();
   });
 });

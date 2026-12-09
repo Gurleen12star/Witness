@@ -14,15 +14,20 @@ import type { Db } from "../../db/db.js";
 import { conflict, forbidden } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
+import { skippedModules } from "./placement.js";
 import { jsonb, moduleTaskFor, readWork, stackOf } from "./service.js";
 
 /** A flowchart counts when it follows every rule and has a step between Start and Stop. */
 export const flowchartCounts = (chart: Flowchart | null) =>
   chart !== null && chart.nodes.length >= 3 && flowchartProblems(chart).length === 0;
 
-/** Tasks open once every lesson of their module is done: the lessons teach what they test. */
+/**
+ * Tasks open once every lesson of their module is done: the lessons teach what they test. A
+ * module a placement test showed they know is open from the start.
+ */
 async function assertTasksOpen(db: Db, userId: string, module: Module) {
   if (module.lessonIds.length === 0) return;
+  if ((await skippedModules(db, userId)).has(module.id)) return;
   const done = await db
     .selectFrom("lesson_progress")
     .select("lesson_id")
