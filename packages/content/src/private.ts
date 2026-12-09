@@ -6,6 +6,7 @@ import { jsLoopTasksPrivate } from "./javascript/loops-functions.private.js";
 import { nodeAdvancedTasksPrivate } from "./node/advanced-tasks.private.js";
 import { nodeIntermediateTasksPrivate } from "./node/intermediate-tasks.private.js";
 import { nodeTasksPrivate } from "./node/tasks.private.js";
+import { pgAdvancedTasksPrivate } from "./postgres/advanced-tasks.private.js";
 import { pgIntermediateTasksPrivate } from "./postgres/intermediate-tasks.private.js";
 import { pgTasksPrivate } from "./postgres/tasks.private.js";
 import { reactAdvancedTasksPrivate } from "./react/advanced-tasks.private.js";
@@ -23,6 +24,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...jsLoopTasksPrivate,
   ...pgTasksPrivate,
   ...pgIntermediateTasksPrivate,
+  ...pgAdvancedTasksPrivate,
   ...reactTasksPrivate,
   ...reactIntermediateTasksPrivate,
   ...reactAdvancedTasksPrivate,

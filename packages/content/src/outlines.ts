@@ -139,6 +139,9 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       ["pg-4-1", "pg-4-2"],
       ["pg-5-1", "pg-5-2"],
       ["pg-6-1", "pg-6-2"],
+      ["pg-7-1", "pg-7-2"],
+      ["pg-8-1", "pg-8-2"],
+      ["pg-9-1", "pg-9-2"],
     ],
     tests: {
       foundation: [
@@ -148,6 +151,10 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       intermediate: [
         ["pg-it-1", "pg-it-2", "pg-it-3"],
         ["pg-it-4", "pg-it-5", "pg-it-6"],
+      ],
+      advanced: [
+        ["pg-at-1", "pg-at-2", "pg-at-3"],
+        ["pg-at-4", "pg-at-5", "pg-at-6"],
       ],
     },
   },
