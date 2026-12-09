@@ -1,49 +1,29 @@
-import { findModule, type HintResult, type SubmitResult } from "@witness/content";
+import { type HintResult, type SubmitResult } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
 import {
   flowchartProblems,
   hideDetails,
   HINT_COSTS,
+  INTEGRITY_KINDS,
+  summariseIntegrity,
   scoreTask,
   type Flowchart,
-  type Module,
 } from "@witness/shared";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
-import { conflict, forbidden } from "../../lib/errors.js";
+import { conflict } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
-import { skippedModules } from "./placement.js";
-import { jsonb, moduleTaskFor, readWork, stackOf } from "./service.js";
+import { jsonb, moduleTaskFor, nextSeconds, readSeconds, readWork, stackOf } from "./service.js";
 
 /** A flowchart counts when it follows every rule and has a step between Start and Stop. */
 export const flowchartCounts = (chart: Flowchart | null) =>
   chart !== null && chart.nodes.length >= 3 && flowchartProblems(chart).length === 0;
 
-/**
- * Tasks open once every lesson of their module is done: the lessons teach what they test. A
- * module a placement test showed they know is open from the start.
- */
-async function assertTasksOpen(db: Db, userId: string, module: Module) {
-  if (module.lessonIds.length === 0) return;
-  if ((await skippedModules(db, userId)).has(module.id)) return;
-  const done = await db
-    .selectFrom("lesson_progress")
-    .select("lesson_id")
-    .where("user_id", "=", userId)
-    .where("lesson_id", "in", module.lessonIds)
-    .execute();
-  if (done.length < module.lessonIds.length) {
-    throw forbidden("tasks_locked", "Finish this module's lessons to open its tasks.");
-  }
-}
-
 async function openTask(db: Db, userId: string, taskId: string) {
   const task = moduleTaskFor(taskId);
   await stackOf(db, userId);
-  const place = findModule(task.moduleId);
-  if (place) await assertTasksOpen(db, userId, place.module);
   return task;
 }
 
@@ -112,7 +92,7 @@ export async function submitTask(
       .execute();
     const progress = await trx
       .selectFrom("task_progress")
-      .select(["hints_used", "failed_submissions", "best_points", "solved_at"])
+      .select(["hints_used", "failed_submissions", "best_points", "solved_at", "seconds_spent"])
       .where("user_id", "=", userId)
       .where("task_id", "=", taskId)
       .forUpdate()
@@ -128,6 +108,7 @@ export async function submitTask(
     });
     const solved = progress.solved_at !== null || passed;
     const bestPoints = Math.max(progress.best_points, score.points);
+    const seconds = nextSeconds(progress.seconds_spent, readSeconds(input));
     await trx
       .updateTable("task_progress")
       .set({
@@ -136,6 +117,7 @@ export async function submitTask(
         // Failures count until the task is solved; practising after that is free.
         failed_submissions: progress.failed_submissions + (passed || progress.solved_at ? 0 : 1),
         draft: { files, flowchart },
+        seconds_spent: seconds,
       })
       .where("user_id", "=", userId)
       .where("task_id", "=", taskId)
@@ -159,24 +141,56 @@ export async function submitTask(
       })
       .execute();
 
-    return { passed, results, score, flowchartProblems: problems, solved, bestPoints, runId };
+    const events = await trx
+      .selectFrom("integrity_events")
+      .select("kind")
+      .where("user_id", "=", userId)
+      .where("ref_id", "=", taskId)
+      .where("test_session_id", "is", null)
+      .execute();
+    return {
+      passed,
+      results,
+      score,
+      flowchartProblems: problems,
+      solved,
+      bestPoints,
+      runId,
+      seconds,
+      integrity: summariseIntegrity(events.map((event) => event.kind)),
+    };
   });
 }
 
 const integrityBody = z.object({
   refId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-  kind: z.enum(["paste_blocked", "tab_hidden", "fullscreen_exit"]),
+  kind: z.enum(INTEGRITY_KINDS),
 });
 
 /**
- * Notes a paste that was refused or the tab being left during a task. Recorded for the student's
- * own review and their college's reports; in practice tasks it never costs points.
+ * Notes a paste that was refused, the tab or window being left, and the like, during a task or a
+ * test question. Recorded for the student's own review and their college's reports; in practice
+ * tasks it never costs points. During a test it's attached to that test.
  */
 export async function recordIntegrity(db: Db, userId: string, input: unknown, now: Date) {
   const body = integrityBody.parse(input);
-  moduleTaskFor(body.refId);
+  const running = await db
+    .selectFrom("test_sessions")
+    .select("id")
+    .where("user_id", "=", userId)
+    .where("submitted_at", "is", null)
+    .where(sql<boolean>`${body.refId} = any(task_ids)`)
+    .executeTakeFirst();
+  if (!running) moduleTaskFor(body.refId);
   await db
     .insertInto("integrity_events")
-    .values({ id: newId(), user_id: userId, ref_id: body.refId, kind: body.kind, created_at: now })
+    .values({
+      id: newId(),
+      user_id: userId,
+      ref_id: body.refId,
+      kind: body.kind,
+      test_session_id: running?.id ?? null,
+      created_at: now,
+    })
     .execute();
 }

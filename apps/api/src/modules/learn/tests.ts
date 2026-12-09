@@ -12,6 +12,7 @@ import {
 import { getTaskPrivate } from "@witness/content/private";
 import {
   hideDetails,
+  summariseIntegrity,
   readFiles,
   readFlowchart,
   TASK_POINTS,
@@ -27,7 +28,7 @@ import { isUuid, newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
 import { jsonb, stackOf } from "./service.js";
 import { pushOf } from "../github/service.js";
-import { placementOffered, recordPlacement, skippedModules } from "./placement.js";
+import { placementOffered, recordPlacement } from "./placement.js";
 import { flowchartCounts } from "./tasks.js";
 
 /** A retake opens this long after the last attempt, with the next set of questions. */
@@ -46,26 +47,12 @@ const testFor = (testId: string) => {
 };
 
 /**
- * A level's test opens once every lesson of its written modules is done (modules a placement
- * skipped count as done); a final test, the whole course's. A placement test is open to the
- * students it's offered to.
+ * A level's test is open to every student: the lessons are suggested, never required. A placement
+ * test is open only to the students it's offered to.
  */
 async function opens(db: Db, userId: string, testId: string): Promise<boolean> {
-  const { course, level, placement } = testFor(testId);
-  if (placement) return placementOffered(db, userId, testId);
-  const skipped = await skippedModules(db, userId);
-  const modules = (level ? [level] : course.levels)
-    .flatMap((entry) => entry.modules)
-    .filter((module) => module.ready && !skipped.has(module.id));
-  const lessons = modules.flatMap((module) => module.lessonIds);
-  if (lessons.length === 0) return true;
-  const done = await db
-    .selectFrom("lesson_progress")
-    .select("lesson_id")
-    .where("user_id", "=", userId)
-    .where("lesson_id", "in", lessons)
-    .execute();
-  return done.length === lessons.length;
+  const { placement } = testFor(testId);
+  return placement ? placementOffered(db, userId, testId) : true;
 }
 
 function sessionView(
@@ -342,6 +329,8 @@ async function finish(
       passMark: test.passMark,
       autoSubmitted: auto,
       submittedAt: now.toISOString(),
+      seconds: secondsBetween(row.started_at, now),
+      integrity: await integrityOf(trx, row.id),
       placement: outcome
         ? { testedOut: outcome.testedOut, skippedModules: outcome.skippedModules }
         : null,
@@ -432,6 +421,19 @@ export async function leftTest(
   return { leaves: updated.tab_leaves, submitted: false as const, result: null };
 }
 
+const secondsBetween = (from: Date, to: Date) =>
+  Math.max(0, Math.round((to.getTime() - from.getTime()) / 1000));
+
+/** What the browser noted during a test: each signal, counted. */
+async function integrityOf(db: Db, sessionId: string) {
+  const events = await db
+    .selectFrom("integrity_events")
+    .select("kind")
+    .where("test_session_id", "=", sessionId)
+    .execute();
+  return summariseIntegrity(events.map((event) => event.kind));
+}
+
 /** A submitted test's result, per question. Nothing is shown while the test runs. */
 export async function resultOf(
   db: Db,
@@ -461,6 +463,8 @@ export async function resultOf(
   const github = await pushOf(db, sessionId);
   return {
     github,
+    seconds: secondsBetween(row.started_at, row.submitted_at),
+    integrity: await integrityOf(db, row.id),
     sessionId: row.id,
     testId: row.test_id,
     passed: row.passed ?? false,

@@ -1,3 +1,4 @@
+import type { IntegrityKind } from "@witness/shared";
 import type {
   CheckResult,
   Files,
@@ -182,6 +183,8 @@ export interface TaskProgressTable {
   failed_submissions: Defaulted<number>;
   best_points: Defaulted<number>;
   solved_at: Date | null;
+  /** Seconds the student has spent on the task while the page was open and in use. */
+  seconds_spent: Defaulted<number>;
   /** The editor's files and flowchart, saved as the student types. */
   draft: TaskDraft | null;
   created_at: CreatedAt;
@@ -228,7 +231,7 @@ export interface RunsTable {
   created_at: Defaulted<Date>;
 }
 
-export type IntegrityKind = "paste_blocked" | "tab_hidden" | "fullscreen_exit";
+export type { IntegrityKind } from "@witness/shared";
 
 export interface IntegrityEventsTable {
   id: string;

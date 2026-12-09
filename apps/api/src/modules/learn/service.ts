@@ -11,6 +11,7 @@ import {
   type Workspace,
 } from "@witness/content";
 import {
+  MAX_TASK_SECONDS,
   readFiles,
   readFlowchart,
   type Files,
@@ -115,7 +116,14 @@ export async function readTask(db: Db, userId: string, taskId: string) {
   await stackOf(db, userId);
   const progress = await db
     .selectFrom("task_progress")
-    .select(["hints_used", "failed_submissions", "best_points", "solved_at", "draft"])
+    .select([
+      "hints_used",
+      "failed_submissions",
+      "best_points",
+      "solved_at",
+      "draft",
+      "seconds_spent",
+    ])
     .where("user_id", "=", userId)
     .where("task_id", "=", taskId)
     .executeTakeFirst();
@@ -127,6 +135,7 @@ export async function readTask(db: Db, userId: string, taskId: string) {
       solved: Boolean(progress?.solved_at),
       submitted: Boolean(progress?.solved_at) || (progress?.failed_submissions ?? 0) > 0,
       draft: progress?.draft ?? null,
+      seconds: progress?.seconds_spent ?? 0,
     },
   };
 }
@@ -148,16 +157,56 @@ export function readWork(input: unknown): { files: Files; flowchart: Flowchart |
   return { files, flowchart };
 }
 
+/**
+ * The time the browser reports on a task, in seconds. Clamped: it can't be negative or past the
+ * most a task may record.
+ */
+export function readSeconds(input: unknown): number | null {
+  const value =
+    input && typeof input === "object" ? (input as { seconds?: unknown }).seconds : undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.min(MAX_TASK_SECONDS, Math.max(0, Math.floor(value)));
+}
+
+/** The most one report may add: a draft is saved every few seconds, so more means a made-up number. */
+export const MAX_SECONDS_PER_REPORT = 600;
+
+/** The new total time: only ever up, and by no more than one report's worth. */
+export const nextSeconds = (before: number, reported: number | null) =>
+  reported === null
+    ? before
+    : Math.min(
+        MAX_TASK_SECONDS,
+        Math.max(before, Math.min(reported, before + MAX_SECONDS_PER_REPORT)),
+      );
+
 /** Saves the editor's work on a task as the student types, so it's there on any device. */
 export async function saveTaskDraft(db: Db, userId: string, taskId: string, input: unknown) {
   moduleTaskFor(taskId);
   await stackOf(db, userId);
   const draft = readWork(input);
-  await db
-    .insertInto("task_progress")
-    .values({ user_id: userId, task_id: taskId, draft })
-    .onConflict((oc) => oc.columns(["user_id", "task_id"]).doUpdateSet({ draft }))
-    .execute();
+  const reported = readSeconds(input);
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("task_progress")
+      .values({ user_id: userId, task_id: taskId, draft })
+      .onConflict((oc) => oc.columns(["user_id", "task_id"]).doUpdateSet({ draft }))
+      .execute();
+    if (reported === null) return;
+    const row = await trx
+      .selectFrom("task_progress")
+      .select("seconds_spent")
+      .where("user_id", "=", userId)
+      .where("task_id", "=", taskId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    await trx
+      .updateTable("task_progress")
+      .set({ seconds_spent: nextSeconds(row.seconds_spent, reported) })
+      .where("user_id", "=", userId)
+      .where("task_id", "=", taskId)
+      .execute();
+  });
 }
 
 const checkResult = z.object({

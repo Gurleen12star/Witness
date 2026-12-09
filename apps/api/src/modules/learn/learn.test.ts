@@ -121,6 +121,7 @@ describe("lessons and tasks", () => {
     expect(text).not.toContain("a >= b && a >= c");
     expect(progress).toEqual({
       failedSubmissions: 0,
+      seconds: 0,
       bestPoints: 0,
       solved: false,
       submitted: false,
@@ -253,14 +254,13 @@ describe("tasks: hints, submitting and scoring", () => {
     ],
   };
 
-  it("keeps tasks closed until the module's lessons are done", async () => {
+  it("opens tasks before the module's lessons are done", async () => {
     const c = await student();
     const response = await c.post("/learn/tasks/js-2-hard/submit", {
       files: { "script.js": good },
     });
-    expect(response.statusCode).toBe(403);
-    expect(response.json().error.code).toBe("tasks_locked");
-    expect((await c.post("/learn/tasks/js-2-hard/hints")).statusCode).toBe(403);
+    expect(response.statusCode).toBe(200);
+    expect((await c.post("/learn/tasks/js-2-hard/hints")).statusCode).toBe(200);
   });
 
   it("gives hints one at a time, three at most, each costing more", async () => {
@@ -361,6 +361,39 @@ describe("tasks: hints, submitting and scoring", () => {
     const rows = await h.db.selectFrom("integrity_events").select(["kind", "ref_id"]).execute();
     expect(rows).toEqual([{ kind: "tab_hidden", ref_id: "js-2-hard" }]);
   });
+
+  it("keeps the time spent on a task, never faster than it could have passed", async () => {
+    const c = await open();
+    const draft = { "script.js": good };
+    await c.put("/learn/tasks/js-2-hard/draft", { files: draft, seconds: 90 });
+    // One report can't add more than ten minutes, and the total never goes down.
+    await c.put("/learn/tasks/js-2-hard/draft", { files: draft, seconds: 99_999 });
+    await c.put("/learn/tasks/js-2-hard/draft", { files: draft, seconds: 5 });
+    const seconds = async () =>
+      (await c.get("/learn/tasks/js-2-hard")).json().progress.seconds as number;
+    expect(await seconds()).toBe(690);
+    const submission = (
+      await c.post("/learn/tasks/js-2-hard/submit", { files: draft, seconds: 720 })
+    ).json().submission;
+    expect(submission.seconds).toBe(720);
+    expect(await seconds()).toBe(720);
+  });
+
+  it("counts every kind of signal in the submission and keeps the rest out", async () => {
+    const c = await open();
+    for (const kind of ["tab_hidden", "window_blur", "window_blur", "burst", "paste_blocked"])
+      await c.post("/learn/integrity", { refId: "js-2-hard", kind });
+    const submission = (
+      await c.post("/learn/tasks/js-2-hard/submit", { files: { "script.js": good } })
+    ).json().submission;
+    expect(submission.integrity).toMatchObject({
+      tab_hidden: 1,
+      window_blur: 2,
+      burst: 1,
+      paste_blocked: 1,
+      devtools: 0,
+    });
+  });
 });
 
 describe("tests: timed, one set at a time, results after", () => {
@@ -382,10 +415,8 @@ describe("tests: timed, one set at a time, results after", () => {
   const good =
     '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Code Club</title></head><body><h1>Code Club</h1><p>We build things.</p><ul><li>Monday</li><li>Wednesday</li><li>Friday</li></ul><a href="join.html">Join the club</a></body></html>';
 
-  it("opens after the level's lessons, runs to a deadline, and shows results only once submitted", async () => {
+  it("opens at once, runs to a deadline, and shows results only once submitted", async () => {
     const c = await student();
-    expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("locked");
-    expect((await c.post("/learn/tests/html-test-foundation/start")).statusCode).toBe(403);
     await html(c);
     expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("ready");
 
@@ -593,8 +624,6 @@ describe("placement: skipping what a student already knows", () => {
       skippedModules: ["html-1", "html-2"],
     });
     expect((await placements(c)).next).toEqual({ kind: "lesson", id: "html-3-1" });
-    // Module 3's tasks still wait for its lessons.
-    expect((await c.post("/learn/tasks/html-3-easy/hints")).statusCode).toBe(403);
 
     expect((await c.post("/learn/tests/html-placement/start")).statusCode).toBe(409);
     h.clock.advance(24 * 60 * 60 + 1);

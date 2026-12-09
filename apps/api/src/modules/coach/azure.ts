@@ -47,7 +47,7 @@ export function createAzureAi(config: Config, fetchImpl: typeof fetch = globalTh
         body: JSON.stringify({
           model: chatModel,
           messages,
-          temperature: 0.4,
+          temperature: 0.7,
           max_tokens: 900,
           response_format: { type: "json_object" },
         }),

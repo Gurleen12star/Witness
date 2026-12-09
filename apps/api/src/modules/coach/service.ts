@@ -5,6 +5,7 @@ import {
   getTask,
   mayWrite,
   offlineCoach,
+  WITTY_PERSONA,
   type CoachContext,
   type CoachEdit,
   type CoachReply,
@@ -216,9 +217,8 @@ function systemPrompt(context: CoachContext, statement: string, memory: string[]
     .map(([name, code]) => `--- ${name} ---\n${numbered(code ?? "").slice(0, 12_000)}`)
     .join("\n");
   return [
-    "You are Witty, a friendly coding coach on Witness, for students in India learning web development, many of them beginners.",
-    "Speak simply, in short sentences, warmly and without jargon. If the student writes in Hindi or Hinglish, answer the same way. Keep answers under 120 words.",
-    "Help the student understand and do it themselves; never make them feel stupid.",
+    WITTY_PERSONA,
+    "Keep answers under 90 words. When the message is about code, help them understand and do it themselves.",
     rules,
     'Reply only with JSON: {"text": string, "edit": null | {"file": "index.html" | "style.css" | "script.js", "content": string, "summary": string}, "note": null | string}. "note" is one short thing worth remembering about how this student learns, or null.',
     memory.length ? `What you remember about this student:\n- ${memory.join("\n- ")}` : "",
@@ -254,6 +254,10 @@ export async function ask(
   };
   const memory = await readMemory(db, userId);
   const earlier = await history(db, userId, body.refId);
+  context.earlier = earlier.slice(-6).map((message) => ({
+    role: message.role === "student" ? ("student" as const) : ("witty" as const),
+    text: message.text,
+  }));
 
   let answer: CoachReply | null = null;
   if (ai.chat) {
@@ -347,7 +351,8 @@ export async function startVoice(db: Db, ai: CoachAi, userId: string, input: unk
   const memory = await readMemory(db, userId);
   const allowed = mayWrite(where);
   const instructions = [
-    "You are Witty, a friendly voice coach on Witness, for students in India learning web development. Speak simply and warmly, in short sentences. Answer in the language the student speaks: English, Hindi or Hinglish.",
+    WITTY_PERSONA,
+    "You are speaking, so keep each turn to two or three short sentences and let the student talk. Answer in the language the student speaks: English, Hindi or Hinglish.",
     "The student's current code, test results and cursor arrive as messages starting with [workspace]. Use them; never read code out character by character.",
     allowed
       ? "You may write or fix code with the write_code tool. Explain what you change."
