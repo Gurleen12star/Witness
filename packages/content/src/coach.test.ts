@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { coachRule, mayWrite, offlineCoach, type CoachContext } from "./coach.js";
+import { coachRule, mayWrite, type CoachContext } from "./coach.js";
+import { offlineCoach } from "./offline-coach.js";
 
 const base: CoachContext = {
   mode: "lesson",

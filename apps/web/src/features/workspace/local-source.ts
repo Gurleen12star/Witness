@@ -38,7 +38,7 @@ import {
   type WebLevel,
 } from "@witness/shared";
 import { DEMO_STACK_KEY, DEMO_WEB_LEVEL_KEY } from "@/features/auth/demo";
-import { judgeStatic } from "./run/runner";
+import { judgeStatic } from "./run/compose";
 import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
 /**

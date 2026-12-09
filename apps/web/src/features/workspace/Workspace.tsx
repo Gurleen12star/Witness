@@ -8,7 +8,7 @@ import {
   type Workspace as WorkspaceData,
 } from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pageHref } from "@/config/site";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { Shortcuts } from "./editor/Shortcuts";
@@ -19,7 +19,6 @@ import type { LineMark } from "./editor/CodeEditor";
 import type { RunResult } from "./run/runner";
 import { CourseDrawer } from "./CourseDrawer";
 import { LessonPanel } from "./LessonPanel";
-import { PlacementOffer } from "./PlacementOffer";
 import { placementLater } from "./placement-state";
 import {
   courseShare,
@@ -34,10 +33,17 @@ import {
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
-import { TestRoom } from "./tests/TestRoom";
 import { TopBar } from "./TopBar";
 import { Tour } from "./Tour";
 import { tourDone } from "./tour-state";
+
+// Tests and the placement offer are rare visits: their code loads when they open.
+const TestRoom = lazy(() =>
+  import("./tests/TestRoom").then((module) => ({ default: module.TestRoom })),
+);
+const PlacementOffer = lazy(() =>
+  import("./PlacementOffer").then((module) => ({ default: module.PlacementOffer })),
+);
 
 type Content =
   | { kind: "loading" }
@@ -486,30 +492,32 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
       {content.kind === "test" ? (
         <main id="work" className="flex min-h-0 flex-1 flex-col">
-          <TestRoom
-            key={content.id}
-            source={source}
-            testId={content.id}
-            fontSize={fontSize}
-            onRunning={setTestRunning}
-            onNotice={(text) => setNotice({ text, at: Date.now() })}
-            placement={
-              testPlace?.placement
-                ? {
-                    course: testPlace.course,
-                    onFinished: () => void refresh().catch(() => undefined),
-                    onContinue: () => {
-                      void refresh()
-                        .then((fresh) => {
-                          if (fresh.next) open(fresh.next);
-                          else setDrawer(true);
-                        })
-                        .catch(() => setDrawer(true));
-                    },
-                  }
-                : undefined
-            }
-          />
+          <Suspense fallback={<PanelSkeleton />}>
+            <TestRoom
+              key={content.id}
+              source={source}
+              testId={content.id}
+              fontSize={fontSize}
+              onRunning={setTestRunning}
+              onNotice={(text) => setNotice({ text, at: Date.now() })}
+              placement={
+                testPlace?.placement
+                  ? {
+                      course: testPlace.course,
+                      onFinished: () => void refresh().catch(() => undefined),
+                      onContinue: () => {
+                        void refresh()
+                          .then((fresh) => {
+                            if (fresh.next) open(fresh.next);
+                            else setDrawer(true);
+                          })
+                          .catch(() => setDrawer(true));
+                      },
+                    }
+                  : undefined
+              }
+            />
+          </Suspense>
         </main>
       ) : (
         <main
@@ -646,21 +654,23 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
       {tour && <Tour onDone={() => setTour(false)} />}
       {offering && !tour && content.kind !== "test" && (
-        <PlacementOffer
-          offers={data.placements.filter((offer) => offer.status === "offered")}
-          titles={Object.fromEntries(data.courses.map((entry) => [entry.id, entry.title]))}
-          onTake={(testId) => {
-            setOffering(false);
-            open({ kind: "test", id: testId });
-          }}
-          onBeginning={async () => {
-            for (const offer of data.placements.filter((entry) => entry.status === "offered"))
-              await source.declinePlacement(offer.courseId);
-            await refresh();
-            setOffering(false);
-          }}
-          onClose={() => setOffering(false)}
-        />
+        <Suspense fallback={null}>
+          <PlacementOffer
+            offers={data.placements.filter((offer) => offer.status === "offered")}
+            titles={Object.fromEntries(data.courses.map((entry) => [entry.id, entry.title]))}
+            onTake={(testId) => {
+              setOffering(false);
+              open({ kind: "test", id: testId });
+            }}
+            onBeginning={async () => {
+              for (const offer of data.placements.filter((entry) => entry.status === "offered"))
+                await source.declinePlacement(offer.courseId);
+              await refresh();
+              setOffering(false);
+            }}
+            onClose={() => setOffering(false)}
+          />
+        </Suspense>
       )}
       <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
       <div

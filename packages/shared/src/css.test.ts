@@ -2,7 +2,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { cascadedValue, normaliseCss, parseCss, specificity, type StyledElement } from "./css.js";
 import type { Check } from "./curriculum.js";
-import { judgeFiles, judgeHtml, linkedCss, type DocumentLike } from "./grading.js";
+import { judgeFiles, judgeHtml, linkedCss, type DocumentLike } from "./page-checks.js";
 
 const pageOf = (body: string, head = '<link rel="stylesheet" href="style.css">') =>
   new JSDOM(`<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`).window.document;

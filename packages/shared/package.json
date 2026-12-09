@@ -4,6 +4,7 @@
   "private": true,
   "description": "Rules and option lists the website and the API must agree on.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

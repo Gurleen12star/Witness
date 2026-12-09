@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flowchartProblems, readFlowchart, type Flowchart } from "./flowchart.js";
-import {
-  judgeCall,
-  judgeHtml,
-  judgeOutput,
-  sameValue,
-  scoreTask,
-  type DocumentLike,
-  type ElementLike,
-} from "./grading.js";
+import { judgeCall, judgeOutput, sameValue, scoreTask } from "./grading.js";
+import { judgeHtml, type DocumentLike, type ElementLike } from "./page-checks.js";
 
 /** The flowchart for "largest of two": Start, read, decide, print either, Stop. */
 const largest: Flowchart = {

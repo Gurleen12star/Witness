@@ -1,5 +1,5 @@
 import type { Check, CheckResult, FilePath, Files, JsonValue } from "@witness/shared";
-import { judgeCall, judgeFiles, judgeOutput } from "@witness/shared";
+import { judgeCall, judgeOutput } from "@witness/shared";
 import type { ComposeProblem } from "./compose";
 
 export type LogLine = {
@@ -103,7 +103,7 @@ export class Runner {
       (check): check is Extract<Check, { kind: "call" }> => check.kind === "call",
     );
     // Composing parses the student's code, which needs a parser: loaded with the first run.
-    const { composePage } = await import("./compose");
+    const { composePage, judgeStatic } = await import("./compose");
     const { html, problems } = composePage(
       files,
       calls.map((check) => check.fn),
@@ -224,13 +224,6 @@ function logLine(message: Message): LogLine {
       ? (message.level as LogLine["level"])
       : "log";
   return { level, text: String(message.text ?? ""), at: atOf(message.at) };
-}
-
-/** Page and file checks read the pages as written, with scripts off, the same way the server does. */
-export function judgeStatic(check: Check, files: Files): CheckResult {
-  return judgeFiles(check, files, (path) =>
-    new DOMParser().parseFromString(files[path] ?? "", "text/html"),
-  );
 }
 
 async function withTimeout(promise: Promise<void>, ms: number) {

@@ -29,7 +29,8 @@ export {
 } from "./placement.js";
 export type { PlacementTest, PlacementView } from "./placement.js";
 export { EXPLAIN } from "./explain.js";
-export { changedLines, coachRule, mayWrite, offlineCoach } from "./coach.js";
+export { changedLines, coachRule, mayWrite } from "./coach.js";
+export { offlineCoach } from "./offline-coach.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
 
 /** Everything a student may see. Hidden checks and solutions are in `@witness/content/private`. */

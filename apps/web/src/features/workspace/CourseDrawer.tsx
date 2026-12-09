@@ -1,8 +1,12 @@
 import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
-import { useEffect, useRef, useState } from "react";
-import { GitHubCard } from "./GitHubCard";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+
 import { courseShare, locate, tasksOpen, testState, type View } from "./progress";
 import type { LearnSource } from "./source";
+
+const GitHubCard = lazy(() =>
+  import("./GitHubCard").then((module) => ({ default: module.GitHubCard })),
+);
 
 type Props = {
   open: boolean;
@@ -84,7 +88,11 @@ export function CourseDrawer({ open, onClose, workspace, current, onOpen, source
           aria-label="Courses"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3"
         >
-          {source && open && <GitHubCard source={source} />}
+          {source && open && (
+            <Suspense fallback={null}>
+              <GitHubCard source={source} />
+            </Suspense>
+          )}
           <ol className="grid gap-1">
             {workspace.courses.map((course, index) => (
               <CourseItem

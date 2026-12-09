@@ -1,4 +1,11 @@
-import { resolvePath, type FilePath, type Files } from "@witness/shared";
+import {
+  judgeFiles,
+  resolvePath,
+  type Check,
+  type CheckResult,
+  type FilePath,
+  type Files,
+} from "@witness/shared";
 import { exposeFunctions, instrument } from "./instrument";
 import { preludeScript } from "./prelude";
 
@@ -96,4 +103,14 @@ export function composePage(
   else page = `${prelude}${page}`;
 
   return { html: page, problems };
+}
+
+/**
+ * Page and file checks read the pages as written, with scripts off, the same way the server
+ * does. Here, with the composer, so the checking code loads with the first run.
+ */
+export function judgeStatic(check: Check, files: Files): CheckResult {
+  return judgeFiles(check, files, (path) =>
+    new DOMParser().parseFromString(files[path] ?? "", "text/html"),
+  );
 }

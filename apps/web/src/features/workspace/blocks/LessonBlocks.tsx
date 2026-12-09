@@ -1,10 +1,15 @@
 import type { Block, Files, Flowchart } from "@witness/shared";
+import { lazy, Suspense } from "react";
 import { FlowchartView } from "../flow/FlowchartView";
 import { CheckQuestion } from "./CheckQuestion";
 import { CodeBlock } from "./CodeBlock";
-import { GitTerminal } from "./GitTerminal";
 import { LessonFigure } from "./Figures";
 import { RichText } from "./RichText";
+
+// Only Git lessons have a terminal, and it brings its own Git: loaded when one appears.
+const GitTerminal = lazy(() =>
+  import("./GitTerminal").then((module) => ({ default: module.GitTerminal })),
+);
 
 type Props = {
   blocks: Block[];
@@ -121,13 +126,17 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
           }
           case "terminal":
             return (
-              <GitTerminal
+              <Suspense
                 key={index}
-                prompt={block.prompt}
-                files={block.files}
-                setup={block.setup}
-                goals={block.done}
-              />
+                fallback={<p className="text-[0.875rem] text-muted">Opening the terminal…</p>}
+              >
+                <GitTerminal
+                  prompt={block.prompt}
+                  files={block.files}
+                  setup={block.setup}
+                  goals={block.done}
+                />
+              </Suspense>
             );
           case "check":
             return (

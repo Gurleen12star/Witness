@@ -5,5 +5,6 @@ export * from "./rules.js";
 export * from "./curriculum.js";
 export * from "./flowchart.js";
 export * from "./grading.js";
+export * from "./page-checks.js";
 export * from "./css.js";
 export * from "./git.js";
