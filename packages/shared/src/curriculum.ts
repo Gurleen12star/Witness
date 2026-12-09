@@ -148,7 +148,23 @@ export type TerminalGoal =
   | { kind: "commits"; label: string; min: number }
   | { kind: "clean"; label: string }
   | { kind: "branch"; label: string; name: string }
-  | { kind: "pushed"; label: string };
+  | { kind: "pushed"; label: string }
+  /** The branch (or `origin/main`) is part of the checked-out branch's history. */
+  | { kind: "merged"; label: string; name: string }
+  /** The history has a commit that joins two branches. */
+  | { kind: "mergeCommit"; label: string }
+  /** No merge commits: a straight line, as after a rebase. */
+  | { kind: "linear"; label: string }
+  /** A merge finished: nothing half-done and no conflict lines left in any file. */
+  | { kind: "resolved"; label: string }
+  /** The latest commit's message includes this text. */
+  | { kind: "headMessage"; label: string; includes: string }
+  /** A file in the folder includes, or leaves out, some text. */
+  | { kind: "file"; label: string; path: string; includes?: string; excludes?: string }
+  | { kind: "stashed"; label: string }
+  | { kind: "tagged"; label: string; name: string; pushed?: boolean }
+  /** Your branch and GitHub's are on the same commit. */
+  | { kind: "synced"; label: string };
 
 /** What the editor opens with during a lesson: an ungraded "your turn". */
 export type Practice = {
