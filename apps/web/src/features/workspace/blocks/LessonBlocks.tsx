@@ -147,6 +147,7 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
                   prompt={block.prompt}
                   files={block.files}
                   setup={block.setup}
+                  setupNote={block.setupNote}
                   goals={block.done}
                 />
               </Suspense>

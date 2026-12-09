@@ -407,4 +407,22 @@ describe("working with GitHub and a team", () => {
       ]),
     ).toEqual([true, true, false, true, true, true, false, true]);
   });
+
+  it("lists every branch with log --all, and counts branch goals", () => {
+    const git = withBranch();
+    git.run("git switch main");
+    expect(git.run("git log --oneline").output).toHaveLength(1);
+    expect(git.run("git log --all --oneline").output).toHaveLength(2);
+    git.run("git remote add origin https://github.com/asha/site.git");
+    git.run("git push -u origin feature");
+    git.run("git merge feature");
+    git.run("git branch -d feature");
+    expect(
+      goalsMet(git.repo, git.files, [
+        { kind: "deleted", label: "gone", name: "feature" },
+        { kind: "pushedBranch", label: "main is pushed", name: "main" },
+        { kind: "pushedBranch", label: "nothing here", name: "nope" },
+      ]),
+    ).toEqual([true, false, false]);
+  });
 });

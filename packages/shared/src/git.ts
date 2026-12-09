@@ -819,6 +819,14 @@ export function runGit(
         if (!found)
           return fail(repo, files, `fatal: ambiguous argument '${spec}': unknown revision`);
         commits = historyOf(repo, found);
+      } else if (rest.includes("--all")) {
+        const order = Object.keys(repo.commits);
+        const every = new Set<string>();
+        for (const at of Object.values(repo.branches))
+          for (const id of ancestorsOf(repo, at ?? null)) every.add(id);
+        commits = [...every]
+          .map((id) => repo.commits[id] as GitCommit)
+          .sort((x, y) => y.at.localeCompare(x.at) || order.indexOf(y.id) - order.indexOf(x.id));
       } else {
         if (!tipId)
           return fail(
@@ -1562,6 +1570,12 @@ export function goalsMet(repo: GitRepo | null, files: Files, goals: TerminalGoal
           (goal.excludes === undefined || !text.includes(goal.excludes))
         );
       }
+      case "pushedBranch":
+        return Boolean(
+          repo.branches[goal.name] && repo.pushed[goal.name] === repo.branches[goal.name],
+        );
+      case "deleted":
+        return !(goal.name in repo.branches);
       case "stashed":
         return (repo.stash?.length ?? 0) >= 1;
       case "tagged":

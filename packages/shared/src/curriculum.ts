@@ -126,6 +126,8 @@ export type Block =
       files: Files;
       /** Commands already run when it opens, so an exercise can start with history. */
       setup?: string[];
+      /** What the setup did, in a sentence, shown instead of the commands. */
+      setupNote?: string;
       done: TerminalGoal[];
     }
   /** A check question; answered before the module's tasks open. */
@@ -162,6 +164,10 @@ export type TerminalGoal =
   /** A file in the folder includes, or leaves out, some text. */
   | { kind: "file"; label: string; path: string; includes?: string; excludes?: string }
   | { kind: "stashed"; label: string }
+  /** This branch is on GitHub, at the same commit as here. */
+  | { kind: "pushedBranch"; label: string; name: string }
+  /** The branch has been deleted. */
+  | { kind: "deleted"; label: string; name: string }
   | { kind: "tagged"; label: string; name: string; pushed?: boolean }
   /** Your branch and GitHub's are on the same commit. */
   | { kind: "synced"; label: string };

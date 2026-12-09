@@ -28,16 +28,18 @@ export function GitTerminal({
   prompt,
   files: initial,
   setup = [],
+  setupNote,
   goals,
 }: {
   prompt: string;
   files: Files;
   setup?: string[] | undefined;
+  setupNote?: string | undefined;
   goals: TerminalGoal[];
 }) {
   const [state, setState] = useState(() => start(initial, setup));
   const [lines, setLines] = useState<Line[]>(() =>
-    setup.length ? [{ kind: "out", text: `(set up: ${setup.join(" && ")})` }] : [],
+    setup.length ? [{ kind: "out", text: `(set up: ${setupNote ?? setup.join(" && ")})` }] : [],
   );
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);

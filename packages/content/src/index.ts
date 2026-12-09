@@ -20,6 +20,7 @@ import { htmlMoreLessons } from "./html/more-lessons.js";
 import { htmlMoreTasks } from "./html/more-tasks.js";
 import { cssLessons, cssTasks } from "./css/content.js";
 import { gitLessons } from "./git/lessons.js";
+import { gitMoreLessons } from "./git/more-lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 import { cssMoreLessons } from "./css/more-lessons.js";
 import { cssMoreTasks } from "./css/more-tasks.js";
@@ -73,6 +74,7 @@ export const LESSONS: Lesson[] = [
   ...htmlLessons,
   ...htmlMoreLessons,
   ...gitLessons,
+  ...gitMoreLessons,
   ...cssLessons,
   ...cssMoreLessons,
   ...jsLessons,

@@ -296,12 +296,27 @@ export const COURSES: Course[] = [
         ["GitHub", "Remotes, pushing, and your work online.", ["git-3-1"], []],
       ],
       intermediate: [
-        ["Pull requests", "Asking for review, and reviewing others."],
-        ["Merging and conflicts", "Bringing branches together when they disagree."],
+        ["Pull requests", "Asking for review, and reviewing others.", ["git-4-1", "git-4-2"], []],
+        [
+          "Merging and conflicts",
+          "Bringing branches together when they disagree, and undoing mistakes.",
+          ["git-5-1", "git-5-2", "git-5-3"],
+          [],
+        ],
       ],
       advanced: [
-        ["Working in a team", "Forks, issues and a clean history."],
-        ["Automation", "Checks that run on every push."],
+        [
+          "Working in a team",
+          "Staying in step, a clean history, forks and issues.",
+          ["git-6-1", "git-6-2", "git-6-3"],
+          [],
+        ],
+        [
+          "Automation",
+          "Checks that run on every push, releases and protected branches.",
+          ["git-7-1", "git-7-2"],
+          [],
+        ],
       ],
     },
   ),
