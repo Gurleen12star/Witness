@@ -445,6 +445,16 @@ describe("tests: timed, one set at a time, results after", () => {
         })
       ).statusCode,
     ).toBe(409);
+    // Witty goes through the answers afterwards.
+    const review = await c.post("/coach/messages", {
+      refId: "html-ft-2",
+      question: "what went wrong?",
+      files: {},
+      activeFile: "index.html",
+      cursorLine: 1,
+      run: null,
+    });
+    expect(review.statusCode).toBe(200);
   });
 
   it("waits a day for a retake, which gets the other set", async () => {

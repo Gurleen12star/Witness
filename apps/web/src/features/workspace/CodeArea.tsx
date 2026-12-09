@@ -42,6 +42,8 @@ export type CodeAreaControls = {
   runForSubmit: () => Promise<RunResult | null>;
   /** Shows a submission's results (hidden tests included) and keeps its run for replay. */
   showSubmission: (results: CheckResult[]) => void;
+  /** Opens an earlier run, read-only, ready to replay (a test's answers, after the results). */
+  openRun: (id: string) => void;
 };
 
 type Props = {
@@ -205,6 +207,31 @@ export function CodeArea({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, style, script, readOnly]);
 
+  /** Opens an earlier run: its code, read-only, run again to replay it step by step. */
+  const openRun = useCallback(
+    async (id: string) => {
+      try {
+        const saved = await source.run(id);
+        setViewing({
+          files: saved.files,
+          flowchart: saved.flowchart,
+          label: new Date(saved.createdAt).toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        });
+        const outcome = await execute(saved.files, false);
+        setReplayed({ ...outcome, results: saved.results });
+        setStep(0);
+        setTab("replay");
+      } catch {
+        // The list refreshes; an old run that's gone simply doesn't open.
+        refreshHistory();
+      }
+    },
+    [source, execute, refreshHistory, setViewing, setReplayed, setStep, setTab],
+  );
+
   useImperativeHandle(
     controls,
     () => ({
@@ -219,31 +246,10 @@ export function CodeArea({
         setMinimised(false);
         refreshHistory();
       },
+      openRun: (id) => void openRun(id),
     }),
-    [execute, editor.files, readOnly, refreshHistory],
+    [execute, editor.files, readOnly, refreshHistory, openRun],
   );
-
-  /** Opens an earlier run: its code, read-only, run again to replay it step by step. */
-  async function openRun(id: string) {
-    try {
-      const saved = await source.run(id);
-      setViewing({
-        files: saved.files,
-        flowchart: saved.flowchart,
-        label: new Date(saved.createdAt).toLocaleTimeString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-        }),
-      });
-      const outcome = await execute(saved.files, false);
-      setReplayed({ ...outcome, results: saved.results });
-      setStep(0);
-      setTab("replay");
-    } catch {
-      // The list refreshes; an old run that's gone simply doesn't open.
-      refreshHistory();
-    }
-  }
 
   function closeRun() {
     setViewing(null);

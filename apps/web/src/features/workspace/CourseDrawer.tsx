@@ -210,16 +210,23 @@ function CourseItem({
                     )}
                   </li>
                 ))}
-                <li className="mt-1 flex items-center gap-2 rounded-md bg-surface px-2 py-1.5 text-[0.8125rem]">
-                  <TestIcon />
-                  <span className="min-w-0 flex-1">
-                    {level.test.title}
-                    <span className="block text-[0.75rem] text-muted">
-                      {test === "soon"
-                        ? "Coming soon"
-                        : `${level.test.minutes} min · ${level.test.passMark}% to pass${test === "locked" ? " · finish the lessons first" : ""}`}
+                <li className="mt-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpen({ kind: "test", id: level.test.id })}
+                    aria-current={current?.id === level.test.id ? "page" : undefined}
+                    className="flex w-full items-center gap-2 rounded-md bg-surface px-2 py-1.5 text-left text-[0.8125rem] hover:bg-surface-strong aria-[current=page]:bg-signal-soft"
+                  >
+                    <TestIcon />
+                    <span className="min-w-0 flex-1">
+                      {level.test.title}
+                      <span className="block text-[0.75rem] text-muted">
+                        {test === "soon"
+                          ? "Coming soon"
+                          : `${level.test.minutes} min · ${level.test.passMark}% to pass${test === "locked" ? " · finish the lessons first" : ""}`}
+                      </span>
                     </span>
-                  </span>
+                  </button>
                 </li>
               </ol>
             </section>

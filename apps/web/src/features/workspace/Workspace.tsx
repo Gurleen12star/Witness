@@ -22,6 +22,7 @@ import { LessonPanel } from "./LessonPanel";
 import {
   courseShare,
   locate,
+  locateTest,
   neighbours,
   searchFor,
   tasksOpen,
@@ -31,6 +32,7 @@ import {
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
+import { TestRoom } from "./tests/TestRoom";
 import { TopBar } from "./TopBar";
 import { Tour } from "./Tour";
 import { tourDone } from "./tour-state";
@@ -39,7 +41,8 @@ type Content =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
   | { kind: "lesson"; lesson: Lesson }
-  | { kind: "task"; task: PublicTask; progress: TaskProgress };
+  | { kind: "task"; task: PublicTask; progress: TaskProgress }
+  | { kind: "test"; id: string };
 
 type Pane = "learn" | "code" | "coach";
 
@@ -64,6 +67,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [shortcuts, setShortcuts] = useState(false);
   const codeArea = useRef<CodeAreaControls>(null);
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
+  const [testRunning, setTestRunning] = useState(false);
   const [cursor, setCursor] = useState<{
     file: "index.html" | "style.css" | "script.js";
     line: number;
@@ -101,9 +105,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     if (!view) return;
     let live = true;
     const load =
-      view.kind === "lesson"
-        ? source.lesson(view.id).then((lesson): Content => ({ kind: "lesson", lesson }))
-        : source.task(view.id).then((result): Content => ({ kind: "task", ...result }));
+      view.kind === "test"
+        ? Promise.resolve<Content>({ kind: "test", id: view.id })
+        : view.kind === "lesson"
+          ? source.lesson(view.id).then((lesson): Content => ({ kind: "lesson", lesson }))
+          : source.task(view.id).then((result): Content => ({ kind: "task", ...result }));
     load
       .then((loaded) => {
         if (!live) return;
@@ -381,10 +387,14 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const testPlace = view?.kind === "test" ? locateTest(data.courses, view.id) : undefined;
   const trail = place
     ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
-    : ["Witness"];
-  const share = place ? courseShare(place.course, data.progress) : 0;
+    : testPlace
+      ? [testPlace.course.title, testPlace.level?.title ?? "Final", testPlace.test.title]
+      : ["Witness"];
+  const course = place?.course ?? testPlace?.course;
+  const share = course ? courseShare(course, data.progress) : 0;
   const mode = content.kind === "task" ? "task" : "lesson";
 
   return (
@@ -398,7 +408,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         Skip to the lesson
       </a>
       <TopBar
-        onMenu={() => setDrawer(true)}
+        onMenu={() => {
+          if (testRunning) setNotice({ text: "Finish or submit the test first.", at: Date.now() });
+          else setDrawer(true);
+        }}
         menuOpen={drawer}
         trail={trail}
         share={share}
@@ -427,109 +440,126 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         />
       )}
 
-      <main
-        id="work"
-        className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] ${quiet ? "" : "xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(280px,320px)]"}`}
-      >
-        <div
-          ref={heading}
-          data-tour="lesson"
-          className={`min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:block lg:border-r ${pane === "learn" ? "block" : "hidden"}`}
-        >
-          {!view ? (
-            <AllDone />
-          ) : content.kind === "loading" ? (
-            <PanelSkeleton />
-          ) : content.kind === "failed" ? (
-            <Problem
-              message={content.message}
-              onRetry={() => {
-                setContent({ kind: "loading" });
-                setView({ ...view });
-              }}
-            />
-          ) : content.kind === "lesson" ? (
-            <LessonPanel
-              key={content.lesson.id}
-              lesson={content.lesson}
-              done={data.progress.lessons.includes(content.lesson.id)}
-              onComplete={completeLesson}
-              onTry={tryCode}
-              onNext={near.next ? () => near.next && open(near.next) : undefined}
-              nextLabel={near.next ? (place?.course.titles[near.next.id] ?? undefined) : undefined}
-            />
-          ) : (
-            <TaskPanel task={content.task} progress={content.progress}>
-              <HintList hints={content.task.hintsTaken} />
-              {submission && <SubmissionCard submission={submission} preview={source.local} />}
-              {locked && (
-                <p className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                  Finish this module's lessons to open its tasks. You can read the task now.
-                </p>
-              )}
-            </TaskPanel>
-          )}
-        </div>
-
-        <div className={`min-h-0 min-w-0 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}>
-          <CodeArea
-            key={view ? `${view.kind}:${view.id}` : "none"}
-            editor={editor}
-            onChange={changeEditor}
-            mode={mode}
-            refId={view?.id ?? null}
-            task={content.kind === "task" ? content.task : null}
-            locked={locked}
+      {content.kind === "test" ? (
+        <main id="work" className="flex min-h-0 flex-1 flex-col">
+          <TestRoom
+            key={content.id}
             source={source}
+            testId={content.id}
             fontSize={fontSize}
-            onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
-            controls={codeArea}
-            marks={wittyMarks}
-            onRan={noteRun}
-            onCursor={(file, line) => setCursor({ file, line })}
-            actions={
-              <>
-                {mode === "task" && <SaveState state={saved} />}
-                {content.kind === "task" && (
-                  <TaskControls
-                    task={content.task}
-                    flowchart={editor.flowchart}
-                    busy={busy}
-                    onHint={() => void takeHint()}
-                    onSubmit={() => void submit()}
-                    disabled={locked}
-                  />
-                )}
-                <ZoomButtons size={fontSize} onSize={setFontSize} />
-              </>
-            }
+            onRunning={setTestRunning}
+            onNotice={(text) => setNotice({ text, at: Date.now() })}
           />
-        </div>
-
-        <div
-          className={`min-h-0 border-l border-line ${quiet ? "hidden" : pane === "coach" ? "block lg:hidden xl:block" : "hidden xl:block"} ${
-            coachOpen
-              ? "lg:fixed lg:top-14 lg:right-0 lg:bottom-0 lg:z-30 lg:block lg:w-[340px] lg:shadow-2xl xl:static xl:w-auto xl:shadow-none"
-              : ""
-          }`}
+        </main>
+      ) : (
+        <main
+          id="work"
+          className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] ${quiet ? "" : "xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(280px,320px)]"}`}
         >
-          <WittyPanel
-            key={view ? `${view.kind}:${view.id}` : "none"}
-            source={source}
-            refId={view?.id ?? null}
-            mode={mode}
-            submitted={content.kind === "task" && content.progress.submitted}
-            files={editor.files}
-            activeFile={cursor.file}
-            cursorLine={cursor.line}
-            run={coachRun}
-            onEdit={applyWittyEdit}
-            onUndo={undo ? undoWittyEdit : null}
-            celebrate={celebrate}
-            onClose={coachOpen ? () => setCoachOpen(false) : undefined}
-          />
-        </div>
-      </main>
+          <div
+            ref={heading}
+            data-tour="lesson"
+            className={`min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:block lg:border-r ${pane === "learn" ? "block" : "hidden"}`}
+          >
+            {!view ? (
+              <AllDone />
+            ) : content.kind === "loading" ? (
+              <PanelSkeleton />
+            ) : content.kind === "failed" ? (
+              <Problem
+                message={content.message}
+                onRetry={() => {
+                  setContent({ kind: "loading" });
+                  setView({ ...view });
+                }}
+              />
+            ) : content.kind === "lesson" ? (
+              <LessonPanel
+                key={content.lesson.id}
+                lesson={content.lesson}
+                done={data.progress.lessons.includes(content.lesson.id)}
+                onComplete={completeLesson}
+                onTry={tryCode}
+                onNext={near.next ? () => near.next && open(near.next) : undefined}
+                nextLabel={
+                  near.next ? (place?.course.titles[near.next.id] ?? undefined) : undefined
+                }
+              />
+            ) : (
+              <TaskPanel task={content.task} progress={content.progress}>
+                <HintList hints={content.task.hintsTaken} />
+                {submission && <SubmissionCard submission={submission} preview={source.local} />}
+                {locked && (
+                  <p className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                    Finish this module's lessons to open its tasks. You can read the task now.
+                  </p>
+                )}
+              </TaskPanel>
+            )}
+          </div>
+
+          <div
+            className={`min-h-0 min-w-0 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}
+          >
+            <CodeArea
+              key={view ? `${view.kind}:${view.id}` : "none"}
+              editor={editor}
+              onChange={changeEditor}
+              mode={mode}
+              refId={view?.id ?? null}
+              task={content.kind === "task" ? content.task : null}
+              locked={locked}
+              source={source}
+              fontSize={fontSize}
+              onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
+              controls={codeArea}
+              marks={wittyMarks}
+              onRan={noteRun}
+              onCursor={(file, line) => setCursor({ file, line })}
+              actions={
+                <>
+                  {mode === "task" && <SaveState state={saved} />}
+                  {content.kind === "task" && (
+                    <TaskControls
+                      task={content.task}
+                      flowchart={editor.flowchart}
+                      busy={busy}
+                      onHint={() => void takeHint()}
+                      onSubmit={() => void submit()}
+                      disabled={locked}
+                    />
+                  )}
+                  <ZoomButtons size={fontSize} onSize={setFontSize} />
+                </>
+              }
+            />
+          </div>
+
+          <div
+            className={`min-h-0 border-l border-line ${quiet ? "hidden" : pane === "coach" ? "block lg:hidden xl:block" : "hidden xl:block"} ${
+              coachOpen
+                ? "lg:fixed lg:top-14 lg:right-0 lg:bottom-0 lg:z-30 lg:block lg:w-[340px] lg:shadow-2xl xl:static xl:w-auto xl:shadow-none"
+                : ""
+            }`}
+          >
+            <WittyPanel
+              key={view ? `${view.kind}:${view.id}` : "none"}
+              source={source}
+              refId={view?.id ?? null}
+              mode={mode}
+              submitted={content.kind === "task" && content.progress.submitted}
+              files={editor.files}
+              activeFile={cursor.file}
+              cursorLine={cursor.line}
+              run={coachRun}
+              onEdit={applyWittyEdit}
+              onUndo={undo ? undoWittyEdit : null}
+              celebrate={celebrate}
+              onClose={coachOpen ? () => setCoachOpen(false) : undefined}
+            />
+          </div>
+        </main>
+      )}
 
       <nav
         aria-label="Workspace"

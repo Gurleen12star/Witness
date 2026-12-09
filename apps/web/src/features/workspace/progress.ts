@@ -2,7 +2,7 @@ import type { CourseOutline, Workspace } from "@witness/content";
 import type { Module } from "@witness/shared";
 
 /** What the workspace shows: a lesson or a task, named in the address so it can be shared. */
-export type View = { kind: "lesson" | "task"; id: string };
+export type View = { kind: "lesson" | "task" | "test"; id: string };
 
 export type Place = {
   course: CourseOutline;
@@ -12,6 +12,7 @@ export type Place = {
 
 /** The course, level and module an item belongs to, if it's on the student's path. */
 export function locate(courses: CourseOutline[], view: View): Place | undefined {
+  if (view.kind === "test") return undefined;
   for (const course of courses) {
     for (const level of course.levels) {
       for (const module of level.modules) {
@@ -84,7 +85,19 @@ export function viewFromSearch(search: string): View | null {
   if (lesson && ID.test(lesson)) return { kind: "lesson", id: lesson };
   const task = params.get("task");
   if (task && ID.test(task)) return { kind: "task", id: task };
+  const test = params.get("test");
+  if (test && ID.test(test)) return { kind: "test", id: test };
   return null;
 }
 
 export const searchFor = (view: View) => `?${view.kind}=${encodeURIComponent(view.id)}`;
+
+/** The course a test belongs to, and its level (none for a final test). */
+export function locateTest(courses: CourseOutline[], testId: string) {
+  for (const course of courses) {
+    if (course.finalTest.id === testId) return { course, level: null, test: course.finalTest };
+    for (const level of course.levels)
+      if (level.test.id === testId) return { course, level, test: level.test };
+  }
+  return undefined;
+}

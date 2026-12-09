@@ -1,4 +1,10 @@
 import {
+  findTest,
+  summariseTest,
+  toTestQuestion,
+  type TestResult,
+  type TestSession,
+  type TestState,
   coursePath,
   getLesson as lessonById,
   offlineCoach,
@@ -18,10 +24,13 @@ import {
   HINT_COSTS,
   readFlowchart,
   scoreTask,
+  TASK_POINTS,
+  type CheckResult,
   type Files,
   type Stack,
 } from "@witness/shared";
 import { DEMO_STACK_KEY } from "@/features/auth/demo";
+import { judgeStatic } from "./run/runner";
 import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
 /**
@@ -266,12 +275,87 @@ export function localSource(): LearnSource {
     integrity() {
       return Promise.resolve();
     },
+    tests: {
+      state(testId) {
+        return Promise.resolve(testState(testId));
+      },
+      start(testId) {
+        const state = testState(testId);
+        if (state.session) return Promise.resolve(state.session);
+        if (state.status === "locked")
+          return Promise.reject(new LearnError("refused", "Finish the lessons before this test."));
+        if (state.status === "waiting")
+          return Promise.reject(
+            new LearnError("refused", "You can retake this test a day after your last try."),
+          );
+        const found = findTest(testId);
+        if (!found) return Promise.reject(notFound("test"));
+        const ids = found.test.sets[state.attempts.length % found.test.sets.length] ?? [];
+        const now = new Date();
+        const session: TestSession = {
+          id: `${now.getTime().toString(36)}-test`,
+          testId,
+          startedAt: now.toISOString(),
+          deadlineAt: new Date(now.getTime() + found.test.minutes * 60_000).toISOString(),
+          tabLeaves: 0,
+          questions: ids.flatMap((id) => {
+            const task = getTask(id);
+            return task ? [toTestQuestion(task)] : [];
+          }),
+          answers: Object.fromEntries(
+            ids.map((id) => [id, { files: getTask(id)?.starter ?? {}, flowchart: null }]),
+          ),
+        };
+        const tests = loadTests();
+        tests.sessions.push(session);
+        storeTests(tests);
+        return Promise.resolve(session);
+      },
+      save(sessionId, taskId, draft) {
+        const tests = loadTests();
+        const session = tests.sessions.find((entry) => entry.id === sessionId);
+        if (session && !tests.results[sessionId])
+          session.answers[taskId] = { files: cleanFiles(draft.files), flowchart: draft.flowchart };
+        storeTests(tests);
+        return Promise.resolve();
+      },
+      leave(sessionId, kind) {
+        const tests = loadTests();
+        const session = tests.sessions.find((entry) => entry.id === sessionId);
+        if (!session) return Promise.reject(notFound("test"));
+        const done = tests.results[sessionId];
+        if (done)
+          return Promise.resolve({ leaves: session.tabLeaves, submitted: true, result: done });
+        if (kind === "tab_hidden") session.tabLeaves += 1;
+        storeTests(tests);
+        if (session.tabLeaves >= 2)
+          return Promise.resolve({
+            leaves: session.tabLeaves,
+            submitted: true,
+            result: finishTest(sessionId, true),
+          });
+        return Promise.resolve({ leaves: session.tabLeaves, submitted: false, result: null });
+      },
+      submit(sessionId) {
+        return Promise.resolve(loadTests().results[sessionId] ?? finishTest(sessionId, false));
+      },
+      result(sessionId) {
+        const result = loadTests().results[sessionId];
+        return result
+          ? Promise.resolve(result)
+          : Promise.reject(new LearnError("refused", "Results show once the test is submitted."));
+      },
+    },
     coach: {
       ask(question) {
         const task = getTask(question.refId);
         const lesson = lessonById(question.refId);
         const entry = load().tasks[question.refId];
-        const submitted = Boolean(entry?.solved) || (entry?.failed ?? 0) > 0;
+        // A test question is open to Witty only after its test, when it counts as submitted.
+        const submitted =
+          Boolean(entry?.solved) ||
+          (entry?.failed ?? 0) > 0 ||
+          Boolean(task?.moduleId.endsWith("-test"));
         const reply = offlineCoach(question.question, {
           mode: task ? "task" : "lesson",
           submitted,
@@ -385,4 +469,144 @@ function storeNotes(notes: string[]) {
   } catch {
     // Kept for this visit only.
   }
+}
+
+/* ------------------------------------------------------------------------------ Tests */
+
+const TESTS_KEY = "witness-demo-tests";
+type SavedTests = { sessions: TestSession[]; results: Record<string, TestResult> };
+
+function loadTests(): SavedTests {
+  try {
+    const value = JSON.parse(localStorage.getItem(TESTS_KEY) ?? "null") as SavedTests | null;
+    if (
+      value &&
+      Array.isArray(value.sessions) &&
+      value.results &&
+      typeof value.results === "object"
+    )
+      return value;
+  } catch {
+    // Nothing saved.
+  }
+  return { sessions: [], results: {} };
+}
+
+function storeTests(tests: SavedTests) {
+  try {
+    localStorage.setItem(TESTS_KEY, JSON.stringify(tests));
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function testState(testId: string): TestState {
+  const found = findTest(testId);
+  if (!found) throw notFound("test");
+  const tests = loadTests();
+  const now = Date.now();
+  // A test left running past its time is submitted as it was.
+  for (const session of tests.sessions) {
+    if (
+      session.testId === testId &&
+      !tests.results[session.id] &&
+      new Date(session.deadlineAt).getTime() + 30_000 < now
+    )
+      finishTest(session.id, true);
+  }
+  const fresh = loadTests();
+  const attempts = fresh.sessions
+    .filter((session) => session.testId === testId && fresh.results[session.id])
+    .map((session) => fresh.results[session.id] as TestResult)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  const running =
+    fresh.sessions.find((session) => session.testId === testId && !fresh.results[session.id]) ??
+    null;
+  const lessons = (found.level ? [found.level] : found.course.levels)
+    .flatMap((level) => level.modules)
+    .filter((module) => module.ready)
+    .flatMap((module) => module.lessonIds);
+  const done = new Set(load().lessons);
+  const open = lessons.every((id) => done.has(id));
+  const last = attempts[0] ? new Date(attempts[0].submittedAt).getTime() : null;
+  const waiting = last !== null && last + DAY > now;
+  return {
+    test: summariseTest(found.test),
+    status:
+      found.test.sets.length === 0
+        ? "soon"
+        : running
+          ? "running"
+          : !open
+            ? "locked"
+            : waiting
+              ? "waiting"
+              : "ready",
+    retakeAt: waiting && last !== null ? new Date(last + DAY).toISOString() : null,
+    attempts: attempts.map((attempt) => ({
+      id: attempt.sessionId,
+      passed: attempt.passed,
+      points: attempt.points,
+      max: attempt.max,
+      submittedAt: attempt.submittedAt,
+      autoSubmitted: attempt.autoSubmitted,
+    })),
+    session: running,
+  };
+}
+
+/** Grades a test in the preview: pages are read as the server would; hidden tests need the server. */
+function finishTest(sessionId: string, auto: boolean): TestResult {
+  const tests = loadTests();
+  const session = tests.sessions.find((entry) => entry.id === sessionId);
+  const found = session ? findTest(session.testId) : undefined;
+  if (!session || !found) throw notFound("test");
+  const now = new Date().toISOString();
+  const runs = loadRuns();
+  const questions = session.questions.map((question) => {
+    const answer = session.answers[question.id] ?? { files: question.starter, flowchart: null };
+    const results: CheckResult[] = question.visibleChecks.map((check) =>
+      check.kind === "call" || check.kind === "output"
+        ? { label: check.label, passed: false, got: "Graded on the server" }
+        : judgeStatic(check, answer.files["index.html"] ?? ""),
+    );
+    const max = TASK_POINTS[question.difficulty];
+    const points = Math.round(
+      (max * results.filter((result) => result.passed).length) / Math.max(1, results.length),
+    );
+    const runId = `${sessionId}-${question.id}`;
+    runs.unshift({
+      id: runId,
+      kind: "submit",
+      passed: points === max,
+      points,
+      createdAt: now,
+      refId: question.id,
+      mode: "test",
+      files: answer.files,
+      flowchart: answer.flowchart,
+      results,
+    });
+    return { taskId: question.id, title: question.title, points, max, results, runId };
+  });
+  storeRuns(runs);
+  const points = questions.reduce((sum, question) => sum + question.points, 0);
+  const max = questions.reduce((sum, question) => sum + question.max, 0);
+  const result: TestResult = {
+    sessionId,
+    testId: session.testId,
+    passed: max > 0 && (points / max) * 100 >= found.test.passMark,
+    points,
+    max,
+    passMark: found.test.passMark,
+    autoSubmitted: auto,
+    submittedAt: now,
+    questions,
+  };
+  const latest = loadTests();
+  latest.results[sessionId] = result;
+  storeTests(latest);
+  return result;
 }

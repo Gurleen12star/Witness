@@ -3,6 +3,9 @@ import type {
   CoachRun,
   Draft,
   HintResult,
+  TestResult,
+  TestSession,
+  TestState,
   PublicTask,
   SubmitResult,
   TaskProgress,
@@ -35,6 +38,17 @@ export interface LearnSource {
   submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
   /** Notes a refused paste or leaving the tab during a task. Never throws. */
   integrity(refId: string, kind: "paste_blocked" | "tab_hidden"): Promise<void>;
+  tests: {
+    state(testId: string): Promise<TestState>;
+    start(testId: string): Promise<TestSession>;
+    save(sessionId: string, taskId: string, draft: Draft): Promise<void>;
+    leave(
+      sessionId: string,
+      kind: "tab_hidden" | "fullscreen_exit",
+    ): Promise<{ leaves: number; submitted: boolean; result: TestResult | null }>;
+    submit(sessionId: string): Promise<TestResult>;
+    result(sessionId: string): Promise<TestResult>;
+  };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
     history(refId: string): Promise<CoachMessage[]>;
@@ -176,6 +190,47 @@ export function remoteSource(config: AuthConfig): LearnSource {
       ).submission,
     integrity: async (refId, kind) => {
       await call(config, "learn/integrity", post({ refId, kind })).catch(() => undefined);
+    },
+    tests: {
+      state: async (testId) =>
+        (await call<{ test: TestState }>(config, `learn/tests/${encodeURIComponent(testId)}`)).test,
+      start: async (testId) =>
+        (
+          await call<{ session: TestSession }>(
+            config,
+            `learn/tests/${encodeURIComponent(testId)}/start`,
+            post(),
+          )
+        ).session,
+      save: async (sessionId, taskId, draft) => {
+        await call(config, `learn/test-sessions/${encodeURIComponent(sessionId)}/answers`, {
+          method: "PUT",
+          body: JSON.stringify({ taskId, ...draft }),
+        });
+      },
+      leave: async (sessionId, kind) =>
+        (
+          await call<{ leave: { leaves: number; submitted: boolean; result: TestResult | null } }>(
+            config,
+            `learn/test-sessions/${encodeURIComponent(sessionId)}/leave`,
+            post({ kind }),
+          )
+        ).leave,
+      submit: async (sessionId) =>
+        (
+          await call<{ result: TestResult }>(
+            config,
+            `learn/test-sessions/${encodeURIComponent(sessionId)}/submit`,
+            post(),
+          )
+        ).result,
+      result: async (sessionId) =>
+        (
+          await call<{ result: TestResult }>(
+            config,
+            `learn/test-sessions/${encodeURIComponent(sessionId)}/result`,
+          )
+        ).result,
     },
     coach: {
       ask: async (question) =>

@@ -2,6 +2,7 @@ import {
   changedLines,
   coachRule,
   getLesson,
+  getTask,
   mayWrite,
   offlineCoach,
   type CoachContext,
@@ -10,9 +11,10 @@ import {
 } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
 import { FILE_NAMES, MAX_FILE_LENGTH, readFiles, type Files } from "@witness/shared";
+import { sql } from "kysely";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
-import { badRequest, forbidden } from "../../lib/errors.js";
+import { badRequest, forbidden, notFound } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import { jsonb, lessonFor, moduleTaskFor, stackOf } from "../learn/service.js";
 import type { ChatMessage, CoachAi, RealtimeSession } from "./azure.js";
@@ -74,6 +76,22 @@ async function situation(db: Db, userId: string, refId: string, now: Date) {
       .slice(0, 4)
       .join(" ");
     return { mode: "lesson" as const, submitted: false, title: lesson.title, statement };
+  }
+  // A test's question opens to Witty once the student has taken that test, to go through it.
+  const question = getTask(refId);
+  if (question?.moduleId.endsWith("-test")) {
+    const taken = await db
+      .selectFrom("test_sessions")
+      .select("id")
+      .where("user_id", "=", userId)
+      .where("submitted_at", "is not", null)
+      .where(sql<boolean>`${refId} = any(task_ids)`)
+      .executeTakeFirst();
+    if (!taken) throw notFound("That task doesn't exist.");
+    const text = question.statement
+      .flatMap((block) => (block.type === "p" ? [block.text] : []))
+      .join(" ");
+    return { mode: "task" as const, submitted: true, title: question.title, statement: text };
   }
   const task = moduleTaskFor(refId);
   const progress = await db
