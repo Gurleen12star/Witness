@@ -1,5 +1,5 @@
 import type { Lesson, Task } from "@witness/shared";
-import { attr, check, css, html, list, p, page, style, tip, warn } from "../helpers.js";
+import { check, css, html, list, p, page, style, tip, warn } from "../helpers.js";
 
 const LINK = '<link rel="stylesheet" href="style.css" />';
 
@@ -8,9 +8,6 @@ const styled = (title: string, body: string, sheet = "/* Your CSS here */\n") =>
   "index.html": page(title, body, LINK),
   "style.css": sheet,
 });
-
-const linked = () =>
-  attr('link[rel="stylesheet"]', "href", "The page links style.css", "style.css");
 
 /** CSS, Foundation: the lessons of modules 1 to 4. */
 export const cssLessons: Lesson[] = [
@@ -479,7 +476,6 @@ export const cssTasks: Task[] = [
       "<h1>Class notes</h1>\n<p>Chapter 3: photosynthesis.</p>\n<p>Test on Friday.</p>",
     ),
     visibleChecks: [
-      linked(),
       style("h1", "color", "The heading is navy", "navy"),
       style("p", "color", "The paragraphs are #555555", "#555555"),
     ],
@@ -508,7 +504,6 @@ export const cssTasks: Task[] = [
       '<h1>Semester fees</h1>\n<p class="warning">Last date: 15 July.</p>\n<p>Tuition: ₹42,000</p>\n<p>Hostel: ₹28,000</p>\n<p id="total">Total: ₹70,000</p>\n<p class="warning">A late fee applies after the last date.</p>',
     ),
     visibleChecks: [
-      linked(),
       style("p.warning", "color", "Warnings are #b91c1c", "#b91c1c"),
       style("#total", "font-weight", "The total is bold", "700"),
     ],
@@ -538,7 +533,6 @@ export const cssTasks: Task[] = [
       "a {\n  color: gray;\n}\n\n/* Your CSS below */\n",
     ),
     visibleChecks: [
-      linked(),
       style("nav", "background-color", "The nav is #1e293b", "#1e293b"),
       style("nav a", "color", "Links in the nav are white", "white"),
     ],
@@ -568,7 +562,6 @@ export const cssTasks: Task[] = [
       '<p class="banner">The library is closed on Sunday.</p>\n<p>Opening hours: 8 am to 8 pm.</p>',
     ),
     visibleChecks: [
-      linked(),
       style(".banner", "background-color", "The banner's background is #fef3c7", "#fef3c7"),
       style(".banner", "color", "The banner's text is #78350f", "#78350f"),
       style(".banner", "text-align", "The banner's text is centred", "center"),
@@ -597,7 +590,6 @@ export const cssTasks: Task[] = [
       "<h1>Why we sleep</h1>\n<p>Sleep is when the brain sorts the day's memories.</p>\n<p>Students who sleep well before an exam remember more.</p>",
     ),
     visibleChecks: [
-      linked(),
       style(
         "p",
         "font-family",
@@ -633,7 +625,6 @@ export const cssTasks: Task[] = [
       '<h1>Our mentors</h1>\n<div class="profile">\n  <h2>Priya Nair</h2>\n  <p class="role">Front-end mentor</p>\n  <p>Ten years building websites for banks.</p>\n</div>',
     ),
     visibleChecks: [
-      linked(),
       style(".profile", "background-color", "The card is #111827", "#111827"),
       style(".profile p:not(.role)", "color", "Text in the card is #f9fafb", "#f9fafb"),
       style(".role", "color", "The role is #9ca3af", "#9ca3af"),
@@ -664,7 +655,6 @@ export const cssTasks: Task[] = [
       '<div class="card">Maths: 92</div>\n<div class="card">Physics: 88</div>',
     ),
     visibleChecks: [
-      linked(),
       style(".card", "padding-left", "The card has 16px padding", "16px"),
       style(".card", "border-top-style", "The card has a solid border", "solid"),
       style(".card", "margin-bottom", "There's 24px below each card", "24px"),
@@ -694,7 +684,6 @@ export const cssTasks: Task[] = [
       "<main>\n  <h1>My first hackathon</h1>\n  <p>We had 24 hours to build an app for farmers.</p>\n</main>",
     ),
     visibleChecks: [
-      linked(),
       style("main", "max-width", "main is at most 720px wide", "720px"),
       style("main", "margin-left", "main is centred", "auto"),
       style("main", "padding-left", "main has 16px padding at the sides", "16px"),
@@ -726,7 +715,6 @@ export const cssTasks: Task[] = [
       '<h1>Register for the fest</h1>\n<a class="button" href="register.html">Register now</a>',
     ),
     visibleChecks: [
-      linked(),
       style(".button", "background-color", "The button is #2563eb", "#2563eb"),
       style(".button", "padding-top", "It has 12px padding top and bottom", "12px"),
       style(".button", "padding-left", "It has 20px padding at the sides", "20px"),
@@ -760,7 +748,6 @@ export const cssTasks: Task[] = [
       '<h1>Results are out</h1>\n<p class="draft">Check numbers before publishing!</p>\n<p><span class="tag">Exams</span> <span class="tag">Notices</span></p>',
     ),
     visibleChecks: [
-      linked(),
       style(".draft", "display", "Drafts are hidden", "none"),
       style(".tag", "display", "Tags are inline-block", "inline-block"),
     ],
@@ -788,7 +775,6 @@ export const cssTasks: Task[] = [
       '<nav>\n  <ul class="menu">\n    <li><a href="index.html">Home</a></li>\n    <li><a href="events.html">Events</a></li>\n    <li><a href="contact.html">Contact</a></li>\n  </ul>\n</nav>',
     ),
     visibleChecks: [
-      linked(),
       style(".menu li", "display", "Items sit in a row", "inline-block"),
       style(".menu", "list-style-type", "No bullets", "none"),
       style(".menu a", "padding-top", "Links have 8px padding", "8px"),
@@ -818,7 +804,6 @@ export const cssTasks: Task[] = [
       '<h1>Offers</h1>\n<div class="card">\n  <span class="badge">50% off</span>\n  <h2>Coding bootcamp</h2>\n  <p>Six weekends, one project.</p>\n</div>',
     ),
     visibleChecks: [
-      linked(),
       style(".card", "position", "The card is positioned", "relative"),
       style(".badge", "position", "The badge is absolute", "absolute"),
       style(".badge", "top", "8px from the top", "8px"),
@@ -851,7 +836,7 @@ export const cssTasks: Task[] = [
       "Results",
       '<table>\n  <tr><th>Name</th><th>Marks</th></tr>\n  <tr class="top"><td>Meera</td><td>91</td></tr>\n  <tr><td>Asha</td><td>88</td></tr>\n</table>',
     ),
-    visibleChecks: [linked(), style("th", "background-color", "Headers are #e2e8f0", "#e2e8f0")],
+    visibleChecks: [style("th", "background-color", "Headers are #e2e8f0", "#e2e8f0")],
     hints: ["", "", ""],
     flowchartRequired: false,
   },
@@ -871,7 +856,7 @@ export const cssTasks: Task[] = [
       "Pricing",
       '<div class="plan">\n  <h2>Student</h2>\n  <p class="price">₹199 a month</p>\n  <p>Every course, every test.</p>\n</div>',
     ),
-    visibleChecks: [linked(), style(".plan", "max-width", "The card is at most 320px", "320px")],
+    visibleChecks: [style(".plan", "max-width", "The card is at most 320px", "320px")],
     hints: ["", "", ""],
     flowchartRequired: false,
   },
@@ -891,10 +876,7 @@ export const cssTasks: Task[] = [
       "Quote",
       "<h1>Words to code by</h1>\n<blockquote>First, solve the problem. Then, write the code.</blockquote>",
     ),
-    visibleChecks: [
-      linked(),
-      style("blockquote", "border-left-style", "A solid bar on the left", "solid"),
-    ],
+    visibleChecks: [style("blockquote", "border-left-style", "A solid bar on the left", "solid")],
     hints: ["", "", ""],
     flowchartRequired: false,
   },
@@ -914,7 +896,7 @@ export const cssTasks: Task[] = [
       "Timetable",
       '<header><h1>Timetable</h1></header>\n<div class="ad">Buy notes!</div>\n<p>Monday: Maths, Physics.</p>\n<p>Tuesday: Chemistry, English.</p>',
     ),
-    visibleChecks: [linked(), style("header", "position", "The header sticks", "sticky")],
+    visibleChecks: [style("header", "position", "The header sticks", "sticky")],
     hints: ["", "", ""],
     flowchartRequired: false,
   },

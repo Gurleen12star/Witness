@@ -4,8 +4,8 @@ import { cascadedValue, normaliseCss, parseCss, specificity, type StyledElement 
 import type { Check } from "./curriculum.js";
 import { judgeHtml, type DocumentLike } from "./grading.js";
 
-const pageOf = (body: string) =>
-  new JSDOM(`<!DOCTYPE html><html><head></head><body>${body}</body></html>`).window.document;
+const pageOf = (body: string, head = '<link rel="stylesheet" href="style.css">') =>
+  new JSDOM(`<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`).window.document;
 
 const valueOf = (body: string, css: string, selector: string, property: string) => {
   const element = pageOf(body).querySelector(selector) as unknown as StyledElement;
@@ -148,6 +148,14 @@ describe("style checks", () => {
     expect(judgeHtml(check("h1", "font-weight", ["700"]), doc, "h1{font-weight:bold}").passed).toBe(
       true,
     );
+  });
+
+  it("reads style.css only when the page links it, as a browser does", () => {
+    const unlinked = pageOf("<h1>Hi</h1>", "") as unknown as DocumentLike;
+    expect(judgeHtml(check("h1", "color", ["red"]), unlinked, "h1 { color: red }")).toMatchObject({
+      passed: false,
+      got: "no color set",
+    });
   });
 
   it("passes on any value when none is asked for, and says when nothing is set", () => {

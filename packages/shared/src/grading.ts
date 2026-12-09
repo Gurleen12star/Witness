@@ -34,7 +34,7 @@ const quote = (text: string) => `"${text}"`;
 
 /**
  * Judges one HTML check against a page (built with scripts off). CSS checks also read `css`, the
- * student's style.css, after any <style> tags on the page.
+ * student's style.css, after any <style> tags on the page, when the page links it.
  */
 export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResult {
   const result = (passed: boolean, expected?: string, got?: string): CheckResult => ({
@@ -132,7 +132,11 @@ export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResu
         const element = page.querySelector(check.selector);
         if (!element) return result(false, `a ${check.selector} element`, "not found");
         const sheets = Array.from(page.querySelectorAll("style"), (tag) => tag.textContent ?? "");
-        const rules = parseCss([...sheets, css].join("\n"));
+        // style.css counts only when the page links it, as in a browser.
+        const linked = page.querySelector(
+          'link[rel~="stylesheet"][href="style.css"], link[rel~="stylesheet"][href="./style.css"]',
+        );
+        const rules = parseCss([...sheets, linked ? css : ""].join("\n"));
         const raw = cascadedValue(element as unknown as StyledElement, check.property, rules);
         const value = raw === null ? null : normaliseCss(raw);
         const got = value === null ? `no ${check.property} set` : `${check.property}: ${raw}`;
