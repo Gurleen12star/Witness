@@ -91,6 +91,7 @@ export const COURSES: Course[] = [
           "Links and images",
           "Joining pages together, and pictures everyone can understand.",
           ["html-3-1", "html-3-2"],
+          ["html-3-easy", "html-3-medium", "html-3-hard", "html-3-project"],
         ],
         [
           "Lists and tables",
@@ -121,7 +122,7 @@ export const COURSES: Course[] = [
         ["html-ft-1", "html-ft-2"],
         ["html-ft-3", "html-ft-4"],
       ],
-      final: [["html-final-1"]],
+      final: [["html-final-1", "html-project-1"]],
     },
   ),
   course(

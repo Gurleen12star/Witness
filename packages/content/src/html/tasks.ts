@@ -1,5 +1,17 @@
 import type { Task } from "@witness/shared";
-import { attr, count, doctype, exists, order, p, page, text } from "../helpers.js";
+import {
+  attr,
+  count,
+  doctype,
+  exists,
+  file,
+  list,
+  onPage,
+  order,
+  p,
+  page,
+  text,
+} from "../helpers.js";
 
 const starter = (title: string, body = "<!-- Your code here -->") => ({
   "index.html": page(title, body),
@@ -252,6 +264,43 @@ export const htmlTasks: Task[] = [
     ],
     flowchartRequired: false,
   },
+  {
+    id: "html-3-project",
+    moduleId: "html-3",
+    difficulty: "hard",
+    title: "Your first project: two linked pages",
+    language: "html",
+    statement: [
+      p(
+        "Real websites are folders of files. Build one: **you make every file yourself**. The editor starts empty; press **New file** and type a path, folders and all.",
+      ),
+      list([
+        "`index.html`: a complete page with the heading **My portfolio** and a link to `pages/projects.html`.",
+        "`pages/projects.html`: a complete page with the heading **Projects**, a list of at least two projects, and a link back to `../index.html`.",
+      ]),
+      p(
+        'Then click the links in the preview: each one opens your other page. `../` means "go up one folder".',
+      ),
+    ],
+    examples: [
+      { input: "An empty project", output: "Two pages in two folders that link to each other" },
+    ],
+    starter: {},
+    visibleChecks: [
+      file("index.html", "There's a home page, index.html"),
+      file("pages/projects.html", "There's pages/projects.html"),
+      text("h1", "Home's heading says My portfolio", "My portfolio"),
+      attr('a[href="pages/projects.html"]', "href", "Home links to the projects page"),
+    ],
+    hints: [
+      "Make index.html first, with the usual boilerplate. Then make pages/projects.html: typing the folder in the path makes the folder.",
+      "A link's href is the path from the page you're on. From index.html, the projects page is in the pages folder.",
+      "From pages/projects.html, home is one folder up: that's what ../ means.",
+    ],
+    flowchartRequired: false,
+    project: { files: ["index.html", "pages/projects.html"] },
+  },
+
   /* ---------------------------------------------------------------- Module 4 */
   {
     id: "html-4-easy",
@@ -527,5 +576,45 @@ export const htmlTasks: Task[] = [
     ],
     hints: ["", "", ""],
     flowchartRequired: false,
+  },
+  {
+    id: "html-project-1",
+    moduleId: "html-test",
+    difficulty: "hard",
+    title: "A two-page club site",
+    language: "html",
+    statement: [
+      p(
+        "Build a small website for a coding club, as a real project: **you make every folder and file yourself**. The editor starts empty; use **New file** and type a path with its folders, like `pages/about.html`.",
+      ),
+      list([
+        "`index.html`: the home page, with a heading and a link to the about page.",
+        "`pages/about.html`: an about page, with a heading **About the club** and a link back home.",
+        "`css/site.css`: one stylesheet that both pages link, giving the body the font **Arial** (with a sans-serif fallback).",
+      ]),
+      p(
+        "Links between files go from the page's own folder: from `pages/about.html`, home is `../index.html` and the stylesheet is `../css/site.css`.",
+      ),
+    ],
+    examples: [
+      {
+        input: "An empty project",
+        output: "index.html, pages/about.html and css/site.css, linked together",
+      },
+    ],
+    starter: {},
+    visibleChecks: [
+      file("index.html", "There's a home page, index.html"),
+      file("pages/about.html", "There's an about page in a pages folder"),
+      file("css/site.css", "There's a stylesheet in a css folder"),
+      attr('a[href="pages/about.html"]', "href", "Home links to the about page"),
+      onPage(
+        "pages/about.html",
+        text("h1", "The about page's heading says About the club", "About the club"),
+      ),
+    ],
+    hints: ["", "", ""],
+    flowchartRequired: false,
+    project: { files: ["index.html", "pages/about.html", "css/site.css"] },
   },
 ];

@@ -1,5 +1,16 @@
 import type { TaskPrivate } from "@witness/shared";
-import { attr, contains, count, exists, order, page, text } from "../helpers.js";
+import {
+  attr,
+  contains,
+  count,
+  doctype,
+  exists,
+  onPage,
+  order,
+  page,
+  style,
+  text,
+} from "../helpers.js";
 
 const only = (html: string) => ({ "index.html": html });
 
@@ -288,5 +299,61 @@ export const htmlTasksPrivate: Record<string, TaskPrivate> = {
       ),
     ),
     commonMistakes: [],
+  },
+  "html-project-1": {
+    hiddenChecks: [
+      onPage(
+        "pages/about.html",
+        attr('a[href="../index.html"]', "href", "The about page links home"),
+      ),
+      style("body", "font-family", "Home uses the stylesheet", "arial,sans-serif"),
+      onPage(
+        "pages/about.html",
+        style("body", "font-family", "The about page uses it too", "arial,sans-serif"),
+      ),
+    ],
+    solution: {
+      "index.html": page(
+        "Code Club",
+        '<h1>Code Club</h1>\n<p>We build small projects every week.</p>\n<a href="pages/about.html">About the club</a>',
+        '<link rel="stylesheet" href="css/site.css" />',
+      ),
+      "pages/about.html": page(
+        "About",
+        '<h1>About the club</h1>\n<p>Started by second-year students in 2025.</p>\n<a href="../index.html">Home</a>',
+        '<link rel="stylesheet" href="../css/site.css" />',
+      ),
+      "css/site.css": "body {\n  font-family: Arial, sans-serif;\n}\n",
+    },
+    commonMistakes: [
+      "Linking ../css/site.css from index.html, which is already at the top",
+      "Making about.html at the top instead of in a pages folder",
+    ],
+  },
+  "html-3-project": {
+    hiddenChecks: [
+      doctype(),
+      onPage("pages/projects.html", doctype()),
+      onPage(
+        "pages/projects.html",
+        text("h1", "The projects page's heading says Projects", "Projects"),
+      ),
+      onPage("pages/projects.html", count("li", "At least two projects", 2)),
+      onPage("pages/projects.html", attr('a[href="../index.html"]', "href", "It links back home")),
+    ],
+    solution: {
+      "index.html": page(
+        "My portfolio",
+        '<h1>My portfolio</h1>\n<p>I build small web apps.</p>\n<a href="pages/projects.html">My projects</a>',
+      ),
+      "pages/projects.html": page(
+        "Projects",
+        '<h1>Projects</h1>\n<ul>\n  <li>A timetable app</li>\n  <li>A marks calculator</li>\n</ul>\n<a href="../index.html">Home</a>',
+      ),
+    },
+    commonMistakes: [
+      "Linking to projects.html from index.html, without the pages folder",
+      "Linking to index.html from inside pages, without ../",
+    ],
   },
 };

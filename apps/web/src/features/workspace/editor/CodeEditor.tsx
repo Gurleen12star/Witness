@@ -1,4 +1,4 @@
-import type { FileName } from "@witness/shared";
+import { languageOf, type FilePath } from "@witness/shared";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as MonacoSetup from "./monaco-setup";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
@@ -7,10 +7,10 @@ import { PlainEditor } from "./PlainEditor";
 type Monaco = typeof MonacoSetup;
 type Editor = ReturnType<Monaco["monaco"]["editor"]["create"]>;
 
-export type LineMark = { file: FileName; lines: number[]; tone: "focus" | "witty" | "error" };
+export type LineMark = { file: FilePath; lines: number[]; tone: "focus" | "witty" | "error" };
 
 type Props = {
-  file: FileName;
+  file: FilePath;
   value: string;
   onChange: (value: string) => void;
   readOnly: boolean;
@@ -24,12 +24,6 @@ type Props = {
   onCursor?: ((line: number) => void) | undefined;
   /** Reveal this line (a flowchart box was clicked). Changes each time it's asked. */
   reveal?: { line: number; at: number } | undefined;
-};
-
-const LANGUAGE: Record<FileName, string> = {
-  "index.html": "html",
-  "style.css": "css",
-  "script.js": "javascript",
 };
 
 let loading: Promise<Monaco> | null = null;
@@ -159,7 +153,7 @@ function MonacoEditor({
     if (!instance) return;
     const uri = monaco.Uri.parse(`file:///${file}`);
     const model =
-      monaco.editor.getModel(uri) ?? monaco.editor.createModel(value, LANGUAGE[file], uri);
+      monaco.editor.getModel(uri) ?? monaco.editor.createModel(value, languageOf(file), uri);
     if (instance.getModel() !== model) instance.setModel(model);
     // Changes from outside (a new lesson, Witty's edit) replace the text as one undoable step.
     if (model.getValue() !== value && !echoes.current.includes(value)) {

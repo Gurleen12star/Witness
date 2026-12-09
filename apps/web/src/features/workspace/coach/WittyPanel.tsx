@@ -1,5 +1,5 @@
 import { coachRule, type CoachEdit, type CoachRun } from "@witness/content";
-import type { FileName, Files } from "@witness/shared";
+import { isFilePath, type FilePath, type Files } from "@witness/shared";
 import {
   useCallback,
   useEffect,
@@ -30,7 +30,7 @@ type Props = {
   mode: "lesson" | "task" | "test";
   submitted: boolean;
   files: Files;
-  activeFile: FileName;
+  activeFile: FilePath;
   cursorLine: number;
   run: CoachRun | null;
   /** Witty changed a file: apply it in the editor, tinted. */
@@ -260,10 +260,7 @@ export function WittyPanel({
             if (stream) meter.listen(stream);
           },
           onWrite: (file, content, summary) => {
-            if (
-              voice.mayWrite &&
-              (file === "index.html" || file === "style.css" || file === "script.js")
-            ) {
+            if (voice.mayWrite && isFilePath(file)) {
               onEdit({ file, content, lines: [], summary: summary || `Changed ${file}` });
             }
           },
@@ -464,9 +461,13 @@ export function WittyPanel({
           >
             {messages.length === 0 && (
               <li className="rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-ink">
-                {mode === "task"
-                  ? "Plan it first in your flowchart. Stuck? Ask me for a nudge."
-                  : "Hi! Ask me anything about this lesson, by voice or by typing."}
+                {mode !== "task"
+                  ? "Hi! Ask me anything about this lesson, by voice or by typing."
+                  : submitted
+                    ? "You've submitted. Ask me to go through it with you, or to fix something."
+                    : refId?.startsWith("js-")
+                      ? "Plan it first in your flowchart. Stuck? Ask me for a nudge."
+                      : "Read the tests, then build it step by step. Stuck? Ask me for a nudge."}
               </li>
             )}
             {messages.map((message) => (

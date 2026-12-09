@@ -1,5 +1,5 @@
-import type { Check, CheckResult, Files, JsonValue } from "@witness/shared";
-import { judgeCall, judgeHtml, judgeOutput } from "@witness/shared";
+import type { Check, CheckResult, FilePath, Files, JsonValue } from "@witness/shared";
+import { judgeCall, judgeFiles, judgeOutput } from "@witness/shared";
 import type { ComposeProblem } from "./compose";
 
 export type LogLine = {
@@ -93,7 +93,11 @@ export class Runner {
   }
 
   /** Runs the files and the checks, and collects what happened. */
-  async run(files: Files, checks: readonly Check[] = []): Promise<RunResult> {
+  async run(
+    files: Files,
+    checks: readonly Check[] = [],
+    entry: FilePath = "index.html",
+  ): Promise<RunResult> {
     const id = this.nextId++;
     const calls = checks.filter(
       (check): check is Extract<Check, { kind: "call" }> => check.kind === "call",
@@ -103,6 +107,7 @@ export class Runner {
     const { html, problems } = composePage(
       files,
       calls.map((check) => check.fn),
+      entry,
     );
     const result: RunResult = {
       id,
@@ -176,7 +181,7 @@ export class Runner {
           result.logs.filter((line) => line.level === "log").map((line) => line.text),
         );
       }
-      return judgeStatic(check, files["index.html"] ?? "", files["style.css"] ?? "");
+      return judgeStatic(check, files);
     });
     return result;
   }
@@ -221,12 +226,11 @@ function logLine(message: Message): LogLine {
   return { level, text: String(message.text ?? ""), at: atOf(message.at) };
 }
 
-/** HTML checks read the page as written, with scripts off, the same way the server does. */
-export function judgeStatic(check: Check, html: string, css = ""): CheckResult {
-  if (check.kind === "doctype")
-    return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
-  const page = new DOMParser().parseFromString(html, "text/html");
-  return judgeHtml(check, page, css);
+/** Page and file checks read the pages as written, with scripts off, the same way the server does. */
+export function judgeStatic(check: Check, files: Files): CheckResult {
+  return judgeFiles(check, files, (path) =>
+    new DOMParser().parseFromString(files[path] ?? "", "text/html"),
+  );
 }
 
 async function withTimeout(promise: Promise<void>, ms: number) {

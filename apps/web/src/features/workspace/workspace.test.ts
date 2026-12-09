@@ -62,8 +62,8 @@ describe("where a student is", () => {
       lessons: ["html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
-    expect(share).toBeCloseTo(2 / 25);
-    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 25);
+    expect(share).toBeCloseTo(2 / 26);
+    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 26);
   });
 
   it("reads only well-formed ids from the address", () => {

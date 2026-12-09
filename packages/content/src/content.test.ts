@@ -7,7 +7,8 @@ import {
   FIGURE_IDS,
   flowchartProblems,
   judgeCall,
-  judgeHtml,
+  judgeFiles,
+  type DocumentLike,
   judgeOutput,
   modulesOf,
   readFlowchart,
@@ -34,7 +35,12 @@ import { getTaskPrivate, TASKS_PRIVATE } from "./private.js";
 
 /** Grades files against checks the way the server will: the page with scripts off, code in a sandbox. */
 function grade(files: Files, checks: Check[]): CheckResult[] {
-  const dom = new JSDOM(files["index.html"] ?? "");
+  const pages = new Map<string, Document>();
+  const page = (path: string) => {
+    const parsed = pages.get(path) ?? new JSDOM(files[path] ?? "").window.document;
+    pages.set(path, parsed);
+    return parsed as unknown as DocumentLike;
+  };
   const printed: string[] = [];
   const sandbox: Record<string, unknown> = {
     console: { log: (...values: unknown[]) => printed.push(values.map(String).join(" ")) },
@@ -63,11 +69,7 @@ function grade(files: Files, checks: Check[]): CheckResult[] {
         return judgeCall(check, { ok: false, error: String(error) });
       }
     }
-    if (check.kind === "doctype") {
-      const source = files["index.html"] ?? "";
-      return { label: check.label, passed: /^\s*<!doctype html>/i.test(source) };
-    }
-    return judgeHtml(check, dom.window.document, files["style.css"] ?? "");
+    return judgeFiles(check, files, page);
   });
 }
 

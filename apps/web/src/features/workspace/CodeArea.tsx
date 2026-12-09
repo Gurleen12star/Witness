@@ -1,9 +1,12 @@
 import type { PublicTask } from "@witness/content";
 import {
   FILE_NAMES,
+  isFilePath,
+  MAX_FILES,
   nodesForLine,
+  resolvePath,
   type CheckResult,
-  type FileName,
+  type FilePath,
   type Files,
   type Flowchart,
   type FlowNode,
@@ -14,6 +17,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -66,7 +70,7 @@ type Props = {
   /** Tells the coach about each run, so it can talk about what happened. */
   onRan?: (result: RunResult) => void;
   /** Where the cursor is, for the coach. */
-  onCursor?: (file: FileName, line: number) => void;
+  onCursor?: (file: FilePath, line: number) => void;
 };
 
 const runnerSrc = "../runner/index.html";
@@ -95,9 +99,22 @@ export function CodeArea({
   const files = viewing?.files ?? editor.files;
   const flowchart = viewing ? viewing.flowchart : editor.flowchart;
   const readOnly = locked || viewing !== null;
-  const names = FILE_NAMES.filter((name) => files[name] !== undefined);
-  const [active, setActive] = useState<FileName>(names[0] ?? "index.html");
-  const file: FileName = names.includes(active) ? active : (names[0] ?? "index.html");
+  // A project shows whatever files the student made, folders first by path; others the usual three.
+  const project = Boolean(task?.project);
+  const names = project
+    ? Object.keys(files)
+        .filter((name) => files[name] !== undefined)
+        .sort((a, b) => a.localeCompare(b))
+    : FILE_NAMES.filter((name) => files[name] !== undefined);
+  const [active, setActive] = useState<FilePath>(names[0] ?? "index.html");
+  const file: FilePath | null = names.includes(active)
+    ? active
+    : (names[0] ?? (project ? null : "index.html"));
+  // The page the preview shows: index.html, or another page a link in it led to.
+  const [entry, setEntry] = useState<FilePath>("index.html");
+  const [making, setMaking] = useState<string | null>(null);
+  const [makeProblem, setMakeProblem] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [runner] = useState(() => new Runner());
   const [result, setResult] = useState<RunResult | null>(null);
   const [replayed, setReplayed] = useState<RunResult | null>(null);
@@ -113,9 +130,10 @@ export function CodeArea({
   const [reveal, setReveal] = useState<{ line: number; at: number }>();
   const [showFlow, setShowFlow] = useState(true);
   const lastRun = useRef(0);
+  const followLink = useRef<(href: string) => void>(() => undefined);
   const runFinished = useRef(false);
   const column = useRef<HTMLDivElement>(null);
-  const hasPage = files["index.html"] !== undefined;
+  const hasPage = files[entry] !== undefined || files["index.html"] !== undefined;
   const wantsFlow = Boolean(flowchart) || Boolean(task?.flowchartRequired);
   const editableFlow = mode === "task" && Boolean(task?.flowchartRequired) && !readOnly;
 
@@ -130,6 +148,8 @@ export function CodeArea({
           ...lines,
           { level: "error", text: String(message.message), at: null, uncaught: true },
         ]);
+      } else if (message.type === "link") {
+        followLink.current(String(message.href ?? ""));
       } else if (message.type === "log") {
         const level =
           typeof message.level === "string" ? (message.level as LogLine["level"]) : "log";
@@ -150,12 +170,13 @@ export function CodeArea({
 
   /** Runs some files; `record` makes it a Run the student asked for (tests, history, replay). */
   const execute = useCallback(
-    async (target: Files, record: "run" | "submit" | false) => {
+    async (target: Files, record: "run" | "submit" | false, page?: FilePath) => {
       setRunning(true);
       runFinished.current = false;
       const checks = record ? (task?.visibleChecks ?? []) : [];
+      const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
-        const outcome = await runner.run(target, checks);
+        const outcome = await runner.run(target, checks, shown);
         lastRun.current = outcome.id;
         runFinished.current = true;
         // Lines printed during the run are in the result; only later ones (clicks) are live.
@@ -192,20 +213,78 @@ export function CodeArea({
         setRunning(false);
       }
     },
-    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory],
+    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory, entry],
   );
 
+  // A link clicked in the preview opens that page when it's one of the student's own files.
+  useLayoutEffect(() => {
+    followLink.current = (href) => {
+      const path = resolvePath(entry, href);
+      if (path && path.endsWith(".html") && files[path] !== undefined) {
+        setEntry(path);
+        setLive((lines) => [...lines, { level: "info", text: `Opened ${path}`, at: null }]);
+        void execute(files, false, path);
+      } else {
+        setLive((lines) => [
+          ...lines,
+          {
+            level: "info",
+            text: path
+              ? `This link goes to ${href}, which isn't one of your files yet.`
+              : `This link goes to ${href}`,
+            at: null,
+          },
+        ]);
+      }
+    };
+  });
+
   // The page redraws as the student types (not recorded).
-  const page = editor.files["index.html"];
-  const style = editor.files["style.css"];
-  const script = editor.files["script.js"];
+  const filesKey = JSON.stringify(editor.files);
+  const shownPage = editor.files[entry] !== undefined ? entry : "index.html";
+  const hasShownPage = editor.files[shownPage] !== undefined;
   useEffect(() => {
-    if (page === undefined || readOnly) return;
+    if (!hasShownPage || readOnly) return;
     const timer = setTimeout(() => void execute(editor.files, false), 700);
     return () => clearTimeout(timer);
     // Only the files' text: re-running when `execute` changes identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, style, script, readOnly]);
+  }, [filesKey, shownPage, hasShownPage, readOnly]);
+
+  /** Makes a new file in a project, at a path the student types, folders and all. */
+  function makeFile(raw: string) {
+    const path = raw
+      .trim()
+      .replace(/^\.?\//, "")
+      .toLowerCase();
+    if (!isFilePath(path)) {
+      setMakeProblem(
+        "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
+      );
+      return;
+    }
+    if (files[path] !== undefined) {
+      setMakeProblem(`${path} is already there.`);
+      return;
+    }
+    if (names.length >= MAX_FILES) {
+      setMakeProblem(`A project can have at most ${MAX_FILES} files.`);
+      return;
+    }
+    onChange({ ...editor, files: { ...editor.files, [path]: "" } });
+    setActive(path);
+    setMaking(null);
+    setMakeProblem(null);
+  }
+
+  function deleteFile(path: FilePath) {
+    const next: Files = Object.fromEntries(
+      Object.entries(editor.files).filter(([name]) => name !== path),
+    );
+    onChange({ ...editor, files: next });
+    setDeleting(false);
+    if (entry === path) setEntry("index.html");
+  }
 
   /** Opens an earlier run: its code, read-only, run again to replay it step by step. */
   const openRun = useCallback(
@@ -258,12 +337,12 @@ export function CodeArea({
   }
 
   const errorMarks = useMemo<LineMark[]>(() => {
-    const lines = new Map<FileName, Set<number>>();
+    const lines = new Map<FilePath, Set<number>>();
     const add = (name: string, line: number) => {
-      if (!(FILE_NAMES as readonly string[]).includes(name)) return;
-      const set = lines.get(name as FileName) ?? new Set<number>();
+      if (!isFilePath(name)) return;
+      const set = lines.get(name) ?? new Set<number>();
       set.add(line);
-      lines.set(name as FileName, set);
+      lines.set(name, set);
     };
     for (const problem of result?.problems ?? []) add(problem.file, problem.line);
     for (const line of result?.logs ?? [])
@@ -278,10 +357,7 @@ export function CodeArea({
   // While replaying, the step's line is lit in the editor and its boxes in the flowchart.
   const replaying = tab === "replay" && !minimised && replayed !== null;
   const current = replaying ? replayed.steps[step] : undefined;
-  const replayFile =
-    current && (FILE_NAMES as readonly string[]).includes(current.f)
-      ? (current.f as FileName)
-      : null;
+  const replayFile = current && files[current.f] !== undefined ? current.f : null;
   const replayAt = current?.l ?? 0;
   const replayLine = useMemo(
     () => (replayFile ? { file: replayFile, line: replayAt } : null),
@@ -296,7 +372,9 @@ export function CodeArea({
   const allMarks: LineMark[] = [
     ...(viewing ? [] : errorMarks),
     ...marks,
-    ...(picked?.lines?.length ? [{ file, lines: picked.lines, tone: "focus" as const }] : []),
+    ...(picked?.lines?.length && file
+      ? [{ file, lines: picked.lines, tone: "focus" as const }]
+      : []),
     ...(replayLine
       ? [{ file: replayLine.file, lines: [replayLine.line], tone: "focus" as const }]
       : []),
@@ -320,7 +398,7 @@ export function CodeArea({
   }
 
   function jump(name: string, line: number) {
-    if ((FILE_NAMES as readonly string[]).includes(name)) setActive(name as FileName);
+    if (files[name] !== undefined) setActive(name);
     setReveal({ line, at: Date.now() });
   }
 
@@ -362,21 +440,65 @@ export function CodeArea({
         <div
           role="tablist"
           aria-label="Files"
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${project ? "basis-full border-b border-line pb-1" : "flex-1"}`}
         >
-          {names.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={name === file}
-              onClick={() => setActive(name)}
-              className="h-8 shrink-0 rounded-md px-2.5 font-mono text-[0.8125rem] text-muted hover:text-ink aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_-2px_0_var(--signal)]"
-            >
-              {name}
-            </button>
-          ))}
+          {names.map((name) => {
+            const slash = name.lastIndexOf("/");
+            return (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                aria-selected={name === file}
+                onClick={() => {
+                  setActive(name);
+                  setDeleting(false);
+                }}
+                className="h-8 shrink-0 rounded-md px-2.5 font-mono text-[0.8125rem] text-muted hover:text-ink aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_-2px_0_var(--signal)]"
+              >
+                {slash >= 0 && <span className="opacity-60">{name.slice(0, slash + 1)}</span>}
+                {name.slice(slash + 1)}
+              </button>
+            );
+          })}
         </div>
+        {project && <span className="flex-1" />}
+        {project && !readOnly && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setMaking((value) => (value === null ? "" : null));
+                setMakeProblem(null);
+              }}
+              aria-expanded={making !== null}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              >
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+              New file
+            </button>
+            {file && (
+              <button
+                type="button"
+                onClick={() => (deleting ? deleteFile(file) : setDeleting(true))}
+                onBlur={() => setDeleting(false)}
+                className={`h-8 shrink-0 rounded-md px-2.5 text-[0.8125rem] font-medium ${deleting ? "bg-signal text-on-signal" : "text-muted hover:text-ink"}`}
+              >
+                {deleting ? `Delete ${file}?` : "Delete file"}
+              </button>
+            )}
+          </>
+        )}
         {wantsFlow && (
           <button
             type="button"
@@ -405,31 +527,83 @@ export function CodeArea({
         </button>
       </div>
 
+      {project && making !== null && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            makeFile(making);
+          }}
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-canvas px-3 py-2"
+        >
+          <label htmlFor="new-file" className="text-[0.8125rem] font-medium text-ink">
+            File path
+          </label>
+          <input
+            id="new-file"
+            value={making}
+            onChange={(event) => setMaking(event.target.value)}
+            placeholder="pages/about.html"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={makeProblem ? true : undefined}
+            aria-describedby={makeProblem ? "new-file-problem" : undefined}
+            className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-line-strong bg-canvas px-2 font-mono text-[0.8125rem] text-ink"
+          />
+          <button
+            type="submit"
+            className="h-8 shrink-0 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas hover:bg-ink/85"
+          >
+            Make it
+          </button>
+          {makeProblem && (
+            <p id="new-file-problem" role="alert" className="basis-full text-[0.75rem] text-signal">
+              {makeProblem}
+            </p>
+          )}
+        </form>
+      )}
+
       <div className="@container flex min-h-0 flex-1 flex-col">
         <div
           className="flex min-h-0 flex-col @2xl:flex-row"
           style={{ flex: `1 1 ${minimised ? 100 : 100 - dock}%` }}
         >
-          <div role="tabpanel" aria-label={file} className="min-h-[140px] min-w-0 flex-1">
-            <CodeEditor
-              file={file}
-              value={files[file] ?? ""}
-              onChange={(value) => {
-                if (!viewing) onChange({ ...editor, files: { ...editor.files, [file]: value } });
-              }}
-              readOnly={readOnly}
-              fontSize={fontSize}
-              marks={allMarks}
-              onPasteBlocked={onPasteBlocked}
-              onRun={() => {
-                if (!readOnly) void execute(editor.files, "run");
-              }}
-              onCursor={(line) => {
-                setCursorLine(line);
-                onCursor?.(file, line);
-              }}
-              reveal={reveal}
-            />
+          <div
+            role="tabpanel"
+            aria-label={file ?? "No files yet"}
+            className="min-h-[140px] min-w-0 flex-1"
+          >
+            {file === null ? (
+              <div className="grid h-full place-items-center p-6 text-center">
+                <div className="max-w-[36ch]">
+                  <p className="font-semibold text-ink">Your project is empty</p>
+                  <p className="mt-1 text-[0.875rem] text-muted">
+                    Make your first file with <strong className="text-ink">New file</strong>. Type
+                    folders with a slash: <span className="font-mono">css/site.css</span>.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <CodeEditor
+                file={file}
+                value={files[file] ?? ""}
+                onChange={(value) => {
+                  if (!viewing) onChange({ ...editor, files: { ...editor.files, [file]: value } });
+                }}
+                readOnly={readOnly}
+                fontSize={fontSize}
+                marks={allMarks}
+                onPasteBlocked={onPasteBlocked}
+                onRun={() => {
+                  if (!readOnly) void execute(editor.files, "run");
+                }}
+                onCursor={(line) => {
+                  setCursorLine(line);
+                  onCursor?.(file, line);
+                }}
+                reveal={reveal}
+              />
+            )}
           </div>
           {wantsFlow && showFlow && (
             <aside

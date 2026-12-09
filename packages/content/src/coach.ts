@@ -1,4 +1,4 @@
-import type { FileName, Files } from "@witness/shared";
+import type { FilePath, Files } from "@witness/shared";
 import { EXPLAIN } from "./explain.js";
 
 /**
@@ -28,12 +28,12 @@ export type CoachContext = {
   submitted: boolean;
   title: string;
   files: Files;
-  activeFile: FileName;
+  activeFile: FilePath;
   cursorLine: number;
   run: CoachRun | null;
 };
 
-export type CoachEdit = { file: FileName; content: string; lines: number[]; summary: string };
+export type CoachEdit = { file: FilePath; content: string; lines: number[]; summary: string };
 
 export type CoachReply = {
   text: string;
@@ -216,7 +216,7 @@ function explainError(error: CoachRun["errors"][number], context: CoachContext):
   const notDefined = /([A-Za-z_$][\w$]*) is not defined/.exec(error.text);
   if (notDefined?.[1]) {
     const missing = notDefined[1];
-    const file = (error.file as FileName | undefined) ?? context.activeFile;
+    const file = (error.file as FilePath | undefined) ?? context.activeFile;
     const code = context.files[file] ?? "";
     const close = declaredNames(code)
       .map((name) => ({ name, score: distance(name.toLowerCase(), missing.toLowerCase()) }))

@@ -183,7 +183,8 @@ function witnessRuntime(limits: { steps: number; ticks: number; ms: number }) {
     const link = (event.target as Element | null)?.closest?.("a[href]");
     if (link && !(link.getAttribute("href") ?? "").startsWith("#")) {
       event.preventDefault();
-      console.info(`This link goes to ${link.getAttribute("href") ?? ""}`);
+      // The workspace opens the page if it's one of the student's files; otherwise it says where.
+      post({ type: "link", href: link.getAttribute("href") ?? "" });
     }
   });
   document.addEventListener("submit", (event) => {

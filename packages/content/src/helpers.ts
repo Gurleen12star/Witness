@@ -78,6 +78,10 @@ export const attr = (selector: string, name: string, label: string, equals?: str
   equals === undefined
     ? { kind: "attr", selector, name, label }
     : { kind: "attr", selector, name, label, equals };
+/** A file the student must make, in a project. */
+export const file = (path: string, label: string): Check => ({ kind: "file", path, label });
+/** The same check, on another page of a project. */
+export const onPage = (page: string, check: Check): Check => ({ ...check, page });
 export const order = (selectors: string[], label: string): Check => ({
   kind: "order",
   selectors,

@@ -64,3 +64,37 @@ describe("the page a run shows", () => {
     expect(html).toContain('__w.expose({"area":');
   });
 });
+
+describe("a project's pages", () => {
+  const files = {
+    "index.html":
+      '<!DOCTYPE html><html><head><link rel="stylesheet" href="css/site.css"></head><body><a href="pages/about.html">About</a><script src="js/app.js"></script></body></html>',
+    "pages/about.html":
+      '<html><head><link rel="stylesheet" href="../css/site.css"></head><body><h1>About</h1><script src="../js/app.js"></script></body></html>',
+    "css/site.css": "h1 { color: teal; }",
+    "js/app.js": 'console.log("hi");',
+  };
+
+  it("puts in the stylesheets and scripts each page links, from its own folder", () => {
+    for (const entry of ["index.html", "pages/about.html"]) {
+      const { html, problems } = composePage(files, [], entry);
+      expect(problems).toEqual([]);
+      expect(html, entry).toContain("<style>h1 { color: teal; }</style>");
+      expect(html, entry).not.toContain("<link");
+      expect(html, entry).toContain('"js/app.js"');
+      expect(html, entry).not.toContain("isn't one of your files");
+    }
+  });
+
+  it("says when a page links a file that isn't there, and drops stylesheets it can't load", () => {
+    const { html } = composePage(
+      {
+        "index.html":
+          '<link rel="stylesheet" href="https://cdn.example.com/x.css"><link rel="stylesheet" href="missing.css"><script src="nope.js"></script>',
+      },
+      [],
+    );
+    expect(html).not.toContain("<link");
+    expect(html).toContain("The page asks for nope.js, which isn't one of your files.");
+  });
+});

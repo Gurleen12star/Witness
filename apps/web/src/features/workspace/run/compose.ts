@@ -1,4 +1,4 @@
-import type { Files } from "@witness/shared";
+import { resolvePath, type FilePath, type Files } from "@witness/shared";
 import { exposeFunctions, instrument } from "./instrument";
 import { preludeScript } from "./prelude";
 
@@ -14,11 +14,16 @@ const safeInScript = (code: string) => code.replace(/<\/(script)/gi, "<\\/$1");
 const safeInStyle = (code: string) => code.replace(/<\/(style)/gi, "<\\/$1");
 
 /**
- * The page the runner shows, from the student's files: the runtime first, style.css and script.js
- * put where the page links them, and every script instrumented so the run can be replayed.
- * Without an index.html (JavaScript-only tasks), a blank page runs script.js.
+ * The page the runner shows, from the student's files: the runtime first, the stylesheets and
+ * scripts put where the page links them (found from the page's own folder, so a project's
+ * `pages/about.html` can link `../css/site.css`), and every script instrumented so the run can be
+ * replayed. Without an index.html (JavaScript-only tasks), a blank page runs script.js.
  */
-export function composePage(files: Files, functions: readonly string[] = []): Composed {
+export function composePage(
+  files: Files,
+  functions: readonly string[] = [],
+  entry: FilePath = "index.html",
+): Composed {
   const problems: ComposeProblem[] = [];
   const expose = exposeFunctions(functions);
 
@@ -32,7 +37,7 @@ export function composePage(files: Files, functions: readonly string[] = []): Co
   };
 
   const prelude = `<script>${safeInScript(preludeScript)}</script>`;
-  const html = files["index.html"];
+  const html = files[entry];
 
   if (html === undefined) {
     const code = files["script.js"] ?? "";
@@ -50,9 +55,11 @@ export function composePage(files: Files, functions: readonly string[] = []): Co
     (match, attributes: string, code: string, index: number) => {
       const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1];
       if (src) {
-        if (/^(\.\/)?script\.js$/i.test(src) && files["script.js"] !== undefined) {
-          usedScript = true;
-          return script(files["script.js"], "script.js", 0);
+        const path = resolvePath(entry, src);
+        const code = path?.endsWith(".js") ? files[path] : undefined;
+        if (path && code !== undefined) {
+          if (path === "script.js") usedScript = true;
+          return script(code, path, 0);
         }
         return `<script>console.warn(${JSON.stringify(`The page asks for ${src}, which isn't one of your files.`)});</script>`;
       }
@@ -60,13 +67,18 @@ export function composePage(files: Files, functions: readonly string[] = []): Co
         return `<script>console.warn("Modules aren't supported in the preview yet; use a plain <script>.");</script>`;
       }
       const startLine = lineAt(html, index + match.indexOf(">") + 1);
-      return script(code, "index.html", startLine - 1);
+      return script(code, entry, startLine - 1);
     },
   );
 
-  page = page.replace(/<link\b[^>]*\bhref\s*=\s*["']?(?:\.\/)?style\.css["']?[^>]*>/gi, () =>
-    files["style.css"] !== undefined ? `<style>${safeInStyle(files["style.css"])}</style>` : "",
-  );
+  // Stylesheets among the files are put in place; a page can't load anything else.
+  page = page.replace(/<link\b[^>]*>/gi, (tag) => {
+    if (!/\brel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1] ?? "";
+    const path = resolvePath(entry, href);
+    const css = path?.endsWith(".css") ? files[path] : undefined;
+    return css !== undefined ? `<style>${safeInStyle(css)}</style>` : "";
+  });
 
   // A script.js the page never links still runs at the end, so JavaScript lessons with a page work.
   if (!usedScript && files["script.js"]?.trim()) {

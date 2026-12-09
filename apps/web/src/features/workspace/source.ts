@@ -65,7 +65,7 @@ export type CoachQuestion = {
   refId: string;
   question: string;
   files: Files;
-  activeFile: "index.html" | "style.css" | "script.js";
+  activeFile: string;
   cursorLine: number;
   run: CoachRun | null;
 };

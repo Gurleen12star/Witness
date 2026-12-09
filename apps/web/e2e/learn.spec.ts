@@ -195,6 +195,42 @@ test.describe("writing and running code", () => {
     });
   });
 
+  test("a student builds a project from an empty editor: folders, files, linked pages", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const problems = collectProblems(page);
+    await doneLessons(page, ["html-3-1", "html-3-2"]);
+    await page.goto("/learn/?task=html-3-project");
+    await expect(page.getByText("Your project is empty")).toBeVisible();
+    const make = async (path: string) => {
+      await page.getByRole("button", { name: "New file" }).click();
+      await page.getByLabel("File path").fill(path);
+      await page.getByRole("button", { name: "Make it" }).click();
+      await expect(page.getByRole("tab", { name: path })).toHaveAttribute("aria-selected", "true");
+    };
+    // A path that isn't a file name is refused, with how to write one.
+    await page.getByRole("button", { name: "New file" }).click();
+    await page.getByLabel("File path").fill("../secret.txt");
+    await page.getByRole("button", { name: "Make it" }).click();
+    await expect(page.getByRole("alert")).toContainText("like pages/about.html");
+    await page.getByRole("button", { name: "New file" }).click();
+
+    await make("index.html");
+    await typeCode(page, '<h1>My portfolio</h1>\n<a href="pages/projects.html">My projects</a>');
+    await make("pages/projects.html");
+    await typeCode(page, '<h1>Projects</h1>\n<a href="../index.html">Home</a>');
+    await page.getByRole("button", { name: /^Run/ }).click();
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("4/4");
+    // Links between the student's own pages open them in the preview.
+    await page.getByRole("tab", { name: "Preview" }).click();
+    await pageFrame(page).getByRole("link", { name: "My projects" }).click();
+    await expect(pageFrame(page).getByRole("heading", { name: "Projects" })).toBeVisible();
+    await pageFrame(page).getByRole("link", { name: "Home" }).click();
+    await expect(pageFrame(page).getByRole("heading", { name: "My portfolio" })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
   test("a loop that never ends is stopped, and the page stays usable", async ({ page }) => {
     test.setTimeout(90_000);
     await doneLessons(page, ["js-1-1", "js-1-2"]);

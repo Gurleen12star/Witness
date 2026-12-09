@@ -25,6 +25,10 @@ import {
   flowchartProblems,
   hideDetails,
   HINT_COSTS,
+  isFilePath,
+  MAX_FILE_LENGTH,
+  MAX_FILES,
+  readFiles,
   readFlowchart,
   scoreTask,
   TASK_POINTS,
@@ -170,14 +174,19 @@ function placementViews(): PlacementView[] {
 
 const notFound = (what: string) => new LearnError("not-found", `That ${what} doesn't exist.`);
 
-const FILE_LIMIT = 64 * 1024;
+/** Keeps only what the API would accept: well-formed paths, text, within the limits. */
 function cleanFiles(files: Files): Files {
-  const clean: Files = {};
-  for (const name of ["index.html", "style.css", "script.js"] as const) {
-    const text = files[name];
-    if (typeof text === "string") clean[name] = text.slice(0, FILE_LIMIT);
-  }
-  return clean;
+  return (
+    readFiles(files) ??
+    Object.fromEntries(
+      Object.entries(files)
+        .filter(
+          ([name, text]) =>
+            isFilePath(name) && typeof text === "string" && text.length <= MAX_FILE_LENGTH,
+        )
+        .slice(0, MAX_FILES),
+    )
+  );
 }
 
 export function localSource(): LearnSource {
@@ -658,7 +667,7 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
     const results: CheckResult[] = question.visibleChecks.map((check) =>
       check.kind === "call" || check.kind === "output"
         ? { label: check.label, passed: false, got: "Graded on the server" }
-        : judgeStatic(check, answer.files["index.html"] ?? "", answer.files["style.css"] ?? ""),
+        : judgeStatic(check, answer.files),
     );
     const max = TASK_POINTS[question.difficulty];
     const points = Math.round(

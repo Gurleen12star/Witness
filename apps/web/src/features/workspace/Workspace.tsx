@@ -75,7 +75,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
   const [testRunning, setTestRunning] = useState(false);
   const [cursor, setCursor] = useState<{
-    file: "index.html" | "style.css" | "script.js";
+    file: string;
     line: number;
   }>({ file: "index.html", line: 1 });
   const [coachRun, setCoachRun] = useState<CoachRun | null>(null);
