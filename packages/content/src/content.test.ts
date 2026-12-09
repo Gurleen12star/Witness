@@ -149,13 +149,22 @@ describe("tasks", () => {
   });
 
   // Stack tasks (Express, React, SQL) need their own engines: the API's grader tests run them.
-  // Pages that are used by scenarios (clicks, typing) run in the API's grader tests too.
-  const inPage = TASKS.filter(
-    (task) =>
-      (task.language === "html" || task.language === "javascript") &&
-      ![...task.visibleChecks, ...(getTaskPrivate(task.id)?.hiddenChecks ?? [])].some(
+  // Tasks that need the grader's own engine (a page used by clicks, modules, promises and timers)
+  // run in the API's grader tests instead.
+  const needsEngine = (task: (typeof TASKS)[number]) => {
+    const secret = getTaskPrivate(task.id);
+    const solution = Object.values(secret?.solution ?? {}).join("\n");
+    return (
+      [...task.visibleChecks, ...(secret?.hiddenChecks ?? [])].some(
         (check) => check.kind === "scenario",
-      ),
+      ) ||
+      /\b(?:import|export)\s|\bPromise\b|\basync\b|setTimeout/.test(
+        solution + JSON.stringify(task.starter),
+      )
+    );
+  };
+  const inPage = TASKS.filter(
+    (task) => (task.language === "html" || task.language === "javascript") && !needsEngine(task),
   );
 
   it.each(inPage.map((task) => [task.id, task] as const))(

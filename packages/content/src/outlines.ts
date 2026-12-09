@@ -331,16 +331,28 @@ export const COURSES: Course[] = [
         ["Events", "Responding to clicks, typing and forms.", ["js-8-1", "js-8-2"]],
       ],
       advanced: [
-        ["Asynchronous code", "Promises, async and await."],
-        ["Talking to servers", "fetch, JSON and handling failures."],
-        ["Modules and tooling", "import, export and how projects are organised."],
-        ["Testing your code", "Writing tests that catch bugs early."],
+        ["Asynchronous code", "Promises, async and await.", ["js-9-1", "js-9-2"]],
+        ["Talking to servers", "fetch, JSON and handling failures.", ["js-10-1", "js-10-2"]],
+        [
+          "Modules and tooling",
+          "import, export and how projects are organised.",
+          ["js-11-1", "js-11-2"],
+        ],
+        ["Testing your code", "Writing tests that catch bugs early.", ["js-12-1", "js-12-2"]],
       ],
     },
     {
       foundation: [
         ["js-ft-1", "js-ft-2"],
         ["js-ft-3", "js-ft-4"],
+      ],
+      intermediate: [
+        ["js-it-1", "js-it-2"],
+        ["js-it-3", "js-it-4"],
+      ],
+      advanced: [
+        ["js-at-1", "js-at-2"],
+        ["js-at-3", "js-at-4"],
       ],
     },
   ),
