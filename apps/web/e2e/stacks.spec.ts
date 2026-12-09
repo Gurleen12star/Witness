@@ -134,6 +134,60 @@ const CASES = [
     lessons: ["js-7-1", "js-7-2", "js-8-1", "js-8-2"],
   },
   {
+    stack: "JavaScript promises",
+    task: "js-9-hard",
+    file: "script.js",
+    lessons: ["js-8-1", "js-8-2", "js-9-1", "js-9-2"],
+  },
+  {
+    stack: "JavaScript fetching",
+    task: "js-10-easy",
+    file: "script.js",
+    lessons: ["js-9-1", "js-9-2", "js-10-1", "js-10-2"],
+  },
+  {
+    stack: "JavaScript failed fetching",
+    task: "js-10-medium",
+    file: "script.js",
+    lessons: ["js-9-1", "js-9-2", "js-10-1", "js-10-2"],
+  },
+  {
+    stack: "JavaScript posting",
+    task: "js-10-hard",
+    file: "script.js",
+    lessons: ["js-9-1", "js-9-2", "js-10-1", "js-10-2"],
+  },
+  {
+    stack: "JavaScript sharing a function",
+    task: "js-11-easy",
+    file: "stats.js",
+    lessons: ["js-10-1", "js-10-2", "js-11-1", "js-11-2"],
+  },
+  {
+    stack: "JavaScript default exports",
+    task: "js-11-medium",
+    file: "script.js",
+    lessons: ["js-10-1", "js-10-2", "js-11-1", "js-11-2"],
+  },
+  {
+    stack: "JavaScript private counters",
+    task: "js-11-hard",
+    file: "counter.js",
+    lessons: ["js-10-1", "js-10-2", "js-11-1", "js-11-2"],
+  },
+  {
+    stack: "JavaScript tests passing",
+    task: "js-12-easy",
+    file: "script.js",
+    lessons: ["js-11-1", "js-11-2", "js-12-1", "js-12-2"],
+  },
+  {
+    stack: "JavaScript tests catching bugs",
+    task: "js-12-hard",
+    file: "script.js",
+    lessons: ["js-11-1", "js-11-2", "js-12-1", "js-12-2"],
+  },
+  {
     stack: "React",
     task: "react-2-medium",
     file: "App.jsx",
@@ -248,19 +302,24 @@ for (const { stack, task, file, lessons } of CASES) {
     const total = getTask(task)?.visibleChecks.length ?? 0;
     const solution = TASKS_PRIVATE[task]?.solution[file];
     expect(solution, "the reference answer").toBeTruthy();
+    // The files the answer changes: a task may give some files and ask for others.
+    const starter = getTask(task)?.starter ?? {};
+    const changed = Object.entries(TASKS_PRIVATE[task]?.solution ?? {}).filter(
+      ([path, code]) => code !== starter[path],
+    );
     const problems = collectProblems(page);
 
     await openTask(page, [...lessons]);
     await page.goto(`/learn/?task=${task}`);
     await expect(page.locator("#task-title")).toBeVisible();
 
-    await pasteCode(page, "", file);
+    for (const [path] of changed) await pasteCode(page, "", path);
     await run(page);
     await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`0/${total}`, {
       timeout: 120_000,
     });
 
-    await pasteCode(page, solution as string, file);
+    for (const [path, code] of changed) await pasteCode(page, code as string, path);
     await run(page);
     await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`${total}/${total}`, {
       timeout: 120_000,
