@@ -106,7 +106,8 @@ export function judgeScenario(
 /* ------------------------------------------------------------------------------ SQL checks */
 
 /** What running the student's SQL gave: the rows of the result being checked, or the error. */
-export type SqlOutcome = { ok: true; rows: unknown[][] } | { ok: false; error: string };
+export type SqlOutcome =
+  { ok: true; rows: unknown[][]; columns?: string[] } | { ok: false; error: string };
 
 /** A cell as the course's examples write it: big integers as numbers, dates as text. */
 export function plainCell(value: unknown): unknown {

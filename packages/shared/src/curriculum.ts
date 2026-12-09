@@ -21,10 +21,24 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
  * How a task or snippet runs: a web page, plain JavaScript, a React app, an Express server, or
  * PostgreSQL.
  */
+/** The languages a lesson shows code in. */
+export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text";
+
 export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql";
 
 /** A file in the editor. Front end work is always these three. */
 export const FILE_NAMES = ["index.html", "style.css", "script.js"] as const;
+/**
+ * The file a snippet or task starts from, by language: a web page, a script, an Express server,
+ * a React component, a SQL script.
+ */
+export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
+  html: "index.html",
+  javascript: "script.js",
+  node: "server.js",
+  react: "App.jsx",
+  sql: "answer.sql",
+};
 export type FileName = (typeof FILE_NAMES)[number];
 /**
  * A file's path in a student's work. Lessons and most tasks use the three names above; a project
@@ -75,7 +89,7 @@ export type Block =
   | { type: "list"; items: string[]; ordered?: boolean }
   | {
       type: "code";
-      language: "html" | "css" | "javascript" | "text";
+      language: CodeLanguage;
       code: string;
       caption?: string;
     }
