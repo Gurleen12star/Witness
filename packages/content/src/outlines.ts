@@ -327,8 +327,8 @@ export const COURSES: Course[] = [
       intermediate: [
         ["Arrays", "Lists of values and the methods that work on them.", ["js-5-1", "js-5-2"]],
         ["Objects", "Grouping related values with names.", ["js-6-1", "js-6-2"]],
-        ["The DOM", "Reading and changing the page from JavaScript."],
-        ["Events", "Responding to clicks, typing and forms."],
+        ["The DOM", "Reading and changing the page from JavaScript.", ["js-7-1", "js-7-2"]],
+        ["Events", "Responding to clicks, typing and forms.", ["js-8-1", "js-8-2"]],
       ],
       advanced: [
         ["Asynchronous code", "Promises, async and await."],

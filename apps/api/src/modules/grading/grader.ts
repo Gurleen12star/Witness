@@ -3,6 +3,7 @@ import {
   NODE_RUNTIME,
   REACT_ENTRY,
   SCENARIO_RUNTIME,
+  splitPage,
   bundleStack,
   locateLine,
   reactRuntimeSource,
@@ -80,7 +81,9 @@ globalThis.Buffer = globalThis.Buffer || { from: function () { return { toString
 globalThis.process = globalThis.process || { env: { NODE_ENV: "production" }, nextTick: function (fn) { Promise.resolve().then(fn); } };
 globalThis.navigator = { userAgent: "witness" };
 `;
-const MAKE_DOCUMENT = `var __page = __parseHTML("<!doctype html><html><head></head><body><div id='root'></div></body></html>");
+const BLANK_PAGE = "<!doctype html><html><head></head><body><div id='root'></div></body></html>";
+/** Makes `document` from a page, with the few things linkedom leaves to a real browser. */
+const makeDocument = (page: string) => `var __page = __parseHTML(${JSON.stringify(page)});
 globalThis.document = __page.document;
 // React asks the document whether it knows the "input" event, to choose how to watch typing.
 __page.document.oninput = null;
@@ -116,6 +119,22 @@ __page.document.onchange = null;
 })();
 globalThis.getComputedStyle = function () { return { getPropertyValue: function () { return ""; } }; };
 `;
+const MAKE_DOCUMENT = makeDocument(BLANK_PAGE);
+
+/** What a page's scripts expect of `window`: listening for events, and the page finishing loading. */
+const PAGE_EVENTS = `(function () {
+  var listeners = {};
+  globalThis.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+  globalThis.removeEventListener = function (type, fn) { listeners[type] = (listeners[type] || []).filter(function (f) { return f !== fn; }); };
+  globalThis.dispatchEvent = function (event) { (listeners[event.type] || []).slice().forEach(function (fn) { fn.call(globalThis, event); }); return true; };
+  globalThis.__loaded = function () {
+    document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true }));
+    globalThis.dispatchEvent(new Event("load"));
+  };
+})();
+`;
+/** Runs after the page's scripts, as a browser does when the page has been built. */
+const PAGE_LOADED = "__loaded();\n";
 
 /**
  * Timers for an engine that has none. They are virtual: nothing waits, and "later" runs as soon
@@ -181,13 +200,14 @@ function bundleFor(files: Files, language: RunLanguage) {
  * A web script is `script.js`; a Node task is `server.js` and the files it requires, with Express
  * and a few Node modules supplied.
  */
-async function runScript(files: Files, language: RunLanguage): Promise<Run> {
+async function runScript(files: Files, language: RunLanguage, web = false): Promise<Run> {
   // Each submission gets its own engine: nothing carries over from one student's code to the
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
   const runtime = module.newRuntime();
-  runtime.setMemoryLimit(language === "react" ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
-  runtime.setMaxStackSize(language === "react" ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
+  const big = language === "react" || web;
+  runtime.setMemoryLimit(big ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
+  runtime.setMaxStackSize(big ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
   const vm = runtime.newContext();
   const printed: string[] = [];
 
@@ -262,7 +282,7 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
   };
 
   let error: string | null = null;
-  arm(react ? REACT_LIMITS.loadMs : LIMITS.ms);
+  arm(big ? REACT_LIMITS.loadMs : LIMITS.ms);
   /** Runs a piece of the engine's own set-up; a failure there is ours, not the student's. */
   const evalSetup = (source: string, name: string) => {
     const done = vm.evalCode(source, name);
@@ -273,7 +293,16 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
     evalSetup(TIMERS, "timers.js");
     let code = files["script.js"] ?? "";
     let name = "script.js";
-    if (node || react) {
+    if (web) {
+      // A page with scripts: built first, then every script runs, as in the browser's preview.
+      const split = splitPage(files);
+      evalSetup(BROWSER_SHIMS, "shims.js");
+      evalSetup(reactLibraries().dom, "dom.js");
+      evalSetup(makeDocument(split.html), "document.js");
+      evalSetup(PAGE_EVENTS, "events.js");
+      code = `${split.scripts.map((script) => script.code).join("\n;\n")}\n;${PAGE_LOADED}${SCENARIO_RUNTIME}`;
+      name = "page.js";
+    } else if (node || react) {
       const entry = react ? REACT_ENTRY : NODE_ENTRY;
       if (files[entry] === undefined) {
         error = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : "the server"} starts.`;
@@ -359,10 +388,13 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
 
 export const quickjsGrader: Grader = {
   async grade(files, checks, language = "html") {
-    const needsScript = checks.some(
-      (check) => check.kind === "call" || check.kind === "output" || check.kind === "scenario",
+    const web = language === "html" && checks.some((check) => check.kind === "scenario");
+    // A page used by scenarios is built afresh for each one, so the clicks of one can't spoil the next.
+    const needsMain = checks.some(
+      (check) =>
+        check.kind === "call" || check.kind === "output" || (check.kind === "scenario" && !web),
     );
-    const run = needsScript ? await runScript(files, language) : null;
+    const run = needsMain ? await runScript(files, language, web) : null;
     // Each page is parsed once, with scripts off, for all its checks.
     const doms = new Map<string, JSDOM>();
     const page = (path: string) => {
@@ -398,16 +430,21 @@ export const quickjsGrader: Grader = {
               : judgeOutput(check, run?.printed ?? []),
           );
         } else if (check.kind === "scenario") {
-          if (!run) results.push(judgeScenario(check, { ok: false, error: "No app" }));
-          else if (run.error) results.push(judgeScenario(check, { ok: false, error: run.error }));
-          else {
-            const done = run.call("__scenario", scenarioArgs(check));
-            results.push(
-              judgeScenario(
-                check,
-                done.ok ? (done.value as ScenarioOutcome) : { ok: false, error: done.error },
-              ),
-            );
+          const own = web ? await runScript(files, language, true) : run;
+          try {
+            if (!own) results.push(judgeScenario(check, { ok: false, error: "No app" }));
+            else if (own.error) results.push(judgeScenario(check, { ok: false, error: own.error }));
+            else {
+              const done = own.call("__scenario", scenarioArgs(check));
+              results.push(
+                judgeScenario(
+                  check,
+                  done.ok ? (done.value as ScenarioOutcome) : { ok: false, error: done.error },
+                ),
+              );
+            }
+          } finally {
+            if (web) own?.dispose();
           }
         } else if (check.kind === "call") {
           if (!run) results.push(judgeCall(check, { ok: false, error: "No script" }));

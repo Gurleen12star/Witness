@@ -45,6 +45,62 @@ describe("grading on the server", () => {
     }
   }, 180_000);
 
+  it("runs a page's scripts after the page is built, then uses the page like a person", async () => {
+    const page = (placement: "head" | "body") =>
+      `<!DOCTYPE html><html><head>${placement === "head" ? '<script src="script.js"></script>' : ""}</head><body><button id="add">Add</button><p id="count">0</p>${placement === "body" ? '<script src="script.js"></script>' : ""}</body></html>`;
+    const script =
+      'let n = 0;\nconst count = document.querySelector("#count");\ndocument.querySelector("#add").addEventListener("click", () => {\n  n += 1;\n  count.textContent = String(n);\n});\n';
+    const checks = [
+      {
+        kind: "scenario" as const,
+        label: "Counts the clicks",
+        steps: [{ click: "#add" }, { click: "#add" }],
+        expect: [{ selector: "#count", text: "2" }],
+      },
+    ];
+    for (const placement of ["body", "head"] as const) {
+      const results = await quickjsGrader.grade(
+        { "index.html": page(placement), "script.js": script },
+        checks,
+        "html",
+      );
+      expect(
+        results.map((result) => result.passed),
+        placement,
+      ).toEqual([true]);
+    }
+    const idle = await quickjsGrader.grade(
+      { "index.html": page("body"), "script.js": "// nothing yet\n" },
+      checks,
+      "html",
+    );
+    expect(idle[0]?.passed).toBe(false);
+    // Each scenario gets the page as built: the two clicks of the first don't carry into the second.
+    const twice = await quickjsGrader.grade(
+      { "index.html": page("body"), "script.js": script },
+      [...checks, { ...checks[0], label: "Counts again" } as (typeof checks)[number]],
+      "html",
+    );
+    expect(twice.map((result) => result.passed)).toEqual([true, true]);
+    const loaded = await quickjsGrader.grade(
+      {
+        "index.html": page("head"),
+        "script.js":
+          'document.addEventListener("DOMContentLoaded", () => {\n  document.querySelector("#count").textContent = "ready";\n});\n',
+      },
+      [
+        {
+          kind: "scenario" as const,
+          label: "Says ready",
+          steps: [],
+          expect: [{ selector: "#count", text: "ready" }],
+        },
+      ],
+      "html",
+    );
+    expect(loaded[0]?.passed).toBe(true);
+  }, 60_000);
+
   it("calls functions however they were declared, and compares values sensibly", async () => {
     const files = {
       "script.js":

@@ -149,7 +149,14 @@ describe("tasks", () => {
   });
 
   // Stack tasks (Express, React, SQL) need their own engines: the API's grader tests run them.
-  const inPage = TASKS.filter((task) => task.language === "html" || task.language === "javascript");
+  // Pages that are used by scenarios (clicks, typing) run in the API's grader tests too.
+  const inPage = TASKS.filter(
+    (task) =>
+      (task.language === "html" || task.language === "javascript") &&
+      ![...task.visibleChecks, ...(getTaskPrivate(task.id)?.hiddenChecks ?? [])].some(
+        (check) => check.kind === "scenario",
+      ),
+  );
 
   it.each(inPage.map((task) => [task.id, task] as const))(
     "%s: the reference answer passes every check",

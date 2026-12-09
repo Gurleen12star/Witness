@@ -1,4 +1,5 @@
 import {
+  SCENARIO_RUNTIME,
   judgeFiles,
   resolvePath,
   type Check,
@@ -30,6 +31,11 @@ export function composePage(
   files: Files,
   functions: readonly string[] = [],
   entry: FilePath = "index.html",
+  /**
+   * The checks use the page like a person: the scripts all run once the page is built, wherever
+   * they are linked (the same on the server), and the runtime that does the clicking goes last.
+   */
+  scenario = false,
 ): Composed {
   const problems: ComposeProblem[] = [];
   const expose = exposeFunctions(functions);
@@ -56,6 +62,12 @@ export function composePage(
   }
 
   let usedScript = false;
+  const deferred: string[] = [];
+  const place = (tag: string) => {
+    if (!scenario) return tag;
+    deferred.push(tag);
+    return "";
+  };
   // Inline scripts (not ones with a src) are instrumented in place, their lines counted from the file.
   let page = html.replace(
     /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
@@ -66,7 +78,7 @@ export function composePage(
         const code = path?.endsWith(".js") ? files[path] : undefined;
         if (path && code !== undefined) {
           if (path === "script.js") usedScript = true;
-          return script(code, path, 0);
+          return place(script(code, path, 0));
         }
         return `<script>console.warn(${JSON.stringify(`The page asks for ${src}, which isn't one of your files.`)});</script>`;
       }
@@ -74,7 +86,7 @@ export function composePage(
         return `<script>console.warn("Modules aren't supported in the preview yet; use a plain <script>.");</script>`;
       }
       const startLine = lineAt(html, index + match.indexOf(">") + 1);
-      return script(code, entry, startLine - 1);
+      return place(script(code, entry, startLine - 1));
     },
   );
 
@@ -88,10 +100,14 @@ export function composePage(
   });
 
   // A script.js the page never links still runs at the end, so JavaScript lessons with a page work.
-  if (!usedScript && files["script.js"]?.trim()) {
-    const tail = script(files["script.js"], "script.js", 0);
-    page = /<\/body>/i.test(page) ? page.replace(/<\/body>/i, `${tail}</body>`) : `${page}${tail}`;
-  }
+  if (!usedScript && files["script.js"]?.trim())
+    deferred.push(script(files["script.js"], "script.js", 0));
+  if (scenario) deferred.push(`<script>${safeInScript(SCENARIO_RUNTIME)}</script>`);
+  const tail = deferred.join("");
+  if (tail)
+    page = /<\/body>/i.test(page)
+      ? page.replace(/<\/body>/i, () => `${tail}</body>`)
+      : `${page}${tail}`;
 
   // The runtime goes first: after <head> if there is one, else after <html>, else at the very top.
   if (/<head\b[^>]*>/i.test(page))

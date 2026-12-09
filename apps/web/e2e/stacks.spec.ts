@@ -38,12 +38,17 @@ const openTask = (page: Page, lessons: string[]) =>
   }, lessons);
 
 /** Replaces the code in the editor in one go, the way a paste would. */
-async function pasteCode(page: Page, text: string) {
+async function pasteCode(page: Page, text: string, file?: string) {
   // On a phone the editor is on its own tab, and the Task tab is open first.
   const codeTab = page.getByRole("tab", { name: "Code", exact: true });
   if (await codeTab.isVisible()) await codeTab.click();
   const editor = page.locator("[data-editor=monaco]");
   await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 45_000 });
+  // A task with several files opens on the first: go to the one the answer is for.
+  if (file) {
+    const tab = page.getByRole("tab", { name: file, exact: true });
+    if (await tab.count()) await tab.click();
+  }
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
@@ -97,6 +102,36 @@ const CASES = [
     task: "js-6-hard",
     file: "script.js",
     lessons: ["js-5-1", "js-5-2", "js-6-1", "js-6-2"],
+  },
+  {
+    stack: "JavaScript the DOM",
+    task: "js-7-hard",
+    file: "script.js",
+    lessons: ["js-6-1", "js-6-2", "js-7-1", "js-7-2"],
+  },
+  {
+    stack: "JavaScript the DOM list",
+    task: "js-7-medium",
+    file: "script.js",
+    lessons: ["js-6-1", "js-6-2", "js-7-1", "js-7-2"],
+  },
+  {
+    stack: "JavaScript clicks",
+    task: "js-8-easy",
+    file: "script.js",
+    lessons: ["js-7-1", "js-7-2", "js-8-1", "js-8-2"],
+  },
+  {
+    stack: "JavaScript typing",
+    task: "js-8-medium",
+    file: "script.js",
+    lessons: ["js-7-1", "js-7-2", "js-8-1", "js-8-2"],
+  },
+  {
+    stack: "JavaScript a to-do list",
+    task: "js-8-hard",
+    file: "script.js",
+    lessons: ["js-7-1", "js-7-2", "js-8-1", "js-8-2"],
   },
   {
     stack: "React",
@@ -219,13 +254,13 @@ for (const { stack, task, file, lessons } of CASES) {
     await page.goto(`/learn/?task=${task}`);
     await expect(page.locator("#task-title")).toBeVisible();
 
-    await pasteCode(page, "");
+    await pasteCode(page, "", file);
     await run(page);
     await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`0/${total}`, {
       timeout: 120_000,
     });
 
-    await pasteCode(page, solution as string);
+    await pasteCode(page, solution as string, file);
     await run(page);
     await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`${total}/${total}`, {
       timeout: 120_000,
@@ -281,4 +316,40 @@ test("SQL: the result tab shows the rows of the student's query", async ({ page 
   await expect(panel.getByRole("table")).toBeVisible({ timeout: 120_000 });
   await expect(panel.getByRole("cell", { name: "Asha" })).toBeVisible();
   await expect(panel.getByRole("cell", { name: "78" })).toBeVisible();
+});
+
+test("A page task: after the checks, the preview shows the page as the student built it", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const solution = TASKS_PRIVATE["js-8-hard"]?.solution["script.js"] as string;
+  await openTask(page, ["js-7-1", "js-7-2", "js-8-1", "js-8-2"]);
+  await page.goto("/learn/?task=js-8-hard");
+  await expect(page.locator("#task-title")).toBeVisible();
+  await pasteCode(page, solution, "script.js");
+  await run(page);
+  await expect(page.getByRole("tab", { name: /Tests/ })).toContainText("4/4", { timeout: 60_000 });
+  await page.getByRole("tab", { name: /Preview/ }).click();
+  // The checks added and removed tasks; the preview must be back to the empty page.
+  await expect
+    .poll(
+      async () => {
+        for (const frame of page.frames()) {
+          const left = frame.locator("#left");
+          if (await left.count()) return (await left.textContent())?.trim();
+        }
+        return "no page";
+      },
+      { timeout: 15_000 },
+    )
+    .toBe("0 tasks left");
+  await expect
+    .poll(async () => {
+      for (const frame of page.frames()) {
+        const items = frame.locator("#tasks li");
+        if (await frame.locator("#tasks").count()) return await items.count();
+      }
+      return -1;
+    })
+    .toBe(0);
 });

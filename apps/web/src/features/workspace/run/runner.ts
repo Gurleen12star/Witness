@@ -124,12 +124,28 @@ export class Runner {
     frame.setAttribute("src", frame.getAttribute("src") ?? "");
   }
 
+  /** The run in progress, if any: the frame holds one page, so runs wait their turn. */
+  private busy: Promise<unknown> = Promise.resolve();
+
   /** Runs the files and the checks, and collects what happened. */
-  async run(
+  run(
     files: Files,
     checks: readonly Check[] = [],
     entry: FilePath = "index.html",
     language: RunLanguage = "html",
+  ): Promise<RunResult> {
+    // Checks that reload the page (a page used by clicks) would be spoiled by another run
+    // starting meanwhile, such as the live preview after an edit.
+    const turn = this.busy.then(() => this.runNow(files, checks, entry, language));
+    this.busy = turn.catch(() => undefined);
+    return turn;
+  }
+
+  private async runNow(
+    files: Files,
+    checks: readonly Check[],
+    entry: FilePath,
+    language: RunLanguage,
   ): Promise<RunResult> {
     const id = this.nextId++;
     if (language === "sql") return this.runSql(id, files, checks);
@@ -137,6 +153,8 @@ export class Runner {
       (check): check is Extract<Check, { kind: "call" | "scenario" }> =>
         check.kind === "call" || check.kind === "scenario",
     );
+    // A page used by scenarios (clicks and what the page shows), as opposed to a React app.
+    const usesPage = language === "html" && calls.some((check) => check.kind === "scenario");
     // Composing parses the student's code, which needs a parser: loaded with the first run.
     const { composePage, judgeStatic } = await import("./compose");
     const { html, problems } =
@@ -146,6 +164,7 @@ export class Runner {
             files,
             calls.flatMap((check) => (check.kind === "call" ? [check.fn] : [])),
             entry,
+            usesPage,
           );
     const result: RunResult = {
       id,
@@ -162,33 +181,37 @@ export class Runner {
     const frame = this.frame?.contentWindow;
     if (!frame) return { ...result, timedOut: true };
 
-    const finished = new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => {
-        this.listeners.delete(listen);
-        resolve(false);
-      }, RUN_TIMEOUT_MS);
-      const listen = (message: Message) => {
-        if (message.run !== id) return;
-        if (message.type === "log") result.logs.push(logLine(message));
-        if (message.type === "error") {
-          result.logs.push({
-            level: "error",
-            text: String(message.message),
-            at: atOf(message.at),
-            uncaught: true,
-          });
-        }
-        if (message.type === "done") {
-          result.steps = Array.isArray(message.steps) ? (message.steps as Step[]) : [];
-          clearTimeout(timer);
+    /** Puts the page in the frame and waits for it to finish loading. */
+    const load = (runId: number, collect: boolean) =>
+      new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => {
           this.listeners.delete(listen);
-          resolve(true);
-        }
-      };
-      this.listeners.add(listen);
-    });
-    frame.postMessage({ type: "run", id, html }, "*");
-    const done = await finished;
+          resolve(false);
+        }, RUN_TIMEOUT_MS);
+        const listen = (message: Message) => {
+          if (message.run !== runId) return;
+          if (collect && message.type === "log") result.logs.push(logLine(message));
+          if (collect && message.type === "error") {
+            result.logs.push({
+              level: "error",
+              text: String(message.message),
+              at: atOf(message.at),
+              uncaught: true,
+            });
+          }
+          if (message.type === "done") {
+            if (collect)
+              result.steps = Array.isArray(message.steps) ? (message.steps as Step[]) : [];
+            clearTimeout(timer);
+            this.listeners.delete(listen);
+            resolve(true);
+          }
+        };
+        this.listeners.add(listen);
+        this.current = runId;
+        frame.postMessage({ type: "run", id: runId, html }, "*");
+      });
+    const done = await load(id, true);
     if (!done) {
       this.reset();
       result.timedOut = true;
@@ -203,6 +226,21 @@ export class Runner {
     const outcomes: { ok: boolean; value?: unknown; error?: string }[] = [];
     for (const check of calls) {
       if (!done) break;
+      if (usesPage && check.kind === "scenario") {
+        // Every scenario starts from the page as built, not as the last one left it.
+        const again = this.nextId++;
+        outcomes.push(
+          (await load(again, false))
+            ? await this.call(
+                again,
+                this.nextCall++,
+                "__scenario",
+                scenarioArgs(check) as JsonValue[],
+              )
+            : { ok: false, error: "The page didn't finish loading" },
+        );
+        continue;
+      }
       outcomes.push(
         check.kind === "call"
           ? await this.call(id, this.nextCall++, check.fn, check.args)
@@ -212,6 +250,12 @@ export class Runner {
     // A scenario leaves the app as it ended; start it again so the preview shows it fresh. An app
     // that talks to a server gets the task's pretend one, answering after a moment, so the
     // student sees "Loading..." and then their data.
+    if (done && usesPage) {
+      // The checks left the page as their clicks ended it: show it again as the student built it.
+      const shown = this.nextId++;
+      this.current = shown;
+      frame.postMessage({ type: "run", id: shown, html }, "*");
+    }
     if (done && language === "react" && calls.some((check) => check.kind === "scenario")) {
       const withApi = calls.find(
         (check): check is Extract<Check, { kind: "scenario" }> =>

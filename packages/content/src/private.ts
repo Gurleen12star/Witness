@@ -2,6 +2,7 @@ import type { TaskPrivate } from "@witness/shared";
 import { cssTasksPrivate } from "./css/content.private.js";
 import { htmlTasksPrivate } from "./html/tasks.private.js";
 import { jsTasksPrivate } from "./javascript/content.private.js";
+import { jsDomTasksPrivate } from "./javascript/dom-tasks.private.js";
 import { jsIntermediateTasksPrivate } from "./javascript/intermediate-tasks.private.js";
 import { jsLoopTasksPrivate } from "./javascript/loops-functions.private.js";
 import { nodeAdvancedTasksPrivate } from "./node/advanced-tasks.private.js";
@@ -24,6 +25,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...jsTasksPrivate,
   ...jsLoopTasksPrivate,
   ...jsIntermediateTasksPrivate,
+  ...jsDomTasksPrivate,
   ...pgTasksPrivate,
   ...pgIntermediateTasksPrivate,
   ...pgAdvancedTasksPrivate,

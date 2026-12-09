@@ -97,4 +97,22 @@ describe("a project's pages", () => {
     expect(html).not.toContain("<link");
     expect(html).toContain("The page asks for nope.js, which isn't one of your files.");
   });
+
+  it("runs every script after the page is built, and then the runtime for the checks", () => {
+    const files = {
+      "index.html":
+        '<!DOCTYPE html><html><head><script src="script.js"></script></head><body><p id="out"></p></body></html>',
+      "script.js": 'document.querySelector("#out").textContent = "hi";',
+    };
+    const plain = composePage(files, []);
+    expect(plain.html.indexOf("script.js")).toBeLessThan(plain.html.indexOf('id="out"'));
+    const checked = composePage(files, [], "index.html", true);
+    expect(checked.html.indexOf('textContent = "hi"')).toBeGreaterThan(
+      checked.html.indexOf('id="out"'),
+    );
+    expect(checked.html.indexOf("__scenario")).toBeGreaterThan(
+      checked.html.indexOf('textContent = "hi"'),
+    );
+    expect(plain.html).not.toContain("__scenario");
+  });
 });
