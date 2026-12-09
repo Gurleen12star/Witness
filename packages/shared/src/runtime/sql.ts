@@ -21,8 +21,9 @@ const message = (error: unknown) =>
 
 /**
  * Answers one SQL check, in the browser and on the server alike: the database is cleared, the
- * check's `setup` runs, then the student's script, and the rows of the check's `query` (or of the
- * script's last statement that returned rows) are what's judged. A mistake comes back as
+ * check's `setup` runs, then the student's script, and the rows of the check's `query` (any number of statements; the
+ * last one that gave rows) or, without one, of the script's last statement that gave rows are what's
+ * judged. A mistake comes back as
  * PostgreSQL's own message.
  */
 export async function answerSqlCheck(
@@ -33,22 +34,20 @@ export async function answerSqlCheck(
   try {
     await pg.exec("drop schema if exists public cascade; create schema public;");
     if (check.setup) await pg.exec(check.setup);
-    const ran = script.trim() === "" ? [] : await pg.exec(script, { rowMode: "array" });
-    let rows: unknown[] | null = null;
-    let columns: string[] = [];
-    for (let i = ran.length - 1; i >= 0; i -= 1) {
-      const result = ran[i];
-      if (result && result.fields.length > 0) {
-        rows = result.rows;
-        columns = result.fields.map((field) => field.name);
-        break;
+    // The rows of the last statement that gave any: of the script, or of the check's own query.
+    const lastRows = (results: Awaited<ReturnType<PgLike["exec"]>>) => {
+      for (let i = results.length - 1; i >= 0; i -= 1) {
+        const result = results[i];
+        if (result && result.fields.length > 0)
+          return { rows: result.rows, columns: result.fields.map((field) => field.name) };
       }
-    }
-    if (check.query) {
-      const answer = await pg.query(check.query, [], { rowMode: "array" });
-      rows = answer.rows;
-      columns = answer.fields.map((field) => field.name);
-    }
+      return null;
+    };
+    const ran = script.trim() === "" ? [] : await pg.exec(script, { rowMode: "array" });
+    let found = lastRows(ran);
+    if (check.query) found = lastRows(await pg.exec(check.query, { rowMode: "array" }));
+    const rows = found?.rows ?? null;
+    const columns = found?.columns ?? [];
     if (rows === null) {
       return {
         ok: false,

@@ -212,8 +212,9 @@ export type Check = (
    */
   | { kind: "scenario"; label: string; steps: ScenarioStep[]; expect: DomExpect[] }
   /**
-   * PostgreSQL: the student's script runs (after `setup`), then `query` runs and its rows must
-   * be `rows`; without a `query`, the rows of the script's last SELECT are checked. Row order
+   * PostgreSQL: the student's script runs (after `setup`), then `query` runs (it may be several
+   * statements, such as a test that an insert is refused) and its last rows must be `rows`; without
+   * a `query`, the rows of the script's last SELECT are checked. Row order
    * only matters when `ordered`.
    */
   | {

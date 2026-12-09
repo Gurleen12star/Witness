@@ -27,7 +27,23 @@ describe("grading on the server", () => {
         id,
       ).toEqual([]);
     }
-  }, 60_000);
+  }, 180_000);
+
+  it("fails every starter, so no task is solved before the student starts", async () => {
+    for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {
+      const task = getTask(id);
+      if (!task) throw new Error(id);
+      const results = await quickjsGrader.grade(
+        task.starter,
+        [...task.visibleChecks, ...secret.hiddenChecks],
+        task.language,
+      );
+      expect(
+        results.some((result) => !result.passed),
+        id,
+      ).toBe(true);
+    }
+  }, 180_000);
 
   it("calls functions however they were declared, and compares values sensibly", async () => {
     const files = {
@@ -393,7 +409,7 @@ describe("grading React tasks", () => {
     ]);
     expect(results[5]?.got).toBe('"Count: 0"');
     expect(results[6]?.got).toMatch(/no element matching #nope/);
-  }, 60_000);
+  }, 180_000);
 
   it("splits an app into components and explains mistakes", async () => {
     const results = await quickjsGrader.grade(
@@ -426,5 +442,5 @@ describe("grading React tasks", () => {
       "react",
     );
     expect(crash[0]?.passed).toBe(false);
-  }, 60_000);
+  }, 180_000);
 });

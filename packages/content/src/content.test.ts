@@ -148,7 +148,10 @@ describe("tasks", () => {
     expect(getTaskPrivate("constructor")).toBeUndefined();
   });
 
-  it.each(TASKS.map((task) => [task.id, task] as const))(
+  // Stack tasks (Express, React, SQL) need their own engines: the API's grader tests run them.
+  const inPage = TASKS.filter((task) => task.language === "html" || task.language === "javascript");
+
+  it.each(inPage.map((task) => [task.id, task] as const))(
     "%s: the reference answer passes every check",
     (_id, task) => {
       const secret = getTaskPrivate(task.id)!;
@@ -157,7 +160,7 @@ describe("tasks", () => {
     },
   );
 
-  it.each(TASKS.map((task) => [task.id, task] as const))(
+  it.each(inPage.map((task) => [task.id, task] as const))(
     "%s: the starter code does not pass",
     (_id, task) => {
       const secret = getTaskPrivate(task.id)!;

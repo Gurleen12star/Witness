@@ -69,6 +69,51 @@ function course(
   };
 }
 
+/**
+ * The Foundation modules of the stack courses that are written: the lessons of each module, in
+ * order, and the questions of the Foundation test (two sets, one question for each module).
+ */
+const WRITTEN: Partial<Record<CourseId, { lessons: string[][]; test: string[][] }>> = {
+  postgresql: {
+    lessons: [
+      ["pg-1-1", "pg-1-2"],
+      ["pg-2-1", "pg-2-2"],
+      ["pg-3-1", "pg-3-2"],
+    ],
+    test: [
+      ["pg-ft-1", "pg-ft-2", "pg-ft-3"],
+      ["pg-ft-4", "pg-ft-5", "pg-ft-6"],
+    ],
+  },
+};
+
+/** A stack course, with its Foundation lessons and test where they are written. */
+function stackCourse(
+  id: CourseId,
+  prefix: string,
+  title: string,
+  summary: string,
+  levels: Record<LevelId, ModuleSpec[]>,
+): Course {
+  const written = WRITTEN[id];
+  if (!written) return course(id, prefix, title, summary, levels);
+  return course(
+    id,
+    prefix,
+    title,
+    summary,
+    {
+      ...levels,
+      foundation: levels.foundation.map(([name, about], index) => [
+        name,
+        about,
+        written.lessons[index] ?? [],
+      ]),
+    },
+    { foundation: written.test },
+  );
+}
+
 export const COURSES: Course[] = [
   course(
     "html",
@@ -238,7 +283,7 @@ export const COURSES: Course[] = [
       ["vue", "vue", "Vue", "A gentle, reactive front end."],
     ] as const
   ).map(([id, prefix, title, summary]) =>
-    course(id, prefix, title, summary, {
+    stackCourse(id, prefix, title, summary, {
       foundation: [
         ["Components", "Building a page from small reusable pieces."],
         ["Props and state", "Passing data down and remembering it."],
@@ -276,7 +321,7 @@ export const COURSES: Course[] = [
       ["go", "go", "Go", "Simple, fast servers."],
     ] as const
   ).map(([id, prefix, title, summary]) =>
-    course(id, prefix, title, summary, {
+    stackCourse(id, prefix, title, summary, {
       foundation: [
         ["Your first server", "Requests, responses and routes."],
         ["Handling input", "Reading parameters and bodies, and validating them."],
@@ -301,7 +346,7 @@ export const COURSES: Course[] = [
       ["mongodb", "mongo", "MongoDB", "Documents, collections and flexible data."],
     ] as const
   ).map(([id, prefix, title, summary]) =>
-    course(id, prefix, title, summary, {
+    stackCourse(id, prefix, title, summary, {
       foundation: [
         ["Storing data", "Tables or collections, and the types of data."],
         ["Reading data", "Queries that find what you need."],

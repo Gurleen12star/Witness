@@ -3,6 +3,7 @@ import { cssTasksPrivate } from "./css/content.private.js";
 import { htmlTasksPrivate } from "./html/tasks.private.js";
 import { jsTasksPrivate } from "./javascript/content.private.js";
 import { jsLoopTasksPrivate } from "./javascript/loops-functions.private.js";
+import { pgTasksPrivate } from "./postgres/tasks.private.js";
 
 /**
  * Server only: hidden checks, reference solutions and common mistakes. Never import this from
@@ -13,6 +14,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...cssTasksPrivate,
   ...jsTasksPrivate,
   ...jsLoopTasksPrivate,
+  ...pgTasksPrivate,
 };
 
 export const getTaskPrivate = (id: string): TaskPrivate | undefined =>

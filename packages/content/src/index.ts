@@ -20,6 +20,8 @@ import { cssLessons, cssTasks } from "./css/content.js";
 import { gitLessons } from "./git/lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 import { jsLoopLessons, jsLoopTasks } from "./javascript/loops-functions.js";
+import { pgLessons } from "./postgres/lessons.js";
+import { pgTasks } from "./postgres/tasks.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
@@ -46,8 +48,9 @@ export const LESSONS: Lesson[] = [
   ...cssLessons,
   ...jsLessons,
   ...jsLoopLessons,
+  ...pgLessons,
 ];
-export const TASKS: Task[] = [...htmlTasks, ...cssTasks, ...jsTasks, ...jsLoopTasks];
+export const TASKS: Task[] = [...htmlTasks, ...cssTasks, ...jsTasks, ...jsLoopTasks, ...pgTasks];
 
 const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
 const taskById = new Map(TASKS.map((task) => [task.id, task]));

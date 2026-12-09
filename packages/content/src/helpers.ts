@@ -1,4 +1,13 @@
-import type { Block, Check, Flowchart, FlowEdge, FlowNode, JsonValue } from "@witness/shared";
+import type {
+  Block,
+  Check,
+  DomExpect,
+  Flowchart,
+  FlowEdge,
+  FlowNode,
+  JsonValue,
+  ScenarioStep,
+} from "@witness/shared";
 
 /** Short ways to write lesson blocks, so the content reads like the lesson it is. */
 export const p = (text: string): Block => ({ type: "p", text });
@@ -17,6 +26,14 @@ export const js = (code: string, caption?: string): Block =>
   caption
     ? { type: "code", language: "javascript", code, caption }
     : { type: "code", language: "javascript", code };
+export const jsx = (code: string, caption?: string): Block =>
+  caption
+    ? { type: "code", language: "jsx", code, caption }
+    : { type: "code", language: "jsx", code };
+export const sql = (code: string, caption?: string): Block =>
+  caption
+    ? { type: "code", language: "sql", code, caption }
+    : { type: "code", language: "sql", code };
 export const tip = (text: string): Block => ({ type: "note", tone: "tip", text });
 export const warn = (text: string): Block => ({ type: "note", tone: "warning", text });
 export const check = (
@@ -153,3 +170,57 @@ export function chart(
   );
   return { nodes, edges: flowEdges };
 }
+
+/* ---------------------------------------------------------------------- Stack tasks */
+
+/** A React task's check: use the app (clicks, typing), then say what the page must show. */
+export const scenario = (label: string, steps: ScenarioStep[], expect: DomExpect[]): Check => ({
+  kind: "scenario",
+  label,
+  steps,
+  expect,
+});
+
+/** An Express task's check: send a request, and say the status and body that must come back. */
+export const request = (
+  method: string,
+  url: string,
+  expected: { status: number; body: JsonValue },
+  body: JsonValue = null,
+  label?: string,
+): Check => ({
+  kind: "call",
+  fn: "__req",
+  args: [method, url, body],
+  expected,
+  label: label ?? `${method} ${url} answers ${expected.status}`,
+});
+
+/** A PostgreSQL task's check: run the script (after `setup`), then compare the rows. */
+export const rows = (
+  label: string,
+  expected: JsonValue[][],
+  options: { setup?: string; query?: string; ordered?: boolean } = {},
+): Check => ({
+  kind: "sql",
+  label,
+  rows: expected,
+  ...(options.setup === undefined ? {} : { setup: options.setup }),
+  ...(options.query === undefined ? {} : { query: options.query }),
+  ...(options.ordered ? { ordered: true } : {}),
+});
+
+/**
+ * SQL that finds out whether PostgreSQL refuses a statement with the named error, and gives one
+ * row: true if it was refused, false if it was allowed. For checking constraints.
+ */
+export const refuses = (statement: string, error: string): string =>
+  `drop table if exists pg_temp.refused;
+create temp table refused (ok boolean);
+do $$ begin
+  ${statement}
+  insert into pg_temp.refused values (false);
+exception when ${error} then
+  insert into pg_temp.refused values (true);
+end $$;
+select ok from pg_temp.refused;`;
