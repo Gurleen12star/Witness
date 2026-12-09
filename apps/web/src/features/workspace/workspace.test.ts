@@ -9,7 +9,8 @@ import {
   locateTest,
   neighbours,
   searchFor,
-  tasksOpen,
+  lessonsDone,
+  nextLesson,
   testState,
   viewFromSearch,
 } from "./progress";
@@ -43,16 +44,17 @@ describe("where a student is", () => {
     });
   });
 
-  it("opens tasks after their module's lessons, and tests after the level's lessons", () => {
+  it("suggests the lessons first but never locks tasks or tests", () => {
     const module = need(foundation.modules[0]);
-    expect(tasksOpen(module, none)).toBe(false);
-    expect(tasksOpen(module, { ...none, lessons: ["html-1-1", "html-1-2"] })).toBe(true);
-    // A module the placement test skipped is open from the start.
-    expect(tasksOpen(module, { ...none, skipped: ["html-1"] })).toBe(true);
-    expect(testState(foundation, none)).toBe("locked");
-    const all = foundation.modules.flatMap((entry) => entry.lessonIds);
-    expect(testState(foundation, { ...none, lessons: all })).toBe("open");
-    expect(testState(need(html.levels[1]), none)).toBe("soon");
+    expect(lessonsDone(module, none)).toBe(false);
+    expect(nextLesson(module, none)).toBe("html-1-1");
+    expect(nextLesson(module, { ...none, lessons: ["html-1-1"] })).toBe("html-1-2");
+    expect(lessonsDone(module, { ...none, lessons: ["html-1-1", "html-1-2"] })).toBe(true);
+    // A module the placement test skipped counts as done.
+    expect(lessonsDone(module, { ...none, skipped: ["html-1"] })).toBe(true);
+    expect(nextLesson(module, { ...none, skipped: ["html-1"] })).toBeUndefined();
+    expect(testState(foundation)).toBe("open");
+    expect(testState(need(html.levels[1]))).toBe("soon");
   });
 
   it("counts a course's share done over its written lessons and tasks", () => {

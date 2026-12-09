@@ -27,6 +27,9 @@ export type RunResult = {
 
 export type Message = { source?: string; type?: string; run?: number; [key: string]: unknown };
 
+/** Where the sandboxed runner page lives, relative to the app's pages. */
+export const RUNNER_SRC = "../runner/index.html";
+
 const RUN_TIMEOUT_MS = 6_000;
 const CALL_TIMEOUT_MS = 4_000;
 

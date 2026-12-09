@@ -11,7 +11,7 @@ import type {
   TaskProgress,
   Workspace,
 } from "@witness/content";
-import type { CheckResult, Files, Flowchart, Lesson } from "@witness/shared";
+import type { CheckResult, Files, Flowchart, IntegrityKind, Lesson } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
 /**
@@ -38,8 +38,8 @@ export interface LearnSource {
    * preview, with no server, scores the visible tests the browser just ran.
    */
   submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
-  /** Notes a refused paste or leaving the tab during a task. Never throws. */
-  integrity(refId: string, kind: "paste_blocked" | "tab_hidden"): Promise<void>;
+  /** Notes a refused paste, leaving the tab and the like, during a task or test. Never throws. */
+  integrity(refId: string, kind: IntegrityKind): Promise<void>;
   tests: {
     state(testId: string): Promise<TestState>;
     start(testId: string): Promise<TestSession>;

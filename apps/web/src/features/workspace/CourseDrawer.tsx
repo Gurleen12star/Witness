@@ -1,7 +1,7 @@
 import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
-import { courseShare, locate, tasksOpen, testState, type View } from "./progress";
+import { courseShare, locate, testState, type View } from "./progress";
 import type { LearnSource } from "./source";
 
 const GitHubCard = lazy(() =>
@@ -196,7 +196,7 @@ function CourseItem({
           </button>
         )}
         {course.levels.map((level) => {
-          const test = testState(level, progress);
+          const test = testState(level);
           return (
             <section
               key={level.id}
@@ -243,9 +243,7 @@ function CourseItem({
                               label={course.titles[id] ?? id}
                               difficulty={course.difficulties[id]}
                               kind="task"
-                              state={
-                                solved ? "done" : tasksOpen(module, progress) ? "open" : "locked"
-                              }
+                              state={solved ? "done" : "open"}
                               points={progress.tasks[id]?.points}
                               current={current?.id === id}
                               onOpen={() => onOpen({ kind: "task", id })}
@@ -269,7 +267,7 @@ function CourseItem({
                       <span className="block text-[0.75rem] text-muted">
                         {test === "soon"
                           ? "Coming soon"
-                          : `${level.test.minutes} min · ${level.test.passMark}% to pass${test === "locked" ? " · finish the lessons first" : ""}`}
+                          : `${level.test.minutes} min · ${level.test.passMark}% to pass`}
                       </span>
                     </span>
                   </button>
@@ -295,7 +293,7 @@ function Entry({
   label: string;
   kind: "lesson" | "task";
   difficulty?: "easy" | "medium" | "hard" | undefined;
-  state: "done" | "open" | "locked";
+  state: "done" | "open";
   points?: number | undefined;
   current: boolean;
   onOpen: () => void;
@@ -313,7 +311,6 @@ function Entry({
         <StatusIcon state={state} kind={kind} />
         <span className="min-w-0 flex-1 break-words">{label}</span>
         {difficulty && <Difficulty level={difficulty} />}
-        {state === "locked" && <span className="sr-only">(opens after the lessons)</span>}
         {state === "done" && <span className="sr-only">(done)</span>}
         {kind === "task" && points !== undefined && points > 0 && (
           <span className="shrink-0 font-mono text-[0.6875rem] text-muted">{points}</span>
@@ -323,13 +320,7 @@ function Entry({
   );
 }
 
-function StatusIcon({
-  state,
-  kind,
-}: {
-  state: "done" | "open" | "locked";
-  kind: "lesson" | "task";
-}) {
+function StatusIcon({ state, kind }: { state: "done" | "open"; kind: "lesson" | "task" }) {
   if (state === "done") {
     return (
       <svg
@@ -344,21 +335,6 @@ function StatusIcon({
       >
         <circle cx="8" cy="8" r="6.5" />
         <path d="m5.2 8.2 1.9 1.9 3.7-4" />
-      </svg>
-    );
-  }
-  if (state === "locked") {
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="size-4 shrink-0 text-muted"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-        <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
       </svg>
     );
   }

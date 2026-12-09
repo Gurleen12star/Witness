@@ -31,7 +31,7 @@ import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayPanel } from "./output/ReplayPanel";
-import { Runner, type LogLine, type RunResult } from "./run/runner";
+import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
 
@@ -57,10 +57,12 @@ type Props = {
   /** The lesson or task being worked on, for recording runs. */
   refId: string | null;
   task: PublicTask | null;
-  locked: boolean;
+  /** Show the files without letting them be changed (a submitted answer under review). */
+  readOnly?: boolean | undefined;
   source: LearnSource;
   fontSize: number;
-  onPasteBlocked?: (() => void) | undefined;
+  onPasteBlocked?: ((kind: "paste" | "drop") => void) | undefined;
+  onBurst?: (() => void) | undefined;
   /** Extra lines to light up (Witty's edits). */
   marks?: readonly LineMark[];
   /** Task controls beside Run: hints and Submit. */
@@ -73,7 +75,7 @@ type Props = {
   onCursor?: (file: FilePath, line: number) => void;
 };
 
-const runnerSrc = "../runner/index.html";
+const runnerSrc = RUNNER_SRC;
 const NO_MARKS: readonly LineMark[] = [];
 
 type Viewing = { files: Files; flowchart: Flowchart | null; label: string };
@@ -85,10 +87,11 @@ export function CodeArea({
   mode,
   refId,
   task,
-  locked,
   source,
+  readOnly: fixed = false,
   fontSize,
   onPasteBlocked,
+  onBurst,
   marks = NO_MARKS,
   actions,
   controls,
@@ -98,7 +101,7 @@ export function CodeArea({
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const files = viewing?.files ?? editor.files;
   const flowchart = viewing ? viewing.flowchart : editor.flowchart;
-  const readOnly = locked || viewing !== null;
+  const readOnly = fixed || viewing !== null;
   // A project shows whatever files the student made, folders first by path; others the usual three.
   const project = Boolean(task?.project);
   const names = project
@@ -601,6 +604,7 @@ export function CodeArea({
                 fontSize={fontSize}
                 marks={allMarks}
                 onPasteBlocked={onPasteBlocked}
+                onBurst={onBurst}
                 onRun={() => {
                   if (!readOnly) void execute(editor.files, "run");
                 }}

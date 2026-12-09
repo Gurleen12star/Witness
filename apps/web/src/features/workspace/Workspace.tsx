@@ -26,13 +26,16 @@ import {
   locateTest,
   neighbours,
   searchFor,
-  tasksOpen,
+  lessonsDone,
+  nextLesson,
   viewFromSearch,
   type View,
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
+import { TaskClock } from "./TaskClock";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
+import { useIntegrityWatch } from "./watch";
 import { TopBar } from "./TopBar";
 import { Tour } from "./Tour";
 import { tourDone } from "./tour-state";
@@ -107,6 +110,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "offline">("idle");
   const [fontSize, setFontSize] = useEditorSize();
   const editing = useRef(false);
+  /** Seconds spent on the task being worked on, as the clock beside Run counts them. */
+  const seconds = useRef(0);
   const heading = useRef<HTMLDivElement>(null);
   const focusOnLoad = useRef(false);
 
@@ -115,7 +120,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     () => (view ? neighbours(data.courses, view) : { previous: undefined, next: undefined }),
     [data.courses, view],
   );
-  const locked = view?.kind === "task" && place ? !tasksOpen(place.module, data.progress) : false;
+  // Tasks are always open; if the module's lessons aren't done, say so kindly and point to one.
+  const suggestLesson =
+    view?.kind === "task" && place && !lessonsDone(place.module, data.progress)
+      ? nextLesson(place.module, data.progress)
+      : undefined;
 
   // Load what the address names; follow back and forward.
   useEffect(() => {
@@ -206,17 +215,21 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   // Task work saves itself a moment after the student stops typing.
   useEffect(() => {
-    if (content.kind !== "task" || !editing.current || locked) return;
+    if (content.kind !== "task" || !editing.current) return;
     const taskId = content.task.id;
     const timer = setTimeout(() => {
       setSaved("saving");
       source
-        .saveDraft(taskId, { files: editor.files, flowchart: editor.flowchart })
+        .saveDraft(taskId, {
+          files: editor.files,
+          flowchart: editor.flowchart,
+          seconds: seconds.current,
+        })
         .then(() => setSaved("saved"))
         .catch(() => setSaved("offline"));
     }, 1200);
     return () => clearTimeout(timer);
-  }, [editor, content, source, locked]);
+  }, [editor, content, source]);
 
   const taskId = content.kind === "task" ? content.task.id : null;
   /** What Witty needs to know about a run: errors, failing tests and what was printed. */
@@ -273,23 +286,34 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     setWittyMarks([]);
   }, [undo]);
 
-  const pasteBlocked = useCallback(() => {
-    setNotice({
-      text: "Pasting is off in tasks. Type it yourself: that's how it sticks.",
-      at: Date.now(),
-    });
-    if (taskId) void source.integrity(taskId, "paste_blocked");
+  const pasteBlocked = useCallback(
+    (kind: "paste" | "drop") => {
+      setNotice({
+        text: "Pasting is off in tasks. Type it yourself: that's how it sticks.",
+        at: Date.now(),
+      });
+      if (taskId) void source.integrity(taskId, kind === "drop" ? "drop_blocked" : "paste_blocked");
+    },
+    [taskId, source],
+  );
+  const largeBlock = useCallback(() => {
+    if (taskId) void source.integrity(taskId, "burst");
   }, [taskId, source]);
 
-  // Leaving the tab during a task is noted (never penalised in practice); it matters in tests.
+  // Moments that don't look like a student writing their own code are noted. In tasks they never
+  // cost points; they show on the results, with the time.
+  useIntegrityWatch({
+    enabled: taskId !== null,
+    onSignal: (kind) => {
+      if (taskId) void source.integrity(taskId, kind);
+    },
+  });
   useEffect(() => {
-    if (!taskId || locked) return;
+    if (!taskId) return;
     let left = false;
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        left = true;
-        void source.integrity(taskId, "tab_hidden");
-      } else if (left) {
+      if (document.visibilityState === "hidden") left = true;
+      else if (left) {
         left = false;
         setNotice({
           text: "You left the tab. In tasks that's only noted; in tests, leaving twice submits the test.",
@@ -299,7 +323,12 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [taskId, locked, source]);
+  }, [taskId]);
+
+  // Time on the task: counted while the page is open and in use, and saved with the draft.
+  const noteSeconds = useCallback((value: number) => {
+    seconds.current = value;
+  }, []);
 
   async function takeHint() {
     if (content.kind !== "task") return;
@@ -333,7 +362,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       const browser = await codeArea.current?.runForSubmit();
       const outcome = await source.submit(
         content.task.id,
-        { files: editor.files, flowchart: editor.flowchart },
+        { files: editor.files, flowchart: editor.flowchart, seconds: seconds.current },
         browser?.results ?? [],
       );
       codeArea.current?.showSubmission(outcome.results);
@@ -557,10 +586,20 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               <TaskPanel task={content.task} progress={content.progress}>
                 <HintList hints={content.task.hintsTaken} />
                 {submission && <SubmissionCard submission={submission} preview={source.local} />}
-                {locked && (
-                  <p className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                    Finish this module's lessons to open its tasks. You can read the task now.
-                  </p>
+                {suggestLesson && (
+                  <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                    <p className="text-ink">We suggest the lessons first.</p>
+                    <p className="mt-1">
+                      They teach what this task asks. You can still try the task right now.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                      className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                    >
+                      Open the lesson
+                    </button>
+                  </div>
                 )}
               </TaskPanel>
             )}
@@ -576,10 +615,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               mode={mode}
               refId={view?.id ?? null}
               task={content.kind === "task" ? content.task : null}
-              locked={locked}
               source={source}
               fontSize={fontSize}
               onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
+              onBurst={mode === "task" ? largeBlock : undefined}
               controls={codeArea}
               marks={wittyMarks}
               onRan={noteRun}
@@ -588,13 +627,20 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                 <>
                   {mode === "task" && <SaveState state={saved} />}
                   {content.kind === "task" && (
+                    <TaskClock
+                      key={content.task.id}
+                      startAt={content.progress.seconds}
+                      paused={content.progress.solved}
+                      onTick={noteSeconds}
+                    />
+                  )}
+                  {content.kind === "task" && (
                     <TaskControls
                       task={content.task}
                       flowchart={editor.flowchart}
                       busy={busy}
                       onHint={() => void takeHint()}
                       onSubmit={() => void submit()}
-                      disabled={locked}
                     />
                   )}
                   <ZoomButtons size={fontSize} onSize={setFontSize} />

@@ -2,6 +2,7 @@ import type { PublicTask, SubmitResult } from "@witness/content";
 import { flowchartProblems, HINT_COSTS, type Flowchart } from "@witness/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RichText } from "./blocks/RichText";
+import { WorkReport } from "./WorkReport";
 
 type Props = {
   task: PublicTask;
@@ -9,11 +10,10 @@ type Props = {
   busy: "hint" | "submit" | null;
   onHint: () => void;
   onSubmit: () => void;
-  disabled: boolean;
 };
 
 /** Hint and Submit, beside Run. Each asks first, because each has a cost or is final. */
-export function TaskControls({ task, flowchart, busy, onHint, onSubmit, disabled }: Props) {
+export function TaskControls({ task, flowchart, busy, onHint, onSubmit }: Props) {
   const [asking, setAsking] = useState<"hint" | "submit" | null>(null);
   const nextCost = HINT_COSTS[task.hintsTaken.length] ?? 0;
   const problems = task.flowchartRequired
@@ -28,7 +28,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, disabled
       <button
         type="button"
         onClick={() => setAsking("hint")}
-        disabled={disabled || task.hintsLeft === 0 || busy !== null}
+        disabled={task.hintsLeft === 0 || busy !== null}
         className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink disabled:opacity-45"
       >
         <svg
@@ -51,7 +51,7 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, disabled
       <button
         type="button"
         onClick={() => setAsking("submit")}
-        disabled={disabled || busy !== null}
+        disabled={busy !== null}
         className="inline-flex h-8 shrink-0 items-center rounded-md bg-signal px-3 text-[0.8125rem] font-semibold text-on-signal hover:opacity-90 disabled:opacity-45"
       >
         {busy === "submit" ? "Grading…" : "Submit"}
@@ -220,6 +220,7 @@ export function SubmissionCard({
           You solved this earlier ({submission.bestPoints} points); practice is free.
         </p>
       )}
+      <WorkReport seconds={submission.seconds} integrity={submission.integrity} label="task" />
       {preview && (
         <p className="mt-2 text-[0.75rem] text-muted">
           Preview: only the tests you can see are graded here. With an account, hidden tests run on

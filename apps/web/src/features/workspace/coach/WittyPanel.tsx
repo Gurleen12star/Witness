@@ -61,15 +61,14 @@ const STATUS: Record<WittyMood, string> = {
 /** Questions to start with, by where the student is and what they're learning. */
 function suggestionsFor(mode: "lesson" | "task" | "test", refId: string | null): readonly string[] {
   if (mode === "test") return [];
-  if (mode === "task")
-    return ["Give me a nudge", "Why is a test failing?", "What does my error mean?"];
+  if (mode === "task") return ["Give me a nudge", "I'm feeling stuck", "Why is a test failing?"];
   if (refId?.startsWith("css-"))
-    return ["Why doesn't my style show?", "What is padding?", "Make a centred column"];
+    return ["Why doesn't my style show?", "I'm confused", "Make a centred column"];
   if (refId?.startsWith("git-"))
     return ["What does git add do?", "Why won't my commit work?", "What is a branch?"];
   if (refId?.startsWith("js-"))
     return ["Why doesn't my code work?", "What does return do?", "Explain my loop"];
-  return ["Why doesn't my code work?", "What is href?", "Add a numbered list"];
+  return ["I'm a bit nervous", "What is href?", "Add a numbered list"];
 }
 
 /**
@@ -464,12 +463,12 @@ export function WittyPanel({
             {messages.length === 0 && (
               <li className="rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-ink">
                 {mode !== "task"
-                  ? "Hi! Ask me anything about this lesson, by voice or by typing."
+                  ? "Hi, I'm Witty. How are you feeling about this lesson? Tell me, or ask anything: by voice or by typing."
                   : submitted
-                    ? "You've submitted. Ask me to go through it with you, or to fix something."
+                    ? "You've submitted. Want to go through it together? Tell me how it felt, or ask me to fix something."
                     : refId?.startsWith("js-")
-                      ? "Plan it first in your flowchart. Stuck? Ask me for a nudge."
-                      : "Read the tests, then build it step by step. Stuck? Ask me for a nudge."}
+                      ? "Hi, I'm Witty. Plan it first in your flowchart. How are you feeling about this one: ready, nervous, or not sure?"
+                      : "Hi, I'm Witty. Read the tests, then build it step by step. How are you feeling about this one: ready, nervous, or not sure?"}
               </li>
             )}
             {messages.map((message) => (

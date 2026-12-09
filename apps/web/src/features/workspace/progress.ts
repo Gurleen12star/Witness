@@ -25,23 +25,26 @@ export function locate(courses: CourseOutline[], view: View): Place | undefined 
 }
 
 /**
- * Tasks open once every lesson of their module is done: the lessons teach what they test. A
- * module a placement test showed they know is open from the start.
+ * Whether the module's lessons are done. Tasks and tests are open to every student, so this only
+ * decides whether to suggest the lessons first. A module a placement test showed they know counts
+ * as done.
  */
-export function tasksOpen(module: Module, progress: Workspace["progress"]): boolean {
+export function lessonsDone(module: Module, progress: Workspace["progress"]): boolean {
   return (
     progress.skipped.includes(module.id) ||
     module.lessonIds.every((id) => progress.lessons.includes(id))
   );
 }
 
-/** A level's test opens once every lesson of its written modules is done, skipped ones aside. */
-export function testState(level: CourseOutline["levels"][number], progress: Workspace["progress"]) {
-  if (!level.test.ready) return "soon" as const;
-  const ready = level.modules.filter((module) => module.ready);
-  return ready.every((module) => tasksOpen(module, progress))
-    ? ("open" as const)
-    : ("locked" as const);
+/** The first lesson of the module the student hasn't done, if any. */
+export function nextLesson(module: Module, progress: Workspace["progress"]): string | undefined {
+  if (progress.skipped.includes(module.id)) return undefined;
+  return module.lessonIds.find((id) => !progress.lessons.includes(id));
+}
+
+/** A level's test is open as soon as it's written; the lessons are suggested, not required. */
+export function testState(level: CourseOutline["levels"][number]) {
+  return level.test.ready ? ("open" as const) : ("soon" as const);
 }
 
 /** Share of a course's written lessons and tasks done, from 0 to 1. Skipped modules count as done. */

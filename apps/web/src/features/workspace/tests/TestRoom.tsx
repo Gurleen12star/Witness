@@ -8,6 +8,8 @@ import type {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LessonBlocks } from "../blocks/LessonBlocks";
 import { CodeArea, type CodeAreaControls } from "../CodeArea";
+import { useIntegrityWatch } from "../watch";
+import { WorkReport } from "../WorkReport";
 import { WittyPanel } from "../coach/WittyPanel";
 import { Difficulty } from "../CourseDrawer";
 import { TestList } from "../output/OutputDock";
@@ -190,6 +192,15 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
 
   // Answers save a moment after typing stops.
   const question = session?.questions[current] ?? null;
+  // Switching windows, developer tools and the like are noted for the report; the tab and full
+  // screen rules above have their own handling.
+  useIntegrityWatch({
+    enabled: running && question !== null,
+    skip: ["tab_hidden", "fullscreen_exit"],
+    onSignal: (kind) => {
+      if (question) void source.integrity(question.id, kind);
+    },
+  });
   const answer = question && session ? session.answers[question.id] : undefined;
   const [pending, setPending] = useState<{ taskId: string; draft: EditorState } | null>(null);
   useEffect(() => {
@@ -348,10 +359,16 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
             mode="task"
             refId={null}
             task={asTask(question)}
-            locked={false}
             source={source}
             fontSize={fontSize}
-            onPasteBlocked={() => onNotice("Pasting is off in tests.")}
+            onPasteBlocked={(kind) => {
+              onNotice("Pasting is off in tests.");
+              void source.integrity(
+                question.id,
+                kind === "drop" ? "drop_blocked" : "paste_blocked",
+              );
+            }}
+            onBurst={() => void source.integrity(question.id, "burst")}
             controls={codeArea}
           />
         ) : (
@@ -513,9 +530,7 @@ function Intro({
       )}
       {state.status === "locked" && (
         <p className="mt-6 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-          {placement
-            ? "Placement tests are for students who said they already know this course."
-            : "Finish this level's lessons to open the test."}
+          Placement tests are for students who said they already know this course.
         </p>
       )}
       {state.status === "soon" && (
@@ -677,6 +692,12 @@ function Results({
             ? " It was submitted for you (time ran out, or the tab was left twice)."
             : ""}
         </p>
+        <WorkReport
+          seconds={result.seconds}
+          integrity={result.integrity}
+          label="test"
+          tone="boxed"
+        />
         <SavedToGitHub source={source} result={result} />
       </div>
       <nav aria-label="Answers" className="mt-4 grid gap-1.5">
@@ -739,7 +760,7 @@ function ResultCode({
       mode="task"
       refId={null}
       task={null}
-      locked
+      readOnly
       source={source}
       fontSize={fontSize}
       controls={codeArea}

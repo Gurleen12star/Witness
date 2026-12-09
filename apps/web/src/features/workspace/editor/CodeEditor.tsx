@@ -18,13 +18,18 @@ type Props = {
   /** Lines to light up: those of a flowchart box, a replay step, Witty's edits, an error. */
   marks: readonly LineMark[];
   /** Where pasting and dropping text is off (tasks and tests). */
-  onPasteBlocked?: (() => void) | undefined;
+  onPasteBlocked?: ((kind: "paste" | "drop") => void) | undefined;
+  /** A large block of code appeared at once, which typing doesn't do (an extension, a script). */
+  onBurst?: (() => void) | undefined;
   onRun?: (() => void) | undefined;
   /** The line the cursor is on, for "Explain" and the flowchart. */
   onCursor?: ((line: number) => void) | undefined;
   /** Reveal this line (a flowchart box was clicked). Changes each time it's asked. */
   reveal?: { line: number; at: number } | undefined;
 };
+
+/** One change that adds more than this many characters isn't typing. */
+const BURST_CHARACTERS = 150;
 
 let loading: Promise<Monaco> | null = null;
 /** Monaco loads once, on first use; until then (or if it can't) the plain editor stands in. */
@@ -57,6 +62,7 @@ export function CodeEditor(props: Props) {
         readOnly={props.readOnly}
         fontSize={props.fontSize}
         onPasteBlocked={props.onPasteBlocked}
+        onBurst={props.onBurst}
       />
     );
   }
@@ -72,6 +78,7 @@ function MonacoEditor({
   fontSize,
   marks,
   onPasteBlocked,
+  onBurst,
   onRun,
   onCursor,
   reveal,
@@ -82,10 +89,12 @@ function MonacoEditor({
   // What the editor itself reported recently. React hands these back as `value` a moment later,
   // possibly after more typing; they're echoes, not changes from outside, and must not be applied.
   const echoes = useRef<string[]>([]);
-  const callbacks = useRef({ onChange, onPasteBlocked, onRun, onCursor });
+  const callbacks = useRef({ onChange, onPasteBlocked, onBurst, onRun, onCursor });
+  /** Set while the app itself puts text in (a new lesson, Witty's edit): not the student's doing. */
+  const outside = useRef(false);
   // Monaco's listeners are set up once; they read the latest callbacks from here.
   useLayoutEffect(() => {
-    callbacks.current = { onChange, onPasteBlocked, onRun, onCursor };
+    callbacks.current = { onChange, onPasteBlocked, onBurst, onRun, onCursor };
   });
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
   const { monaco } = api;
@@ -114,9 +123,18 @@ function MonacoEditor({
     });
     editor.current = instance;
     decorations.current = instance.createDecorationsCollection();
-    const changes = instance.onDidChangeModelContent(() => {
+    const changes = instance.onDidChangeModelContent((event) => {
       const model = instance.getModel();
       if (!model) return;
+      if (
+        callbacks.current.onBurst &&
+        !outside.current &&
+        !event.isUndoing &&
+        !event.isRedoing &&
+        !event.isFlush &&
+        event.changes.some((change) => change.text.length > BURST_CHARACTERS)
+      )
+        callbacks.current.onBurst();
       const text = model.getValue();
       echoes.current = [...echoes.current.slice(-30), text];
       callbacks.current.onChange(text);
@@ -132,7 +150,7 @@ function MonacoEditor({
       if (!callbacks.current.onPasteBlocked) return;
       event.preventDefault();
       event.stopPropagation();
-      callbacks.current.onPasteBlocked();
+      callbacks.current.onPasteBlocked(event.type === "drop" ? "drop" : "paste");
     };
     element.addEventListener("paste", blockPaste, true);
     element.addEventListener("drop", blockPaste, true);
@@ -158,7 +176,9 @@ function MonacoEditor({
     // Changes from outside (a new lesson, Witty's edit) replace the text as one undoable step.
     if (model.getValue() !== value && !echoes.current.includes(value)) {
       echoes.current = [];
+      outside.current = true;
       model.pushEditOperations([], [{ range: model.getFullModelRange(), text: value }], () => null);
+      outside.current = false;
     }
   }, [monaco, file, value]);
 

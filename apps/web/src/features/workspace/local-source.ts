@@ -30,7 +30,9 @@ import {
   MAX_FILES,
   readFiles,
   readFlowchart,
+  MAX_TASK_SECONDS,
   scoreTask,
+  summariseIntegrity,
   TASK_POINTS,
   type CheckResult,
   type Files,
@@ -47,13 +49,47 @@ import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "
  */
 const PROGRESS_KEY = "witness-demo-progress";
 
+/** What the browser noted while the student worked, per task (and per test session). */
+const INTEGRITY_KEY = "witness-demo-integrity";
+
+function loadIntegrity(): Record<string, string[]> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(INTEGRITY_KEY) ?? "null");
+    if (value && typeof value === "object") return value as Record<string, string[]>;
+  } catch {
+    // Nothing saved.
+  }
+  return {};
+}
+
+function noteIntegrity(key: string, kind: string) {
+  const all = loadIntegrity();
+  all[key] = [...(all[key] ?? []), kind].slice(-200);
+  try {
+    localStorage.setItem(INTEGRITY_KEY, JSON.stringify(all));
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+const integrityOf = (key: string) => summariseIntegrity(loadIntegrity()[key] ?? []);
+
+/** One report can't add more than ten minutes to a task's time, as on the server. */
+const nextSeconds = (before: number, reported: number | undefined) =>
+  reported === undefined || !Number.isFinite(reported)
+    ? before
+    : Math.min(MAX_TASK_SECONDS, Math.max(before, Math.min(Math.floor(reported), before + 600)));
+
 /** The preview keeps the last few runs of each lesson or task. */
 const RUNS_KEPT = 20;
 const RUNS_KEY = "witness-demo-runs";
 
 type Saved = {
   lessons: string[];
-  tasks: Record<string, { points: number; solved: boolean; hintsUsed: number; failed: number }>;
+  tasks: Record<
+    string,
+    { points: number; solved: boolean; hintsUsed: number; failed: number; seconds?: number }
+  >;
   drafts: Record<string, Draft>;
 };
 
@@ -241,6 +277,7 @@ export function localSource(): LearnSource {
           bestPoints: entry?.points ?? 0,
           solved: entry?.solved ?? false,
           submitted: Boolean(entry?.solved) || (entry?.failed ?? 0) > 0,
+          seconds: entry?.seconds ?? 0,
           draft: draft
             ? { files: cleanFiles(draft.files), flowchart: readFlowchart(draft.flowchart) }
             : null,
@@ -336,6 +373,7 @@ export function localSource(): LearnSource {
       });
       if (!passed && !entry.solved) entry.failed += 1;
       entry.solved ||= passed;
+      entry.seconds = nextSeconds(entry.seconds ?? 0, draft.seconds);
       entry.points = Math.max(entry.points, score.points);
       saved.tasks[taskId] = entry;
       saved.drafts[taskId] = { files: cleanFiles(draft.files), flowchart: chart };
@@ -364,14 +402,24 @@ export function localSource(): LearnSource {
         solved: entry.solved,
         bestPoints: entry.points,
         runId: id,
+        seconds: entry.seconds ?? 0,
+        integrity: integrityOf(taskId),
       });
     },
-    integrity() {
+    integrity(refId, kind) {
+      // During a test the signal belongs to the test, otherwise to the task.
+      const running = loadTests().sessions.find(
+        (session) =>
+          !loadTests().results[session.id] &&
+          session.questions.some((question) => question.id === refId),
+      );
+      noteIntegrity(running ? `session:${running.id}` : refId, kind);
       return Promise.resolve();
     },
     tests: {
-      state(testId) {
-        return Promise.resolve(testState(testId));
+      async state(testId) {
+        await settleExpired(testId);
+        return testState(testId);
       },
       start(testId) {
         const state = testState(testId);
@@ -422,16 +470,19 @@ export function localSource(): LearnSource {
           return Promise.resolve({ leaves: session.tabLeaves, submitted: true, result: done });
         if (kind === "tab_hidden") session.tabLeaves += 1;
         storeTests(tests);
-        if (session.tabLeaves >= 2)
-          return Promise.resolve({
-            leaves: session.tabLeaves,
+        noteIntegrity(`session:${sessionId}`, kind);
+        if (session.tabLeaves >= 2) {
+          const leaves = session.tabLeaves;
+          return submitTest(sessionId, true).then((result) => ({
+            leaves,
             submitted: true,
-            result: finishTest(sessionId, true),
-          });
+            result,
+          }));
+        }
         return Promise.resolve({ leaves: session.tabLeaves, submitted: false, result: null });
       },
       submit(sessionId) {
-        return Promise.resolve(loadTests().results[sessionId] ?? finishTest(sessionId, false));
+        return submitTest(sessionId, false);
       },
       result(sessionId) {
         const result = loadTests().results[sessionId];
@@ -468,6 +519,10 @@ export function localSource(): LearnSource {
           activeFile: question.activeFile,
           cursorLine: question.cursorLine,
           run: question.run,
+          earlier: (loadCoach()[question.refId] ?? []).slice(-6).map((message) => ({
+            role: message.role === "student" ? ("student" as const) : ("witty" as const),
+            text: message.text,
+          })),
         });
         const at = new Date().toISOString();
         const messages = loadCoach();
@@ -501,6 +556,9 @@ export function localSource(): LearnSource {
     saveDraft(taskId, draft) {
       const saved = load();
       saved.drafts[taskId] = { files: cleanFiles(draft.files), flowchart: draft.flowchart };
+      const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
+      entry.seconds = nextSeconds(entry.seconds ?? 0, draft.seconds);
+      saved.tasks[taskId] = entry;
       store(saved);
       return Promise.resolve();
     },
@@ -628,15 +686,10 @@ function testState(testId: string): TestState {
   const running =
     fresh.sessions.find((session) => session.testId === testId && !fresh.results[session.id]) ??
     null;
-  const skipped = new Set(skippedModules());
-  const lessons = (found.level ? [found.level] : found.course.levels)
-    .flatMap((level) => level.modules)
-    .filter((module) => module.ready && !skipped.has(module.id))
-    .flatMap((module) => module.lessonIds);
-  const done = new Set(load().lessons);
+  // Level tests are open to everyone; a placement test only to the students it's offered to.
   const open = found.placement
     ? placementsFor(webLevel()).some((test) => test.id === testId)
-    : lessons.every((id) => done.has(id));
+    : true;
   const last = attempts[0] ? new Date(attempts[0].submittedAt).getTime() : null;
   const waiting = last !== null && last + DAY > now;
   return {
@@ -664,8 +717,59 @@ function testState(testId: string): TestState {
   };
 }
 
+/**
+ * Runs the code of every question that needs it (functions called, things printed) in the browser,
+ * so a test scores properly here with no server. Only the visible checks exist in the browser:
+ * the hidden ones stay on the server and never reach a page.
+ */
+async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckResult[]>> {
+  const session = loadTests().sessions.find((entry) => entry.id === sessionId);
+  if (!session) return {};
+  const needed = session.questions.filter((question) =>
+    question.visibleChecks.some((check) => check.kind === "call" || check.kind === "output"),
+  );
+  if (needed.length === 0) return {};
+  try {
+    const { gradeHeadless } = await import("./run/headless");
+    const rows = await gradeHeadless(
+      needed.map((question) => ({
+        files: session.answers[question.id]?.files ?? question.starter,
+        checks: question.visibleChecks,
+      })),
+    );
+    return Object.fromEntries(needed.map((question, index) => [question.id, rows[index] ?? []]));
+  } catch {
+    return {};
+  }
+}
+
+/** A test left running past its time is submitted as it was, graded properly. */
+async function settleExpired(testId: string): Promise<void> {
+  const now = Date.now();
+  const tests = loadTests();
+  for (const session of tests.sessions) {
+    if (
+      session.testId === testId &&
+      !tests.results[session.id] &&
+      new Date(session.deadlineAt).getTime() + 30_000 < now
+    )
+      await submitTest(session.id, true);
+  }
+}
+
+/** Submits a test: graded in the browser first where its questions need the code to run. */
+async function submitTest(sessionId: string, auto: boolean): Promise<TestResult> {
+  const done = loadTests().results[sessionId];
+  if (done) return done;
+  return finishTest(sessionId, auto, await gradeInBrowser(sessionId));
+}
+
 /** Grades a test in the preview: pages are read as the server would; hidden tests need the server. */
-function finishTest(sessionId: string, auto: boolean): TestResult {
+function finishTest(
+  sessionId: string,
+  auto: boolean,
+  graded: Record<string, CheckResult[]> = {},
+): TestResult {
   const tests = loadTests();
   const session = tests.sessions.find((entry) => entry.id === sessionId);
   const found = session ? findTest(session.testId) : undefined;
@@ -674,11 +778,13 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
   const runs = loadRuns();
   const questions = session.questions.map((question) => {
     const answer = session.answers[question.id] ?? { files: question.starter, flowchart: null };
-    const results: CheckResult[] = question.visibleChecks.map((check) =>
-      check.kind === "call" || check.kind === "output"
-        ? { label: check.label, passed: false, got: "Graded on the server" }
-        : judgeStatic(check, answer.files),
-    );
+    const results: CheckResult[] =
+      graded[question.id] ??
+      question.visibleChecks.map((check) =>
+        check.kind === "call" || check.kind === "output"
+          ? { label: check.label, passed: false, got: "Needs the code to run" }
+          : judgeStatic(check, answer.files),
+      );
     const max = TASK_POINTS[question.difficulty];
     const points = Math.round(
       (max * results.filter((result) => result.passed).length) / Math.max(1, results.length),
@@ -724,6 +830,8 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
     passMark: found.test.passMark,
     autoSubmitted: auto,
     submittedAt: now,
+    seconds: Math.max(0, Math.round((Date.parse(now) - Date.parse(session.startedAt)) / 1000)),
+    integrity: integrityOf(`session:${sessionId}`),
     placement: outcome
       ? { testedOut: outcome.testedOut, skippedModules: outcome.skippedModules }
       : null,

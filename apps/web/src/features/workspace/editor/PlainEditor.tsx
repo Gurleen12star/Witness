@@ -7,7 +7,9 @@ type Props = {
   readOnly?: boolean;
   fontSize: number;
   /** Called instead of pasting, where pasting is off (tasks and tests). */
-  onPasteBlocked?: (() => void) | undefined;
+  onPasteBlocked?: ((kind: "paste" | "drop") => void) | undefined;
+  /** A large block of text appeared at once, which typing doesn't do. */
+  onBurst?: (() => void) | undefined;
 };
 
 /**
@@ -22,6 +24,7 @@ export function PlainEditor({
   readOnly = false,
   fontSize,
   onPasteBlocked,
+  onBurst,
 }: Props) {
   const gutter = useRef<HTMLDivElement>(null);
   const lines = value.split("\n").length;
@@ -44,7 +47,7 @@ export function PlainEditor({
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     if (!onPasteBlocked) return;
     event.preventDefault();
-    onPasteBlocked();
+    onPasteBlocked("paste");
   }
 
   return (
@@ -70,14 +73,17 @@ export function PlainEditor({
         autoComplete="off"
         autoCorrect="off"
         wrap="off"
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          if (onBurst && event.target.value.length - value.length > 150) onBurst();
+          onChange(event.target.value);
+        }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         onDrop={
           onPasteBlocked
             ? (event) => {
                 event.preventDefault();
-                onPasteBlocked();
+                onPasteBlocked("drop");
               }
             : undefined
         }
