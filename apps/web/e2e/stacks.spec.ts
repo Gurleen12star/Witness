@@ -218,6 +218,48 @@ const CASES = [
     lessons: ["html-11-1", "html-11-2", "html-12-1", "html-12-2"],
   },
   {
+    stack: "CSS flexbox",
+    task: "css-5-medium",
+    file: "style.css",
+    lessons: ["css-4-1", "css-4-2", "css-5-1", "css-5-2"],
+  },
+  {
+    stack: "CSS grid",
+    task: "css-6-medium",
+    file: "style.css",
+    lessons: ["css-5-1", "css-5-2", "css-6-1", "css-6-2"],
+  },
+  {
+    stack: "CSS media queries",
+    task: "css-7-hard",
+    file: "style.css",
+    lessons: ["css-6-1", "css-6-2", "css-7-1", "css-7-2"],
+  },
+  {
+    stack: "CSS keyframes",
+    task: "css-8-medium",
+    file: "style.css",
+    lessons: ["css-7-1", "css-7-2", "css-8-1", "css-8-2"],
+  },
+  {
+    stack: "CSS dark theme",
+    task: "css-9-hard",
+    file: "style.css",
+    lessons: ["css-8-1", "css-8-2", "css-9-1", "css-9-2"],
+  },
+  {
+    stack: "CSS layers",
+    task: "css-10-hard",
+    file: "style.css",
+    lessons: ["css-9-1", "css-9-2", "css-10-1", "css-10-2"],
+  },
+  {
+    stack: "CSS container queries",
+    task: "css-11-hard",
+    file: "style.css",
+    lessons: ["css-10-1", "css-10-2", "css-11-1", "css-11-2"],
+  },
+  {
     stack: "React",
     task: "react-2-medium",
     file: "App.jsx",

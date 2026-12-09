@@ -37,8 +37,12 @@ describe("where a student is", () => {
     const { previous, next } = neighbours(courses, { kind: "lesson", id: "html-1-2" });
     expect(previous).toEqual({ kind: "lesson", id: "html-1-1" });
     expect(next).toEqual({ kind: "task", id: "html-1-easy" });
-    // HTML's last task leads into CSS.
+    // The foundation's last task leads into the next level, and HTML's last task into CSS.
     expect(neighbours(courses, { kind: "task", id: "html-5-hard" }).next).toEqual({
+      kind: "lesson",
+      id: "html-6-1",
+    });
+    expect(neighbours(courses, { kind: "task", id: "html-13-hard" }).next).toEqual({
       kind: "lesson",
       id: "css-1-1",
     });
@@ -54,7 +58,10 @@ describe("where a student is", () => {
     expect(lessonsDone(module, { ...none, skipped: ["html-1"] })).toBe(true);
     expect(nextLesson(module, { ...none, skipped: ["html-1"] })).toBeUndefined();
     expect(testState(foundation)).toBe("open");
-    expect(testState(need(html.levels[1]))).toBe("soon");
+    // A level whose modules are written has an open test; one that is not written yet is "soon".
+    expect(testState(need(html.levels[1]))).toBe("open");
+    const nextjs = need(COURSES.filter((course) => course.id === "nextjs").map(outlineOf)[0]);
+    expect(testState(need(nextjs.levels[0]))).toBe("soon");
   });
 
   it("counts a course's share done over its written lessons and tasks", () => {
@@ -64,8 +71,8 @@ describe("where a student is", () => {
       lessons: ["html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
-    expect(share).toBeCloseTo(2 / 26);
-    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 26);
+    expect(share).toBeCloseTo(2 / 66);
+    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 66);
   });
 
   it("reads only well-formed ids from the address", () => {
