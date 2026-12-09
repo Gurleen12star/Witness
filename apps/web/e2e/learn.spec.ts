@@ -485,3 +485,39 @@ test("a student learns Git by typing real commands in the lesson's terminal", as
   await expectAccessible(page, "git lesson");
   expect(problems).toEqual([]);
 });
+
+test("a student settles a merge conflict in the terminal, then pulls a teammate's work", async ({
+  page,
+}) => {
+  const problems = collectProblems(page);
+  await skipTour(page);
+  await page.goto("/learn/?lesson=git-5-2");
+  const command = page.getByLabel("Command");
+  const log = page.getByRole("log", { name: "Terminal output" });
+  const run = async (line: string) => {
+    await command.fill(line);
+    await command.press("Enter");
+  };
+  await run("git merge teal");
+  await expect(log).toContainText("CONFLICT (content): Merge conflict in style.css");
+  await run("git add style.css");
+  await expect(log).toContainText("still has the");
+  await run("git checkout --theirs style.css");
+  await run("git add style.css");
+  await run("git commit");
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible();
+
+  // The second terminal of the team lesson: the push is refused until you pull.
+  await page.goto("/learn/?lesson=git-6-1");
+  const second = page.getByLabel("Command").nth(1);
+  for (const line of ["git push", "git pull", "git push"]) {
+    await second.fill(line);
+    await second.press("Enter");
+  }
+  await expect(page.getByRole("log", { name: "Terminal output" }).nth(1)).toContainText(
+    "fetch first",
+  );
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible();
+  await expectAccessible(page, "git team lesson");
+  expect(problems).toEqual([]);
+});
