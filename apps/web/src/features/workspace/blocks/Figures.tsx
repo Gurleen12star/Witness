@@ -203,6 +203,84 @@ const FIGURES: Record<FigureId, { label: string; viewBox: string; art: ReactNode
       </>
     ),
   },
+  "css-rule": {
+    label:
+      "A CSS rule: h1 { color: navy; }. The selector, h1, chooses the elements. Inside the braces, a declaration: the property, color, a colon, the value, navy, and a semicolon.",
+    viewBox: "0 0 520 170",
+    art: (
+      <>
+        <text
+          x="260"
+          y="86"
+          textAnchor="middle"
+          className="fill-ink font-mono text-[25px]"
+          stroke="none"
+        >
+          <tspan className="fill-code-function">h1</tspan>
+          <tspan>{" { "}</tspan>
+          <tspan className="fill-code-type">color</tspan>
+          <tspan>: </tspan>
+          <tspan className="fill-code-string">navy</tspan>
+          <tspan>{"; }"}</tspan>
+        </text>
+        <path d="M112 62V52h34v10" className="stroke-signal" />
+        <Label x={129} y={40} tone="signal">
+          selector
+        </Label>
+        <path d="M196 100v10h82v-10" />
+        <Note x={237} y={130}>
+          property
+        </Note>
+        <path d="M300 100v10h66v-10" />
+        <Note x={333} y={130}>
+          value
+        </Note>
+        <path d="M176 62V52h236v10" />
+        <Note x={294} y={40}>
+          declaration
+        </Note>
+        <Note x={260} y={156}>
+          the selector chooses; the declarations style
+        </Note>
+      </>
+    ),
+  },
+  "box-model": {
+    label:
+      "The box model: every element is a box. In the middle, the content. Around it, padding, inside the border. Then the border. Outside the border, margin, the space between this box and the next.",
+    viewBox: "0 0 520 260",
+    art: (
+      <>
+        <rect x="20" y="14" width="480" height="232" rx="4" strokeDasharray="6 5" />
+        <Note x={70} y={36}>
+          margin
+        </Note>
+        <rect x="70" y="50" width="380" height="160" rx="4" strokeWidth="5" />
+        <Note x={124} y={74}>
+          border
+        </Note>
+        <rect
+          x="100"
+          y="84"
+          width="320"
+          height="100"
+          rx="3"
+          className="fill-signal-soft"
+          stroke="none"
+        />
+        <Label x={146} y={104} tone="signal">
+          padding
+        </Label>
+        <rect x="170" y="112" width="180" height="48" rx="3" />
+        <Label x={260} y={142}>
+          content
+        </Label>
+        <Note x={260} y={234}>
+          width counts the content, unless box-sizing: border-box
+        </Note>
+      </>
+    ),
+  },
 };
 
 function Label({

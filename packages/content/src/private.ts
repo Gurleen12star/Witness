@@ -1,4 +1,5 @@
 import type { TaskPrivate } from "@witness/shared";
+import { cssTasksPrivate } from "./css/content.private.js";
 import { htmlTasksPrivate } from "./html/tasks.private.js";
 import { jsTasksPrivate } from "./javascript/content.private.js";
 
@@ -8,6 +9,7 @@ import { jsTasksPrivate } from "./javascript/content.private.js";
  */
 export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...htmlTasksPrivate,
+  ...cssTasksPrivate,
   ...jsTasksPrivate,
 };
 

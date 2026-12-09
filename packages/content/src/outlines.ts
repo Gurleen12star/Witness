@@ -131,10 +131,18 @@ export const COURSES: Course[] = [
     "How pages look: colours, type, spacing and layouts that fit every screen.",
     {
       foundation: [
-        ["Selectors and the cascade", "Choosing elements, and which rule wins."],
-        ["Colours and text", "Colour, fonts, sizes and readable text."],
-        ["The box model", "Content, padding, border and margin."],
-        ["Display and position", "Block, inline, and taking things out of the flow."],
+        [
+          "Selectors and the cascade",
+          "Choosing elements, and which rule wins.",
+          ["css-1-1", "css-1-2"],
+        ],
+        ["Colours and text", "Colour, fonts, sizes and readable text.", ["css-2-1", "css-2-2"]],
+        ["The box model", "Content, padding, border and margin.", ["css-3-1", "css-3-2"]],
+        [
+          "Display and position",
+          "Block, inline, and taking things out of the flow.",
+          ["css-4-1", "css-4-2"],
+        ],
       ],
       intermediate: [
         ["Flexbox", "Rows and columns that share space."],
@@ -146,6 +154,12 @@ export const COURSES: Course[] = [
         ["Custom properties and themes", "Variables, light and dark themes."],
         ["Architecture", "Naming, layers and keeping CSS maintainable."],
         ["Modern CSS", "Container queries, :has() and nesting."],
+      ],
+    },
+    {
+      foundation: [
+        ["css-ft-1", "css-ft-2"],
+        ["css-ft-3", "css-ft-4"],
       ],
     },
   ),

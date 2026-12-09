@@ -9,6 +9,10 @@ export const html = (code: string, caption?: string): Block =>
   caption
     ? { type: "code", language: "html", code, caption }
     : { type: "code", language: "html", code };
+export const css = (code: string, caption?: string): Block =>
+  caption
+    ? { type: "code", language: "css", code, caption }
+    : { type: "code", language: "css", code };
 export const js = (code: string, caption?: string): Block =>
   caption
     ? { type: "code", language: "javascript", code, caption }
@@ -79,6 +83,23 @@ export const order = (selectors: string[], label: string): Check => ({
   selectors,
   label,
 });
+/** A CSS property on an element; any of `equals` passes (colours compared as #rrggbb). */
+export const style = (
+  selector: string,
+  property: string,
+  label: string,
+  ...equals: string[]
+): Check =>
+  equals.length > 0
+    ? { kind: "style", selector, property, label, equals }
+    : { kind: "style", selector, property, label };
+/** A CSS property that must not be any of these values: "and nothing else changed". */
+export const notStyle = (
+  selector: string,
+  property: string,
+  label: string,
+  ...not: string[]
+): Check => ({ kind: "style", selector, property, label, not });
 export const call = (
   fn: string,
   args: JsonValue[],
