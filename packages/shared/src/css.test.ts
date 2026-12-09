@@ -13,7 +13,7 @@ const valueOf = (body: string, css: string, selector: string, property: string) 
 };
 
 describe("parsing CSS", () => {
-  it("reads rules, skips comments and @media, and keeps what follows broken bits", () => {
+  it("reads rules, skips comments, tags what is inside @media, and keeps what follows broken bits", () => {
     const rules = parseCss(`
       /* the title */
       h1 { color: red; font-size: 2rem }
@@ -22,12 +22,13 @@ describe("parsing CSS", () => {
       p, li { margin: 0 auto; }
       a { color: ; background: url("a;b.png") }
     `);
-    expect(rules.map((rule) => rule.selector)).toEqual(["h1", "p, li", "a"]);
+    expect(rules.map((rule) => rule.selector)).toEqual(["h1", "h1", "p, li", "a"]);
+    expect(rules[1]?.at).toBe("@media (max-width:600px)");
     expect(rules[0]?.declarations).toEqual([
       ["color", "red"],
       ["font-size", "2rem"],
     ]);
-    expect(rules[2]?.declarations).toEqual([["background", 'url("a;b.png")']]);
+    expect(rules[3]?.declarations).toEqual([["background", 'url("a;b.png")']]);
   });
 
   it("works out specificity", () => {
@@ -207,5 +208,97 @@ describe("style checks", () => {
       passed: false,
       got: "not found",
     });
+  });
+});
+
+describe("conditions, custom properties and motion", () => {
+  const body = "<h1>Title</h1><button>Go</button>";
+  const css = `
+    :root { --brand: #0b5fff; }
+    h1 { font-size: 3rem; color: var(--brand); }
+    @media (max-width: 600px) { h1 { font-size: 1.5rem } }
+    button { transition: background-color 200ms ease-in; animation: pulse 2s infinite; }
+    @keyframes pulse { from { opacity: 1 } to { opacity: 0.5 } }
+    .card { color: red; &:hover { color: blue; } background: white; }
+  `;
+  const rules = parseCss(css);
+  const on = (selector: string, property: string, at?: string) =>
+    cascadedValue(
+      pageOf(body).querySelector(selector) as unknown as StyledElement,
+      property,
+      rules,
+      at,
+    );
+
+  it("ignores a condition unless a check asks about it", () => {
+    expect(on("h1", "font-size")).toBe("3rem");
+    expect(on("h1", "font-size", "@media (max-width: 600px)")).toBe("1.5rem");
+    expect(on("h1", "font-size", "@media (min-width:900px)")).toBe("3rem");
+  });
+
+  it("reads custom properties, and passes them down", () => {
+    expect(on(":root", "--brand")).toBe("#0b5fff");
+    expect(on("h1", "--brand")).toBe("#0b5fff");
+    expect(on("h1", "color")).toBe("var(--brand)");
+  });
+
+  it("reads the parts of transition and animation", () => {
+    expect(on("button", "transition-duration")).toBe("200ms");
+    expect(on("button", "transition-property")).toBe("background-color");
+    expect(on("button", "animation-name")).toBe("pulse");
+    expect(on("button", "animation-duration")).toBe("2s");
+  });
+
+  it("keeps the declarations around a nested rule", () => {
+    const card = parseCss(css).find((rule) => rule.selector === ".card");
+    expect(card?.declarations).toEqual([
+      ["color", "red"],
+      ["background", "white"],
+    ]);
+  });
+
+  it("judges a style at a condition, and a pattern in the stylesheet", () => {
+    const files = {
+      "index.html": `<!DOCTYPE html><html><head><link rel="stylesheet" href="style.css"></head><body>${body}</body></html>`,
+      "style.css": css,
+    };
+    const judge = (check: Check) => judgeFiles(check, files, () => pageOf(body));
+    expect(
+      judge({
+        kind: "style",
+        label: "small",
+        selector: "h1",
+        property: "font-size",
+        equals: ["1.5rem"],
+        at: "@media (max-width: 600px)",
+      }).passed,
+    ).toBe(true);
+    expect(
+      judge({ kind: "sheet", label: "keyframes", pattern: "@keyframes\\s+pulse" }).passed,
+    ).toBe(true);
+    expect(judge({ kind: "sheet", label: "layers", pattern: "@layer" }).passed).toBe(false);
+    expect(judge({ kind: "sheet", label: "bad", pattern: "(" }).passed).toBe(false);
+  });
+
+  it("reads the parts of flex and of border colours", () => {
+    const more = parseCss(
+      ".a { flex: 1 1 200px; border-color: red blue; } .b { flex: 2; } .c { flex: 0 0 120px }",
+    );
+    const get = (selector: string, property: string) =>
+      cascadedValue(
+        pageOf('<p class="a"></p><p class="b"></p><p class="c"></p>').querySelector(
+          selector,
+        ) as unknown as StyledElement,
+        property,
+        more,
+      );
+    expect(get(".a", "flex-basis")).toBe("200px");
+    expect(get(".a", "flex-grow")).toBe("1");
+    expect(get(".a", "border-top-color")).toBe("red");
+    expect(get(".a", "border-left-color")).toBe("blue");
+    expect(get(".b", "flex-grow")).toBe("2");
+    expect(get(".b", "flex-basis")).toBe("0%");
+    expect(get(".c", "flex-shrink")).toBe("0");
+    expect(get(".c", "flex-basis")).toBe("120px");
   });
 });

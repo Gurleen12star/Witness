@@ -3,11 +3,28 @@
  * styles differently (and jsdom barely at all), so both the browser and the server judge CSS
  * checks with this: the rules as written, the most specific winning, later ones breaking ties,
  * !important on top, inherited properties taken from the parent, and values tidied so `red`,
- * `#f00` and `rgb(255, 0, 0)` all read as `#ff0000`. Rules inside @media are left out: what a
- * check asks about is the page at its plain width.
+ * `#f00` and `rgb(255, 0, 0)` all read as `#ff0000`. Rules inside @media, @container and
+ * @supports are left out unless a check names that condition (`at`): what a check asks about is
+ * the page at its plain width.
  */
 
-export type CssRule = { selector: string; declarations: [property: string, value: string][] };
+export type CssRule = {
+  selector: string;
+  declarations: [property: string, value: string][];
+  /** The condition the rule sits in, such as `@media (max-width:600px)`, tidied; absent at the top. */
+  at?: string;
+};
+
+/** A condition as rules and checks compare it: lower case, with the spaces that do not matter gone. */
+export function normaliseAt(at: string): string {
+  return at
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*([:,>=<])\s*/g, "$1")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")");
+}
 
 /** The parts of an element the cascade needs, on a browser's DOM or on jsdom's. */
 export interface StyledElement {
@@ -28,9 +45,15 @@ function splitTop(text: string, separator: string): string[] {
       if (char === "\\") index += 1;
       else if (char === quote) quote = null;
     } else if (char === '"' || char === "'") quote = char;
-    else if (char === "(" || char === "[") depth += 1;
-    else if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
-    else if (char === separator && depth === 0) {
+    else if (char === "(" || char === "[" || char === "{") depth += 1;
+    else if (char === ")" || char === "]" || char === "}") {
+      depth = Math.max(0, depth - 1);
+      // A nested rule ends with its brace, with no semicolon needed before what follows it.
+      if (char === "}" && depth === 0 && separator === ";") {
+        parts.push(text.slice(start, index + 1));
+        start = index + 1;
+      }
+    } else if (char === separator && depth === 0) {
       parts.push(text.slice(start, index));
       start = index + 1;
     }
@@ -52,9 +75,16 @@ function blockEnd(text: string, open: number): number {
   return text.length;
 }
 
-/** Parses the top-level style rules of a stylesheet. Broken CSS gives what a browser would keep. */
+/** The at-rules whose rules apply when a condition holds, so a check can ask about them. */
+const CONDITIONAL = /^@(media|container|supports)\b/i;
+
+/** Parses the style rules of a stylesheet, tagging those inside a condition. */
 export function parseCss(source: string): CssRule[] {
   const text = source.replace(/\/\*[\s\S]*?(\*\/|$)/g, " ");
+  return parseBlock(text, undefined);
+}
+
+function parseBlock(text: string, at: string | undefined): CssRule[] {
   const rules: CssRule[] = [];
   let index = 0;
   while (index < text.length) {
@@ -67,7 +97,9 @@ export function parseCss(source: string): CssRule[] {
     }
     if (open === -1) break;
     const end = blockEnd(text, open);
-    if (!head.startsWith("@") && head) {
+    if (CONDITIONAL.test(head) && at === undefined) {
+      rules.push(...parseBlock(text.slice(open + 1, end - 1), normaliseAt(head)));
+    } else if (!head.startsWith("@") && head) {
       const body = text.slice(open + 1, end - 1);
       const declarations: CssRule["declarations"] = [];
       for (const part of splitTop(body, ";")) {
@@ -75,9 +107,10 @@ export function parseCss(source: string): CssRule[] {
         if (colon === -1) continue;
         const property = part.slice(0, colon).trim().toLowerCase();
         const value = part.slice(colon + 1).trim();
-        if (/^-?[a-z][a-z0-9-]*$/.test(property) && value) declarations.push([property, value]);
+        if (/^(--[\w-]+|-?[a-z][a-z0-9-]*)$/.test(property) && value)
+          declarations.push([property, value]);
       }
-      rules.push({ selector: head, declarations });
+      rules.push({ selector: head, declarations, ...(at ? { at } : {}) });
     }
     index = end;
   }
@@ -257,8 +290,54 @@ function expand(property: string, value: string): [string, string][] {
       ),
     );
     if (type) out.push(["list-style-type", type]);
+  } else if (
+    property === "border-color" ||
+    property === "border-width" ||
+    property === "border-style"
+  ) {
+    const kind = property.slice(7);
+    const [top, right = top, bottom = top, left = right] = parts;
+    if (top) {
+      [top, right, bottom, left].forEach((part, index) =>
+        out.push([`border-${SIDES[index]}-${kind}`, part as string]),
+      );
+    }
+  } else if (property === "flex" && parts.length > 0) {
+    const isNumber = (part: string) => /^\d*\.?\d+$/.test(part);
+    const word = parts[0]?.toLowerCase() ?? "";
+    if (word === "none") out.push(["flex-grow", "0"], ["flex-shrink", "0"], ["flex-basis", "auto"]);
+    else if (word === "auto")
+      out.push(["flex-grow", "1"], ["flex-shrink", "1"], ["flex-basis", "auto"]);
+    else if (isNumber(word)) {
+      const second = parts[1];
+      const third = parts[2] ?? (second && !isNumber(second) ? second : "0%");
+      out.push(
+        ["flex-grow", word],
+        ["flex-shrink", second && isNumber(second) ? second : "1"],
+        ["flex-basis", third],
+      );
+    } else out.push(["flex-grow", "1"], ["flex-shrink", "1"], ["flex-basis", word]);
   } else if (property === "flex-flow") {
     for (const part of parts) out.push([/wrap/.test(part) ? "flex-wrap" : "flex-direction", part]);
+  } else if (property === "transition" || property === "animation") {
+    const isTime = (part: string) => /^-?[\d.]+m?s$/i.test(part);
+    const timing =
+      /^(ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end|cubic-bezier\(.*|steps\(.*)$/i;
+    const first = splitTop(value.replace(/!\s*important/i, ""), ",")[0]?.trim() ?? "";
+    const words = splitTop(first, " ").filter(Boolean);
+    const time = words.find(isTime);
+    const name = words.find(
+      (part) =>
+        !isTime(part) &&
+        !timing.test(part) &&
+        !/^(infinite|alternate|forwards|backwards|both|normal|reverse|paused|running|none|\d+)$/i.test(
+          part,
+        ),
+    );
+    if (time) out.push([`${property}-duration`, time]);
+    if (name) out.push([`${property}-${property === "transition" ? "property" : "name"}`, name]);
+    const easing = words.find((part) => timing.test(part));
+    if (easing) out.push([`${property}-timing-function`, easing]);
   } else if (property === "gap" && parts[0]) {
     out.push(["row-gap", parts[0]], ["column-gap", parts[1] ?? parts[0]]);
   }
@@ -281,8 +360,11 @@ export function cascadedValue(
   element: StyledElement,
   property: string,
   rules: CssRule[],
+  /** The condition to take as true (`@media (max-width: 600px)`); without one, only plain rules count. */
+  at?: string,
 ): string | null {
   const wanted = property.toLowerCase();
+  const active = at === undefined ? undefined : normaliseAt(at);
   let current: StyledElement | null = element;
   while (current) {
     let winner: Winner | null = null;
@@ -295,6 +377,7 @@ export function cascadedValue(
       if (better) winner = { value, important, weight };
     };
     rules.forEach((rule, order) => {
+      if (rule.at !== undefined && rule.at !== active) return;
       for (const selector of splitTop(rule.selector, ",")) {
         let matched = false;
         try {
@@ -320,7 +403,7 @@ export function cascadedValue(
     const found = winner as Winner | null;
     if (found && normaliseCss(found.value) !== "inherit")
       return found.value.replace(/!\s*important\s*$/i, "").trim();
-    if (!found && !INHERITED.has(wanted)) return null;
+    if (!found && !INHERITED.has(wanted) && !wanted.startsWith("--")) return null;
     current = current.parentElement;
   }
   return null;

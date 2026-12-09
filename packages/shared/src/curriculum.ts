@@ -204,7 +204,14 @@ export type Check = (
       equals?: string[];
       /** Passes unless the value is one of these: for "and nothing else changed". */
       not?: string[];
+      /** Asks about the page where a condition holds, such as `@media (max-width: 600px)`. */
+      at?: string;
     }
+  /**
+   * The stylesheet as written must match this regular expression (case does not matter, spaces
+   * are squashed): for what a cascade cannot be asked, such as `@keyframes` or `:has()`.
+   */
+  | { kind: "sheet"; label: string; pattern: string }
   | { kind: "call"; label: string; fn: string; args: JsonValue[]; expected: JsonValue }
   /**
    * A page used like a person would, then checked: clicks and typing, then what it shows. For

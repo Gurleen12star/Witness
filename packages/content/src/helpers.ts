@@ -121,6 +121,19 @@ export const notStyle = (
   label: string,
   ...not: string[]
 ): Check => ({ kind: "style", selector, property, label, not });
+/** A CSS property as it is when a condition holds: `at` is the whole condition, `@media (min-width: 600px)`. */
+export const styleAt = (
+  at: string,
+  selector: string,
+  property: string,
+  label: string,
+  ...equals: string[]
+): Check =>
+  equals.length > 0
+    ? { kind: "style", selector, property, label, equals, at }
+    : { kind: "style", selector, property, label, at };
+/** The stylesheet must match this regular expression (spaces squashed, case ignored). */
+export const sheet = (pattern: string, label: string): Check => ({ kind: "sheet", label, pattern });
 export const call = (
   fn: string,
   args: JsonValue[],

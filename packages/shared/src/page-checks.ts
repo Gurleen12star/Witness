@@ -127,12 +127,31 @@ export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResu
           inOrder ? "in that order" : "in a different order",
         );
       }
+      case "sheet": {
+        const sheets = Array.from(page.querySelectorAll("style"), (tag) => tag.textContent ?? "");
+        const written = [...sheets, css]
+          .join("\n")
+          .replace(/\/\*[\s\S]*?(\*\/|$)/g, " ")
+          .replace(/\s+/g, " ");
+        let found = false;
+        try {
+          found = new RegExp(check.pattern, "i").test(written);
+        } catch {
+          found = false;
+        }
+        return result(found, undefined, found ? "found" : "not in your stylesheet");
+      }
       case "style": {
         const element = page.querySelector(check.selector);
         if (!element) return result(false, `a ${check.selector} element`, "not found");
         const sheets = Array.from(page.querySelectorAll("style"), (tag) => tag.textContent ?? "");
         const rules = parseCss([...sheets, css].join("\n"));
-        const raw = cascadedValue(element as unknown as StyledElement, check.property, rules);
+        const raw = cascadedValue(
+          element as unknown as StyledElement,
+          check.property,
+          rules,
+          check.at,
+        );
         const value = raw === null ? null : normaliseCss(raw);
         const got = value === null ? `no ${check.property} set` : `${check.property}: ${raw}`;
         if (check.not) {
@@ -194,5 +213,9 @@ export function judgeFiles(
   if (check.kind === "doctype")
     return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
   const document = page(path);
-  return judgeHtml(check, document, check.kind === "style" ? linkedCss(document, path, files) : "");
+  return judgeHtml(
+    check,
+    document,
+    check.kind === "style" || check.kind === "sheet" ? linkedCss(document, path, files) : "",
+  );
 }
