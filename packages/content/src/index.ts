@@ -12,6 +12,7 @@ import {
 import { htmlLessons } from "./html/lessons.js";
 import { htmlTasks } from "./html/tasks.js";
 import { cssLessons, cssTasks } from "./css/content.js";
+import { gitLessons } from "./git/lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 import { jsLoopLessons, jsLoopTasks } from "./javascript/loops-functions.js";
 
@@ -32,7 +33,13 @@ export { changedLines, coachRule, mayWrite, offlineCoach } from "./coach.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
 
 /** Everything a student may see. Hidden checks and solutions are in `@witness/content/private`. */
-export const LESSONS: Lesson[] = [...htmlLessons, ...cssLessons, ...jsLessons, ...jsLoopLessons];
+export const LESSONS: Lesson[] = [
+  ...htmlLessons,
+  ...gitLessons,
+  ...cssLessons,
+  ...jsLessons,
+  ...jsLoopLessons,
+];
 export const TASKS: Task[] = [...htmlTasks, ...cssTasks, ...jsTasks, ...jsLoopTasks];
 
 const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));

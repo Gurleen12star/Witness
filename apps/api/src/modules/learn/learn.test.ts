@@ -62,6 +62,7 @@ describe("the workspace", () => {
     });
     expect(workspace.courses.map((course: { id: string }) => course.id)).toEqual([
       "html",
+      "git",
       "css",
       "javascript",
       "react",
@@ -577,8 +578,8 @@ describe("placement: skipping what a student already knows", () => {
     const workspace = await placements(c);
     expect(workspace.progress.skipped).toEqual(["html-1", "html-2", "html-3", "html-4", "html-5"]);
     expect(workspace.placements[0]).toMatchObject({ status: "done", testedOut: true });
-    // Straight on to CSS; HTML's lessons stay open to read, and its tasks and test are open.
-    expect(workspace.next).toEqual({ kind: "lesson", id: "css-1-1" });
+    // Straight on to Git, which comes after HTML; HTML's lessons stay open to read, and its tasks and test are open.
+    expect(workspace.next).toEqual({ kind: "lesson", id: "git-1-1" });
     expect((await c.get("/learn/lessons/html-1-1")).statusCode).toBe(200);
     expect((await c.post("/learn/tasks/html-3-easy/hints")).statusCode).toBe(200);
     expect((await c.get("/learn/tests/html-test-foundation")).json().test.status).toBe("ready");

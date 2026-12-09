@@ -65,6 +65,8 @@ function suggestionsFor(mode: "lesson" | "task" | "test", refId: string | null):
     return ["Give me a nudge", "Why is a test failing?", "What does my error mean?"];
   if (refId?.startsWith("css-"))
     return ["Why doesn't my style show?", "What is padding?", "Make a centred column"];
+  if (refId?.startsWith("git-"))
+    return ["What does git add do?", "Why won't my commit work?", "What is a branch?"];
   if (refId?.startsWith("js-"))
     return ["Why doesn't my code work?", "What does return do?", "Explain my loop"];
   return ["Why doesn't my code work?", "What is href?", "Add a numbered list"];

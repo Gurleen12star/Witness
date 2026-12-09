@@ -6,3 +6,4 @@ export * from "./curriculum.js";
 export * from "./flowchart.js";
 export * from "./grading.js";
 export * from "./css.js";
+export * from "./git.js";

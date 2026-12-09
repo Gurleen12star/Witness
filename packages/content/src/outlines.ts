@@ -126,6 +126,32 @@ export const COURSES: Course[] = [
     },
   ),
   course(
+    "git",
+    "git",
+    "Git and GitHub",
+    "Saving your work in snapshots, branches, and your own repository on GitHub.",
+    {
+      foundation: [
+        [
+          "Saving work with Git",
+          "init, status, add, commit, and reading the history.",
+          ["git-1-1", "git-1-2"],
+          [],
+        ],
+        ["Branches", "Trying things safely, then bringing them back.", ["git-2-1"], []],
+        ["GitHub", "Remotes, pushing, and your work online.", ["git-3-1"], []],
+      ],
+      intermediate: [
+        ["Pull requests", "Asking for review, and reviewing others."],
+        ["Merging and conflicts", "Bringing branches together when they disagree."],
+      ],
+      advanced: [
+        ["Working in a team", "Forks, issues and a clean history."],
+        ["Automation", "Checks that run on every push."],
+      ],
+    },
+  ),
+  course(
     "css",
     "css",
     "CSS",
@@ -299,9 +325,10 @@ const byId = new Map(COURSES.map((entry) => [entry.id, entry]));
 
 export const getCourse = (id: string): Course | undefined => byId.get(id as CourseId);
 
-/** The courses a student takes, in order: the web basics, then their stack. */
+/** The courses a student takes, in order: the web basics (with Git after HTML), then their stack. */
 export const coursePath = (stack: Stack): CourseId[] => [
   "html",
+  "git",
   "css",
   "javascript",
   stack.frontend,

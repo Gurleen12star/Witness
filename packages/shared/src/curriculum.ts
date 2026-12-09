@@ -78,6 +78,18 @@ export type Block =
   | { type: "flowchart"; chart: Flowchart; caption: string }
   /** A small runnable snippet in the lesson panel: edit it, run it, see the output there. */
   | { type: "tryit"; language: RunLanguage; code: string; prompt: string }
+  /**
+   * A terminal with Git, on a small project: the student types the commands. `goal` says what to
+   * do; `done` lists what the repository must show for it to be done.
+   */
+  | {
+      type: "terminal";
+      prompt: string;
+      files: Files;
+      /** Commands already run when it opens, so an exercise can start with history. */
+      setup?: string[];
+      done: TerminalGoal[];
+    }
   /** A check question; answered before the module's tasks open. */
   | { type: "check"; id: string; question: string; options: string[]; answer: number; why: string };
 
@@ -91,6 +103,14 @@ export const FIGURE_IDS = [
   "box-model",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
+
+/** What a terminal exercise checks in the repository. */
+export type TerminalGoal =
+  | { kind: "initialised"; label: string }
+  | { kind: "commits"; label: string; min: number }
+  | { kind: "clean"; label: string }
+  | { kind: "branch"; label: string; name: string }
+  | { kind: "pushed"; label: string };
 
 /** What the editor opens with during a lesson: an ungraded "your turn". */
 export type Practice = {
@@ -231,6 +251,7 @@ export type CourseLevel = {
 
 export type CourseId =
   | "html"
+  | "git"
   | "css"
   | "javascript"
   | "react"

@@ -448,3 +448,17 @@ test.describe("placement: skipping what a student knows", () => {
     await expect(page.getByText("Skipped", { exact: true })).toHaveCount(2);
   });
 });
+
+test("a student learns Git by typing real commands in the lesson's terminal", async ({ page }) => {
+  const problems = collectProblems(page);
+  await skipTour(page);
+  await page.goto("/learn/?lesson=git-1-1");
+  await expect(page.locator("#lesson-title")).toHaveText("Git: snapshots of your project");
+  const command = page.getByLabel("Command");
+  for (const line of ["git init", "git status", "git add .", 'git commit -m "Add the home page"'])
+    await command.fill(line).then(() => command.press("Enter"));
+  await expect(page.getByRole("log", { name: "Terminal output" })).toContainText("(root-commit)");
+  await expect(page.getByRole("status").filter({ hasText: "Done." })).toBeVisible();
+  await expectAccessible(page, "git lesson");
+  expect(problems).toEqual([]);
+});

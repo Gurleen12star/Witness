@@ -6,6 +6,9 @@ import {
   type Files,
   FIGURE_IDS,
   flowchartProblems,
+  goalsMet,
+  runGit,
+  type GitRepo,
   judgeCall,
   judgeFiles,
   type DocumentLike,
@@ -276,5 +279,25 @@ describe("placement tests", () => {
     });
     const everything = ["html-1", "html-2", "html-3", "html-4", "html-5"];
     expect(nextStep(courses, { ...empty, skipped: everything })).toBeNull();
+  });
+});
+
+describe("git terminal exercises", () => {
+  it("start cleanly from their setup, with work still to do", () => {
+    const exercises = LESSONS.flatMap((lesson) =>
+      lesson.blocks.flatMap((block) => (block.type === "terminal" ? [{ lesson, block }] : [])),
+    );
+    expect(exercises.length).toBeGreaterThanOrEqual(4);
+    for (const { lesson, block } of exercises) {
+      let repo: GitRepo | null = null;
+      let files = block.files;
+      for (const line of block.setup ?? []) {
+        const result = runGit(repo, files, line, new Date(0));
+        expect(result.ok, `${lesson.id}: ${line}`).toBe(true);
+        repo = result.repo;
+        files = result.files;
+      }
+      expect(goalsMet(repo, files, block.done).every(Boolean), lesson.id).toBe(false);
+    }
   });
 });

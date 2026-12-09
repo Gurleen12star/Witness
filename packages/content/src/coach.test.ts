@@ -145,4 +145,8 @@ describe("Witty's built-in brain", () => {
       offlineCoach("Why doesn't my style show?", { ...base, files: linked }).text,
     ).not.toContain("never loads");
   });
+
+  it("explains Git words in Git lessons", () => {
+    expect(offlineCoach("What does git add do?", base).text).toContain("stages a change");
+  });
 });

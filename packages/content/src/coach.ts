@@ -170,6 +170,7 @@ function explainLoop(code: string): string | null {
 }
 
 const WORDS = {
+  git: Object.keys(EXPLAIN.git),
   html: Object.keys(EXPLAIN.html),
   css: Object.keys(EXPLAIN.css),
   javascript: Object.keys(EXPLAIN.javascript),

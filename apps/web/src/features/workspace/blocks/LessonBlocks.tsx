@@ -2,6 +2,7 @@ import type { Block, Files, Flowchart } from "@witness/shared";
 import { FlowchartView } from "../flow/FlowchartView";
 import { CheckQuestion } from "./CheckQuestion";
 import { CodeBlock } from "./CodeBlock";
+import { GitTerminal } from "./GitTerminal";
 import { LessonFigure } from "./Figures";
 import { RichText } from "./RichText";
 
@@ -118,6 +119,16 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
               </div>
             );
           }
+          case "terminal":
+            return (
+              <GitTerminal
+                key={index}
+                prompt={block.prompt}
+                files={block.files}
+                setup={block.setup}
+                goals={block.done}
+              />
+            );
           case "check":
             return (
               <CheckQuestion

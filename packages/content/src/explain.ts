@@ -2,7 +2,7 @@
  * One-line meanings for the editor's "Explain this" hovers: what a tag, attribute, property or
  * keyword is for, never how to finish the student's task.
  */
-export const EXPLAIN: Record<"html" | "css" | "javascript", Record<string, string>> = {
+export const EXPLAIN: Record<"html" | "css" | "javascript" | "git", Record<string, string>> = {
   html: {
     "!doctype": "Tells the browser this is a modern HTML page. Always the first line.",
     html: "The root element: everything on the page goes inside it. Set lang for the language.",
@@ -71,6 +71,19 @@ export const EXPLAIN: Record<"html" | "css" | "javascript", Record<string, strin
     position: "How a box is placed: static, relative, absolute, fixed or sticky.",
     "inline-block": "Sits in a line of text, but takes width, height and padding like a box.",
     rem: "A size relative to the reader's normal text size: 2rem is twice as big.",
+  },
+  git: {
+    git: "The tool that saves snapshots of your project, called commits.",
+    init: "git init starts a repository: Git begins watching this folder.",
+    status: "git status says what's changed, what's staged and what Git isn't tracking yet.",
+    add: "git add stages a change: it picks what goes into the next commit.",
+    commit: 'A snapshot of the staged files with a message. git commit -m "message" makes one.',
+    branch: "A line of commits. Make one to try things without touching main.",
+    switch: "git switch moves you to another branch; your files change to match it.",
+    push: "git push sends your commits to the remote repository, such as GitHub.",
+    remote: "Another copy of the repository, usually on GitHub, named origin.",
+    staging: "The staging area holds the changes picked for the next commit.",
+    restore: "git restore throws away a file's changes since it was staged.",
   },
   javascript: {
     console: "The developer console. console.log prints a value there.",
