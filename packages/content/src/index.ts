@@ -20,6 +20,8 @@ import { cssLessons, cssTasks } from "./css/content.js";
 import { gitLessons } from "./git/lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
 import { jsLoopLessons, jsLoopTasks } from "./javascript/loops-functions.js";
+import { nodeAdvancedLessons } from "./node/advanced-lessons.js";
+import { nodeAdvancedTasks } from "./node/advanced-tasks.js";
 import { nodeIntermediateLessons } from "./node/intermediate-lessons.js";
 import { nodeIntermediateTasks } from "./node/intermediate-tasks.js";
 import { nodeLessons } from "./node/lessons.js";
@@ -67,6 +69,7 @@ export const LESSONS: Lesson[] = [
   ...reactAdvancedLessons,
   ...nodeLessons,
   ...nodeIntermediateLessons,
+  ...nodeAdvancedLessons,
 ];
 export const TASKS: Task[] = [
   ...htmlTasks,
@@ -80,6 +83,7 @@ export const TASKS: Task[] = [
   ...reactAdvancedTasks,
   ...nodeTasks,
   ...nodeIntermediateTasks,
+  ...nodeAdvancedTasks,
 ];
 
 const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));

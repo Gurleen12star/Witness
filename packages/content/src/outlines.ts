@@ -85,6 +85,9 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       ["node-4-1", "node-4-2"],
       ["node-5-1", "node-5-2"],
       ["node-6-1", "node-6-2"],
+      ["node-7-1", "node-7-2"],
+      ["node-8-1", "node-8-2"],
+      ["node-9-1", "node-9-2"],
     ],
     tests: {
       foundation: [
@@ -94,6 +97,10 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       intermediate: [
         ["node-it-1", "node-it-2", "node-it-3"],
         ["node-it-4", "node-it-5", "node-it-6"],
+      ],
+      advanced: [
+        ["node-at-1", "node-at-2", "node-at-3"],
+        ["node-at-4", "node-at-5", "node-at-6"],
       ],
     },
   },

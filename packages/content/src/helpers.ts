@@ -226,6 +226,60 @@ export const requestWith = (
   label: label ?? `${method} ${url} answers ${expected.status}`,
 });
 
+/**
+ * An Express task's check on one response header: its value, or `null` when the header must not
+ * be sent. `headers` are sent with the request, and the name is not case sensitive.
+ */
+export const header = (
+  method: string,
+  url: string,
+  name: string,
+  expected: string | null,
+  options: { body?: JsonValue; headers?: Record<string, string> } = {},
+  label?: string,
+): Check => ({
+  kind: "call",
+  fn: "__header",
+  args: [method, url, options.body ?? null, name, options.headers ?? {}],
+  expected,
+  label:
+    label ??
+    (expected === null
+      ? `${method} ${url} sends no ${name} header`
+      : `${method} ${url} sends ${name}: ${expected}`),
+});
+
+/** A change of environment variable, for `chain`: it takes effect with the check that follows. */
+export type EnvStep = { setEnv: Record<string, string | null> };
+
+/** Sets an environment variable (or, with null, removes it), as a host would. Used with `chain`. */
+export const env = (name: string, value: string | null): EnvStep => ({ setEnv: { [name]: value } });
+
+/**
+ * Joins each `env(...)` into the check after it, so the setting is made just before that check
+ * runs and stays for the ones after. A setting is never a test of its own.
+ */
+export function chain(steps: (Check | EnvStep)[]): Check[] {
+  const out: Check[] = [];
+  let pending: Record<string, string | null> = {};
+  for (const step of steps) {
+    if ("setEnv" in step) {
+      pending = { ...pending, ...step.setEnv };
+      continue;
+    }
+    if (Object.keys(pending).length === 0) {
+      out.push(step);
+      continue;
+    }
+    if (step.kind !== "call")
+      throw new Error("A setting can only go before a request or call check.");
+    out.push({ ...step, fn: "__with", args: [pending, step.fn, ...step.args] });
+    pending = {};
+  }
+  if (Object.keys(pending).length > 0) throw new Error("A setting needs a check after it.");
+  return out;
+}
+
 /** The token the tasks' stand-in `auth.js` makes for a payload (`auth.makeToken(payload)`). */
 export const tokenOf = (payload: Record<string, JsonValue>): string =>
   "token." + encodeURIComponent(JSON.stringify(payload));

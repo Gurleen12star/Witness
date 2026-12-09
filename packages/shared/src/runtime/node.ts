@@ -101,6 +101,18 @@ function nodeRuntime() {
     });
 
   const env: Record<string, string> = { NODE_ENV: "development" };
+  /**
+   * For checks: sets (or, with null, removes) environment variables as a host would, then calls the
+   * named global function, such as `__req`, with the rest of the arguments.
+   */
+  g.__with = (settings: Record<string, string | null>, fn: string, ...args: unknown[]) => {
+    for (const name of Object.keys(settings)) {
+      const value = settings[name];
+      if (value === null || value === undefined) delete env[name];
+      else env[name] = String(value);
+    }
+    return g[fn](...args);
+  };
   g.process = {
     env,
     argv: ["node", "server.js"],

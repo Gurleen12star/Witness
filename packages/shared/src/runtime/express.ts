@@ -375,8 +375,11 @@ function expressRuntime() {
     url: string,
     body: unknown,
     name: string,
+    headers?: Record<string, string>,
   ) => {
-    const reply: Reply = await settled<Reply>((globalThis as any).__http(method, url, body));
+    const reply: Reply = await settled<Reply>(
+      (globalThis as any).__http(method, url, body, headers),
+    );
     return reply.headers[String(name).toLowerCase()] ?? null;
   };
 
