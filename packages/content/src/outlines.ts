@@ -325,8 +325,8 @@ export const COURSES: Course[] = [
         ["Functions", "Parameters, return values and scope.", ["js-4-1", "js-4-2"]],
       ],
       intermediate: [
-        ["Arrays", "Lists of values and the methods that work on them."],
-        ["Objects", "Grouping related values with names."],
+        ["Arrays", "Lists of values and the methods that work on them.", ["js-5-1", "js-5-2"]],
+        ["Objects", "Grouping related values with names.", ["js-6-1", "js-6-2"]],
         ["The DOM", "Reading and changing the page from JavaScript."],
         ["Events", "Responding to clicks, typing and forms."],
       ],

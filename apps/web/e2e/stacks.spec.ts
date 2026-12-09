@@ -87,6 +87,18 @@ const CASES = [
     lessons: ["pg-8-1", "pg-8-2", "pg-9-1", "pg-9-2"],
   },
   {
+    stack: "JavaScript arrays",
+    task: "js-5-hard",
+    file: "script.js",
+    lessons: ["js-4-1", "js-4-2", "js-5-1", "js-5-2"],
+  },
+  {
+    stack: "JavaScript objects",
+    task: "js-6-hard",
+    file: "script.js",
+    lessons: ["js-5-1", "js-5-2", "js-6-1", "js-6-2"],
+  },
+  {
     stack: "React",
     task: "react-2-medium",
     file: "App.jsx",
