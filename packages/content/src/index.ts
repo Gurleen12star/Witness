@@ -6,8 +6,12 @@ import {
   type Flowchart,
   type IntegritySummary,
   type Lesson,
+  type Level,
+  type ModulePace,
+  type Plan,
   type Score,
   type Stack,
+  type Target,
   type Task,
 } from "@witness/shared";
 import { htmlLessons } from "./html/lessons.js";
@@ -164,6 +168,37 @@ export type HintResult = {
   cost: number;
 };
 
+/**
+ * What the student's answers set up: how they take each course (in full, fast with harder
+ * problems first, or as a short check to skip), and who it's all aimed at.
+ */
+export type Setup = {
+  level: Level;
+  target: Target;
+  dailyMinutes: number;
+  /** By course id. */
+  paces: Record<string, ModulePace>;
+};
+
+/** Reads the setup from a plan. Git goes with "Git and deployment"; each stack course with its part. */
+export function setupFromPlan(plan: Plan, target: Target): Setup {
+  const pace = (id: string): ModulePace => plan.modules.find((m) => m.id === id)?.pace ?? "full";
+  return {
+    level: plan.level,
+    target,
+    dailyMinutes: plan.dailyMinutes,
+    paces: {
+      html: pace("html"),
+      git: pace("deploy"),
+      css: pace("css"),
+      javascript: pace("javascript"),
+      [plan.stack.frontend]: pace("frontend"),
+      [plan.stack.backend]: pace("backend"),
+      [plan.stack.database]: pace("database"),
+    },
+  };
+}
+
 /** Where a student is: their courses in order, what they've done and where to pick up. */
 export type Workspace = {
   stack: Stack;
@@ -176,26 +211,51 @@ export type Workspace = {
   };
   /** Placement tests offered from what they said they know. */
   placements: PlacementView[];
+  /** How their answers set the courses up. */
+  setup: Setup;
   next: { kind: "lesson" | "task"; id: string } | null;
 };
 
-/** The first lesson or task not yet done, in course order. */
+/**
+ * The first lesson or task not yet done, in course order. On a fast track a module starts with its
+ * medium task (the lessons are there when it's needed); a course taken as a short check is left
+ * to its placement test.
+ */
 export function nextStep(
   courses: CourseOutline[],
   progress: Workspace["progress"],
+  setup?: Pick<Setup, "paces">,
 ): Workspace["next"] {
   const lessons = new Set(progress.lessons);
   const skipped = new Set(progress.skipped);
-  for (const course of courses) {
+  const pending = (course: CourseOutline) => {
     for (const level of course.levels) {
       for (const module of level.modules) {
         if (!module.ready || skipped.has(module.id)) continue;
+        if (setup?.paces[course.id] === "fast") {
+          const medium = module.taskIds.find((id) => id.endsWith("-medium"));
+          const taken = module.lessonIds.every((id) => lessons.has(id));
+          if (medium && !taken && !progress.tasks[medium]?.solved)
+            return { kind: "task" as const, id: medium };
+        }
         const lesson = module.lessonIds.find((id) => !lessons.has(id));
-        if (lesson) return { kind: "lesson", id: lesson };
+        if (lesson) return { kind: "lesson" as const, id: lesson };
         const task = module.taskIds.find((id) => !progress.tasks[id]?.solved);
-        if (task) return { kind: "task", id: task };
+        if (task) return { kind: "task" as const, id: task };
       }
     }
+    return null;
+  };
+  // Courses taken as a short check come last: the student passes their placement test, or comes
+  // back to them once the rest is done.
+  const checks = (course: CourseOutline) => setup?.paces[course.id] === "check";
+  for (const course of courses.filter((entry) => !checks(entry))) {
+    const found = pending(course);
+    if (found) return found;
+  }
+  for (const course of courses.filter(checks)) {
+    const found = pending(course);
+    if (found) return found;
   }
   return null;
 }

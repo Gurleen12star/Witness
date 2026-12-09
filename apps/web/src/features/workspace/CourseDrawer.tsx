@@ -2,6 +2,8 @@ import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { courseShare, locate, testState, type View } from "./progress";
+import { paceLabel } from "./pace";
+import { SetupCard } from "./SetupCard";
 import type { LearnSource } from "./source";
 
 const GitHubCard = lazy(() =>
@@ -88,6 +90,7 @@ export function CourseDrawer({ open, onClose, workspace, current, onOpen, source
           aria-label="Courses"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3"
         >
+          <SetupCard workspace={workspace} />
           {source && open && (
             <Suspense fallback={null}>
               <GitHubCard source={source} />
@@ -103,6 +106,8 @@ export function CourseDrawer({ open, onClose, workspace, current, onOpen, source
                 onToggle={() => setExpanded(expanded === course.id ? null : course.id)}
                 progress={workspace.progress}
                 placement={workspace.placements.find((entry) => entry.courseId === course.id)}
+                pace={workspace.setup.paces[course.id]}
+                level={workspace.setup.level}
                 current={current}
                 onOpen={(view) => {
                   onOpen(view);
@@ -124,10 +129,14 @@ function CourseItem({
   onToggle,
   progress,
   placement,
+  pace,
+  level: studentLevel,
   current,
   onOpen,
 }: {
   course: CourseOutline;
+  pace: Workspace["setup"]["paces"][string] | undefined;
+  level: Workspace["setup"]["level"];
   step: number;
   expanded: boolean;
   onToggle: () => void;
@@ -159,7 +168,7 @@ function CourseItem({
               ? "Coming soon"
               : testedOut
                 ? "Tested out"
-                : `${Math.round(share * 100)}% done`}
+                : `${Math.round(share * 100)}% done${paceLabel(pace) ? ` · ${paceLabel(pace)}` : ""}`}
           </span>
         </span>
         <svg
@@ -198,12 +207,26 @@ function CourseItem({
         {course.levels.map((level) => {
           const test = testState(level);
           return (
-            <section
+            <details
               key={level.id}
+              open={levelOpen(level, course, studentLevel, progress, current)}
               aria-label={`${course.title}, ${level.title}`}
-              className="mt-2 border-l border-line pl-3"
+              className="group mt-2 border-l border-line pl-3"
             >
-              <h3 className="py-1 text-[0.75rem] font-semibold text-muted">{level.title}</h3>
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1 text-[0.75rem] font-semibold text-muted marker:hidden hover:text-ink [&::-webkit-details-marker]:hidden">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="size-3 transition-transform group-open:rotate-90"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                >
+                  <path d="M6 3.5 10.5 8 6 12.5" />
+                </svg>
+                {level.title}
+              </summary>
               <ol className="grid gap-0.5">
                 {level.modules.map((module) => (
                   <li key={module.id}>
@@ -273,12 +296,43 @@ function CourseItem({
                   </button>
                 </li>
               </ol>
-            </section>
+            </details>
           );
         })}
       </div>
     </li>
   );
+}
+
+/**
+ * Which levels of a course the map shows open: a beginner sees the first level, and the next
+ * opens as the one before it is done; someone further on sees the next level too. Whatever holds
+ * the current lesson is always open.
+ */
+function levelOpen(
+  level: CourseOutline["levels"][number],
+  course: CourseOutline,
+  student: Workspace["setup"]["level"],
+  progress: Workspace["progress"],
+  current: View | null,
+): boolean {
+  if (current && locate([course], current)?.level.id === level.id) return true;
+  const index = course.levels.findIndex((entry) => entry.id === level.id);
+  if (index <= 0) return true;
+  const before = course.levels[index - 1];
+  const finished =
+    before !== undefined &&
+    before.modules.some((module) => module.ready) &&
+    before.modules
+      .filter((module) => module.ready)
+      .every(
+        (module) =>
+          progress.skipped.includes(module.id) ||
+          module.taskIds.every((id) => progress.tasks[id]?.solved),
+      );
+  if (finished) return true;
+  if (student === "advanced") return true;
+  return student === "fast_track" && index === 1;
 }
 
 function Entry({

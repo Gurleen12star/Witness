@@ -301,3 +301,36 @@ describe("git terminal exercises", () => {
     }
   });
 });
+
+describe("setup by level", () => {
+  const courses = COURSES.filter((course) => ["html", "css"].includes(course.id)).map(outlineOf);
+  const empty = { lessons: [], tasks: {}, skipped: [] };
+
+  it("starts a fast track with the medium task, and a full pace with the first lesson", () => {
+    expect(nextStep(courses, empty, { paces: { html: "fast", css: "full" } })).toEqual({
+      kind: "task",
+      id: "html-1-medium",
+    });
+    // Once its lessons are done or the medium task is solved, the usual order carries on.
+    expect(
+      nextStep(
+        courses,
+        { ...empty, tasks: { "html-1-medium": { points: 1, solved: true } } },
+        {
+          paces: { html: "fast" },
+        },
+      ),
+    ).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(nextStep(courses, empty, { paces: { html: "full" } })).toEqual({
+      kind: "lesson",
+      id: "html-1-1",
+    });
+  });
+
+  it("leaves a course taken as a short check until the rest is done", () => {
+    expect(nextStep(courses, empty, { paces: { html: "check", css: "full" } })).toEqual({
+      kind: "lesson",
+      id: "css-1-1",
+    });
+  });
+});

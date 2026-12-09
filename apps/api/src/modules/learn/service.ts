@@ -7,6 +7,7 @@ import {
   getTask,
   nextStep,
   outlineOf,
+  setupFromPlan,
   toPublicTask,
   type Workspace,
 } from "@witness/content";
@@ -67,7 +68,8 @@ export async function readWorkspace(db: Db, userId: string, now = new Date()): P
     return course ? [outlineOf(course)] : [];
   });
   const progress = { lessons: [...lessons].sort(), tasks, skipped: [...skipped].sort() };
-  return { stack, courses, progress, placements, next: nextStep(courses, progress) };
+  const setup = setupFromPlan(onboarding.plan, onboarding.answers.target ?? "not_sure");
+  return { stack, courses, progress, placements, setup, next: nextStep(courses, progress, setup) };
 }
 
 /** A lesson of a module that's ready. Anything else is not found, never a hint of what exists. */

@@ -623,7 +623,8 @@ describe("placement: skipping what a student already knows", () => {
       testedOut: false,
       skippedModules: ["html-1", "html-2"],
     });
-    expect((await placements(c)).next).toEqual({ kind: "lesson", id: "html-3-1" });
+    // This student knows some HTML, so a fast track: each module starts with its medium task.
+    expect((await placements(c)).next).toEqual({ kind: "task", id: "html-3-medium" });
 
     expect((await c.post("/learn/tests/html-placement/start")).statusCode).toBe(409);
     h.clock.advance(24 * 60 * 60 + 1);
@@ -640,7 +641,7 @@ describe("placement: skipping what a student already knows", () => {
     expect((await c.post("/learn/placements/NOPE/decline")).statusCode).toBe(400);
     const workspace = await placements(c);
     expect(workspace.placements.map((test) => test.status)).toEqual(["offered", "declined"]);
-    expect(workspace.next).toEqual({ kind: "lesson", id: "html-1-1" });
+    expect(workspace.next).toEqual({ kind: "task", id: "html-1-medium" });
     // Changed their mind: the test is still there.
     expect((await c.get("/learn/tests/css-placement")).json().test.status).toBe("ready");
   });

@@ -16,7 +16,7 @@ import { PageShell } from "@/components/layout/PageShell";
 import { Container } from "@/components/ui/Container";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
-import { readDemoStudent, rememberDemoStack } from "@/features/auth/demo";
+import { readDemoStudent, rememberDemoPlan, rememberDemoStack } from "@/features/auth/demo";
 import { Spinner } from "@/features/auth/ui";
 import { prefersReducedMotion } from "@/lib/motion";
 import { completeAnswers, loadOnboarding, saveAnswers } from "./api";
@@ -180,7 +180,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         focusOnStep.current = true;
         finished.current = true;
         setSaving("idle");
-        if (preview) rememberDemoStack(plan.stack, complete.webLevel);
+        if (preview) {
+          rememberDemoStack(plan.stack, complete.webLevel);
+          rememberDemoPlan(plan, complete.target);
+        }
         setPhase({ name: "planned", plan });
       } catch (error) {
         setPhase({ name: "asking" });
@@ -283,7 +286,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       const plan = preview
         ? buildPlan(complete.answers)
         : await completeAnswers(config, complete.answers);
-      if (preview) rememberDemoStack(plan.stack, complete.answers.webLevel);
+      if (preview) {
+        rememberDemoStack(plan.stack, complete.answers.webLevel);
+        rememberDemoPlan(plan, complete.answers.target);
+      }
       setPhase({ name: "planned", plan });
     } catch {
       setProblem("We couldn't update your plan. Try again.");

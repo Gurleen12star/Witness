@@ -1,4 +1,4 @@
-import type { Stack, WebLevel } from "@witness/shared";
+import type { Plan, Stack, Target, WebLevel } from "@witness/shared";
 import { pageHref } from "@/config/site";
 
 /**
@@ -54,5 +54,16 @@ export function rememberDemoStack(stack: Stack, webLevel?: WebLevel) {
     if (webLevel) sessionStorage.setItem(DEMO_WEB_LEVEL_KEY, webLevel);
   } catch {
     // Storage off: the workspace uses the most common stack.
+  }
+}
+
+/** And the plan they got, with their target companies, so the preview sets the courses up the same way. */
+export const DEMO_PLAN_KEY = "witness-demo-plan";
+
+export function rememberDemoPlan(plan: Plan, target: Target) {
+  try {
+    sessionStorage.setItem(DEMO_PLAN_KEY, JSON.stringify({ plan, target }));
+  } catch {
+    // Storage off: the preview sets up a first-time student.
   }
 }

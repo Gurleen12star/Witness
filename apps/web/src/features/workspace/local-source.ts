@@ -11,6 +11,7 @@ import {
   coursePath,
   getLesson as lessonById,
   offlineCoach,
+  setupFromPlan,
   findModule,
   getCourse,
   getLesson,
@@ -19,9 +20,11 @@ import {
   outlineOf,
   toPublicTask,
   type Draft,
+  type Setup,
   type Workspace,
 } from "@witness/content";
 import {
+  buildPlan,
   flowchartProblems,
   hideDetails,
   HINT_COSTS,
@@ -36,10 +39,12 @@ import {
   TASK_POINTS,
   type CheckResult,
   type Files,
+  type Plan,
   type Stack,
+  type Target,
   type WebLevel,
 } from "@witness/shared";
-import { DEMO_STACK_KEY, DEMO_WEB_LEVEL_KEY } from "@/features/auth/demo";
+import { DEMO_PLAN_KEY, DEMO_STACK_KEY, DEMO_WEB_LEVEL_KEY } from "@/features/auth/demo";
 import { judgeStatic } from "./run/compose";
 import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
@@ -137,6 +142,39 @@ function stack(): Stack {
     // No questionnaire in this tab.
   }
   return { frontend: "react", backend: "node_express", database: "postgresql" };
+}
+
+/**
+ * How this tab's questionnaire set the courses up: the plan it got, or the plan of a first-time
+ * student aiming for the most common stack when the preview is opened without one.
+ */
+function setup(): Setup {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null");
+    if (value && typeof value === "object" && "plan" in value && "target" in value) {
+      const { plan, target } = value as { plan: Plan; target: Target };
+      if (Array.isArray(plan.modules)) return setupFromPlan(plan, target);
+    }
+  } catch {
+    // No questionnaire in this tab.
+  }
+  const fallback = stack();
+  return setupFromPlan(
+    buildPlan({
+      intent: "learn",
+      track: "full_stack",
+      experience: "none",
+      webLevel: webLevel() ?? "new",
+      goals: ["foundations"],
+      target: "not_sure",
+      style: "lecture",
+      daily: "min_30",
+      deadline: "none",
+      stackMode: "choose",
+      stack: fallback,
+    }),
+    "not_sure",
+  );
 }
 
 /** What this tab's questionnaire said about the web, for the placement tests it offers. */
@@ -243,7 +281,8 @@ export function localSource(): LearnSource {
         courses,
         progress,
         placements: placementViews(),
-        next: nextStep(courses, progress),
+        setup: setup(),
+        next: nextStep(courses, progress, setup()),
       });
     },
     declinePlacement(courseId) {
