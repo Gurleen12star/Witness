@@ -19,6 +19,8 @@ import type { LineMark } from "./editor/CodeEditor";
 import type { RunResult } from "./run/runner";
 import { CourseDrawer } from "./CourseDrawer";
 import { LessonPanel } from "./LessonPanel";
+import { PlacementOffer } from "./PlacementOffer";
+import { placementLater } from "./placement-state";
 import {
   courseShare,
   locate,
@@ -65,6 +67,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [coachOpen, setCoachOpen] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  // Students who said they know some of the web are offered placement tests first.
+  const [offering, setOffering] = useState(
+    () => initial.placements.some((offer) => offer.status === "offered") && !placementLater(),
+  );
   const codeArea = useRef<CodeAreaControls>(null);
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
   const [testRunning, setTestRunning] = useState(false);
@@ -148,6 +154,13 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     }
     heading.current?.scrollTo({ top: 0 });
   }, []);
+
+  /** Reads the workspace again: after a placement or a "start from the beginning". */
+  const refresh = useCallback(async () => {
+    const fresh = await source.workspace();
+    setData(fresh);
+    return fresh;
+  }, [source]);
 
   const completeLesson = useCallback(async () => {
     if (view?.kind !== "lesson") return;
@@ -387,11 +400,16 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const testPlace = view?.kind === "test" ? locateTest(data.courses, view.id) : undefined;
+  const testPlace =
+    view?.kind === "test" ? locateTest(data.courses, view.id, data.placements) : undefined;
   const trail = place
     ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
     : testPlace
-      ? [testPlace.course.title, testPlace.level?.title ?? "Final", testPlace.test.title]
+      ? [
+          testPlace.course.title,
+          testPlace.placement ? "Placement" : (testPlace.level?.title ?? "Final"),
+          testPlace.test.title,
+        ]
       : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
@@ -449,6 +467,22 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             fontSize={fontSize}
             onRunning={setTestRunning}
             onNotice={(text) => setNotice({ text, at: Date.now() })}
+            placement={
+              testPlace?.placement
+                ? {
+                    course: testPlace.course,
+                    onFinished: () => void refresh().catch(() => undefined),
+                    onContinue: () => {
+                      void refresh()
+                        .then((fresh) => {
+                          if (fresh.next) open(fresh.next);
+                          else setDrawer(true);
+                        })
+                        .catch(() => setDrawer(true));
+                    },
+                  }
+                : undefined
+            }
           />
         </main>
       ) : (
@@ -585,6 +619,23 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       </nav>
 
       {tour && <Tour onDone={() => setTour(false)} />}
+      {offering && !tour && content.kind !== "test" && (
+        <PlacementOffer
+          offers={data.placements.filter((offer) => offer.status === "offered")}
+          titles={Object.fromEntries(data.courses.map((entry) => [entry.id, entry.title]))}
+          onTake={(testId) => {
+            setOffering(false);
+            open({ kind: "test", id: testId });
+          }}
+          onBeginning={async () => {
+            for (const offer of data.placements.filter((entry) => entry.status === "offered"))
+              await source.declinePlacement(offer.courseId);
+            await refresh();
+            setOffering(false);
+          }}
+          onClose={() => setOffering(false)}
+        />
+      )}
       <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
       <div
         aria-live="polite"

@@ -1,4 +1,4 @@
-import type { CourseOutline, Workspace } from "@witness/content";
+import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
 import { useEffect, useRef, useState } from "react";
 import { courseShare, locate, tasksOpen, testState, type View } from "./progress";
 
@@ -89,6 +89,7 @@ export function CourseDrawer({ open, onClose, workspace, current, onOpen }: Prop
                 expanded={expanded === course.id}
                 onToggle={() => setExpanded(expanded === course.id ? null : course.id)}
                 progress={workspace.progress}
+                placement={workspace.placements.find((entry) => entry.courseId === course.id)}
                 current={current}
                 onOpen={(view) => {
                   onOpen(view);
@@ -109,6 +110,7 @@ function CourseItem({
   expanded,
   onToggle,
   progress,
+  placement,
   current,
   onOpen,
 }: {
@@ -117,10 +119,12 @@ function CourseItem({
   expanded: boolean;
   onToggle: () => void;
   progress: Workspace["progress"];
+  placement: PlacementView | undefined;
   current: View | null;
   onOpen: (view: View) => void;
 }) {
   const share = courseShare(course, progress);
+  const testedOut = placement?.testedOut ?? false;
   const written = course.levels.some((level) => level.modules.some((module) => module.ready));
   const panel = `course-${course.id}`;
   return (
@@ -138,7 +142,11 @@ function CourseItem({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.9375rem] font-medium">{course.title}</span>
           <span className="block text-[0.75rem] text-muted">
-            {written ? `${Math.round(share * 100)}% done` : "Coming soon"}
+            {!written
+              ? "Coming soon"
+              : testedOut
+                ? "Tested out"
+                : `${Math.round(share * 100)}% done`}
           </span>
         </span>
         <svg
@@ -154,6 +162,26 @@ function CourseItem({
         </svg>
       </button>
       <div id={panel} hidden={!expanded} className="pb-2 pl-5">
+        {placement && (
+          <button
+            type="button"
+            onClick={() => onOpen({ kind: "test", id: placement.testId })}
+            aria-current={current?.id === placement.testId ? "page" : undefined}
+            className="mt-2 flex w-full items-center gap-2 rounded-md border border-dashed border-line-strong px-2 py-1.5 text-left text-[0.8125rem] hover:border-ink aria-[current=page]:bg-signal-soft"
+          >
+            <TestIcon />
+            <span className="min-w-0 flex-1">
+              Placement test
+              <span className="block text-[0.75rem] text-muted">
+                {placement.status === "done" && placement.score
+                  ? `${Math.round((placement.score.points / Math.max(1, placement.score.max)) * 100)}% · ${placement.testedOut ? "tested out" : `${placement.skippedModules.length} module${placement.skippedModules.length === 1 ? "" : "s"} skipped`}`
+                  : placement.status === "running"
+                    ? "Under way"
+                    : `${placement.minutes} min · skip what you know`}
+              </span>
+            </span>
+          </button>
+        )}
         {course.levels.map((level) => {
           const test = testState(level, progress);
           return (
@@ -171,6 +199,11 @@ function CourseItem({
                     >
                       <span className="font-mono text-[0.75rem] text-muted">{module.number}</span>
                       <span className="min-w-0 flex-1 break-words">{module.title}</span>
+                      {progress.skipped.includes(module.id) && (
+                        <span className="shrink-0 rounded-full bg-success-soft px-2 text-[0.6875rem] font-medium text-success">
+                          Skipped
+                        </span>
+                      )}
                       {!module.ready && (
                         <span className="shrink-0 rounded-full bg-surface px-2 text-[0.6875rem] text-muted">
                           Soon

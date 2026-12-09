@@ -275,6 +275,15 @@ export function PlanView({
         </ol>
       </section>
 
+      {answers.webLevel !== "new" && (
+        <p className="mt-6 max-w-[70ch] rounded-xl border border-dashed border-line-strong p-4 text-[0.9375rem] text-pretty text-ink/85">
+          <span className="font-semibold text-ink">Already know some of this?</span> When you open
+          Witness, you can take a 20-minute placement test for{" "}
+          {answers.webLevel === "html_css" ? "HTML and CSS" : "HTML, CSS and JavaScript"}. Every
+          module you get right is skipped.
+        </p>
+      )}
+
       <div className="mt-10 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[0.8125rem] text-muted">First lesson</p>

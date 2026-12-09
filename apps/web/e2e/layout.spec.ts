@@ -133,6 +133,8 @@ const STATES: State[] = [
       ["workspace lesson", "/learn/?lesson=html-1-1"],
       ["workspace lesson with a flowchart", "/learn/?lesson=js-2-1"],
       ["workspace task", "/learn/?task=js-2-medium"],
+      ["workspace css lesson with a figure", "/learn/?lesson=css-3-1"],
+      ["workspace css task", "/learn/?task=css-2-hard"],
     ] as const
   ).map(([name, path]) => ({
     name,
@@ -161,6 +163,38 @@ const STATES: State[] = [
       await page.goto("/learn/?lesson=html-1-1");
       await page.getByRole("button", { name: "Open the course map" }).click();
       await expect(page.getByRole("dialog", { name: "Your courses" })).toBeVisible();
+    },
+  },
+  {
+    name: "workspace placement offer",
+    open: async (page) => {
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem("witness-tour-done", "1");
+          sessionStorage.setItem("witness-demo-web-level", "javascript");
+          sessionStorage.removeItem("witness-placement-later");
+        } catch {
+          // The sandboxed frames that run code have no storage.
+        }
+      });
+      await page.goto("/learn/?lesson=html-1-1");
+      await expect(page.getByRole("dialog", { name: "Skip what you already know" })).toBeVisible();
+    },
+  },
+  {
+    name: "workspace placement test",
+    open: async (page) => {
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem("witness-tour-done", "1");
+          sessionStorage.setItem("witness-demo-web-level", "javascript");
+          sessionStorage.setItem("witness-placement-later", "1");
+        } catch {
+          // The sandboxed frames that run code have no storage.
+        }
+      });
+      await page.goto("/learn/?test=js-placement");
+      await expect(page.getByRole("heading", { name: "JavaScript placement test" })).toBeVisible();
     },
   },
   {

@@ -22,6 +22,8 @@ export interface LearnSource {
   /** True when nothing is saved to an account (the preview). */
   readonly local: boolean;
   workspace(): Promise<Workspace>;
+  /** "Start me from the beginning": puts a course's placement offer away. */
+  declinePlacement(courseId: string): Promise<void>;
   lesson(id: string): Promise<Lesson>;
   task(id: string): Promise<{ task: PublicTask; progress: TaskProgress }>;
   completeLesson(id: string): Promise<void>;
@@ -190,6 +192,9 @@ export function remoteSource(config: AuthConfig): LearnSource {
       ).submission,
     integrity: async (refId, kind) => {
       await call(config, "learn/integrity", post({ refId, kind })).catch(() => undefined);
+    },
+    declinePlacement: async (courseId) => {
+      await call(config, `learn/placements/${encodeURIComponent(courseId)}/decline`, post());
     },
     tests: {
       state: async (testId) =>

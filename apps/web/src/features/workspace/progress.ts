@@ -1,4 +1,4 @@
-import type { CourseOutline, Workspace } from "@witness/content";
+import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
 import type { Module } from "@witness/shared";
 
 /** What the workspace shows: a lesson or a task, named in the address so it can be shared. */
@@ -24,12 +24,18 @@ export function locate(courses: CourseOutline[], view: View): Place | undefined 
   return undefined;
 }
 
-/** Tasks open once every lesson of their module is done: the lessons teach what they test. */
+/**
+ * Tasks open once every lesson of their module is done: the lessons teach what they test. A
+ * module a placement test showed they know is open from the start.
+ */
 export function tasksOpen(module: Module, progress: Workspace["progress"]): boolean {
-  return module.lessonIds.every((id) => progress.lessons.includes(id));
+  return (
+    progress.skipped.includes(module.id) ||
+    module.lessonIds.every((id) => progress.lessons.includes(id))
+  );
 }
 
-/** A level's test opens once every lesson of its written modules is done. */
+/** A level's test opens once every lesson of its written modules is done, skipped ones aside. */
 export function testState(level: CourseOutline["levels"][number], progress: Workspace["progress"]) {
   if (!level.test.ready) return "soon" as const;
   const ready = level.modules.filter((module) => module.ready);
@@ -38,7 +44,7 @@ export function testState(level: CourseOutline["levels"][number], progress: Work
     : ("locked" as const);
 }
 
-/** Share of a course's written lessons and tasks done, from 0 to 1. */
+/** Share of a course's written lessons and tasks done, from 0 to 1. Skipped modules count as done. */
 export function courseShare(course: CourseOutline, progress: Workspace["progress"]): number {
   let total = 0;
   let done = 0;
@@ -46,6 +52,10 @@ export function courseShare(course: CourseOutline, progress: Workspace["progress
     for (const module of level.modules) {
       if (!module.ready) continue;
       total += module.lessonIds.length + module.taskIds.length;
+      if (progress.skipped.includes(module.id)) {
+        done += module.lessonIds.length + module.taskIds.length;
+        continue;
+      }
       done += module.lessonIds.filter((id) => progress.lessons.includes(id)).length;
       done += module.taskIds.filter((id) => progress.tasks[id]?.solved).length;
     }
@@ -92,8 +102,27 @@ export function viewFromSearch(search: string): View | null {
 
 export const searchFor = (view: View) => `?${view.kind}=${encodeURIComponent(view.id)}`;
 
-/** The course a test belongs to, and its level (none for a final test). */
-export function locateTest(courses: CourseOutline[], testId: string) {
+/** The course a test belongs to, and its level (none for a final or placement test). */
+export function locateTest(
+  courses: CourseOutline[],
+  testId: string,
+  placements: PlacementView[] = [],
+) {
+  const placement = placements.find((entry) => entry.testId === testId);
+  if (placement) {
+    const course = courses.find((entry) => entry.id === placement.courseId);
+    if (course) {
+      const test = {
+        id: placement.testId,
+        title: placement.title,
+        minutes: placement.minutes,
+        passMark: placement.passMark,
+        ready: true,
+        questions: placement.questions,
+      };
+      return { course, level: null, test, placement };
+    }
+  }
   for (const course of courses) {
     if (course.finalTest.id === testId) return { course, level: null, test: course.finalTest };
     for (const level of course.levels)

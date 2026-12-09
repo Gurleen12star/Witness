@@ -180,7 +180,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
         focusOnStep.current = true;
         finished.current = true;
         setSaving("idle");
-        if (preview) rememberDemoStack(plan.stack);
+        if (preview) rememberDemoStack(plan.stack, complete.webLevel);
         setPhase({ name: "planned", plan });
       } catch (error) {
         setPhase({ name: "asking" });
@@ -283,7 +283,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       const plan = preview
         ? buildPlan(complete.answers)
         : await completeAnswers(config, complete.answers);
-      if (preview) rememberDemoStack(plan.stack);
+      if (preview) rememberDemoStack(plan.stack, complete.answers.webLevel);
       setPhase({ name: "planned", plan });
     } catch {
       setProblem("We couldn't update your plan. Try again.");

@@ -319,3 +319,96 @@ test.describe("writing and running code", () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+test.describe("placement: skipping what a student knows", () => {
+  test.skip(({ isMobile }) => isMobile, "Tests need a laptop or a tablet");
+
+  const knows = (page: Page, level: string) =>
+    page.addInitScript((webLevel) => {
+      try {
+        localStorage.setItem("witness-tour-done", "1");
+        sessionStorage.setItem("witness-demo-web-level", webLevel);
+      } catch {
+        // The sandboxed frames that run code have no storage.
+      }
+    }, level);
+
+  test("a student new to the web isn't offered any", async ({ page }) => {
+    await knows(page, "new");
+    await page.goto("/learn/");
+    await expect(page.locator("#lesson-title")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("the offer can wait, or be put away for good", async ({ page }) => {
+    const problems = collectProblems(page);
+    await knows(page, "html_css");
+    await page.goto("/learn/");
+    const offer = page.getByRole("dialog", { name: "Skip what you already know" });
+    await expect(offer).toBeVisible();
+    await expect(offer.getByRole("button", { name: "Take the test" })).toHaveCount(2);
+    await expectAccessible(page, "placement offer");
+    await offer.getByRole("button", { name: "Decide later" }).click();
+    await expect(offer).toBeHidden();
+    await page.reload();
+    await expect(page.locator("#lesson-title")).toBeVisible();
+    await expect(offer).toBeHidden();
+    // A new visit asks again, until they decide.
+    await page.evaluate(() => sessionStorage.removeItem("witness-placement-later"));
+    await page.reload();
+    await offer.getByRole("button", { name: "Start me from the beginning" }).click();
+    await expect(offer).toBeHidden();
+    await page.evaluate(() => sessionStorage.removeItem("witness-placement-later"));
+    await page.reload();
+    await expect(page.locator("#lesson-title")).toBeVisible();
+    await expect(offer).toBeHidden();
+    // The tests are still in the course map.
+    await page.getByRole("button", { name: /course map/i }).click();
+    await expect(page.getByRole("button", { name: /Placement test/ }).first()).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("a placement test shows where the student starts, and the course map shows what's skipped", async ({
+    page,
+  }) => {
+    await knows(page, "html_css");
+    // An earlier placement skipped HTML's first two modules.
+    await page.addInitScript(() => {
+      try {
+        if (!localStorage.getItem("witness-demo-placements"))
+          localStorage.setItem(
+            "witness-demo-placements",
+            JSON.stringify({
+              html: {
+                declined: false,
+                testedOut: false,
+                skippedModules: ["html-1", "html-2"],
+                score: { points: 400, max: 1000 },
+              },
+            }),
+          );
+      } catch {
+        // No storage in the code frames.
+      }
+    });
+    await page.goto("/learn/");
+    const offer = page.getByRole("dialog", { name: "Skip what you already know" });
+    await expect(offer.getByRole("button", { name: "Take the test" })).toHaveCount(1);
+    await offer.getByRole("button", { name: "Take the test" }).click();
+    await expect(page.getByRole("heading", { name: "CSS placement test" })).toBeVisible();
+    await expect(page.getByText("One question for each CSS Foundation module.")).toBeVisible();
+    await page.getByRole("button", { name: "Start the test" }).click();
+    await page.getByRole("button", { name: "Submit the test" }).click();
+    await page
+      .getByRole("dialog", { name: "Submit the test?" })
+      .getByRole("button", { name: "Submit" })
+      .click();
+    await expect(page.getByRole("heading", { name: "Placed: 0%" })).toBeVisible();
+    await expect(page.getByText("You'll start CSS from the beginning.")).toBeVisible();
+    await page.getByRole("button", { name: "Continue learning" }).click();
+    // HTML's first two modules are skipped: the path starts at module 3.
+    await expect(page.locator("#lesson-title")).toHaveText("Links");
+    await page.getByRole("button", { name: /course map/i }).click();
+    await expect(page.getByText("Skipped", { exact: true })).toHaveCount(2);
+  });
+});

@@ -1,10 +1,17 @@
-import type { PublicTask, TestResult, TestSession, TestState } from "@witness/content";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  CourseOutline,
+  PublicTask,
+  TestResult,
+  TestSession,
+  TestState,
+} from "@witness/content";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LessonBlocks } from "../blocks/LessonBlocks";
 import { CodeArea, type CodeAreaControls } from "../CodeArea";
 import { WittyPanel } from "../coach/WittyPanel";
 import { Difficulty } from "../CourseDrawer";
 import { TestList } from "../output/OutputDock";
+import { placementNote } from "../placement-state";
 import { LearnError, type LearnSource } from "../source";
 import type { EditorState } from "../Workspace";
 
@@ -15,6 +22,16 @@ type Props = {
   /** Tells the workspace a test is under way, so it can keep the student in it. */
   onRunning: (running: boolean) => void;
   onNotice: (text: string) => void;
+  /** For a placement test: its course, and what to do once the result is in. */
+  placement?: PlacementRoom | undefined;
+};
+
+export type PlacementRoom = {
+  course: CourseOutline;
+  /** The result is in: the workspace reads the student's new path. */
+  onFinished: () => void;
+  /** "Continue": on to the first lesson the student hasn't skipped. */
+  onContinue: () => void;
 };
 
 const clock = (ms: number) => {
@@ -30,7 +47,11 @@ const when = (iso: string) =>
  * A level or final test: the rules first, then the questions against the clock, full screen and
  * with Witty off, then the result, with each answer to replay.
  */
-export function TestRoom({ source, testId, fontSize, onRunning, onNotice }: Props) {
+export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placement }: Props) {
+  const placementRef = useRef(placement);
+  useLayoutEffect(() => {
+    placementRef.current = placement;
+  }, [placement]);
   const [state, setState] = useState<TestState | null>(null);
   const [session, setSession] = useState<TestSession | null>(null);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -69,6 +90,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice }: Prop
       try {
         const done = await outcome;
         setResult(done);
+        if (done.placement) placementRef.current?.onFinished();
         setSession(null);
         setCurrent(0);
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -219,7 +241,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice }: Prop
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(260px,300px)]">
       <div className="min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:border-r">
         {result ? (
-          <Results result={result} current={current} onPick={setCurrent} />
+          <Results result={result} current={current} onPick={setCurrent} placement={placement} />
         ) : session && question ? (
           <article aria-labelledby="test-question" className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2">
@@ -284,6 +306,7 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice }: Prop
         ) : (
           <Intro
             state={state}
+            placement={placement}
             onStart={() => void start()}
             onResult={(id) => void showResult(id)}
           />
@@ -423,17 +446,38 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice }: Prop
 
 function Intro({
   state,
+  placement,
   onStart,
   onResult,
 }: {
   state: TestState;
+  placement: PlacementRoom | undefined;
   onStart: () => void;
   onResult: (sessionId: string) => void;
 }) {
   const { test } = state;
+  const rules = placement
+    ? [
+        `${test.minutes} minutes, starting when you press Start.`,
+        `One question for each ${placement.course.title} Foundation module.`,
+        `${test.passMark}% of the points tests you out of ${placement.course.title}. Below that, you skip the modules you got right, up to the first you didn't.`,
+        "Only your code counts: no flowcharts needed here.",
+        "Full screen, and Witty is off. Pasting is off; leaving the tab twice submits the test.",
+        "Skipped lessons stay open to read whenever you like.",
+      ]
+    : [
+        `${test.minutes} minutes, starting when you press Start.`,
+        `${test.passMark}% of the points to pass. Each test a question passes earns its share.`,
+        "Full screen, and Witty is off: this one is all you.",
+        "Pasting is off. Leaving the tab twice submits the test as it is.",
+        "A retake opens a day later, with different questions.",
+        "Afterwards, replay every answer step by step.",
+      ];
   return (
     <article aria-labelledby="test-title" className="min-w-0">
-      <p className="text-[0.75rem] font-medium text-muted">Test · {test.questions} questions</p>
+      <p className="text-[0.75rem] font-medium text-muted">
+        {placement ? "Placement test" : "Test"} · {test.questions} questions
+      </p>
       <h1
         id="test-title"
         tabIndex={-1}
@@ -441,15 +485,10 @@ function Intro({
       >
         {test.title}
       </h1>
-      <ul className="mt-4 grid gap-2 text-[0.9375rem] text-ink/90">
-        <li>· {test.minutes} minutes, starting when you press Start.</li>
-        <li>
-          · {test.passMark}% of the points to pass. Each test a question passes earns its share.
-        </li>
-        <li>· Full screen, and Witty is off: this one is all you.</li>
-        <li>· Pasting is off. Leaving the tab twice submits the test as it is.</li>
-        <li>· A retake opens a day later, with different questions.</li>
-        <li>· Afterwards, replay every answer step by step.</li>
+      <ul className="mt-4 grid list-disc gap-2 pl-5 text-[0.9375rem] text-ink/90 marker:text-muted">
+        {rules.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
       </ul>
       {state.status === "ready" && (
         <>
@@ -468,7 +507,9 @@ function Intro({
       )}
       {state.status === "locked" && (
         <p className="mt-6 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-          Finish this level's lessons to open the test.
+          {placement
+            ? "Placement tests are for students who said they already know this course."
+            : "Finish this level's lessons to open the test."}
         </p>
       )}
       {state.status === "soon" && (
@@ -517,24 +558,47 @@ function Results({
   result,
   current,
   onPick,
+  placement,
 }: {
   result: TestResult;
   current: number;
   onPick: (index: number) => void;
+  placement?: PlacementRoom | undefined;
 }) {
   const percent = result.max ? Math.round((result.points / result.max) * 100) : 0;
   const question = result.questions[current];
   return (
     <article aria-labelledby="result-title" className="min-w-0">
+      {placement && result.placement && (
+        <div className="mb-4 rounded-xl border border-line bg-surface p-4">
+          <p className="text-[0.9375rem] font-semibold text-pretty text-ink">
+            {placementNote(placement.course, result.placement)}
+          </p>
+          <button
+            type="button"
+            onClick={placement.onContinue}
+            className="mt-3 inline-flex h-10 items-center rounded-lg bg-signal px-4 text-[0.875rem] font-semibold text-on-signal hover:bg-signal/90"
+          >
+            Continue learning
+          </button>
+        </div>
+      )}
       <div
-        className={`rounded-xl border p-4 ${result.passed ? "border-success/50 bg-success-soft" : "border-signal/40 bg-signal-soft"}`}
+        className={`rounded-xl border p-4 ${result.passed ? "border-success/50 bg-success-soft" : result.placement ? "border-line bg-surface" : "border-signal/40 bg-signal-soft"}`}
       >
         <h1
           id="result-title"
           tabIndex={-1}
           className="text-[1.375rem] font-semibold text-ink outline-none"
         >
-          {result.passed ? "Passed" : "Not passed this time"}: {percent}%
+          {result.placement
+            ? result.placement.testedOut
+              ? "Tested out"
+              : "Placed"
+            : result.passed
+              ? "Passed"
+              : "Not passed this time"}
+          : {percent}%
         </h1>
         <p className="mt-1 text-[0.875rem] text-ink/85">
           {result.points} of {result.max} points; {result.passMark}% passes.

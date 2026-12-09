@@ -1,4 +1,4 @@
-import type { Stack } from "@witness/shared";
+import type { Stack, WebLevel } from "@witness/shared";
 import { pageHref } from "@/config/site";
 
 /**
@@ -45,9 +45,13 @@ export function readDemoStudent(): DemoStudent | null {
 /** The stack the pretend student's questionnaire chose, for the preview's workspace. */
 export const DEMO_STACK_KEY = "witness-demo-stack";
 
-export function rememberDemoStack(stack: Stack) {
+/** And what they said they know about the web, which decides the placement tests offered. */
+export const DEMO_WEB_LEVEL_KEY = "witness-demo-web-level";
+
+export function rememberDemoStack(stack: Stack, webLevel?: WebLevel) {
   try {
     sessionStorage.setItem(DEMO_STACK_KEY, JSON.stringify(stack));
+    if (webLevel) sessionStorage.setItem(DEMO_WEB_LEVEL_KEY, webLevel);
   } catch {
     // Storage off: the workspace uses the most common stack.
   }

@@ -1,6 +1,9 @@
 import {
   findTest,
+  placementOutcome,
+  placementsFor,
   summariseTest,
+  type PlacementView,
   toTestQuestion,
   type TestResult,
   type TestSession,
@@ -28,8 +31,9 @@ import {
   type CheckResult,
   type Files,
   type Stack,
+  type WebLevel,
 } from "@witness/shared";
-import { DEMO_STACK_KEY } from "@/features/auth/demo";
+import { DEMO_STACK_KEY, DEMO_WEB_LEVEL_KEY } from "@/features/auth/demo";
 import { judgeStatic } from "./run/runner";
 import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
@@ -95,6 +99,75 @@ function stack(): Stack {
   return { frontend: "react", backend: "node_express", database: "postgresql" };
 }
 
+/** What this tab's questionnaire said about the web, for the placement tests it offers. */
+function webLevel(): WebLevel | null {
+  try {
+    const value = sessionStorage.getItem(DEMO_WEB_LEVEL_KEY);
+    if (value === "new" || value === "html_css" || value === "javascript" || value === "frameworks")
+      return value;
+  } catch {
+    // No questionnaire in this tab.
+  }
+  return null;
+}
+
+const PLACEMENTS_KEY = "witness-demo-placements";
+type SavedPlacement = {
+  declined: boolean;
+  testedOut: boolean;
+  skippedModules: string[];
+  score: { points: number; max: number } | null;
+};
+
+function loadPlacements(): Record<string, SavedPlacement> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(PLACEMENTS_KEY) ?? "null");
+    if (value && typeof value === "object") return value as Record<string, SavedPlacement>;
+  } catch {
+    // Nothing saved.
+  }
+  return {};
+}
+
+function storePlacements(placements: Record<string, SavedPlacement>) {
+  try {
+    localStorage.setItem(PLACEMENTS_KEY, JSON.stringify(placements));
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+const skippedModules = () =>
+  [...new Set(Object.values(loadPlacements()).flatMap((entry) => entry.skippedModules))].sort();
+
+function placementViews(): PlacementView[] {
+  const saved = loadPlacements();
+  return placementsFor(webLevel()).map((test) => {
+    const entry = saved[test.courseId];
+    const state = testState(test.id);
+    return {
+      testId: test.id,
+      courseId: test.courseId,
+      title: test.title,
+      minutes: test.minutes,
+      passMark: test.passMark,
+      questions: test.sets[0]?.length ?? 0,
+      status:
+        state.status === "running"
+          ? "running"
+          : entry?.score
+            ? "done"
+            : entry?.declined
+              ? "declined"
+              : "offered",
+      testedOut: entry?.testedOut ?? false,
+      skippedModules: entry?.skippedModules ?? [],
+      score: entry?.score ?? null,
+      retakeAt: state.retakeAt,
+    };
+  });
+}
+
 const notFound = (what: string) => new LearnError("not-found", `That ${what} doesn't exist.`);
 
 const FILE_LIMIT = 64 * 1024;
@@ -119,13 +192,25 @@ export function localSource(): LearnSource {
       const tasks: Workspace["progress"]["tasks"] = {};
       for (const [id, entry] of Object.entries(saved.tasks))
         tasks[id] = { points: entry.points, solved: entry.solved };
-      const progress = { lessons: [...saved.lessons].sort(), tasks };
+      const progress = { lessons: [...saved.lessons].sort(), tasks, skipped: skippedModules() };
       return Promise.resolve({
         stack: stack(),
         courses,
         progress,
+        placements: placementViews(),
         next: nextStep(courses, progress),
       });
+    },
+    declinePlacement(courseId) {
+      if (!placementsFor(webLevel()).some((test) => test.courseId === courseId))
+        return Promise.reject(notFound("placement test"));
+      const saved = loadPlacements();
+      saved[courseId] = {
+        ...(saved[courseId] ?? { testedOut: false, skippedModules: [], score: null }),
+        declined: true,
+      };
+      storePlacements(saved);
+      return Promise.resolve();
     },
     lesson(id) {
       const lesson = getLesson(id);
@@ -524,12 +609,15 @@ function testState(testId: string): TestState {
   const running =
     fresh.sessions.find((session) => session.testId === testId && !fresh.results[session.id]) ??
     null;
+  const skipped = new Set(skippedModules());
   const lessons = (found.level ? [found.level] : found.course.levels)
     .flatMap((level) => level.modules)
-    .filter((module) => module.ready)
+    .filter((module) => module.ready && !skipped.has(module.id))
     .flatMap((module) => module.lessonIds);
   const done = new Set(load().lessons);
-  const open = lessons.every((id) => done.has(id));
+  const open = found.placement
+    ? placementsFor(webLevel()).some((test) => test.id === testId)
+    : lessons.every((id) => done.has(id));
   const last = attempts[0] ? new Date(attempts[0].submittedAt).getTime() : null;
   const waiting = last !== null && last + DAY > now;
   return {
@@ -594,6 +682,20 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
   storeRuns(runs);
   const points = questions.reduce((sum, question) => sum + question.points, 0);
   const max = questions.reduce((sum, question) => sum + question.max, 0);
+  const outcome = found.placement ? placementOutcome(found.placement, questions) : null;
+  if (found.placement && outcome) {
+    const placements = loadPlacements();
+    const before = placements[found.placement.courseId];
+    // A retake only ever skips more.
+    if (!before || before.skippedModules.length <= outcome.skippedModules.length)
+      placements[found.placement.courseId] = {
+        declined: false,
+        testedOut: outcome.testedOut,
+        skippedModules: outcome.skippedModules,
+        score: { points, max },
+      };
+    storePlacements(placements);
+  }
   const result: TestResult = {
     sessionId,
     testId: session.testId,
@@ -603,6 +705,9 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
     passMark: found.test.passMark,
     autoSubmitted: auto,
     submittedAt: now,
+    placement: outcome
+      ? { testedOut: outcome.testedOut, skippedModules: outcome.skippedModules }
+      : null,
     questions,
   };
   const latest = loadTests();

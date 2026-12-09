@@ -1,10 +1,12 @@
-import { COURSES, outlineOf } from "@witness/content";
+import { COURSES, outlineOf, type Workspace } from "@witness/content";
 import { describe, expect, it } from "vitest";
 import { boxOf, routes, wrapLabel } from "./flow/geometry";
 import { highlight } from "./highlight";
+import { placementNote } from "./placement-state";
 import {
   courseShare,
   locate,
+  locateTest,
   neighbours,
   searchFor,
   tasksOpen,
@@ -18,12 +20,12 @@ function need<T>(value: T | undefined): T {
   return value;
 }
 
-const courses = COURSES.filter((course) => ["html", "javascript"].includes(course.id)).map(
+const courses = COURSES.filter((course) => ["html", "css", "javascript"].includes(course.id)).map(
   outlineOf,
 );
 const html = need(courses[0]);
 const foundation = need(html.levels[0]);
-const none = { lessons: [], tasks: {} };
+const none: Workspace["progress"] = { lessons: [], tasks: {}, skipped: [] };
 
 describe("where a student is", () => {
   it("finds an item's course and module, and its neighbours in path order", () => {
@@ -34,30 +36,34 @@ describe("where a student is", () => {
     const { previous, next } = neighbours(courses, { kind: "lesson", id: "html-1-2" });
     expect(previous).toEqual({ kind: "lesson", id: "html-1-1" });
     expect(next).toEqual({ kind: "task", id: "html-1-easy" });
-    // HTML's last task leads into JavaScript.
+    // HTML's last task leads into CSS.
     expect(neighbours(courses, { kind: "task", id: "html-5-hard" }).next).toEqual({
       kind: "lesson",
-      id: "js-1-1",
+      id: "css-1-1",
     });
   });
 
   it("opens tasks after their module's lessons, and tests after the level's lessons", () => {
     const module = need(foundation.modules[0]);
     expect(tasksOpen(module, none)).toBe(false);
-    expect(tasksOpen(module, { lessons: ["html-1-1", "html-1-2"], tasks: {} })).toBe(true);
+    expect(tasksOpen(module, { ...none, lessons: ["html-1-1", "html-1-2"] })).toBe(true);
+    // A module the placement test skipped is open from the start.
+    expect(tasksOpen(module, { ...none, skipped: ["html-1"] })).toBe(true);
     expect(testState(foundation, none)).toBe("locked");
     const all = foundation.modules.flatMap((entry) => entry.lessonIds);
-    expect(testState(foundation, { lessons: all, tasks: {} })).toBe("open");
+    expect(testState(foundation, { ...none, lessons: all })).toBe("open");
     expect(testState(need(html.levels[1]), none)).toBe("soon");
   });
 
   it("counts a course's share done over its written lessons and tasks", () => {
     expect(courseShare(html, none)).toBe(0);
     const share = courseShare(html, {
+      ...none,
       lessons: ["html-1-1"],
       tasks: { "html-1-easy": { points: 100, solved: true } },
     });
     expect(share).toBeCloseTo(2 / 25);
+    expect(courseShare(html, { ...none, skipped: ["html-1", "html-2"] })).toBeCloseTo(10 / 25);
   });
 
   it("reads only well-formed ids from the address", () => {
@@ -122,5 +128,45 @@ describe("flowchart drawing", () => {
     expect(paths[0]?.d.startsWith(`M${240 - need(boxes.get("d")).w / 2} 100`)).toBe(true);
     expect(paths[0]?.label?.text).toBe("Yes");
     expect(loops).toBe(1);
+  });
+});
+
+describe("placement in the workspace", () => {
+  it("says what a placement means for the path", () => {
+    expect(placementNote(html, { testedOut: true, skippedModules: [] })).toMatch(
+      /tested out of HTML/,
+    );
+    expect(placementNote(html, { testedOut: false, skippedModules: [] })).toMatch(
+      /start HTML from the beginning/,
+    );
+    expect(placementNote(html, { testedOut: false, skippedModules: ["html-1"] })).toBe(
+      "You skip 1 module and start at Module 2: Headings, paragraphs and text.",
+    );
+    expect(placementNote(html, { testedOut: false, skippedModules: ["html-1", "html-2"] })).toBe(
+      "You skip 2 modules and start at Module 3: Links and images.",
+    );
+  });
+
+  it("finds a placement test's course for the address bar", () => {
+    const placement = {
+      testId: "html-placement",
+      courseId: "html" as const,
+      title: "HTML placement test",
+      minutes: 20,
+      passMark: 80,
+      questions: 5,
+      status: "offered" as const,
+      testedOut: false,
+      skippedModules: [],
+      score: null,
+      retakeAt: null,
+    };
+    expect(locateTest(courses, "html-placement", [placement])).toMatchObject({
+      course: { id: "html" },
+      level: null,
+      test: { title: "HTML placement test", minutes: 20 },
+      placement,
+    });
+    expect(locateTest(courses, "html-placement")).toBeUndefined();
   });
 });
