@@ -30,6 +30,8 @@ export type CoachContext = {
   activeFile: FilePath;
   cursorLine: number;
   run: CoachRun | null;
+  /** The last few messages of this conversation, so Witty can follow up on what was said. */
+  earlier?: { role: "student" | "witty"; text: string }[];
 };
 
 export type CoachEdit = { file: FilePath; content: string; lines: number[]; summary: string };

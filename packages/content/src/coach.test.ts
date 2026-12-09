@@ -151,3 +151,55 @@ describe("Witty's built-in brain", () => {
     expect(offlineCoach("What does git add do?", base).text).toContain("stages a change");
   });
 });
+
+describe("Witty as a person", () => {
+  const talk = (question: string, earlier: { role: "student" | "witty"; text: string }[] = []) =>
+    offlineCoach(question, { ...base, earlier });
+
+  it("answers a feeling first and asks one follow-up question", () => {
+    const answer = talk("I'm so frustrated, nothing works");
+    expect(answer.text).toMatch(/frustrat|hear you/i);
+    expect(answer.text.match(/\?/g)?.length).toBe(1);
+    expect(answer.edit).toBeNull();
+  });
+
+  it("follows up on what the student answered, and praises good work", () => {
+    const first = talk("I feel scared I'm too slow");
+    expect(first.text).toMatch(/\?/);
+    const second = talk("I keep thinking about my exam marks", [
+      { role: "student", text: "I feel scared I'm too slow" },
+      { role: "witty", text: first.text },
+    ]);
+    expect(second.text).toMatch(/small win/);
+    const win = talk("finally it worked");
+    expect(win.text).toMatch(/Good job/);
+    expect(win.mood).toBe("happy");
+    const explained = talk("I closed the tag that was open", [{ role: "witty", text: win.text }]);
+    expect(explained.text).toMatch(/Good job explaining/);
+  });
+
+  it("talks Hinglish back, greets, thanks, and still answers code questions kindly", () => {
+    expect(talk("mujhe samajh nahi aa raha, confused hoon").text).toMatch(/confusion|samajhne/i);
+    expect(talk("hello").text).toMatch(/\?/);
+    expect(talk("thanks!").text).toMatch(/\?/);
+    const failing = {
+      errors: [],
+      failing: [{ label: "Has a heading" }],
+      printed: [],
+      passed: 0,
+      total: 1,
+    };
+    const answer = talk("I'm frustrated, why does the test fail?");
+    expect(answer.text).not.toMatch(/Has a heading/);
+    const withRun = offlineCoach("I'm frustrated, why does the test fail?", {
+      ...base,
+      run: failing,
+    });
+    expect(withRun.text).toMatch(/Has a heading/);
+    expect(withRun.text).toMatch(/frustrating/);
+  });
+
+  it("asks how they feel when they only say they're stuck", () => {
+    expect(talk("I'm stuck").text).toMatch(/\?/);
+  });
+});

@@ -1,3 +1,4 @@
+import { companion, warmLead } from "./companion.js";
 import { EXPLAIN } from "./explain.js";
 import { coachRule, mayWrite, type CoachContext, type CoachReply, type CoachRun } from "./coach.js";
 import type { FilePath } from "@witness/shared";
@@ -226,8 +227,20 @@ function explainWords(question: string): string | null {
   return found.length ? found.join("\n") : null;
 }
 
-/** Witty's answer from its built-in brain. */
+/**
+ * Witty's answer from its built-in brain: first as a person (how the student feels, what they
+ * answered), then about their code, with a kind word in front when they sounded upset.
+ */
 export function offlineCoach(question: string, context: CoachContext): CoachReply {
+  if (context.mode === "test") return codeCoach(question, context);
+  const talk = companion(question, context, context.earlier ?? []);
+  if (talk) return talk;
+  const answer = codeCoach(question, context);
+  const lead = warmLead(question);
+  return lead && !answer.edit ? { ...answer, text: `${lead} ${answer.text}` } : answer;
+}
+
+function codeCoach(question: string, context: CoachContext): CoachReply {
   const q = question.trim().toLowerCase();
   if (context.mode === "test") return reply(coachRule("test", false), { mood: "idle" });
   if (!q)

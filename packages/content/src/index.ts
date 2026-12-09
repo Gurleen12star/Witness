@@ -4,6 +4,7 @@ import {
   type Course,
   type Files,
   type Flowchart,
+  type IntegritySummary,
   type Lesson,
   type Score,
   type Stack,
@@ -31,6 +32,7 @@ export type { PlacementTest, PlacementView } from "./placement.js";
 export { EXPLAIN } from "./explain.js";
 export { changedLines, coachRule, mayWrite } from "./coach.js";
 export { offlineCoach } from "./offline-coach.js";
+export { WITTY_PERSONA } from "./companion.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
 
 /** Everything a student may see. Hidden checks and solutions are in `@witness/content/private`. */
@@ -124,7 +126,8 @@ export function toPublicTask(task: Task, hintsUsed: number): PublicTask {
 }
 
 /** What the editor keeps for a task between visits. */
-export type Draft = { files: Files; flowchart: Flowchart | null };
+/** A student's work on a task; `seconds` is the time they've worked on it so far. */
+export type Draft = { files: Files; flowchart: Flowchart | null; seconds?: number };
 
 export type TaskProgress = {
   failedSubmissions: number;
@@ -133,6 +136,8 @@ export type TaskProgress = {
   /** Submitted at least once: from then on, Witty may write code for this task. */
   submitted: boolean;
   draft: Draft | null;
+  /** Seconds spent on this task so far, while the page was open and in use. */
+  seconds: number;
 };
 
 /** What a submission came to, as the student sees it. */
@@ -146,6 +151,9 @@ export type SubmitResult = {
   solved: boolean;
   bestPoints: number;
   runId: string;
+  /** Time spent on the task, and what the browser noted while they worked. */
+  seconds: number;
+  integrity: IntegritySummary;
 };
 
 export type HintResult = {
@@ -251,6 +259,9 @@ export type TestResult = {
   passMark: number;
   autoSubmitted: boolean;
   submittedAt: string;
+  /** Seconds from start to submit, and what the browser noted during the test. */
+  seconds: number;
+  integrity: IntegritySummary;
   /** For a placement test: whether they tested out, and the modules they skip. */
   placement: { testedOut: boolean; skippedModules: string[] } | null;
   /** The commit it was saved in, on the student's GitHub repository. */
