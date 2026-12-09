@@ -16,6 +16,16 @@ export type PgLike = {
 
 type SqlCheck = Extract<Check, { kind: "sql" }>;
 
+/** Removes every role except the built-in ones and the one running the checks. */
+const DROP_ROLES = `do $$
+declare r record;
+begin
+  for r in select rolname from pg_roles where rolname !~ '^pg_' and rolname <> current_user loop
+    execute format('drop owned by %I cascade', r.rolname);
+    execute format('drop role %I', r.rolname);
+  end loop;
+end $$;`;
+
 const message = (error: unknown) =>
   error instanceof Error ? error.message : typeof error === "string" ? error : "SQL failed";
 
@@ -32,7 +42,12 @@ export async function answerSqlCheck(
   check: SqlCheck,
 ): Promise<SqlOutcome> {
   try {
-    await pg.exec("drop schema if exists public cascade; create schema public;");
+    // A clean start: no leftover session settings (such as `set role`), no tables, and none of the
+    // roles an earlier check's script made, because roles belong to the whole server.
+    await pg.exec(
+      "reset role; drop schema if exists public cascade; create schema public; grant usage on schema public to public;",
+    );
+    await pg.exec(DROP_ROLES);
     if (check.setup) await pg.exec(check.setup);
     // The rows of the last statement that gave any: of the script, or of the check's own query.
     const lastRows = (results: Awaited<ReturnType<PgLike["exec"]>>) => {
