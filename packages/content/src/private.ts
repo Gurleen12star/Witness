@@ -3,6 +3,7 @@ import { cssTasksPrivate } from "./css/content.private.js";
 import { htmlTasksPrivate } from "./html/tasks.private.js";
 import { jsTasksPrivate } from "./javascript/content.private.js";
 import { jsLoopTasksPrivate } from "./javascript/loops-functions.private.js";
+import { nodeIntermediateTasksPrivate } from "./node/intermediate-tasks.private.js";
 import { nodeTasksPrivate } from "./node/tasks.private.js";
 import { pgIntermediateTasksPrivate } from "./postgres/intermediate-tasks.private.js";
 import { pgTasksPrivate } from "./postgres/tasks.private.js";
@@ -23,6 +24,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...reactTasksPrivate,
   ...reactIntermediateTasksPrivate,
   ...nodeTasksPrivate,
+  ...nodeIntermediateTasksPrivate,
 };
 
 export const getTaskPrivate = (id: string): TaskPrivate | undefined =>

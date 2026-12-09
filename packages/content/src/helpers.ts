@@ -207,6 +207,34 @@ export const request = (
   label: label ?? `${method} ${url} answers ${expected.status}`,
 });
 
+/**
+ * An Express task's check that sends headers too, such as `Authorization`. The header names are
+ * lower case, as a server sees them.
+ */
+export const requestWith = (
+  headers: Record<string, string>,
+  method: string,
+  url: string,
+  expected: { status: number; body: JsonValue },
+  body: JsonValue = null,
+  label?: string,
+): Check => ({
+  kind: "call",
+  fn: "__req",
+  args: [method, url, body, headers],
+  expected,
+  label: label ?? `${method} ${url} answers ${expected.status}`,
+});
+
+/** The token the tasks' stand-in `auth.js` makes for a payload (`auth.makeToken(payload)`). */
+export const tokenOf = (payload: Record<string, JsonValue>): string =>
+  "token." + encodeURIComponent(JSON.stringify(payload));
+
+/** The `Authorization` header of a signed-in caller, for `requestWith`. */
+export const bearer = (payload: Record<string, JsonValue>): Record<string, string> => ({
+  authorization: "Bearer " + tokenOf(payload),
+});
+
 /** A PostgreSQL task's check: run the script (after `setup`), then compare the rows. */
 export const rows = (
   label: string,
