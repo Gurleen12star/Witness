@@ -61,7 +61,7 @@ function grade(files: Files, checks: Check[]): CheckResult[] {
       const source = files["index.html"] ?? "";
       return { label: check.label, passed: /^\s*<!doctype html>/i.test(source) };
     }
-    return judgeHtml(check, dom.window.document);
+    return judgeHtml(check, dom.window.document, files["style.css"] ?? "");
   });
 }
 

@@ -11,6 +11,7 @@ import {
   type Difficulty,
   type JsonValue,
 } from "./curriculum.js";
+import { cascadedValue, normaliseCss, parseCss, type StyledElement } from "./css.js";
 
 /* ------------------------------------------------------------------------------ HTML checks */
 
@@ -31,8 +32,11 @@ const FOLLOWING = 4;
 const squash = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
 const quote = (text: string) => `"${text}"`;
 
-/** Judges one HTML check against a page (built with scripts off). */
-export function judgeHtml(check: Check, page: DocumentLike): CheckResult {
+/**
+ * Judges one HTML check against a page (built with scripts off). CSS checks also read `css`, the
+ * student's style.css, after any <style> tags on the page.
+ */
+export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResult {
   const result = (passed: boolean, expected?: string, got?: string): CheckResult => ({
     label: check.label,
     passed,
@@ -122,6 +126,30 @@ export function judgeHtml(check: Check, page: DocumentLike): CheckResult {
           inOrder,
           check.selectors.join(", then "),
           inOrder ? "in that order" : "in a different order",
+        );
+      }
+      case "style": {
+        const element = page.querySelector(check.selector);
+        if (!element) return result(false, `a ${check.selector} element`, "not found");
+        const sheets = Array.from(page.querySelectorAll("style"), (tag) => tag.textContent ?? "");
+        const rules = parseCss([...sheets, css].join("\n"));
+        const raw = cascadedValue(element as unknown as StyledElement, check.property, rules);
+        const value = raw === null ? null : normaliseCss(raw);
+        const got = value === null ? `no ${check.property} set` : `${check.property}: ${raw}`;
+        if (check.not) {
+          const refused = check.not.map(normaliseCss);
+          return result(
+            value === null || !refused.includes(value),
+            `${check.property} not ${check.not.join(" or ")} on ${check.selector}`,
+            got,
+          );
+        }
+        const wanted = check.equals?.map(normaliseCss);
+        if (!wanted) return result(value !== null, `a ${check.property} on ${check.selector}`, got);
+        return result(
+          value !== null && wanted.includes(value),
+          `${check.property}: ${check.equals?.[0] ?? ""} on ${check.selector}`,
+          got,
         );
       }
       default:

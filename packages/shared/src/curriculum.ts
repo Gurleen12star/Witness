@@ -55,6 +55,8 @@ export const FIGURE_IDS = [
   "nesting",
   "link-anatomy",
   "form-flow",
+  "css-rule",
+  "box-model",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -94,6 +96,20 @@ export type Check =
       present?: boolean;
     }
   | { kind: "order"; label: string; selectors: string[] }
+  /**
+   * A CSS property on the first element a selector finds, from style.css and <style> tags. The
+   * value must be one of `equals` (compared tidied: colours as #rrggbb), or anything when absent;
+   * or, with `not`, anything but those, unset included.
+   */
+  | {
+      kind: "style";
+      label: string;
+      selector: string;
+      property: string;
+      equals?: string[];
+      /** Passes unless the value is one of these: for "and nothing else changed". */
+      not?: string[];
+    }
   | { kind: "call"; label: string; fn: string; args: JsonValue[]; expected: JsonValue }
   | { kind: "output"; label: string; expected: string[] };
 

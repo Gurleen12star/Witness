@@ -570,7 +570,7 @@ function finishTest(sessionId: string, auto: boolean): TestResult {
     const results: CheckResult[] = question.visibleChecks.map((check) =>
       check.kind === "call" || check.kind === "output"
         ? { label: check.label, passed: false, got: "Graded on the server" }
-        : judgeStatic(check, answer.files["index.html"] ?? ""),
+        : judgeStatic(check, answer.files["index.html"] ?? "", answer.files["style.css"] ?? ""),
     );
     const max = TASK_POINTS[question.difficulty];
     const points = Math.round(

@@ -176,7 +176,7 @@ export class Runner {
           result.logs.filter((line) => line.level === "log").map((line) => line.text),
         );
       }
-      return judgeStatic(check, files["index.html"] ?? "");
+      return judgeStatic(check, files["index.html"] ?? "", files["style.css"] ?? "");
     });
     return result;
   }
@@ -222,11 +222,11 @@ function logLine(message: Message): LogLine {
 }
 
 /** HTML checks read the page as written, with scripts off, the same way the server does. */
-export function judgeStatic(check: Check, html: string): CheckResult {
+export function judgeStatic(check: Check, html: string, css = ""): CheckResult {
   if (check.kind === "doctype")
     return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
   const page = new DOMParser().parseFromString(html, "text/html");
-  return judgeHtml(check, page);
+  return judgeHtml(check, page, css);
 }
 
 async function withTimeout(promise: Promise<void>, ms: number) {

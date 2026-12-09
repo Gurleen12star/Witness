@@ -161,7 +161,7 @@ export const quickjsGrader: Grader = {
         if (check.kind === "doctype")
           return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
         if (!dom) return { label: check.label, passed: false };
-        return judgeHtml(check, dom.window.document);
+        return judgeHtml(check, dom.window.document, files["style.css"] ?? "");
       });
     } finally {
       run?.dispose();
