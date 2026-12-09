@@ -188,6 +188,36 @@ const CASES = [
     lessons: ["js-11-1", "js-11-2", "js-12-1", "js-12-2"],
   },
   {
+    stack: "HTML semantic layout",
+    task: "html-6-medium",
+    file: "index.html",
+    lessons: ["html-5-1", "html-5-2", "html-6-1", "html-6-2"],
+  },
+  {
+    stack: "HTML validating forms",
+    task: "html-7-hard",
+    file: "index.html",
+    lessons: ["html-6-1", "html-6-2", "html-7-1", "html-7-2"],
+  },
+  {
+    stack: "HTML accessible tables",
+    task: "html-9-hard",
+    file: "index.html",
+    lessons: ["html-8-1", "html-8-2", "html-9-1", "html-9-2"],
+  },
+  {
+    stack: "HTML structured data",
+    task: "html-10-hard",
+    file: "index.html",
+    lessons: ["html-9-1", "html-9-2", "html-10-1", "html-10-2"],
+  },
+  {
+    stack: "HTML ARIA",
+    task: "html-12-hard",
+    file: "index.html",
+    lessons: ["html-11-1", "html-11-2", "html-12-1", "html-12-2"],
+  },
+  {
     stack: "React",
     task: "react-2-medium",
     file: "App.jsx",
