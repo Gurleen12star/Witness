@@ -48,6 +48,9 @@ async function pasteCode(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   await page.keyboard.insertText(text);
+  // The editor takes this as typing: a bracket it closed on an earlier line is left after the text.
+  await page.keyboard.press("ControlOrMeta+Shift+End");
+  await page.keyboard.press("Delete");
 }
 
 const run = (page: Page) => page.getByRole("button", { name: /^Run/ }).click();
@@ -58,6 +61,30 @@ const CASES = [
     task: "pg-2-easy",
     file: "answer.sql",
     lessons: ["pg-1-1", "pg-1-2", "pg-2-1", "pg-2-2"],
+  },
+  {
+    stack: "SQL schema design",
+    task: "pg-7-hard",
+    file: "answer.sql",
+    lessons: ["pg-6-1", "pg-6-2", "pg-7-1", "pg-7-2"],
+  },
+  {
+    stack: "SQL roles and triggers",
+    task: "pg-8-medium",
+    file: "answer.sql",
+    lessons: ["pg-7-1", "pg-7-2", "pg-8-1", "pg-8-2"],
+  },
+  {
+    stack: "SQL audit trigger",
+    task: "pg-8-hard",
+    file: "answer.sql",
+    lessons: ["pg-7-1", "pg-7-2", "pg-8-1", "pg-8-2"],
+  },
+  {
+    stack: "SQL partitions",
+    task: "pg-9-hard",
+    file: "answer.sql",
+    lessons: ["pg-8-1", "pg-8-2", "pg-9-1", "pg-9-2"],
   },
   {
     stack: "React",
