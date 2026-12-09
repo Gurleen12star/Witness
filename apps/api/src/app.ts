@@ -1,4 +1,5 @@
 import cookie from "@fastify/cookie";
+import type { GitHubConnector } from "./modules/github/service.js";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import Fastify, {
@@ -30,6 +31,8 @@ export type Deps = {
   grader: Grader;
   /** Azure OpenAI for Witty, where configured; empty otherwise. */
   ai: CoachAi;
+  /** Saving tests to students' GitHub repositories, where configured. */
+  github: GitHubConnector | null;
 };
 
 declare module "fastify" {

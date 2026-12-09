@@ -71,6 +71,7 @@ export async function createHarness(
       providers: {},
       grader: quickjsGrader,
       ai: {},
+      github: null,
       ...overrides,
     },
     async (instance) => {

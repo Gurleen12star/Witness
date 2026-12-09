@@ -37,6 +37,15 @@ const schema = z
     GITHUB_CLIENT_ID: z.string().min(1).optional(),
     GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
     /*
+     * Saving test answers to students' own GitHub repositories: on with the GitHub id and secret
+     * above and this key (32 random bytes, base64), which seals their tokens. The callback to
+     * allow is {API_ORIGIN}/auth/oauth/github/callback/repo (under the sign-in one).
+     */
+    GITHUB_TOKEN_KEY: z
+      .string()
+      .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64")
+      .optional(),
+    /*
      * Azure OpenAI, for Witty. Without these, Witty answers with its built-in brain and voice
      * uses the browser's own speech recognition and synthesis.
      */

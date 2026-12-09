@@ -144,6 +144,25 @@ export interface LessonProgressTable {
   completed_at: Defaulted<Date>;
 }
 
+export interface GitHubLinksTable {
+  user_id: string;
+  login: string;
+  token: Buffer;
+  repo_full_name: string | null;
+  repo_url: string | null;
+  repo_branch: string | null;
+  connected_at: Defaulted<Date>;
+}
+
+export interface GitHubPushesTable {
+  test_session_id: string;
+  user_id: string;
+  repo_full_name: string;
+  commit_sha: string;
+  commit_url: string;
+  pushed_at: Defaulted<Date>;
+}
+
 export interface PlacementsTable {
   user_id: string;
   course_id: string;
@@ -262,6 +281,8 @@ export interface Database {
   coach_messages: CoachMessagesTable;
   coach_memory: CoachMemoryTable;
   placements: PlacementsTable;
+  github_links: GitHubLinksTable;
+  github_pushes: GitHubPushesTable;
 }
 
 export type User = Selectable<UsersTable>;

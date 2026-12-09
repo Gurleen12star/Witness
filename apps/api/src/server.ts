@@ -6,7 +6,10 @@ import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
 import { createAzureAi } from "./modules/coach/azure.js";
+import { githubClient } from "./modules/github/client.js";
+import { GITHUB_CALLBACK_PATH } from "./modules/github/routes.js";
 import { createWorkerGrader } from "./modules/grading/pool.js";
+import { secretBox } from "./lib/secretbox.js";
 import { createProviders } from "./modules/oauth/providers.js";
 import { registerRoutes } from "./routes.js";
 
@@ -28,6 +31,17 @@ const app = await buildApp(
     providers: createProviders(config, systemClock),
     grader,
     ai: createAzureAi(config),
+    github:
+      config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET && config.GITHUB_TOKEN_KEY
+        ? {
+            api: githubClient(
+              config.GITHUB_CLIENT_ID,
+              config.GITHUB_CLIENT_SECRET,
+              `${config.API_ORIGIN}${GITHUB_CALLBACK_PATH}`,
+            ),
+            box: secretBox(config.GITHUB_TOKEN_KEY),
+          }
+        : null,
     // Filled in below, once the app's logger exists.
     mailer: { send: () => Promise.reject(new Error("mailer not ready")) },
   },

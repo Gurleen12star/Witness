@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { authRoutes } from "./modules/auth/routes.js";
 import { oauthRoutes } from "./modules/oauth/routes.js";
 import { coachRoutes } from "./modules/coach/routes.js";
+import { githubCallbackRoute, githubRoutes } from "./modules/github/routes.js";
 import { learnRoutes } from "./modules/learn/routes.js";
 import { onboardingRoutes } from "./modules/onboarding/routes.js";
 
@@ -42,4 +43,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     },
     { prefix: "/coach" },
   );
+  await app.register(
+    (instance, _options, done) => {
+      githubRoutes(instance);
+      done();
+    },
+    { prefix: "/github" },
+  );
+  await app.register((instance, _options, done) => {
+    githubCallbackRoute(instance);
+    done();
+  });
 }

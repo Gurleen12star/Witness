@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { forbidden } from "../../lib/errors.js";
+import { AppError, forbidden } from "../../lib/errors.js";
+import { pushTest } from "../github/service.js";
 import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
 import {
@@ -199,15 +200,24 @@ export function learnRoutes(app: FastifyInstance) {
   app.post("/test-sessions/:id/submit", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `submit:user:${user.id}`, SUBMIT_LIMIT, deps.clock.now());
-    return {
-      result: await submitTest(
-        deps.db,
-        deps.grader,
-        user.id,
-        sessionParams.parse(request.params).id,
-        deps.clock.now(),
-      ),
-    };
+    const result = await submitTest(
+      deps.db,
+      deps.grader,
+      user.id,
+      sessionParams.parse(request.params).id,
+      deps.clock.now(),
+    );
+    // A student with a GitHub repository gets each test saved to it. The result never waits on
+    // GitHub failing: they can save it again from the result.
+    if (deps.github && !result.github) {
+      try {
+        result.github = await pushTest(deps.db, deps.github, user.id, result.sessionId);
+      } catch (error) {
+        if (!(error instanceof AppError) || error.status >= 500)
+          request.log.warn({ err: error }, "saving a test to GitHub failed");
+      }
+    }
+    return { result };
   });
 
   app.get("/test-sessions/:id/result", { preHandler: authenticate }, async (request) => {

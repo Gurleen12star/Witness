@@ -71,3 +71,19 @@ describe("passwords", () => {
     expect(stored).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
   });
 });
+
+describe("secret box", () => {
+  it("seals and opens a secret, and refuses one that was changed", async () => {
+    const { secretBox } = await import("./secretbox.js");
+    const { randomBytes } = await import("node:crypto");
+    const box = secretBox(randomBytes(32).toString("base64"));
+    const sealed = box.seal("gho_example");
+    expect(sealed.includes(Buffer.from("gho_example"))).toBe(false);
+    expect(box.open(sealed)).toBe("gho_example");
+    expect(box.seal("gho_example").equals(sealed)).toBe(false);
+    const tampered = Buffer.from(sealed);
+    tampered[tampered.length - 1] = (tampered[tampered.length - 1] ?? 0) ^ 1;
+    expect(() => box.open(tampered)).toThrow();
+    expect(() => secretBox(randomBytes(16).toString("base64"))).toThrow(/32 bytes/);
+  });
+});

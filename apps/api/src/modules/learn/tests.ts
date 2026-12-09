@@ -26,6 +26,7 @@ import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
 import { jsonb, stackOf } from "./service.js";
+import { pushOf } from "../github/service.js";
 import { placementOffered, recordPlacement, skippedModules } from "./placement.js";
 import { flowchartCounts } from "./tasks.js";
 
@@ -457,7 +458,9 @@ export async function resultOf(
     };
   });
   const outcome = placement ? placementOutcome(placement, questions) : null;
+  const github = await pushOf(db, sessionId);
   return {
+    github,
     sessionId: row.id,
     testId: row.test_id,
     passed: row.passed ?? false,

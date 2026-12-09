@@ -252,6 +252,8 @@ export type TestResult = {
   submittedAt: string;
   /** For a placement test: whether they tested out, and the modules they skip. */
   placement: { testedOut: boolean; skippedModules: string[] } | null;
+  /** The commit it was saved in, on the student's GitHub repository. */
+  github?: { sha: string; url: string; repo: string } | null;
   questions: {
     taskId: string;
     title: string;
