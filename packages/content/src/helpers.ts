@@ -181,6 +181,17 @@ export const scenario = (label: string, steps: ScenarioStep[], expect: DomExpect
   expect,
 });
 
+/**
+ * A scenario for an app that talks to a server or has several pages: `api` is the server it talks
+ * to, `sent` the requests it must make, and `at` the page it starts on.
+ */
+export const scenarioWith = (
+  label: string,
+  steps: ScenarioStep[],
+  expect: DomExpect[],
+  extra: Pick<Extract<Check, { kind: "scenario" }>, "api" | "sent" | "at">,
+): Check => ({ ...scenario(label, steps, expect), ...extra });
+
 /** An Express task's check: send a request, and say the status and body that must come back. */
 export const request = (
   method: string,

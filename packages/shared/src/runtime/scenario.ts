@@ -249,7 +249,9 @@ function scenarioRuntime() {
             const options = Array.from(el.querySelectorAll("option")) as any[];
             if (!options.some((option) => option.value === step.value))
               throw new Error(`${step.select} has no option with the value "${step.value}".`);
-            for (const option of options) option.selected = option.value === step.value;
+            // The engine's selected setter un-selects the old option itself, so only ever set the new one.
+            const chosen = options.find((option) => option.value === step.value);
+            if (chosen) chosen.selected = true;
           }
           el.dispatchEvent(event("change"));
         } else if ("submit" in step) {

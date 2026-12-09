@@ -543,6 +543,7 @@ describe("grading React tasks", () => {
             const [on, setOn] = useState(false);
             const [color, setColor] = useState("red");
             const [size, setSize] = useState("s");
+            const [mid, setMid] = useState("s");
             return (
               <div>
                 <input id="c" type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
@@ -552,6 +553,12 @@ describe("grading React tasks", () => {
                   <option value="blue">Blue</option>
                 </select>
                 <p id="col">{color}</p>
+                <select id="mid" value={mid} onChange={(e) => setMid(e.target.value)}>
+                  <option value="s">S</option>
+                  <option value="m">M</option>
+                  <option value="l">L</option>
+                </select>
+                <p id="midv">{mid}</p>
                 <input id="rs" type="radio" name="z" checked={size === "s"} onChange={() => setSize("s")} />
                 <input id="rl" type="radio" name="z" checked={size === "l"} onChange={() => setSize("l")} />
                 <p id="size">{size}</p>
@@ -580,6 +587,11 @@ describe("grading React tasks", () => {
           "select",
           [{ select: "#sel", value: "blue" }],
           [{ selector: "#col", text: "blue" }],
+        ),
+        scenario(
+          "select the middle of three",
+          [{ select: "#mid", value: "m" }],
+          [{ selector: "#midv", text: "m" }],
         ),
         scenario(
           "radio",

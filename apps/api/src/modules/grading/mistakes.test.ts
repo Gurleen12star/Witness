@@ -181,6 +181,214 @@ const MISTAKES: Mistake[] = [
     from: "where id = 7 and taken = false",
     to: "where id = 7",
   },
+  /* ------------------------------------------------------------ React: forms */
+  {
+    id: "react-4-easy",
+    why: "the spaces are not trimmed, so the greeting has them",
+    file: "App.jsx",
+    from: 'name.trim() || "stranger"',
+    to: 'name || "stranger"',
+  },
+  {
+    id: "react-4-easy",
+    why: "an empty box greets nobody ('Hello, !')",
+    file: "App.jsx",
+    from: 'name.trim() || "stranger"',
+    to: "name.trim()",
+  },
+  {
+    id: "react-4-medium",
+    why: "an email only has to contain an @",
+    file: "App.jsx",
+    from: "/^\\S+@\\S+\\.\\S+$/.test(email)",
+    to: 'email.includes("@")',
+  },
+  {
+    id: "react-4-medium",
+    why: "a password of 6 characters is accepted",
+    file: "App.jsx",
+    from: "password.length < 8",
+    to: "password.length < 6",
+  },
+  {
+    id: "react-4-medium",
+    why: "the welcome shows even when there are errors",
+    file: "App.jsx",
+    from: "if (Object.keys(found).length === 0) setDone(true);",
+    to: "setDone(true);",
+  },
+  {
+    id: "react-4-medium",
+    why: "the terms box is never checked",
+    file: "App.jsx",
+    from: 'if (!terms) found.terms = "Accept the terms to continue";',
+    to: "",
+  },
+  {
+    id: "react-4-medium",
+    why: "only the first problem is shown",
+    file: "App.jsx",
+    from: "if (password.length < 8)",
+    to: "else if (password.length < 8)",
+  },
+  {
+    id: "react-4-medium",
+    why: "the email is flagged while it is still being typed",
+    file: "App.jsx",
+    from: '<input id="email" value={email} onChange={(e) => setEmail(e.target.value)} />',
+    to: '<input id="email" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({ email: "Enter a valid email" }); }} />',
+  },
+  {
+    id: "react-4-hard",
+    why: "gift wrap is charged for every item",
+    file: "App.jsx",
+    from: "PRICES[size] * count + (gift ? 20 : 0)",
+    to: "(PRICES[size] + (gift ? 20 : 0)) * count",
+  },
+  {
+    id: "react-4-hard",
+    why: "a quantity of 2.5 is accepted",
+    file: "App.jsx",
+    from: "Number.isInteger(count) && ",
+    to: "",
+  },
+  {
+    id: "react-4-hard",
+    why: "11 is accepted",
+    file: "App.jsx",
+    from: "count <= 10",
+    to: "count <= 11",
+  },
+  {
+    id: "react-4-hard",
+    why: "the total is not zero for a wrong quantity",
+    file: "App.jsx",
+    from: "valid ? PRICES[size] * count + (gift ? 20 : 0) : 0",
+    to: "PRICES[size] * count + (gift ? 20 : 0)",
+  },
+  {
+    id: "react-4-hard",
+    why: "the receipt leaves out the gift wrap",
+    file: "App.jsx",
+    from: '(gift ? ", gift wrapped" : "")',
+    to: '""',
+  },
+  {
+    id: "react-4-hard",
+    why: "a wrong order still gets a receipt",
+    file: "App.jsx",
+    from: "if (!valid) return;\n    setReceipt",
+    to: "setReceipt",
+  },
+
+  /* ------------------------------------------------------- React: fetching data */
+  {
+    id: "react-5-easy",
+    why: "the loading message never goes",
+    file: "App.jsx",
+    from: '{loading && <p id="status">Loading...</p>}',
+    to: '<p id="status">Loading...</p>',
+  },
+  {
+    id: "react-5-medium",
+    why: "an error status is not treated as an error",
+    file: "App.jsx",
+    from: 'if (!response.ok) throw new Error("bad status");',
+    to: "",
+  },
+  {
+    id: "react-5-medium",
+    why: "Try again only shows Loading, and never asks again",
+    file: "App.jsx",
+    from: "onClick={load}",
+    to: 'onClick={() => setStatus("loading")}',
+  },
+  {
+    id: "react-5-hard",
+    why: "the typed text is added instead of the note the server sent",
+    file: "App.jsx",
+    from: "setNotes((now) => [...now, note]);",
+    to: "setNotes((now) => [...now, { id: now.length + 100, text: clean }]);",
+  },
+  {
+    id: "react-5-hard",
+    why: "the text is not trimmed, so a blank note is sent",
+    file: "App.jsx",
+    from: "const clean = text.trim();",
+    to: "const clean = text;",
+  },
+  {
+    id: "react-5-hard",
+    why: "the button stays disabled after saving",
+    file: "App.jsx",
+    from: ".catch(() => setFailed(true))\n      .finally(() => setSaving(false));",
+    to: ".catch(() => setFailed(true));",
+  },
+  {
+    id: "react-5-hard",
+    why: "the box is cleared even when the save fails",
+    file: "App.jsx",
+    from: ".catch(() => setFailed(true))",
+    to: '.catch(() => { setFailed(true); setText(""); })',
+  },
+  {
+    id: "react-5-hard",
+    why: "a failed save is added to the list anyway",
+    file: "App.jsx",
+    from: 'if (!response.ok) throw new Error("bad status");',
+    to: "",
+  },
+
+  /* ------------------------------------------------------------ React: routing */
+  {
+    id: "react-6-easy",
+    why: "an anchor reloads the page instead of using a Link",
+    file: "App.jsx",
+    from: '<Link id="about-link" to="/about">\n          About\n        </Link>',
+    to: '<a id="about-link" href="/about">About</a>',
+  },
+  {
+    id: "react-6-medium",
+    why: "the id from the address is compared as text",
+    file: "App.jsx",
+    from: "item.id === Number(id)",
+    to: "item.id === id",
+  },
+  {
+    id: "react-6-medium",
+    why: "the menu link is a Link, so it never shows as active",
+    file: "App.jsx",
+    from: '<NavLink id="students-link" to="/students">\n          Students\n        </NavLink>',
+    to: '<Link id="students-link" to="/students">Students</Link>',
+  },
+  {
+    id: "react-6-hard",
+    why: "a name of spaces gets in",
+    file: "App.jsx",
+    from: "const clean = name.trim();",
+    to: "const clean = name;",
+  },
+  {
+    id: "react-6-hard",
+    why: "logging out leaves the name, so the dashboard stays open",
+    file: "App.jsx",
+    from: "onLogout={() => setUser(null)}",
+    to: "onLogout={() => {}}",
+  },
+  {
+    id: "react-6-hard",
+    why: "the dashboard is open to anyone",
+    file: "App.jsx",
+    from: 'if (!user) return <Navigate to="/login" replace />;',
+    to: "",
+  },
+  {
+    id: "react-it-5",
+    why: "an error status is shown as a quote",
+    file: "App.jsx",
+    from: 'if (!response.ok) throw new Error("bad status");',
+    to: "",
+  },
 ];
 
 describe("hidden checks catch the mistakes students really make", () => {
@@ -208,6 +416,12 @@ describe("hidden checks catch the mistakes students really make", () => {
         task.language,
       );
       expect(results.some((result) => !result.passed)).toBe(true);
+      // A broken file would fail every check and prove nothing: a React mistake must still run.
+      if (task.language === "react")
+        expect(
+          results.some((result) => result.passed),
+          `${id}: the mistake breaks the app so badly that nothing runs`,
+        ).toBe(true);
     },
     120_000,
   );
