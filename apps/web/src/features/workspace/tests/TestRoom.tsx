@@ -241,7 +241,13 @@ export function TestRoom({ source, testId, fontSize, onRunning, onNotice, placem
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(260px,300px)]">
       <div className="min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:border-r">
         {result ? (
-          <Results result={result} current={current} onPick={setCurrent} placement={placement} />
+          <Results
+            result={result}
+            current={current}
+            onPick={setCurrent}
+            placement={placement}
+            source={source}
+          />
         ) : session && question ? (
           <article aria-labelledby="test-question" className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2">
@@ -554,16 +560,81 @@ function Intro({
   );
 }
 
+/** Where a submitted test lives on GitHub, or a button to put it there. */
+function SavedToGitHub({ source, result }: { source: LearnSource; result: TestResult }) {
+  const [push, setPush] = useState(result.github ?? null);
+  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    if (push) return;
+    let live = true;
+    source.github.status().then(
+      (status) => {
+        if (live) setReady(status.connected && status.repo !== null);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [source, push]);
+
+  if (push)
+    return (
+      <p className="mt-2 text-[0.8125rem] text-ink/85">
+        Saved to GitHub:{" "}
+        <a
+          href={push.url}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium break-all text-ink underline underline-offset-2"
+        >
+          your commit in {push.repo}
+        </a>
+      </p>
+    );
+  if (!ready) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+      <button
+        type="button"
+        disabled={state === "saving"}
+        onClick={() => {
+          setState("saving");
+          source.github.push(result.sessionId).then(
+            (saved) => setPush(saved),
+            (error: unknown) => {
+              setState("failed");
+              setProblem(error instanceof LearnError ? error.message : "GitHub didn't answer.");
+            },
+          );
+        }}
+        className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-canvas px-3 font-semibold text-ink hover:border-ink disabled:opacity-60"
+      >
+        {state === "saving" ? "Saving…" : "Save to GitHub"}
+      </button>
+      {state === "failed" && (
+        <span role="alert" className="text-signal">
+          {problem}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Results({
   result,
   current,
   onPick,
   placement,
+  source,
 }: {
   result: TestResult;
   current: number;
   onPick: (index: number) => void;
   placement?: PlacementRoom | undefined;
+  source: LearnSource;
 }) {
   const percent = result.max ? Math.round((result.points / result.max) * 100) : 0;
   const question = result.questions[current];
@@ -606,6 +677,7 @@ function Results({
             ? " It was submitted for you (time ran out, or the tab was left twice)."
             : ""}
         </p>
+        <SavedToGitHub source={source} result={result} />
       </div>
       <nav aria-label="Answers" className="mt-4 grid gap-1.5">
         {result.questions.map((entry, index) => (

@@ -440,6 +440,16 @@ export function localSource(): LearnSource {
           : Promise.reject(new LearnError("refused", "Results show once the test is submitted."));
       },
     },
+    // The preview has no accounts, so nothing to connect to GitHub.
+    github: {
+      status: () =>
+        Promise.resolve({ available: false, connected: false, login: null, repo: null }),
+      connectUrl: () => "",
+      chooseRepo: () =>
+        Promise.reject(new LearnError("refused", "GitHub needs a Witness account.")),
+      disconnect: () => Promise.resolve(),
+      push: () => Promise.reject(new LearnError("refused", "GitHub needs a Witness account.")),
+    },
     coach: {
       ask(question) {
         const task = getTask(question.refId);

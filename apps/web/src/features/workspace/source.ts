@@ -51,6 +51,15 @@ export interface LearnSource {
     submit(sessionId: string): Promise<TestResult>;
     result(sessionId: string): Promise<TestResult>;
   };
+  github: {
+    status(): Promise<GitHubStatus>;
+    /** Where the browser goes to connect GitHub (a page on the API that sends it to GitHub). */
+    connectUrl(): string;
+    chooseRepo(name: string): Promise<{ fullName: string; url: string }>;
+    disconnect(): Promise<void>;
+    /** Saves a submitted test to the student's repository. */
+    push(sessionId: string): Promise<GitHubPush>;
+  };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
     history(refId: string): Promise<CoachMessage[]>;
@@ -69,6 +78,15 @@ export type CoachQuestion = {
   cursorLine: number;
   run: CoachRun | null;
 };
+
+export type GitHubStatus = {
+  available: boolean;
+  connected: boolean;
+  login: string | null;
+  repo: { fullName: string; url: string } | null;
+};
+
+export type GitHubPush = { sha: string; url: string; repo: string };
 
 export type CoachMessage = { id: string; role: "student" | "witty"; text: string; at: string };
 
@@ -236,6 +254,23 @@ export function remoteSource(config: AuthConfig): LearnSource {
             `learn/test-sessions/${encodeURIComponent(sessionId)}/result`,
           )
         ).result,
+    },
+    github: {
+      status: async () => (await call<{ github: GitHubStatus }>(config, "github/status")).github,
+      connectUrl: () => endpoint(apiBase(config), "github/connect"),
+      chooseRepo: async (name) =>
+        (
+          await call<{ repo: { fullName: string; url: string } }>(
+            config,
+            "github/repo",
+            post({ name }),
+          )
+        ).repo,
+      disconnect: async () => {
+        await call(config, "github", { method: "DELETE" });
+      },
+      push: async (sessionId) =>
+        (await call<{ push: GitHubPush }>(config, "github/pushes", post({ sessionId }))).push,
     },
     coach: {
       ask: async (question) =>

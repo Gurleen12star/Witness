@@ -1,6 +1,8 @@
 import type { CourseOutline, PlacementView, Workspace } from "@witness/content";
 import { useEffect, useRef, useState } from "react";
+import { GitHubCard } from "./GitHubCard";
 import { courseShare, locate, tasksOpen, testState, type View } from "./progress";
+import type { LearnSource } from "./source";
 
 type Props = {
   open: boolean;
@@ -8,6 +10,8 @@ type Props = {
   workspace: Workspace;
   current: View | null;
   onOpen: (view: View) => void;
+  /** For the GitHub card; without one, no card. */
+  source?: LearnSource | undefined;
 };
 
 /**
@@ -15,7 +19,7 @@ type Props = {
  * modules, with what's done, what's open and what's coming. A modal dialog: focus stays inside
  * until it closes, and Escape closes it.
  */
-export function CourseDrawer({ open, onClose, workspace, current, onOpen }: Props) {
+export function CourseDrawer({ open, onClose, workspace, current, onOpen, source }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const here = current ? locate(workspace.courses, current) : undefined;
   const hereCourse = here?.course.id ?? null;
@@ -80,6 +84,7 @@ export function CourseDrawer({ open, onClose, workspace, current, onOpen }: Prop
           aria-label="Courses"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3"
         >
+          {source && open && <GitHubCard source={source} />}
           <ol className="grid gap-1">
             {workspace.courses.map((course, index) => (
               <CourseItem

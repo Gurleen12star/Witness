@@ -48,6 +48,14 @@ type Content =
 
 type Pane = "learn" | "code" | "coach";
 
+const GITHUB_OUTCOMES: Record<string, string> = {
+  connected: "GitHub is connected. Choose your repository in the course map.",
+  cancelled: "GitHub wasn't connected. You can connect it from the course map any time.",
+  failed: "Connecting GitHub didn't work. Try again from the course map.",
+  unavailable: "Saving to GitHub isn't set up on this server yet.",
+  signed_out: "Log in first, then connect GitHub.",
+};
+
 export type EditorState = { files: Files; flowchart: Flowchart | null; given: boolean };
 
 const EMPTY: EditorState = { files: { "index.html": "" }, flowchart: null, given: false };
@@ -61,7 +69,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [content, setContent] = useState<Content>({ kind: "loading" });
   const [editor, setEditor] = useState<EditorState>(EMPTY);
   const [pane, setPane] = useState<Pane>("learn");
-  const [drawer, setDrawer] = useState(false);
+  // Back from connecting GitHub: say how it went, and open the course map where the card is.
+  const [githubBack] = useState(() => new URLSearchParams(window.location.search).get("github"));
+  const [drawer, setDrawer] = useState(() => githubBack === "connected");
   // The workspace renders in the browser only, so the stored choice can be read straight away.
   const [tour, setTour] = useState(() => !tourDone());
   const [coachOpen, setCoachOpen] = useState(false);
@@ -83,7 +93,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [undo, setUndo] = useState<EditorState | null>(null);
   const [celebrate, setCelebrate] = useState(0);
   const [submission, setSubmission] = useState<SubmitResult | null>(null);
-  const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; at: number } | null>(() =>
+    githubBack
+      ? { text: GITHUB_OUTCOMES[githubBack] ?? GITHUB_OUTCOMES.failed ?? "", at: 0 }
+      : null,
+  );
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "offline">("idle");
   const [fontSize, setFontSize] = useEditorSize();
   const editing = useRef(false);
@@ -395,6 +409,17 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   }, [content.kind, setFontSize]);
 
   useEffect(() => {
+    if (!githubBack) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("github");
+    try {
+      window.history.replaceState(null, "", url);
+    } catch {
+      // Some embedded views refuse history changes.
+    }
+  }, [githubBack]);
+
+  useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
@@ -455,6 +480,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           workspace={data}
           current={view}
           onOpen={open}
+          source={source}
         />
       )}
 
