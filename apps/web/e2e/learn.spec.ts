@@ -306,6 +306,21 @@ test.describe("writing and running code", () => {
     });
   });
 
+  test("Witty writes CSS into style.css, and that file opens", async ({ page }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, []);
+    await page.goto("/learn/?lesson=css-3-1");
+    await page.getByRole("button", { name: "Start in the editor" }).click();
+    await expect(page.locator("[data-editor=monaco] .view-lines")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Make a centred column" }).click();
+    await expect(page.getByRole("tab", { name: "style.css" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.locator("[data-editor=monaco] .view-lines")).toContainText("margin: 0 auto");
+    await expect(page.locator(".editor-line-witty")).toHaveCount(4);
+  });
+
   test("Witty writes with the student in a lesson, and only hints in a task before submitting", async ({
     page,
   }) => {

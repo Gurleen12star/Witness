@@ -107,6 +107,13 @@ export function CodeArea({
         .sort((a, b) => a.localeCompare(b))
     : FILE_NAMES.filter((name) => files[name] !== undefined);
   const [active, setActive] = useState<FilePath>(names[0] ?? "index.html");
+  // When Witty writes in a file, that file opens, so the student sees the tinted lines.
+  const [seenMarks, setSeenMarks] = useState(marks);
+  if (marks !== seenMarks) {
+    setSeenMarks(marks);
+    const written = marks.find((mark) => mark.tone === "witty");
+    if (written && files[written.file] !== undefined) setActive(written.file);
+  }
   const file: FilePath | null = names.includes(active)
     ? active
     : (names[0] ?? (project ? null : "index.html"));
