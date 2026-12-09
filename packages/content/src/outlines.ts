@@ -326,21 +326,37 @@ export const COURSES: Course[] = [
         ],
       ],
       intermediate: [
-        ["Flexbox", "Rows and columns that share space."],
-        ["Grid", "Two-dimensional layouts."],
-        ["Responsive design", "Media queries and fluid sizes."],
-        ["Transitions and animation", "Motion that helps, and respecting reduced motion."],
+        ["Flexbox", "Rows and columns that share space.", ["css-5-1", "css-5-2"]],
+        ["Grid", "Two-dimensional layouts.", ["css-6-1", "css-6-2"]],
+        ["Responsive design", "Media queries and fluid sizes.", ["css-7-1", "css-7-2"]],
+        [
+          "Transitions and animation",
+          "Motion that helps, and respecting reduced motion.",
+          ["css-8-1", "css-8-2"],
+        ],
       ],
       advanced: [
-        ["Custom properties and themes", "Variables, light and dark themes."],
-        ["Architecture", "Naming, layers and keeping CSS maintainable."],
-        ["Modern CSS", "Container queries, :has() and nesting."],
+        [
+          "Custom properties and themes",
+          "Variables, light and dark themes.",
+          ["css-9-1", "css-9-2"],
+        ],
+        ["Architecture", "Naming, layers and keeping CSS maintainable.", ["css-10-1", "css-10-2"]],
+        ["Modern CSS", "Container queries, :has() and nesting.", ["css-11-1", "css-11-2"]],
       ],
     },
     {
       foundation: [
         ["css-ft-1", "css-ft-2"],
         ["css-ft-3", "css-ft-4"],
+      ],
+      intermediate: [
+        ["css-it-1", "css-it-2"],
+        ["css-it-3", "css-it-4"],
+      ],
+      advanced: [
+        ["css-at-1", "css-at-2"],
+        ["css-at-3", "css-at-4"],
       ],
     },
   ),

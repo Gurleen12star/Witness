@@ -416,7 +416,6 @@ export const htmlMoreTasks: Task[] = [
       count("img[width][height]", "Every image has a size", 3, 3),
       count("img[loading='lazy']", "Two lazy images", 2, 2),
       attr("img.hero", "fetchpriority", "The hero is high priority", "high"),
-      count("img.hero[loading]", "The hero is not lazy", 0, 0),
     ],
     hints: [
       "One attribute for the size problem, one for the loading problem.",

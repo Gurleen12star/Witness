@@ -21,6 +21,8 @@ import { htmlMoreTasks } from "./html/more-tasks.js";
 import { cssLessons, cssTasks } from "./css/content.js";
 import { gitLessons } from "./git/lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
+import { cssMoreLessons } from "./css/more-lessons.js";
+import { cssMoreTasks } from "./css/more-tasks.js";
 import { jsAdvancedLessons } from "./javascript/advanced-lessons.js";
 import { jsAdvancedTasks } from "./javascript/advanced-tasks.js";
 import { jsLevelTestTasks } from "./javascript/level-tests.js";
@@ -72,6 +74,7 @@ export const LESSONS: Lesson[] = [
   ...htmlMoreLessons,
   ...gitLessons,
   ...cssLessons,
+  ...cssMoreLessons,
   ...jsLessons,
   ...jsLoopLessons,
   ...jsIntermediateLessons,
@@ -91,6 +94,7 @@ export const TASKS: Task[] = [
   ...htmlTasks,
   ...htmlMoreTasks,
   ...cssTasks,
+  ...cssMoreTasks,
   ...jsTasks,
   ...jsLoopTasks,
   ...jsIntermediateTasks,

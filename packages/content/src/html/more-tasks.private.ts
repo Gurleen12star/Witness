@@ -243,6 +243,7 @@ export const htmlMoreTasksPrivate: Record<string, TaskPrivate> = {
   "html-11-easy": {
     hiddenChecks: [
       attr("img.hero", "width", "The hero has a width"),
+      count("img.hero[loading]", "The hero is not lazy", 0, 0),
       attr("img.hero", "height", "The hero has a height"),
       count("img", "Three images", 3, 3),
       count(".gallery img[loading='lazy']", "The gallery is lazy", 2, 2),
