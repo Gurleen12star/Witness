@@ -73,9 +73,11 @@ const BUDGETS = [
   { label: "React task runtime", files: lazy.filter(isReactRuntime), maxBytes: 55 * KB },
   { label: "SQL engine worker", files: lazy.filter(isSqlWorker), maxBytes: 110 * KB },
   { label: "Line art", files: lazy.filter(isLineArt), maxBytes: 40 * KB },
-  // The preview carries the lesson text, tasks and checks of every course that is written: four
-  // front end languages and three stacks. Builds with an API never include this chunk.
-  { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 90 * KB },
+  // The preview carries the lesson text, tasks and checks of every course that is written: HTML,
+  // CSS, JavaScript and Git in full (about 190 lessons and tasks), React, Node and PostgreSQL.
+  // It loads only when the workspace opens, and builds with an API never include it: they fetch
+  // one lesson or task at a time. Splitting it by course is the next step if it grows again.
+  { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
   {
     label: "Lazy chunk",
     files: lazy.filter(
