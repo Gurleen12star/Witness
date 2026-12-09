@@ -74,6 +74,17 @@ function course(
  * order, and the questions of the Foundation test (two sets, one question for each module).
  */
 const WRITTEN: Partial<Record<CourseId, { lessons: string[][]; test: string[][] }>> = {
+  node_express: {
+    lessons: [
+      ["node-1-1", "node-1-2"],
+      ["node-2-1", "node-2-2"],
+      ["node-3-1", "node-3-2"],
+    ],
+    test: [
+      ["node-ft-1", "node-ft-2", "node-ft-3"],
+      ["node-ft-4", "node-ft-5", "node-ft-6"],
+    ],
+  },
   react: {
     lessons: [
       ["react-1-1", "react-1-2"],

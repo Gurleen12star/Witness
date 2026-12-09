@@ -171,12 +171,18 @@ create table students (
   "pg-2-hard": {
     hiddenChecks: [
       rows(
-        "Works for any class: Surat has 4 students but only 3 with marks, Agra only 1",
+        "Works for any class: Surat has 4 students but only 3 with marks, and Agra has 3 students but only 2 with marks",
         [
           ["Surat", 3, 83.3],
           ["Kochi", 4, 78.8],
         ],
-        { setup: OTHER_CLASS, ordered: true },
+        {
+          setup: OTHER_CLASS.replace(
+            "(10, 'Pia', 'Agra', 'EC', null);",
+            "(10, 'Pia', 'Agra', 'EC', 97), (11, 'Quin', 'Agra', 'CS', null);",
+          ),
+          ordered: true,
+        },
       ),
     ],
     solution: answer(
