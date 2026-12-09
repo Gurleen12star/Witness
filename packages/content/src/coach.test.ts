@@ -100,4 +100,49 @@ describe("Witty's built-in brain", () => {
     expect(error("SyntaxError: Unexpected token")).toMatch(/syntax error on line 3/);
     expect(error("Your code ran for too long, so it was stopped.")).toMatch(/never becomes false/);
   });
+
+  it("adds a CSS rule to style.css in a CSS lesson, after what's there", () => {
+    const files = { "index.html": "<h1>Hi</h1>", "style.css": "h1 {\n  color: navy;\n}\n" };
+    const answer = offlineCoach("Make a centred column", {
+      ...base,
+      mode: "lesson",
+      files,
+      activeFile: "index.html",
+    });
+    expect(answer.edit?.file).toBe("style.css");
+    expect(answer.edit?.content).toBe(
+      "h1 {\n  color: navy;\n}\n\n.page {\n  max-width: 640px;\n  margin: 0 auto;\n}\n",
+    );
+    expect(answer.edit?.lines).toEqual([5, 6, 7, 8]);
+    // Never in a task before it's submitted.
+    expect(
+      offlineCoach("Make a centred column", { ...base, mode: "task", submitted: false, files })
+        .edit,
+    ).toBeNull();
+  });
+
+  it("explains the student's own loop from its three parts", () => {
+    const answer = offlineCoach("Explain my loop", {
+      ...base,
+      mode: "lesson",
+      files: { "script.js": "for (let i = 5; i >= 1; i--) {\n  console.log(i);\n}" },
+      activeFile: "script.js",
+    });
+    expect(answer.text).toContain("starts with i = 5");
+    expect(answer.text).toContain("checks i >= 1");
+    expect(answer.text).toContain("i-- changes i");
+  });
+
+  it("notices a stylesheet the page never links", () => {
+    const files = { "index.html": "<h1>Hi</h1>", "style.css": "h1 { color: red; }" };
+    const answer = offlineCoach("Why doesn't my style show?", { ...base, files });
+    expect(answer.text).toContain('<link rel="stylesheet" href="style.css" />');
+    const linked = {
+      ...files,
+      "index.html": '<link rel="stylesheet" href="style.css" />\n<h1>Hi</h1>',
+    };
+    expect(
+      offlineCoach("Why doesn't my style show?", { ...base, files: linked }).text,
+    ).not.toContain("never loads");
+  });
 });

@@ -58,11 +58,17 @@ const STATUS: Record<WittyMood, string> = {
   off: "Off during tests",
 };
 
-const SUGGESTIONS = {
-  lesson: ["Why doesn't my code work?", "What is href?", "Add a numbered list"],
-  task: ["Give me a nudge", "Why is a test failing?", "What does my error mean?"],
-  test: [],
-} as const;
+/** Questions to start with, by where the student is and what they're learning. */
+function suggestionsFor(mode: "lesson" | "task" | "test", refId: string | null): readonly string[] {
+  if (mode === "test") return [];
+  if (mode === "task")
+    return ["Give me a nudge", "Why is a test failing?", "What does my error mean?"];
+  if (refId?.startsWith("css-"))
+    return ["Why doesn't my style show?", "What is padding?", "Make a centred column"];
+  if (refId?.startsWith("js-"))
+    return ["Why doesn't my code work?", "What does return do?", "Explain my loop"];
+  return ["Why doesn't my code work?", "What is href?", "Add a numbered list"];
+}
 
 /**
  * Witty's column: talk or type. Captions show every word, spoken or not. What Witty may do follows
@@ -515,7 +521,7 @@ export function WittyPanel({
 
           {messages.length === 0 && (
             <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
-              {SUGGESTIONS[mode].map((suggestion) => (
+              {suggestionsFor(mode, refId).map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"

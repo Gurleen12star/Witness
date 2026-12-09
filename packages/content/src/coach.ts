@@ -125,6 +125,50 @@ const SNIPPETS: { words: string[]; html: string; say: string }[] = [
   },
 ];
 
+/** Small CSS rules Witty can add to style.css in lessons. */
+const CSS_SNIPPETS: { words: string[]; css: string; say: string }[] = [
+  {
+    words: ["centre", "center", "middle"],
+    css: ".page {\n  max-width: 640px;\n  margin: 0 auto;\n}",
+    say: 'a rule that centres a column (give an element class="page")',
+  },
+  {
+    words: ["card", "box", "border", "padding"],
+    css: ".card {\n  padding: 16px;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n}",
+    say: 'a card with padding and a border (give an element class="card")',
+  },
+  {
+    words: ["button"],
+    css: ".button {\n  display: inline-block;\n  padding: 10px 16px;\n  background-color: #2563eb;\n  color: white;\n  text-decoration: none;\n}",
+    say: 'a button style (give a link class="button")',
+  },
+  {
+    words: ["font", "text", "readable", "colour", "color"],
+    css: "body {\n  font-family: Arial, sans-serif;\n  line-height: 1.5;\n  color: #222222;\n}",
+    say: "readable body text",
+  },
+  {
+    words: ["hide", "hidden"],
+    css: ".hidden {\n  display: none;\n}",
+    say: "a class that hides things",
+  },
+];
+
+/** What a for loop in the student's code does, in words, from its three parts. */
+function explainLoop(code: string): string | null {
+  const counted = /for\s*\(\s*(?:let|var)?\s*(\w+)\s*=\s*([^;]+);\s*([^;]+);\s*([^)]+)\)/.exec(
+    code,
+  );
+  if (counted) {
+    const [, name, start, condition, step] = counted;
+    return `Your for loop starts with ${name} = ${start?.trim()}. Before every round it checks ${condition?.trim()}: while that's true, the body runs. After each round, ${step?.trim()} changes ${name}. When the check is false, the loop ends. Run it and open Replay to watch ${name} change round by round.`;
+  }
+  const looping = /while\s*\(([^)]+)\)/.exec(code);
+  if (looping)
+    return `Your while loop repeats as long as ${looping[1]?.trim()} is true. Something inside the loop must change that, or it never ends. Replay shows each round.`;
+  return null;
+}
+
 const WORDS = {
   html: Object.keys(EXPLAIN.html),
   css: Object.keys(EXPLAIN.css),
@@ -309,6 +353,20 @@ export function offlineCoach(question: string, context: CoachContext): CoachRepl
 
   if (askedError && run?.errors[0]) return explainError(run.errors[0], context);
 
+  // The most common CSS problem: the page never loads the stylesheet.
+  const page = context.files["index.html"] ?? "";
+  if (
+    (askedError || /\bstyle\b|\bcss\b/.test(q)) &&
+    (context.files["style.css"] ?? "").trim() &&
+    page.trim() &&
+    !/<link[^>]+href=["']?\.?\/?style\.css/i.test(page)
+  ) {
+    return reply(
+      'Your styles are in style.css, but the page never loads it. Add <link rel="stylesheet" href="style.css" /> inside the head of index.html, then run it again.',
+      { mood: "thinking" },
+    );
+  }
+
   if ((askedError || askedHint) && run && run.failing.length > 0) {
     const first = run.failing[0];
     if (first) {
@@ -360,6 +418,35 @@ export function offlineCoach(question: string, context: CoachContext): CoachRepl
         },
       );
     }
+  }
+
+  // CSS examples go in style.css, when the page has one: from its tab, or when no HTML example fits.
+  if (askedWrite && context.files["style.css"] !== undefined) {
+    const snippet = CSS_SNIPPETS.find((entry) => entry.words.some((word) => q.includes(word)));
+    if (snippet) {
+      const code = context.files["style.css"] ?? "";
+      const lines = code.replace(/\s+$/, "").split("\n");
+      const start = code.trim() ? lines.length + 2 : 1;
+      const added = snippet.css.split("\n");
+      const content = `${code.trim() ? `${lines.join("\n")}\n\n` : ""}${snippet.css}\n`;
+      return reply(
+        `Here's ${snippet.say}, from line ${start}. The lines I wrote are tinted: change the values and watch the preview.`,
+        {
+          edit: {
+            file: "style.css",
+            content,
+            lines: added.map((_, index) => start + index),
+            summary: `Added ${snippet.say.replace(/ \(.*$/, "")}`,
+          },
+          mood: "happy",
+        },
+      );
+    }
+  }
+
+  if (/\bloop\b/.test(q)) {
+    const loop = explainLoop(context.files["script.js"] ?? "");
+    if (loop) return reply(loop);
   }
 
   if (askedExplain || q.split(/\s+/).length <= 3) {
