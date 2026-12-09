@@ -11,6 +11,7 @@ import {
   judgeOutput,
   judgeScenario,
   judgeSql,
+  scenarioArgs,
   show,
   type Check,
   type CheckResult,
@@ -400,7 +401,7 @@ export const quickjsGrader: Grader = {
           if (!run) results.push(judgeScenario(check, { ok: false, error: "No app" }));
           else if (run.error) results.push(judgeScenario(check, { ok: false, error: run.error }));
           else {
-            const done = run.call("__scenario", [check.steps, check.expect]);
+            const done = run.call("__scenario", scenarioArgs(check));
             results.push(
               judgeScenario(
                 check,

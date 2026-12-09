@@ -411,6 +411,130 @@ describe("grading React tasks", () => {
     expect(results[6]?.got).toMatch(/no element matching #nope/);
   }, 180_000);
 
+  it("pretends to be a server: holds answers until told, and shows loading, data and failure", async () => {
+    const students = `import { useEffect, useState } from "react";
+      export default function App() {
+        const [state, setState] = useState({ status: "loading", items: [] });
+        useEffect(() => {
+          fetch("/api/students")
+            .then((response) => {
+              if (!response.ok) throw new Error("bad");
+              return response.json();
+            })
+            .then((items) => setState({ status: "done", items }))
+            .catch(() => setState({ status: "failed", items: [] }));
+        }, []);
+        if (state.status === "loading") return <p id="msg">Loading...</p>;
+        if (state.status === "failed") return <p id="msg">Could not load</p>;
+        if (state.items.length === 0) return <p id="msg">No students yet</p>;
+        return <ul>{state.items.map((s) => <li key={s.id}>{s.name}</li>)}</ul>;
+      }`;
+    const ok = {
+      "GET /api/students": {
+        body: [
+          { id: 1, name: "Asha" },
+          { id: 2, name: "Ravi" },
+        ],
+      },
+    };
+    const results = await quickjsGrader.grade(
+      { "App.jsx": students },
+      [
+        scenario("loading shows first", [], [{ selector: "#msg", text: "Loading..." }]),
+        {
+          kind: "scenario",
+          label: "then the data",
+          api: ok,
+          steps: [{ expect: [{ selector: "#msg", text: "Loading..." }] }, { respond: true }],
+          expect: [
+            { selector: "li", count: 2 },
+            { selector: "li", text: "Asha" },
+          ],
+          sent: [{ method: "GET", url: "/api/students" }],
+        },
+        {
+          kind: "scenario",
+          label: "a failure is explained",
+          api: { "GET /api/students": { error: true } },
+          steps: [{ respond: true }],
+          expect: [{ selector: "#msg", text: "Could not load" }],
+        },
+        {
+          kind: "scenario",
+          label: "a server error is explained",
+          api: { "GET /api/students": { status: 500, body: { error: "x" } } },
+          steps: [{ respond: true }],
+          expect: [{ selector: "#msg", text: "Could not load" }],
+        },
+        {
+          kind: "scenario",
+          label: "an empty list is its own state",
+          api: { "GET /api/students": { body: [] } },
+          steps: [{ respond: true }],
+          expect: [{ selector: "#msg", text: "No students yet" }],
+        },
+        {
+          kind: "scenario",
+          label: "wrong: the app never asked for /api/people",
+          api: ok,
+          steps: [{ respond: true }],
+          expect: [],
+          sent: [{ method: "GET", url: "/api/people" }],
+        },
+      ],
+      "react",
+    );
+    expect(results.map((result) => result.passed)).toEqual([true, true, true, true, true, false]);
+    expect(results[5]?.got).toMatch(/GET \/api\/students/);
+  }, 180_000);
+
+  it("sends what a form posts, and says what it sent", async () => {
+    const form = `import { useState } from "react";
+      export default function App() {
+        const [name, setName] = useState("");
+        const [done, setDone] = useState(false);
+        async function send(event) {
+          event.preventDefault();
+          const response = await fetch("/api/students", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+          });
+          if (response.ok) setDone(true);
+        }
+        return (
+          <form id="f" onSubmit={send}>
+            <input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+            {done && <p id="ok">Saved</p>}
+          </form>
+        );
+      }`;
+    const results = await quickjsGrader.grade(
+      { "App.jsx": form },
+      [
+        {
+          kind: "scenario",
+          label: "posts the name",
+          api: { "POST /api/students": { status: 201, body: { id: 1, name: "Asha" } } },
+          steps: [{ type: "#name", text: "Asha" }, { submit: "#f" }, { respond: true }],
+          expect: [{ selector: "#ok", text: "Saved" }],
+          sent: [{ method: "POST", url: "/api/students", body: { name: "Asha" } }],
+        },
+        {
+          kind: "scenario",
+          label: "wrong body is noticed",
+          api: { "POST /api/students": { status: 201, body: {} } },
+          steps: [{ type: "#name", text: "Asha" }, { submit: "#f" }, { respond: true }],
+          expect: [],
+          sent: [{ method: "POST", url: "/api/students", body: { name: "Ravi" } }],
+        },
+      ],
+      "react",
+    );
+    expect(results.map((result) => result.passed)).toEqual([true, false]);
+    expect(results[1]?.got).toMatch(/Asha/);
+  }, 180_000);
+
   it("splits an app into components and explains mistakes", async () => {
     const results = await quickjsGrader.grade(
       {

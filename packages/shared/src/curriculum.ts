@@ -7,7 +7,7 @@
  * solutions live apart, on the server only (see `TaskPrivate`).
  */
 
-import type { DomExpect, ScenarioStep } from "./runtime/scenario.js";
+import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
 
 export const LEVEL_IDS = ["foundation", "intermediate", "advanced"] as const;
@@ -210,7 +210,16 @@ export type Check = (
    * A page used like a person would, then checked: clicks and typing, then what it shows. For
    * React tasks, where the page is made by code.
    */
-  | { kind: "scenario"; label: string; steps: ScenarioStep[]; expect: DomExpect[] }
+  | {
+      kind: "scenario";
+      label: string;
+      steps: ScenarioStep[];
+      expect: DomExpect[];
+      /** The server the app talks to (answers are held until a `respond` step). */
+      api?: ApiMock;
+      /** Requests the app must have sent by the end. */
+      sent?: SentRequest[];
+    }
   /**
    * PostgreSQL: the student's script runs (after `setup`), then `query` runs (it may be several
    * statements, such as a test that an insert is refused) and its last rows must be `rows`; without
