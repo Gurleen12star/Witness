@@ -1,7 +1,8 @@
-import type { Check, CheckResult, Files } from "@witness/shared";
+import type { Check, CheckResult, Files, RunLanguage } from "@witness/shared";
+import { ENTRY_FILE } from "@witness/shared";
 import { Runner, RUNNER_SRC } from "./runner";
 
-export type Answer = { files: Files; checks: readonly Check[] };
+export type Answer = { files: Files; checks: readonly Check[]; language?: RunLanguage };
 
 /**
  * Runs several answers in the browser, one after another, in a runner frame nobody sees, and
@@ -24,7 +25,13 @@ export async function gradeHeadless(answers: readonly Answer[]): Promise<CheckRe
   try {
     const all: CheckResult[][] = [];
     for (const answer of answers) {
-      const outcome = await runner.run(answer.files, answer.checks);
+      const language = answer.language ?? "html";
+      const outcome = await runner.run(
+        answer.files,
+        answer.checks,
+        language === "html" ? "index.html" : ENTRY_FILE[language],
+        language,
+      );
       all.push(outcome.results);
     }
     return all;

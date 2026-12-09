@@ -1,4 +1,11 @@
-import type { Block, Files, Flowchart } from "@witness/shared";
+import {
+  ENTRY_FILE,
+  type Block,
+  type Files,
+  type Flowchart,
+  type RunLanguage,
+} from "@witness/shared";
+import type { CodeLanguage } from "../highlight";
 import { lazy, Suspense } from "react";
 import { FlowchartView } from "../flow/FlowchartView";
 import { CheckQuestion } from "./CheckQuestion";
@@ -18,6 +25,15 @@ type Props = {
   onAnswered: (checkId: string) => void;
   /** Puts code into the editor, to run and change. */
   onTry: (files: Files, flowchart?: Flowchart) => void;
+};
+
+/** How a runnable snippet is coloured in the lesson. */
+const TRY_LANGUAGE: Record<RunLanguage, CodeLanguage> = {
+  html: "html",
+  javascript: "javascript",
+  node: "javascript",
+  react: "jsx",
+  sql: "sql",
 };
 
 const tryButton =
@@ -93,15 +109,12 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
               </div>
             );
           case "tryit": {
-            const files: Files =
-              block.language === "html"
-                ? { "index.html": block.code }
-                : { "script.js": block.code };
+            const files: Files = { [ENTRY_FILE[block.language]]: block.code };
             return (
               <div key={index} className="grid gap-2">
                 <CodeBlock
                   code={block.code}
-                  language={block.language}
+                  language={TRY_LANGUAGE[block.language]}
                   caption="Try it"
                   action={
                     <button type="button" className={tryButton} onClick={() => onTry(files)}>

@@ -3,7 +3,7 @@ import {
   NODE_RUNTIME,
   REACT_ENTRY,
   SCENARIO_RUNTIME,
-  bundleModules,
+  bundleStack,
   locateLine,
   reactRuntimeSource,
   judgeCall,
@@ -12,7 +12,6 @@ import {
   judgeScenario,
   judgeSql,
   show,
-  usesModules,
   type Check,
   type CheckResult,
   type Files,
@@ -170,26 +169,10 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /** The file a Node task starts from. */
 export const NODE_ENTRY = "server.js";
 
-/**
- * Writes the student's files as modules for the engine: `import` and `export` become `require`,
- * and for React, JSX becomes calls. A file that won't compile says which one and why.
- */
+/** Writes the student's files as modules for the engine (see `bundleStack`). */
 function bundleFor(files: Files, language: RunLanguage) {
-  const react = language === "react";
-  if (!react && !usesModules(files)) return bundleModules(files);
-  return bundleModules(files, (code, file) => {
-    try {
-      return transform(code, {
-        transforms: react ? ["imports", "jsx"] : ["imports"],
-        jsxRuntime: "automatic",
-        production: true,
-        filePath: file,
-      }).code;
-    } catch (failure) {
-      const text = failure instanceof Error ? failure.message : "Could not read the file";
-      throw new Error(`${file}: ${text.replace(/^.*?: /, "")}`, { cause: failure });
-    }
-  });
+  const { bundle, problems } = bundleStack(files, language, transform);
+  return { ...bundle, problems };
 }
 
 /**
@@ -295,6 +278,8 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
         error = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : "the server"} starts.`;
       } else {
         bundle = bundleFor(files, language);
+        const broken = bundle.problems[0];
+        if (broken) throw new Error(`${broken.file}: ${broken.message}`);
         if (react) {
           const libs = reactLibraries();
           evalSetup(BROWSER_SHIMS, "shims.js");

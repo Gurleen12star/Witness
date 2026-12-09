@@ -2,7 +2,7 @@
  * A small highlighter for lesson code (HTML, CSS and JavaScript): enough to colour tags,
  * attributes, strings, keywords and comments, with no library. The editor uses Monaco instead.
  */
-export type CodeLanguage = "html" | "css" | "javascript" | "text";
+export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text";
 export type TokenKind =
   | "comment"
   | "string"
@@ -157,7 +157,147 @@ function html(code: string): Token[] {
   return tokens;
 }
 
+const SQL_KEYWORDS = new Set(
+  "select from where group by order having limit offset insert into values update set delete create table drop alter add column primary key foreign references not null unique default index join inner left right full outer cross on as and or in is like ilike between distinct count sum avg min max case when then else end union all exists any asc desc returning with begin commit rollback check constraint cascade view serial integer int bigint text varchar boolean date timestamp timestamptz numeric true false using coalesce cast over partition".split(
+    " ",
+  ),
+);
+
+function sql(code: string): Token[] {
+  const tokens: Token[] = [];
+  const pattern =
+    /(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|("[^"]*"?)|(\d+(?:\.\d+)?)|([A-Za-z_][\w$]*)(\s*\()?|([=<>!+\-*/%|:]+)/g;
+  let last = 0;
+  for (const match of code.matchAll(pattern)) {
+    push(tokens, "plain", code.slice(last, match.index));
+    if (match[1]) push(tokens, "comment", match[1]);
+    else if (match[2]) push(tokens, "string", match[2]);
+    else if (match[3]) push(tokens, "plain", match[3]);
+    else if (match[4]) push(tokens, "number", match[4]);
+    else if (match[5]) {
+      const word = match[5];
+      const call = Boolean(match[6]);
+      push(
+        tokens,
+        SQL_KEYWORDS.has(word.toLowerCase()) && !call ? "keyword" : call ? "function" : "plain",
+        word,
+      );
+      push(tokens, "plain", match[6] ?? "");
+    } else if (match[7]) push(tokens, "operator", match[7]);
+    last = match.index + match[0].length;
+  }
+  push(tokens, "plain", code.slice(last));
+  return tokens;
+}
+
+/** JavaScript with JSX: the tags are coloured like HTML, and what's inside `{ }` is JavaScript. */
+function jsx(code: string): Token[] {
+  const tokens: Token[] = [];
+  let plainStart = 0;
+  let i = 0;
+  const flush = (to: number) => {
+    if (to > plainStart)
+      for (const token of javascript(code.slice(plainStart, to)))
+        push(tokens, token.kind, token.text);
+  };
+  const startsTag = (at: number) => {
+    if (code[at] !== "<" || !/[A-Za-z>/]/.test(code[at + 1] ?? "")) return false;
+    const before = code.slice(0, at).trimEnd();
+    return before === "" || /[(=,?:&|>{[]$/.test(before) || /\breturn$/.test(before);
+  };
+  /** Highlights a `{ ... }` expression starting at `at`; returns where it ends. */
+  const braces = (at: number) => {
+    let depth = 0;
+    let j = at;
+    for (; j < code.length; j += 1) {
+      if (code[j] === "{") depth += 1;
+      else if (code[j] === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    const stop = Math.min(j + 1, code.length);
+    push(tokens, "operator", "{");
+    for (const token of jsx(code.slice(at + 1, Math.max(at + 1, stop - 1))))
+      push(tokens, token.kind, token.text);
+    if (code[stop - 1] === "}") push(tokens, "operator", "}");
+    return stop;
+  };
+  while (i < code.length) {
+    if (!startsTag(i)) {
+      i += 1;
+      continue;
+    }
+    flush(i);
+    // One element: its tag, attributes, and the text and expressions between its tags.
+    let depth = 0;
+    let j = i;
+    while (j < code.length) {
+      if (code[j] === "<") {
+        const closing = code[j + 1] === "/";
+        const end = findTagEnd(code, j);
+        const tag = code.slice(j, end);
+        const name = /^<\/?[\w.]*/.exec(tag)?.[0] ?? "<";
+        push(tokens, "tag", name);
+        let k = j + name.length;
+        while (k < end) {
+          const ch = code[k] ?? "";
+          if (ch === "{") k = braces(k);
+          else if (ch === '"' || ch === "'") {
+            const close = code.indexOf(ch, k + 1);
+            const stop = close === -1 || close >= end ? end : close + 1;
+            push(tokens, "string", code.slice(k, stop));
+            k = stop;
+          } else if (/[\w-]/.test(ch)) {
+            const word = /^[\w:-]+/.exec(code.slice(k, end))?.[0] ?? ch;
+            push(tokens, "attr", word);
+            k += word.length;
+          } else {
+            push(tokens, ch === "=" ? "operator" : "tag", ch);
+            k += 1;
+          }
+        }
+        const selfClosing = tag.endsWith("/>");
+        if (closing) depth -= 1;
+        else if (!selfClosing) depth += 1;
+        j = end;
+        if (depth <= 0) break;
+        // Text and expressions up to the next tag.
+        while (j < code.length && code[j] !== "<") {
+          if (code[j] === "{") j = braces(j);
+          else {
+            push(tokens, "plain", code[j] ?? "");
+            j += 1;
+          }
+        }
+      } else break;
+    }
+    i = j;
+    plainStart = j;
+  }
+  flush(code.length);
+  return tokens;
+}
+
+/** The end of a tag that starts at `from`, after its `>`; braces and quotes may hold a `>`. */
+function findTagEnd(code: string, from: number): number {
+  let depth = 0;
+  let quote = "";
+  for (let k = from; k < code.length; k += 1) {
+    const ch = code[k];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (depth === 0 && (ch === '"' || ch === "'")) quote = ch;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") depth -= 1;
+    else if (ch === ">" && depth === 0) return k + 1;
+  }
+  return code.length;
+}
+
 export function highlight(code: string, language: CodeLanguage): Token[] {
+  if (language === "sql") return sql(code);
+  if (language === "jsx") return jsx(code);
   if (language === "html") return html(code);
   if (language === "css") return css(code);
   if (language === "javascript") return javascript(code);

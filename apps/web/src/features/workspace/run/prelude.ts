@@ -215,6 +215,20 @@ function witnessRuntime(limits: { steps: number; ticks: number; ms: number }) {
       if (typeof target !== "function")
         throw new Error(`${data.fn} is not a function. Check its name.`);
       const value: unknown = (target as (...args: unknown[]) => unknown)(...data.args);
+      // An answer that takes a while (a server's reply, an app after a click) is waited for.
+      if (value && typeof (value as { then?: unknown }).then === "function") {
+        (value as Promise<unknown>).then(
+          (resolved) => post({ type: "result", id: data.id, ok: true, value: plain(resolved) }),
+          (error: unknown) =>
+            post({
+              type: "result",
+              id: data.id,
+              ok: false,
+              error: error instanceof Error ? error.message : show(error),
+            }),
+        );
+        return;
+      }
       post({ type: "result", id: data.id, ok: true, value: plain(value) });
     } catch (error) {
       post({

@@ -756,6 +756,9 @@ function testState(testId: string): TestState {
   };
 }
 
+/** The kinds of check that need the student's code to run, rather than just be read. */
+const RUNS_CODE = new Set(["call", "output", "scenario", "sql"]);
+
 /**
  * Runs the code of every question that needs it (functions called, things printed) in the browser,
  * so a test scores properly here with no server. Only the visible checks exist in the browser:
@@ -765,7 +768,7 @@ async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckRe
   const session = loadTests().sessions.find((entry) => entry.id === sessionId);
   if (!session) return {};
   const needed = session.questions.filter((question) =>
-    question.visibleChecks.some((check) => check.kind === "call" || check.kind === "output"),
+    question.visibleChecks.some((check) => RUNS_CODE.has(check.kind)),
   );
   if (needed.length === 0) return {};
   try {
@@ -774,6 +777,7 @@ async function gradeInBrowser(sessionId: string): Promise<Record<string, CheckRe
       needed.map((question) => ({
         files: session.answers[question.id]?.files ?? question.starter,
         checks: question.visibleChecks,
+        language: question.language,
       })),
     );
     return Object.fromEntries(needed.map((question, index) => [question.id, rows[index] ?? []]));
@@ -820,7 +824,7 @@ function finishTest(
     const results: CheckResult[] =
       graded[question.id] ??
       question.visibleChecks.map((check) =>
-        check.kind === "call" || check.kind === "output"
+        RUNS_CODE.has(check.kind)
           ? { label: check.label, passed: false, got: "Needs the code to run" }
           : judgeStatic(check, answer.files),
       );

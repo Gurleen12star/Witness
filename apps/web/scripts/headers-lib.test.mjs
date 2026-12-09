@@ -39,10 +39,12 @@ describe("buildCsp", () => {
       scriptHashes: ["'sha256-abc'"],
       endpoints: ["https://api.example/auth", "https://api.example/errors", "", "/same-site"],
     });
-    expect(csp).toContain("script-src 'self' 'sha256-abc'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-abc'");
     expect(csp).toContain("connect-src 'self' https://api.example;");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).not.toContain("unsafe-eval");
+    // WebAssembly may run (PostgreSQL), but eval() and new Function() may not.
+    expect(csp).not.toMatch(/'unsafe-eval'/);
+    expect(csp).not.toMatch(/'unsafe-inline'[^;]*;?\s*(?=.*script-src)/);
   });
 });
 

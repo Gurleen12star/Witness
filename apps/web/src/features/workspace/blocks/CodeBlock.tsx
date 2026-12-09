@@ -5,6 +5,8 @@ const NAMES: Record<CodeLanguage, string> = {
   html: "HTML",
   css: "CSS",
   javascript: "JavaScript",
+  jsx: "React (JSX)",
+  sql: "SQL",
   text: "Text",
 };
 

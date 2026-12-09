@@ -1,7 +1,9 @@
 import type { PublicTask } from "@witness/content";
 import {
+  ENTRY_FILE,
   FILE_NAMES,
   isFilePath,
+  languageOfFiles,
   MAX_FILES,
   nodesForLine,
   resolvePath,
@@ -31,6 +33,8 @@ import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayPanel } from "./output/ReplayPanel";
+import { RequestPanel } from "./output/RequestPanel";
+import { ResultTable } from "./output/ResultTable";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -104,12 +108,17 @@ export function CodeArea({
   const readOnly = fixed || viewing !== null;
   // A project shows whatever files the student made, folders first by path; others the usual three.
   const project = Boolean(task?.project);
-  const names = project
-    ? Object.keys(files)
-        .filter((name) => files[name] !== undefined)
-        .sort((a, b) => a.localeCompare(b))
-    : FILE_NAMES.filter((name) => files[name] !== undefined);
-  const [active, setActive] = useState<FilePath>(names[0] ?? "index.html");
+  // What the code is: a web page, a script, an Express server, a React app or SQL.
+  const language = task?.language ?? languageOfFiles(files);
+  const stack = language === "node" || language === "react" || language === "sql";
+  const canAddFiles = project || language === "node" || language === "react";
+  const names =
+    project || stack
+      ? Object.keys(files)
+          .filter((name) => files[name] !== undefined)
+          .sort((a, b) => a.localeCompare(b))
+      : FILE_NAMES.filter((name) => files[name] !== undefined);
+  const [active, setActive] = useState<FilePath>(names[0] ?? ENTRY_FILE[language]);
   // When Witty writes in a file, that file opens, so the student sees the tinted lines.
   const [seenMarks, setSeenMarks] = useState(marks);
   if (marks !== seenMarks) {
@@ -119,7 +128,7 @@ export function CodeArea({
   }
   const file: FilePath | null = names.includes(active)
     ? active
-    : (names[0] ?? (project ? null : "index.html"));
+    : (names[0] ?? (project ? null : ENTRY_FILE[language]));
   // The page the preview shows: index.html, or another page a link in it led to.
   const [entry, setEntry] = useState<FilePath>("index.html");
   const [making, setMaking] = useState<string | null>(null);
@@ -132,7 +141,17 @@ export function CodeArea({
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [live, setLive] = useState<LogLine[]>([]);
   const [running, setRunning] = useState(false);
-  const [tab, setTab] = useState<OutputTab>(names.includes("index.html") ? "preview" : "console");
+  const [tab, setTab] = useState<OutputTab>(
+    language === "react"
+      ? "preview"
+      : language === "node"
+        ? "request"
+        : language === "sql"
+          ? "result"
+          : names.includes("index.html")
+            ? "preview"
+            : "console",
+  );
   const [minimised, setMinimised] = useState(false);
   const [dock, setDock] = useState(40);
   const [cursorLine, setCursorLine] = useState(1);
@@ -143,7 +162,9 @@ export function CodeArea({
   const followLink = useRef<(href: string) => void>(() => undefined);
   const runFinished = useRef(false);
   const column = useRef<HTMLDivElement>(null);
-  const hasPage = files[entry] !== undefined || files["index.html"] !== undefined;
+  const hasPage =
+    language === "react" ||
+    (!stack && (files[entry] !== undefined || files["index.html"] !== undefined));
   const wantsFlow = Boolean(flowchart) || Boolean(task?.flowchartRequired);
   const editableFlow = mode === "task" && Boolean(task?.flowchartRequired) && !readOnly;
 
@@ -186,7 +207,7 @@ export function CodeArea({
       const checks = record ? (task?.visibleChecks ?? []) : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
-        const outcome = await runner.run(target, checks, shown);
+        const outcome = await runner.run(target, checks, shown, language);
         lastRun.current = outcome.id;
         runFinished.current = true;
         // Lines printed during the run are in the result; only later ones (clicks) are live.
@@ -201,9 +222,15 @@ export function CodeArea({
           setTab(
             checks.length
               ? "tests"
-              : outcome.logs.length || target["index.html"] === undefined
-                ? "console"
-                : "preview",
+              : language === "react"
+                ? "preview"
+                : language === "node"
+                  ? "request"
+                  : language === "sql"
+                    ? "result"
+                    : outcome.logs.length || target["index.html"] === undefined
+                      ? "console"
+                      : "preview",
           );
           onRan?.(outcome);
         }
@@ -223,7 +250,7 @@ export function CodeArea({
         setRunning(false);
       }
     },
-    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory, entry],
+    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory, entry, language],
   );
 
   // A link clicked in the preview opens that page when it's one of the student's own files.
@@ -252,7 +279,16 @@ export function CodeArea({
   // The page redraws as the student types (not recorded).
   const filesKey = JSON.stringify(editor.files);
   const shownPage = editor.files[entry] !== undefined ? entry : "index.html";
-  const hasShownPage = editor.files[shownPage] !== undefined;
+  const hasShownPage =
+    language === "react" || language === "node"
+      ? editor.files[ENTRY_FILE[language]] !== undefined
+      : language === "sql"
+        ? false
+        : editor.files[shownPage] !== undefined;
+  // SQL starts PostgreSQL as soon as the task opens, so the first Run isn't a wait.
+  useEffect(() => {
+    if (language === "sql") runner.warmSql();
+  }, [language, runner]);
   useEffect(() => {
     if (!hasShownPage || readOnly) return;
     const timer = setTimeout(() => void execute(editor.files, false), 700);
@@ -263,13 +299,20 @@ export function CodeArea({
 
   /** Makes a new file in a project, at a path the student types, folders and all. */
   function makeFile(raw: string) {
-    const path = raw
-      .trim()
-      .replace(/^\.?\//, "")
-      .toLowerCase();
+    // Folders and most files are lower case; a React component keeps its capital: Card.jsx.
+    const typed = raw.trim().replace(/^\.?\//, "");
+    const cut = typed.lastIndexOf("/") + 1;
+    const component = typed.endsWith(".jsx");
+    const path =
+      typed.slice(0, cut).toLowerCase() +
+      (component ? typed.slice(cut) : typed.slice(cut).toLowerCase());
     if (!isFilePath(path)) {
       setMakeProblem(
-        "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
+        language === "react"
+          ? "Name a component with a capital letter and end it in .jsx: like components/Card.jsx."
+          : language === "node"
+            ? "Use lower-case letters, numbers and dashes, folders separated by /, ending in .js: like routes/todos.js."
+            : "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
       );
       return;
     }
@@ -438,9 +481,12 @@ export function CodeArea({
 
   const outputTabs: OutputTab[] = [
     ...(hasPage ? (["preview"] as const) : []),
+    ...(language === "node" ? (["request"] as const) : []),
+    ...(language === "sql" ? (["result"] as const) : []),
     "console",
     ...(task ? (["tests"] as const) : []),
-    ...(replayed || history.length ? (["replay"] as const) : []),
+    // Replay follows a web page or script line by line; the other languages have no such trace.
+    ...(!stack && (replayed || history.length) ? (["replay"] as const) : []),
   ];
   const lit = [...(picked ? [picked.id] : []), ...replayNodes];
 
@@ -450,7 +496,7 @@ export function CodeArea({
         <div
           role="tablist"
           aria-label="Files"
-          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${project ? "basis-full border-b border-line pb-1" : "flex-1"}`}
+          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${canAddFiles ? "basis-full border-b border-line pb-1" : "flex-1"}`}
         >
           {names.map((name) => {
             const slash = name.lastIndexOf("/");
@@ -472,8 +518,8 @@ export function CodeArea({
             );
           })}
         </div>
-        {project && <span className="flex-1" />}
-        {project && !readOnly && (
+        {canAddFiles && <span className="flex-1" />}
+        {canAddFiles && !readOnly && (
           <>
             <button
               type="button"
@@ -537,7 +583,7 @@ export function CodeArea({
         </button>
       </div>
 
-      {project && making !== null && (
+      {canAddFiles && making !== null && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -552,7 +598,13 @@ export function CodeArea({
             id="new-file"
             value={making}
             onChange={(event) => setMaking(event.target.value)}
-            placeholder="pages/about.html"
+            placeholder={
+              language === "react"
+                ? "components/Card.jsx"
+                : language === "node"
+                  ? "routes/todos.js"
+                  : "pages/about.html"
+            }
             autoComplete="off"
             spellCheck={false}
             aria-invalid={makeProblem ? true : undefined}
@@ -686,6 +738,19 @@ export function CodeArea({
             minimised={minimised}
             onMinimise={setMinimised}
             onLine={jump}
+            request={
+              <RequestPanel
+                send={(method, url, body) => runner.request(method, url, body)}
+                ready={result !== null && !result.timedOut && result.problems.length === 0}
+              />
+            }
+            resultView={
+              <ResultTable
+                table={result?.table}
+                error={result?.logs.find((line) => line.level === "error")?.text}
+                empty="Press Run to run your SQL here."
+              />
+            }
             emptyTests={
               mode === "task" ? "Run your code to check it against the tests." : "No tests here."
             }

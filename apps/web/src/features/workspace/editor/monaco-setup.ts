@@ -8,6 +8,7 @@ import "monaco-editor/esm/vs/editor/editor.all.js";
 import "monaco-editor/esm/vs/basic-languages/html/html.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/css/css.contribution.js";
 import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js";
+import "monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js";
 import "monaco-editor/esm/vs/language/html/monaco.contribution.js";
 import "monaco-editor/esm/vs/language/css/monaco.contribution.js";
 import * as typescriptContribution from "monaco-editor/esm/vs/language/typescript/monaco.contribution.js";
@@ -132,6 +133,8 @@ javascriptDefaults.setCompilerOptions({
   allowNonTsExtensions: true,
   checkJs: false,
   target: ScriptTarget.ES2020,
+  // React tasks are written in JSX: let the editor read it (1 is "preserve").
+  jsx: 1,
 });
 
 export { monaco };

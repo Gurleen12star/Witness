@@ -8,8 +8,100 @@ declare const __builtins: Record<string, unknown>;
  * the server. It must not use anything from outside itself.
  */
 function nodeRuntime() {
+  const g = globalThis as any;
+
+  /**
+   * Timers that only pretend: nothing waits, and "later" comes as soon as everything now has
+   * finished, in the order of the times asked for. A route that waits a second is checked in a
+   * moment, and always the same way. Student files get these in place of the real ones.
+   */
+  let clock = 0;
+  let serial = 0;
+  let queue: {
+    id: number;
+    at: number;
+    fn: (...args: unknown[]) => void;
+    args: unknown[];
+    every: number | null;
+  }[] = [];
+  const add = (fn: unknown, ms: unknown, args: unknown[], every: number | null) => {
+    if (typeof fn !== "function")
+      throw new TypeError("The first argument of setTimeout must be a function.");
+    serial += 1;
+    queue.push({
+      id: serial,
+      at: clock + Math.max(0, Number(ms) || 0),
+      fn: fn as (...a: unknown[]) => void,
+      args,
+      every,
+    });
+    return serial;
+  };
+  const clear = (id: unknown) => {
+    queue = queue.filter((timer) => timer.id !== id);
+  };
+  const timers = {
+    setTimeout: (fn: unknown, ms?: unknown, ...args: unknown[]) => add(fn, ms, args, null),
+    setInterval: (fn: unknown, ms?: unknown, ...args: unknown[]) =>
+      add(fn, ms, args, Math.max(1, Number(ms) || 1)),
+    setImmediate: (fn: unknown, ...args: unknown[]) => add(fn, 0, args, null),
+    clearTimeout: clear,
+    clearInterval: clear,
+    clearImmediate: clear,
+  };
+  g.__timers = timers;
+  /** Fires the next timer; false when there is none. */
+  const tick = () => {
+    if (queue.length === 0) return false;
+    queue.sort((a, b) => a.at - b.at || a.id - b.id);
+    const timer = queue.shift();
+    if (!timer) return false;
+    clock = Math.max(clock, timer.at);
+    if (timer.every !== null) queue.push({ ...timer, at: clock + timer.every });
+    timer.fn(...timer.args);
+    return true;
+  };
+  /**
+   * Lets a promise finish by running promise work, then the next timer, and so on, until it does
+   * or nothing is left to wait for.
+   */
+  g.__settle = <T>(promise: Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      let done = false;
+      promise.then(
+        (value) => {
+          done = true;
+          resolve(value);
+        },
+        (error: unknown) => {
+          done = true;
+          reject(error);
+        },
+      );
+      const turns = async () => {
+        for (let i = 0; i < 100; i += 1) await null;
+      };
+      void (async () => {
+        for (let step = 0; step < 5000; step += 1) {
+          await turns();
+          if (done) return;
+          if (!tick()) {
+            await turns();
+            if (!done)
+              reject(
+                new Error(
+                  "It never finished: nothing is left to run, but the response was never sent. Does every route end with res.send(...) or res.json(...)?",
+                ),
+              );
+            return;
+          }
+        }
+        reject(new Error("It never finished: timers kept running."));
+      })().catch(reject);
+    });
+
   const env: Record<string, string> = { NODE_ENV: "development" };
-  (globalThis as any).process = {
+  g.process = {
     env,
     argv: ["node", "server.js"],
     platform: "linux",
@@ -20,9 +112,9 @@ function nodeRuntime() {
     exit: (code?: number) => {
       throw new Error(`process.exit(${code ?? 0}) was called, so the program stopped.`);
     },
-    on: () => (globalThis as any).process,
-    once: () => (globalThis as any).process,
-    off: () => (globalThis as any).process,
+    on: () => g.process,
+    once: () => g.process,
+    off: () => g.process,
     emitWarning: () => undefined,
     nextTick: (fn: (...args: unknown[]) => void, ...args: unknown[]) => {
       Promise.resolve().then(() => fn(...args));

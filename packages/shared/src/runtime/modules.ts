@@ -28,7 +28,7 @@ export function bundleModules(files: Files, transform?: Transform): Bundle {
     const source = files[path];
     if (source === undefined || !SCRIPT_FILE.test(path)) continue;
     const code = transform ? transform(source, path) : source;
-    const head = `__defs[${JSON.stringify(path)}] = function (module, exports, require, __filename, __dirname) {\n`;
+    const head = `__defs[${JSON.stringify(path)}] = function (module, exports, require, __filename, __dirname, setTimeout, setInterval, setImmediate, clearTimeout, clearInterval, clearImmediate) {\n`;
     script += head;
     line += 1;
     const count = code.split("\n").length;
@@ -54,6 +54,7 @@ export const usesModules = (files: Files) =>
  * run once, the first time it's required, and its `module.exports` kept.
  */
 export const MODULE_RUNTIME = `var __defs = Object.create(null);
+var __timers = globalThis;
 var __builtins = Object.create(null);
 var __cache = Object.create(null);
 function __dir(path) { var i = path.lastIndexOf("/"); return i < 0 ? "" : path.slice(0, i); }
@@ -75,7 +76,8 @@ function __load(path) {
   if (path in __cache) return __cache[path].exports;
   var module = { exports: {} };
   __cache[path] = module;
-  __defs[path].call(module.exports, module, module.exports, __requireFrom(path), path, __dir(path));
+  var t = __timers;
+  __defs[path].call(module.exports, module, module.exports, __requireFrom(path), path, __dir(path), t.setTimeout, t.setInterval, t.setImmediate, t.clearTimeout, t.clearInterval, t.clearImmediate);
   return module.exports;
 }
 function __requireFrom(from) {

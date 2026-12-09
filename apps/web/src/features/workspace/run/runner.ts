@@ -1,5 +1,14 @@
-import type { Check, CheckResult, FilePath, Files, JsonValue } from "@witness/shared";
-import { judgeCall, judgeOutput } from "@witness/shared";
+import type {
+  Check,
+  CheckResult,
+  FilePath,
+  Files,
+  JsonValue,
+  RunLanguage,
+  ScenarioOutcome,
+} from "@witness/shared";
+import { ENTRY_FILE, judgeCall, judgeOutput, judgeScenario, judgeSql } from "@witness/shared";
+import { SqlEngine } from "./sql";
 import type { ComposeProblem } from "./compose";
 
 export type LogLine = {
@@ -23,6 +32,8 @@ export type RunResult = {
   timedOut: boolean;
   results: CheckResult[];
   startedAt: number;
+  /** For SQL: the rows the student's own query gave, to show as a table. */
+  table?: { columns: string[]; rows: unknown[][] } | null;
 };
 
 export type Message = { source?: string; type?: string; run?: number; [key: string]: unknown };
@@ -45,6 +56,9 @@ export class Runner {
   private nextId = 1;
   private nextCall = 1;
   private live = new Set<(message: Message) => void>();
+  private sql: SqlEngine | null = null;
+  /** The run whose page is in the frame now, for requests sent to a server the student wrote. */
+  private current = 0;
 
   /** Starts listening for the runner's messages. */
   connect() {
@@ -70,6 +84,14 @@ export class Runner {
   /** Stops listening. Runs in progress end as timed out. */
   dispose() {
     window.removeEventListener("message", this.receive);
+    this.sql?.dispose();
+    this.sql = null;
+  }
+
+  /** Starts PostgreSQL ahead of a first Run, for SQL tasks. */
+  warmSql() {
+    this.sql ??= new SqlEngine();
+    this.sql.warm();
   }
 
   private receive = (event: MessageEvent) => {
@@ -100,18 +122,24 @@ export class Runner {
     files: Files,
     checks: readonly Check[] = [],
     entry: FilePath = "index.html",
+    language: RunLanguage = "html",
   ): Promise<RunResult> {
     const id = this.nextId++;
+    if (language === "sql") return this.runSql(id, files, checks);
     const calls = checks.filter(
-      (check): check is Extract<Check, { kind: "call" }> => check.kind === "call",
+      (check): check is Extract<Check, { kind: "call" | "scenario" }> =>
+        check.kind === "call" || check.kind === "scenario",
     );
     // Composing parses the student's code, which needs a parser: loaded with the first run.
     const { composePage, judgeStatic } = await import("./compose");
-    const { html, problems } = composePage(
-      files,
-      calls.map((check) => check.fn),
-      entry,
-    );
+    const { html, problems } =
+      language === "node" || language === "react"
+        ? await (await import("./stack")).composeStack(files, language)
+        : composePage(
+            files,
+            calls.flatMap((check) => (check.kind === "call" ? [check.fn] : [])),
+            entry,
+          );
     const result: RunResult = {
       id,
       files,
@@ -123,6 +151,7 @@ export class Runner {
       startedAt: Date.now(),
     };
     await withTimeout(this.ready, 5_000);
+    this.current = id;
     const frame = this.frame?.contentWindow;
     if (!frame) return { ...result, timedOut: true };
 
@@ -167,10 +196,30 @@ export class Runner {
     const outcomes: { ok: boolean; value?: unknown; error?: string }[] = [];
     for (const check of calls) {
       if (!done) break;
-      outcomes.push(await this.call(id, this.nextCall++, check.fn, check.args));
+      outcomes.push(
+        check.kind === "call"
+          ? await this.call(id, this.nextCall++, check.fn, check.args)
+          : await this.call(id, this.nextCall++, "__scenario", [
+              check.steps,
+              check.expect,
+            ] as unknown as JsonValue[]),
+      );
     }
+    // A scenario leaves the app as it ended; start it again so the preview shows it fresh.
+    if (done && language === "react" && calls.some((check) => check.kind === "scenario"))
+      void this.call(id, this.nextCall++, "__mountApp", []);
     let index = 0;
     result.results = checks.map((check) => {
+      if (check.kind === "scenario") {
+        const outcome = outcomes[index++];
+        const failed = (error: string): ScenarioOutcome => ({ ok: false, error });
+        if (!outcome) return judgeScenario(check, failed("The app didn't finish loading"));
+        return judgeScenario(
+          check,
+          outcome.ok ? (outcome.value as ScenarioOutcome) : failed(outcome.error ?? "Error"),
+        );
+      }
+      if (check.kind === "sql") return judgeSql(check, { ok: false, error: "Not a SQL task" });
       if (check.kind === "call") {
         const outcome = outcomes[index++];
         if (!outcome) return judgeCall(check, { ok: false, error: "The code didn't finish" });
@@ -187,6 +236,47 @@ export class Runner {
       return judgeStatic(check, files);
     });
     return result;
+  }
+
+  /** SQL tasks: PostgreSQL in a worker answers each check; the student's own rows are shown. */
+  private async runSql(id: number, files: Files, checks: readonly Check[]): Promise<RunResult> {
+    this.sql ??= new SqlEngine();
+    const script = files[ENTRY_FILE.sql] ?? "";
+    const sqlChecks = checks.filter(
+      (check): check is Extract<Check, { kind: "sql" }> => check.kind === "sql",
+    );
+    // Even without checks (a lesson's snippet) the script runs once, so its rows can be shown.
+    const asked = sqlChecks.length ? sqlChecks : [{ kind: "sql" as const, label: "", rows: [] }];
+    const outcomes = await this.sql.run(script, asked);
+    const first = outcomes[0];
+    const result: RunResult = {
+      id,
+      files,
+      logs: [],
+      steps: [],
+      problems: [],
+      timedOut: false,
+      results: [],
+      startedAt: Date.now(),
+      table: first?.ok ? { columns: first.columns ?? [], rows: first.rows } : null,
+    };
+    if (first && !first.ok) result.logs.push({ level: "error", text: first.error, at: null });
+    let at = 0;
+    result.results = checks.flatMap((check) => {
+      if (check.kind !== "sql") return [];
+      const outcome = outcomes[at++] ?? { ok: false as const, error: "No result" };
+      return [judgeSql(check, outcome)];
+    });
+    return result;
+  }
+
+  /** Sends a request to the server the student wrote, as the Request tab does. */
+  async request(
+    method: string,
+    url: string,
+    body: JsonValue | null,
+  ): Promise<{ ok: boolean; value?: unknown; error?: string }> {
+    return this.call(this.current, this.nextCall++, "__send", [method, url, body]);
   }
 
   private call(run: number, id: number, fn: string, args: JsonValue[]) {

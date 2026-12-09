@@ -35,7 +35,9 @@ export function buildCsp({ scriptHashes, endpoints }) {
   const connect = ["'self'", ...new Set(endpoints.map(originOf).filter(Boolean))];
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptHashes.join(" ")}`.trim(),
+    // 'wasm-unsafe-eval' only lets WebAssembly run (PostgreSQL for SQL tasks); it does not allow eval().
+    `script-src 'self' 'wasm-unsafe-eval' ${scriptHashes.join(" ")}`.trim(),
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

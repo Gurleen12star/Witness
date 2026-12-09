@@ -343,6 +343,20 @@ function expressRuntime() {
       });
     });
 
+  /** Waits for a reply, running the pretend timers, if there are any, to get it. */
+  const settled = <T>(promise: Promise<T>): Promise<T> =>
+    typeof (globalThis as any).__settle === "function"
+      ? (globalThis as any).__settle(promise)
+      : promise;
+
+  /** Sends a request and answers the whole reply: `{ status, headers, body }`. */
+  (globalThis as any).__send = (
+    method: string,
+    url: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) => settled<Reply>((globalThis as any).__http(method, url, body, headers));
+
   /** The same, trimmed to what checks compare: `{ status, body }`. */
   (globalThis as any).__req = async (
     method: string,
@@ -350,7 +364,9 @@ function expressRuntime() {
     body?: unknown,
     headers?: Record<string, string>,
   ) => {
-    const reply = await (globalThis as any).__http(method, url, body, headers);
+    const reply: Reply = await settled<Reply>(
+      (globalThis as any).__http(method, url, body, headers),
+    );
     return { status: reply.status, body: reply.body };
   };
   /** One response header, for checks on `Location` and the like. */
@@ -360,7 +376,7 @@ function expressRuntime() {
     body: unknown,
     name: string,
   ) => {
-    const reply = await (globalThis as any).__http(method, url, body);
+    const reply: Reply = await settled<Reply>((globalThis as any).__http(method, url, body));
     return reply.headers[String(name).toLowerCase()] ?? null;
   };
 

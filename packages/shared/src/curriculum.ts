@@ -26,6 +26,16 @@ export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text
 
 export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql";
 
+/** What a set of files is for, from the files themselves (a snippet in a lesson has no task). */
+export function languageOfFiles(files: Files): RunLanguage {
+  if (files[ENTRY_FILE.sql] !== undefined) return "sql";
+  if (files[ENTRY_FILE.react] !== undefined) return "react";
+  if (files[ENTRY_FILE.node] !== undefined) return "node";
+  return files[ENTRY_FILE.html] !== undefined || files["script.js"] === undefined
+    ? "html"
+    : "javascript";
+}
+
 /** A file in the editor. Front end work is always these three. */
 export const FILE_NAMES = ["index.html", "style.css", "script.js"] as const;
 /**
@@ -50,9 +60,15 @@ export type Files = { [path: FilePath]: string | undefined };
 /** Lower-case folders and a name ending .html, .css, .js, .jsx or .sql; at most three folders deep. */
 const FILE_PATH =
   /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js|jsx|sql)$/;
+/** React components are the exception: a capital letter first, as in `components/Card.jsx`. */
+const COMPONENT_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Z][A-Za-z0-9]{0,47}\.jsx$/;
 
 export function isFilePath(path: string): boolean {
-  return FILE_PATH.test(path) && !path.includes("..") && !path.includes("./");
+  return (
+    (FILE_PATH.test(path) || COMPONENT_PATH.test(path)) &&
+    !path.includes("..") &&
+    !path.includes("./")
+  );
 }
 
 /** The language a file is written in, from its extension. */

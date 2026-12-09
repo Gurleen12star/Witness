@@ -2,7 +2,7 @@ import type { CheckResult } from "@witness/shared";
 import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import type { LogLine, RunResult } from "../run/runner";
 
-export type OutputTab = "preview" | "console" | "tests" | "replay";
+export type OutputTab = "preview" | "request" | "result" | "console" | "tests" | "replay";
 
 type Props = {
   tab: OutputTab;
@@ -21,12 +21,17 @@ type Props = {
   onLine: (file: string, line: number) => void;
   /** The replay controls, when that tab is open. */
   replay?: ReactNode;
+  /** The Request tab (Express tasks) and the Result tab (SQL tasks). */
+  request?: ReactNode;
+  resultView?: ReactNode;
   /** What the tests tab says before any run. */
   emptyTests: string;
 };
 
 const NAMES: Record<OutputTab, string> = {
   preview: "Preview",
+  request: "Request",
+  result: "Result",
   console: "Console",
   tests: "Tests",
   replay: "Replay",
@@ -49,6 +54,8 @@ export function OutputDock({
   onMinimise,
   onLine,
   replay,
+  request,
+  resultView,
   emptyTests,
 }: Props) {
   const base = useId();
@@ -158,6 +165,26 @@ export function OutputDock({
             className="size-full border-0 bg-white"
           />
         </div>
+        {tab === "request" && (
+          <div
+            role="tabpanel"
+            id={`${base}-request-panel`}
+            aria-labelledby={`${base}-request`}
+            className="absolute inset-0"
+          >
+            {request}
+          </div>
+        )}
+        {tab === "result" && (
+          <div
+            role="tabpanel"
+            id={`${base}-result-panel`}
+            aria-labelledby={`${base}-result`}
+            className="absolute inset-0 overflow-auto"
+          >
+            {resultView}
+          </div>
+        )}
         {tab === "console" && (
           <div
             role="tabpanel"
