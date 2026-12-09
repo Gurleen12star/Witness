@@ -176,8 +176,12 @@ export const COURSES: Course[] = [
           ["js-1-1", "js-1-2"],
         ],
         ["Making decisions", "if, else, else if, and and or.", ["js-2-1", "js-2-2"]],
-        ["Repeating with loops", "for and while, and avoiding loops that never end."],
-        ["Functions", "Parameters, return values and scope."],
+        [
+          "Repeating with loops",
+          "for and while, and avoiding loops that never end.",
+          ["js-3-1", "js-3-2"],
+        ],
+        ["Functions", "Parameters, return values and scope.", ["js-4-1", "js-4-2"]],
       ],
       intermediate: [
         ["Arrays", "Lists of values and the methods that work on them."],
@@ -190,6 +194,12 @@ export const COURSES: Course[] = [
         ["Talking to servers", "fetch, JSON and handling failures."],
         ["Modules and tooling", "import, export and how projects are organised."],
         ["Testing your code", "Writing tests that catch bugs early."],
+      ],
+    },
+    {
+      foundation: [
+        ["js-ft-1", "js-ft-2"],
+        ["js-ft-3", "js-ft-4"],
       ],
     },
   ),

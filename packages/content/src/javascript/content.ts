@@ -1,7 +1,7 @@
 import type { Lesson, Task } from "@witness/shared";
 import { call, chart, check, h, js, list, p, prints, tip, warn } from "../helpers.js";
 
-/** JavaScript, Foundation: modules 1 and 2. Every task from here on asks for a flowchart. */
+/** JavaScript, Foundation: modules 1 and 2 (3 and 4 are in loops-functions.ts). Every task asks for a flowchart. */
 export const jsLessons: Lesson[] = [
   {
     id: "js-1-1",

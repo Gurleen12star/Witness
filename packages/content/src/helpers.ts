@@ -126,7 +126,13 @@ export const prints = (expected: string[], label: string): Check => ({
  * content never deals in pixels; `side` moves a box left or right of the main column.
  */
 export function chart(
-  steps: [id: string, kind: FlowNode["kind"], label: string, lines?: number[], side?: number][],
+  steps: [
+    id: string,
+    kind: FlowNode["kind"],
+    label: string,
+    lines?: number[] | undefined,
+    side?: number,
+  ][],
   edges: [from: string, to: string, label?: "yes" | "no"][],
 ): Flowchart {
   // Boxes side by side (a decision's two branches) share a row; everything else goes down.
