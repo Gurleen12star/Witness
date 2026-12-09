@@ -60,7 +60,21 @@ function scenarioRuntime() {
     String(text ?? "")
       .replace(/\s+/g, " ")
       .trim();
-  const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  // One turn of the page's event loop. A message is used where there is one, because a browser
+  // slows timers in frames nobody is looking at (the preview, while the Tests tab is open), which
+  // made a scenario of a few steps take seconds.
+  const wait = () =>
+    new Promise<void>((resolve) => {
+      const Channel = (globalThis as any).MessageChannel;
+      if (typeof Channel === "function") {
+        const channel = new Channel();
+        channel.port1.onmessage = () => {
+          channel.port1.close();
+          resolve();
+        };
+        channel.port2.postMessage(0);
+      } else setTimeout(resolve, 0);
+    });
   const settle = async () => {
     for (let i = 0; i < 4; i += 1) await wait();
   };
@@ -70,6 +84,18 @@ function scenarioRuntime() {
     if (type === "click" && typeof window.MouseEvent === "function")
       return new window.MouseEvent(type, options);
     return new Make(type, options);
+  };
+  // A real browser flips a checkbox when a click reaches it; the small DOM used on the server
+  // doesn't, so there the scenario flips it first. Found out once, by trying.
+  let toggles: boolean | undefined;
+  const browserToggles = () => {
+    if (toggles === undefined) {
+      const probe: any = document.createElement("input");
+      probe.type = "checkbox";
+      probe.dispatchEvent(event("click"));
+      toggles = probe.checked === true;
+    }
+    return toggles;
   };
   const find = (selector: string) => {
     const found = document.querySelector(selector);
@@ -225,7 +251,11 @@ function scenarioRuntime() {
           const el = find(step.click);
           if (el.disabled) throw new Error(`${step.click} is disabled, so it can't be clicked.`);
           const kind = String(el.type || "").toLowerCase();
-          if (el.tagName === "INPUT" && (kind === "checkbox" || kind === "radio")) {
+          if (
+            el.tagName === "INPUT" &&
+            (kind === "checkbox" || kind === "radio") &&
+            !browserToggles()
+          ) {
             // Like a browser: the box flips first, then the click reaches the page. Set the way
             // a person's click would, so React notices the change.
             const proto = Object.getPrototypeOf(el);
@@ -238,7 +268,9 @@ function scenarioRuntime() {
           else el.dispatchEvent(event("click"));
         } else if ("type" in step) {
           const el = find(step.type);
-          el.focus?.();
+          // Tell the page the box was entered, without really focusing it: a browser frame
+          // refuses focus that no person asked for, and logs a warning each time.
+          el.dispatchEvent(event("focusin"));
           setValue(el, step.text);
           el.dispatchEvent(event("input"));
           el.dispatchEvent(event("change"));
