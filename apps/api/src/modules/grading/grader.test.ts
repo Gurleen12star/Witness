@@ -314,3 +314,117 @@ describe("grading PostgreSQL tasks", () => {
     expect(next[0]?.got).toMatch(/does not exist/);
   }, 30_000);
 });
+
+describe("grading React tasks", () => {
+  const app = `import { useState } from "react";
+    export default function App() {
+      const [count, setCount] = useState(0);
+      const [name, setName] = useState("");
+      const [todos, setTodos] = useState([]);
+      return (
+        <main>
+          <h1>Count: {count}</h1>
+          <button id="inc" onClick={() => setCount(count + 1)}>Add</button>
+          <input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+          <p id="hello">{name ? "Hello, " + name : "Who are you?"}</p>
+          <form id="add" onSubmit={(e) => { e.preventDefault(); setTodos([...todos, name]); setName(""); }}>
+            <button type="submit">Save</button>
+          </form>
+          <ul>{todos.map((todo, i) => <li key={i}>{todo}</li>)}</ul>
+        </main>
+      );
+    }`;
+  const scenario = (
+    label: string,
+    steps: Extract<Check, { kind: "scenario" }>["steps"],
+    expect: Extract<Check, { kind: "scenario" }>["expect"],
+  ): Check => ({ kind: "scenario", label, steps, expect });
+
+  it("renders, clicks, types and submits like a person would", async () => {
+    const results = await quickjsGrader.grade(
+      { "App.jsx": app },
+      [
+        scenario("shows the start", [], [{ selector: "h1", text: "Count: 0" }]),
+        scenario(
+          "counts clicks",
+          [{ click: "#inc" }, { click: "#inc" }],
+          [{ selector: "h1", text: "Count: 2" }],
+        ),
+        scenario("starts over for each scenario", [], [{ selector: "h1", text: "Count: 0" }]),
+        scenario(
+          "typing updates the page",
+          [{ type: "#name", text: "Asha" }],
+          [
+            { selector: "#hello", text: "Hello, Asha" },
+            { selector: "#name", value: "Asha" },
+          ],
+        ),
+        scenario(
+          "submit adds a list item and clears the box",
+          [
+            { type: "#name", text: "Tea" },
+            { submit: "#add" },
+            { type: "#name", text: "Chai" },
+            { submit: "#add" },
+          ],
+          [
+            { selector: "li", count: 2 },
+            { selector: "li", text: "Tea" },
+            { selector: "#name", value: "" },
+          ],
+        ),
+        scenario(
+          "a wrong expectation says what the page showed",
+          [],
+          [{ selector: "h1", text: "Count: 5" }],
+        ),
+        scenario("a missing element is named", [{ click: "#nope" }], []),
+      ],
+      "react",
+    );
+    expect(results.map((result) => result.passed)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(results[5]?.got).toBe('"Count: 0"');
+    expect(results[6]?.got).toMatch(/no element matching #nope/);
+  }, 60_000);
+
+  it("splits an app into components and explains mistakes", async () => {
+    const results = await quickjsGrader.grade(
+      {
+        "App.jsx": `import Card from "./components/Card";
+          import "./App.css";
+          export default function App() { return <div><Card title="Hi" /></div>; }`,
+        "components/Card.jsx": `export default function Card({ title }) { return <h2 className="card">{title}</h2>; }`,
+        "App.css": ".card { color: red }",
+      },
+      [scenario("card", [], [{ selector: "h2.card", text: "Hi" }])],
+      "react",
+    );
+    expect(results[0]?.passed).toBe(true);
+    const broken = await quickjsGrader.grade(
+      { "App.jsx": "export default function App() { return <div>; }" },
+      [scenario("x", [], [])],
+      "react",
+    );
+    expect(broken[0]?.got).toMatch(/App\.jsx/);
+    const noExport = await quickjsGrader.grade(
+      { "App.jsx": "function App() { return <p>hi</p>; }" },
+      [scenario("x", [], [])],
+      "react",
+    );
+    expect(noExport[0]?.got).toMatch(/must export your component/);
+    const crash = await quickjsGrader.grade(
+      { "App.jsx": "export default function App() { const x = null; return <p>{x.name}</p>; }" },
+      [scenario("x", [], [])],
+      "react",
+    );
+    expect(crash[0]?.passed).toBe(false);
+  }, 60_000);
+});

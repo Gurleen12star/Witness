@@ -68,11 +68,17 @@ function scenarioRuntime() {
 
   (globalThis as any).__scenario = async (steps: any[], expects: any[]) => {
     try {
+      // A React task starts every scenario from a freshly mounted app.
+      if (typeof (globalThis as any).__mountApp === "function") {
+        (globalThis as any).__mountApp();
+        await settle();
+      }
       for (const step of steps) {
         if ("click" in step) {
           const el = find(step.click);
           if (el.disabled) throw new Error(`${step.click} is disabled, so it can't be clicked.`);
-          el.dispatchEvent(event("click"));
+          if (typeof el.click === "function") el.click();
+          else el.dispatchEvent(event("click"));
         } else if ("type" in step) {
           const el = find(step.type);
           el.focus?.();

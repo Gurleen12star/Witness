@@ -82,6 +82,7 @@ function __requireFrom(from) {
   return function require(request) {
     var name = String(request).replace(/^node:/, "");
     if (name in __builtins) return __builtins[name];
+    if (/\\.(?:css|svg|png|jpe?g|gif|webp)$/.test(name)) return {};
     if (name.charAt(0) === "." || name.charAt(0) === "/") {
       var base = name.charAt(0) === "/" ? "" : __dir(from);
       var found = __find(__join(base, name));

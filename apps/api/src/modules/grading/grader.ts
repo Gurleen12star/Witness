@@ -1,11 +1,15 @@
 import {
   EXPRESS_RUNTIME,
   NODE_RUNTIME,
+  REACT_ENTRY,
+  SCENARIO_RUNTIME,
   bundleModules,
   locateLine,
+  reactRuntimeSource,
   judgeCall,
   judgeFiles,
   judgeOutput,
+  judgeScenario,
   judgeSql,
   show,
   usesModules,
@@ -13,7 +17,11 @@ import {
   type CheckResult,
   type Files,
   type RunLanguage,
+  type ScenarioOutcome,
 } from "@witness/shared";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { transform } from "sucrase";
 import { runSql } from "./sql-runner.js";
 import { JSDOM } from "jsdom";
@@ -44,6 +52,70 @@ export const LIMITS = {
   /** Timers (and the promise work between them) one run may fire: stops a timer that re-arms itself. */
   ticks: 5_000,
 };
+
+/** What a React task needs: its libraries and a small DOM are loaded into the engine first. */
+const REACT_LIMITS = { memoryBytes: 192 * 1024 * 1024, stackBytes: 512 * 1024, loadMs: 8_000 };
+
+const require = createRequire(import.meta.url);
+const asset = (path: string) => readFileSync(path, "utf8");
+let libraries: { dom: string; react: string; reactDom: string } | null = null;
+/** React 18, and linkedom (a small DOM, bundled by `pnpm vendor`), read once. */
+function reactLibraries() {
+  libraries ??= {
+    dom: asset(new URL("./vendor/dom.iife.js", import.meta.url).pathname),
+    react: asset(
+      join(dirname(require.resolve("react18/package.json")), "umd/react.production.min.js"),
+    ),
+    reactDom: asset(
+      join(dirname(require.resolve("react-dom18/package.json")), "umd/react-dom.production.min.js"),
+    ),
+  };
+  return libraries;
+}
+
+/** The parts of a browser that React and the DOM expect and the engine doesn't have. */
+const BROWSER_SHIMS = `var window = globalThis, self = globalThis;
+globalThis.Intl = globalThis.Intl || { DateTimeFormat: function () { return { format: function (d) { return String(d); } }; }, NumberFormat: function () { return { format: function (n) { return String(n); } }; } };
+globalThis.Buffer = globalThis.Buffer || { from: function () { return { toString: function () { return ""; } }; }, isBuffer: function () { return false; } };
+globalThis.process = globalThis.process || { env: { NODE_ENV: "production" }, nextTick: function (fn) { Promise.resolve().then(fn); } };
+globalThis.navigator = { userAgent: "witness" };
+`;
+const MAKE_DOCUMENT = `var __page = __parseHTML("<!doctype html><html><head></head><body><div id='root'></div></body></html>");
+globalThis.document = __page.document;
+// React asks the document whether it knows the "input" event, to choose how to watch typing.
+__page.document.oninput = null;
+__page.document.onchange = null;
+["Node", "Element", "HTMLElement", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "InputEvent", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLFormElement", "HTMLIFrameElement", "DocumentFragment", "Text", "Comment"].forEach(function (name) {
+  globalThis[name] = __page[name] || (name === "MouseEvent" || name === "KeyboardEvent" || name === "InputEvent" ? __page.Event : function () {});
+});
+// linkedom leaves a few things to a real browser: an input's default type, a checkbox's checked
+// state, and what a click does to one. React relies on all three.
+(function () {
+  var input = __page.HTMLInputElement && __page.HTMLInputElement.prototype;
+  if (input) {
+    Object.defineProperty(input, "type", {
+      configurable: true,
+      get: function () { return (this.getAttribute("type") || "text").toLowerCase(); },
+      set: function (value) { this.setAttribute("type", value); },
+    });
+    if (!Object.getOwnPropertyDescriptor(input, "checked")) {
+      Object.defineProperty(input, "checked", {
+        configurable: true,
+        get: function () { return this.__checked === undefined ? this.hasAttribute("checked") : this.__checked; },
+        set: function (value) { this.__checked = Boolean(value); },
+      });
+    }
+  }
+  var element = __page.HTMLElement.prototype;
+  element.click = function () {
+    if (this.disabled) return;
+    if (this.tagName === "INPUT" && this.type === "checkbox") this.checked = !this.checked;
+    else if (this.tagName === "INPUT" && this.type === "radio") this.checked = true;
+    this.dispatchEvent(new __page.Event("click", { bubbles: true, cancelable: true }));
+  };
+})();
+globalThis.getComputedStyle = function () { return { getPropertyValue: function () { return ""; } }; };
+`;
 
 /**
  * Timers for an engine that has none. They are virtual: nothing waits, and "later" runs as soon
@@ -98,13 +170,26 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /** The file a Node task starts from. */
 export const NODE_ENTRY = "server.js";
 
-/** Writes the student's files as modules for the engine: `import` and `export` become `require`. */
-function nodeBundle(files: Files) {
-  const modern = usesModules(files);
-  return bundleModules(
-    files,
-    modern ? (code) => transform(code, { transforms: ["imports"] }).code : undefined,
-  );
+/**
+ * Writes the student's files as modules for the engine: `import` and `export` become `require`,
+ * and for React, JSX becomes calls. A file that won't compile says which one and why.
+ */
+function bundleFor(files: Files, language: RunLanguage) {
+  const react = language === "react";
+  if (!react && !usesModules(files)) return bundleModules(files);
+  return bundleModules(files, (code, file) => {
+    try {
+      return transform(code, {
+        transforms: react ? ["imports", "jsx"] : ["imports"],
+        jsxRuntime: "automatic",
+        production: true,
+        filePath: file,
+      }).code;
+    } catch (failure) {
+      const text = failure instanceof Error ? failure.message : "Could not read the file";
+      throw new Error(`${file}: ${text.replace(/^.*?: /, "")}`, { cause: failure });
+    }
+  });
 }
 
 /**
@@ -117,8 +202,8 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
   const runtime = module.newRuntime();
-  runtime.setMemoryLimit(LIMITS.memoryBytes);
-  runtime.setMaxStackSize(LIMITS.stackBytes);
+  runtime.setMemoryLimit(language === "react" ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
+  runtime.setMaxStackSize(language === "react" ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
   const vm = runtime.newContext();
   const printed: string[] = [];
 
@@ -140,7 +225,8 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
   log.dispose();
 
   const node = language === "node";
-  let bundle: ReturnType<typeof nodeBundle> | null = null;
+  const react = language === "react";
+  let bundle: ReturnType<typeof bundleFor> | null = null;
   const where = (stack: string | undefined) => {
     if (!bundle || !stack) return "";
     const line = /bundle\.js:(\d+)/.exec(stack)?.[1];
@@ -158,8 +244,8 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
     return named + where(error.stack);
   };
 
-  const arm = () => {
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + LIMITS.ms));
+  const arm = (ms: number = LIMITS.ms) => {
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + ms));
   };
 
   /** Runs what's waiting (promises, then the next timer, and so on) until `handle` settles. */
@@ -192,19 +278,34 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
   };
 
   let error: string | null = null;
-  arm();
+  arm(react ? REACT_LIMITS.loadMs : LIMITS.ms);
+  /** Runs a piece of the engine's own set-up; a failure there is ours, not the student's. */
+  const evalSetup = (source: string, name: string) => {
+    const done = vm.evalCode(source, name);
+    if (done.error) throw new Error(`${name}: ${readError(done.error)}`);
+    done.value.dispose();
+  };
   try {
-    const shim = vm.evalCode(TIMERS, "timers.js");
-    if (shim.error) shim.error.dispose();
-    else shim.value.dispose();
+    evalSetup(TIMERS, "timers.js");
     let code = files["script.js"] ?? "";
     let name = "script.js";
-    if (node) {
-      if (files[NODE_ENTRY] === undefined) {
-        error = `There is no ${NODE_ENTRY}. Make a file with that name: it is where the server starts.`;
+    if (node || react) {
+      const entry = react ? REACT_ENTRY : NODE_ENTRY;
+      if (files[entry] === undefined) {
+        error = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : "the server"} starts.`;
       } else {
-        bundle = nodeBundle(files);
-        code = `${bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(NODE_ENTRY)});\n`;
+        bundle = bundleFor(files, language);
+        if (react) {
+          const libs = reactLibraries();
+          evalSetup(BROWSER_SHIMS, "shims.js");
+          evalSetup(libs.dom, "dom.js");
+          evalSetup(MAKE_DOCUMENT, "document.js");
+          evalSetup(libs.react, "react.js");
+          evalSetup(libs.reactDom, "react-dom.js");
+          code = `${bundle.script}${SCENARIO_RUNTIME}${reactRuntimeSource()}`;
+        } else {
+          code = `${bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(NODE_ENTRY)});\n`;
+        }
         name = "bundle.js";
       }
     }
@@ -217,8 +318,12 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
       }
     }
   } catch (failure) {
-    error = engineFailure(failure);
+    error =
+      failure instanceof Error && !(failure instanceof RangeError)
+        ? failure.message
+        : engineFailure(failure);
   }
+  arm();
 
   return {
     printed,
@@ -268,7 +373,9 @@ async function runScript(files: Files, language: RunLanguage): Promise<Run> {
 
 export const quickjsGrader: Grader = {
   async grade(files, checks, language = "html") {
-    const needsScript = checks.some((check) => check.kind === "call" || check.kind === "output");
+    const needsScript = checks.some(
+      (check) => check.kind === "call" || check.kind === "output" || check.kind === "scenario",
+    );
     const run = needsScript ? await runScript(files, language) : null;
     // Each page is parsed once, with scripts off, for all its checks.
     const doms = new Map<string, JSDOM>();
@@ -304,6 +411,18 @@ export const quickjsGrader: Grader = {
                 }
               : judgeOutput(check, run?.printed ?? []),
           );
+        } else if (check.kind === "scenario") {
+          if (!run) results.push(judgeScenario(check, { ok: false, error: "No app" }));
+          else if (run.error) results.push(judgeScenario(check, { ok: false, error: run.error }));
+          else {
+            const done = run.call("__scenario", [check.steps, check.expect]);
+            results.push(
+              judgeScenario(
+                check,
+                done.ok ? (done.value as ScenarioOutcome) : { ok: false, error: done.error },
+              ),
+            );
+          }
         } else if (check.kind === "call") {
           if (!run) results.push(judgeCall(check, { ok: false, error: "No script" }));
           else if (run.error) results.push(judgeCall(check, { ok: false, error: run.error }));

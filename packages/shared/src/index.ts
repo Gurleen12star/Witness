@@ -13,3 +13,4 @@ export * from "./runtime/modules.js";
 export * from "./runtime/express.js";
 export * from "./runtime/scenario.js";
 export * from "./runtime/node.js";
+export * from "./runtime/react.js";

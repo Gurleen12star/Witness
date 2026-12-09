@@ -3,7 +3,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage"] },
+  { ignores: ["dist", "coverage", "src/modules/grading/vendor"] },
   {
     files: ["**/*.ts"],
     // Type-aware rules catch what matters most on a server: forgotten awaits, unsafe any, and

@@ -3,3 +3,4 @@ dist
 coverage
 pnpm-lock.yaml
 apps/web/src/features/line-art/artwork.json
+apps/api/src/modules/grading/vendor
