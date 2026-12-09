@@ -296,7 +296,7 @@ describe("placement tests", () => {
       kind: "lesson",
       id: "html-3-1",
     });
-    const everything = ["html-1", "html-2", "html-3", "html-4", "html-5"];
+    const everything = Array.from({ length: 13 }, (_, index) => `html-${index + 1}`);
     expect(nextStep(courses, { ...empty, skipped: everything })).toBeNull();
   });
 });

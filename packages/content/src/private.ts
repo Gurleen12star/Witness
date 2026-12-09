@@ -1,6 +1,7 @@
 import type { TaskPrivate } from "@witness/shared";
 import { cssTasksPrivate } from "./css/content.private.js";
 import { htmlTasksPrivate } from "./html/tasks.private.js";
+import { htmlMoreTasksPrivate } from "./html/more-tasks.private.js";
 import { jsTasksPrivate } from "./javascript/content.private.js";
 import { jsAdvancedTasksPrivate } from "./javascript/advanced-tasks.private.js";
 import { jsLevelTestsPrivate } from "./javascript/level-tests.private.js";
@@ -23,6 +24,7 @@ import { reactTasksPrivate } from "./react/tasks.private.js";
  */
 export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...htmlTasksPrivate,
+  ...htmlMoreTasksPrivate,
   ...cssTasksPrivate,
   ...jsTasksPrivate,
   ...jsLoopTasksPrivate,

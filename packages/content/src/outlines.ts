@@ -219,22 +219,62 @@ export const COURSES: Course[] = [
         ],
       ],
       intermediate: [
-        ["Page layout with semantic tags", "header, nav, main, section, article, aside, footer."],
-        ["Forms that check their input", "Patterns, lengths, ranges and helpful errors."],
-        ["Audio, video and embeds", "Media elements, captions and safe embeds."],
-        ["Pages everyone can use", "Alt text, labels, landmarks and keyboard use."],
+        [
+          "Page layout with semantic tags",
+          "header, nav, main, section, article, aside, footer.",
+          ["html-6-1", "html-6-2"],
+        ],
+        [
+          "Forms that check their input",
+          "Patterns, lengths, ranges and helpful errors.",
+          ["html-7-1", "html-7-2"],
+        ],
+        [
+          "Audio, video and embeds",
+          "Media elements, captions and safe embeds.",
+          ["html-8-1", "html-8-2"],
+        ],
+        [
+          "Pages everyone can use",
+          "Alt text, labels, landmarks and keyboard use.",
+          ["html-9-1", "html-9-2"],
+        ],
       ],
       advanced: [
-        ["Meta tags and search", "How search engines and social sites read your page."],
-        ["Fast pages", "Responsive and lazy images, and what slows pages down."],
-        ["ARIA and keyboard use", "When HTML isn't enough, and how not to make it worse."],
-        ["A multi-page site", "Planning, linking and checking a site of several pages."],
+        [
+          "Meta tags and search",
+          "How search engines and social sites read your page.",
+          ["html-10-1", "html-10-2"],
+        ],
+        [
+          "Fast pages",
+          "Responsive and lazy images, and what slows pages down.",
+          ["html-11-1", "html-11-2"],
+        ],
+        [
+          "ARIA and keyboard use",
+          "When HTML isn't enough, and how not to make it worse.",
+          ["html-12-1", "html-12-2"],
+        ],
+        [
+          "A multi-page site",
+          "Planning, linking and checking a site of several pages.",
+          ["html-13-1", "html-13-2"],
+        ],
       ],
     },
     {
       foundation: [
         ["html-ft-1", "html-ft-2"],
         ["html-ft-3", "html-ft-4"],
+      ],
+      intermediate: [
+        ["html-it-1", "html-it-2"],
+        ["html-it-3", "html-it-4"],
+      ],
+      advanced: [
+        ["html-at-1", "html-at-2"],
+        ["html-at-3", "html-at-4"],
       ],
       final: [["html-final-1", "html-project-1"]],
     },

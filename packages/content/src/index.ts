@@ -16,6 +16,8 @@ import {
 } from "@witness/shared";
 import { htmlLessons } from "./html/lessons.js";
 import { htmlTasks } from "./html/tasks.js";
+import { htmlMoreLessons } from "./html/more-lessons.js";
+import { htmlMoreTasks } from "./html/more-tasks.js";
 import { cssLessons, cssTasks } from "./css/content.js";
 import { gitLessons } from "./git/lessons.js";
 import { jsLessons, jsTasks } from "./javascript/content.js";
@@ -67,6 +69,7 @@ export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from ".
 /** Everything a student may see. Hidden checks and solutions are in `@witness/content/private`. */
 export const LESSONS: Lesson[] = [
   ...htmlLessons,
+  ...htmlMoreLessons,
   ...gitLessons,
   ...cssLessons,
   ...jsLessons,
@@ -86,6 +89,7 @@ export const LESSONS: Lesson[] = [
 ];
 export const TASKS: Task[] = [
   ...htmlTasks,
+  ...htmlMoreTasks,
   ...cssTasks,
   ...jsTasks,
   ...jsLoopTasks,
