@@ -70,20 +70,25 @@ function course(
 }
 
 /**
- * The Foundation modules of the stack courses that are written: the lessons of each module, in
- * order, and the questions of the Foundation test (two sets, one question for each module).
+ * The modules of the stack courses that are written: the lessons of each module, in order (the
+ * first three are Foundation, then Intermediate, then Advanced), and the questions of each level's
+ * test, as two sets with one question for each module of the level.
  */
-const WRITTEN: Partial<Record<CourseId, { lessons: string[][]; test: string[][] }>> = {
+type Written = { lessons: string[][]; tests: Partial<Record<LevelId, string[][]>> };
+
+const WRITTEN: Partial<Record<CourseId, Written>> = {
   node_express: {
     lessons: [
       ["node-1-1", "node-1-2"],
       ["node-2-1", "node-2-2"],
       ["node-3-1", "node-3-2"],
     ],
-    test: [
-      ["node-ft-1", "node-ft-2", "node-ft-3"],
-      ["node-ft-4", "node-ft-5", "node-ft-6"],
-    ],
+    tests: {
+      foundation: [
+        ["node-ft-1", "node-ft-2", "node-ft-3"],
+        ["node-ft-4", "node-ft-5", "node-ft-6"],
+      ],
+    },
   },
   react: {
     lessons: [
@@ -91,25 +96,36 @@ const WRITTEN: Partial<Record<CourseId, { lessons: string[][]; test: string[][] 
       ["react-2-1", "react-2-2"],
       ["react-3-1", "react-3-2"],
     ],
-    test: [
-      ["react-ft-1", "react-ft-2", "react-ft-3"],
-      ["react-ft-4", "react-ft-5", "react-ft-6"],
-    ],
+    tests: {
+      foundation: [
+        ["react-ft-1", "react-ft-2", "react-ft-3"],
+        ["react-ft-4", "react-ft-5", "react-ft-6"],
+      ],
+    },
   },
   postgresql: {
     lessons: [
       ["pg-1-1", "pg-1-2"],
       ["pg-2-1", "pg-2-2"],
       ["pg-3-1", "pg-3-2"],
+      ["pg-4-1", "pg-4-2"],
+      ["pg-5-1", "pg-5-2"],
+      ["pg-6-1", "pg-6-2"],
     ],
-    test: [
-      ["pg-ft-1", "pg-ft-2", "pg-ft-3"],
-      ["pg-ft-4", "pg-ft-5", "pg-ft-6"],
-    ],
+    tests: {
+      foundation: [
+        ["pg-ft-1", "pg-ft-2", "pg-ft-3"],
+        ["pg-ft-4", "pg-ft-5", "pg-ft-6"],
+      ],
+      intermediate: [
+        ["pg-it-1", "pg-it-2", "pg-it-3"],
+        ["pg-it-4", "pg-it-5", "pg-it-6"],
+      ],
+    },
   },
 };
 
-/** A stack course, with its Foundation lessons and test where they are written. */
+/** A stack course, with the lessons and tests of the modules that are written. */
 function stackCourse(
   id: CourseId,
   prefix: string,
@@ -119,21 +135,17 @@ function stackCourse(
 ): Course {
   const written = WRITTEN[id];
   if (!written) return course(id, prefix, title, summary, levels);
-  return course(
-    id,
-    prefix,
-    title,
-    summary,
-    {
-      ...levels,
-      foundation: levels.foundation.map(([name, about], index) => [
-        name,
-        about,
-        written.lessons[index] ?? [],
-      ]),
-    },
-    { foundation: written.test },
-  );
+  let index = -1;
+  const withLessons = Object.fromEntries(
+    (Object.keys(levels) as LevelId[]).map((level) => [
+      level,
+      levels[level].map(([name, about]): ModuleSpec => {
+        index += 1;
+        return [name, about, written.lessons[index] ?? []];
+      }),
+    ]),
+  ) as Record<LevelId, ModuleSpec[]>;
+  return course(id, prefix, title, summary, withLessons, written.tests);
 }
 
 export const COURSES: Course[] = [

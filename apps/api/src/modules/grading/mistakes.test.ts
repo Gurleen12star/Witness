@@ -139,6 +139,48 @@ const MISTAKES: Mistake[] = [
     from: "check (price >= 0)",
     to: "",
   },
+  {
+    id: "pg-4-medium",
+    why: "a plain join leaves out the department with no students",
+    file: "answer.sql",
+    from: "left join",
+    to: "join",
+  },
+  {
+    id: "pg-4-hard",
+    why: "no cascade, so a student with enrollments can't be deleted",
+    file: "answer.sql",
+    from: " on delete cascade",
+    to: "",
+  },
+  {
+    id: "pg-5-medium",
+    why: "a unique index on email lets a different capitalisation in",
+    file: "answer.sql",
+    from: "(lower(email))",
+    to: "(email)",
+  },
+  {
+    id: "pg-5-hard",
+    why: "two single-column indexes still need a sort",
+    file: "answer.sql",
+    from: "create index orders_customer_created_idx on orders (customer_id, created_at);",
+    to: "create index a on orders (customer_id);\ncreate index b on orders (created_at);",
+  },
+  {
+    id: "pg-6-easy",
+    why: "the transaction is never committed",
+    file: "answer.sql",
+    from: "commit;",
+    to: "",
+  },
+  {
+    id: "pg-6-hard",
+    why: "the where doesn't check the seat is free, so a second booking takes it",
+    file: "answer.sql",
+    from: "where id = 7 and taken = false",
+    to: "where id = 7",
+  },
 ];
 
 describe("hidden checks catch the mistakes students really make", () => {
