@@ -81,7 +81,12 @@ export function listenOnce(
 }
 
 /** Speaks a reply; `onWord` follows along for captions. Speaking again or `stopSpeaking` interrupts. */
-export function speak(text: string, language: VoiceLanguage, onEnd: () => void) {
+export function speak(
+  text: string,
+  language: VoiceLanguage,
+  onEnd: () => void,
+  onWord?: () => void,
+) {
   if (!canSpeak()) {
     onEnd();
     return;
@@ -99,6 +104,7 @@ export function speak(text: string, language: VoiceLanguage, onEnd: () => void) 
       .find((candidate) => candidate.lang.startsWith(language.slice(0, 2)));
   if (voice) utterance.voice = voice;
   utterance.onend = onEnd;
+  if (onWord) utterance.onboundary = (event) => event.name === "word" && onWord();
   utterance.onerror = onEnd;
   window.speechSynthesis.speak(utterance);
 }
@@ -118,6 +124,8 @@ export type RealtimeEvents = {
   /** Witty wants to change a file (only offered where it may write). */
   onWrite: (file: string, content: string, summary: string) => void;
   onClosed: (reason: string | null) => void;
+  /** The two voices as streams, so the waves can follow whoever is talking. */
+  onAudio?: (microphone: MediaStream, witty: MediaStream | null) => void;
 };
 
 export type RealtimeCall = {
@@ -138,12 +146,16 @@ export async function startRealtime(
   const peer = new RTCPeerConnection();
   const audio = new Audio();
   audio.autoplay = true;
-  peer.ontrack = (event) => {
-    audio.srcObject = event.streams[0] ?? null;
-  };
+  let remote: MediaStream | null = null;
   const microphone = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
+  peer.ontrack = (event) => {
+    remote = event.streams[0] ?? null;
+    audio.srcObject = remote;
+    events.onAudio?.(microphone, remote);
+  };
+  events.onAudio?.(microphone, null);
   for (const track of microphone.getTracks()) peer.addTrack(track, microphone);
   const channel = peer.createDataChannel("oai-events");
   let witty = "";

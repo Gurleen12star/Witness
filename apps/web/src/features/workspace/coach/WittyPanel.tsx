@@ -11,7 +11,9 @@ import {
 } from "react";
 import { RichText } from "../blocks/RichText";
 import type { CoachMessage, LearnSource } from "../source";
-import { WittyFace, type WittyMood } from "../WittyFace";
+import type { WittyMood } from "./mood";
+import { createLevelMeter } from "./level";
+import { WittyOrb } from "./WittyOrb";
 import {
   canListen,
   listenOnce,
@@ -46,6 +48,15 @@ const LANGUAGES: { id: VoiceLanguage; label: string }[] = [
   { id: "en-IN", label: "English" },
   { id: "hi-IN", label: "हिन्दी / Hinglish" },
 ];
+
+const STATUS: Record<WittyMood, string> = {
+  idle: "Here to help",
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "Speaking",
+  happy: "Well done!",
+  off: "Off during tests",
+};
 
 const SUGGESTIONS = {
   lesson: ["Why doesn't my code work?", "What is href?", "Add a numbered list"],
@@ -87,6 +98,15 @@ export function WittyPanel({
   const list = useRef<HTMLOListElement>(null);
   const inputId = useId();
   const off = mode === "test";
+  const [meter] = useState(createLevelMeter);
+  // A smaller Witty on short screens, so the conversation keeps its room.
+  const [orbSize] = useState(() =>
+    typeof window !== "undefined" && window.innerHeight < 760 ? 96 : 128,
+  );
+  const streams = useRef<{ microphone: MediaStream | null; witty: MediaStream | null }>({
+    microphone: null,
+    witty: null,
+  });
 
   // The conversation so far, for this lesson or task.
   useEffect(() => {
@@ -155,10 +175,17 @@ export function WittyPanel({
         if (spoken || speakReplies) {
           setMood("speaking");
           setCaption({ who: "witty", text: reply.text });
-          speak(reply.text, language, () => {
-            setMood(reply.mood === "happy" ? "happy" : "idle");
-            setCaption(null);
-          });
+          meter.imagine(true);
+          speak(
+            reply.text,
+            language,
+            () => {
+              meter.imagine(false);
+              setMood(reply.mood === "happy" ? "happy" : "idle");
+              setCaption(null);
+            },
+            () => meter.word(),
+          );
         } else {
           setMood(reply.mood === "happy" ? "happy" : "idle");
         }
@@ -167,7 +194,7 @@ export function WittyPanel({
         setProblem(error instanceof Error ? error.message : "Witty couldn't answer. Try again.");
       }
     },
-    [refId, off, source, files, activeFile, cursorLine, run, onEdit, speakReplies, language],
+    [refId, off, source, files, activeFile, cursorLine, run, onEdit, speakReplies, language, meter],
   );
 
   /** Shares what's on screen with Witty during a voice call. */
@@ -217,7 +244,15 @@ export function WittyPanel({
                 { id: `w-${Date.now()}`, role: "witty", text, at: new Date().toISOString() },
               ]);
           },
-          onSpeaking: (speaking) => setMood(speaking ? "speaking" : "listening"),
+          onAudio: (microphone, witty) => {
+            streams.current = { microphone, witty };
+            meter.listen(microphone);
+          },
+          onSpeaking: (speaking) => {
+            setMood(speaking ? "speaking" : "listening");
+            const stream = speaking ? streams.current.witty : streams.current.microphone;
+            if (stream) meter.listen(stream);
+          },
           onWrite: (file, content, summary) => {
             if (
               voice.mayWrite &&
@@ -228,6 +263,7 @@ export function WittyPanel({
           },
           onClosed: (reason) => {
             call.current = null;
+            meter.stop();
             setInCall(false);
             setMood("idle");
             setCaption(null);
@@ -259,6 +295,20 @@ export function WittyPanel({
     setCaption({ who: "student", text: "" });
     const session = listenOnce(language, (words) => setCaption({ who: "student", text: words }));
     stopListening.current = session.stop;
+    // The waves follow the student's voice while Witty listens.
+    let level: MediaStream | null = null;
+    let heardAll = false;
+    void navigator.mediaDevices
+      ?.getUserMedia({ audio: true })
+      .then((stream) => {
+        // The student may have finished before the browser handed the stream over.
+        if (heardAll) for (const track of stream.getTracks()) track.stop();
+        else {
+          level = stream;
+          meter.listen(stream);
+        }
+      })
+      .catch(() => !heardAll && meter.imagine(true));
     try {
       const heard = await session.done;
       setCaption(null);
@@ -271,6 +321,9 @@ export function WittyPanel({
     } finally {
       setListening(false);
       stopListening.current = null;
+      heardAll = true;
+      meter.stop();
+      for (const track of (level as MediaStream | null)?.getTracks() ?? []) track.stop();
     }
   }
 
@@ -297,56 +350,70 @@ export function WittyPanel({
       data-tour="coach"
       className="flex h-full min-h-0 flex-col bg-canvas"
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
-        <WittyFace mood={off ? "off" : mood} size={44} />
-        <div className="min-w-0 flex-1">
-          <h2 id="coach-title" className="text-[0.9375rem] font-semibold text-ink">
+      <header className="witty-hero relative shrink-0 border-b border-line px-4 pt-3 pb-4">
+        <div className="absolute top-2 right-2 flex gap-0.5">
+          {!off && (
+            <button
+              type="button"
+              onClick={() => void openMemory()}
+              aria-expanded={memoryOpen}
+              aria-label="What Witty remembers about you"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              >
+                <path d="M5.5 2.5h5l3 3v8h-11v-11z" />
+                <path d="M5 8h6M5 10.5h4" />
+              </svg>
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Witty"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col items-center text-center">
+          <WittyOrb mood={off ? "off" : mood} size={orbSize} meter={meter} follow />
+          <h2 id="coach-title" className="-mt-1 text-[1rem] font-semibold text-ink">
             Witty
           </h2>
-          <p className="text-[0.75rem] break-words text-muted">{coachRule(mode, submitted)}</p>
+          <p
+            className="mt-0.5 flex items-center gap-1.5 text-[0.75rem] font-medium text-ink/80"
+            aria-live="polite"
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full ${off ? "bg-line-strong" : mood === "idle" || mood === "happy" ? "bg-success" : "animate-pulse bg-signal"}`}
+            />
+            {STATUS[off ? "off" : mood]}
+          </p>
+          <p className="mt-1 max-w-[30ch] text-[0.75rem] break-words text-muted">
+            {coachRule(mode, submitted)}
+          </p>
         </div>
-        {!off && (
-          <button
-            type="button"
-            onClick={() => void openMemory()}
-            aria-expanded={memoryOpen}
-            aria-label="What Witty remembers about you"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            >
-              <path d="M5.5 2.5h5l3 3v8h-11v-11z" />
-              <path d="M5 8h6M5 10.5h4" />
-            </svg>
-          </button>
-        )}
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Witty"
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            >
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
-        )}
       </header>
 
       {memoryOpen && (
@@ -492,21 +559,27 @@ export function WittyPanel({
                 onClick={() => void talk()}
                 aria-pressed={listening || inCall}
                 aria-label={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium ${listening || inCall ? "bg-signal text-on-signal" : "border border-line-strong text-ink hover:border-ink"}`}
+                title={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
+                className={`witty-mic relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors ${listening || inCall ? "witty-mic-live bg-signal text-on-signal" : "bg-ink text-canvas hover:bg-ink/85"}`}
               >
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 16 16"
-                  className="size-4"
+                  className="size-5"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                 >
-                  <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
-                  <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" />
+                  {inCall ? (
+                    <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+                  ) : (
+                    <>
+                      <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+                      <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" />
+                    </>
+                  )}
                 </svg>
-                {inCall ? "End voice" : listening ? "Listening" : "Talk"}
               </button>
               <select
                 value={language}
