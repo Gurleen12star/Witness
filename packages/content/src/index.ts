@@ -27,6 +27,8 @@ import { nodeTasks } from "./node/tasks.js";
 import { pgIntermediateLessons } from "./postgres/intermediate-lessons.js";
 import { pgIntermediateTasks } from "./postgres/intermediate-tasks.js";
 import { pgLessons } from "./postgres/lessons.js";
+import { reactAdvancedLessons } from "./react/advanced-lessons.js";
+import { reactAdvancedTasks } from "./react/advanced-tasks.js";
 import { reactIntermediateLessons } from "./react/intermediate-lessons.js";
 import { reactIntermediateTasks } from "./react/intermediate-tasks.js";
 import { reactLessons } from "./react/lessons.js";
@@ -62,6 +64,7 @@ export const LESSONS: Lesson[] = [
   ...pgIntermediateLessons,
   ...reactLessons,
   ...reactIntermediateLessons,
+  ...reactAdvancedLessons,
   ...nodeLessons,
   ...nodeIntermediateLessons,
 ];
@@ -74,6 +77,7 @@ export const TASKS: Task[] = [
   ...pgIntermediateTasks,
   ...reactTasks,
   ...reactIntermediateTasks,
+  ...reactAdvancedTasks,
   ...nodeTasks,
   ...nodeIntermediateTasks,
 ];

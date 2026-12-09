@@ -99,6 +99,24 @@ const CASES = [
     lessons: ["react-5-1", "react-5-2", "react-6-1", "react-6-2"],
   },
   {
+    stack: "React performance",
+    task: "react-7-hard",
+    file: "App.jsx",
+    lessons: ["react-6-1", "react-6-2", "react-7-1", "react-7-2"],
+  },
+  {
+    stack: "React accessible forms",
+    task: "react-8-medium",
+    file: "App.jsx",
+    lessons: ["react-7-1", "react-7-2", "react-8-1", "react-8-2"],
+  },
+  {
+    stack: "React planner project",
+    task: "react-9-hard",
+    file: "App.jsx",
+    lessons: ["react-8-1", "react-8-2", "react-9-1", "react-9-2"],
+  },
+  {
     stack: "Express with a database",
     task: "node-4-hard",
     file: "server.js",

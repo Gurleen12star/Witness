@@ -7,6 +7,7 @@ import { nodeIntermediateTasksPrivate } from "./node/intermediate-tasks.private.
 import { nodeTasksPrivate } from "./node/tasks.private.js";
 import { pgIntermediateTasksPrivate } from "./postgres/intermediate-tasks.private.js";
 import { pgTasksPrivate } from "./postgres/tasks.private.js";
+import { reactAdvancedTasksPrivate } from "./react/advanced-tasks.private.js";
 import { reactIntermediateTasksPrivate } from "./react/intermediate-tasks.private.js";
 import { reactTasksPrivate } from "./react/tasks.private.js";
 
@@ -23,6 +24,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...pgIntermediateTasksPrivate,
   ...reactTasksPrivate,
   ...reactIntermediateTasksPrivate,
+  ...reactAdvancedTasksPrivate,
   ...nodeTasksPrivate,
   ...nodeIntermediateTasksPrivate,
 };

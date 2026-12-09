@@ -105,6 +105,9 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       ["react-4-1", "react-4-2"],
       ["react-5-1", "react-5-2"],
       ["react-6-1", "react-6-2"],
+      ["react-7-1", "react-7-2"],
+      ["react-8-1", "react-8-2"],
+      ["react-9-1", "react-9-2"],
     ],
     tests: {
       foundation: [
@@ -114,6 +117,10 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       intermediate: [
         ["react-it-1", "react-it-2", "react-it-3"],
         ["react-it-4", "react-it-5", "react-it-6"],
+      ],
+      advanced: [
+        ["react-at-1", "react-at-2", "react-at-3"],
+        ["react-at-4", "react-at-5", "react-at-6"],
       ],
     },
   },
