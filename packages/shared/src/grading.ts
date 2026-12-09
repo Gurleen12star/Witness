@@ -5,8 +5,11 @@
  */
 
 import {
+  resolvePath,
   TASK_POINTS,
   type Check,
+  type FilePath,
+  type Files,
   type CheckResult,
   type Difficulty,
   type JsonValue,
@@ -34,7 +37,7 @@ const quote = (text: string) => `"${text}"`;
 
 /**
  * Judges one HTML check against a page (built with scripts off). CSS checks also read `css`, the
- * student's style.css, after any <style> tags on the page, when the page links it.
+ * stylesheets the page links (see `linkedCss`), after any <style> tags on the page.
  */
 export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResult {
   const result = (passed: boolean, expected?: string, got?: string): CheckResult => ({
@@ -132,11 +135,7 @@ export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResu
         const element = page.querySelector(check.selector);
         if (!element) return result(false, `a ${check.selector} element`, "not found");
         const sheets = Array.from(page.querySelectorAll("style"), (tag) => tag.textContent ?? "");
-        // style.css counts only when the page links it, as in a browser.
-        const linked = page.querySelector(
-          'link[rel~="stylesheet"][href="style.css"], link[rel~="stylesheet"][href="./style.css"]',
-        );
-        const rules = parseCss([...sheets, linked ? css : ""].join("\n"));
+        const rules = parseCss([...sheets, css].join("\n"));
         const raw = cascadedValue(element as unknown as StyledElement, check.property, rules);
         const value = raw === null ? null : normaliseCss(raw);
         const got = value === null ? `no ${check.property} set` : `${check.property}: ${raw}`;
@@ -163,6 +162,43 @@ export function judgeHtml(check: Check, page: DocumentLike, css = ""): CheckResu
     // An invalid selector is a content bug; fail the check rather than the whole run.
     return result(false, undefined, "This check couldn't run.");
   }
+}
+
+/** The CSS a page loads: the stylesheets it links that are among the files, in order, as a browser would. */
+export function linkedCss(page: DocumentLike, pagePath: FilePath, files: Files): string {
+  return Array.from(page.querySelectorAll('link[rel~="stylesheet"][href]'), (link) => {
+    const path = resolvePath(pagePath, link.getAttribute("href") ?? "");
+    return path && path.endsWith(".css") ? (files[path] ?? "") : "";
+  }).join("\n");
+}
+
+/**
+ * Judges a check that reads files rather than running code: a file that must exist, or a check on
+ * one of the pages (index.html unless the check names another). `page` parses a page, so the
+ * caller can parse each one once.
+ */
+export function judgeFiles(
+  check: Check,
+  files: Files,
+  page: (path: FilePath) => DocumentLike,
+): CheckResult {
+  const path = check.page ?? "index.html";
+  if (check.kind === "file") {
+    const found = (files[check.path] ?? "").trim() !== "";
+    return {
+      label: check.label,
+      passed: found,
+      expected: check.path,
+      got: files[check.path] === undefined ? "no such file" : found ? "found" : "empty",
+    };
+  }
+  const html = files[path];
+  if (html === undefined)
+    return { label: check.label, passed: false, expected: path, got: "no such file" };
+  if (check.kind === "doctype")
+    return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
+  const document = page(path);
+  return judgeHtml(check, document, check.kind === "style" ? linkedCss(document, path, files) : "");
 }
 
 /* ------------------------------------------------------------------------ JavaScript checks */

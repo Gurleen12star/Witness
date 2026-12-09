@@ -21,7 +21,39 @@ export type RunLanguage = "html" | "javascript";
 /** A file in the editor. Front end work is always these three. */
 export const FILE_NAMES = ["index.html", "style.css", "script.js"] as const;
 export type FileName = (typeof FILE_NAMES)[number];
-export type Files = Partial<Record<FileName, string>>;
+/**
+ * A file's path in a student's work. Lessons and most tasks use the three names above; a project
+ * task has the student make their own folders and files, such as `pages/about.html`.
+ */
+export type FilePath = string;
+export type Files = { [path: FilePath]: string | undefined };
+
+/** Lower-case folders and a name ending .html, .css or .js; at most three folders deep. */
+const FILE_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js)$/;
+
+export function isFilePath(path: string): boolean {
+  return FILE_PATH.test(path) && !path.includes("..") && !path.includes("./");
+}
+
+/** The language a file is written in, from its extension. */
+export function languageOf(path: FilePath): "html" | "css" | "javascript" {
+  return path.endsWith(".css") ? "css" : path.endsWith(".js") ? "javascript" : "html";
+}
+
+/** Where a link in a page points, as a path among the student's files (null for other sites). */
+export function resolvePath(from: FilePath, href: string): FilePath | null {
+  const target = href.split(/[?#]/)[0]?.trim() ?? "";
+  if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("//")) return null;
+  const parts = target.startsWith("/") ? [] : from.split("/").slice(0, -1);
+  for (const part of target.replace(/^\//, "").split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (parts.length === 0) return null;
+      parts.pop();
+    } else parts.push(part);
+  }
+  return parts.join("/") || null;
+}
 
 /* ------------------------------------------------------------------------------- Lessons */
 
@@ -82,7 +114,12 @@ export type Lesson = {
  * One test case. HTML checks read the page the code builds (with scripts off); JavaScript checks
  * call a function the student wrote, or compare what it prints.
  */
-export type Check =
+/**
+ * A check. Page checks look at index.html unless `page` names another page of a project; a
+ * `file` check asks that a file exists and isn't empty.
+ */
+export type Check = (
+  | { kind: "file"; label: string; path: FilePath }
   | { kind: "doctype"; label: string }
   | { kind: "exists"; label: string; selector: string }
   | { kind: "count"; label: string; selector: string; min?: number; max?: number }
@@ -111,7 +148,8 @@ export type Check =
       not?: string[];
     }
   | { kind: "call"; label: string; fn: string; args: JsonValue[]; expected: JsonValue }
-  | { kind: "output"; label: string; expected: string[] };
+  | { kind: "output"; label: string; expected: string[] }
+) & { page?: FilePath };
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -146,6 +184,11 @@ export type Task = {
   hints: [string, string, string];
   /** JavaScript tasks ask for a flowchart before the code; HTML and CSS describe structure. */
   flowchartRequired: boolean;
+  /**
+   * A project: the student makes these folders and files themselves, from an empty editor, and
+   * the checks may look at any of them.
+   */
+  project?: { files: FilePath[] };
 };
 
 /** Server-only: the checks the student never sees, and the reference answer. */
@@ -222,14 +265,22 @@ export const modulesOf = (course: Course): Module[] =>
 /** The most one file may hold, in characters. */
 export const MAX_FILE_LENGTH = 64 * 1024;
 
-/** Checks files sent by a browser: only the known names, text only, none too long. */
+/** A project holds at most this many files, and this much text in all. */
+export const MAX_FILES = 24;
+export const MAX_TOTAL_LENGTH = 192 * 1024;
+
+/** Checks files sent by a browser: well-formed paths, text only, none too long, not too many. */
 export function readFiles(input: unknown): Files | null {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return null;
+  const entries = Object.entries(input);
+  if (entries.length > MAX_FILES) return null;
   const files: Files = {};
-  for (const [name, text] of Object.entries(input)) {
-    if (!(FILE_NAMES as readonly string[]).includes(name)) return null;
+  let total = 0;
+  for (const [name, text] of entries) {
+    if (!isFilePath(name)) return null;
     if (typeof text !== "string" || text.length > MAX_FILE_LENGTH) return null;
-    files[name as FileName] = text;
+    total += text.length;
+    files[name] = text;
   }
-  return files;
+  return total > MAX_TOTAL_LENGTH ? null : files;
 }

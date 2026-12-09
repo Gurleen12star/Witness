@@ -2,7 +2,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { cascadedValue, normaliseCss, parseCss, specificity, type StyledElement } from "./css.js";
 import type { Check } from "./curriculum.js";
-import { judgeHtml, type DocumentLike } from "./grading.js";
+import { judgeFiles, judgeHtml, linkedCss, type DocumentLike } from "./grading.js";
 
 const pageOf = (body: string, head = '<link rel="stylesheet" href="style.css">') =>
   new JSDOM(`<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`).window.document;
@@ -150,11 +150,47 @@ describe("style checks", () => {
     );
   });
 
-  it("reads style.css only when the page links it, as a browser does", () => {
-    const unlinked = pageOf("<h1>Hi</h1>", "") as unknown as DocumentLike;
-    expect(judgeHtml(check("h1", "color", ["red"]), unlinked, "h1 { color: red }")).toMatchObject({
+  it("reads the stylesheets a page links, from its own folder, as a browser does", () => {
+    const parse = (html: string) => new JSDOM(html).window.document as unknown as DocumentLike;
+    const files = {
+      "index.html": '<link rel="stylesheet" href="css/site.css"><h1>Home</h1>',
+      "pages/about.html": '<link rel="stylesheet" href="../css/site.css"><h1>About</h1>',
+      "pages/plain.html": "<h1>No styles</h1>",
+      "css/site.css": "h1 { color: teal }",
+    };
+    const teal = (page?: string): Check => ({
+      kind: "style",
+      label: "teal",
+      selector: "h1",
+      property: "color",
+      equals: ["teal"],
+      ...(page ? { page } : {}),
+    });
+    const page = (path: string) => parse(files[path as keyof typeof files] ?? "");
+    expect(judgeFiles(teal(), files, page).passed).toBe(true);
+    expect(judgeFiles(teal("pages/about.html"), files, page).passed).toBe(true);
+    expect(judgeFiles(teal("pages/plain.html"), files, page).passed).toBe(false);
+    expect(judgeFiles(teal("pages/none.html"), files, page)).toMatchObject({
       passed: false,
-      got: "no color set",
+      got: "no such file",
+    });
+    expect(linkedCss(page("pages/plain.html"), "pages/plain.html", files)).toBe("");
+  });
+
+  it("checks that the student made a file", () => {
+    const files = { "index.html": "<p>x</p>", "css/empty.css": "  " };
+    const made = (path: string): Check => ({ kind: "file", label: path, path });
+    const never = () => {
+      throw new Error("no page needed");
+    };
+    expect(judgeFiles(made("index.html"), files, never).passed).toBe(true);
+    expect(judgeFiles(made("css/empty.css"), files, never)).toMatchObject({
+      passed: false,
+      got: "empty",
+    });
+    expect(judgeFiles(made("js/app.js"), files, never)).toMatchObject({
+      passed: false,
+      got: "no such file",
     });
   });
 

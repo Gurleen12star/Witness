@@ -1,6 +1,6 @@
 import {
   judgeCall,
-  judgeHtml,
+  judgeFiles,
   judgeOutput,
   show,
   type Check,
@@ -137,10 +137,16 @@ export const quickjsGrader: Grader = {
   async grade(files, checks) {
     const needsScript = checks.some((check) => check.kind === "call" || check.kind === "output");
     const run = needsScript ? await runScript(files["script.js"] ?? "") : null;
-    const html = files["index.html"] ?? "";
-    // The page is parsed once, with scripts off, for all its checks.
-    const needsPage = checks.some((check) => !["call", "output", "doctype"].includes(check.kind));
-    const dom = needsPage ? new JSDOM(html, { contentType: "text/html" }) : null;
+    // Each page is parsed once, with scripts off, for all its checks.
+    const doms = new Map<string, JSDOM>();
+    const page = (path: string) => {
+      let dom = doms.get(path);
+      if (!dom) {
+        dom = new JSDOM(files[path] ?? "", { contentType: "text/html" });
+        doms.set(path, dom);
+      }
+      return dom.window.document;
+    };
     try {
       return checks.map((check) => {
         if (check.kind === "output") {
@@ -158,14 +164,11 @@ export const quickjsGrader: Grader = {
           if (run.error) return judgeCall(check, { ok: false, error: run.error });
           return judgeCall(check, run.call(check.fn, check.args));
         }
-        if (check.kind === "doctype")
-          return { label: check.label, passed: /^\s*<!doctype html\s*>/i.test(html) };
-        if (!dom) return { label: check.label, passed: false };
-        return judgeHtml(check, dom.window.document, files["style.css"] ?? "");
+        return judgeFiles(check, files, page);
       });
     } finally {
       run?.dispose();
-      dom?.window.close();
+      for (const dom of doms.values()) dom.window.close();
     }
   },
 };

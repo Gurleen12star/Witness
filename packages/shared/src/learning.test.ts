@@ -196,4 +196,42 @@ describe("files from the browser", () => {
     expect(readFiles(["index.html"])).toBeNull();
     expect(readFiles(null)).toBeNull();
   });
+
+  it("takes a project's own folders and files, within limits", async () => {
+    const { readFiles, isFilePath, resolvePath, languageOf, MAX_FILES, MAX_FILE_LENGTH } =
+      await import("./curriculum.js");
+    expect(
+      readFiles({ "pages/about.html": "<p>x</p>", "css/site.css": "", "js/app.js": "" }),
+    ).toEqual({ "pages/about.html": "<p>x</p>", "css/site.css": "", "js/app.js": "" });
+    for (const bad of [
+      "../x.html",
+      "a/../b.html",
+      "/abs.html",
+      "Caps.html",
+      "x.php",
+      "a b.html",
+      "a/b/c/d/e.html",
+      ".hidden.css",
+      "x",
+    ])
+      expect(isFilePath(bad), bad).toBe(false);
+    const many = Object.fromEntries(
+      Array.from({ length: MAX_FILES + 1 }, (_, i) => [`p${i}.html`, ""]),
+    );
+    expect(readFiles(many)).toBeNull();
+    const big = Object.fromEntries(
+      Array.from({ length: 4 }, (_, i) => [`p${i}.css`, "x".repeat(MAX_FILE_LENGTH)]),
+    );
+    expect(readFiles(big)).toBeNull();
+
+    expect(resolvePath("pages/about.html", "../css/site.css")).toBe("css/site.css");
+    expect(resolvePath("index.html", "./pages/about.html#team")).toBe("pages/about.html");
+    expect(resolvePath("pages/about.html", "/index.html")).toBe("index.html");
+    expect(resolvePath("index.html", "../outside.html")).toBeNull();
+    expect(resolvePath("index.html", "https://example.com")).toBeNull();
+    expect(resolvePath("index.html", "mailto:a@b.c")).toBeNull();
+    expect(languageOf("css/site.css")).toBe("css");
+    expect(languageOf("js/app.js")).toBe("javascript");
+    expect(languageOf("pages/a.html")).toBe("html");
+  });
 });

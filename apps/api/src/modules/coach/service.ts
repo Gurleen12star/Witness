@@ -10,7 +10,7 @@ import {
   type CoachReply,
 } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
-import { FILE_NAMES, MAX_FILE_LENGTH, readFiles, type Files } from "@witness/shared";
+import { isFilePath, MAX_FILE_LENGTH, readFiles, type Files } from "@witness/shared";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
@@ -47,7 +47,7 @@ const askSchema = z.object({
   refId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   question: z.string().trim().min(1).max(1000),
   files: z.unknown(),
-  activeFile: z.enum(FILE_NAMES),
+  activeFile: z.string().refine(isFilePath, "Unknown file."),
   cursorLine: z.number().int().min(1).max(10_000),
   run: runSchema.nullable(),
 });
@@ -156,7 +156,7 @@ export async function history(db: Db, userId: string, refId: string) {
 export function guardTaskReply(text: string, solution: Files | null): string {
   const withoutBlocks = text.replace(/```[\s\S]*?(```|$)/g, "").trim();
   const solutionLines = Object.values(solution ?? {})
-    .flatMap((file) => file.split("\n"))
+    .flatMap((file) => (file ?? "").split("\n"))
     .map((line) => line.trim())
     .filter((line) => line.length >= 12 && /[A-Za-z]/.test(line) && !/^[{}()[\];]+$/.test(line));
   const normalised = withoutBlocks.replace(/\s+/g, " ");
@@ -171,7 +171,7 @@ const modelReply = z.object({
   text: z.string().min(1).max(4000),
   edit: z
     .object({
-      file: z.enum(FILE_NAMES),
+      file: z.string().refine(isFilePath, "Unknown file."),
       content: z.string().max(MAX_FILE_LENGTH),
       summary: z.string().max(200).optional(),
     })
@@ -213,7 +213,7 @@ function systemPrompt(context: CoachContext, statement: string, memory: string[]
       ].join("\n")
     : "Not run yet.";
   const files = Object.entries(context.files)
-    .map(([name, code]) => `--- ${name} ---\n${numbered(code).slice(0, 12_000)}`)
+    .map(([name, code]) => `--- ${name} ---\n${numbered(code ?? "").slice(0, 12_000)}`)
     .join("\n");
   return [
     "You are Witty, a friendly coding coach on Witness, for students in India learning web development, many of them beginners.",
@@ -328,7 +328,10 @@ const WRITE_TOOL: RealtimeSession["tools"][number] = {
   parameters: {
     type: "object",
     properties: {
-      file: { type: "string", enum: [...FILE_NAMES] },
+      file: {
+        type: "string",
+        description: "The file's path, such as index.html, style.css or pages/about.html",
+      },
       content: { type: "string", description: "The whole new file" },
       summary: { type: "string", description: "What changed, in a few words" },
     },
