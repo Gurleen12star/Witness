@@ -1,5 +1,15 @@
 import { resolvePath, type FilePath, type Files } from "../curriculum.js";
 
+/** A script tag whose `type` is not JavaScript: a block of data the browser never runs. */
+export function isDataScript(attributes: string): boolean {
+  const type = /\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attributes)?.[1]?.toLowerCase();
+  return (
+    type !== undefined &&
+    type !== "" &&
+    !["text/javascript", "application/javascript", "text/ecmascript", "module"].includes(type)
+  );
+}
+
 /**
  * A page with scripts, taken apart for the grading engine: the page without its script tags, and
  * the scripts in the order the page lists them. Like the browser preview, every script runs
@@ -16,7 +26,9 @@ export function splitPage(
   let linkedScript = false;
   const html = page.replace(
     /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
-    (_match, attributes: string, code: string) => {
+    (match, attributes: string, code: string) => {
+      // Data in a script tag (JSON-LD, say) is not code: it stays where it is.
+      if (isDataScript(attributes)) return match;
       const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1];
       if (!src) {
         scripts.push({ file: entry, code });

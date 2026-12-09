@@ -1,6 +1,7 @@
 import {
   SCENARIO_RUNTIME,
   type ApiMock,
+  isDataScript,
   judgeFiles,
   resolvePath,
   type Check,
@@ -75,6 +76,8 @@ export function composePage(
   let page = html.replace(
     /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
     (match, attributes: string, code: string, index: number) => {
+      // Data in a script tag (JSON-LD, say) is not code: it stays where it is.
+      if (isDataScript(attributes)) return match;
       const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1];
       if (src) {
         const path = resolvePath(entry, src);

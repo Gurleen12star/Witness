@@ -117,4 +117,19 @@ describe("a project's pages", () => {
     expect(checked.html).toContain("__holdFetch = true");
     expect(plain.html).not.toContain("__scenario");
   });
+
+  it("leaves data in a script tag alone, so JSON-LD is not run as code", () => {
+    const data = '{ "@context": "https://schema.org", "@type": "Course" }';
+    const { html, problems } = composePage({
+      "index.html": `<head><script type="application/ld+json">${data}</script></head><body><p>Hi</p></body>`,
+    });
+    expect(problems).toEqual([]);
+    expect(html).toContain(`<script type="application/ld+json">${data}</script>`);
+    // A script with a JavaScript type is still run.
+    const code = composePage({
+      "index.html": '<body><script type="text/javascript">console.log(1)</script></body>',
+    });
+    expect(code.html).toContain("console.log");
+    expect(code.html).not.toContain('<script type="text/javascript">');
+  });
 });
