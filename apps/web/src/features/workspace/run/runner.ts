@@ -1,4 +1,5 @@
 import type {
+  ApiMock,
   Check,
   CheckResult,
   FilePath,
@@ -14,6 +15,7 @@ import {
   judgeScenario,
   judgeSql,
   scenarioArgs,
+  usesModules,
 } from "@witness/shared";
 import { SqlEngine } from "./sql";
 import type { ComposeProblem } from "./compose";
@@ -133,10 +135,12 @@ export class Runner {
     checks: readonly Check[] = [],
     entry: FilePath = "index.html",
     language: RunLanguage = "html",
+    /** The task's pretend server, for a live preview that runs no checks. */
+    api?: ApiMock,
   ): Promise<RunResult> {
     // Checks that reload the page (a page used by clicks) would be spoiled by another run
     // starting meanwhile, such as the live preview after an edit.
-    const turn = this.busy.then(() => this.runNow(files, checks, entry, language));
+    const turn = this.busy.then(() => this.runNow(files, checks, entry, language, api));
     this.busy = turn.catch(() => undefined);
     return turn;
   }
@@ -146,6 +150,7 @@ export class Runner {
     checks: readonly Check[],
     entry: FilePath,
     language: RunLanguage,
+    previewServer?: ApiMock,
   ): Promise<RunResult> {
     const id = this.nextId++;
     if (language === "sql") return this.runSql(id, files, checks);
@@ -154,17 +159,27 @@ export class Runner {
         check.kind === "call" || check.kind === "scenario",
     );
     // A page used by scenarios (clicks and what the page shows), as opposed to a React app.
-    const usesPage = language === "html" && calls.some((check) => check.kind === "scenario");
+    const hasScenarios = calls.some((check) => check.kind === "scenario");
+    const usesPage = language === "html" && (hasScenarios || previewServer !== undefined);
     // Composing parses the student's code, which needs a parser: loaded with the first run.
     const { composePage, judgeStatic } = await import("./compose");
+    const fns = calls.flatMap((check) => (check.kind === "call" ? [check.fn] : []));
+    // The pretend server of the first scenario that has one answers the live preview.
+    const previewApi =
+      calls.find(
+        (check): check is Extract<Check, { kind: "scenario" }> =>
+          check.kind === "scenario" && check.api !== undefined,
+      )?.api ?? previewServer;
     const { html, problems } =
-      language === "node" || language === "react"
+      language === "node" ||
+      language === "react" ||
+      (language === "javascript" && usesModules(files))
         ? await (await import("./stack")).composeStack(files, language)
         : composePage(
             files,
-            calls.flatMap((check) => (check.kind === "call" ? [check.fn] : [])),
+            fns,
             entry,
-            usesPage,
+            usesPage ? { ...(previewApi ? { api: previewApi } : {}), hold: false } : undefined,
           );
     const result: RunResult = {
       id,
@@ -182,7 +197,7 @@ export class Runner {
     if (!frame) return { ...result, timedOut: true };
 
     /** Puts the page in the frame and waits for it to finish loading. */
-    const load = (runId: number, collect: boolean) =>
+    const load = (runId: number, collect: boolean, page: string = html) =>
       new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => {
           this.listeners.delete(listen);
@@ -209,7 +224,7 @@ export class Runner {
         };
         this.listeners.add(listen);
         this.current = runId;
-        frame.postMessage({ type: "run", id: runId, html }, "*");
+        frame.postMessage({ type: "run", id: runId, html: page }, "*");
       });
     const done = await load(id, true);
     if (!done) {
@@ -229,8 +244,12 @@ export class Runner {
       if (usesPage && check.kind === "scenario") {
         // Every scenario starts from the page as built, not as the last one left it.
         const again = this.nextId++;
+        const fresh = composePage(files, fns, entry, {
+          ...(check.api ? { api: check.api } : {}),
+          hold: true,
+        }).html;
         outcomes.push(
-          (await load(again, false))
+          (await load(again, false, fresh))
             ? await this.call(
                 again,
                 this.nextCall++,
@@ -250,18 +269,15 @@ export class Runner {
     // A scenario leaves the app as it ended; start it again so the preview shows it fresh. An app
     // that talks to a server gets the task's pretend one, answering after a moment, so the
     // student sees "Loading..." and then their data.
-    if (done && usesPage) {
+    if (done && usesPage && hasScenarios) {
       // The checks left the page as their clicks ended it: show it again as the student built it.
       const shown = this.nextId++;
       this.current = shown;
       frame.postMessage({ type: "run", id: shown, html }, "*");
     }
-    if (done && language === "react" && calls.some((check) => check.kind === "scenario")) {
-      const withApi = calls.find(
-        (check): check is Extract<Check, { kind: "scenario" }> =>
-          check.kind === "scenario" && check.api !== undefined,
-      );
-      if (withApi) void this.call(id, this.nextCall++, "__setFixtures", [withApi.api as JsonValue]);
+    if (done && language === "react" && (hasScenarios || previewServer !== undefined)) {
+      if (previewApi)
+        void this.call(id, this.nextCall++, "__setFixtures", [previewApi as JsonValue]);
       void this.call(id, this.nextCall++, "__mountApp", []);
     }
     let index = 0;

@@ -1,5 +1,6 @@
 import {
   EXPRESS_RUNTIME,
+  exposeExports,
   NODE_RUNTIME,
   REACT_ENTRY,
   SCENARIO_RUNTIME,
@@ -31,16 +32,19 @@ async function reactLibraries(): Promise<string> {
  * starts from its entry file. Express tasks have no page of their own (the Request tab sends
  * requests to the app); React tasks show their app.
  */
-export async function composeStack(files: Files, language: "node" | "react"): Promise<Composed> {
+export async function composeStack(
+  files: Files,
+  language: "node" | "react" | "javascript",
+): Promise<Composed> {
   const react = language === "react";
-  const entry = react ? REACT_ENTRY : NODE_ENTRY;
+  const entry = react ? REACT_ENTRY : language === "node" ? NODE_ENTRY : "script.js";
   const problems: ComposeProblem[] = [];
   const head = `<meta charset="utf-8"><script>${safeInScript(preludeScript)}</script>`;
   const page = (body: string, style = "") =>
     `<!DOCTYPE html><html lang="en"><head>${head}${style}</head><body>${body}</body></html>`;
 
   if (files[entry] === undefined) {
-    const message = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : "the server"} starts.`;
+    const message = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : language === "node" ? "the server" : "your code"} starts.`;
     problems.push({ file: entry, line: 1, message });
     return {
       html: page(`<script>console.error(${JSON.stringify(message)});</script>`),
@@ -68,6 +72,11 @@ export async function composeStack(files: Files, language: "node" | "react"): Pr
       ),
       problems,
     };
+  }
+  if (language === "javascript") {
+    // Plain JavaScript written as modules: the entry runs, and what it exports is global.
+    const code = `${built.bundle.script}${exposeExports(entry)}`;
+    return { html: page(`<script>${safeInScript(code)}</script>`), problems };
   }
   const code = `${built.bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(entry)});\n`;
   return { html: page(`<script>${safeInScript(code)}</script>`), problems };

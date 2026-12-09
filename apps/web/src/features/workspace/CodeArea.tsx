@@ -118,8 +118,11 @@ export function CodeArea({
   const language = task?.language ?? languageOfFiles(files);
   const stack = language === "node" || language === "react" || language === "sql";
   const canAddFiles = project || language === "node" || language === "react";
+  // A script written as modules gives the student every file it imports from.
+  const modules =
+    !stack && Object.keys(files).some((name) => !(FILE_NAMES as readonly string[]).includes(name));
   const names =
-    project || stack
+    project || stack || modules
       ? Object.keys(files)
           .filter((name) => files[name] !== undefined)
           // The file the student writes in comes first (server.js, App.jsx), then the rest by name:
@@ -217,7 +220,18 @@ export function CodeArea({
       const checks = record ? (task?.visibleChecks ?? []) : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
-        const outcome = await runner.run(target, checks, shown, language);
+        // A page or app that talks to a server is shown with the task's pretend one, even when no
+        // checks run, so the preview isn't left calling a server that isn't there.
+        const api = task?.visibleChecks.find(
+          (check) => check.kind === "scenario" && check.api !== undefined,
+        );
+        const outcome = await runner.run(
+          target,
+          checks,
+          shown,
+          language,
+          api?.kind === "scenario" ? api.api : undefined,
+        );
         lastRun.current = outcome.id;
         runFinished.current = true;
         // Lines printed during the run are in the result; only later ones (clicks) are live.

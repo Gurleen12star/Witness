@@ -4,6 +4,8 @@ import {
   REACT_ENTRY,
   SCENARIO_RUNTIME,
   splitPage,
+  exposeExports,
+  usesModules,
   bundleStack,
   locateLine,
   reactRuntimeSource,
@@ -17,6 +19,7 @@ import {
   type Check,
   type CheckResult,
   type Files,
+  type ApiMock,
   type RunLanguage,
   type ScenarioOutcome,
 } from "@witness/shared";
@@ -200,12 +203,16 @@ function bundleFor(files: Files, language: RunLanguage) {
  * A web script is `script.js`; a Node task is `server.js` and the files it requires, with Express
  * and a few Node modules supplied.
  */
-async function runScript(files: Files, language: RunLanguage, web = false): Promise<Run> {
+async function runScript(
+  files: Files,
+  language: RunLanguage,
+  web: false | { api?: ApiMock } = false,
+): Promise<Run> {
   // Each submission gets its own engine: nothing carries over from one student's code to the
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
   const runtime = module.newRuntime();
-  const big = language === "react" || web;
+  const big = language === "react" || web !== false;
   runtime.setMemoryLimit(big ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
   runtime.setMaxStackSize(big ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
   const vm = runtime.newContext();
@@ -229,6 +236,7 @@ async function runScript(files: Files, language: RunLanguage, web = false): Prom
   log.dispose();
 
   const node = language === "node";
+  const modular = !web && language === "javascript" && usesModules(files);
   const react = language === "react";
   let bundle: ReturnType<typeof bundleFor> | null = null;
   const where = (stack: string | undefined) => {
@@ -300,8 +308,21 @@ async function runScript(files: Files, language: RunLanguage, web = false): Prom
       evalSetup(reactLibraries().dom, "dom.js");
       evalSetup(makeDocument(split.html), "document.js");
       evalSetup(PAGE_EVENTS, "events.js");
-      code = `${split.scripts.map((script) => script.code).join("\n;\n")}\n;${PAGE_LOADED}${SCENARIO_RUNTIME}`;
+      // The runtime first, so a script that asks the server for its data at once is answered.
+      const setup = `globalThis.__pageMode = true;\nglobalThis.__holdFetch = true;\nglobalThis.__pageFixtures = ${JSON.stringify(web.api ?? {})};\n`;
+      code = `${setup}${SCENARIO_RUNTIME}${split.scripts.map((script) => script.code).join("\n;\n")}\n;${PAGE_LOADED}`;
       name = "page.js";
+    } else if (modular) {
+      // Plain JavaScript written as modules: the entry file runs, and what it exports is global.
+      if (files["script.js"] === undefined) {
+        error = "There is no script.js. Make a file with that name: it is where your code starts.";
+      } else {
+        bundle = bundleFor(files, language);
+        const broken = bundle.problems[0];
+        if (broken) throw new Error(`${broken.file}: ${broken.message}`);
+        code = `${bundle.script}${exposeExports("script.js")}`;
+        name = "bundle.js";
+      }
     } else if (node || react) {
       const entry = react ? REACT_ENTRY : NODE_ENTRY;
       if (files[entry] === undefined) {
@@ -394,7 +415,7 @@ export const quickjsGrader: Grader = {
       (check) =>
         check.kind === "call" || check.kind === "output" || (check.kind === "scenario" && !web),
     );
-    const run = needsMain ? await runScript(files, language, web) : null;
+    const run = needsMain ? await runScript(files, language, web ? {} : false) : null;
     // Each page is parsed once, with scripts off, for all its checks.
     const doms = new Map<string, JSDOM>();
     const page = (path: string) => {
@@ -430,7 +451,9 @@ export const quickjsGrader: Grader = {
               : judgeOutput(check, run?.printed ?? []),
           );
         } else if (check.kind === "scenario") {
-          const own = web ? await runScript(files, language, true) : run;
+          const own = web
+            ? await runScript(files, language, check.api ? { api: check.api } : {})
+            : run;
           try {
             if (!own) results.push(judgeScenario(check, { ok: false, error: "No app" }));
             else if (own.error) results.push(judgeScenario(check, { ok: false, error: own.error }));

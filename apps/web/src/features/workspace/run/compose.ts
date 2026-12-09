@@ -1,5 +1,6 @@
 import {
   SCENARIO_RUNTIME,
+  type ApiMock,
   judgeFiles,
   resolvePath,
   type Check,
@@ -32,10 +33,12 @@ export function composePage(
   functions: readonly string[] = [],
   entry: FilePath = "index.html",
   /**
-   * The checks use the page like a person: the scripts all run once the page is built, wherever
-   * they are linked (the same on the server), and the runtime that does the clicking goes last.
+   * The page is used by scenarios (clicks, typing, what it shows). Its scripts all run once the
+   * page is built, wherever they are linked (the same on the server), after the runtime that
+   * answers `fetch` from the task's pretend server, `api`. With `hold`, the answers wait for the
+   * scenario to let them through, so "Loading..." can be checked; without, they come after a moment.
    */
-  scenario = false,
+  scenario?: { api?: ApiMock; hold: boolean },
 ): Composed {
   const problems: ComposeProblem[] = [];
   const expose = exposeFunctions(functions);
@@ -102,7 +105,10 @@ export function composePage(
   // A script.js the page never links still runs at the end, so JavaScript lessons with a page work.
   if (!usedScript && files["script.js"]?.trim())
     deferred.push(script(files["script.js"], "script.js", 0));
-  if (scenario) deferred.push(`<script>${safeInScript(SCENARIO_RUNTIME)}</script>`);
+  if (scenario) {
+    const setup = `globalThis.__pageMode = true; globalThis.__holdFetch = ${scenario.hold}; globalThis.__pageFixtures = ${JSON.stringify(scenario.api ?? {})};`;
+    deferred.unshift(`<script>${safeInScript(setup + SCENARIO_RUNTIME)}</script>`);
+  }
   const tail = deferred.join("");
   if (tail)
     page = /<\/body>/i.test(page)

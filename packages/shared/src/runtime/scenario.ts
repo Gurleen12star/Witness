@@ -112,8 +112,11 @@ function scenarioRuntime() {
   // A pretend server for apps that use fetch. While a scenario runs, answers are held until the
   // scenario says `respond`; outside one (the live preview), they come after a short delay.
   const g = globalThis as any;
-  let fixtures: Record<string, any> = {};
-  let holding = false;
+  // A page with scripts is loaded by the checks, which say first what the server will answer and
+  // whether to hold the answers (so "Loading..." can be seen); an app is started by the scenario.
+  const pageMode = g.__pageMode === true;
+  let fixtures: Record<string, any> = g.__pageFixtures || {};
+  let holding = pageMode && g.__holdFetch === true;
   let waiting: (() => void)[] = [];
   let sent: { method: string; url: string; body?: unknown }[] = [];
   const answerFor = (entry: any) => {
@@ -225,9 +228,12 @@ function scenarioRuntime() {
   ) => {
     holding = true;
     g.__startPath = startAt || "/";
-    waiting = [];
-    sent = [];
-    if (api) fixtures = api;
+    // A page already made its first requests when it loaded: keep them.
+    if (!pageMode) {
+      waiting = [];
+      sent = [];
+      if (api) fixtures = api;
+    }
     try {
       // A React task starts every scenario from a freshly mounted app.
       if (typeof g.__mountApp === "function") {

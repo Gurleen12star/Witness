@@ -101,6 +101,80 @@ describe("grading on the server", () => {
     expect(loaded[0]?.passed).toBe(true);
   }, 60_000);
 
+  it("answers a page's fetch from the task's pretend server, held until the check lets it through", async () => {
+    const files = {
+      "index.html":
+        '<!DOCTYPE html><html><body><p id="state">Loading...</p><ul id="list"></ul><script src="script.js"></script></body></html>',
+      "script.js":
+        'const state = document.querySelector("#state");\nfetch("/api/students")\n  .then((reply) => {\n    if (!reply.ok) throw new Error("bad");\n    return reply.json();\n  })\n  .then((students) => {\n    state.textContent = "";\n    for (const student of students) {\n      const item = document.createElement("li");\n      item.textContent = student.name;\n      document.querySelector("#list").append(item);\n    }\n  })\n  .catch(() => {\n    state.textContent = "Could not load";\n  });\n',
+    };
+    const api = { "GET /api/students": { body: [{ name: "Asha" }, { name: "Ravi" }] } };
+    const results = await quickjsGrader.grade(
+      files,
+      [
+        {
+          kind: "scenario" as const,
+          label: "Loading shows first",
+          steps: [],
+          expect: [
+            { selector: "#state", text: "Loading..." },
+            { selector: "#list li", count: 0 },
+          ],
+          api,
+        },
+        {
+          kind: "scenario" as const,
+          label: "Then the students",
+          steps: [{ respond: true as const }],
+          expect: [{ selector: "#list li", count: 2 }],
+          api,
+          sent: [{ method: "GET", url: "/api/students" }],
+        },
+        {
+          kind: "scenario" as const,
+          label: "A failure says so",
+          steps: [{ respond: true as const }],
+          expect: [{ selector: "#state", text: "Could not load" }],
+          api: { "GET /api/students": { error: true } },
+        },
+        {
+          kind: "scenario" as const,
+          label: "A server error says so",
+          steps: [{ respond: true as const }],
+          expect: [{ selector: "#state", text: "Could not load" }],
+          api: { "GET /api/students": { status: 500, body: {} } },
+        },
+      ],
+      "html",
+    );
+    expect(results.map((result) => result.passed)).toEqual([true, true, true, true]);
+  }, 60_000);
+
+  it("runs JavaScript written as modules, and calls what the entry file exports", async () => {
+    const files = {
+      "script.js":
+        'import { double } from "./math.js";\nexport function quad(n) {\n  return double(double(n));\n}\nfunction hidden() {\n  return 1;\n}\nexport const name = "quad";\nconsole.log("loaded");\n',
+      "math.js": "export function double(n) {\n  return n * 2;\n}\n",
+    };
+    const results = await quickjsGrader.grade(
+      files,
+      [
+        call("quad", [3], 12),
+        { kind: "output" as const, label: "It printed", expected: ["loaded"] },
+        call("hidden", [], 1),
+      ],
+      "javascript",
+    );
+    expect(results.map((result) => result.passed)).toEqual([true, true, false]);
+    const broken = await quickjsGrader.grade(
+      { "script.js": 'import { nothing } from "./missing.js";\nexport const x = 1;\n' },
+      [call("x", [], 1)],
+      "javascript",
+    );
+    expect(broken[0]?.passed).toBe(false);
+    expect(broken[0]?.got).toContain("Cannot find module");
+  }, 60_000);
+
   it("calls functions however they were declared, and compares values sensibly", async () => {
     const files = {
       "script.js":

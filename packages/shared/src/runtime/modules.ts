@@ -96,3 +96,10 @@ function __requireFrom(from) {
 }
 function __run(entry) { return __load(entry); }
 `;
+
+/**
+ * Runs a JavaScript task's entry file as a module and makes what it exports global, so the checks
+ * can call the functions by name. What a file keeps to itself (not exported) stays private.
+ */
+export const exposeExports = (entry: string) =>
+  `(function () { var e = __run(${JSON.stringify(entry)}); for (var k in e) { if (k !== "__esModule") globalThis[k] = e[k]; } })();\n`;

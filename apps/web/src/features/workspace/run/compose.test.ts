@@ -106,13 +106,15 @@ describe("a project's pages", () => {
     };
     const plain = composePage(files, []);
     expect(plain.html.indexOf("script.js")).toBeLessThan(plain.html.indexOf('id="out"'));
-    const checked = composePage(files, [], "index.html", true);
+    const checked = composePage(files, [], "index.html", { hold: true });
     expect(checked.html.indexOf('textContent = "hi"')).toBeGreaterThan(
       checked.html.indexOf('id="out"'),
     );
-    expect(checked.html.indexOf("__scenario")).toBeGreaterThan(
+    // The runtime that answers fetch comes before the scripts that may use it.
+    expect(checked.html.indexOf("__scenario")).toBeLessThan(
       checked.html.indexOf('textContent = "hi"'),
     );
+    expect(checked.html).toContain("__holdFetch = true");
     expect(plain.html).not.toContain("__scenario");
   });
 });
