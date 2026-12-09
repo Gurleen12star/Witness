@@ -222,3 +222,95 @@ describe("grading Node and Express tasks", () => {
     expect(results[0]?.passed).toBe(true);
   });
 });
+
+describe("grading PostgreSQL tasks", () => {
+  const sql = (script: string) => ({ "answer.sql": script });
+  const setup = `create table students (id serial primary key, name text not null, marks int, joined date);
+    insert into students (name, marks, joined) values ('Asha', 91, '2026-01-05'), ('Ravi', 78, '2026-02-10'), ('Meena', 91, '2026-03-01');`;
+
+  it("runs a real PostgreSQL: selects, aggregates, joins and the last statement's rows", async () => {
+    const results = await quickjsGrader.grade(
+      sql("select name, marks from students where marks > 80 order by name;"),
+      [
+        {
+          kind: "sql",
+          label: "top students",
+          setup,
+          rows: [
+            ["Asha", 91],
+            ["Meena", 91],
+          ],
+          ordered: true,
+        },
+        {
+          kind: "sql",
+          label: "any order is fine when the task doesn't ask for one",
+          setup,
+          rows: [
+            ["Meena", 91],
+            ["Asha", 91],
+          ],
+        },
+        { kind: "sql", label: "wrong rows fail", setup, rows: [["Ravi", 78]] },
+        {
+          kind: "sql",
+          label: "a query after the script (the table the student made)",
+          setup: "",
+          query: "select count(*)::int, avg(x)::float from t",
+          rows: [[3, 2]],
+        },
+      ],
+      "sql",
+    );
+    expect(results.map((result) => result.passed)).toEqual([true, true, false, false]);
+    expect(results[3]?.got).toMatch(/does not exist/);
+  }, 30_000);
+
+  it("shows PostgreSQL's own message for a mistake, and handles dates, numerics and bigints", async () => {
+    const results = await quickjsGrader.grade(
+      sql("selct * from students"),
+      [{ kind: "sql", label: "typo", setup, rows: [[1]] }],
+      "sql",
+    );
+    expect(results[0]?.got).toMatch(/syntax error at or near "selct"/i);
+    const kinds = await quickjsGrader.grade(
+      sql("create table t (x numeric(5,2), at date); insert into t values (1.50, '2026-01-05');"),
+      [
+        {
+          kind: "sql",
+          label: "cells",
+          query: "select x, at::text, count(*) from t group by x, at",
+          rows: [[1.5, "2026-01-05", 1]],
+        },
+      ],
+      "sql",
+    );
+    expect(kinds[0]?.passed).toBe(true);
+  }, 30_000);
+
+  it("stops a query that never ends, and fails only what hadn't answered", async () => {
+    const started = Date.now();
+    const results = await quickjsGrader.grade(
+      sql("select count(*) from generate_series(1, 2000000000)"),
+      [{ kind: "sql", label: "forever", rows: [[1]] }],
+      "sql",
+    );
+    expect(results[0]?.got).toMatch(/too long|too much memory/i);
+    expect(Date.now() - started).toBeLessThan(15_000);
+  }, 30_000);
+
+  it("keeps one submission's tables away from the next", async () => {
+    await quickjsGrader.grade(
+      sql("create table secret (v int); insert into secret values (42);"),
+      [{ kind: "sql", label: "make", rows: [] }],
+      "sql",
+    );
+    const next = await quickjsGrader.grade(
+      sql("select * from secret"),
+      [{ kind: "sql", label: "peek", rows: [[42]] }],
+      "sql",
+    );
+    expect(next[0]?.passed).toBe(false);
+    expect(next[0]?.got).toMatch(/does not exist/);
+  }, 30_000);
+});

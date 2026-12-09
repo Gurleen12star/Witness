@@ -6,6 +6,7 @@ import {
   judgeCall,
   judgeFiles,
   judgeOutput,
+  judgeSql,
   show,
   usesModules,
   type Check,
@@ -14,6 +15,7 @@ import {
   type RunLanguage,
 } from "@witness/shared";
 import { transform } from "sucrase";
+import { runSql } from "./sql-runner.js";
 import { JSDOM } from "jsdom";
 import { newQuickJSWASMModule, shouldInterruptAfterDeadline } from "quickjs-emscripten";
 
@@ -278,9 +280,19 @@ export const quickjsGrader: Grader = {
       }
       return dom.window.document;
     };
+    // All the SQL checks run together, in one PostgreSQL of their own.
+    const sqlChecks = checks.filter((check) => check.kind === "sql");
+    const sqlOutcomes = sqlChecks.length ? await runSql(files, sqlChecks) : [];
+    let sqlAt = 0;
     try {
       const results: CheckResult[] = [];
       for (const check of checks) {
+        if (check.kind === "sql") {
+          const outcome = sqlOutcomes[sqlAt] ?? { ok: false as const, error: "No result" };
+          sqlAt += 1;
+          results.push(judgeSql(check, outcome));
+          continue;
+        }
         if (check.kind === "output") {
           results.push(
             run?.error

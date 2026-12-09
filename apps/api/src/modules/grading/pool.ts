@@ -1,7 +1,9 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import type { Check, CheckResult, Files, RunLanguage } from "@witness/shared";
+import { judgeSql } from "@witness/shared";
 import type { Grader } from "./grader.js";
+import { runSql } from "./sql-runner.js";
 
 type Job = {
   id: number;
@@ -128,20 +130,38 @@ export function createWorkerGrader({
     }
   }
 
+  const onWorker = (files: Files, checks: readonly Check[], language: RunLanguage | undefined) =>
+    new Promise<CheckResult[]>((resolve, reject) => {
+      queue.push({
+        id: nextId++,
+        files,
+        checks: [...checks],
+        language,
+        resolve,
+        reject,
+      });
+      pump();
+    });
+
   return {
-    grade(files, checks, language) {
-      if (closed) return Promise.reject(new Error("The grader is closed"));
-      if (queue.length >= maxQueue) return Promise.reject(new GraderBusyError());
-      return new Promise<CheckResult[]>((resolve, reject) => {
-        queue.push({
-          id: nextId++,
-          files,
-          checks: [...checks],
-          language,
-          resolve,
-          reject,
-        });
-        pump();
+    async grade(files, checks, language) {
+      if (closed) throw new Error("The grader is closed");
+      if (queue.length >= maxQueue) throw new GraderBusyError();
+      // PostgreSQL checks run in a process of their own, one engine for each submission; the
+      // rest go to a worker thread. Each result goes back to where its check was.
+      const sqlChecks = checks.filter((check) => check.kind === "sql");
+      if (sqlChecks.length === 0) return onWorker(files, checks, language);
+      const others = checks.filter((check) => check.kind !== "sql");
+      const [outcomes, rest] = await Promise.all([
+        runSql(files, sqlChecks),
+        others.length > 0 ? onWorker(files, others, language) : Promise.resolve([]),
+      ]);
+      let sqlAt = 0;
+      let restAt = 0;
+      return checks.map((check) => {
+        if (check.kind !== "sql") return rest[restAt++] as CheckResult;
+        const outcome = outcomes[sqlAt++] ?? { ok: false as const, error: "No result" };
+        return judgeSql(check, outcome);
       });
     },
     async close() {
