@@ -1,12 +1,13 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
-import type { Check, CheckResult, Files } from "@witness/shared";
+import type { Check, CheckResult, Files, RunLanguage } from "@witness/shared";
 import type { Grader } from "./grader.js";
 
 type Job = {
   id: number;
   files: Files;
   checks: Check[];
+  language: RunLanguage | undefined;
   resolve: (results: CheckResult[]) => void;
   reject: (error: Error) => void;
 };
@@ -118,16 +119,28 @@ export function createWorkerGrader({
         if (!closed && index !== -1) slots[index] = start();
         pump();
       }, timeoutMs);
-      slot.worker.postMessage({ id: job.id, files: job.files, checks: job.checks });
+      slot.worker.postMessage({
+        id: job.id,
+        files: job.files,
+        checks: job.checks,
+        language: job.language,
+      });
     }
   }
 
   return {
-    grade(files, checks) {
+    grade(files, checks, language) {
       if (closed) return Promise.reject(new Error("The grader is closed"));
       if (queue.length >= maxQueue) return Promise.reject(new GraderBusyError());
       return new Promise<CheckResult[]>((resolve, reject) => {
-        queue.push({ id: nextId++, files, checks: [...checks], resolve, reject });
+        queue.push({
+          id: nextId++,
+          files,
+          checks: [...checks],
+          language,
+          resolve,
+          reject,
+        });
         pump();
       });
     },

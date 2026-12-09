@@ -4,6 +4,7 @@
  * verdict for the same code. Only the server's verdict counts.
  */
 
+import type { ScenarioOutcome } from "./runtime/scenario.js";
 import {
   TASK_POINTS,
   type Check,
@@ -86,6 +87,73 @@ export function judgeOutput(
     expected: want.join("\n"),
     got: got.length ? got.join("\n") : "nothing printed",
   };
+}
+
+/** What a scenario found: it passed, or what was expected and what the page showed. */
+export function judgeScenario(
+  check: Extract<Check, { kind: "scenario" }>,
+  outcome: ScenarioOutcome,
+): CheckResult {
+  if (outcome.ok) return { label: check.label, passed: true };
+  return {
+    label: check.label,
+    passed: false,
+    expected: outcome.expected ?? "the page to behave as the task says",
+    got: outcome.got ?? outcome.error,
+  };
+}
+
+/* ------------------------------------------------------------------------------ SQL checks */
+
+/** What running the student's SQL gave: the rows of the result being checked, or the error. */
+export type SqlOutcome = { ok: true; rows: unknown[][] } | { ok: false; error: string };
+
+/** A cell as the course's examples write it: big integers as numbers, dates as text. */
+export function plainCell(value: unknown): unknown {
+  if (typeof value === "bigint") return Number(value);
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(plainCell);
+  return value;
+}
+
+/** Equal cells; a number may arrive as text (PostgreSQL's numeric type), and 1.50 is 1.5. */
+function sameCell(actual: unknown, expected: JsonValue): boolean {
+  const value = plainCell(actual);
+  if (typeof expected === "number" && typeof value === "string" && value.trim() !== "")
+    return Math.abs(Number(value) - expected) < 1e-9;
+  return sameValue(value, expected);
+}
+
+const showRows = (rows: readonly unknown[][]) =>
+  rows.length === 0
+    ? "no rows"
+    : rows
+        .slice(0, 12)
+        .map((row) => `(${row.map((cell) => show(plainCell(cell))).join(", ")})`)
+        .join("\n") + (rows.length > 12 ? `\n… ${rows.length - 12} more` : "");
+
+export function judgeSql(check: Extract<Check, { kind: "sql" }>, outcome: SqlOutcome): CheckResult {
+  const expected = showRows(check.rows);
+  if (!outcome.ok)
+    return { label: check.label, passed: false, expected, got: `error: ${outcome.error}` };
+  const same = (a: readonly unknown[], b: readonly JsonValue[]) =>
+    a.length === b.length && b.every((cell, index) => sameCell(a[index], cell));
+  let passed = outcome.rows.length === check.rows.length;
+  if (passed && check.ordered) {
+    passed = check.rows.every((row, index) => same(outcome.rows[index] ?? [], row));
+  } else if (passed) {
+    // Any order: each expected row is matched by a different row of the answer.
+    const left = [...outcome.rows];
+    for (const row of check.rows) {
+      const at = left.findIndex((candidate) => same(candidate, row));
+      if (at < 0) {
+        passed = false;
+        break;
+      }
+      left.splice(at, 1);
+    }
+  }
+  return { label: check.label, passed, expected, got: showRows(outcome.rows) };
 }
 
 /** A hidden check's result shows only whether it passed. */

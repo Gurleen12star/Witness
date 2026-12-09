@@ -1,12 +1,19 @@
 import {
+  EXPRESS_RUNTIME,
+  NODE_RUNTIME,
+  bundleModules,
+  locateLine,
   judgeCall,
   judgeFiles,
   judgeOutput,
   show,
+  usesModules,
   type Check,
   type CheckResult,
   type Files,
+  type RunLanguage,
 } from "@witness/shared";
+import { transform } from "sucrase";
 import { JSDOM } from "jsdom";
 import { newQuickJSWASMModule, shouldInterruptAfterDeadline } from "quickjs-emscripten";
 
@@ -21,7 +28,7 @@ import { newQuickJSWASMModule, shouldInterruptAfterDeadline } from "quickjs-emsc
  * Results come back in the order the checks were given.
  */
 export interface Grader {
-  grade(files: Files, checks: readonly Check[]): Promise<CheckResult[]>;
+  grade(files: Files, checks: readonly Check[], language?: RunLanguage): Promise<CheckResult[]>;
 }
 
 export const LIMITS = {
@@ -32,7 +39,40 @@ export const LIMITS = {
   /** For running the script, then for each function call a check makes. */
   ms: 2_000,
   outputLines: 500,
+  /** Timers (and the promise work between them) one run may fire: stops a timer that re-arms itself. */
+  ticks: 5_000,
 };
+
+/**
+ * Timers for an engine that has none. They are virtual: nothing waits, and "later" runs as soon
+ * as everything now has finished, in the order of the times asked for, so a task that waits a
+ * second is graded in a moment, and always the same way.
+ */
+const TIMERS = `(function () {
+  var now = 0, seq = 0, queue = [];
+  function add(fn, ms, args, every) {
+    if (typeof fn !== "function") throw new TypeError("The first argument of setTimeout must be a function.");
+    var id = ++seq;
+    queue.push({ id: id, at: now + Math.max(0, Number(ms) || 0), fn: fn, args: args, every: every });
+    return id;
+  }
+  function clear(id) { queue = queue.filter(function (t) { return t.id !== id; }); }
+  globalThis.setTimeout = function (fn, ms) { return add(fn, ms, Array.prototype.slice.call(arguments, 2), null); };
+  globalThis.setInterval = function (fn, ms) { return add(fn, ms, Array.prototype.slice.call(arguments, 2), Math.max(1, Number(ms) || 1)); };
+  globalThis.setImmediate = function (fn) { return add(fn, 0, Array.prototype.slice.call(arguments, 1), null); };
+  globalThis.clearTimeout = globalThis.clearInterval = globalThis.clearImmediate = clear;
+  globalThis.queueMicrotask = function (fn) { Promise.resolve().then(fn); };
+  globalThis.__tick = function () {
+    if (!queue.length) return false;
+    queue.sort(function (a, b) { return a.at - b.at || a.id - b.id; });
+    var t = queue.shift();
+    now = Math.max(now, t.at);
+    if (t.every !== null) queue.push({ id: t.id, at: now + t.every, fn: t.fn, args: t.args, every: t.every });
+    t.fn.apply(null, t.args);
+    return true;
+  };
+})();
+`;
 
 /** A value as console.log prints it: text as it is, anything else as JSON. */
 const printable = (value: unknown) => (typeof value === "string" ? value : show(value));
@@ -53,8 +93,24 @@ type CallOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
-/** Runs a script in a fresh QuickJS context and keeps the context for the checks' calls. */
-async function runScript(code: string): Promise<Run> {
+/** The file a Node task starts from. */
+export const NODE_ENTRY = "server.js";
+
+/** Writes the student's files as modules for the engine: `import` and `export` become `require`. */
+function nodeBundle(files: Files) {
+  const modern = usesModules(files);
+  return bundleModules(
+    files,
+    modern ? (code) => transform(code, { transforms: ["imports"] }).code : undefined,
+  );
+}
+
+/**
+ * Runs the student's code in a fresh QuickJS context and keeps the context for the checks' calls.
+ * A web script is `script.js`; a Node task is `server.js` and the files it requires, with Express
+ * and a few Node modules supplied.
+ */
+async function runScript(files: Files, language: RunLanguage): Promise<Run> {
   // Each submission gets its own engine: nothing carries over from one student's code to the
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
@@ -81,21 +137,83 @@ async function runScript(code: string): Promise<Run> {
   consoleObject.dispose();
   log.dispose();
 
+  const node = language === "node";
+  let bundle: ReturnType<typeof nodeBundle> | null = null;
+  const where = (stack: string | undefined) => {
+    if (!bundle || !stack) return "";
+    const line = /bundle\.js:(\d+)/.exec(stack)?.[1];
+    const at = line ? locateLine(bundle, Number(line)) : null;
+    return at ? ` (${at.file}, line ${at.line})` : "";
+  };
+
   const readError = (handle: Parameters<typeof vm.dump>[0]) => {
-    const error = vm.dump(handle) as { name?: string; message?: string } | string;
+    const error = vm.dump(handle) as { name?: string; message?: string; stack?: string } | string;
     handle.dispose();
     if (typeof error === "string") return error;
     const message = error.message ?? "Error";
     if (/interrupted/i.test(message)) return "Your code ran for too long, so it was stopped.";
-    return error.name && error.name !== "Error" ? `${error.name}: ${message}` : message;
+    const named = error.name && error.name !== "Error" ? `${error.name}: ${message}` : message;
+    return named + where(error.stack);
   };
 
-  runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + LIMITS.ms));
+  const arm = () => {
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + LIMITS.ms));
+  };
+
+  /** Runs what's waiting (promises, then the next timer, and so on) until `handle` settles. */
+  const settle = (handle: Parameters<typeof vm.getPromiseState>[0] | null) => {
+    for (let step = 0; step <= LIMITS.ticks; step += 1) {
+      const jobs = runtime.executePendingJobs();
+      if (jobs.error) return { error: readError(jobs.error) };
+      if (handle) {
+        const state = vm.getPromiseState(handle);
+        if (state.type !== "pending") return { state };
+      }
+      const tick = vm.evalCode("__tick()", "timers.js");
+      if (tick.error) return { error: readError(tick.error) };
+      const more = vm.dump(tick.value) === true;
+      tick.value.dispose();
+      if (!more) {
+        const last = runtime.executePendingJobs();
+        if (last.error) return { error: readError(last.error) };
+        if (!handle) return {};
+        const state = vm.getPromiseState(handle);
+        return state.type === "pending"
+          ? {
+              error:
+                "It never finished: a promise is still waiting for something that won't happen.",
+            }
+          : { state };
+      }
+    }
+    return { error: "Your code ran for too long, so it was stopped." };
+  };
+
   let error: string | null = null;
+  arm();
   try {
-    const result = vm.evalCode(code, "script.js");
-    if (result.error) error = readError(result.error);
-    else result.value.dispose();
+    const shim = vm.evalCode(TIMERS, "timers.js");
+    if (shim.error) shim.error.dispose();
+    else shim.value.dispose();
+    let code = files["script.js"] ?? "";
+    let name = "script.js";
+    if (node) {
+      if (files[NODE_ENTRY] === undefined) {
+        error = `There is no ${NODE_ENTRY}. Make a file with that name: it is where the server starts.`;
+      } else {
+        bundle = nodeBundle(files);
+        code = `${bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(NODE_ENTRY)});\n`;
+        name = "bundle.js";
+      }
+    }
+    if (error === null) {
+      const result = vm.evalCode(code, name);
+      if (result.error) error = readError(result.error);
+      else {
+        result.value.dispose();
+        error = settle(null).error ?? null;
+      }
+    }
   } catch (failure) {
     error = engineFailure(failure);
   }
@@ -105,16 +223,29 @@ async function runScript(code: string): Promise<Run> {
     error,
     call(fn, args) {
       if (!IDENTIFIER.test(fn)) return { ok: false, error: "Not a function name" };
-      runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + LIMITS.ms));
+      arm();
       const source = `(() => {
         if (typeof ${fn} !== "function") throw new Error(${JSON.stringify(`${fn} is not a function. Check its name.`)});
         const value = ${fn}(...${JSON.stringify(args)});
-        return value === undefined ? { undefined: true } : { value };
+        const box = (v) => (v === undefined ? { undefined: true } : { value: v });
+        return value && typeof value.then === "function" ? value.then(box) : box(value);
       })()`;
       try {
         const outcome = vm.evalCode(source, "check.js");
         if (outcome.error) return { ok: false, error: readError(outcome.error) };
-        const box = vm.dump(outcome.value) as { undefined?: boolean; value?: unknown };
+        const done = settle(outcome.value);
+        if (done.error !== undefined || !done.state) {
+          outcome.value.dispose();
+          return { ok: false, error: done.error ?? "No result" };
+        }
+        const { state } = done;
+        if (state.type === "rejected") {
+          const reason = readError(state.error);
+          outcome.value.dispose();
+          return { ok: false, error: reason };
+        }
+        const box = vm.dump(state.value) as { undefined?: boolean; value?: unknown };
+        if (!state.notAPromise) state.value.dispose();
         outcome.value.dispose();
         return { ok: true, value: box.undefined ? undefined : box.value };
       } catch (failure) {
@@ -134,9 +265,9 @@ async function runScript(code: string): Promise<Run> {
 }
 
 export const quickjsGrader: Grader = {
-  async grade(files, checks) {
+  async grade(files, checks, language = "html") {
     const needsScript = checks.some((check) => check.kind === "call" || check.kind === "output");
-    const run = needsScript ? await runScript(files["script.js"] ?? "") : null;
+    const run = needsScript ? await runScript(files, language) : null;
     // Each page is parsed once, with scripts off, for all its checks.
     const doms = new Map<string, JSDOM>();
     const page = (path: string) => {
@@ -148,24 +279,28 @@ export const quickjsGrader: Grader = {
       return dom.window.document;
     };
     try {
-      return checks.map((check) => {
+      const results: CheckResult[] = [];
+      for (const check of checks) {
         if (check.kind === "output") {
-          if (run?.error)
-            return {
-              label: check.label,
-              passed: false,
-              expected: check.expected.join("\n"),
-              got: `error: ${run.error}`,
-            };
-          return judgeOutput(check, run?.printed ?? []);
+          results.push(
+            run?.error
+              ? {
+                  label: check.label,
+                  passed: false,
+                  expected: check.expected.join("\n"),
+                  got: `error: ${run.error}`,
+                }
+              : judgeOutput(check, run?.printed ?? []),
+          );
+        } else if (check.kind === "call") {
+          if (!run) results.push(judgeCall(check, { ok: false, error: "No script" }));
+          else if (run.error) results.push(judgeCall(check, { ok: false, error: run.error }));
+          else results.push(judgeCall(check, run.call(check.fn, check.args)));
+        } else {
+          results.push(judgeFiles(check, files, page));
         }
-        if (check.kind === "call") {
-          if (!run) return judgeCall(check, { ok: false, error: "No script" });
-          if (run.error) return judgeCall(check, { ok: false, error: run.error });
-          return judgeCall(check, run.call(check.fn, check.args));
-        }
-        return judgeFiles(check, files, page);
-      });
+      }
+      return results;
     } finally {
       run?.dispose();
       for (const dom of doms.values()) dom.window.close();

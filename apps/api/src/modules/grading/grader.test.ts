@@ -17,10 +17,11 @@ describe("grading on the server", () => {
     for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {
       const task = getTask(id);
       if (!task) throw new Error(id);
-      const results = await quickjsGrader.grade(secret.solution, [
-        ...task.visibleChecks,
-        ...secret.hiddenChecks,
-      ]);
+      const results = await quickjsGrader.grade(
+        secret.solution,
+        [...task.visibleChecks, ...secret.hiddenChecks],
+        task.language,
+      );
       expect(
         results.filter((result) => !result.passed),
         id,
@@ -59,13 +60,13 @@ describe("grading on the server", () => {
     expect(stack[0]?.passed).toBe(false);
   }, 30_000);
 
-  it("has nothing of the server to reach", async () => {
+  it("has nothing of the server to reach (its timers are only pretend)", async () => {
     const results = await quickjsGrader.grade(
       {
         "script.js":
           "function probe() { return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof globalThis.Deno].join(); }",
       },
-      [call("probe", [], "undefined,undefined,undefined,undefined,undefined")],
+      [call("probe", [], "undefined,undefined,undefined,function,undefined")],
     );
     expect(results[0]?.passed).toBe(true);
   });
@@ -94,5 +95,130 @@ describe("grading on the server", () => {
       ],
     );
     expect(results.map((result) => result.passed)).toEqual([true, true, true]);
+  });
+});
+
+describe("grading Node and Express tasks", () => {
+  const server = (code: string) => ({ "server.js": code });
+  const request = (
+    method: string,
+    url: string,
+    expected: JsonValue,
+    body: JsonValue = null,
+  ): Check => ({
+    kind: "call",
+    fn: "__req",
+    args: [method, url, body],
+    expected,
+    label: `${method} ${url}`,
+  });
+
+  it("runs routes, params, queries, bodies, 404s and error handlers", async () => {
+    const files = server(`
+      const express = require("express");
+      const app = express();
+      app.use(express.json());
+      const users = [{ id: 1, name: "Asha" }];
+      app.get("/", (req, res) => res.send("hello"));
+      app.get("/users/:id", (req, res) => {
+        const user = users.find((u) => u.id === Number(req.params.id));
+        if (!user) return res.status(404).json({ error: "not found" });
+        res.json(user);
+      });
+      app.get("/search", (req, res) => res.json({ q: req.query.q, tags: req.query.tag }));
+      app.post("/users", (req, res) => {
+        if (!req.body.name) return res.status(400).json({ error: "name needed" });
+        const user = { id: users.length + 1, name: req.body.name };
+        users.push(user);
+        res.status(201).json(user);
+      });
+      app.get("/boom", () => { throw new Error("kaboom"); });
+      app.get("/later", async (req, res) => {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        res.json({ done: true });
+      });
+      app.use((err, req, res, next) => res.status(500).json({ message: err.message }));
+      app.listen(3000, () => console.log("listening on 3000"));
+    `);
+    const results = await quickjsGrader.grade(
+      files,
+      [
+        request("GET", "/", { status: 200, body: "hello" }),
+        request("GET", "/users/1", { status: 200, body: { id: 1, name: "Asha" } }),
+        request("GET", "/users/9", { status: 404, body: { error: "not found" } }),
+        request("GET", "/search?q=a+b&tag=x&tag=y", {
+          status: 200,
+          body: { q: "a b", tags: ["x", "y"] },
+        }),
+        request("POST", "/users", { status: 201, body: { id: 2, name: "Ravi" } }, { name: "Ravi" }),
+        request("POST", "/users", { status: 400, body: { error: "name needed" } }, {}),
+        request("GET", "/boom", { status: 500, body: { message: "kaboom" } }),
+        request("GET", "/later", { status: 200, body: { done: true } }),
+        request("GET", "/nope", { status: 404, body: "Cannot GET /nope" }),
+        { kind: "output", label: "listens", expected: ["listening on 3000"] },
+      ],
+      "node",
+    );
+    expect(results.filter((result) => !result.passed)).toEqual([]);
+  });
+
+  it("mounts routers, and splits a server into files", async () => {
+    const results = await quickjsGrader.grade(
+      {
+        "server.js": `const express = require("express");
+          const app = express();
+          app.use("/api/todos", require("./routes/todos"));
+          module.exports = app;`,
+        "routes/todos.js": `const { Router } = require("express");
+          const router = Router();
+          router.get("/", (req, res) => res.json([]));
+          router.get("/:id", (req, res) => res.json({ id: req.params.id, base: req.baseUrl }));
+          module.exports = router;`,
+      },
+      [
+        request("GET", "/api/todos", { status: 200, body: [] }),
+        request("GET", "/api/todos/7", { status: 200, body: { id: "7", base: "/api/todos" } }),
+        request("GET", "/todos", { status: 404, body: "Cannot GET /todos" }),
+      ],
+      "node",
+    );
+    expect(results.filter((result) => !result.passed)).toEqual([]);
+  });
+
+  it("explains a missing server.js, a bad require and a throw at start-up", async () => {
+    const check = [request("GET", "/", { status: 200, body: "x" })];
+    const missing = await quickjsGrader.grade({ "other.js": "" }, check, "node");
+    expect(missing[0]?.got).toMatch(/no server\.js/i);
+    const bad = await quickjsGrader.grade(server('require("lodash")'), check, "node");
+    expect(bad[0]?.got).toMatch(/Cannot find module 'lodash'/);
+    const thrown = await quickjsGrader.grade(server("\n\nthrow new Error('oops')"), check, "node");
+    expect(thrown[0]?.got).toMatch(/oops \(server\.js, line 3\)/);
+  });
+
+  it("stops a server that never answers, and one that loops", async () => {
+    const hang = server(`const app = require("express")();
+      app.get("/", (req, res) => {});
+      app.get("/spin", () => { while (true) {} });`);
+    const results = await quickjsGrader.grade(
+      hang,
+      [
+        request("GET", "/", { status: 200, body: "x" }),
+        request("GET", "/spin", { status: 200, body: "x" }),
+      ],
+      "node",
+    );
+    expect(results[0]?.got).toMatch(/never finished/i);
+    expect(results[1]?.got).toMatch(/too long/i);
+  }, 20_000);
+
+  it("runs timers in order, and without waiting", async () => {
+    const results = await quickjsGrader.grade(
+      {
+        "script.js":
+          'setTimeout(() => console.log("b"), 50); setTimeout(() => console.log("a"), 10); console.log("0");',
+      },
+      [{ kind: "output", label: "order", expected: ["0", "a", "b"] }],
+    );
+    expect(results[0]?.passed).toBe(true);
   });
 });

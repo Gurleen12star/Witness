@@ -251,10 +251,11 @@ async function finish(
     const secret = getTaskPrivate(taskId);
     if (!task || !secret) continue;
     const answer = row.answers[taskId] ?? { files: task.starter, flowchart: null };
-    const graded = await grader.grade(answer.files, [
-      ...task.visibleChecks,
-      ...secret.hiddenChecks,
-    ]);
+    const graded = await grader.grade(
+      answer.files,
+      [...task.visibleChecks, ...secret.hiddenChecks],
+      task.language,
+    );
     const results: CheckResult[] = [
       ...graded.slice(0, task.visibleChecks.length),
       ...graded.slice(task.visibleChecks.length).map(hideDetails),

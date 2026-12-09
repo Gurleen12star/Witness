@@ -73,7 +73,11 @@ export async function submitTask(
   if (!secret) throw new Error(`No private data for ${taskId}`);
   const { files, flowchart } = readWork(input);
 
-  const graded = await grader.grade(files, [...task.visibleChecks, ...secret.hiddenChecks]);
+  const graded = await grader.grade(
+    files,
+    [...task.visibleChecks, ...secret.hiddenChecks],
+    task.language,
+  );
   const visible = graded.slice(0, task.visibleChecks.length);
   const hidden = graded.slice(task.visibleChecks.length).map(hideDetails);
   const results = [...visible, ...hidden];

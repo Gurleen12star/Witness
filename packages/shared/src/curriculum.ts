@@ -7,6 +7,7 @@
  * solutions live apart, on the server only (see `TaskPrivate`).
  */
 
+import type { DomExpect, ScenarioStep } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
 
 export const LEVEL_IDS = ["foundation", "intermediate", "advanced"] as const;
@@ -16,7 +17,11 @@ export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 /** The languages the workspace edits and runs in the browser. */
-export type RunLanguage = "html" | "javascript";
+/**
+ * How a task or snippet runs: a web page, plain JavaScript, a React app, an Express server, or
+ * PostgreSQL.
+ */
+export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql";
 
 /** A file in the editor. Front end work is always these three. */
 export const FILE_NAMES = ["index.html", "style.css", "script.js"] as const;
@@ -28,16 +33,19 @@ export type FileName = (typeof FILE_NAMES)[number];
 export type FilePath = string;
 export type Files = { [path: FilePath]: string | undefined };
 
-/** Lower-case folders and a name ending .html, .css or .js; at most three folders deep. */
-const FILE_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js)$/;
+/** Lower-case folders and a name ending .html, .css, .js, .jsx or .sql; at most three folders deep. */
+const FILE_PATH =
+  /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js|jsx|sql)$/;
 
 export function isFilePath(path: string): boolean {
   return FILE_PATH.test(path) && !path.includes("..") && !path.includes("./");
 }
 
 /** The language a file is written in, from its extension. */
-export function languageOf(path: FilePath): "html" | "css" | "javascript" {
-  return path.endsWith(".css") ? "css" : path.endsWith(".js") ? "javascript" : "html";
+export function languageOf(path: FilePath): "html" | "css" | "javascript" | "sql" {
+  if (path.endsWith(".css")) return "css";
+  if (path.endsWith(".sql")) return "sql";
+  return path.endsWith(".js") || path.endsWith(".jsx") ? "javascript" : "html";
 }
 
 /** Where a link in a page points, as a path among the student's files (null for other sites). */
@@ -168,6 +176,24 @@ export type Check = (
       not?: string[];
     }
   | { kind: "call"; label: string; fn: string; args: JsonValue[]; expected: JsonValue }
+  /**
+   * A page used like a person would, then checked: clicks and typing, then what it shows. For
+   * React tasks, where the page is made by code.
+   */
+  | { kind: "scenario"; label: string; steps: ScenarioStep[]; expect: DomExpect[] }
+  /**
+   * PostgreSQL: the student's script runs (after `setup`), then `query` runs and its rows must
+   * be `rows`; without a `query`, the rows of the script's last SELECT are checked. Row order
+   * only matters when `ordered`.
+   */
+  | {
+      kind: "sql";
+      label: string;
+      setup?: string;
+      query?: string;
+      rows: JsonValue[][];
+      ordered?: boolean;
+    }
   | { kind: "output"; label: string; expected: string[] }
 ) & { page?: FilePath };
 
