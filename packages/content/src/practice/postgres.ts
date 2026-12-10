@@ -8,7 +8,7 @@ insert into students values
   (4, 'Karan', 'Delhi', 'ECE', 62), (5, 'Divya', 'Chennai', 'CSE', 88), (6, 'Imran', 'Delhi', 'MECH', 55),
   (7, 'Sneha', 'Pune', 'MECH', 73), (8, 'Arjun', 'Chennai', 'ECE', 91), (9, 'Pooja', 'Delhi', 'CSE', null);`;
 
-const CAMPUS_TABLE = `students
+export const CAMPUS_TABLE = `students
 id | name   | city    | dept | marks
  1 | Asha   | Pune    | CSE  | 91
  2 | Ravi   | Chennai | CSE  | 78
@@ -28,7 +28,7 @@ insert into orders values
   (1, 1, 500, '2026-01-05'), (2, 1, 1200, '2026-02-10'), (3, 2, 300, '2026-02-11'),
   (4, 3, 800, '2026-03-01'), (5, 3, 200, '2026-03-15'), (6, 1, 150, '2026-03-20');`;
 
-const SHOP_TABLES = `customers
+export const SHOP_TABLES = `customers
 id | name   | city
  1 | Anil   | Mumbai
  2 | Bina   | Pune
@@ -51,7 +51,7 @@ insert into employees values
   (3, 'Nisha', 'Engineering', 95000, 1), (4, 'Rahul', 'Sales', 70000, null),
   (5, 'Farah', 'Sales', 65000, 4), (6, 'Tenzin', 'Sales', 72000, 4);`;
 
-const STAFF_TABLE = `employees
+export const STAFF_TABLE = `employees
 id | name    | dept        | salary | manager_id
  1 | Lakshmi | Engineering | 150000 | null
  2 | Vikram  | Engineering | 90000  | 1

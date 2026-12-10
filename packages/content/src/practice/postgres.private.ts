@@ -2,17 +2,17 @@ import type { TaskPrivate } from "@witness/shared";
 import { practiceId, sqlSecret, type SqlSecret } from "./build.js";
 
 /** The same tables with other rows, so a query must answer the question, not copy the example. */
-const CAMPUS_B = `create table students (id integer primary key, name text, city text, dept text, marks integer);
+export const CAMPUS_B = `create table students (id integer primary key, name text, city text, dept text, marks integer);
 insert into students values
   (1, 'Zoya', 'Indore', 'CSE', 70), (2, 'Yash', 'Surat', 'ECE', 95), (3, 'Xavier', 'Indore', 'CSE', null),
   (4, 'Aman', 'Surat', 'CSE', 85), (5, 'Bela', 'Goa', 'MECH', 85);`;
 
-const SHOP_B = `create table customers (id integer primary key, name text, city text);
+export const SHOP_B = `create table customers (id integer primary key, name text, city text);
 create table orders (id integer primary key, customer_id integer references customers (id), amount integer, placed_on date);
 insert into customers values (1, 'Kavya', 'Jaipur'), (2, 'Manoj', 'Jaipur'), (3, 'Om', 'Agra');
 insert into orders values (1, 2, 400, '2026-03-03'), (2, 2, 100, '2026-01-09'), (3, 3, 700, '2026-03-31');`;
 
-const STAFF_B = `create table employees (id integer primary key, name text, dept text, salary integer, manager_id integer);
+export const STAFF_B = `create table employees (id integer primary key, name text, dept text, salary integer, manager_id integer);
 insert into employees values
   (1, 'Sara', 'Ops', 50000, null), (2, 'Tom', 'Ops', 60000, 1),
   (3, 'Uma', 'HR', 40000, null), (4, 'Ved', 'HR', 40000, 3);`;
