@@ -19,6 +19,7 @@ import {
   isPracticeId,
   PRACTICE,
   PRACTICE_COURSES,
+  PRACTICE_SECTIONS,
   PRACTICE_TASKS,
   practiceModule,
 } from "./index.js";
@@ -156,3 +157,12 @@ describe("the practice bank", () => {
 });
 
 const getTaskOrNothing = (id: string) => getPracticeTask(id);
+
+describe("practice topics", () => {
+  it("puts every problem under a named topic of its course", () => {
+    for (const entry of PRACTICE) {
+      const titles = PRACTICE_SECTIONS[entry.courseId].map((section) => section.title);
+      expect(titles, `${entry.id} is under ${entry.section}`).toContain(entry.section);
+    }
+  });
+});

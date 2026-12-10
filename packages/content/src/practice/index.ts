@@ -1,7 +1,9 @@
 import type { Task } from "@witness/shared";
 import {
   PRACTICE_COURSES,
+  PRACTICE_SECTIONS,
   practiceModule,
+  sectionOf,
   type PracticeCourse,
   type PracticeEntry,
 } from "./build.js";
@@ -12,7 +14,13 @@ import { nodePractice } from "./node.js";
 import { pgPractice } from "./postgres.js";
 import { reactPractice } from "./react.js";
 
-export { PRACTICE_COURSES, practiceModule, type PracticeCourse, type PracticeEntry };
+export {
+  PRACTICE_COURSES,
+  PRACTICE_SECTIONS,
+  practiceModule,
+  type PracticeCourse,
+  type PracticeEntry,
+};
 
 const BY_COURSE: Record<PracticeCourse, Task[]> = {
   html: htmlPractice,
@@ -35,6 +43,7 @@ export const PRACTICE: PracticeEntry[] = PRACTICE_COURSES.flatMap((courseId) =>
     title: task.title,
     difficulty: task.difficulty,
     tags: task.tags ?? [],
+    section: sectionOf(courseId, task.tags ?? []),
   })),
 );
 

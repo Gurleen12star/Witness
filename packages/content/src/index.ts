@@ -55,7 +55,7 @@ import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
 
 export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
-export { PRACTICE_COURSES, type PracticeCourse } from "./practice/build.js";
+export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {
   addDays,
   areaOf,

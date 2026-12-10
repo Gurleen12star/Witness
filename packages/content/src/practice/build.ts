@@ -31,7 +31,181 @@ export type PracticeEntry = {
   difficulty: Difficulty;
   /** The skills it practises, such as "arrays" or "joins". */
   tags: string[];
+  /** The topic it's listed under on its course's practice page, such as "Strings". */
+  section: string;
 };
+
+/**
+ * The topics each course's practice page is split into, in order. A problem goes under the topic
+ * of its main skill, so new problems find their place without a list to update.
+ */
+export const PRACTICE_SECTIONS: Record<
+  PracticeCourse,
+  { title: string; summary: string; tags: string[] }[]
+> = {
+  html: [
+    {
+      title: "Text and structure",
+      summary: "Headings, paragraphs, lists and the page itself.",
+      tags: ["headings", "paragraphs", "lists", "structure", "head"],
+    },
+    {
+      title: "Links and images",
+      summary: "Pointing elsewhere, and pictures everyone can read.",
+      tags: ["links", "images", "attributes"],
+    },
+    { title: "Tables", summary: "Rows and columns of facts.", tags: ["tables"] },
+    { title: "Forms", summary: "Boxes, choices and buttons people fill in.", tags: ["forms"] },
+    {
+      title: "Meaning and access",
+      summary: "Elements that say what they are.",
+      tags: ["semantics", "accessibility"],
+    },
+  ],
+  css: [
+    {
+      title: "Selectors and colour",
+      summary: "Picking elements and painting them.",
+      tags: ["selectors", "colours", "classes", "text"],
+    },
+    { title: "The box model", summary: "Padding, borders and space.", tags: ["box model"] },
+    { title: "Flexbox", summary: "Rows and columns that share space.", tags: ["flexbox"] },
+    { title: "Grid", summary: "Two-dimensional layouts.", tags: ["grid"] },
+    {
+      title: "States and position",
+      summary: "Hover, focus, sticky and stacking.",
+      tags: ["pseudo-classes", "states", "position"],
+    },
+    {
+      title: "Responsive design",
+      summary: "Pages that fit every screen.",
+      tags: ["responsive", "media queries"],
+    },
+  ],
+  javascript: [
+    {
+      title: "Numbers and conditions",
+      summary: "Arithmetic, comparisons and decisions.",
+      tags: ["numbers", "conditions", "math"],
+    },
+    { title: "Strings", summary: "Working with text, character by character.", tags: ["strings"] },
+    {
+      title: "Arrays",
+      summary: "Lists: walking, building and reshaping them.",
+      tags: ["arrays", "loops", "sets"],
+    },
+    { title: "Objects and maps", summary: "Looking things up by name.", tags: ["objects", "maps"] },
+    {
+      title: "Searching and sorting",
+      summary: "Finding things fast.",
+      tags: ["searching", "sorting"],
+    },
+    {
+      title: "Recursion and stacks",
+      summary: "Problems inside problems.",
+      tags: ["recursion", "stacks", "dynamic programming"],
+    },
+  ],
+  react: [
+    {
+      title: "State and events",
+      summary: "Values that change when people act.",
+      tags: ["state", "events"],
+    },
+    {
+      title: "Lists and conditions",
+      summary: "Showing many things, or some things.",
+      tags: ["lists", "keys", "conditional rendering"],
+    },
+    {
+      title: "Forms",
+      summary: "Inputs that React controls.",
+      tags: ["forms", "controlled inputs", "validation"],
+    },
+    {
+      title: "Derived values",
+      summary: "Work it out while rendering, don't store it twice.",
+      tags: ["derived values"],
+    },
+  ],
+  node_express: [
+    {
+      title: "Routes and responses",
+      summary: "Answering requests with JSON.",
+      tags: ["routes", "json"],
+    },
+    {
+      title: "Parameters and queries",
+      summary: "Reading what the request asks for.",
+      tags: ["route parameters", "query strings", "pagination", "sorting"],
+    },
+    {
+      title: "Creating and changing data",
+      summary: "POST, PATCH and DELETE.",
+      tags: ["post", "patch", "delete", "json bodies"],
+    },
+    {
+      title: "Status codes and validation",
+      summary: "Saying no, the right way.",
+      tags: ["status codes", "validation"],
+    },
+    {
+      title: "Working with data",
+      summary: "Arrays and text behind an API.",
+      tags: ["arrays", "strings"],
+    },
+  ],
+  postgresql: [
+    {
+      title: "Reading rows",
+      summary: "SELECT, WHERE and ORDER BY.",
+      tags: [
+        "select",
+        "where",
+        "order by",
+        "like",
+        "between",
+        "distinct",
+        "limit",
+        "null",
+        "dates",
+      ],
+    },
+    {
+      title: "Grouping and counting",
+      summary: "Aggregates and HAVING.",
+      tags: ["count", "group by", "avg", "max", "sum", "having", "case"],
+    },
+    {
+      title: "Joins",
+      summary: "Rows from two tables at once.",
+      tags: ["join", "left join", "self join"],
+    },
+    {
+      title: "Subqueries",
+      summary: "A query inside a query.",
+      tags: ["subquery", "correlated subquery"],
+    },
+    {
+      title: "Window functions",
+      summary: "Ranks and running totals.",
+      tags: ["window functions", "rank"],
+    },
+  ],
+};
+
+/**
+ * The topic a problem is listed under: the topic of its first tag that has one (a problem's first
+ * tag is its main skill), or "More problems".
+ */
+export function sectionOf(courseId: PracticeCourse, tags: string[]): string {
+  const sections = PRACTICE_SECTIONS[courseId];
+  for (const tag of tags) {
+    const section = sections.find((entry) => entry.tags.includes(tag));
+    if (section) return section.title;
+  }
+  return "More problems";
+}
 
 /** The module id every practice problem of a course carries. */
 export const practiceModule = (courseId: PracticeCourse) => `practice-${courseId}`;
