@@ -1,5 +1,6 @@
 import {
   EXPRESS_RUNTIME,
+  isNativeLanguage,
   MONGO_RUNTIME,
   NODE_RUNTIME,
   REACT_ENTRY,
@@ -29,6 +30,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { transform } from "sucrase";
 import { runSql } from "./sql-runner.js";
+import { runMysql } from "./native/mysql.js";
+import { runNative } from "./native/run.js";
 import { JSDOM } from "jsdom";
 import { newQuickJSWASMModule, shouldInterruptAfterDeadline } from "quickjs-emscripten";
 
@@ -412,6 +415,7 @@ async function runScript(
 
 export const quickjsGrader: Grader = {
   async grade(files, checks, language = "html") {
+    if (isNativeLanguage(language)) return (await runNative(files, checks, language)).results;
     const web = language === "html" && checks.some((check) => check.kind === "scenario");
     // A page used by scenarios is built afresh for each one, so the clicks of one can't spoil the next.
     const needsMain = checks.some(
@@ -431,7 +435,11 @@ export const quickjsGrader: Grader = {
     };
     // All the SQL checks run together, in one PostgreSQL of their own.
     const sqlChecks = checks.filter((check) => check.kind === "sql");
-    const sqlOutcomes = sqlChecks.length ? await runSql(files, sqlChecks) : [];
+    const sqlOutcomes = sqlChecks.length
+      ? language === "mysql"
+        ? await runMysql(files, sqlChecks)
+        : await runSql(files, sqlChecks)
+      : [];
     let sqlAt = 0;
     try {
       const results: CheckResult[] = [];

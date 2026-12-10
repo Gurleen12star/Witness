@@ -1,4 +1,4 @@
-import { type HintResult, type SubmitResult } from "@witness/content";
+import { type ExecResult, type HintResult, type SubmitResult } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
 import { getPracticePrivate } from "@witness/content/practice/private";
 import {
@@ -7,6 +7,7 @@ import {
   HINT_COSTS,
   INTEGRITY_KINDS,
   summariseIntegrity,
+  isNativeLanguage,
   scoreTask,
   type Flowchart,
 } from "@witness/shared";
@@ -16,6 +17,8 @@ import type { Db } from "../../db/db.js";
 import { conflict } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
+import { runMysql } from "../grading/native/mysql.js";
+import { runNative } from "../grading/native/run.js";
 import { jsonb, moduleTaskFor, nextSeconds, readSeconds, readWork, stackOf } from "./service.js";
 
 /** A flowchart counts when it follows every rule and has a step between Start and Stop. */
@@ -26,6 +29,53 @@ async function openTask(db: Db, userId: string, taskId: string) {
   const task = moduleTaskFor(taskId);
   await stackOf(db, userId);
   return task;
+}
+
+/**
+ * Runs a task's visible tests for the Run button, for the languages that run on the server. The
+ * checks come from the task, never from the browser, and nothing is scored or saved.
+ */
+export async function execTask(
+  db: Db,
+  grader: Grader,
+  userId: string,
+  taskId: string,
+  input: unknown,
+): Promise<ExecResult> {
+  const task = await openTask(db, userId, taskId);
+  const { files } = readWork(input);
+  if (isNativeLanguage(task.language)) {
+    const done = await runNative(files, task.visibleChecks, task.language);
+    return { results: done.results, printed: done.printed, problems: done.problems, table: null };
+  }
+  const results = await grader.grade(files, task.visibleChecks, task.language);
+  if (task.language !== "mysql") return { results, printed: [], problems: [], table: null };
+  const [own] = await runMysql(files, [{ kind: "sql", label: "Your query", rows: [] }]);
+  return {
+    results,
+    printed: [],
+    problems: own && !own.ok ? [own.error] : [],
+    table: own?.ok ? { columns: own.columns ?? [], rows: own.rows } : null,
+  };
+}
+
+/** Runs a lesson's snippet in a server-side language, with no checks: for "Open in editor" then Run. */
+export async function runSnippet(input: unknown): Promise<ExecResult> {
+  const { language } = z
+    .object({ language: z.enum(["python", "java", "go", "csharp", "mysql"]) })
+    .parse(input);
+  const { files } = readWork(input);
+  if (language === "mysql") {
+    const [own] = await runMysql(files, [{ kind: "sql", label: "Your query", rows: [] }]);
+    return {
+      results: [],
+      printed: [],
+      problems: own && !own.ok ? [own.error] : [],
+      table: own?.ok ? { columns: own.columns ?? [], rows: own.rows } : null,
+    };
+  }
+  const done = await runNative(files, [], language);
+  return { results: [], printed: done.printed, problems: done.problems, table: null };
 }
 
 /**

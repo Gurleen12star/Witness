@@ -1,9 +1,11 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import type { Check, CheckResult, Files, RunLanguage } from "@witness/shared";
-import { judgeSql } from "@witness/shared";
+import { isNativeLanguage, judgeSql } from "@witness/shared";
 import type { Grader } from "./grader.js";
 import { runSql } from "./sql-runner.js";
+import { runMysql } from "./native/mysql.js";
+import { runNative } from "./native/run.js";
 
 type Job = {
   id: number;
@@ -147,13 +149,16 @@ export function createWorkerGrader({
     async grade(files, checks, language) {
       if (closed) throw new Error("The grader is closed");
       if (queue.length >= maxQueue) throw new GraderBusyError();
+      // Programs in Python, Java, Go and C# run in their own sandboxed processes.
+      if (language && isNativeLanguage(language))
+        return (await runNative(files, checks, language)).results;
       // PostgreSQL checks run in a process of their own, one engine for each submission; the
       // rest go to a worker thread. Each result goes back to where its check was.
       const sqlChecks = checks.filter((check) => check.kind === "sql");
       if (sqlChecks.length === 0) return onWorker(files, checks, language);
       const others = checks.filter((check) => check.kind !== "sql");
       const [outcomes, rest] = await Promise.all([
-        runSql(files, sqlChecks),
+        language === "mysql" ? runMysql(files, sqlChecks) : runSql(files, sqlChecks),
         others.length > 0 ? onWorker(files, others, language) : Promise.resolve([]),
       ]);
       let sqlAt = 0;

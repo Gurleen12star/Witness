@@ -251,6 +251,17 @@ export type TaskProgress = {
 };
 
 /** What a submission came to, as the student sees it. */
+/** What running a server-side task (Python, Java, Go, C#, MySQL) gives back for the Run button. */
+export type ExecResult = {
+  results: import("@witness/shared").CheckResult[];
+  /** What the program printed. */
+  printed: string[];
+  /** The compiler's complaint, when it could not run at all. */
+  problems: string[];
+  /** For SQL: the rows the student's own query gave. */
+  table: { columns: string[]; rows: unknown[][] } | null;
+};
+
 export type SubmitResult = {
   passed: boolean;
   /** Visible tests in full; hidden ones say only whether they passed. */

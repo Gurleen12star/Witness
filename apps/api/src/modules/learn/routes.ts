@@ -16,7 +16,7 @@ import {
 } from "./service.js";
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
-import { recordIntegrity, submitTask, takeHint } from "./tasks.js";
+import { execTask, recordIntegrity, runSnippet, submitTask, takeHint } from "./tasks.js";
 import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
@@ -30,6 +30,8 @@ export const WORK_BODY_LIMIT = 256 * 1024;
 export const SUBMIT_LIMIT = { max: 40, windowSeconds: 15 * 60 };
 
 /** Writes are frequent while learning (runs, autosave), but bounded per student. */
+/** Runs of server-side languages cost a compiler each: fewer than saves, more than submits. */
+export const EXEC_LIMIT = { max: 120, windowSeconds: 15 * 60 };
 export const WRITE_LIMIT = { max: 600, windowSeconds: 15 * 60 };
 
 /** The workspace: where a student is, lessons and tasks. */
@@ -73,6 +75,36 @@ export function learnRoutes(app: FastifyInstance) {
       await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
       await saveTaskDraft(deps.db, user.id, params.parse(request.params).id, request.body);
       return reply.status(204).send();
+    },
+  );
+
+  /** Runs a server-side task's visible tests for the Run button. Nothing is scored or saved. */
+  app.post(
+    "/tasks/:id/exec",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `exec:user:${user.id}`, EXEC_LIMIT, deps.clock.now());
+      return {
+        exec: await execTask(
+          deps.db,
+          deps.grader,
+          user.id,
+          params.parse(request.params).id,
+          request.body,
+        ),
+      };
+    },
+  );
+
+  /** Runs a lesson's snippet (Python, Java, Go, C#, MySQL) for the Run button. */
+  app.post(
+    "/snippets/run",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `exec:user:${user.id}`, EXEC_LIMIT, deps.clock.now());
+      return { exec: await runSnippet(request.body) };
     },
   );
 

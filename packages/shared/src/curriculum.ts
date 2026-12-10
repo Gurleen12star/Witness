@@ -50,6 +50,11 @@ export const isServerLanguage = (language: string): boolean =>
 
 /** What a set of files is for, from the files themselves (a snippet in a lesson has no task). */
 export function languageOfFiles(files: Files): RunLanguage {
+  if (files[ENTRY_FILE.mysql] !== undefined) return "mysql";
+  if (files[ENTRY_FILE.python] !== undefined) return "python";
+  if (files[ENTRY_FILE.java] !== undefined) return "java";
+  if (files[ENTRY_FILE.go] !== undefined) return "go";
+  if (files[ENTRY_FILE.csharp] !== undefined) return "csharp";
   if (files[ENTRY_FILE.sql] !== undefined) return "sql";
   if (files[ENTRY_FILE.react] !== undefined) return "react";
   if (files[ENTRY_FILE.node] !== undefined) return "node";
@@ -75,7 +80,7 @@ export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
   java: "Main.java",
   go: "main.go",
   csharp: "Program.cs",
-  mysql: "answer.sql",
+  mysql: "mysql.sql",
 };
 export type FileName = (typeof FILE_NAMES)[number];
 /**
@@ -87,22 +92,31 @@ export type Files = { [path: FilePath]: string | undefined };
 
 /** Lower-case folders and a name ending .html, .css, .js, .jsx or .sql; at most three folders deep. */
 const FILE_PATH =
-  /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js|jsx|sql)$/;
+  /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js|jsx|sql|py|go|txt|json)$/;
 /** React components are the exception: a capital letter first, as in `components/Card.jsx`. */
 const COMPONENT_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Z][A-Za-z0-9]{0,47}\.jsx$/;
 
+/** Java and C# name a file after the class in it, so capitals are allowed: `Main.java`. */
+const CLASS_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Za-z][A-Za-z0-9_]{0,47}\.(?:java|cs)$/;
+
 export function isFilePath(path: string): boolean {
   return (
-    (FILE_PATH.test(path) || COMPONENT_PATH.test(path)) &&
+    (FILE_PATH.test(path) || COMPONENT_PATH.test(path) || CLASS_PATH.test(path)) &&
     !path.includes("..") &&
     !path.includes("./")
   );
 }
 
 /** The language a file is written in, from its extension. */
-export function languageOf(path: FilePath): "html" | "css" | "javascript" | "sql" {
+export function languageOf(
+  path: FilePath,
+): "html" | "css" | "javascript" | "sql" | "python" | "java" | "go" | "csharp" {
   if (path.endsWith(".css")) return "css";
   if (path.endsWith(".sql")) return "sql";
+  if (path.endsWith(".py")) return "python";
+  if (path.endsWith(".java")) return "java";
+  if (path.endsWith(".go")) return "go";
+  if (path.endsWith(".cs")) return "csharp";
   return path.endsWith(".js") || path.endsWith(".jsx") ? "javascript" : "html";
 }
 

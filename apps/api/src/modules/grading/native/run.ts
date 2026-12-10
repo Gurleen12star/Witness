@@ -379,7 +379,7 @@ async function programChecks(
     const first = check.kind === "call" ? check.args[0] : undefined;
     const input = typeof first === "string" ? first : "";
     const done = await execute(input);
-    printed ??= lines(done.stdout).slice(0, 200);
+    printed ??= shownOutput(done, clean);
     const problem = done.timedOut
       ? `It ran for more than ${NATIVE_LIMITS.runMs / 1000} seconds, so it was stopped.`
       : done.truncated
@@ -408,6 +408,19 @@ async function programChecks(
     }
   }
   return { results, printed: printed ?? [], problems: [] };
+}
+
+/** What the console shows for a run: what it printed, then why it stopped, if it did. */
+function shownOutput(
+  done: Awaited<ReturnType<typeof run>>,
+  clean: (text: string) => string,
+): string[] {
+  const out = lines(done.stdout).slice(0, 200);
+  while (out.length > 0 && out.at(-1) === "") out.pop();
+  if (done.timedOut) out.push(`(stopped after ${NATIVE_LIMITS.runMs / 1000} seconds)`);
+  else if (done.code !== 0 && done.stderr.trim() !== "")
+    out.push(...clean(done.stderr).split("\n"));
+  return out;
 }
 
 /** One string from the output: lines without trailing spaces, and nothing blank at the end. */
