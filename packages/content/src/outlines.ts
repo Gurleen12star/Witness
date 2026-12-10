@@ -166,6 +166,7 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
 WRITTEN.mysql = serverWritten("mysql");
 WRITTEN.vue = serverWritten("vue");
 WRITTEN.nextjs = serverWritten("next");
+WRITTEN.angular = serverWritten("ng");
 for (const { courseId, prefix } of Object.values(SERVER_LANGS)) {
   WRITTEN[courseId as CourseId] = serverWritten(prefix);
 }
@@ -450,48 +451,69 @@ export const COURSES: Course[] = [
       prefix,
       title,
       summary,
-      id === "nextjs"
+      id === "angular"
         ? {
             foundation: [
-              ["Pages and routes", "Folders become pages: app/page.jsx and friends."],
-              ["Layouts and navigation", "Shared frames, links and the metadata of a page."],
-              ["Dynamic routes", "One file for many pages: [id], params and not found."],
+              ["Components and templates", "A class, a template, and bindings between them."],
+              [
+                "Inputs, outputs and signals",
+                "Values that tell the page, and components that talk.",
+              ],
+              ["Control flow", "@if, @for and @switch: showing the right things."],
             ],
             intermediate: [
-              ["Server and client components", 'What runs where, and when to use "use client".'],
-              ["Data fetching", "Async server pages with loading, error and empty states."],
-              ["Route handlers", "Your own API in route.js: GET, POST and DELETE."],
+              ["Forms", "Template-driven and reactive forms with validation."],
+              ["Fetching data", "HttpClient, observables, and loading and error states."],
+              ["Routing", "Pages, parameters, guards and redirects."],
             ],
             advanced: [
-              [
-                "Forms and server actions",
-                "Forms that call the server, and revalidating the page.",
-              ],
-              ["Images and performance", "next/image, lazy loading and paging."],
-              ["A complete project", "Layout, pages, API and a cart: a small site end to end."],
+              ["Services and state", "Shared services, stores and a little RxJS."],
+              ["Pipes and performance", "Formatting, computed values and rendering less."],
+              ["A complete project", "Shell, services, pages and a server: an app end to end."],
             ],
           }
-        : {
-            foundation: [
-              ["Components", "Building a page from small reusable pieces."],
-              ["Props and state", "Passing data down and remembering it."],
-              ["Lists and conditions", "Showing many items, and showing things only sometimes."],
-            ],
-            intermediate: [
-              ["Forms", "Controlled inputs and validation."],
-              ["Fetching data", "Loading, errors and empty states."],
-              ["Routing", "Pages and links in a single-page app."],
-            ],
-            advanced: [
-              id === "vue"
-                ? ["Shared state", "Stores and composables: state that many components use."]
-                : ["Performance", "Rendering less and loading faster."],
-              id === "vue"
-                ? ["Performance", "Computing once and rendering less."]
-                : ["Testing components", "Tests that use the page like a person."],
-              ["A complete project", "From plan to deployed app."],
-            ],
-          },
+        : id === "nextjs"
+          ? {
+              foundation: [
+                ["Pages and routes", "Folders become pages: app/page.jsx and friends."],
+                ["Layouts and navigation", "Shared frames, links and the metadata of a page."],
+                ["Dynamic routes", "One file for many pages: [id], params and not found."],
+              ],
+              intermediate: [
+                ["Server and client components", 'What runs where, and when to use "use client".'],
+                ["Data fetching", "Async server pages with loading, error and empty states."],
+                ["Route handlers", "Your own API in route.js: GET, POST and DELETE."],
+              ],
+              advanced: [
+                [
+                  "Forms and server actions",
+                  "Forms that call the server, and revalidating the page.",
+                ],
+                ["Images and performance", "next/image, lazy loading and paging."],
+                ["A complete project", "Layout, pages, API and a cart: a small site end to end."],
+              ],
+            }
+          : {
+              foundation: [
+                ["Components", "Building a page from small reusable pieces."],
+                ["Props and state", "Passing data down and remembering it."],
+                ["Lists and conditions", "Showing many items, and showing things only sometimes."],
+              ],
+              intermediate: [
+                ["Forms", "Controlled inputs and validation."],
+                ["Fetching data", "Loading, errors and empty states."],
+                ["Routing", "Pages and links in a single-page app."],
+              ],
+              advanced: [
+                id === "vue"
+                  ? ["Shared state", "Stores and composables: state that many components use."]
+                  : ["Performance", "Rendering less and loading faster."],
+                id === "vue"
+                  ? ["Performance", "Computing once and rendering less."]
+                  : ["Testing components", "Tests that use the page like a person."],
+                ["A complete project", "From plan to deployed app."],
+              ],
+            },
     ),
   ),
   ...(

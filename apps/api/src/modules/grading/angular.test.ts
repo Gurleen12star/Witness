@@ -1,4 +1,6 @@
 import type { Check, Files } from "@witness/shared";
+import { LESSONS, getTask } from "@witness/content";
+import { TASKS_PRIVATE } from "@witness/content/private";
 import { describe, expect, it } from "vitest";
 import { quickjsGrader } from "./grader.js";
 
@@ -262,4 +264,59 @@ export class FormComponent {
     ]);
     expect(results.filter((r) => !r.passed)).toEqual([]);
   });
+  const ngIds = Object.keys(TASKS_PRIVATE).filter((id) => id.startsWith("ng-"));
+
+  it("has 18 lessons and 45 tasks", () => {
+    expect(ngIds).toHaveLength(45);
+  });
+
+  it.each(ngIds)(
+    "task %s: the starter does not pass every check",
+    async (id) => {
+      const task = getTask(id);
+      const secret = TASKS_PRIVATE[id];
+      if (!task || !secret) throw new Error(id);
+      const results = await quickjsGrader.grade(
+        task.starter,
+        [...task.visibleChecks, ...secret.hiddenChecks],
+        task.language,
+      );
+      expect(results.some((r) => !r.passed)).toBe(true);
+    },
+    30_000,
+  );
+
+  const tryits = LESSONS.flatMap((lesson) =>
+    lesson.id.startsWith("ng-")
+      ? lesson.blocks.flatMap((block) =>
+          block.type === "tryit" && block.language === "angular"
+            ? [[lesson.id, block.code] as const]
+            : [],
+        )
+      : [],
+  );
+
+  it("has a runnable example in each of the 18 lessons", () => {
+    expect(tryits).toHaveLength(18);
+  });
+
+  it.each(tryits)(
+    "lesson %s: the example component renders",
+    async (_id, code) => {
+      const results = await quickjsGrader.grade(
+        { "app.component.ts": code },
+        [
+          {
+            kind: "scenario",
+            label: "renders",
+            steps: [],
+            expect: [{ selector: "app-root *", exists: true }],
+          },
+        ],
+        "angular",
+      );
+      expect(results.filter((r) => !r.passed)).toEqual([]);
+    },
+    30_000,
+  );
 });
