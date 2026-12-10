@@ -3,6 +3,11 @@ import { cssPracticePrivate } from "./css.private.js";
 import { htmlPracticePrivate } from "./html.private.js";
 import { jsPracticePrivate } from "./javascript.private.js";
 import { jsPractice2Private } from "./javascript-2.private.js";
+import { pgPractice2Private } from "./postgres-2.private.js";
+import { htmlPractice2Private } from "./html-2.private.js";
+import { cssPractice2Private } from "./css-2.private.js";
+import { reactPractice2Private } from "./react-2.private.js";
+import { nodePractice2Private } from "./node-2.private.js";
 import { nodePracticePrivate } from "./node.private.js";
 import { pgPracticePrivate } from "./postgres.private.js";
 import { reactPracticePrivate } from "./react.private.js";
@@ -13,6 +18,11 @@ export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
   ...cssPracticePrivate,
   ...jsPracticePrivate,
   ...jsPractice2Private,
+  ...pgPractice2Private,
+  ...htmlPractice2Private,
+  ...cssPractice2Private,
+  ...reactPractice2Private,
+  ...nodePractice2Private,
   ...reactPracticePrivate,
   ...nodePracticePrivate,
   ...pgPracticePrivate,

@@ -11,6 +11,11 @@ import { cssPractice } from "./css.js";
 import { htmlPractice } from "./html.js";
 import { jsPractice } from "./javascript.js";
 import { jsPractice2 } from "./javascript-2.js";
+import { pgPractice2 } from "./postgres-2.js";
+import { htmlPractice2 } from "./html-2.js";
+import { cssPractice2 } from "./css-2.js";
+import { reactPractice2 } from "./react-2.js";
+import { nodePractice2 } from "./node-2.js";
 import { nodePractice } from "./node.js";
 import { pgPractice } from "./postgres.js";
 import { reactPractice } from "./react.js";
@@ -24,12 +29,12 @@ export {
 };
 
 const BY_COURSE: Record<PracticeCourse, Task[]> = {
-  html: htmlPractice,
-  css: cssPractice,
+  html: [...htmlPractice, ...htmlPractice2],
+  css: [...cssPractice, ...cssPractice2],
   javascript: [...jsPractice, ...jsPractice2],
-  react: reactPractice,
-  node_express: nodePractice,
-  postgresql: pgPractice,
+  react: [...reactPractice, ...reactPractice2],
+  node_express: [...nodePractice, ...nodePractice2],
+  postgresql: [...pgPractice, ...pgPractice2],
 };
 
 /** Every practice problem, course by course. */
