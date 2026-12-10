@@ -175,6 +175,7 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
   },
 };
 
+WRITTEN.mysql = serverWritten("mysql");
 for (const { courseId, prefix } of Object.values(SERVER_LANGS)) {
   WRITTEN[courseId as CourseId] = serverWritten(prefix);
 }
