@@ -169,7 +169,10 @@ export function oauthRoutes(app: FastifyInstance) {
     }
     setSessionCookie(reply, config, outcome.session.token, outcome.session.expiresAt);
     // New students go to the questionnaire first; others straight in.
-    return toWebsite(reply, (await isOnboarded(deps.db, outcome.user.id)) ? "/" : "/start/");
+    return toWebsite(
+      reply,
+      (await isOnboarded(deps.db, outcome.user.id)) ? "/dashboard/" : "/start/",
+    );
   });
 
   // What the "finish creating your account" page shows: provider, email and suggested name.

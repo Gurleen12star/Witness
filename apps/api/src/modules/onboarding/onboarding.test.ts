@@ -104,7 +104,7 @@ describe("the questionnaire", () => {
       email: adult.email,
       password: adult.password,
     });
-    expect(login.json()).toMatchObject({ redirect: "/", user: { onboarded: true } });
+    expect(login.json()).toMatchObject({ redirect: "/dashboard/", user: { onboarded: true } });
     const events = await h.db.selectFrom("audit_events").select("event").execute();
     expect(events.map((e) => e.event)).toContain("onboarding_completed");
   });

@@ -41,5 +41,8 @@ export async function accountResponse(db: Db, user: User) {
     loadProfile(db, user.id),
     isOnboarded(db, user.id),
   ]);
-  return { user: publicUser(user, profile, onboarded), redirect: onboarded ? "/" : "/start/" };
+  return {
+    user: publicUser(user, profile, onboarded),
+    redirect: onboarded ? "/dashboard/" : "/start/",
+  };
 }
