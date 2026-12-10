@@ -158,6 +158,19 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
       ],
     },
   },
+  mongodb: {
+    lessons: [
+      ["mongo-1-1", "mongo-1-2"],
+      ["mongo-2-1", "mongo-2-2"],
+      ["mongo-3-1", "mongo-3-2"],
+    ],
+    tests: {
+      foundation: [
+        ["mongo-ft-1", "mongo-ft-2", "mongo-ft-3"],
+        ["mongo-ft-4", "mongo-ft-5", "mongo-ft-6"],
+      ],
+    },
+  },
 };
 
 /** A stack course, with the lessons and tests of the modules that are written. */

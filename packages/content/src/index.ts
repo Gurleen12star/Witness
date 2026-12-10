@@ -50,6 +50,8 @@ import { reactIntermediateTasks } from "./react/intermediate-tasks.js";
 import { reactLessons } from "./react/lessons.js";
 import { reactTasks } from "./react/tasks.js";
 import { pgTasks } from "./postgres/tasks.js";
+import { mongoLessons } from "./mongo/lessons.js";
+import { mongoTasks } from "./mongo/tasks.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
@@ -120,6 +122,7 @@ export const LESSONS: Lesson[] = [
   ...jsDomLessons,
   ...jsAdvancedLessons,
   ...pgLessons,
+  ...mongoLessons,
   ...pgIntermediateLessons,
   ...pgAdvancedLessons,
   ...reactLessons,
@@ -141,6 +144,7 @@ export const TASKS: Task[] = [
   ...jsAdvancedTasks,
   ...jsLevelTestTasks,
   ...pgTasks,
+  ...mongoTasks,
   ...pgIntermediateTasks,
   ...pgAdvancedTasks,
   ...reactTasks,
