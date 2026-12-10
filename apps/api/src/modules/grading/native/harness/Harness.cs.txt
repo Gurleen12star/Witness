@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.WebHost.UseUrls("http://127.0.0.1:0");
+App.ConfigureServices(builder.Services);
+var app = builder.Build();
+App.Configure(app);
+app.Start();
+var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(5) };
+Console.Out.WriteLine("READY");
+Console.Out.Flush();
+string? line;
+while ((line = Console.In.ReadLine()) != null)
+{
+    if (line.Trim().Length == 0) continue;
+    object answer;
+    try
+    {
+        using var doc = JsonDocument.Parse(line);
+        var root = doc.RootElement;
+        var method = root.TryGetProperty("method", out var m) ? m.GetString()! : "GET";
+        var path = root.GetProperty("path").GetString()!;
+        var message = new HttpRequestMessage(new HttpMethod(method), path);
+        if (root.TryGetProperty("json", out var json))
+            message.Content = new StringContent(json.GetRawText(), Encoding.UTF8, "application/json");
+        else if (root.TryGetProperty("text", out var text))
+            message.Content = new StringContent(text.GetString()!, Encoding.UTF8, "text/plain");
+        if (root.TryGetProperty("headers", out var headers))
+            foreach (var h in headers.EnumerateObject())
+                if (!message.Headers.TryAddWithoutValidation(h.Name, h.Value.GetString()) && message.Content != null)
+                    message.Content.Headers.TryAddWithoutValidation(h.Name, h.Value.GetString());
+        var response = await client.SendAsync(message);
+        var raw = await response.Content.ReadAsStringAsync();
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
+        object? body = raw;
+        if (contentType.Contains("json") && raw.Length > 0)
+            body = JsonSerializer.Deserialize<JsonElement>(raw);
+        var value = new Dictionary<string, object?> { ["status"] = (int)response.StatusCode, ["body"] = body };
+        if (root.TryGetProperty("headers_out", out var wanted))
+        {
+            var outHeaders = new Dictionary<string, object?>();
+            foreach (var name in wanted.EnumerateArray())
+            {
+                var key = name.GetString()!;
+                string? got = null;
+                if (response.Headers.TryGetValues(key, out var a)) got = a.First();
+                else if (response.Content.Headers.TryGetValues(key, out var b)) got = b.First();
+                outHeaders[key.ToLowerInvariant()] = got;
+            }
+            value["headers"] = outHeaders;
+        }
+        answer = new { ok = true, value };
+    }
+    catch (Exception failure)
+    {
+        answer = new { ok = false, error = failure.GetType().Name + ": " + failure.Message };
+    }
+    Console.Out.WriteLine(JsonSerializer.Serialize(answer));
+    Console.Out.Flush();
+}

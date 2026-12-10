@@ -1,0 +1,90 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+)
+
+type witnessRequest struct {
+	Method     string            `json:"method"`
+	Path       string            `json:"path"`
+	Headers    map[string]string `json:"headers"`
+	JSON       json.RawMessage   `json:"json"`
+	Text       *string           `json:"text"`
+	HeadersOut []string          `json:"headers_out"`
+}
+
+func main() {
+	handler := NewHandler()
+	fmt.Println("READY")
+	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 1024*1024), 4*1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		var request witnessRequest
+		if err := json.Unmarshal([]byte(line), &request); err != nil {
+			fmt.Println(`{"ok":false,"error":"bad request"}`)
+			continue
+		}
+		out, _ := json.Marshal(witnessServe(handler, request))
+		fmt.Println(string(out))
+	}
+}
+
+func witnessServe(handler http.Handler, request witnessRequest) (answer map[string]any) {
+	defer func() {
+		if failure := recover(); failure != nil {
+			answer = map[string]any{"ok": false, "error": fmt.Sprintf("panic: %v", failure)}
+		}
+	}()
+	method := request.Method
+	if method == "" {
+		method = "GET"
+	}
+	var body io.Reader
+	if len(request.JSON) > 0 {
+		body = strings.NewReader(string(request.JSON))
+	} else if request.Text != nil {
+		body = strings.NewReader(*request.Text)
+	}
+	httpRequest := httptest.NewRequest(method, request.Path, body)
+	if len(request.JSON) > 0 {
+		httpRequest.Header.Set("Content-Type", "application/json")
+	}
+	for name, value := range request.Headers {
+		httpRequest.Header.Set(name, value)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httpRequest)
+	response := recorder.Result()
+	raw, _ := io.ReadAll(response.Body)
+	var parsed any = string(raw)
+	if strings.Contains(response.Header.Get("Content-Type"), "json") && len(raw) > 0 {
+		var value any
+		if json.Unmarshal(raw, &value) == nil {
+			parsed = value
+		}
+	}
+	value := map[string]any{"status": response.StatusCode, "body": parsed}
+	if len(request.HeadersOut) > 0 {
+		out := map[string]any{}
+		for _, name := range request.HeadersOut {
+			if got := response.Header.Values(name); len(got) > 0 {
+				out[strings.ToLower(name)] = got[0]
+			} else {
+				out[strings.ToLower(name)] = nil
+			}
+		}
+		value["headers"] = out
+	}
+	return map[string]any{"ok": true, "value": value}
+}
