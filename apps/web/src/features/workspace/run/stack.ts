@@ -2,6 +2,9 @@ import {
   EXPRESS_RUNTIME,
   exposeExports,
   NODE_RUNTIME,
+  NEXT_ENTRY,
+  hasNextPage,
+  nextRuntimeSource,
   REACT_ENTRY,
   SCENARIO_RUNTIME,
   bundleStack,
@@ -43,30 +46,31 @@ export async function composeStack(
   files: Files,
   language: "node" | "javascript" | FrameworkLanguage,
 ): Promise<Composed> {
-  const react = language === "react";
+  const next = language === "nextjs";
+  const react = language === "react" || next;
   const vue = language === "vue";
-  if (language === "nextjs" || language === "angular") {
+  if (language === "angular") {
     const message = "The runner for this course is not ready yet.";
     return {
       html: `<!DOCTYPE html><html lang="en"><body><script>console.error(${JSON.stringify(message)});</script></body></html>`,
-      problems: [
-        { file: language === "nextjs" ? "app/page.jsx" : "app.component.ts", line: 1, message },
-      ],
+      problems: [{ file: "app.component.ts", line: 1, message }],
     };
   }
-  const entry = react
-    ? REACT_ENTRY
-    : vue
-      ? VUE_ENTRY
-      : language === "node"
-        ? NODE_ENTRY
-        : "script.js";
+  const entry = next
+    ? NEXT_ENTRY
+    : react
+      ? REACT_ENTRY
+      : vue
+        ? VUE_ENTRY
+        : language === "node"
+          ? NODE_ENTRY
+          : "script.js";
   const problems: ComposeProblem[] = [];
   const head = `<meta charset="utf-8"><script>${safeInScript(preludeScript)}</script>`;
   const page = (body: string, style = "") =>
     `<!DOCTYPE html><html lang="en"><head>${head}${style}</head><body>${body}</body></html>`;
 
-  if (files[entry] === undefined) {
+  if (next ? !hasNextPage(files) : files[entry] === undefined) {
     const message = `There is no ${entry}. Make a file with that name: it is where ${react || vue ? "the app" : language === "node" ? "the server" : "your code"} starts.`;
     problems.push({ file: entry, line: 1, message });
     return {
@@ -87,7 +91,7 @@ export async function composeStack(
       .map((path) => `<style>${safeInStyle(files[path] ?? "")}</style>`)
       .join("");
     const libraries = await reactLibraries();
-    const code = `${built.bundle.script}${SCENARIO_RUNTIME}${reactRuntimeSource()}`;
+    const code = `${built.bundle.script}${SCENARIO_RUNTIME}${next ? nextRuntimeSource() : reactRuntimeSource()}`;
     return {
       html: page(
         `<div id="root"></div><script>${safeInScript(libraries)}</script><script>${safeInScript(code)}</script>`,

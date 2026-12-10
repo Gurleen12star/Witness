@@ -17,7 +17,7 @@ export const REACT_ENTRY = "App.jsx";
  *
  * Written as a function so it's type-checked, then sent as its own source text.
  */
-function reactRuntime(entry: string) {
+function reactRuntime(entry: string | null) {
   const g = globalThis as any;
   const React = g.React;
   const ReactDOM = g.ReactDOM;
@@ -43,6 +43,7 @@ function reactRuntime(entry: string) {
     jsxDEV: (type: unknown, props: any, key: unknown) => make(type, props, key, false),
   };
 
+  if (entry === null) return;
   let root: any = null;
   g.__mountApp = () => {
     if (root) {
@@ -68,3 +69,6 @@ function reactRuntime(entry: string) {
 
 export const reactRuntimeSource = (entry: string = REACT_ENTRY) =>
   `${ROUTER_RUNTIME}(${reactRuntime.toString()})(${JSON.stringify(entry)});\n`;
+
+/** The same, without starting an app: React, the router and the JSX runtime, for other engines. */
+export const reactBaseSource = () => `${ROUTER_RUNTIME}(${reactRuntime.toString()})(null);\n`;

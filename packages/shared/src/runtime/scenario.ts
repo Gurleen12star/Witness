@@ -150,8 +150,15 @@ function scenarioRuntime() {
     }
     sent.push(body === undefined ? { method, url } : { method, url, body });
     const entry = fixtures[`${method} ${url}`] ?? (method === "GET" ? fixtures[url] : undefined);
+    // An engine that answers requests itself (Next.js route handlers) gives a function that does
+    // it; the answer is held and delayed like any other.
+    const serve = typeof g.__serve === "function" ? g.__serve(method, url, init) : null;
     return new Promise((resolve, reject) => {
       const answer = () => {
+        if (serve) {
+          serve().then((made: any) => resolve(answerFor(made)), reject);
+          return;
+        }
         if (!entry)
           return reject(new TypeError(`Failed to fetch: nothing answers ${method} ${url}`));
         if (entry.error) return reject(new TypeError("Failed to fetch"));

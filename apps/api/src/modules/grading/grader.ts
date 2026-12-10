@@ -4,6 +4,10 @@ import {
   MONGO_RUNTIME,
   NODE_RUNTIME,
   REACT_ENTRY,
+  NEXT_ENTRY,
+  hasNextPage,
+  isFrameworkLanguage,
+  nextRuntimeSource,
   SCENARIO_RUNTIME,
   splitPage,
   exposeExports,
@@ -226,7 +230,7 @@ async function runScript(
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
   const runtime = module.newRuntime();
-  const big = language === "react" || language === "vue" || web !== false;
+  const big = isFrameworkLanguage(language) || web !== false;
   runtime.setMemoryLimit(big ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
   runtime.setMaxStackSize(big ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
   const vm = runtime.newContext();
@@ -251,8 +255,9 @@ async function runScript(
 
   const node = language === "node";
   const modular = !web && language === "javascript" && usesModules(files);
-  const react = language === "react";
+  const react = language === "react" || language === "nextjs";
   const vue = language === "vue";
+  const next = language === "nextjs";
   let bundle: ReturnType<typeof bundleFor> | null = null;
   const where = (stack: string | undefined) => {
     if (!bundle || !stack) return "";
@@ -341,8 +346,8 @@ async function runScript(
         name = "bundle.js";
       }
     } else if (node || react || vue) {
-      const entry = react ? REACT_ENTRY : vue ? VUE_ENTRY : NODE_ENTRY;
-      if (files[entry] === undefined) {
+      const entry = next ? NEXT_ENTRY : react ? REACT_ENTRY : vue ? VUE_ENTRY : NODE_ENTRY;
+      if (next ? !hasNextPage(files) : files[entry] === undefined) {
         error = `There is no ${entry}. Make a file with that name: it is where ${react || vue ? "the app" : "the server"} starts.`;
       } else {
         bundle = bundleFor(files, language);
@@ -367,7 +372,7 @@ async function runScript(
           evalSetup(MAKE_DOCUMENT, "document.js");
           evalSetup(libs.react, "react.js");
           evalSetup(libs.reactDom, "react-dom.js");
-          code = `${bundle.script}${SCENARIO_RUNTIME}${reactRuntimeSource()}`;
+          code = `globalThis.__grading = true;\n${bundle.script}${SCENARIO_RUNTIME}${next ? nextRuntimeSource() : reactRuntimeSource()}`;
         } else {
           code = `${bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(NODE_ENTRY)});\n`;
         }
