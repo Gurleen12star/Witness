@@ -1,0 +1,46 @@
+import type { Task } from "@witness/shared";
+import {
+  PRACTICE_COURSES,
+  practiceModule,
+  type PracticeCourse,
+  type PracticeEntry,
+} from "./build.js";
+import { cssPractice } from "./css.js";
+import { htmlPractice } from "./html.js";
+import { jsPractice } from "./javascript.js";
+import { nodePractice } from "./node.js";
+import { pgPractice } from "./postgres.js";
+import { reactPractice } from "./react.js";
+
+export { PRACTICE_COURSES, practiceModule, type PracticeCourse, type PracticeEntry };
+
+const BY_COURSE: Record<PracticeCourse, Task[]> = {
+  html: htmlPractice,
+  css: cssPractice,
+  javascript: jsPractice,
+  react: reactPractice,
+  node_express: nodePractice,
+  postgresql: pgPractice,
+};
+
+/** Every practice problem, course by course. */
+export const PRACTICE_TASKS: Task[] = PRACTICE_COURSES.flatMap((course) => BY_COURSE[course]);
+
+/** The Practice tab's list: what each problem is, without the problem itself. */
+export const PRACTICE: PracticeEntry[] = PRACTICE_COURSES.flatMap((courseId) =>
+  BY_COURSE[courseId].map((task, index) => ({
+    id: task.id,
+    courseId,
+    number: index + 1,
+    title: task.title,
+    difficulty: task.difficulty,
+    tags: task.tags ?? [],
+  })),
+);
+
+const byId = new Map(PRACTICE_TASKS.map((task) => [task.id, task]));
+const entryById = new Map(PRACTICE.map((entry) => [entry.id, entry]));
+
+export const getPracticeTask = (id: string): Task | undefined => byId.get(id);
+export const getPracticeEntry = (id: string): PracticeEntry | undefined => entryById.get(id);
+export const isPracticeId = (id: string) => byId.has(id);

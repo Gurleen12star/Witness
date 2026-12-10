@@ -306,6 +306,8 @@ export type Task = {
    * the checks may look at any of them.
    */
   project?: { files: FilePath[] };
+  /** The skills a practice problem works on, such as "arrays" or "joins". */
+  tags?: string[];
 };
 
 /** Server-only: the checks the student never sees, and the reference answer. */

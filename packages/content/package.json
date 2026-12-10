@@ -12,6 +12,14 @@
     "./private": {
       "types": "./dist/private.d.ts",
       "default": "./dist/private.js"
+    },
+    "./practice": {
+      "types": "./dist/practice/index.d.ts",
+      "default": "./dist/practice/index.js"
+    },
+    "./practice/private": {
+      "types": "./dist/practice/private.d.ts",
+      "default": "./dist/practice/private.js"
     }
   },
   "files": [

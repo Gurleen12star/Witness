@@ -1,0 +1,266 @@
+import type { Check, Difficulty, Files, JsonValue, Task, TaskPrivate } from "@witness/shared";
+import { call, p, request, rows } from "../helpers.js";
+
+/**
+ * The practice bank: short problems, one skill each, to solve as many times as a student likes.
+ * They're graded like module tasks, by the same engines, but sit outside the courses: no flowchart,
+ * no lesson first, and nothing in a course waits on them.
+ *
+ * Each course's problems are written twice over, like the course tasks: what the student sees
+ * here, and the hidden tests and reference answer in a `.private.ts` file the website never loads.
+ */
+
+/** The courses with a practice bank, in the order the Practice tab lists them. */
+export const PRACTICE_COURSES = [
+  "html",
+  "css",
+  "javascript",
+  "react",
+  "node_express",
+  "postgresql",
+] as const;
+export type PracticeCourse = (typeof PRACTICE_COURSES)[number];
+
+/** One problem as the Practice tab lists it. */
+export type PracticeEntry = {
+  id: string;
+  courseId: PracticeCourse;
+  /** Its place in the course's list, from 1. */
+  number: number;
+  title: string;
+  difficulty: Difficulty;
+  /** The skills it practises, such as "arrays" or "joins". */
+  tags: string[];
+};
+
+/** The module id every practice problem of a course carries. */
+export const practiceModule = (courseId: PracticeCourse) => `practice-${courseId}`;
+
+/** Practice problem ids: `p-` and a short course code, so they never clash with course tasks. */
+const CODES: Record<PracticeCourse, string> = {
+  html: "ht",
+  css: "cs",
+  javascript: "js",
+  react: "re",
+  node_express: "no",
+  postgresql: "pg",
+};
+export const practiceId = (courseId: PracticeCourse, slug: string) =>
+  `p-${CODES[courseId]}-${slug}`;
+
+type Common = {
+  slug: string;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  /** The problem, one paragraph per string. Markdown and `code` as in lessons. */
+  text: string[];
+  hints: [string, string, string];
+};
+
+const shown = (args: JsonValue[]) => args.map((arg) => JSON.stringify(arg)).join(", ");
+
+/* ---------------------------------------------------------------------------- JavaScript */
+
+export type FnSpec = Common & {
+  /** The function the student writes, and its parameters as written in the starter. */
+  fn: string;
+  params: string;
+  /** Visible tests, which are also the examples: arguments, the answer, and why if it helps. */
+  examples: [args: JsonValue[], expected: JsonValue, why?: string][];
+};
+
+/** A JavaScript problem: write one function; it's called with arguments and must return the answer. */
+export function fnTask(spec: FnSpec): Task {
+  return {
+    id: practiceId("javascript", spec.slug),
+    moduleId: practiceModule("javascript"),
+    difficulty: spec.difficulty,
+    title: spec.title,
+    language: "javascript",
+    statement: spec.text.map(p),
+    examples: spec.examples.map(([args, expected, why]) => ({
+      input: `${spec.fn}(${shown(args)})`,
+      output: JSON.stringify(expected),
+      ...(why ? { explanation: why } : {}),
+    })),
+    starter: { "script.js": `function ${spec.fn}(${spec.params}) {\n  // Your code here\n}\n` },
+    visibleChecks: spec.examples.map(([args, expected]) => call(spec.fn, args, expected)),
+    hints: spec.hints,
+    flowchartRequired: false,
+    tags: spec.tags,
+  };
+}
+
+/** The hidden side of a JavaScript problem: more calls, and the reference function. */
+export type FnSecret = {
+  fn: string;
+  hidden: [args: JsonValue[], expected: JsonValue][];
+  solution: string;
+  mistakes: string[];
+};
+
+export const fnSecret = (secret: FnSecret): TaskPrivate => ({
+  hiddenChecks: secret.hidden.map(([args, expected]) => call(secret.fn, args, expected)),
+  solution: { "script.js": secret.solution },
+  commonMistakes: secret.mistakes,
+});
+
+/* ---------------------------------------------------------------------------- PostgreSQL */
+
+export type SqlSpec = Common & {
+  /** The tables and rows the problem starts with, run before the student's SQL. */
+  setup: string;
+  /** What the student sees of those tables, as a code block. */
+  tables: string;
+  /** The rows the right query gives, for the example and the visible test. */
+  expected: JsonValue[][];
+  /** True when the order of the rows is part of the answer. */
+  ordered?: boolean;
+};
+
+export function sqlTask(spec: SqlSpec): Task {
+  return {
+    id: practiceId("postgresql", spec.slug),
+    moduleId: practiceModule("postgresql"),
+    difficulty: spec.difficulty,
+    title: spec.title,
+    language: "sql",
+    statement: [
+      ...spec.text.map(p),
+      { type: "code", language: "sql", code: spec.tables, caption: "The tables" },
+    ],
+    examples: [
+      {
+        input: "Your query",
+        output: spec.expected.map((row) => row.map((cell) => String(cell)).join(" | ")).join("\n"),
+      },
+    ],
+    starter: { "answer.sql": "-- Write your query here.\n" },
+    visibleChecks: [
+      rows("Gives the right rows", spec.expected, {
+        setup: spec.setup,
+        ...(spec.ordered ? { ordered: true } : {}),
+      }),
+    ],
+    hints: spec.hints,
+    flowchartRequired: false,
+    tags: spec.tags,
+  };
+}
+
+/**
+ * The hidden side of a SQL problem: the same question asked of different rows (so a query that
+ * only copies the answer fails), and the reference query.
+ */
+export type SqlSecret = {
+  hidden: { setup: string; expected: JsonValue[][]; ordered?: boolean }[];
+  solution: string;
+  mistakes: string[];
+};
+
+export const sqlSecret = (secret: SqlSecret): TaskPrivate => ({
+  hiddenChecks: secret.hidden.map((test, index) =>
+    rows(`Works on other rows (${index + 1})`, test.expected, {
+      setup: test.setup,
+      ...(test.ordered ? { ordered: true } : {}),
+    }),
+  ),
+  solution: { "answer.sql": secret.solution },
+  commonMistakes: secret.mistakes,
+});
+
+/* ------------------------------------------------------------------------ Node and Express */
+
+const EXPRESS = `const express = require("express");
+const app = express();
+app.use(express.json());
+`;
+const LISTEN = `\napp.listen(3000, () => console.log("Server is running"));\n`;
+
+/** A whole server file: Express set up, the routes, and the listen line. */
+export const serverFile = (routes: string): Files => ({
+  "server.js": `${EXPRESS}${routes}${LISTEN}`,
+});
+
+type Call = [
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  expect: { status: number; body: JsonValue },
+  body?: JsonValue,
+];
+
+const requestCheck = ([method, path, expect, body]: Call): Check =>
+  request(method, path, expect, body ?? null);
+
+export type RouteSpec = Common & {
+  /** Code the server starts with besides Express, such as data to serve. */
+  given?: string;
+  /** Visible requests, which are also the examples. */
+  calls: Call[];
+};
+
+export function routeTask(spec: RouteSpec): Task {
+  return {
+    id: practiceId("node_express", spec.slug),
+    moduleId: practiceModule("node_express"),
+    difficulty: spec.difficulty,
+    title: spec.title,
+    language: "node",
+    statement: spec.text.map(p),
+    examples: spec.calls.map(([method, path, expect, body]) => ({
+      input: `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`}`,
+      output: `${expect.status}, ${JSON.stringify(expect.body)}`,
+    })),
+    starter: serverFile(`${spec.given ? `\n${spec.given}\n` : ""}\n// Your routes go here.\n`),
+    visibleChecks: spec.calls.map(requestCheck),
+    hints: spec.hints,
+    flowchartRequired: false,
+    tags: spec.tags,
+  };
+}
+
+export type RouteSecret = { hidden: Call[]; routes: string; mistakes: string[] };
+
+export const routeSecret = (secret: RouteSecret): TaskPrivate => ({
+  hiddenChecks: secret.hidden.map(requestCheck),
+  solution: serverFile(secret.routes),
+  commonMistakes: secret.mistakes,
+});
+
+/* --------------------------------------------------------------------- HTML, CSS and React */
+
+export type PageSpec = Common & {
+  /** What the student starts with. */
+  starter: Files;
+  /** Visible tests. */
+  checks: Check[];
+  /** What the finished page shows, in a few words, for the example. */
+  result: string;
+};
+
+/** A problem judged by looking at the page: HTML and CSS by its structure and styles, React by use. */
+export function pageTask(courseId: "html" | "css" | "react", spec: PageSpec): Task {
+  return {
+    id: practiceId(courseId, spec.slug),
+    moduleId: practiceModule(courseId),
+    difficulty: spec.difficulty,
+    title: spec.title,
+    language: courseId === "react" ? "react" : "html",
+    statement: spec.text.map(p),
+    examples: [{ input: "Your page", output: spec.result }],
+    starter: spec.starter,
+    visibleChecks: spec.checks,
+    hints: spec.hints,
+    flowchartRequired: false,
+    tags: spec.tags,
+  };
+}
+
+export type PageSecret = { hidden: Check[]; solution: Files; mistakes: string[] };
+
+export const pageSecret = (secret: PageSecret): TaskPrivate => ({
+  hiddenChecks: secret.hidden,
+  solution: secret.solution,
+  commonMistakes: secret.mistakes,
+});

@@ -1,0 +1,20 @@
+import type { TaskPrivate } from "@witness/shared";
+import { cssPracticePrivate } from "./css.private.js";
+import { htmlPracticePrivate } from "./html.private.js";
+import { jsPracticePrivate } from "./javascript.private.js";
+import { nodePracticePrivate } from "./node.private.js";
+import { pgPracticePrivate } from "./postgres.private.js";
+import { reactPracticePrivate } from "./react.private.js";
+
+/** Server only: the practice bank's hidden tests and reference answers. */
+export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
+  ...htmlPracticePrivate,
+  ...cssPracticePrivate,
+  ...jsPracticePrivate,
+  ...reactPracticePrivate,
+  ...nodePracticePrivate,
+  ...pgPracticePrivate,
+};
+
+export const getPracticePrivate = (id: string): TaskPrivate | undefined =>
+  Object.hasOwn(PRACTICE_PRIVATE, id) ? PRACTICE_PRIVATE[id] : undefined;
