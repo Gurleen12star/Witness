@@ -7,6 +7,8 @@ import type {
   Stack,
   TestDefinition,
 } from "@witness/shared";
+import { SERVER_LANGS } from "./server/kit.js";
+import { serverWritten } from "./server/lessons.js";
 
 type ModuleSpec = [title: string, summary: string, lessonIds?: string[], taskIds?: string[]];
 
@@ -172,6 +174,10 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
     },
   },
 };
+
+for (const { courseId, prefix } of Object.values(SERVER_LANGS)) {
+  WRITTEN[courseId as CourseId] = serverWritten(prefix);
+}
 
 /** A stack course, with the lessons and tests of the modules that are written. */
 function stackCourse(

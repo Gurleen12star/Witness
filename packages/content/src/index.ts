@@ -53,6 +53,7 @@ import { pgTasks } from "./postgres/tasks.js";
 import { mongoLessons } from "./mongo/lessons.js";
 import { mongoTasks } from "./mongo/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
+import { SERVER_LESSONS } from "./server/lessons.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
@@ -124,6 +125,7 @@ export const LESSONS: Lesson[] = [
   ...jsAdvancedLessons,
   ...pgLessons,
   ...mongoLessons,
+  ...SERVER_LESSONS,
   ...pgIntermediateLessons,
   ...pgAdvancedLessons,
   ...reactLessons,
