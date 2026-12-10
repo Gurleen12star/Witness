@@ -21,6 +21,7 @@ import { htmlPractice3 } from "./html-3.js";
 import { reactPractice2 } from "./react-2.js";
 import { reactPractice3 } from "./react-3.js";
 import { nodePractice2 } from "./node-2.js";
+import { nodePractice3 } from "./node-3.js";
 import { nodePractice } from "./node.js";
 import { pgPractice } from "./postgres.js";
 import { reactPractice } from "./react.js";
@@ -38,7 +39,7 @@ const BY_COURSE: Record<PracticeCourse, Task[]> = {
   css: [...cssPractice, ...cssPractice2, ...cssPractice3],
   javascript: [...jsPractice, ...jsPractice2, ...jsPractice3],
   react: [...reactPractice, ...reactPractice2, ...reactPractice3],
-  node_express: [...nodePractice, ...nodePractice2],
+  node_express: [...nodePractice, ...nodePractice2, ...nodePractice3],
   postgresql: [...pgPractice, ...pgPractice2, ...pgPractice3],
 };
 
