@@ -81,9 +81,9 @@ export function PlanPanel({ plan }: { plan: Plan }) {
         <div className="rounded-xl border border-line p-4">
           <dt className="text-[0.75rem] text-muted">A day</dt>
           <dd className="mt-1 text-[1.0625rem] font-semibold">{minutes(plan.dailyMinutes)}</dd>
-          <p className="mt-0.5 text-[0.75rem] text-muted">
+          <dd className="mt-0.5 text-[0.75rem] text-muted">
             About {plan.weeks} {plan.weeks === 1 ? "week" : "weeks"}
-          </p>
+          </dd>
         </div>
         <div
           className={`rounded-xl border p-4 ${tight ? "border-signal bg-signal-soft" : "border-line"}`}
@@ -95,9 +95,9 @@ export function PlanPanel({ plan }: { plan: Plan }) {
             {plan.pace.status === "tight" && "Tight"}
           </dd>
           {plan.pace.status === "tight" && (
-            <p className="mt-0.5 text-[0.75rem] text-ink">
+            <dd className="mt-0.5 text-[0.75rem] text-ink">
               Needs {minutes(plan.pace.minutesNeeded)} a day.
-            </p>
+            </dd>
           )}
         </div>
       </dl>
