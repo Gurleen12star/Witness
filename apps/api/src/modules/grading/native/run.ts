@@ -447,6 +447,10 @@ async function serveChecks(
     return fail(checks, clean(started.failed) || "The server did not start.");
   const talk: Conversation = started;
   const results: CheckResult[] = [];
+  // Values one request hands to the next: a token from a login, an ETag from a read.
+  const saved = new Map<string, string>();
+  const fill = (text: string) =>
+    text.replace(/\{\{([a-z][a-z0-9_]*)\}\}/gi, (_, name: string) => saved.get(name) ?? "");
   try {
     for (const check of checks) {
       if (check.kind !== "call") {
@@ -459,22 +463,34 @@ async function serveChecks(
         continue;
       }
       try {
-        const request = check.fn === EVAL_FN ? { exec: check.args[0] } : check.args[0];
+        const spec = check.args[0] as Record<string, unknown> | undefined;
+        const request: unknown =
+          check.fn === EVAL_FN
+            ? { exec: check.args[0] }
+            : (JSON.parse(fill(JSON.stringify(spec))) as unknown);
         const raw = await talk.ask(JSON.stringify(request), NATIVE_LIMITS.requestMs);
         const answer = JSON.parse(raw) as { ok: boolean; value?: unknown; error?: string };
-        results.push(
-          judgeCall(
-            check,
-            answer.ok
-              ? {
-                  ok: true,
-                  value: (check.fn === EVAL_FN
-                    ? (answer.value as { value: unknown }).value
-                    : answer.value) as never,
-                }
-              : { ok: false, error: answer.error ?? "The server failed." },
-          ),
-        );
+        if (!answer.ok) {
+          results.push(
+            judgeCall(check, { ok: false, error: answer.error ?? "The server failed." }),
+          );
+          continue;
+        }
+        let value =
+          check.fn === EVAL_FN ? (answer.value as { value: unknown }).value : answer.value;
+        if (check.fn === REQUEST_FN) {
+          value = tidyResponse(value);
+          const keep =
+            spec && typeof spec["save"] === "object"
+              ? (spec["save"] as { name?: string; from?: string })
+              : null;
+          if (keep?.name && keep.from) {
+            const found = pick(value, keep.from);
+            saved.set(keep.name, typeof found === "string" ? found : JSON.stringify(found ?? ""));
+          }
+          value = shape(value, check.expected);
+        }
+        results.push(judgeCall(check, { ok: true, value: value as never }));
       } catch (failure) {
         const why = failure instanceof Error ? failure.message : "The server failed.";
         results.push(
@@ -486,6 +502,54 @@ async function serveChecks(
     talk.close();
   }
   return { results, printed: [], problems: [] };
+}
+
+/** A text body without the newline a framework may add; headers by lower-case name. */
+function tidyResponse(value: unknown): unknown {
+  if (value && typeof value === "object" && "body" in value) {
+    const out = { ...(value as Record<string, unknown>) };
+    if (typeof out["body"] === "string") out["body"] = out["body"].replace(/\r?\n+$/, "");
+    return out;
+  }
+  return value;
+}
+
+/** The value at a dotted path: `body.token`, `headers.etag`. */
+function pick(value: unknown, path: string): unknown {
+  let here: unknown = value;
+  for (const part of path.split(".")) {
+    if (here && typeof here === "object") here = (here as Record<string, unknown>)[part];
+    else return undefined;
+  }
+  return here;
+}
+
+/**
+ * Cuts what came back down to what the check asks about: a check that expects only a status
+ * ignores the body, and an expected "<string>" matches any non-empty string, such as a token.
+ */
+function shape(actual: unknown, expected: unknown): unknown {
+  if (expected === "<string>")
+    return typeof actual === "string" && actual !== "" ? "<string>" : actual;
+  if (Array.isArray(expected) && Array.isArray(actual))
+    return actual.map((item, index) => shape(item, expected[index]));
+  if (
+    expected &&
+    typeof expected === "object" &&
+    actual &&
+    typeof actual === "object" &&
+    !Array.isArray(actual)
+  ) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(expected)) {
+      out[key] = shape(
+        (actual as Record<string, unknown>)[key],
+        (expected as Record<string, unknown>)[key],
+      );
+    }
+    return out;
+  }
+  return actual;
 }
 
 export const nativeAssetsPresent = () => existsSync(join(HARNESS, "harness.py"));

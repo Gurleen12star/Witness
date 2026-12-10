@@ -152,7 +152,7 @@ describe("servers on the server", () => {
       },
       [
         request({ method: "GET", path: "/ping" }, { status: 200, body: { pong: "yes" } }),
-        request({ method: "GET", path: "/nope" }, { status: 404, body: "404 page not found\n" }),
+        request({ method: "GET", path: "/nope" }, { status: 404, body: "404 page not found" }),
       ],
       "go",
     );
