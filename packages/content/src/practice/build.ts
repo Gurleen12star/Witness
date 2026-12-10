@@ -20,6 +20,11 @@ export const PRACTICE_COURSES = [
   "postgresql",
   "mysql",
   "mongodb",
+  "go",
+  "spring_boot",
+  "aspnet",
+  "django",
+  "fastapi",
 ] as const;
 export type PracticeCourse = (typeof PRACTICE_COURSES)[number];
 
@@ -243,9 +248,37 @@ export const PRACTICE_SECTIONS: Record<
       tags: ["aggregate", "group"],
     },
   ],
+  /** Filled in below: the language courses share one set of programs. */
+  go: [],
+  spring_boot: [],
+  aspnet: [],
+  django: [],
+  fastapi: [],
 };
 
 PRACTICE_SECTIONS.mysql = PRACTICE_SECTIONS.postgresql;
+
+/** Programs that read input and print: the same topics whichever language solves them. */
+const PROGRAM_SECTIONS = [
+  { title: "First programs", summary: "Read a line, decide, print.", tags: ["basics"] },
+  {
+    title: "Loops and numbers",
+    summary: "Digits, divisors, primes and sequences.",
+    tags: ["loops"],
+  },
+  { title: "Strings", summary: "Count, reverse, compare and transform text.", tags: ["strings"] },
+  { title: "Lists", summary: "Walk, filter and reshape lists of numbers.", tags: ["lists"] },
+  { title: "Counting with maps", summary: "Frequencies, groups and lookups.", tags: ["maps"] },
+  {
+    title: "Sorting and searching",
+    summary: "Order data and find things fast.",
+    tags: ["sorting"],
+  },
+  { title: "Math and grids", summary: "Number theory, matrices and conversions.", tags: ["math"] },
+  { title: "Classic problems", summary: "The puzzles every programmer meets.", tags: ["classic"] },
+];
+for (const course of ["go", "spring_boot", "aspnet", "django", "fastapi"] as const)
+  PRACTICE_SECTIONS[course] = PROGRAM_SECTIONS;
 
 /**
  * The topic a problem is listed under: the topic of its first tag that has one (a problem's first
@@ -273,6 +306,11 @@ const CODES: Record<PracticeCourse, string> = {
   postgresql: "pg",
   mysql: "my",
   mongodb: "mo",
+  go: "go",
+  spring_boot: "sb",
+  aspnet: "as",
+  django: "dj",
+  fastapi: "fa",
 };
 export const practiceId = (courseId: PracticeCourse, slug: string) =>
   `p-${CODES[courseId]}-${slug}`;

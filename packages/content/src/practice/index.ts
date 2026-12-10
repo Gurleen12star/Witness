@@ -23,6 +23,7 @@ import { reactPractice3 } from "./react-3.js";
 import { nodePractice2 } from "./node-2.js";
 import { nodePractice3 } from "./node-3.js";
 import { nodePractice } from "./node.js";
+import { langPractice } from "./lang.js";
 import { mongoPractice } from "./mongo.js";
 import { mysqlPractice } from "./mysql.js";
 import { pgPractice } from "./postgres.js";
@@ -45,6 +46,11 @@ const BY_COURSE: Record<PracticeCourse, Task[]> = {
   postgresql: [...pgPractice, ...pgPractice2, ...pgPractice3],
   mysql: mysqlPractice,
   mongodb: mongoPractice,
+  go: langPractice.go,
+  spring_boot: langPractice.spring_boot,
+  aspnet: langPractice.aspnet,
+  django: langPractice.django,
+  fastapi: langPractice.fastapi,
 };
 
 /** Every practice problem, course by course. */

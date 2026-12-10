@@ -38,7 +38,12 @@ describe("grading on the server", () => {
   );
 
   // One test per problem, so each has its own time limit and a failure names its problem.
-  it.each(Object.keys(PRACTICE_PRIVATE))(
+  // The programs in Go, Java, C# and Python are built and run by `native/lang-practice.test.ts`.
+  const quickPractice = Object.keys(PRACTICE_PRIVATE).filter((id) => {
+    const task = getPracticeTask(id);
+    return !task || !isNativeLanguage(task.language);
+  });
+  it.each(quickPractice)(
     "practice %s: the reference answer passes and the starter fails",
     async (id) => {
       const secret = PRACTICE_PRIVATE[id];
