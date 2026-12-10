@@ -15,6 +15,7 @@ import {
   saveTaskDraft,
 } from "./service.js";
 import { declinePlacement } from "./placement.js";
+import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { recordIntegrity, submitTask, takeHint } from "./tasks.js";
 import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
@@ -123,6 +124,35 @@ export function learnRoutes(app: FastifyInstance) {
     await recordIntegrity(deps.db, user.id, request.body, deps.clock.now());
     return reply.status(204).send();
   });
+
+  /* --------------------------------------------------------------------- Dashboard */
+
+  app.get("/attendance", { preHandler: authenticate }, async (request) => ({
+    attendance: await readAttendance(deps.db, signedIn(request).user.id, deps.clock.now()),
+  }));
+
+  app.get("/catalog", { preHandler: authenticate }, async (request) => ({
+    catalog: await readCatalog(deps.db, signedIn(request).user.id),
+  }));
+
+  /** Adds courses to the workspace: one course's "Start", or a whole path's. */
+  app.post("/enrolments", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    const { courses } = z
+      .object({
+        courses: z
+          .array(z.string().regex(/^[a-z][a-z_]{1,31}$/, "Unknown course."))
+          .min(1)
+          .max(20),
+      })
+      .parse(request.body);
+    return enrol(deps.db, user.id, courses, deps.clock.now());
+  });
+
+  app.get("/practice", { preHandler: authenticate }, async (request) =>
+    readPractice(deps.db, signedIn(request).user.id),
+  );
 
   /* --------------------------------------------------------------------- Placement */
 

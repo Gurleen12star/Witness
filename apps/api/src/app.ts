@@ -101,7 +101,7 @@ export async function buildApp(
       callback(null, origin === config.APP_ORIGIN);
     },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Accept"],
     maxAge: 600,
   });

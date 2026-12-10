@@ -7,7 +7,11 @@ export const COOKIE = "__Host-witness_session";
 /** Calls the API the way the website does: from its origin, with JSON, carrying its cookie. */
 export function client(h: Harness) {
   let cookie: string | undefined;
-  const send = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) => {
+  const send = async (
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    url: string,
+    body?: unknown,
+  ) => {
     const response = await h.app.inject({
       method,
       url,
@@ -26,6 +30,7 @@ export function client(h: Harness) {
     get: (url: string) => send("GET", url),
     post: (url: string, body: unknown = {}) => send("POST", url, body),
     put: (url: string, body: unknown = {}) => send("PUT", url, body),
+    patch: (url: string, body: unknown = {}) => send("PATCH", url, body),
     delete: (url: string) => send("DELETE", url),
     get cookie() {
       return cookie;
