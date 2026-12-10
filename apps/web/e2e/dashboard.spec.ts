@@ -120,6 +120,37 @@ test("a practice set opens from its card, and the workspace moves between its pr
   await expect(page.getByRole("dialog", { name: "Practice JavaScript" })).toBeVisible();
 });
 
+test("Roadmaps open a journey, and the Courses menu leads to a course", async ({ page }) => {
+  await page.goto("/dashboard/?tab=roadmaps");
+  await page.getByRole("button", { name: /Full stack for service companies/ }).click();
+  await expect(page).toHaveURL(/map=service-full-stack/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Full stack for service companies" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enterprise back end" })).toBeVisible();
+  await page.getByRole("button", { name: "All roadmaps" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmaps" })).toBeVisible();
+
+  const courses = page
+    .locator("header")
+    .getByRole("button", { name: "Courses", exact: true })
+    .locator("visible=true");
+  await courses.click();
+  await expect(courses).toHaveAttribute("aria-expanded", "true");
+  await page
+    .locator("#courses-menu")
+    .getByRole("button", { name: /^Front end/ })
+    .click();
+  await page
+    .locator("#courses-menu")
+    .getByRole("button", { name: /^React/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "React" })).toBeVisible();
+  await courses.click();
+  await page.keyboard.press("Escape");
+  await expect(courses).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the profile saves its details and shows them", async ({ page }) => {
   await page.goto("/dashboard/?tab=profile");
   await page.getByRole("button", { name: "Edit profile" }).click();
@@ -140,6 +171,8 @@ for (const theme of ["light", "dark"] as const) {
     await page.addInitScript((value) => localStorage.setItem("witness-theme", value), theme);
     for (const tab of [
       "",
+      "?tab=roadmaps",
+      "?tab=roadmaps&map=service-full-stack",
       "?tab=learn",
       "?tab=learn&course=react",
       "?tab=practice",

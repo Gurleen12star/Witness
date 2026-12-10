@@ -12,6 +12,9 @@ import { Shell } from "./Shell";
 import { HomeTab } from "./HomeTab";
 
 const LearnTab = lazy(() => import("./LearnTab").then((module) => ({ default: module.LearnTab })));
+const RoadmapsTab = lazy(() =>
+  import("./RoadmapsTab").then((module) => ({ default: module.RoadmapsTab })),
+);
 const PracticeTab = lazy(() =>
   import("./PracticeTab").then((module) => ({ default: module.PracticeTab })),
 );
@@ -163,10 +166,26 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
   };
 
   return (
-    <Shell route={route} onNavigate={navigate} name={data.profile.name} preview={source.local}>
-      <div key={`${route.tab}-${route.course ?? ""}`}>
+    <Shell
+      route={route}
+      onNavigate={navigate}
+      name={data.profile.name}
+      preview={source.local}
+      data={data}
+    >
+      <div
+        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}`}
+      >
         <Suspense fallback={<TabLoading />}>
           {route.tab === "home" && <HomeTab data={data} onNavigate={navigate} />}
+          {route.tab === "roadmaps" && (
+            <RoadmapsTab
+              data={data}
+              roadmap={route.roadmap ?? null}
+              onNavigate={navigate}
+              onEnrol={enrol}
+            />
+          )}
           {route.tab === "learn" && (
             <LearnTab data={data} course={route.course} onNavigate={navigate} onEnrol={enrol} />
           )}

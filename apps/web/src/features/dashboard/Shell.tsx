@@ -1,7 +1,16 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { Logo } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { pageHref } from "@/config/site";
+import { CoursesMenu } from "./CoursesMenu";
+import type { DashboardData } from "./DashboardPage";
 import { initials, searchFor, TABS, workspaceHref, type Route, type TabId } from "./model";
 
 type Props = {
@@ -10,6 +19,7 @@ type Props = {
   name: string;
   /** True in the preview, where nothing is saved to an account. */
   preview: boolean;
+  data: DashboardData;
   children: ReactNode;
 };
 
@@ -21,7 +31,9 @@ const plainClick = (event: MouseEvent) =>
  * The dashboard's frame: the top bar with its tabs (a second row of tabs on phones), and the page
  * under it. The orange line under the open tab glides to the next one.
  */
-export function Shell({ route, onNavigate, name, preview, children }: Props) {
+export function Shell({ route, onNavigate, name, preview, data, children }: Props) {
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const toggleMenu = (button: HTMLElement) => setMenu((current) => (current ? null : button));
   const go = (tab: TabId) => (event: MouseEvent) => {
     if (!plainClick(event)) return;
     event.preventDefault();
@@ -39,7 +51,13 @@ export function Shell({ route, onNavigate, name, preview, children }: Props) {
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-4 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
-          <TabBar route={route} go={go} className="ml-4 hidden md:flex" />
+          <TabBar
+            route={route}
+            go={go}
+            className="ml-4 hidden md:flex"
+            menuOpen={Boolean(menu)}
+            onMenu={toggleMenu}
+          />
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             {preview && (
               <span
@@ -79,7 +97,21 @@ export function Shell({ route, onNavigate, name, preview, children }: Props) {
             </a>
           </div>
         </div>
-        <TabBar route={route} go={go} className="flex border-t border-line px-2 md:hidden" mobile />
+        <TabBar
+          route={route}
+          go={go}
+          className="flex border-t border-line px-2 md:hidden"
+          mobile
+          menuOpen={Boolean(menu)}
+          onMenu={toggleMenu}
+        />
+        <CoursesMenu
+          data={data}
+          open={Boolean(menu)}
+          anchor={menu}
+          onClose={() => setMenu(null)}
+          onNavigate={onNavigate}
+        />
       </header>
       <main
         id="dashboard-main"
@@ -96,11 +128,15 @@ function TabBar({
   go,
   className,
   mobile = false,
+  menuOpen,
+  onMenu,
 }: {
   route: Route;
   go: (tab: TabId) => (event: MouseEvent) => void;
   className: string;
   mobile?: boolean;
+  menuOpen: boolean;
+  onMenu: (button: HTMLElement) => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const [mark, setMark] = useState<{ left: number; width: number } | null>(null);
@@ -127,16 +163,39 @@ function TabBar({
         {TABS.map((tab) => {
           const open = route.tab === tab.id;
           return (
-            <li key={tab.id} className="shrink-0">
-              <a
-                href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
-                onClick={go(tab.id)}
-                aria-current={open ? "page" : undefined}
-                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${open ? "text-ink" : "text-muted hover:text-ink"}`}
-              >
-                {tab.label}
-              </a>
-            </li>
+            <Fragment key={tab.id}>
+              <li className="shrink-0">
+                <a
+                  href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
+                  onClick={go(tab.id)}
+                  aria-current={open ? "page" : undefined}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                >
+                  {tab.label}
+                </a>
+              </li>
+              {tab.id === "learn" && (
+                <li className="shrink-0">
+                  <button
+                    type="button"
+                    aria-expanded={menuOpen}
+                    aria-controls="courses-menu"
+                    onClick={(event) => onMenu(event.currentTarget)}
+                    className={`flex h-11 items-center gap-1 rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${menuOpen ? "text-ink" : "text-muted hover:text-ink"}`}
+                  >
+                    Courses
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className={`size-4 transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
+                      fill="currentColor"
+                    >
+                      <path d="M5.5 8 10 12.5 14.5 8Z" />
+                    </svg>
+                  </button>
+                </li>
+              )}
+            </Fragment>
           );
         })}
         {mark && (

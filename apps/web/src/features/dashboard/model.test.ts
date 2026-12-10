@@ -50,7 +50,12 @@ const list: PracticeList = {
 
 describe("dashboard routes", () => {
   it("reads and writes tabs, courses and topics, refusing anything odd", () => {
-    expect(routeFromSearch("")).toEqual({ tab: "home", course: null, practiceCourse: null });
+    expect(routeFromSearch("")).toEqual({
+      tab: "home",
+      course: null,
+      practiceCourse: null,
+      roadmap: null,
+    });
     expect(routeFromSearch("?tab=learn&course=react")).toMatchObject({
       tab: "learn",
       course: "react",
@@ -59,6 +64,7 @@ describe("dashboard routes", () => {
       tab: "home",
       course: null,
       practiceCourse: null,
+      roadmap: null,
     });
     expect(searchFor({ tab: "practice", course: null, practiceCourse: "javascript" })).toBe(
       "?tab=practice&topic=javascript",
@@ -146,5 +152,15 @@ describe("greetings", () => {
     expect(greeting(20)).toBe("Good evening");
     expect(initials("asha rao kumar")).toBe("AK");
     expect(initials("  ")).toBe("W");
+  });
+});
+
+describe("roadmap routes", () => {
+  it("opens a roadmap from the address, and refuses odd names", () => {
+    expect(routeFromSearch("?tab=roadmaps&map=mern").roadmap).toBe("mern");
+    expect(routeFromSearch("?tab=roadmaps&map=../x").roadmap).toBeNull();
+    expect(
+      searchFor({ tab: "roadmaps", course: null, practiceCourse: null, roadmap: "mern" }),
+    ).toBe("?tab=roadmaps&map=mern");
   });
 });

@@ -16,6 +16,7 @@ import { courseShare } from "@/features/workspace/progress";
 
 export const TABS = [
   { id: "home", label: "Dashboard" },
+  { id: "roadmaps", label: "Roadmaps" },
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
   { id: "progress", label: "Progress" },
@@ -24,7 +25,13 @@ export const TABS = [
 export type TabId = (typeof TABS)[number]["id"];
 
 /** Where the dashboard is: a tab, and for Learn the course whose roadmap is open. */
-export type Route = { tab: TabId; course: CourseId | null; practiceCourse: string | null };
+export type Route = {
+  tab: TabId;
+  course: CourseId | null;
+  practiceCourse: string | null;
+  /** For Roadmaps: the roadmap that's open. */
+  roadmap?: string | null;
+};
 
 const isTab = (value: string | null): value is TabId => TABS.some((tab) => tab.id === value);
 const SLUG = /^[a-z][a-z_]{1,31}$/;
@@ -33,11 +40,13 @@ export function routeFromSearch(search: string): Route {
   const params = new URLSearchParams(search);
   const tab = params.get("tab");
   const course = params.get("course");
+  const map = params.get("map");
   return {
     tab: isTab(tab) ? tab : "home",
     course: course && SLUG.test(course) ? (course as CourseId) : null,
     practiceCourse:
       params.get("topic") && SLUG.test(params.get("topic") ?? "") ? params.get("topic") : null,
+    roadmap: map && /^[a-z0-9-]{2,40}$/.test(map) ? map : null,
   };
 }
 
@@ -46,6 +55,7 @@ export function searchFor(route: Route): string {
   if (route.tab !== "home") params.set("tab", route.tab);
   if (route.tab === "learn" && route.course) params.set("course", route.course);
   if (route.tab === "practice" && route.practiceCourse) params.set("topic", route.practiceCourse);
+  if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
   const text = params.toString();
   return text ? `?${text}` : "?";
 }

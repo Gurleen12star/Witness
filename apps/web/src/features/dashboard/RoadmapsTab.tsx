@@ -1,0 +1,448 @@
+import {
+  ROADMAPS,
+  getRoadmap,
+  roadmapCourses,
+  type CourseOutline,
+  type Roadmap,
+  type RoadmapStep,
+} from "@witness/content";
+import { useState, type CSSProperties } from "react";
+import type { DashboardData } from "./DashboardPage";
+import { useHeadingFocus } from "./focus";
+import { courseState, hrefFor, inWorkspace, nextInCourse, type Route } from "./model";
+import { Bar, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
+import { PRACTICE_META } from "./practice-meta";
+
+type Props = {
+  data: DashboardData;
+  roadmap: string | null;
+  onNavigate: (route: Route) => void;
+  onEnrol: (courseIds: string[]) => Promise<void>;
+};
+
+const go = (onNavigate: Props["onNavigate"], roadmap: string | null) =>
+  onNavigate({ tab: "roadmaps", course: null, practiceCourse: null, roadmap });
+
+/** Whether a roadmap follows the student's own stack. */
+function matches(roadmap: Roadmap, data: DashboardData) {
+  const stack = data.workspace.stack;
+  return (
+    (!roadmap.stack.frontend || roadmap.stack.frontend === stack.frontend) &&
+    (!roadmap.stack.backend || roadmap.stack.backend === stack.backend) &&
+    (!roadmap.stack.database || roadmap.stack.database === stack.database)
+  );
+}
+
+function progressOf(roadmap: Roadmap, data: DashboardData) {
+  const courses = roadmapCourses(roadmap).flatMap((id) => {
+    const found = data.catalog.courses.find((entry) => entry.id === id);
+    return found ? [found] : [];
+  });
+  const states = courses.map((entry) => courseState(entry, data.workspace.progress));
+  const written = states.filter((state) => state.state !== "soon");
+  return {
+    courses,
+    written: written.length,
+    share: written.length
+      ? written.reduce((sum, state) => sum + state.share, 0) / written.length
+      : 0,
+  };
+}
+
+/** The Roadmaps tab: journeys for kinds of jobs, then one journey level by level. */
+export function RoadmapsTab({ data, roadmap, onNavigate, onEnrol }: Props) {
+  const open = roadmap ? getRoadmap(roadmap) : undefined;
+  if (open) return <Journey data={data} roadmap={open} onNavigate={onNavigate} onEnrol={onEnrol} />;
+
+  const sorted = [...ROADMAPS].sort((a, b) => Number(matches(b, data)) - Number(matches(a, data)));
+  return (
+    <div className="space-y-6">
+      <TabHeading
+        title="Roadmaps"
+        lead="Journeys for the job you want. Each one orders the courses, practice and projects that job needs, level by level."
+      />
+      <ul className="grid gap-5 md:grid-cols-2">
+        {sorted.map((entry, index) => {
+          const { courses, share, written } = progressOf(entry, data);
+          const mine = matches(entry, data);
+          return (
+            <li key={entry.id} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => go(onNavigate, entry.id)}
+                className="dash-rise dash-lift roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas p-6 text-left"
+                style={{ "--dash-delay": `${(index + 1) * 60}ms` } as CSSProperties}
+              >
+                <span aria-hidden="true" className="roadmap-trail" />
+                <span className="relative flex items-start justify-between gap-4">
+                  <span className="min-w-0">
+                    {mine && (
+                      <span className="mb-2 inline-flex">
+                        <Pill tone="signal">Matches your plan</Pill>
+                      </span>
+                    )}
+                    <span className="block text-[1.25rem] leading-tight font-semibold text-balance">
+                      {entry.title}
+                    </span>
+                    <span className="mt-2 block text-[0.9375rem] text-pretty text-muted">
+                      {entry.tagline}
+                    </span>
+                  </span>
+                  <Ring share={share} size={56} label={entry.title} />
+                </span>
+                <span className="relative mt-5 flex flex-wrap gap-1.5">
+                  {courses.map((entryCourse) => (
+                    <span
+                      key={entryCourse.id}
+                      className="rounded-full border border-line px-2.5 py-1 text-[0.75rem]"
+                    >
+                      {entryCourse.title}
+                    </span>
+                  ))}
+                </span>
+                <span className="relative mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-[0.8125rem] text-muted">
+                  <span>{entry.levels.length} levels</span>
+                  <span>About {entry.weeks} weeks at an hour a day</span>
+                  <span>
+                    {written} of {courses.length} courses written
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** One roadmap: its banner and outcomes, then each level with its courses, practice and projects. */
+function Journey({
+  data,
+  roadmap,
+  onNavigate,
+  onEnrol,
+}: {
+  data: DashboardData;
+  roadmap: Roadmap;
+  onNavigate: Props["onNavigate"];
+  onEnrol: Props["onEnrol"];
+}) {
+  useHeadingFocus();
+  const { share } = progressOf(roadmap, data);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function start(outline: CourseOutline) {
+    const step = nextInCourse(outline, data.workspace.progress);
+    if (!step) return;
+    setBusy(outline.id);
+    setError(null);
+    try {
+      if (!inWorkspace(data.catalog, outline.id)) await onEnrol([outline.id]);
+      window.location.assign(hrefFor(step));
+    } catch {
+      setError("That course couldn't be opened. Try again.");
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="dash-rise">
+        <button
+          type="button"
+          onClick={() => go(onNavigate, null)}
+          className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted hover:text-ink"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-4 transition-transform group-hover:-translate-x-0.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M16 10H5M9 5.5 4.5 10 9 14.5" />
+          </svg>
+          All roadmaps
+        </button>
+      </div>
+
+      <section
+        aria-labelledby="tab-title"
+        className="roadmap-banner dash-rise relative overflow-hidden rounded-2xl border border-line p-6 sm:p-9"
+      >
+        <div className="relative max-w-[70ch]">
+          <p className="inline-flex items-center gap-2 text-[0.8125rem] font-medium text-signal">
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="currentColor">
+              <path d="M5 2.5a1 1 0 0 1 1 1v.5h8.2a.8.8 0 0 1 .65 1.27L13 8l1.85 2.73a.8.8 0 0 1-.65 1.27H6v5.5a1 1 0 1 1-2 0v-14a1 1 0 0 1 1-1Z" />
+            </svg>
+            Roadmap
+          </p>
+          <h1
+            id="tab-title"
+            tabIndex={-1}
+            className="mt-2 text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-balance outline-none sm:text-[2.5rem]"
+          >
+            {roadmap.title}
+          </h1>
+          <p className="mt-3 text-[1rem] text-pretty text-muted">{roadmap.summary}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Pill tone="plain">{roadmap.levels.length} levels</Pill>
+            <Pill tone="plain">About {roadmap.weeks} weeks</Pill>
+            {matches(roadmap, data) && <Pill tone="signal">Matches your plan</Pill>}
+          </div>
+          <div className="mt-6 max-w-md">
+            <div className="mb-1.5 flex justify-between text-[0.8125rem]">
+              <span className="text-muted">Your progress</span>
+              <span className="font-mono tabular-nums">{Math.round(share * 100)}%</span>
+            </div>
+            <Bar share={share} label={`${roadmap.title} progress`} />
+          </div>
+        </div>
+      </section>
+
+      <Panel className="p-6 sm:p-7" delay={1} label="What you'll learn">
+        <h2 className="text-[1.125rem] font-semibold">What you'll learn</h2>
+        <p className="mt-1 text-[0.875rem] text-muted">{roadmap.forWhom}</p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+          {roadmap.outcomes.map((outcome) => (
+            <li key={outcome} className="flex gap-2.5 text-[0.9375rem]">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                className="mt-0.5 size-5 shrink-0 text-success"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+              </svg>
+              {outcome}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      {error && (
+        <p role="alert" className="text-[0.875rem] text-[#b91c1c] dark:text-[#f87171]">
+          {error}
+        </p>
+      )}
+
+      <ol className="space-y-10">
+        {roadmap.levels.map((level, index) => (
+          <li
+            key={level.title}
+            className="dash-rise relative grid grid-cols-[3rem_1fr] gap-x-4 sm:grid-cols-[4rem_1fr] sm:gap-x-6"
+            style={{ "--dash-delay": `${120 + index * 80}ms` } as CSSProperties}
+          >
+            <div className="relative flex flex-col items-center">
+              <span
+                className="roadmap-shield grid size-12 place-items-center font-mono text-[1.25rem] font-bold text-on-signal sm:size-14"
+                aria-hidden="true"
+              >
+                {index + 1}
+              </span>
+              {index < roadmap.levels.length - 1 && (
+                <span aria-hidden="true" className="roadmap-rail mt-2 w-1 flex-1 rounded-full" />
+              )}
+            </div>
+            <div className="min-w-0 pb-2">
+              <p className="text-[0.8125rem] text-muted">Level {index + 1}</p>
+              <h2 className="text-[1.375rem] leading-tight font-semibold">{level.title}</h2>
+              <p className="mt-2 max-w-[65ch] text-[0.9375rem] text-pretty text-muted">
+                {level.summary}
+              </p>
+              <ul className="mt-5 space-y-4">
+                {level.steps.map((step, stepIndex) => (
+                  <li key={`${step.kind}-${stepIndex}`}>
+                    <Step
+                      step={step}
+                      data={data}
+                      busy={busy}
+                      onStart={start}
+                      onNavigate={onNavigate}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Step({
+  step,
+  data,
+  busy,
+  onStart,
+  onNavigate,
+}: {
+  step: RoadmapStep;
+  data: DashboardData;
+  busy: string | null;
+  onStart: (outline: CourseOutline) => Promise<void>;
+  onNavigate: Props["onNavigate"];
+}) {
+  if (step.kind === "milestone") {
+    return (
+      <div className="rounded-2xl border border-dashed border-line-strong p-5">
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-xl bg-signal-soft text-signal"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              className="size-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M10 2.5 12.2 7l4.8.6-3.5 3.3.9 4.8L10 13.4l-4.4 2.3.9-4.8L3 7.6 7.8 7Z" />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <p className="text-[0.75rem] font-medium text-signal">Project</p>
+            <h3 className="text-[1.0625rem] font-semibold">{step.title}</h3>
+            <p className="mt-1 text-[0.875rem] text-muted">{step.why}</p>
+            <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Skills it uses">
+              {step.skills.map((skill) => (
+                <li
+                  key={skill}
+                  className="rounded-md bg-surface-strong px-2 py-0.5 text-[0.75rem] text-muted"
+                >
+                  {skill}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const outline = data.catalog.courses.find((entry) => entry.id === step.courseId);
+  if (!outline) return null;
+
+  if (step.kind === "practice") {
+    const problems = data.practice.problems.filter((problem) => problem.courseId === step.courseId);
+    const solved = problems.filter((problem) => data.practice.status[problem.id]?.solved).length;
+    const meta = PRACTICE_META[step.courseId];
+    return (
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-5">
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center rounded-xl font-mono text-[0.75rem] font-bold"
+          style={{
+            backgroundColor: meta?.colour,
+            color: meta?.ink === "dark" ? "#1a1a1a" : "#fff",
+          }}
+        >
+          {meta?.monogram}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[0.75rem] text-muted">Practice</p>
+          <h3 className="text-[1rem] font-semibold">
+            {meta?.title ?? `Practice ${outline.title}`}
+          </h3>
+          <p className="mt-0.5 text-[0.875rem] text-muted">{step.why}</p>
+        </div>
+        <span className="font-mono text-[0.8125rem] text-muted tabular-nums">
+          {solved}/{problems.length} solved
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            onNavigate({ tab: "practice", course: null, practiceCourse: step.courseId })
+          }
+          className="inline-flex h-10 items-center rounded-lg border border-line-strong px-4 text-[0.875rem] font-medium hover:border-ink hover:bg-canvas"
+        >
+          Practise
+        </button>
+      </div>
+    );
+  }
+
+  const state = courseState(outline, data.workspace.progress);
+  const modules = outline.levels.flatMap((level) => level.modules);
+  const soon = state.state === "soon";
+  return (
+    <article className="overflow-hidden rounded-2xl border border-line bg-canvas">
+      <div className="flex flex-wrap items-start gap-4 border-b border-line p-5">
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-canvas"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          >
+            <path d="M3 4.5h5a2 2 0 0 1 2 2v9a1.5 1.5 0 0 0-1.5-1.5H3ZM17 4.5h-5a2 2 0 0 0-2 2v9a1.5 1.5 0 0 1 1.5-1.5H17Z" />
+          </svg>
+        </span>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => onNavigate({ tab: "learn", course: outline.id, practiceCourse: null })}
+            className="text-left text-[1.0625rem] font-semibold text-ink underline-offset-4 hover:underline"
+          >
+            {outline.title}
+          </button>
+          <p className="mt-0.5 text-[0.875rem] text-muted">{step.why}</p>
+          <p className="mt-1.5 text-[0.8125rem] text-muted">
+            Course, {modules.length} modules
+            {soon ? ", being written" : `, ${Math.round(state.share * 100)}% done`}
+          </p>
+        </div>
+        {soon ? (
+          <Pill tone="muted">Coming soon</Pill>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void onStart(outline)}
+            disabled={busy !== null}
+            className="inline-flex h-10 items-center rounded-lg bg-ink px-4 text-[0.875rem] font-medium text-canvas hover:bg-ink/85 disabled:opacity-60"
+          >
+            {busy === outline.id
+              ? "Opening…"
+              : state.share >= 1
+                ? "Review"
+                : state.share > 0
+                  ? "Continue"
+                  : "Start"}
+          </button>
+        )}
+      </div>
+      <ol className="roadmap-modules grid gap-x-6 px-5 py-4 sm:grid-cols-2">
+        {modules.map((module) => {
+          const done =
+            module.ready &&
+            module.lessonIds.every((id) => data.workspace.progress.lessons.includes(id)) &&
+            module.taskIds.every((id) => data.workspace.progress.tasks[id]?.solved);
+          return (
+            <li key={module.id} className="flex items-center gap-2.5 py-1.5 text-[0.875rem]">
+              <DoneMark done={done} size={16} />
+              <span className={module.ready ? "" : "text-muted"}>{module.title}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </article>
+  );
+}
