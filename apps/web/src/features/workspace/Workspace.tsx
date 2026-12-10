@@ -462,15 +462,19 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   const testPlace =
     view?.kind === "test" ? locateTest(data.courses, view.id, data.placements) : undefined;
-  const trail = place
-    ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
-    : testPlace
-      ? [
-          testPlace.course.title,
-          testPlace.placement ? "Placement" : (testPlace.level?.title ?? "Final"),
-          testPlace.test.title,
-        ]
-      : ["Witness"];
+  const practice =
+    content.kind === "task" && content.task.moduleId.startsWith("practice-") ? content.task : null;
+  const trail = practice
+    ? ["Practice", practiceTopic(practice.moduleId, data.courses), practice.title]
+    : place
+      ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
+      : testPlace
+        ? [
+            testPlace.course.title,
+            testPlace.placement ? "Placement" : (testPlace.level?.title ?? "Final"),
+            testPlace.test.title,
+          ]
+        : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
   const mode = content.kind === "task" ? "task" : "lesson";
@@ -494,6 +498,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         trail={trail}
         share={share}
         home={pageHref("home", { from: "learn" })}
+        dashboard={pageHref("dashboard", { from: "learn" })}
         quiet={quiet}
         onQuiet={() => setQuiet((value) => !value)}
         onTour={() => setTour(true)}
@@ -586,6 +591,17 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               <TaskPanel task={content.task} progress={content.progress}>
                 <HintList hints={content.task.hintsTaken} />
                 {submission && <SubmissionCard submission={submission} preview={source.local} />}
+                {practice && (
+                  <a
+                    href={pageHref("dashboard", {
+                      from: "learn",
+                      query: `?tab=practice&topic=${encodeURIComponent(practice.moduleId.slice("practice-".length))}`,
+                    })}
+                    className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+                  >
+                    {submission?.passed ? "Pick the next problem" : "Back to practice problems"}
+                  </a>
+                )}
                 {suggestLesson && (
                   <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
                     <p className="text-ink">We suggest the lessons first.</p>
@@ -805,5 +821,24 @@ function AllDone() {
         written.
       </p>
     </div>
+  );
+}
+
+const PRACTICE_TOPICS: Record<string, string> = {
+  html: "HTML",
+  css: "CSS",
+  javascript: "JavaScript",
+  react: "React",
+  node_express: "Node.js and Express",
+  postgresql: "PostgreSQL",
+};
+
+/** The course a practice problem belongs to, by name, from its module id (`practice-<course>`). */
+function practiceTopic(moduleId: string, courses: WorkspaceData["courses"]): string {
+  const courseId = moduleId.slice("practice-".length);
+  return (
+    courses.find((course) => course.id === courseId)?.title ??
+    PRACTICE_TOPICS[courseId] ??
+    "Practice"
   );
 }

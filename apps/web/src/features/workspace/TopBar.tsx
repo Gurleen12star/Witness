@@ -10,6 +10,8 @@ type Props = {
   /** Share of the current course done, 0 to 1. */
   share: number;
   home: string;
+  /** The dashboard, where the student came from: courses, practice, progress and profile. */
+  dashboard: string;
   quiet: boolean;
   onQuiet: () => void;
   onTour: () => void;
@@ -27,6 +29,7 @@ export function TopBar({
   trail,
   share,
   home,
+  dashboard,
   quiet,
   onQuiet,
   onTour,
@@ -59,7 +62,31 @@ export function TopBar({
           />
         </svg>
       </button>
-      <span className="hidden shrink-0 sm:block">
+      <a
+        href={dashboard}
+        aria-label="Back to your dashboard"
+        className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[0.8125rem] font-medium text-ink transition-colors hover:border-ink hover:bg-surface"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          className="size-4 transition-transform group-hover:-translate-x-0.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
+          <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
+          <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
+          <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
+        </svg>
+        <span aria-hidden="true" className="hidden md:inline">
+          Dashboard
+        </span>
+      </a>
+      <span className="hidden shrink-0 xl:block">
         <Logo href={home} />
       </span>
       <nav aria-label="You are here" className="min-w-0 flex-1">
