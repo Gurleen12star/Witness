@@ -31,23 +31,21 @@ describe("grading on the server", () => {
     }
   }, 180_000);
 
-  it("passes every practice problem's reference answer, and fails its starter", async () => {
-    for (const [id, secret] of Object.entries(PRACTICE_PRIVATE)) {
+  // One test per problem, so each has its own time limit and a failure names its problem.
+  it.each(Object.keys(PRACTICE_PRIVATE))(
+    "practice %s: the reference answer passes and the starter fails",
+    async (id) => {
+      const secret = PRACTICE_PRIVATE[id];
       const task = getPracticeTask(id);
-      if (!task) throw new Error(id);
+      if (!task || !secret) throw new Error(id);
       const checks = [...task.visibleChecks, ...secret.hiddenChecks];
       const solved = await quickjsGrader.grade(secret.solution, checks, task.language);
-      expect(
-        solved.filter((result) => !result.passed),
-        id,
-      ).toEqual([]);
+      expect(solved.filter((result) => !result.passed)).toEqual([]);
       const started = await quickjsGrader.grade(task.starter, checks, task.language);
-      expect(
-        started.some((result) => !result.passed),
-        id,
-      ).toBe(true);
-    }
-  }, 240_000);
+      expect(started.some((result) => !result.passed)).toBe(true);
+    },
+    30_000,
+  );
 
   it("fails every starter, so no task is solved before the student starts", async () => {
     for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {
