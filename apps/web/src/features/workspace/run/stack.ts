@@ -1,4 +1,6 @@
 import {
+  ANGULAR_ENTRY,
+  angularRuntimeSource,
   EXPRESS_RUNTIME,
   exposeExports,
   NODE_RUNTIME,
@@ -47,30 +49,32 @@ export async function composeStack(
   language: "node" | "javascript" | FrameworkLanguage,
 ): Promise<Composed> {
   const next = language === "nextjs";
-  const react = language === "react" || next;
+  const react = language === "react" || next || language === "angular";
   const vue = language === "vue";
-  if (language === "angular") {
-    const message = "The runner for this course is not ready yet.";
-    return {
-      html: `<!DOCTYPE html><html lang="en"><body><script>console.error(${JSON.stringify(message)});</script></body></html>`,
-      problems: [{ file: "app.component.ts", line: 1, message }],
-    };
-  }
-  const entry = next
-    ? NEXT_ENTRY
-    : react
-      ? REACT_ENTRY
-      : vue
-        ? VUE_ENTRY
-        : language === "node"
-          ? NODE_ENTRY
-          : "script.js";
+  const ng = language === "angular";
+  const entry = ng
+    ? ANGULAR_ENTRY
+    : next
+      ? NEXT_ENTRY
+      : react
+        ? REACT_ENTRY
+        : vue
+          ? VUE_ENTRY
+          : language === "node"
+            ? NODE_ENTRY
+            : "script.js";
   const problems: ComposeProblem[] = [];
   const head = `<meta charset="utf-8"><script>${safeInScript(preludeScript)}</script>`;
   const page = (body: string, style = "") =>
     `<!DOCTYPE html><html lang="en"><head>${head}${style}</head><body>${body}</body></html>`;
 
-  if (next ? !hasNextPage(files) : files[entry] === undefined) {
+  if (
+    next
+      ? !hasNextPage(files)
+      : ng
+        ? files[ANGULAR_ENTRY] === undefined && files["main.ts"] === undefined
+        : files[entry] === undefined
+  ) {
     const message = `There is no ${entry}. Make a file with that name: it is where ${react || vue ? "the app" : language === "node" ? "the server" : "your code"} starts.`;
     problems.push({ file: entry, line: 1, message });
     return {
@@ -91,7 +95,7 @@ export async function composeStack(
       .map((path) => `<style>${safeInStyle(files[path] ?? "")}</style>`)
       .join("");
     const libraries = await reactLibraries();
-    const code = `${built.bundle.script}${SCENARIO_RUNTIME}${next ? nextRuntimeSource() : reactRuntimeSource()}`;
+    const code = `${built.bundle.script}${SCENARIO_RUNTIME}${ng ? angularRuntimeSource() : next ? nextRuntimeSource() : reactRuntimeSource()}`;
     return {
       html: page(
         `<div id="root"></div><script>${safeInScript(libraries)}</script><script>${safeInScript(code)}</script>`,

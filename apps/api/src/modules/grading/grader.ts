@@ -5,6 +5,8 @@ import {
   NODE_RUNTIME,
   REACT_ENTRY,
   NEXT_ENTRY,
+  ANGULAR_ENTRY,
+  angularRuntimeSource,
   hasNextPage,
   isFrameworkLanguage,
   nextRuntimeSource,
@@ -258,6 +260,7 @@ async function runScript(
   const react = language === "react" || language === "nextjs";
   const vue = language === "vue";
   const next = language === "nextjs";
+  const ng = language === "angular";
   let bundle: ReturnType<typeof bundleFor> | null = null;
   const where = (stack: string | undefined) => {
     if (!bundle || !stack) return "";
@@ -345,10 +348,24 @@ async function runScript(
         code = `${bundle.script}${exposeExports("script.js")}`;
         name = "bundle.js";
       }
-    } else if (node || react || vue) {
-      const entry = next ? NEXT_ENTRY : react ? REACT_ENTRY : vue ? VUE_ENTRY : NODE_ENTRY;
-      if (next ? !hasNextPage(files) : files[entry] === undefined) {
-        error = `There is no ${entry}. Make a file with that name: it is where ${react || vue ? "the app" : "the server"} starts.`;
+    } else if (node || react || vue || ng) {
+      const entry = ng
+        ? ANGULAR_ENTRY
+        : next
+          ? NEXT_ENTRY
+          : react
+            ? REACT_ENTRY
+            : vue
+              ? VUE_ENTRY
+              : NODE_ENTRY;
+      if (
+        next
+          ? !hasNextPage(files)
+          : ng
+            ? files[ANGULAR_ENTRY] === undefined && files["main.ts"] === undefined
+            : files[entry] === undefined
+      ) {
+        error = `There is no ${entry}. Make a file with that name: it is where ${react || vue || ng ? "the app" : "the server"} starts.`;
       } else {
         bundle = bundleFor(files, language);
         const broken = bundle.problems[0];
@@ -365,14 +382,14 @@ async function runScript(
           );
           evalSetup(vueSource(), "vue.js");
           code = `${bundle.script}${SCENARIO_RUNTIME}${vueRuntimeSource()}`;
-        } else if (react) {
+        } else if (react || ng) {
           const libs = reactLibraries();
           evalSetup(BROWSER_SHIMS, "shims.js");
           evalSetup(libs.dom, "dom.js");
           evalSetup(MAKE_DOCUMENT, "document.js");
           evalSetup(libs.react, "react.js");
           evalSetup(libs.reactDom, "react-dom.js");
-          code = `globalThis.__grading = true;\n${bundle.script}${SCENARIO_RUNTIME}${next ? nextRuntimeSource() : reactRuntimeSource()}`;
+          code = `globalThis.__grading = true;\n${bundle.script}${SCENARIO_RUNTIME}${ng ? angularRuntimeSource() : next ? nextRuntimeSource() : reactRuntimeSource()}`;
         } else {
           code = `${bundle.script}${NODE_RUNTIME}${EXPRESS_RUNTIME}__run(${JSON.stringify(NODE_ENTRY)});\n`;
         }

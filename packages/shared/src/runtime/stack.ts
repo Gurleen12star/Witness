@@ -1,5 +1,6 @@
 import type { Files, RunLanguage } from "../curriculum.js";
 import { bundleModules, usesModules, type Bundle } from "./modules.js";
+import { angularPre } from "./angular-pre.js";
 import { compileVue } from "./vue.js";
 
 /** The part of Sucrase (the compiler the browser and the server both use) that's needed here. */
@@ -33,7 +34,11 @@ export function bundleStack(
   const jsx = language === "react" || language === "nextjs";
   const bundle = bundleModules(files, (code, file) => {
     try {
-      const source = file.endsWith(".vue") ? compileVue(code) : code;
+      const source = file.endsWith(".vue")
+        ? compileVue(code)
+        : language === "angular" && file.endsWith(".ts")
+          ? angularPre(code, file, files)
+          : code;
       const transforms: ("imports" | "jsx" | "typescript")[] = ["imports"];
       if (jsx && /\.(?:jsx|tsx|js)$/.test(file)) transforms.unshift("jsx");
       if (/\.tsx?$/.test(file) || language === "angular") transforms.unshift("typescript");

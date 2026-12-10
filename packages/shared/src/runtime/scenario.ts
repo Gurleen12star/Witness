@@ -244,8 +244,10 @@ function scenarioRuntime() {
     try {
       // A React task starts every scenario from a freshly mounted app.
       if (typeof g.__mountApp === "function") {
+        g.__appError = null;
         g.__mountApp();
         await settle();
+        if (g.__appError) throw g.__appError;
       }
       for (const step of steps) {
         if ("expect" in step) {
@@ -313,8 +315,10 @@ function scenarioRuntime() {
           find(step.submit).dispatchEvent(event("submit"));
         }
         await settle();
+        if (g.__appError) throw g.__appError;
       }
       await settle();
+      if (g.__appError) throw g.__appError;
       const problem = verify(expects);
       if (problem) return problem;
       for (const want of mustSend || []) {
