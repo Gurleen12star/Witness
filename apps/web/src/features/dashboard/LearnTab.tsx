@@ -13,16 +13,8 @@ import {
   testHref,
   type Route,
 } from "./model";
-import {
-  Bar,
-  DifficultyLabel,
-  DoneMark,
-  Panel,
-  Pill,
-  Ring,
-  TabHeading,
-  useHeadingFocus,
-} from "./parts";
+import { Bar, DifficultyLabel, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
+import { useHeadingFocus } from "./focus";
 
 type Props = {
   data: DashboardData;

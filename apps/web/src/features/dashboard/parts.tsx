@@ -1,7 +1,8 @@
 import type { Difficulty } from "@witness/shared";
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useHeadingFocus } from "./focus";
 import type { Attendance } from "@witness/content";
-import { headingFocus, heatmap, longDate, monthLabels, type HeatCell } from "./model";
+import { heatmap, longDate, monthLabels, type HeatCell } from "./model";
 
 /** A panel on the dashboard. `delay` staggers its entrance with its neighbours (in steps). */
 export function Panel({
@@ -314,13 +315,4 @@ export function Figure({ value, label, hint }: { value: string; label: string; h
       {hint && <p className="mt-0.5 text-[0.75rem] text-muted">{hint}</p>}
     </div>
   );
-}
-
-/** Focuses the tab's heading after the student moved to it (not on the first load). */
-export function useHeadingFocus() {
-  useEffect(() => {
-    if (!headingFocus.pending) return;
-    headingFocus.pending = false;
-    document.getElementById("tab-title")?.focus({ preventScroll: true });
-  }, []);
 }

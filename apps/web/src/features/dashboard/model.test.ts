@@ -24,6 +24,7 @@ const list: PracticeList = {
       title: "Two sum",
       difficulty: "medium",
       tags: ["arrays"],
+      section: "Arrays",
     },
     {
       id: "p-js-b",
@@ -32,6 +33,7 @@ const list: PracticeList = {
       title: "FizzBuzz",
       difficulty: "easy",
       tags: ["loops"],
+      section: "Arrays",
     },
     {
       id: "p-pg-a",
@@ -40,6 +42,7 @@ const list: PracticeList = {
       title: "Toppers",
       difficulty: "easy",
       tags: ["where"],
+      section: "Reading rows",
     },
   ],
   status: { "p-js-a": { solved: true, points: 150 }, "p-pg-a": { solved: false, points: 0 } },

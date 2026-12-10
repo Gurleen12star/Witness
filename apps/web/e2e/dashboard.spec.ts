@@ -85,7 +85,7 @@ test("Learn opens a course's roadmap and a course outside the plan can be added"
 test("Practice filters problems, opens one in the workspace, and the workspace leads back", async ({
   page,
 }) => {
-  await page.goto("/dashboard/?tab=practice");
+  await page.goto("/dashboard/?tab=practice&topic=all");
   await page
     .getByRole("group", { name: "Course" })
     .getByRole("button", { name: "JavaScript" })
@@ -98,6 +98,26 @@ test("Practice filters problems, opens one in the workspace, and the workspace l
   await expect(page.getByRole("heading", { name: "Two sum" })).toBeVisible();
   await page.getByRole("link", { name: "Back to your dashboard" }).click();
   await expect(page).toHaveURL(/dashboard/);
+});
+
+test("a practice set opens from its card, and the workspace moves between its problems", async ({
+  page,
+}) => {
+  await page.goto("/dashboard/?tab=practice");
+  await page.getByRole("button", { name: /Practice JavaScript/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Practice JavaScript" })).toBeVisible();
+  const topic = page.getByRole("button", { name: /Strings/ });
+  await topic.click();
+  await expect(topic).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("link", { name: "Start practising" }).click();
+  await expect(page).toHaveURL(/task=p-js-celsius/);
+  const bar = page.getByRole("navigation", { name: "Practice problems" });
+  await expect(bar.getByText("1 / 30")).toBeVisible();
+  await bar.getByRole("button", { name: /^Next:/ }).click();
+  await expect(page.getByRole("heading", { name: "Even or odd" })).toBeVisible();
+  await expect(bar.getByText("2 / 30")).toBeVisible();
+  await bar.getByRole("button", { name: "Practice JavaScript" }).click();
+  await expect(page.getByRole("dialog", { name: "Practice JavaScript" })).toBeVisible();
 });
 
 test("the profile saves its details and shows them", async ({ page }) => {
@@ -123,6 +143,8 @@ for (const theme of ["light", "dark"] as const) {
       "?tab=learn",
       "?tab=learn&course=react",
       "?tab=practice",
+      "?tab=practice&topic=react",
+      "?tab=practice&topic=all",
       "?tab=progress",
       "?tab=profile",
     ]) {
