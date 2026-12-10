@@ -262,10 +262,10 @@ describe("readError", () => {
 describe("logIn", () => {
   const details = { email: student.email, password: student.password };
 
-  it("logs in as a pretend student in a demo build", async () => {
+  it("logs in as a pretend student in a demo build, straight to the dashboard", async () => {
     expect(await logIn(details, { demo: true })).toEqual({
       kind: "signed-in",
-      redirect: "../start/",
+      redirect: "../dashboard/",
     });
     sessionStorage.clear();
   });

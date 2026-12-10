@@ -10,8 +10,12 @@ export type DemoStudent = { name: string; role: string };
 
 const KEY = "witness-demo-student";
 
-/** Where a demo sign-in goes: the questionnaire, as a new student would. */
-export const demoRedirect = () => pageHref("start", { from: "auth" });
+/**
+ * Where a demo sign-in goes, as for a real account: a new student to the questionnaire, a
+ * returning one (logging in) to their dashboard.
+ */
+export const demoRedirect = (returning = false) =>
+  pageHref(returning ? "dashboard" : "start", { from: "auth" });
 
 /** Keeps who the pretend student is for this tab, so the next page can greet them. */
 export function rememberDemoStudent(student: DemoStudent) {

@@ -59,9 +59,10 @@ export const defaultAuthConfig: AuthConfig = {
 };
 
 /** A pretend sign-in, for a demo build with no accounts API. */
-function demoSignIn(name: string, role: string): AuthOutcome {
-  rememberDemoStudent({ name: name.trim(), role });
-  return { kind: "signed-in", redirect: demoRedirect() };
+function demoSignIn(name: string, role: string, returning = false): AuthOutcome {
+  // Logging in keeps the name from sign-up, if this browser signed up before.
+  if (!returning || name.trim()) rememberDemoStudent({ name: name.trim(), role });
+  return { kind: "signed-in", redirect: demoRedirect(returning) };
 }
 
 /**
@@ -284,7 +285,7 @@ const WRONG_DETAILS = "That email and password don't match. Check them and try a
 /** Logs in. Throws when the request can't be completed, so the form can offer to try again. */
 export async function logIn(input: LogInInput, config: AuthConfig): Promise<AuthOutcome> {
   if (!config.authEndpoint) {
-    return config.demo ? demoSignIn("", "college_student") : { kind: "not-open" };
+    return config.demo ? demoSignIn("", "college_student", true) : { kind: "not-open" };
   }
   const response = await post(endpoint(config.authEndpoint, "login"), {
     email: input.email.trim(),
