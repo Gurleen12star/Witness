@@ -16,14 +16,9 @@ import { PRACTICE_META } from "./practice-meta";
 
 type Props = { data: DashboardData; topic: string | null; onNavigate: (route: Route) => void };
 
-const COURSE_NAMES: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-  react: "React",
-  node_express: "Node.js and Express",
-  postgresql: "PostgreSQL",
-};
+const COURSE_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(PRACTICE_META).map(([id, meta]) => [id, meta.name]),
+);
 
 const DIFFICULTIES: (Difficulty | "all")[] = ["all", "easy", "medium", "hard"];
 const STATUSES: { id: PracticeFilter["status"]; label: string }[] = [

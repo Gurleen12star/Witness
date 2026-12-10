@@ -76,6 +76,73 @@ export const PRACTICE_META: Record<string, PracticeMeta> = {
     ink: "light",
     level: "Beginner to advanced",
   },
+  mysql: {
+    name: "MySQL",
+    title: "Practice MySQL",
+    summary:
+      "Ask a real MySQL server questions, from SELECT to joins, subqueries and window functions.",
+    colour: "#00618a",
+    monogram: "My",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  mongodb: {
+    name: "MongoDB",
+    title: "Practice MongoDB",
+    summary: "Find, change and group documents with queries, updates and aggregation pipelines.",
+    colour: "#1c6b3f",
+    monogram: "{ }",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  go: {
+    name: "Go",
+    title: "Practice Go",
+    summary: "Read input, loop, use maps and slices, and write the programs interviews ask for.",
+    colour: "#00859c",
+    monogram: "Go",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  spring_boot: {
+    name: "Spring Boot",
+    title: "Practice Java",
+    summary:
+      "Java programs on real input and output: strings, collections, classes and algorithms.",
+    colour: "#3f7a1c",
+    monogram: "Jv",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  django: {
+    name: "Django",
+    title: "Practice Python",
+    summary:
+      "Python programs on real input and output: strings, lists, dictionaries and algorithms.",
+    colour: "#0c4b33",
+    monogram: "Py",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  fastapi: {
+    name: "FastAPI",
+    title: "Practice Python",
+    summary:
+      "Python programs on real input and output: strings, lists, dictionaries and algorithms.",
+    colour: "#05796c",
+    monogram: "Py",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
+  aspnet: {
+    name: "ASP.NET Core",
+    title: "Practice C#",
+    summary: "C# programs on real input and output: strings, collections, classes and algorithms.",
+    colour: "#512bd4",
+    monogram: "C#",
+    ink: "light",
+    level: "Beginner to advanced",
+  },
 };
 
 export const practiceName = (courseId: string) => PRACTICE_META[courseId]?.name ?? courseId;

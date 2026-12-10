@@ -51,6 +51,7 @@ import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
 import { TopBar } from "./TopBar";
 import { tourDone } from "./tour-state";
+import { PRACTICE_META } from "../dashboard/practice-meta";
 
 // Tests and the placement offer are rare visits: their code loads when they open.
 const TestRoom = lazy(() =>
@@ -1000,14 +1001,9 @@ function AllDone() {
   );
 }
 
-const PRACTICE_TOPICS: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-  react: "React",
-  node_express: "Node.js and Express",
-  postgresql: "PostgreSQL",
-};
+const PRACTICE_TOPICS: Record<string, string> = Object.fromEntries(
+  Object.entries(PRACTICE_META).map(([id, meta]) => [id, meta.name]),
+);
 
 /** The course a practice problem belongs to, by name, from its module id (`practice-<course>`). */
 function practiceTopic(moduleId: string, courses: WorkspaceData["courses"]): string {
@@ -1020,14 +1016,12 @@ function practiceTopic(moduleId: string, courses: WorkspaceData["courses"]): str
 }
 
 /** Short names for practice set titles ("Practice SQL", not "Practice PostgreSQL"). */
-const PRACTICE_TITLES: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-  react: "React",
-  node_express: "Express",
-  postgresql: "SQL",
-};
+const PRACTICE_TITLES: Record<string, string> = Object.fromEntries(
+  Object.entries(PRACTICE_META).map(([id, meta]) => [
+    id,
+    id === "postgresql" ? "SQL" : meta.title.replace(/^Practice /, ""),
+  ]),
+);
 
 /** What Witty says when it reacts. A few of each, so it doesn't repeat itself every time. */
 const SOLVED_LINES = [

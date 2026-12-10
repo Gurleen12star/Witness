@@ -18,6 +18,7 @@ export const PRACTICE_COURSES = [
   "react",
   "node_express",
   "postgresql",
+  "mysql",
 ] as const;
 export type PracticeCourse = (typeof PRACTICE_COURSES)[number];
 
@@ -222,7 +223,11 @@ export const PRACTICE_SECTIONS: Record<
       tags: ["coalesce", "strings", "dates", "union", "distinct"],
     },
   ],
+  /** Filled in below: MySQL practice uses the same topics as PostgreSQL. */
+  mysql: [],
 };
+
+PRACTICE_SECTIONS.mysql = PRACTICE_SECTIONS.postgresql;
 
 /**
  * The topic a problem is listed under: the topic of its first tag that has one (a problem's first
@@ -248,6 +253,7 @@ const CODES: Record<PracticeCourse, string> = {
   react: "re",
   node_express: "no",
   postgresql: "pg",
+  mysql: "my",
 };
 export const practiceId = (courseId: PracticeCourse, slug: string) =>
   `p-${CODES[courseId]}-${slug}`;

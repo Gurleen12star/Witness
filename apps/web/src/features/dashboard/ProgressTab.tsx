@@ -1,18 +1,14 @@
 import { PRACTICE_COURSES } from "@witness/content";
 import type { DashboardData } from "./DashboardPage";
 import { count, courseState, practiceTally, reportOf, type Route } from "./model";
+import { PRACTICE_META } from "./practice-meta";
 import { Bar, DifficultyLabel, Figure, Heatmap, Panel, TabHeading } from "./parts";
 
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
-const PRACTICE_NAMES: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-  react: "React",
-  node_express: "Node.js and Express",
-  postgresql: "PostgreSQL",
-};
+const PRACTICE_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(PRACTICE_META).map(([id, meta]) => [id, meta.name]),
+);
 
 /** The Progress tab: the whole year of attendance, every course, and practice by difficulty. */
 export function ProgressTab({ data, onNavigate }: Props) {
