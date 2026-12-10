@@ -22,10 +22,31 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
  * PostgreSQL.
  */
 /** The languages a lesson shows code in. */
-export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text";
+export type CodeLanguage =
+  "html" | "css" | "javascript" | "jsx" | "sql" | "python" | "java" | "go" | "csharp" | "text";
 
 /** `mongo` is JavaScript with a `db` in front of it: an in-memory MongoDB, as in mongosh. */
-export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql" | "mongo";
+export type RunLanguage =
+  | "html"
+  | "javascript"
+  | "react"
+  | "node"
+  | "sql"
+  | "mongo"
+  | "python"
+  | "java"
+  | "go"
+  | "csharp"
+  | "mysql";
+
+/** Languages that run on a Witness server, not in the browser: a compiler or interpreter for each. */
+export const NATIVE_LANGUAGES = ["python", "java", "go", "csharp"] as const;
+export type NativeLanguage = (typeof NATIVE_LANGUAGES)[number];
+export const isNativeLanguage = (language: string): language is NativeLanguage =>
+  (NATIVE_LANGUAGES as readonly string[]).includes(language);
+/** Languages whose answers are worked out on the server: the native ones, and MySQL. */
+export const isServerLanguage = (language: string): boolean =>
+  isNativeLanguage(language) || language === "mysql";
 
 /** What a set of files is for, from the files themselves (a snippet in a lesson has no task). */
 export function languageOfFiles(files: Files): RunLanguage {
@@ -50,6 +71,11 @@ export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
   react: "App.jsx",
   sql: "answer.sql",
   mongo: "script.js",
+  python: "main.py",
+  java: "Main.java",
+  go: "main.go",
+  csharp: "Program.cs",
+  mysql: "answer.sql",
 };
 export type FileName = (typeof FILE_NAMES)[number];
 /**
