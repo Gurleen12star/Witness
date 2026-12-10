@@ -1,5 +1,6 @@
 import {
   EXPRESS_RUNTIME,
+  MONGO_RUNTIME,
   NODE_RUNTIME,
   REACT_ENTRY,
   SCENARIO_RUNTIME,
@@ -299,6 +300,8 @@ async function runScript(
   };
   try {
     evalSetup(TIMERS, "timers.js");
+    // MongoDB tasks are plain JavaScript with an in-memory `db` in front of it.
+    if (language === "mongo") evalSetup(MONGO_RUNTIME, "mongo.js");
     let code = files["script.js"] ?? "";
     let name = "script.js";
     if (web) {
