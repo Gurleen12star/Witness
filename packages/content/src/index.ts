@@ -56,6 +56,27 @@ import { getPlacement, type PlacementTest, type PlacementView } from "./placemen
 
 export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 export {
+  addDays,
+  areaOf,
+  ATTENDANCE_DAYS,
+  ATTENDANCE_ZONE,
+  attendanceFrom,
+  bundlesFor,
+  dayOf,
+  GITHUB_NAME,
+  isCourseId,
+  PROFILE_LIMITS,
+  TRACK_COURSES,
+} from "./dashboard.js";
+export type {
+  ActivityDay,
+  Attendance,
+  Bundle,
+  CourseArea,
+  PracticeStatus,
+  ProfileDetails,
+} from "./dashboard.js";
+export {
   getPlacement,
   PLACEMENT_PASS,
   PLACEMENTS,
