@@ -4,7 +4,9 @@ import { advancedSpecs } from "./tasks-advanced.js";
 import { foundationSpecs } from "./tasks-foundation.js";
 import { intermediateSpecs } from "./tasks-intermediate.js";
 
-const all = [...foundationSpecs, ...intermediateSpecs, ...advancedSpecs].map(vueTask);
+const all = [...foundationSpecs, ...intermediateSpecs, ...advancedSpecs].map((spec) =>
+  vueTask(spec),
+);
 
 /** Every Vue task: three for each of the nine modules, and six for each level test. */
 export const vueTasks: Task[] = all.map((entry) => entry.task);

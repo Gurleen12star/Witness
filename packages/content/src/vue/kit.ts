@@ -1,4 +1,13 @@
-import type { Block, Check, Difficulty, Files, Lesson, Task, TaskPrivate } from "@witness/shared";
+import type {
+  Block,
+  Check,
+  Difficulty,
+  Files,
+  Lesson,
+  RunLanguage,
+  Task,
+  TaskPrivate,
+} from "@witness/shared";
 import { check, p } from "../helpers.js";
 
 export type Quiz = [question: string, options: string[], answer: number, why: string];
@@ -23,6 +32,7 @@ export function lesson(
   blocks: Block[],
   tryit: { code: string; prompt: string },
   quiz: [Quiz, Quiz],
+  language: RunLanguage = "vue",
 ): Lesson {
   return {
     id,
@@ -30,7 +40,7 @@ export function lesson(
     minutes,
     blocks: [
       ...blocks,
-      { type: "tryit", language: "vue", code: tryit.code, prompt: tryit.prompt },
+      { type: "tryit", language, code: tryit.code, prompt: tryit.prompt },
       ...quiz.map(([question, options, answer, why], at) =>
         check(`${id}-${at === 0 ? "a" : "b"}`, question, options, answer, why),
       ),
@@ -59,14 +69,17 @@ export type VueSpec = {
 export const sfc = (template: string, script = "", style = ""): string =>
   `${script ? `<script setup>\n${script}\n</script>\n\n` : ""}<template>\n${template}\n</template>${style ? `\n\n<style>\n${style}\n</style>` : ""}\n`;
 
-export function vueTask(spec: VueSpec): { task: Task; secret: TaskPrivate } {
+export function vueTask(
+  spec: VueSpec,
+  language: RunLanguage = "vue",
+): { task: Task; secret: TaskPrivate } {
   return {
     task: {
       id: spec.id,
       moduleId: spec.module,
       difficulty: spec.difficulty,
       title: spec.title,
-      language: "vue",
+      language,
       statement: spec.text.map(p),
       examples: spec.example ? [{ input: spec.example[0], output: spec.example[1] }] : [],
       starter: spec.starter,
