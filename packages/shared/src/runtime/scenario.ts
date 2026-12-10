@@ -282,6 +282,13 @@ function scenarioRuntime() {
           el.dispatchEvent(event("change"));
         } else if ("select" in step) {
           const el = find(step.select);
+          // An option without a value attribute takes its text as its value in a browser; the
+          // server's small DOM doesn't, so write the browser's answer in before choosing.
+          if (el.tagName === "SELECT") {
+            for (const option of Array.from(el.querySelectorAll("option")) as any[])
+              if (!option.hasAttribute("value"))
+                option.setAttribute("value", String(option.textContent ?? "").trim());
+          }
           setValue(el, step.value);
           if (el.tagName === "SELECT" && el.value !== step.value) {
             const options = Array.from(el.querySelectorAll("option")) as any[];
