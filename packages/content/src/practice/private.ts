@@ -11,6 +11,7 @@ import { cssPractice2Private } from "./css-2.private.js";
 import { cssPractice3Private } from "./css-3.private.js";
 import { htmlPractice3Private } from "./html-3.private.js";
 import { reactPractice2Private } from "./react-2.private.js";
+import { reactPractice3Private } from "./react-3.private.js";
 import { nodePractice2Private } from "./node-2.private.js";
 import { nodePracticePrivate } from "./node.private.js";
 import { pgPracticePrivate } from "./postgres.private.js";
@@ -30,6 +31,7 @@ export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
   ...cssPractice3Private,
   ...htmlPractice3Private,
   ...reactPractice2Private,
+  ...reactPractice3Private,
   ...nodePractice2Private,
   ...reactPracticePrivate,
   ...nodePracticePrivate,

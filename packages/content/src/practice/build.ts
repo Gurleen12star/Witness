@@ -47,7 +47,7 @@ export const PRACTICE_SECTIONS: Record<
     {
       title: "Text and structure",
       summary: "Headings, paragraphs, lists and the page itself.",
-      tags: ["headings", "paragraphs", "lists", "structure", "head"],
+      tags: ["headings", "paragraphs", "lists", "structure", "head", "text"],
     },
     {
       title: "Links and images",
@@ -59,7 +59,12 @@ export const PRACTICE_SECTIONS: Record<
     {
       title: "Meaning and access",
       summary: "Elements that say what they are.",
-      tags: ["semantics", "accessibility"],
+      tags: ["semantics", "semantic", "accessibility"],
+    },
+    {
+      title: "Media and interaction",
+      summary: "Sound, video, drawings and elements that respond.",
+      tags: ["media", "interaction"],
     },
   ],
   css: [
@@ -74,7 +79,7 @@ export const PRACTICE_SECTIONS: Record<
     {
       title: "States and position",
       summary: "Hover, focus, sticky and stacking.",
-      tags: ["pseudo-classes", "states", "position"],
+      tags: ["pseudo-classes", "states", "position", "accessibility"],
     },
     {
       title: "Responsive design",
@@ -136,6 +141,16 @@ export const PRACTICE_SECTIONS: Record<
       title: "Derived values",
       summary: "Work it out while rendering, don't store it twice.",
       tags: ["derived values"],
+    },
+    {
+      title: "Components and props",
+      summary: "Split the page into parts that take inputs.",
+      tags: ["components", "props"],
+    },
+    {
+      title: "Hooks",
+      summary: "Effects, refs, reducers and context.",
+      tags: ["hooks", "context"],
     },
   ],
   node_express: [

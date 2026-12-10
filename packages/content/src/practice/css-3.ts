@@ -895,7 +895,7 @@ export const cssPractice3: Task[] = rows([
     "One item lower",
     [
       "One item can override the row's alignment.",
-      "align-self",
+      "The property is align-self.",
       ".stack { display: flex; height: 120px; align-items: center; } .b { align-self: flex-end; }",
     ],
   ],
@@ -1183,7 +1183,7 @@ export const cssPractice3: Task[] = rows([
     "Visited links",
     [
       "There's a pseudo-class for visited links.",
-      "a:visited",
+      "The selector is a:visited.",
       "a { color: #1d4ed8; } a:visited { color: #6d28d9; }",
     ],
   ],
@@ -1280,7 +1280,7 @@ export const cssPractice3: Task[] = rows([
     "A bar that stays",
     [
       "Sticky needs an edge to stick to.",
-      "top: 0;",
+      "Set top: 0; so it has an edge to stick to.",
       ".menu { position: sticky; top: 0; z-index: 10; }",
     ],
   ],
@@ -1394,7 +1394,7 @@ export const cssPractice3: Task[] = rows([
     "A disabled field",
     [
       "There's a pseudo-class for disabled controls.",
-      ":disabled",
+      "Use the :disabled pseudo-class.",
       ".primary:disabled { opacity: 0.5; cursor: not-allowed; }",
     ],
   ],

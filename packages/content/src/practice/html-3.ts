@@ -109,7 +109,7 @@ export const htmlPractice3: Task[] = rows([
     "A divider line",
     [
       "There's an element for a break between topics.",
-      "<hr />",
+      "Use <hr /> between the two paragraphs.",
       "<p>Part one</p> <hr /> <p>Part two</p>",
     ],
   ],
@@ -503,7 +503,11 @@ export const htmlPractice3: Task[] = rows([
       attr("img", "alt", "The alt is empty", ""),
     ],
     "A decorative picture",
-    ["An empty alt says 'ignore me'.", 'alt=""', '<img src="swirl.png" alt="" />'],
+    [
+      "An empty alt says 'ignore me'.",
+      'Write alt="" with nothing between the quotes.',
+      '<img src="swirl.png" alt="" />',
+    ],
   ],
   [
     "image-map-link",
@@ -1005,7 +1009,11 @@ export const htmlPractice3: Task[] = rows([
       text("p[hidden]", "The hidden one", "Secret"),
     ],
     "Hide it from everyone",
-    ["hidden is a boolean attribute.", "<p hidden>", "<p hidden>Secret</p> <p>Visible</p>"],
+    [
+      "hidden is a boolean attribute.",
+      "Write it like <p hidden>.",
+      "<p hidden>Secret</p> <p>Visible</p>",
+    ],
   ],
   [
     "data-attributes",
@@ -1438,6 +1446,10 @@ export const htmlPractice3: Task[] = rows([
     "Show the long word `Super` + `cali` + `fragilistic` in one paragraph, with a `wbr` between each part so it can break there.",
     [count("wbr", "Two word-break hints", 2, 2), count("p", "One paragraph", 1, 1)],
     "Where a long word may break",
-    ["wbr is an optional break.", "<wbr />", "<p>Super<wbr />cali<wbr />fragilistic</p>"],
+    [
+      "wbr is an optional break.",
+      "Put <wbr /> between the parts.",
+      "<p>Super<wbr />cali<wbr />fragilistic</p>",
+    ],
   ],
 ]);
