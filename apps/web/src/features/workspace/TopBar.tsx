@@ -65,7 +65,7 @@ export function TopBar({
       <a
         href={dashboard}
         aria-label="Back to your dashboard"
-        className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[0.8125rem] font-medium text-ink transition-colors hover:border-ink hover:bg-surface"
+        className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-[0.8125rem] md:px-3 font-medium text-ink transition-colors hover:border-ink hover:bg-surface"
       >
         <svg
           aria-hidden="true"
@@ -187,7 +187,7 @@ function ProgressRing({ share }: { share: number }) {
   const circumference = 2 * Math.PI * r;
   return (
     <div
-      className="flex shrink-0 items-center gap-1.5"
+      className="hidden shrink-0 items-center gap-1.5 sm:flex"
       role="img"
       aria-label={`Course ${percent}% done`}
     >
