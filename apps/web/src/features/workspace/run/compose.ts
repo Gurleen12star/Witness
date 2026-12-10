@@ -40,6 +40,8 @@ export function composePage(
    * scenario to let them through, so "Loading..." can be checked; without, they come after a moment.
    */
   scenario?: { api?: ApiMock; hold: boolean },
+  /** Code that runs before the student's, such as the in-memory MongoDB for its tasks. */
+  before?: string,
 ): Composed {
   const problems: ComposeProblem[] = [];
   const expose = exposeFunctions(functions);
@@ -53,7 +55,9 @@ export function composePage(
     return `<script>${safeInScript(result.code)}${expose}</script>`;
   };
 
-  const prelude = `<script>${safeInScript(preludeScript)}</script>`;
+  const prelude = `<script>${safeInScript(preludeScript)}</script>${
+    before ? `<script>${safeInScript(before)}</script>` : ""
+  }`;
   const html = files[entry];
 
   if (html === undefined) {

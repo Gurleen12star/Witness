@@ -14,6 +14,7 @@ import {
   judgeOutput,
   judgeScenario,
   judgeSql,
+  MONGO_RUNTIME,
   scenarioArgs,
   usesModules,
 } from "@witness/shared";
@@ -180,6 +181,7 @@ export class Runner {
             fns,
             entry,
             usesPage ? { ...(previewApi ? { api: previewApi } : {}), hold: false } : undefined,
+            language === "mongo" ? MONGO_RUNTIME : undefined,
           );
     const result: RunResult = {
       id,

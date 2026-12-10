@@ -865,6 +865,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
   react: "React (JSX)",
   node: "Node.js",
   sql: "PostgreSQL",
+  mongo: "MongoDB",
 };
 
 /** The strip along the bottom, as in an editor: the language, where the cursor is, how it ran. */

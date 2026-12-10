@@ -34,6 +34,7 @@ const TRY_LANGUAGE: Record<RunLanguage, CodeLanguage> = {
   node: "javascript",
   react: "jsx",
   sql: "sql",
+  mongo: "javascript",
 };
 
 const tryButton =
