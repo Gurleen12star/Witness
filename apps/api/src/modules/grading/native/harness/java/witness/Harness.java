@@ -243,7 +243,37 @@ public final class Harness {
         return out;
     }
 
+    /** Runs the request through every filter bean, then the matching route. */
     static Reply dispatch(String verb, String path, Map<String, String> query, Map<String, String> headers, String body) {
+        List<org.springframework.web.filter.OncePerRequestFilter> filters = new ArrayList<>();
+        for (Object bean : beans.values()) if (bean instanceof org.springframework.web.filter.OncePerRequestFilter filter) filters.add(filter);
+        if (filters.isEmpty()) return route(verb, path, query, headers, body);
+        jakarta.servlet.http.HttpServletRequest request = new jakarta.servlet.http.HttpServletRequest(verb, path, query, headers);
+        jakarta.servlet.http.HttpServletResponse response = new jakarta.servlet.http.HttpServletResponse();
+        Reply[] inner = new Reply[1];
+        jakarta.servlet.FilterChain chain = new jakarta.servlet.FilterChain() {
+            int next = 0;
+            public void doFilter(jakarta.servlet.http.HttpServletRequest r, jakarta.servlet.http.HttpServletResponse s)
+                throws java.io.IOException, jakarta.servlet.ServletException {
+                if (next < filters.size()) filters.get(next++).doFilter(r, s, this);
+                else inner[0] = route(verb, path, query, headers, body);
+            }
+        };
+        try {
+            chain.doFilter(request, response);
+        } catch (Throwable failure) {
+            return handle(failure, path);
+        }
+        if (inner[0] == null) {
+            Map<String, String> own = new LinkedHashMap<>(response.headerMap());
+            return new Reply(response.getStatus(), response.bodyText(), own);
+        }
+        Map<String, String> merged = new LinkedHashMap<>(inner[0].headers());
+        merged.putAll(response.headerMap());
+        return new Reply(response.statusWasSet() ? response.getStatus() : inner[0].status(), inner[0].body(), merged);
+    }
+
+    static Reply route(String verb, String path, Map<String, String> query, Map<String, String> headers, String body) {
         List<Route> byPath = new ArrayList<>();
         Route chosen = null;
         Matcher found = null;
