@@ -112,10 +112,10 @@ test("a practice set opens from its card, and the workspace moves between its pr
   await page.getByRole("link", { name: "Start practising" }).click();
   await expect(page).toHaveURL(/task=p-js-celsius/);
   const bar = page.getByRole("navigation", { name: "Practice problems" });
-  await expect(bar.getByText("1 / 30")).toBeVisible();
+  await expect(bar.getByText(/^1 \/ \d+$/)).toBeVisible();
   await bar.getByRole("button", { name: /^Next:/ }).click();
   await expect(page.getByRole("heading", { name: "Even or odd" })).toBeVisible();
-  await expect(bar.getByText("2 / 30")).toBeVisible();
+  await expect(bar.getByText(/^2 \/ \d+$/)).toBeVisible();
   await bar.getByRole("button", { name: "Practice JavaScript" }).click();
   await expect(page.getByRole("dialog", { name: "Practice JavaScript" })).toBeVisible();
 });

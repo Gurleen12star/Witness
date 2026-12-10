@@ -15,21 +15,22 @@ const call = (fn: string, args: JsonValue[], expected: JsonValue): Check => ({
 });
 
 describe("grading on the server", () => {
-  it("passes every reference answer against all its checks", async () => {
-    for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {
+  // One test per task, so each has its own time limit and a failure names its task.
+  it.each(Object.keys(TASKS_PRIVATE))(
+    "course task %s: the reference answer passes every check",
+    async (id) => {
+      const secret = TASKS_PRIVATE[id];
       const task = getTask(id);
-      if (!task) throw new Error(id);
+      if (!task || !secret) throw new Error(id);
       const results = await quickjsGrader.grade(
         secret.solution,
         [...task.visibleChecks, ...secret.hiddenChecks],
         task.language,
       );
-      expect(
-        results.filter((result) => !result.passed),
-        id,
-      ).toEqual([]);
-    }
-  }, 180_000);
+      expect(results.filter((result) => !result.passed)).toEqual([]);
+    },
+    30_000,
+  );
 
   // One test per problem, so each has its own time limit and a failure names its problem.
   it.each(Object.keys(PRACTICE_PRIVATE))(
@@ -47,21 +48,21 @@ describe("grading on the server", () => {
     30_000,
   );
 
-  it("fails every starter, so no task is solved before the student starts", async () => {
-    for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {
+  it.each(Object.keys(TASKS_PRIVATE))(
+    "course task %s: the starter fails, so nothing is solved before the student starts",
+    async (id) => {
+      const secret = TASKS_PRIVATE[id];
       const task = getTask(id);
-      if (!task) throw new Error(id);
+      if (!task || !secret) throw new Error(id);
       const results = await quickjsGrader.grade(
         task.starter,
         [...task.visibleChecks, ...secret.hiddenChecks],
         task.language,
       );
-      expect(
-        results.some((result) => !result.passed),
-        id,
-      ).toBe(true);
-    }
-  }, 180_000);
+      expect(results.some((result) => !result.passed)).toBe(true);
+    },
+    30_000,
+  );
 
   it("runs a page's scripts after the page is built, then uses the page like a person", async () => {
     const page = (placement: "head" | "body") =>

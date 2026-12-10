@@ -118,7 +118,9 @@ test("a task can be tried before its lessons, and the lessons are suggested firs
   await expect(page.locator("#task-title")).toBeVisible();
   await expect(page.getByText("We suggest the lessons first.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open the lesson" })).toBeVisible();
-  // Nothing is locked: the editor is there, ready to type in.
+  // Nothing is locked: the editor is there, ready to type in (on a phone, under the Code tab).
+  const codeTab = page.getByRole("button", { name: "Code", exact: true });
+  if (await codeTab.isVisible()) await codeTab.click();
   await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled();
 });
 
@@ -419,7 +421,7 @@ test.describe("placement: skipping what a student knows", () => {
     await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
     await expect(offer).toBeHidden();
     // The tests are still in the course map.
-    await page.getByRole("button", { name: /course map/i }).click();
+    await page.getByRole("button", { name: "Open the course map" }).click();
     await expect(page.getByRole("button", { name: /Placement test/ }).first()).toBeVisible();
     expect(problems).toEqual([]);
   });
@@ -467,7 +469,7 @@ test.describe("placement: skipping what a student knows", () => {
     await expect(page.getByRole("navigation", { name: "You are here" })).toContainText(
       "Links and images",
     );
-    await page.getByRole("button", { name: /course map/i }).click();
+    await page.getByRole("button", { name: "Open the course map" }).click();
     await expect(page.getByText("Skipped", { exact: true })).toHaveCount(2);
   });
 });
