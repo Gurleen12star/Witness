@@ -58,10 +58,12 @@ describe("where a student is", () => {
     expect(lessonsDone(module, { ...none, skipped: ["html-1"] })).toBe(true);
     expect(nextLesson(module, { ...none, skipped: ["html-1"] })).toBeUndefined();
     expect(testState(foundation)).toBe("open");
-    // A level whose modules are written has an open test; one that is not written yet is "soon".
+    // A level whose modules are written has an open test; every stack course is written now.
     expect(testState(need(html.levels[1]))).toBe("open");
-    const nextjs = need(COURSES.filter((course) => course.id === "nextjs").map(outlineOf)[0]);
-    expect(testState(need(nextjs.levels[0]))).toBe("soon");
+    for (const id of ["nextjs", "angular", "vue"]) {
+      const course = need(COURSES.filter((entry) => entry.id === id).map(outlineOf)[0]);
+      for (const level of course.levels) expect(testState(level), `${id} ${level.id}`).toBe("open");
+    }
   });
 
   it("counts a course's share done over its written lessons and tasks", () => {
