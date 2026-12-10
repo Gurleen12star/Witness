@@ -1,6 +1,7 @@
-import type { PublicTask } from "@witness/content";
+import type { ExecResult, PublicTask } from "@witness/content";
 import {
   ENTRY_FILE,
+  isServerLanguage,
   FILE_NAMES,
   isFilePath,
   languageOfFiles,
@@ -120,8 +121,10 @@ export function CodeArea({
   const project = Boolean(task?.project);
   // What the code is: a web page, a script, an Express server, a React app or SQL.
   const language = task?.language ?? languageOfFiles(files);
-  const stack = language === "node" || language === "react" || language === "sql";
-  const canAddFiles = project || language === "node" || language === "react";
+  const server = isServerLanguage(language);
+  const stack = language === "node" || language === "react" || language === "sql" || server;
+  const canAddFiles =
+    project || language === "node" || language === "react" || (server && language !== "mysql");
   // A script written as modules gives the student every file it imports from.
   const modules =
     !stack && Object.keys(files).some((name) => !(FILE_NAMES as readonly string[]).includes(name));
@@ -234,6 +237,73 @@ export function CodeArea({
       const checks = record ? (task?.visibleChecks ?? []) : [];
       const shown = page ?? (target[entry] !== undefined ? entry : "index.html");
       try {
+        if (server) {
+          // These run on a server: only when the student asks, and a submit is graded there too.
+          if (!record || record === "submit") {
+            const empty: RunResult = {
+              id: lastRun.current,
+              files: target,
+              logs: [],
+              steps: [],
+              problems: [],
+              timedOut: false,
+              results: [],
+              startedAt: Date.now(),
+            };
+            return empty;
+          }
+          const draft = { files: target, flowchart: editor.flowchart };
+          let done: ExecResult;
+          try {
+            done = task
+              ? await source.exec(task.id, draft)
+              : await source.snippet(language, target);
+          } catch (failure) {
+            done = {
+              results: [],
+              printed: [],
+              problems: [failure instanceof Error ? failure.message : "It could not run."],
+              table: null,
+            };
+          }
+          const outcome: RunResult = {
+            id: ++lastRun.current,
+            files: target,
+            logs: [
+              ...done.problems.map((text): LogLine => ({
+                level: "error",
+                text,
+                at: null,
+                uncaught: true,
+              })),
+              ...done.printed.map((text): LogLine => ({ level: "log", text, at: null })),
+            ],
+            steps: [],
+            problems: [],
+            timedOut: false,
+            results: done.results,
+            startedAt: Date.now(),
+            ...(done.table ? { table: done.table } : {}),
+          };
+          setLive([]);
+          setResult(outcome);
+          setReplayed(outcome);
+          setMinimised(false);
+          setTab(language === "mysql" ? "result" : checks.length ? "tests" : "console");
+          onRan?.(outcome);
+          if (refId) {
+            source
+              .recordRun({
+                refId,
+                mode,
+                files: target,
+                flowchart: editor.flowchart,
+                results: outcome.results,
+              })
+              .then(refreshHistory, () => undefined);
+          }
+          return outcome;
+        }
         // A page or app that talks to a server is shown with the task's pretend one, even when no
         // checks run, so the preview isn't left calling a server that isn't there.
         const api = task?.visibleChecks.find(
@@ -299,6 +369,7 @@ export function CodeArea({
       refreshHistory,
       entry,
       language,
+      server,
       setMinimised,
     ],
   );
@@ -352,7 +423,8 @@ export function CodeArea({
     // Folders and most files are lower case; a React component keeps its capital: Card.jsx.
     const typed = raw.trim().replace(/^\.?\//, "");
     const cut = typed.lastIndexOf("/") + 1;
-    const component = typed.endsWith(".jsx");
+    // A React component keeps its capital, and so does a Java or C# class: Card.jsx, Main.java.
+    const component = typed.endsWith(".jsx") || typed.endsWith(".java") || typed.endsWith(".cs");
     const path =
       typed.slice(0, cut).toLowerCase() +
       (component ? typed.slice(cut) : typed.slice(cut).toLowerCase());
@@ -362,7 +434,9 @@ export function CodeArea({
           ? "Name a component with a capital letter and end it in .jsx: like components/Card.jsx."
           : language === "node"
             ? "Use lower-case letters, numbers and dashes, folders separated by /, ending in .js: like routes/todos.js."
-            : "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
+            : server
+              ? `Name the file with its extension, like helpers${language === "python" ? ".py" : language === "go" ? ".go" : language === "java" ? "/Helpers.java" : "/Helpers.cs"}.`
+              : "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
       );
       return;
     }
@@ -532,7 +606,7 @@ export function CodeArea({
   const outputTabs: OutputTab[] = [
     ...(hasPage ? (["preview"] as const) : []),
     ...(language === "node" ? (["request"] as const) : []),
-    ...(language === "sql" ? (["result"] as const) : []),
+    ...(language === "sql" || language === "mysql" ? (["result"] as const) : []),
     "console",
     ...(task ? (["tests"] as const) : []),
     // Replay follows a web page or script line by line; the other languages have no such trace.
@@ -866,6 +940,11 @@ const LANGUAGE_NAMES: Record<string, string> = {
   node: "Node.js",
   sql: "PostgreSQL",
   mongo: "MongoDB",
+  python: "Python",
+  java: "Java",
+  go: "Go",
+  csharp: "C#",
+  mysql: "MySQL",
 };
 
 /** The strip along the bottom, as in an editor: the language, where the cursor is, how it ran. */

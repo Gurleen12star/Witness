@@ -2,7 +2,8 @@
  * A small highlighter for lesson code (HTML, CSS and JavaScript): enough to colour tags,
  * attributes, strings, keywords and comments, with no library. The editor uses Monaco instead.
  */
-export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text";
+export type { CodeLanguage } from "@witness/shared";
+import type { CodeLanguage } from "@witness/shared";
 export type TokenKind =
   | "comment"
   | "string"
@@ -295,7 +296,59 @@ function findTagEnd(code: string, from: number): number {
   return code.length;
 }
 
+const WORDS = (text: string) => new Set(text.split(" "));
+const KEYWORDS: Record<"python" | "java" | "go" | "csharp", Set<string>> = {
+  python: WORDS(
+    "def class return if elif else for while in not and or is import from as with try except finally raise pass break continue lambda yield async await None True False self",
+  ),
+  java: WORDS(
+    "public private protected static final class interface extends implements new return if else for while do switch case default break continue try catch finally throw throws void int long double float boolean char String import package this super null true false record enum var",
+  ),
+  go: WORDS(
+    "package import func return if else for range switch case default break continue go defer select chan map struct interface type var const nil true false make new len append",
+  ),
+  csharp: WORDS(
+    "using namespace public private protected internal static readonly class interface struct record enum new return if else for foreach while do switch case default break continue try catch finally throw void int long double float bool char string var async await null true false this base is as in out ref",
+  ),
+};
+
+/** A plain, fast colouring for the server-side languages in a lesson: keywords, strings, numbers. */
+function generic(code: string, language: keyof typeof KEYWORDS): Token[] {
+  const keywords = KEYWORDS[language];
+  const comment = language === "python" ? /^#[^\n]*/ : /^\/\/[^\n]*/;
+  const rules: [RegExp, TokenKind | ((match: string, rest: string) => TokenKind)][] = [
+    [comment, "comment"],
+    [/^\/\*[\s\S]*?(\*\/|$)/, "comment"],
+    [/^("""[\s\S]*?("""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`[^`]*`?)/, "string"],
+    [/^\d+(\.\d+)?/, "number"],
+    [
+      /^[A-Za-z_@][\w]*/,
+      (word, rest) => (keywords.has(word) ? "keyword" : /^\s*\(/.test(rest) ? "function" : "plain"),
+    ],
+    [/^[=+\-*/%<>!&|?:]+/, "operator"],
+  ];
+  const tokens: Token[] = [];
+  let i = 0;
+  outer: while (i < code.length) {
+    const rest = code.slice(i);
+    for (const [pattern, kind] of rules) {
+      const match = pattern.exec(rest);
+      if (match) {
+        const text = match[0];
+        push(tokens, typeof kind === "function" ? kind(text, rest.slice(text.length)) : kind, text);
+        i += text.length;
+        continue outer;
+      }
+    }
+    push(tokens, "plain", code[i] ?? "");
+    i += 1;
+  }
+  return tokens;
+}
+
 export function highlight(code: string, language: CodeLanguage): Token[] {
+  if (language === "python" || language === "java" || language === "go" || language === "csharp")
+    return generic(code, language);
   if (language === "sql") return sql(code);
   if (language === "jsx") return jsx(code);
   if (language === "html") return html(code);

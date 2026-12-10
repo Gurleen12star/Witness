@@ -35,6 +35,11 @@ const TRY_LANGUAGE: Record<RunLanguage, CodeLanguage> = {
   react: "jsx",
   sql: "sql",
   mongo: "javascript",
+  python: "python",
+  java: "java",
+  go: "go",
+  csharp: "csharp",
+  mysql: "sql",
 };
 
 const tryButton =

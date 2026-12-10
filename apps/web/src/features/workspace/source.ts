@@ -7,6 +7,7 @@ import type {
   CoachReply,
   CoachRun,
   Draft,
+  ExecResult,
   HintResult,
   TestResult,
   TestSession,
@@ -23,6 +24,7 @@ import type {
   IntegrityKind,
   Lesson,
   OnboardingDraft,
+  RunLanguage,
   Stack,
 } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
@@ -51,6 +53,10 @@ export interface LearnSource {
    * preview, with no server, scores the visible tests the browser just ran.
    */
   submit(taskId: string, draft: Draft, browserResults: CheckResult[]): Promise<SubmitResult>;
+  /** Runs a server-side task's visible tests (Python, Java, Go, C#, MySQL): the browser has no such engine. */
+  exec(taskId: string, draft: Draft): Promise<ExecResult>;
+  /** Runs a lesson's snippet in one of those languages. */
+  snippet(language: RunLanguage, files: Files): Promise<ExecResult>;
   /** Notes a refused paste, leaving the tab and the like, during a task or test. Never throws. */
   integrity(refId: string, kind: IntegrityKind): Promise<void>;
   tests: {
@@ -262,6 +268,17 @@ export function remoteSource(config: AuthConfig): LearnSource {
           post(draft),
         )
       ).submission,
+    exec: async (taskId, draft) =>
+      (
+        await call<{ exec: ExecResult }>(
+          config,
+          `learn/tasks/${encodeURIComponent(taskId)}/exec`,
+          post(draft),
+        )
+      ).exec,
+    snippet: async (language, files) =>
+      (await call<{ exec: ExecResult }>(config, "learn/snippets/run", post({ language, files })))
+        .exec,
     integrity: async (refId, kind) => {
       await call(config, "learn/integrity", post({ refId, kind })).catch(() => undefined);
     },

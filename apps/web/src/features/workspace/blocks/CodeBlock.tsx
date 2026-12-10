@@ -7,6 +7,10 @@ const NAMES: Record<CodeLanguage, string> = {
   javascript: "JavaScript",
   jsx: "React (JSX)",
   sql: "SQL",
+  python: "Python",
+  java: "Java",
+  go: "Go",
+  csharp: "C#",
   text: "Text",
 };
 

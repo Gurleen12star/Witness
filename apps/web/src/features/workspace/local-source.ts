@@ -393,6 +393,9 @@ async function openTask(id: string): Promise<Task | undefined> {
   return task && place?.module.ready ? task : undefined;
 }
 
+const NO_SERVER =
+  "Python, Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
+
 export function localSource(): LearnSource {
   return {
     local: true,
@@ -459,6 +462,12 @@ export function localSource(): LearnSource {
       store(saved);
       noteActivity();
       return Promise.resolve();
+    },
+    exec() {
+      return Promise.reject(new Error(NO_SERVER));
+    },
+    snippet() {
+      return Promise.reject(new Error(NO_SERVER));
     },
     recordRun(run) {
       const runs = loadRuns();
