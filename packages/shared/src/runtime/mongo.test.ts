@@ -434,3 +434,30 @@ describe("the harness", () => {
     expect(String(a.db.t.insertOne({}).insertedId)).toBe(String(b.db.t.insertOne({}).insertedId));
   });
 });
+
+describe("field paths through lists of documents", () => {
+  it("$sum and $size read every embedded value, as MongoDB does", () => {
+    const { db } = fresh();
+    db.o.insertOne({ items: [{ qty: 2 }, { qty: 5 }, { sku: "none" }] });
+    const [row] = db.o
+      .aggregate([{ $project: { _id: 0, total: { $sum: "$items.qty" }, n: { $size: "$items" } } }])
+      .toArray();
+    expect(row).toEqual({ total: 7, n: 3 });
+  });
+
+  it("lists the values of one field with $max, and keeps plain paths as they were", () => {
+    const { db, __mongo } = fresh();
+    db.o.insertOne({ a: { b: 4 }, items: [{ qty: 2 }, { qty: 9 }] });
+    const [row] = db.o
+      .aggregate([{ $project: { _id: 0, most: { $max: "$items.qty" }, b: "$a.b" } }])
+      .toArray();
+    expect(row).toEqual({ most: 9, b: 4 });
+    expect(__mongo({ c: "o", count: {} })).toBe(1);
+  });
+
+  it("answers questions about index keys in order", () => {
+    const { db, __mongo } = fresh();
+    db.s.createIndex({ course: 1, marks: -1 }, { name: "course_marks" });
+    expect(__mongo({ c: "s", indexKeys: true })).toEqual([["_id:1"], ["course:1", "marks:-1"]]);
+  });
+});

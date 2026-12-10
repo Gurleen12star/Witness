@@ -1,4 +1,4 @@
-import type { Check } from "@witness/shared";
+import type { Check, Files } from "@witness/shared";
 import { judgeSql } from "@witness/shared";
 import { getTask } from "@witness/content";
 import { TASKS_PRIVATE } from "@witness/content/private";
@@ -20,7 +20,7 @@ describe("MySQL course tasks", () => {
       const checks = [...task.visibleChecks, ...secret.hiddenChecks].filter(
         (check): check is Extract<Check, { kind: "sql" }> => check.kind === "sql",
       );
-      const run = async (files: Record<string, string>) => {
+      const run = async (files: Files) => {
         const outcomes = await runMysql(files, checks);
         return checks.map((check, at) =>
           judgeSql(check, outcomes[at] ?? { ok: false, error: "none" }),

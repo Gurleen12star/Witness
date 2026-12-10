@@ -351,12 +351,35 @@ function mongoRuntime() {
 
   /* ---------------------------------------------------------------- Expressions ($ in aggregate) */
 
+  /** `$a.b` in an expression: through a list of documents it gives the list of every `b`. */
+  const exprPath = (doc: any, path: string): any => {
+    if (!path.includes(".")) return getPath(doc, path);
+    const parts = path.split(".");
+    let at = doc;
+    for (let index = 0; index < parts.length; index += 1) {
+      const part = parts[index] as string;
+      if (Array.isArray(at) && !/^\d+$/.test(part)) {
+        const rest = parts.slice(index).join(".");
+        const found: any[] = [];
+        for (const item of at) {
+          const value = isObject(item) ? exprPath(item, rest) : undefined;
+          if (value !== undefined) found.push(value);
+        }
+        return found;
+      }
+      if (at === null || typeof at !== "object") return undefined;
+      at = at[part];
+      if (at === undefined) return undefined;
+    }
+    return at;
+  };
+
   const numeric = (value: any) => (value === null || value === undefined ? null : Number(value));
 
   const evaluate = (expr: any, doc: any): any => {
     if (typeof expr === "string") {
       if (expr.startsWith("$$")) return expr === "$$ROOT" || expr === "$$CURRENT" ? doc : undefined;
-      if (expr.charAt(0) === "$") return getPath(doc, expr.slice(1));
+      if (expr.charAt(0) === "$") return exprPath(doc, expr.slice(1));
       return expr;
     }
     if (Array.isArray(expr)) return expr.map((item) => evaluate(item, doc));
@@ -1276,6 +1299,10 @@ function mongoRuntime() {
     else if (spec.aggregate !== undefined) result = c.aggregate(spec.aggregate).toArray();
     else if (spec.distinct !== undefined) result = c.distinct(spec.distinct, spec.filter);
     else if (spec.indexes) result = c.getIndexes().map((index: any) => index.name);
+    else if (spec.indexKeys)
+      result = c
+        .getIndexes()
+        .map((index: any) => Object.keys(index.key).map((field) => `${field}:${index.key[field]}`));
     else if (spec.tryInsert !== undefined) {
       // Whether the collection would take this document: tried, then taken back out.
       try {

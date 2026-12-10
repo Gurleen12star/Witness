@@ -15,6 +15,7 @@ import { nodeTasksPrivate } from "./node/tasks.private.js";
 import { pgAdvancedTasksPrivate } from "./postgres/advanced-tasks.private.js";
 import { pgIntermediateTasksPrivate } from "./postgres/intermediate-tasks.private.js";
 import { pgTasksPrivate } from "./postgres/tasks.private.js";
+import { mongoMorePrivate } from "./mongo/more-tasks.js";
 import { mongoTasksPrivate } from "./mongo/tasks.private.js";
 import { mysqlTasksPrivate } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
@@ -39,6 +40,7 @@ export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...jsLevelTestsPrivate,
   ...pgTasksPrivate,
   ...mongoTasksPrivate,
+  ...mongoMorePrivate,
   ...mysqlTasksPrivate,
   ...Object.assign({}, ...SERVER_COURSES.map((course) => course.secrets)),
   ...pgIntermediateTasksPrivate,

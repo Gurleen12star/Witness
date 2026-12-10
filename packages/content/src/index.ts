@@ -51,6 +51,8 @@ import { reactLessons } from "./react/lessons.js";
 import { reactTasks } from "./react/tasks.js";
 import { pgTasks } from "./postgres/tasks.js";
 import { mongoLessons } from "./mongo/lessons.js";
+import { mongoMoreLessons } from "./mongo/more-lessons.js";
+import { mongoMoreTasks } from "./mongo/more-tasks.js";
 import { mongoTasks } from "./mongo/tasks.js";
 import { mysqlLessons } from "./mysql/lessons.js";
 import { mysqlTasks } from "./mysql/tasks.js";
@@ -127,6 +129,7 @@ export const LESSONS: Lesson[] = [
   ...jsAdvancedLessons,
   ...pgLessons,
   ...mongoLessons,
+  ...mongoMoreLessons,
   ...mysqlLessons,
   ...SERVER_LESSONS,
   ...pgIntermediateLessons,
@@ -151,6 +154,7 @@ export const TASKS: Task[] = [
   ...jsLevelTestTasks,
   ...pgTasks,
   ...mongoTasks,
+  ...mongoMoreTasks,
   ...mysqlTasks,
   ...SERVER_COURSES.flatMap((course) => course.tasks),
   ...pgIntermediateTasks,
