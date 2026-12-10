@@ -15,6 +15,7 @@ export * from "./runtime/express.js";
 export * from "./runtime/scenario.js";
 export * from "./runtime/node.js";
 export * from "./runtime/react.js";
+export * from "./runtime/vue.js";
 export * from "./runtime/mongo.js";
 export * from "./runtime/sql.js";
 export * from "./runtime/stack.js";

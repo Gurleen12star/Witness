@@ -38,6 +38,7 @@
     "react18": "npm:react@18.3.1",
     "sucrase": "3.35.1",
     "uuid": "^14.0.3",
+    "vue": "^3.5.47",
     "zod": "^4.6.7"
   },
   "devDependencies": {

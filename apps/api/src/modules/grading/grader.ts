@@ -11,6 +11,8 @@ import {
   bundleStack,
   locateLine,
   reactRuntimeSource,
+  vueRuntimeSource,
+  VUE_ENTRY,
   judgeCall,
   judgeFiles,
   judgeOutput,
@@ -67,6 +69,14 @@ const REACT_LIMITS = { memoryBytes: 192 * 1024 * 1024, stackBytes: 512 * 1024, l
 const require = createRequire(import.meta.url);
 const asset = (path: string) => readFileSync(path, "utf8");
 let libraries: { dom: string; react: string; reactDom: string } | null = null;
+let vueLibrary: string | null = null;
+/** Vue 3's full browser build (it includes the template compiler), read once. */
+const vueSource = () => {
+  vueLibrary ??= asset(
+    join(dirname(require.resolve("vue/package.json")), "dist/vue.global.prod.js"),
+  );
+  return vueLibrary;
+};
 /** React 18, and linkedom (a small DOM, bundled by `pnpm vendor`), read once. */
 function reactLibraries() {
   libraries ??= {
@@ -216,7 +226,7 @@ async function runScript(
   // next, and code that runs out of memory can't leave a shared engine broken.
   const module = await newQuickJSWASMModule();
   const runtime = module.newRuntime();
-  const big = language === "react" || web !== false;
+  const big = language === "react" || language === "vue" || web !== false;
   runtime.setMemoryLimit(big ? REACT_LIMITS.memoryBytes : LIMITS.memoryBytes);
   runtime.setMaxStackSize(big ? REACT_LIMITS.stackBytes : LIMITS.stackBytes);
   const vm = runtime.newContext();
@@ -242,6 +252,7 @@ async function runScript(
   const node = language === "node";
   const modular = !web && language === "javascript" && usesModules(files);
   const react = language === "react";
+  const vue = language === "vue";
   let bundle: ReturnType<typeof bundleFor> | null = null;
   const where = (stack: string | undefined) => {
     if (!bundle || !stack) return "";
@@ -329,15 +340,27 @@ async function runScript(
         code = `${bundle.script}${exposeExports("script.js")}`;
         name = "bundle.js";
       }
-    } else if (node || react) {
-      const entry = react ? REACT_ENTRY : NODE_ENTRY;
+    } else if (node || react || vue) {
+      const entry = react ? REACT_ENTRY : vue ? VUE_ENTRY : NODE_ENTRY;
       if (files[entry] === undefined) {
-        error = `There is no ${entry}. Make a file with that name: it is where ${react ? "the app" : "the server"} starts.`;
+        error = `There is no ${entry}. Make a file with that name: it is where ${react || vue ? "the app" : "the server"} starts.`;
       } else {
         bundle = bundleFor(files, language);
         const broken = bundle.problems[0];
         if (broken) throw new Error(`${broken.file}: ${broken.message}`);
-        if (react) {
+        if (vue) {
+          evalSetup(BROWSER_SHIMS, "shims.js");
+          evalSetup(reactLibraries().dom, "dom.js");
+          evalSetup(MAKE_DOCUMENT, "document.js");
+          // Vue asks `instanceof SVGElement` when it sets attributes, and `instanceof Document` when it
+          // updates an input; the small DOM has neither class.
+          evalSetup(
+            "globalThis.SVGElement = globalThis.SVGElement || function SVGElement() {}; globalThis.MathMLElement = globalThis.MathMLElement || function MathMLElement() {}; globalThis.Document = globalThis.Document || Object.getPrototypeOf(document).constructor; globalThis.ShadowRoot = globalThis.ShadowRoot || function ShadowRoot() {};",
+            "vue-shims.js",
+          );
+          evalSetup(vueSource(), "vue.js");
+          code = `${bundle.script}${SCENARIO_RUNTIME}${vueRuntimeSource()}`;
+        } else if (react) {
           const libs = reactLibraries();
           evalSetup(BROWSER_SHIMS, "shims.js");
           evalSetup(libs.dom, "dom.js");

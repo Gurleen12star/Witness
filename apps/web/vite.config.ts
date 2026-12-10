@@ -34,6 +34,7 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       "@react18": umd("react18"),
       "@react-dom18": umd("react-dom18"),
+      "@vue-dist": fileURLToPath(new URL("./node_modules/vue/dist", import.meta.url)),
     },
   },
   // PostgreSQL (PGlite) loads its own files; bundling them ahead of time would break that.

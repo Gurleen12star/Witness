@@ -30,6 +30,9 @@ export type RunLanguage =
   | "html"
   | "javascript"
   | "react"
+  | "vue"
+  | "nextjs"
+  | "angular"
   | "node"
   | "sql"
   | "mongo"
@@ -56,6 +59,9 @@ export function languageOfFiles(files: Files): RunLanguage {
   if (files[ENTRY_FILE.go] !== undefined) return "go";
   if (files[ENTRY_FILE.csharp] !== undefined) return "csharp";
   if (files[ENTRY_FILE.sql] !== undefined) return "sql";
+  if (files[ENTRY_FILE.vue] !== undefined) return "vue";
+  if (files[ENTRY_FILE.nextjs] !== undefined) return "nextjs";
+  if (files[ENTRY_FILE.angular] !== undefined) return "angular";
   if (files[ENTRY_FILE.react] !== undefined) return "react";
   if (files[ENTRY_FILE.node] !== undefined) return "node";
   return files[ENTRY_FILE.html] !== undefined || files["script.js"] === undefined
@@ -74,6 +80,9 @@ export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
   javascript: "script.js",
   node: "server.js",
   react: "App.jsx",
+  vue: "App.vue",
+  nextjs: "app/page.jsx",
+  angular: "app.component.ts",
   sql: "answer.sql",
   mongo: "script.js",
   python: "main.py",
@@ -90,11 +99,15 @@ export type FileName = (typeof FILE_NAMES)[number];
 export type FilePath = string;
 export type Files = { [path: FilePath]: string | undefined };
 
-/** Lower-case folders and a name ending .html, .css, .js, .jsx or .sql; at most three folders deep. */
-const FILE_PATH =
-  /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[a-z0-9][a-z0-9_.-]{0,47}\.(?:html|css|js|jsx|sql|py|go|txt|json)$/;
-/** React components are the exception: a capital letter first, as in `components/Card.jsx`. */
-const COMPONENT_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Z][A-Za-z0-9]{0,47}\.jsx$/;
+/** A lower-case folder name. A Next.js route folder may be `[id]`. */
+const DIR = String.raw`(?:[a-z0-9\[\]][a-z0-9_\[\]-]{0,31}\/){0,3}`;
+
+/** Lower-case folders and a name ending .html, .css, .js, .jsx, .ts or .sql; at most three folders deep. */
+const FILE_PATH = new RegExp(
+  `^${DIR}[a-z0-9][a-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json)$`,
+);
+/** Components are the exception: a capital letter first, as in `components/Card.jsx` or `Card.vue`. */
+const COMPONENT_PATH = new RegExp(`^${DIR}[A-Z][A-Za-z0-9]{0,47}\\.(?:jsx|tsx|vue)$`);
 
 /** Java and C# name a file after the class in it, so capitals are allowed: `Main.java`. */
 const CLASS_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Za-z][A-Za-z0-9_]{0,47}\.(?:java|cs)$/;
@@ -107,6 +120,12 @@ export function isFilePath(path: string): boolean {
   );
 }
 
+/** The app frameworks, whose tasks are several files that run as one app and show a preview. */
+export const FRAMEWORK_LANGUAGES = ["react", "vue", "nextjs", "angular"] as const;
+export type FrameworkLanguage = (typeof FRAMEWORK_LANGUAGES)[number];
+export const isFrameworkLanguage = (language: string): language is FrameworkLanguage =>
+  (FRAMEWORK_LANGUAGES as readonly string[]).includes(language);
+
 /** The language a file is written in, from its extension. */
 export function languageOf(
   path: FilePath,
@@ -117,7 +136,7 @@ export function languageOf(
   if (path.endsWith(".java")) return "java";
   if (path.endsWith(".go")) return "go";
   if (path.endsWith(".cs")) return "csharp";
-  return path.endsWith(".js") || path.endsWith(".jsx") ? "javascript" : "html";
+  return /\.(?:js|jsx|ts|tsx)$/.test(path) ? "javascript" : "html";
 }
 
 /** Where a link in a page points, as a path among the student's files (null for other sites). */

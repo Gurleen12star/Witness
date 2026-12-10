@@ -10,7 +10,7 @@ export type Bundle = {
   lines: { file: FilePath; from: number; to: number }[];
 };
 
-const SCRIPT_FILE = /\.(?:js|jsx)$/;
+const SCRIPT_FILE = /\.(?:js|jsx|ts|tsx|vue)$/;
 
 /**
  * The files a student wrote, as modules a page or an engine can run without a file system:
@@ -68,7 +68,7 @@ function __join(dir, request) {
   return parts.join("/");
 }
 function __find(path) {
-  var tries = [path, path + ".js", path + ".jsx", path + "/index.js", path + "/index.jsx"];
+  var tries = [path, path + ".js", path + ".jsx", path + ".ts", path + ".tsx", path + ".vue", path + "/index.js", path + "/index.jsx", path + "/index.ts", path + "/index.tsx"];
   for (var i = 0; i < tries.length; i++) if (tries[i] in __defs) return tries[i];
   return null;
 }

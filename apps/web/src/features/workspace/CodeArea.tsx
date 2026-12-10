@@ -1,6 +1,7 @@
 import type { ExecResult, PublicTask } from "@witness/content";
 import {
   ENTRY_FILE,
+  isFrameworkLanguage,
   isServerLanguage,
   FILE_NAMES,
   isFilePath,
@@ -122,9 +123,10 @@ export function CodeArea({
   // What the code is: a web page, a script, an Express server, a React app or SQL.
   const language = task?.language ?? languageOfFiles(files);
   const server = isServerLanguage(language);
-  const stack = language === "node" || language === "react" || language === "sql" || server;
+  const framework = isFrameworkLanguage(language);
+  const stack = language === "node" || framework || language === "sql" || server;
   const canAddFiles =
-    project || language === "node" || language === "react" || (server && language !== "mysql");
+    project || language === "node" || framework || (server && language !== "mysql");
   // A script written as modules gives the student every file it imports from.
   const modules =
     !stack && Object.keys(files).some((name) => !(FILE_NAMES as readonly string[]).includes(name));
@@ -162,7 +164,7 @@ export function CodeArea({
   const [live, setLive] = useState<LogLine[]>([]);
   const [running, setRunning] = useState(false);
   const [tab, setTab] = useState<OutputTab>(
-    language === "react"
+    framework
       ? "preview"
       : language === "node"
         ? "request"
@@ -193,8 +195,7 @@ export function CodeArea({
   const runFinished = useRef(false);
   const column = useRef<HTMLDivElement>(null);
   const hasPage =
-    language === "react" ||
-    (!stack && (files[entry] !== undefined || files["index.html"] !== undefined));
+    framework || (!stack && (files[entry] !== undefined || files["index.html"] !== undefined));
   const wantsFlow = Boolean(flowchart) || Boolean(task?.flowchartRequired);
   const editableFlow = mode === "task" && Boolean(task?.flowchartRequired) && !readOnly;
 
@@ -330,7 +331,7 @@ export function CodeArea({
           setTab(
             checks.length
               ? "tests"
-              : language === "react"
+              : framework
                 ? "preview"
                 : language === "node"
                   ? "request"
@@ -369,6 +370,7 @@ export function CodeArea({
       refreshHistory,
       entry,
       language,
+      framework,
       server,
       setMinimised,
     ],
@@ -401,8 +403,8 @@ export function CodeArea({
   const filesKey = JSON.stringify(editor.files);
   const shownPage = editor.files[entry] !== undefined ? entry : "index.html";
   const hasShownPage =
-    language === "react" || language === "node"
-      ? editor.files[ENTRY_FILE[language]] !== undefined
+    framework || language === "node"
+      ? editor.files[ENTRY_FILE[language as keyof typeof ENTRY_FILE]] !== undefined
       : language === "sql"
         ? false
         : editor.files[shownPage] !== undefined;
@@ -424,7 +426,7 @@ export function CodeArea({
     const typed = raw.trim().replace(/^\.?\//, "");
     const cut = typed.lastIndexOf("/") + 1;
     // A React component keeps its capital, and so does a Java or C# class: Card.jsx, Main.java.
-    const component = typed.endsWith(".jsx") || typed.endsWith(".java") || typed.endsWith(".cs");
+    const component = /\.(?:jsx|tsx|vue|java|cs)$/.test(typed);
     const path =
       typed.slice(0, cut).toLowerCase() +
       (component ? typed.slice(cut) : typed.slice(cut).toLowerCase());
@@ -432,11 +434,17 @@ export function CodeArea({
       setMakeProblem(
         language === "react"
           ? "Name a component with a capital letter and end it in .jsx: like components/Card.jsx."
-          : language === "node"
-            ? "Use lower-case letters, numbers and dashes, folders separated by /, ending in .js: like routes/todos.js."
-            : server
-              ? `Name the file with its extension, like helpers${language === "python" ? ".py" : language === "go" ? ".go" : language === "java" ? "/Helpers.java" : "/Helpers.cs"}.`
-              : "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
+          : language === "vue"
+            ? "Name a component with a capital letter and end it in .vue: like components/Card.vue."
+            : language === "nextjs"
+              ? "Use lower-case folders and end in .jsx or .js: like app/about/page.jsx or components/Card.jsx."
+              : language === "angular"
+                ? "Use lower-case letters, dots and dashes, ending in .ts: like card.component.ts."
+                : language === "node"
+                  ? "Use lower-case letters, numbers and dashes, folders separated by /, ending in .js: like routes/todos.js."
+                  : server
+                    ? `Name the file with its extension, like helpers${language === "python" ? ".py" : language === "go" ? ".go" : language === "java" ? "/Helpers.java" : "/Helpers.cs"}.`
+                    : "Use lower-case letters, numbers and dashes, folders separated by /, ending in .html, .css or .js: like pages/about.html.",
       );
       return;
     }
@@ -729,9 +737,15 @@ export function CodeArea({
             placeholder={
               language === "react"
                 ? "components/Card.jsx"
-                : language === "node"
-                  ? "routes/todos.js"
-                  : "pages/about.html"
+                : language === "vue"
+                  ? "components/Card.vue"
+                  : language === "nextjs"
+                    ? "app/about/page.jsx"
+                    : language === "angular"
+                      ? "card.component.ts"
+                      : language === "node"
+                        ? "routes/todos.js"
+                        : "pages/about.html"
             }
             autoComplete="off"
             spellCheck={false}

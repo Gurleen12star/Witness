@@ -10,6 +10,7 @@ import type {
 } from "@witness/shared";
 import {
   ENTRY_FILE,
+  isFrameworkLanguage,
   judgeCall,
   judgeOutput,
   judgeScenario,
@@ -173,7 +174,7 @@ export class Runner {
       )?.api ?? previewServer;
     const { html, problems } =
       language === "node" ||
-      language === "react" ||
+      isFrameworkLanguage(language) ||
       (language === "javascript" && usesModules(files))
         ? await (await import("./stack")).composeStack(files, language)
         : composePage(
@@ -277,7 +278,7 @@ export class Runner {
       this.current = shown;
       frame.postMessage({ type: "run", id: shown, html }, "*");
     }
-    if (done && language === "react" && (hasScenarios || previewServer !== undefined)) {
+    if (done && isFrameworkLanguage(language) && (hasScenarios || previewServer !== undefined)) {
       if (previewApi)
         void this.call(id, this.nextCall++, "__setFixtures", [previewApi as JsonValue]);
       void this.call(id, this.nextCall++, "__mountApp", []);

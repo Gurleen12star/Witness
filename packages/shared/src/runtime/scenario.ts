@@ -270,6 +270,9 @@ function scenarioRuntime() {
             if (descriptor && typeof descriptor.set === "function") descriptor.set.call(el, next);
             else el.checked = next;
             el.dispatchEvent(event("click"));
+            // A browser then announces the change; Vue and Angular listen for these, not the click.
+            el.dispatchEvent(event("input"));
+            el.dispatchEvent(event("change"));
           } else if (typeof el.click === "function") el.click();
           else el.dispatchEvent(event("click"));
         } else if ("type" in step) {

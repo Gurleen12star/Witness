@@ -31,6 +31,7 @@
     "react18": "npm:react@18.3.1",
     "sucrase": "3.35.1",
     "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47",
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
