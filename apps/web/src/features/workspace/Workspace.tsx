@@ -8,9 +8,21 @@ import {
   type Workspace as WorkspaceData,
 } from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { pageHref } from "@/config/site";
+import { ActivityBar } from "./ActivityBar";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
+import { LIMITS, useLayout } from "./layout";
+import { Splitter } from "./Splitter";
 import { Shortcuts } from "./editor/Shortcuts";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
@@ -83,7 +95,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [drawer, setDrawer] = useState(() => githubBack === "connected");
   // The workspace renders in the browser only, so the stored choice can be read straight away.
   const [tour, setTour] = useState(() => !tourDone());
-  const [coachOpen, setCoachOpen] = useState(false);
+  const { layout, change: changeLayout, reset: resetLayout } = useLayout();
+  const work = useRef<HTMLElement>(null);
+  const dragFrom = useRef(0);
   const [quiet, setQuiet] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   // Students who said they know some of the web are offered placement tests first.
@@ -462,6 +476,12 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   const testPlace =
     view?.kind === "test" ? locateTest(data.courses, view.id, data.placements) : undefined;
+  const panels = useMemo(
+    () => ({ flow: layout.flow, output: layout.output, onChange: changeLayout }),
+    [layout.flow, layout.output, changeLayout],
+  );
+  const hasFlow =
+    Boolean(editor.flowchart) || (content.kind === "task" && content.task.flowchartRequired);
   const practice =
     content.kind === "task" && content.task.moduleId.startsWith("practice-") ? content.task : null;
   const trail = practice
@@ -503,16 +523,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         onQuiet={() => setQuiet((value) => !value)}
         onTour={() => setTour(true)}
         onShortcuts={() => setShortcuts(true)}
-      >
-        <button
-          type="button"
-          onClick={() => setCoachOpen((value) => !value)}
-          aria-pressed={coachOpen}
-          className={`hidden h-9 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink lg:inline-flex xl:hidden ${quiet ? "lg:hidden" : ""}`}
-        >
-          Witty
-        </button>
-      </TopBar>
+      />
       {data.courses.length > 0 && (
         <CourseDrawer
           open={drawer}
@@ -554,141 +565,205 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           </Suspense>
         </main>
       ) : (
-        <main
-          id="work"
-          className={`grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] ${quiet ? "" : "xl:grid-cols-[minmax(320px,30%)_minmax(0,1fr)_minmax(280px,320px)]"}`}
-        >
-          <div
-            ref={heading}
-            data-tour="lesson"
-            className={`min-h-0 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:block lg:border-r ${pane === "learn" ? "block" : "hidden"}`}
+        <div className="flex min-h-0 flex-1">
+          <ActivityBar
+            layout={layout}
+            onChange={changeLayout}
+            onReset={resetLayout}
+            onMap={() => {
+              if (testRunning)
+                setNotice({ text: "Finish or submit the test first.", at: Date.now() });
+              else setDrawer(true);
+            }}
+            mapOpen={drawer}
+            mapLabel={practice ? "Practice problems" : "Course map"}
+            problemLabel={practice ? "Problem" : content.kind === "task" ? "Task" : "Lesson"}
+            hasFlow={hasFlow}
+            onShortcuts={() => setShortcuts(true)}
+            dashboard={pageHref("dashboard", { from: "learn" })}
+          />
+          <main
+            id="work"
+            ref={work}
+            className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row"
+            style={
+              {
+                "--problem-w": `${layout.problemShare * 100}%`,
+                "--coach-w": `${layout.coachWidth}px`,
+              } as CSSProperties
+            }
           >
-            {!view ? (
-              <AllDone />
-            ) : content.kind === "loading" ? (
-              <PanelSkeleton />
-            ) : content.kind === "failed" ? (
-              <Problem
-                message={content.message}
-                onRetry={() => {
-                  setContent({ kind: "loading" });
-                  setView({ ...view });
-                }}
-              />
-            ) : content.kind === "lesson" ? (
-              <LessonPanel
-                key={content.lesson.id}
-                lesson={content.lesson}
-                done={data.progress.lessons.includes(content.lesson.id)}
-                onComplete={completeLesson}
-                onTry={tryCode}
-                onNext={near.next ? () => near.next && open(near.next) : undefined}
-                nextLabel={
-                  near.next ? (place?.course.titles[near.next.id] ?? undefined) : undefined
+            <div
+              ref={heading}
+              data-tour="lesson"
+              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:w-[var(--problem-w)] lg:flex-none lg:border-r ${pane === "learn" ? "block" : "hidden"} ${layout.problem ? "lg:block" : "lg:hidden"}`}
+            >
+              {!view ? (
+                <AllDone />
+              ) : content.kind === "loading" ? (
+                <PanelSkeleton />
+              ) : content.kind === "failed" ? (
+                <Problem
+                  message={content.message}
+                  onRetry={() => {
+                    setContent({ kind: "loading" });
+                    setView({ ...view });
+                  }}
+                />
+              ) : content.kind === "lesson" ? (
+                <LessonPanel
+                  key={content.lesson.id}
+                  lesson={content.lesson}
+                  done={data.progress.lessons.includes(content.lesson.id)}
+                  onComplete={completeLesson}
+                  onTry={tryCode}
+                  onNext={near.next ? () => near.next && open(near.next) : undefined}
+                  nextLabel={
+                    near.next ? (place?.course.titles[near.next.id] ?? undefined) : undefined
+                  }
+                />
+              ) : (
+                <TaskPanel task={content.task} progress={content.progress}>
+                  <HintList hints={content.task.hintsTaken} />
+                  {submission && <SubmissionCard submission={submission} preview={source.local} />}
+                  {practice && (
+                    <a
+                      href={pageHref("dashboard", {
+                        from: "learn",
+                        query: `?tab=practice&topic=${encodeURIComponent(practice.moduleId.slice("practice-".length))}`,
+                      })}
+                      className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+                    >
+                      {submission?.passed ? "Pick the next problem" : "Back to practice problems"}
+                    </a>
+                  )}
+                  {suggestLesson && (
+                    <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                      <p className="text-ink">We suggest the lessons first.</p>
+                      <p className="mt-1">
+                        They teach what this task asks. You can still try the task right now.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                        className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                      >
+                        Open the lesson
+                      </button>
+                    </div>
+                  )}
+                </TaskPanel>
+              )}
+            </div>
+
+            {layout.problem && (
+              <div className="hidden lg:flex">
+                <Splitter
+                  label="Resize the lesson panel"
+                  value={layout.problemShare * 100}
+                  min={LIMITS.problemShare[0] * 100}
+                  max={LIMITS.problemShare[1] * 100}
+                  grows="right"
+                  onDragStart={() => {
+                    dragFrom.current = layout.problemShare;
+                  }}
+                  onDrag={(moved) =>
+                    changeLayout({
+                      problemShare:
+                        dragFrom.current + moved / Math.max(1, work.current?.clientWidth ?? 1),
+                    })
+                  }
+                  onStep={(direction) =>
+                    changeLayout({ problemShare: layout.problemShare + direction * 0.02 })
+                  }
+                />
+              </div>
+            )}
+
+            <div
+              className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}
+            >
+              <CodeArea
+                panels={panels}
+                key={view ? `${view.kind}:${view.id}` : "none"}
+                editor={editor}
+                onChange={changeEditor}
+                mode={mode}
+                refId={view?.id ?? null}
+                task={content.kind === "task" ? content.task : null}
+                source={source}
+                fontSize={fontSize}
+                onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
+                onBurst={mode === "task" ? largeBlock : undefined}
+                controls={codeArea}
+                marks={wittyMarks}
+                onRan={noteRun}
+                onCursor={(file, line) => setCursor({ file, line })}
+                actions={
+                  <>
+                    {mode === "task" && <SaveState state={saved} />}
+                    {content.kind === "task" && (
+                      <TaskClock
+                        key={content.task.id}
+                        startAt={content.progress.seconds}
+                        paused={content.progress.solved}
+                        onTick={noteSeconds}
+                      />
+                    )}
+                    {content.kind === "task" && (
+                      <TaskControls
+                        task={content.task}
+                        flowchart={editor.flowchart}
+                        busy={busy}
+                        onHint={() => void takeHint()}
+                        onSubmit={() => void submit()}
+                      />
+                    )}
+                    <ZoomButtons size={fontSize} onSize={setFontSize} />
+                  </>
                 }
               />
-            ) : (
-              <TaskPanel task={content.task} progress={content.progress}>
-                <HintList hints={content.task.hintsTaken} />
-                {submission && <SubmissionCard submission={submission} preview={source.local} />}
-                {practice && (
-                  <a
-                    href={pageHref("dashboard", {
-                      from: "learn",
-                      query: `?tab=practice&topic=${encodeURIComponent(practice.moduleId.slice("practice-".length))}`,
-                    })}
-                    className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
-                  >
-                    {submission?.passed ? "Pick the next problem" : "Back to practice problems"}
-                  </a>
-                )}
-                {suggestLesson && (
-                  <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                    <p className="text-ink">We suggest the lessons first.</p>
-                    <p className="mt-1">
-                      They teach what this task asks. You can still try the task right now.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => open({ kind: "lesson", id: suggestLesson })}
-                      className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
-                    >
-                      Open the lesson
-                    </button>
-                  </div>
-                )}
-              </TaskPanel>
+            </div>
+
+            {!quiet && layout.coach && (
+              <div className="hidden lg:flex">
+                <Splitter
+                  label="Resize Witty's panel"
+                  value={layout.coachWidth}
+                  min={LIMITS.coachWidth[0]}
+                  max={LIMITS.coachWidth[1]}
+                  grows="left"
+                  onDragStart={() => {
+                    dragFrom.current = layout.coachWidth;
+                  }}
+                  onDrag={(moved) => changeLayout({ coachWidth: dragFrom.current + moved })}
+                  onStep={(direction) =>
+                    changeLayout({ coachWidth: layout.coachWidth + direction * 20 })
+                  }
+                />
+              </div>
             )}
-          </div>
-
-          <div
-            className={`min-h-0 min-w-0 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}
-          >
-            <CodeArea
-              key={view ? `${view.kind}:${view.id}` : "none"}
-              editor={editor}
-              onChange={changeEditor}
-              mode={mode}
-              refId={view?.id ?? null}
-              task={content.kind === "task" ? content.task : null}
-              source={source}
-              fontSize={fontSize}
-              onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
-              onBurst={mode === "task" ? largeBlock : undefined}
-              controls={codeArea}
-              marks={wittyMarks}
-              onRan={noteRun}
-              onCursor={(file, line) => setCursor({ file, line })}
-              actions={
-                <>
-                  {mode === "task" && <SaveState state={saved} />}
-                  {content.kind === "task" && (
-                    <TaskClock
-                      key={content.task.id}
-                      startAt={content.progress.seconds}
-                      paused={content.progress.solved}
-                      onTick={noteSeconds}
-                    />
-                  )}
-                  {content.kind === "task" && (
-                    <TaskControls
-                      task={content.task}
-                      flowchart={editor.flowchart}
-                      busy={busy}
-                      onHint={() => void takeHint()}
-                      onSubmit={() => void submit()}
-                    />
-                  )}
-                  <ZoomButtons size={fontSize} onSize={setFontSize} />
-                </>
-              }
-            />
-          </div>
-
-          <div
-            className={`min-h-0 border-l border-line ${quiet ? "hidden" : pane === "coach" ? "block lg:hidden xl:block" : "hidden xl:block"} ${
-              coachOpen
-                ? "lg:fixed lg:top-14 lg:right-0 lg:bottom-0 lg:z-30 lg:block lg:w-[340px] lg:shadow-2xl xl:static xl:w-auto xl:shadow-none"
-                : ""
-            }`}
-          >
-            <WittyPanel
-              key={view ? `${view.kind}:${view.id}` : "none"}
-              source={source}
-              refId={view?.id ?? null}
-              mode={mode}
-              submitted={content.kind === "task" && content.progress.submitted}
-              files={editor.files}
-              activeFile={cursor.file}
-              cursorLine={cursor.line}
-              run={coachRun}
-              onEdit={applyWittyEdit}
-              onUndo={undo ? undoWittyEdit : null}
-              celebrate={celebrate}
-              onClose={coachOpen ? () => setCoachOpen(false) : undefined}
-            />
-          </div>
-        </main>
+            <div
+              className={`min-h-0 flex-1 border-line lg:w-[var(--coach-w)] lg:flex-none lg:border-l ${quiet ? "hidden" : pane === "coach" ? "block" : "hidden"} ${!quiet && layout.coach ? "lg:block" : "lg:hidden"}`}
+            >
+              <WittyPanel
+                key={view ? `${view.kind}:${view.id}` : "none"}
+                source={source}
+                refId={view?.id ?? null}
+                mode={mode}
+                submitted={content.kind === "task" && content.progress.submitted}
+                files={editor.files}
+                activeFile={cursor.file}
+                cursorLine={cursor.line}
+                run={coachRun}
+                onEdit={applyWittyEdit}
+                onUndo={undo ? undoWittyEdit : null}
+                celebrate={celebrate}
+                onClose={() => changeLayout({ coach: false })}
+              />
+            </div>
+          </main>
+        </div>
       )}
 
       <nav

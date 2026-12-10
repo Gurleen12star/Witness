@@ -1164,3 +1164,18 @@ dialog.drawer::backdrop {
     transform: none;
   }
 }
+
+/* While a panel edge is dragged: the resize cursor everywhere, no text selection, and frames
+   (the page preview) don't swallow the pointer. */
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing iframe {
+  pointer-events: none;
+}
+
+.activity-mark {
+  animation: dash-rise 240ms ease-out both;
+}

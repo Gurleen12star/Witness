@@ -31,6 +31,7 @@ import {
 import { CodeEditor, type LineMark } from "./editor/CodeEditor";
 import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
+import type { Layout } from "./layout";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayPanel } from "./output/ReplayPanel";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
@@ -61,6 +62,8 @@ export type CodeAreaControls = {
 };
 
 type Props = {
+  /** Which of the flowchart and output are open, when the workspace decides. */
+  panels?: { flow: boolean; output: boolean; onChange: (patch: Partial<Layout>) => void };
   editor: EditorState;
   onChange: (next: EditorState) => void;
   mode: "lesson" | "task";
@@ -107,6 +110,7 @@ export function CodeArea({
   controls,
   onRan,
   onCursor,
+  panels,
 }: Props) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const files = viewing?.files ?? editor.files;
@@ -165,12 +169,22 @@ export function CodeArea({
             ? "preview"
             : "console",
   );
-  const [minimised, setMinimised] = useState(false);
+  // The flowchart and output open and close here or from the activity bar; the workspace keeps
+  // the choice when it gives `panels`, and this column keeps it otherwise.
+  const [ownMinimised, setOwnMinimised] = useState(false);
+  const minimised = panels ? !panels.output : ownMinimised;
+  const setMinimised = useCallback(
+    (value: boolean) => (panels ? panels.onChange({ output: !value }) : setOwnMinimised(value)),
+    [panels],
+  );
   const [dock, setDock] = useState(40);
   const [cursorLine, setCursorLine] = useState(1);
   const [picked, setPicked] = useState<FlowNode | null>(null);
   const [reveal, setReveal] = useState<{ line: number; at: number }>();
-  const [showFlow, setShowFlow] = useState(true);
+  const [ownFlow, setOwnFlow] = useState(true);
+  const showFlow = panels ? panels.flow : ownFlow;
+  const setShowFlow = (next: (value: boolean) => boolean) =>
+    panels ? panels.onChange({ flow: next(panels.flow) }) : setOwnFlow(next);
   const lastRun = useRef(0);
   const followLink = useRef<(href: string) => void>(() => undefined);
   const runFinished = useRef(false);
@@ -274,7 +288,19 @@ export function CodeArea({
         setRunning(false);
       }
     },
-    [runner, task, onRan, refId, source, mode, editor.flowchart, refreshHistory, entry, language],
+    [
+      runner,
+      task,
+      onRan,
+      refId,
+      source,
+      mode,
+      editor.flowchart,
+      refreshHistory,
+      entry,
+      language,
+      setMinimised,
+    ],
   );
 
   // A link clicked in the preview opens that page when it's one of the student's own files.
@@ -404,7 +430,7 @@ export function CodeArea({
       },
       openRun: (id) => void openRun(id),
     }),
-    [execute, editor.files, readOnly, refreshHistory, openRun],
+    [execute, editor.files, readOnly, refreshHistory, openRun, setMinimised],
   );
 
   function closeRun() {
@@ -515,12 +541,12 @@ export function CodeArea({
   const lit = [...(picked ? [picked.id] : []), ...replayNodes];
 
   return (
-    <div ref={column} className="flex h-full min-h-0 flex-col" data-tour="code">
-      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
+    <div ref={column} className="@container/code flex h-full min-h-0 flex-col" data-tour="code">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 pt-1">
         <div
           role="tablist"
           aria-label="Files"
-          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${canAddFiles ? "basis-full border-b border-line pb-1" : "flex-1"}`}
+          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${canAddFiles ? "basis-full border-b border-line pb-1" : "basis-full border-b border-line @[52rem]/code:basis-auto @[52rem]/code:flex-1 @[52rem]/code:border-b-0"}`}
         >
           {names.map((name) => {
             const slash = name.lastIndexOf("/");
@@ -534,8 +560,9 @@ export function CodeArea({
                   setActive(name);
                   setDeleting(false);
                 }}
-                className="h-8 shrink-0 rounded-md px-2.5 font-mono text-[0.8125rem] text-muted hover:text-ink aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_-2px_0_var(--signal)]"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-x border-transparent px-3 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:border-line aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
               >
+                <FileIcon name={name} />
                 {slash >= 0 && <span className="opacity-60">{name.slice(0, slash + 1)}</span>}
                 {name.slice(slash + 1)}
               </button>
@@ -817,6 +844,95 @@ export function CodeArea({
           />
         </div>
       </div>
+      <StatusBar
+        language={language}
+        file={file}
+        line={cursorLine}
+        running={running}
+        result={result}
+        readOnly={readOnly}
+      />
     </div>
+  );
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  html: "HTML",
+  javascript: "JavaScript",
+  react: "React (JSX)",
+  node: "Node.js",
+  sql: "PostgreSQL",
+};
+
+/** The strip along the bottom, as in an editor: the language, where the cursor is, how it ran. */
+function StatusBar({
+  language,
+  file,
+  line,
+  running,
+  result,
+  readOnly,
+}: {
+  language: string;
+  file: string | null;
+  line: number;
+  running: boolean;
+  result: RunResult | null;
+  readOnly: boolean;
+}) {
+  const problems = result
+    ? result.problems.length + result.logs.filter((entry) => entry.level === "error").length
+    : 0;
+  return (
+    <div
+      aria-label="Status"
+      role="status"
+      className="flex h-6 shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-surface px-3 font-mono text-[0.6875rem] whitespace-nowrap text-muted"
+    >
+      <span className="inline-flex items-center gap-1.5 text-ink">
+        <span
+          aria-hidden="true"
+          className={`size-1.5 rounded-full ${running ? "animate-pulse bg-signal" : problems > 0 ? "bg-[#dc2626]" : result ? "bg-success" : "bg-line-strong"}`}
+        />
+        {running
+          ? "Running"
+          : result
+            ? problems > 0
+              ? `${problems} problem${problems === 1 ? "" : "s"}`
+              : "Ran cleanly"
+            : "Ready"}
+      </span>
+      {readOnly && <span>Read only</span>}
+      <span className="ml-auto hidden sm:inline">{file ? `Ln ${line}` : ""}</span>
+      <span className="hidden sm:inline">Spaces: 2</span>
+      <span className="hidden md:inline">UTF-8</span>
+      <span className="text-ink">{LANGUAGE_NAMES[language] ?? language}</span>
+    </div>
+  );
+}
+
+const FILE_COLOURS: Record<string, string> = {
+  html: "#e34c26",
+  css: "#2965f1",
+  js: "#d4a017",
+  jsx: "#0ea5c6",
+  sql: "#7c5cd6",
+  json: "#8a8a8a",
+  md: "#6b7280",
+};
+
+/** A small coloured mark for a file's type, as an editor's tabs show. */
+function FileIcon({ name }: { name: string }) {
+  const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  const colour = FILE_COLOURS[extension] ?? "#8a8a8a";
+  const label = extension === "jsx" ? "⚛" : extension.slice(0, 2).toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      className="grid h-4 min-w-4 place-items-center rounded-[3px] px-0.5 font-sans text-[0.5625rem] leading-none font-bold text-white"
+      style={{ backgroundColor: colour }}
+    >
+      {label}
+    </span>
   );
 }
