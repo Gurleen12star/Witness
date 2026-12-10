@@ -364,6 +364,24 @@ const CASES = [
     file: "server.js",
     lessons: ["node-1-1", "node-1-2", "node-2-1", "node-2-2"],
   },
+  {
+    stack: "MongoDB unique index",
+    task: "mongo-1-medium",
+    file: "script.js",
+    lessons: ["mongo-1-1", "mongo-1-2"],
+  },
+  {
+    stack: "MongoDB leaderboard",
+    task: "mongo-2-hard",
+    file: "script.js",
+    lessons: ["mongo-1-1", "mongo-1-2", "mongo-2-1", "mongo-2-2"],
+  },
+  {
+    stack: "MongoDB moving a student",
+    task: "mongo-3-hard",
+    file: "script.js",
+    lessons: ["mongo-2-1", "mongo-2-2", "mongo-3-1", "mongo-3-2"],
+  },
 ] as const;
 
 for (const { stack, task, file, lessons } of CASES) {
