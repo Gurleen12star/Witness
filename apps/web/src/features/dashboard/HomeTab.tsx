@@ -14,6 +14,7 @@ import {
   type Route,
 } from "./model";
 import { Bar, Figure, Heatmap, Panel, TabHeading } from "./parts";
+import { Robot } from "@/components/witty/WittyPop";
 
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
@@ -42,7 +43,16 @@ export function HomeTab({ data, onNavigate }: Props) {
 
   return (
     <div className="space-y-6">
-      <TabHeading title={hello} lead={lead} />
+      <TabHeading title={hello} lead={lead}>
+        <div className="witty-greet hidden items-end gap-2 sm:flex" aria-hidden="true">
+          <p className="witty-pop-bubble mb-8 max-w-[13rem] rounded-2xl rounded-br-sm border border-line-strong bg-canvas px-3 py-2 text-[0.8125rem] leading-snug font-medium">
+            {streak > 1 ? `Day ${streak} in a row!` : "Ready to write some code?"}
+          </p>
+          <span className={streak > 1 ? "witty-pop-streak" : "witty-pop-passed"}>
+            <Robot kind={streak > 1 ? "streak" : "passed"} />
+          </span>
+        </div>
+      </TabHeading>
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
         <Panel className="p-5 sm:p-6 lg:col-span-8" delay={1} label="Continue learning">

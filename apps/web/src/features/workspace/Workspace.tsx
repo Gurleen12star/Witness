@@ -24,6 +24,7 @@ import { ActivityBar } from "./ActivityBar";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
+import { WittyPop, type Pop } from "@/components/witty/WittyPop";
 import { PracticeBar, PracticeDrawer, type PracticeSet } from "./PracticeNav";
 import { Shortcuts } from "./editor/Shortcuts";
 import { ZoomButtons } from "./editor/zoom";
@@ -118,6 +119,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [wittyMarks, setWittyMarks] = useState<LineMark[]>([]);
   const [undo, setUndo] = useState<EditorState | null>(null);
   const [celebrate, setCelebrate] = useState(0);
+  const [pop, setPop] = useState<Pop | null>(null);
+  const clearPop = useCallback(() => setPop(null), []);
   const [submission, setSubmission] = useState<SubmitResult | null>(null);
   const [notice, setNotice] = useState<{ text: string; at: number } | null>(() =>
     githubBack
@@ -211,6 +214,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const completeLesson = useCallback(async () => {
     if (view?.kind !== "lesson") return;
     await source.completeLesson(view.id);
+    setPop({ kind: "lesson", message: pickLine(LESSON_LINES), at: Date.now() });
     setData((current) => ({
       ...current,
       progress: {
@@ -251,6 +255,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const taskId = content.kind === "task" ? content.task.id : null;
   /** What Witty needs to know about a run: errors, failing tests and what was printed. */
   const noteRun = useCallback((result: RunResult) => {
+    // Witty reacts to a run: a thumbs-up when every test passes, a head scratch at an error.
+    const broken = result.problems.length > 0 || result.logs.some((line) => line.uncaught);
+    if (broken) setPop({ kind: "error", message: pickLine(ERROR_LINES), at: Date.now() });
+    else if (result.results.length > 0 && result.results.every((check) => check.passed))
+      setPop({ kind: "passed", message: pickLine(PASSED_LINES), at: Date.now() });
     const errors = [
       ...result.problems.map((problem) => ({
         text: `SyntaxError: ${problem.message}`,
@@ -412,7 +421,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           : "Not yet. The tests and Replay show where it went wrong.",
         at: Date.now(),
       });
-      if (outcome.passed) setCelebrate((value) => value + 1);
+      if (outcome.passed) {
+        setCelebrate((value) => value + 1);
+        setPop({ kind: "solved", message: pickLine(SOLVED_LINES), at: Date.now() });
+      }
     } catch (error) {
       setNotice({
         text: error instanceof LearnError ? error.message : "Submitting didn't work. Try again.",
@@ -878,6 +890,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         </Suspense>
       )}
       <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
+      <WittyPop pop={pop} onDone={clearPop} />
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 bottom-16 z-40 flex justify-center px-4 lg:bottom-6"
@@ -995,3 +1008,30 @@ const PRACTICE_TITLES: Record<string, string> = {
   node_express: "Express",
   postgresql: "SQL",
 };
+
+/** What Witty says when it reacts. A few of each, so it doesn't repeat itself every time. */
+const SOLVED_LINES = [
+  "Solved! Every hidden test passed.",
+  "That's a clean solve. On to the next?",
+  "Yes! You cracked it.",
+  "Brilliant. The hidden tests agree.",
+];
+const PASSED_LINES = [
+  "All the visible tests pass. Submit when you're ready.",
+  "Green across the board. Nice.",
+  "Those tests pass. Try Submit for the hidden ones.",
+];
+const ERROR_LINES = [
+  "Hmm, an error. Ask me about it, I'll explain.",
+  "Something broke. The console says where.",
+  "Errors are clues. Want me to read this one with you?",
+];
+const LESSON_LINES = [
+  "Lesson done. Well read!",
+  "Another lesson finished.",
+  "Done! Ready for the next one?",
+];
+
+function pickLine(lines: string[]): string {
+  return lines[Math.floor(Math.random() * lines.length)] ?? lines[0] ?? "";
+}
