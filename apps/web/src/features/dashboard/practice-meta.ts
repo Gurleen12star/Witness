@@ -50,7 +50,7 @@ export const PRACTICE_META: Record<string, PracticeMeta> = {
     name: "React",
     title: "Practice React",
     summary:
-      "State, events, lists and forms: small apps that must behave when a student clicks and types.",
+      "State, forms, lists, components and hooks: small apps that must behave when a student clicks and types.",
     colour: "#137f9c",
     monogram: "⚛",
     ink: "light",
@@ -59,7 +59,8 @@ export const PRACTICE_META: Record<string, PracticeMeta> = {
   node_express: {
     name: "Node.js and Express",
     title: "Practice Express",
-    summary: "Build the routes behind an app: parameters, bodies, status codes and validation.",
+    summary:
+      "Build the routes behind an app: parameters, bodies, stored data, status codes, validation and middleware.",
     colour: "#2d7337",
     monogram: "API",
     ink: "light",

@@ -167,6 +167,8 @@ test("the profile saves its details and shows them", async ({ page }) => {
 
 for (const theme of ["light", "dark"] as const) {
   test(`every tab is accessible and fits the screen in the ${theme} theme`, async ({ page }) => {
+    // Ten views, each scanned by axe, one of them with every practice problem listed.
+    test.slow();
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await page.addInitScript((value) => localStorage.setItem("witness-theme", value), theme);
     for (const tab of [
