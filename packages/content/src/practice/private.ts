@@ -20,6 +20,7 @@ import { mysqlPracticePrivate } from "./mysql.private.js";
 import { nodePracticePrivate } from "./node.private.js";
 import { pgPracticePrivate } from "./postgres.private.js";
 import { reactPracticePrivate } from "./react.private.js";
+import { angularPracticePrivate, nextPracticePrivate, vuePracticePrivate } from "./fw.private.js";
 
 /** Server only: the practice bank's hidden tests and reference answers. */
 export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
@@ -39,6 +40,9 @@ export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
   ...nodePractice2Private,
   ...nodePractice3Private,
   ...reactPracticePrivate,
+  ...nextPracticePrivate,
+  ...angularPracticePrivate,
+  ...vuePracticePrivate,
   ...nodePracticePrivate,
   ...pgPracticePrivate,
   ...mysqlPracticePrivate,

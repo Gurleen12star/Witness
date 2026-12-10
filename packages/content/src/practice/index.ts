@@ -28,6 +28,7 @@ import { mongoPractice } from "./mongo.js";
 import { mysqlPractice } from "./mysql.js";
 import { pgPractice } from "./postgres.js";
 import { reactPractice } from "./react.js";
+import { angularPractice, nextPractice, vuePractice } from "./fw.js";
 
 export {
   PRACTICE_COURSES,
@@ -42,6 +43,9 @@ const BY_COURSE: Record<PracticeCourse, Task[]> = {
   css: [...cssPractice, ...cssPractice2, ...cssPractice3],
   javascript: [...jsPractice, ...jsPractice2, ...jsPractice3],
   react: [...reactPractice, ...reactPractice2, ...reactPractice3],
+  nextjs: nextPractice,
+  angular: angularPractice,
+  vue: vuePractice,
   node_express: [...nodePractice, ...nodePractice2, ...nodePractice3],
   postgresql: [...pgPractice, ...pgPractice2, ...pgPractice3],
   mysql: mysqlPractice,

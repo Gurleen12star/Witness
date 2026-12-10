@@ -16,6 +16,9 @@ export const PRACTICE_COURSES = [
   "css",
   "javascript",
   "react",
+  "nextjs",
+  "angular",
+  "vue",
   "node_express",
   "postgresql",
   "mysql",
@@ -160,6 +163,10 @@ export const PRACTICE_SECTIONS: Record<
       tags: ["hooks", "context"],
     },
   ],
+  /** Filled in below: Next.js, Angular and Vue practice have the same topics as React. */
+  nextjs: [],
+  angular: [],
+  vue: [],
   node_express: [
     {
       title: "Routes and responses",
@@ -257,6 +264,9 @@ export const PRACTICE_SECTIONS: Record<
 };
 
 PRACTICE_SECTIONS.mysql = PRACTICE_SECTIONS.postgresql;
+PRACTICE_SECTIONS.nextjs = PRACTICE_SECTIONS.react;
+PRACTICE_SECTIONS.angular = PRACTICE_SECTIONS.react;
+PRACTICE_SECTIONS.vue = PRACTICE_SECTIONS.react;
 
 /** Programs that read input and print: the same topics whichever language solves them. */
 const PROGRAM_SECTIONS = [
@@ -302,6 +312,9 @@ const CODES: Record<PracticeCourse, string> = {
   css: "cs",
   javascript: "js",
   react: "re",
+  nextjs: "nx",
+  angular: "ng",
+  vue: "vu",
   node_express: "no",
   postgresql: "pg",
   mysql: "my",
