@@ -10,12 +10,11 @@ import {
   isCourseId,
   outlineOf,
   type Attendance,
-  type Bundle,
-  type CourseOutline,
+  type Catalog,
+  type PracticeList,
   type PracticeStatus,
 } from "@witness/content";
-import { PRACTICE, type PracticeEntry } from "@witness/content/practice";
-import type { CourseId } from "@witness/shared";
+import { PRACTICE } from "@witness/content/practice";
 import { sql } from "kysely";
 import type { Db } from "../../db/db.js";
 import { notFound } from "../../lib/errors.js";
@@ -47,16 +46,6 @@ export async function readAttendance(db: Db, userId: string, now: Date): Promise
     today,
   );
 }
-
-export type Catalog = {
-  /** Every course of the track, as the course map outlines it. */
-  courses: CourseOutline[];
-  /** The courses of the student's plan, in order. */
-  path: CourseId[];
-  /** Courses they added themselves. */
-  enrolled: CourseId[];
-  bundles: Bundle[];
-};
 
 /** The Learn tab: every course of the full stack track, and which are the student's. */
 export async function readCatalog(db: Db, userId: string): Promise<Catalog> {
@@ -96,8 +85,6 @@ export async function enrol(db: Db, userId: string, courseIds: string[], now: Da
   }
   return { enrolled: (await enrolledCourses(db, userId)).filter(isCourseId) };
 }
-
-export type PracticeList = { problems: PracticeEntry[]; status: PracticeStatus };
 
 /** The Practice tab: every problem, and how the student has done on the ones they've tried. */
 export async function readPractice(db: Db, userId: string): Promise<PracticeList> {

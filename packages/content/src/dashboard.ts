@@ -1,5 +1,7 @@
 import type { CourseId, Stack } from "@witness/shared";
+import type { CourseOutline } from "./index.js";
 import { COURSES, coursePath } from "./outlines.js";
+import type { PracticeEntry } from "./practice/build.js";
 
 /* -------------------------------------------------------------------------------- Attendance */
 
@@ -158,10 +160,25 @@ export const TRACK_COURSES: CourseId[] = COURSES.map((course) => course.id);
 /** Whether an id names a course of the track. */
 export const isCourseId = (id: string): id is CourseId => (TRACK_COURSES as string[]).includes(id);
 
+/** The Learn tab: every course of the full stack track, and which are the student's. */
+export type Catalog = {
+  /** Every course of the track, as the course map outlines it. */
+  courses: CourseOutline[];
+  /** The courses of the student's plan, in order. */
+  path: CourseId[];
+  /** Courses they added themselves. */
+  enrolled: CourseId[];
+  bundles: Bundle[];
+};
+
 /* ---------------------------------------------------------------------------------- Practice */
 
 /** How a student has done on each practice problem they've tried, by id. */
 export type PracticeStatus = Record<string, { solved: boolean; points: number }>;
+
+/** The Practice tab: every problem, and how the student has done on the ones they've tried. */
+export type PracticeList = { problems: PracticeEntry[]; status: PracticeStatus };
+export type { PracticeEntry };
 
 /* ----------------------------------------------------------------------------------- Profile */
 
@@ -173,6 +190,30 @@ export type ProfileDetails = {
   /** A GitHub username, without the address. */
   github: string | null;
 };
+
+/** The profile page: who the student is, what they've told us, and the plan they're on. */
+export type ProfileView = {
+  name: string;
+  email: string;
+  joinedAt: string;
+  /** "B.Tech student" and the like, from the role chosen at sign-up. */
+  role: string | null;
+  details: ProfileDetails;
+  plan: {
+    stack: Stack;
+    /** True when Witness chose the stack; false when the student picked it. */
+    decided: boolean;
+  } | null;
+};
+
+/** What the profile form sends: only the fields that changed; empty text clears a field. */
+export type ProfileChanges = Partial<{
+  name: string;
+  college: string;
+  city: string;
+  about: string;
+  github: string;
+}>;
 
 export const PROFILE_LIMITS = { name: 100, college: 120, city: 60, about: 280 } as const;
 

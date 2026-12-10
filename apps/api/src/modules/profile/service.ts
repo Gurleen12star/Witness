@@ -1,25 +1,15 @@
-import { GITHUB_NAME, PROFILE_LIMITS, type ProfileDetails } from "@witness/content";
+import {
+  GITHUB_NAME,
+  PROFILE_LIMITS,
+  type ProfileDetails,
+  type ProfileView,
+} from "@witness/content";
 import { describeProfile } from "@witness/shared";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
 import { notFound } from "../../lib/errors.js";
 import { loadProfile } from "../auth/profile.js";
 import { readOnboarding } from "../onboarding/service.js";
-
-/** The profile page: who the student is, what they've told us, and the plan they're on. */
-export type ProfileView = {
-  name: string;
-  email: string;
-  joinedAt: string;
-  /** "B.Tech student" and the like, from the role chosen at sign-up. */
-  role: string | null;
-  details: ProfileDetails;
-  plan: {
-    stack: { frontend: string; backend: string; database: string };
-    /** True when Witness chose the stack; false when the student picked it. */
-    decided: boolean;
-  } | null;
-};
 
 const EMPTY: ProfileDetails = { college: null, city: null, about: null, github: null };
 
