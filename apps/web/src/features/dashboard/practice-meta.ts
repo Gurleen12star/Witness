@@ -56,6 +56,36 @@ export const PRACTICE_META: Record<string, PracticeMeta> = {
     ink: "light",
     level: "Intermediate",
   },
+  nextjs: {
+    name: "Next.js",
+    title: "Practice Next.js",
+    summary:
+      "Pages, client components, state and forms in the App Router: small screens that must work when a student clicks and types.",
+    colour: "#262c36",
+    monogram: "Nx",
+    ink: "light",
+    level: "Advanced",
+  },
+  angular: {
+    name: "Angular",
+    title: "Practice Angular",
+    summary:
+      "Components, signals, templates and forms the Angular way: small apps that must behave when a student clicks and types.",
+    colour: "#b3122f",
+    monogram: "Ng",
+    ink: "light",
+    level: "Advanced",
+  },
+  vue: {
+    name: "Vue",
+    title: "Practice Vue",
+    summary:
+      "Reactive state, templates, props and composables: small apps that must behave when a student clicks and types.",
+    colour: "#2a7a58",
+    monogram: "Vu",
+    ink: "light",
+    level: "Intermediate",
+  },
   node_express: {
     name: "Node.js and Express",
     title: "Practice Express",
@@ -99,7 +129,7 @@ export const PRACTICE_META: Record<string, PracticeMeta> = {
     name: "Go",
     title: "Practice Go",
     summary: "Read input, loop, use maps and slices, and write the programs interviews ask for.",
-    colour: "#00859c",
+    colour: "#00788d",
     monogram: "Go",
     ink: "light",
     level: "Beginner to advanced",

@@ -79,7 +79,9 @@ test("Learn opens a course's roadmap and a course outside the plan can be added"
   await expect(page.getByRole("link", { name: /What a web page is made of/ })).toBeVisible();
   await page.getByRole("button", { name: "All courses" }).click();
   await page.getByRole("button", { name: /^Next\.js/ }).click();
-  await expect(page.getByText("lessons are being written")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Next.js" })).toBeVisible();
+  await expect(page.getByText("lessons are being written")).toHaveCount(0);
+  await expect(page.getByText("Pages and routes").first()).toBeVisible();
 });
 
 test("Practice filters problems, opens one in the workspace, and the workspace leads back", async ({
