@@ -51,6 +51,7 @@ export default defineConfig({
         legal: page("./legal/index.html"),
         start: page("./start/index.html"),
         learn: page("./learn/index.html"),
+        dashboard: page("./dashboard/index.html"),
       },
     },
   },

@@ -1047,3 +1047,119 @@ dialog.drawer::backdrop {
     animation: none;
   }
 }
+
+/*
+ * The dashboard. One entrance per tab: panels rise into place in a short stagger, bars and rings
+ * fill to their value, and the attendance calendar fills in like ink across the weeks. After
+ * that only what the student does moves: the line under the tabs, cards lifting on hover.
+ */
+.dash-rise {
+  animation: dash-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--dash-delay, 0ms);
+}
+
+@keyframes dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.dash-fill {
+  width: var(--dash-share, 0%);
+  animation: dash-fill 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--dash-delay, 0ms) + 160ms);
+}
+
+@keyframes dash-fill {
+  from {
+    width: 0%;
+  }
+}
+
+.dash-ring {
+  stroke-dashoffset: var(--dash-offset);
+  animation: dash-ring 1000ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 200ms;
+}
+
+@keyframes dash-ring {
+  from {
+    stroke-dashoffset: var(--dash-full);
+  }
+}
+
+.dash-cell {
+  animation: dash-cell 380ms ease-out both;
+  animation-delay: calc(var(--dash-cell, 0ms) + 220ms);
+}
+
+@keyframes dash-cell {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.dash-row {
+  animation: dash-row 360ms ease-out both;
+  animation-delay: calc(var(--dash-delay, 0ms) + 200ms);
+}
+
+@keyframes dash-row {
+  from {
+    opacity: 0;
+  }
+}
+
+.dash-lift {
+  transition:
+    border-color 160ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 220ms ease;
+}
+
+.dash-lift:hover {
+  border-color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.45);
+}
+
+.dash-tab-mark {
+  left: 0;
+  transition:
+    transform 320ms cubic-bezier(0.3, 0.8, 0.2, 1),
+    width 320ms cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+
+/* The course being learned on the route: a soft ring that breathes. */
+.dash-station-live {
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent);
+  animation: dash-station 2400ms ease-in-out infinite;
+}
+
+@keyframes dash-station {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--signal) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-rise,
+  .dash-fill,
+  .dash-ring,
+  .dash-cell,
+  .dash-row,
+  .dash-station-live {
+    animation: none;
+  }
+
+  .dash-lift,
+  .dash-tab-mark {
+    transition: none;
+  }
+
+  .dash-lift:hover {
+    transform: none;
+  }
+}

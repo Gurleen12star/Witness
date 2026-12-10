@@ -17,6 +17,7 @@ const continuePage = pageAssets(manifest, "auth/continue/index.html");
 const legal = pageAssets(manifest, "legal/index.html");
 const start = pageAssets(manifest, "start/index.html");
 const learn = pageAssets(manifest, "learn/index.html");
+const dashboard = pageAssets(manifest, "dashboard/index.html");
 const lazy = lazyChunks(manifest, [
   "index.html",
   "auth/index.html",
@@ -24,12 +25,17 @@ const lazy = lazyChunks(manifest, [
   "legal/index.html",
   "start/index.html",
   "learn/index.html",
+  "dashboard/index.html",
 ]);
 // The background carries brand outlines from brand/line-art.pdf. It loads after the page is
 // interactive, so it never delays the first screen, and it has a budget of its own.
 const isLineArt = (file) => /\/renderer-[\w-]+\.js$/.test(file);
 // Builds with no API carry the course content for the preview; builds with one never include it.
 const isPreviewContent = (file) => /\/local-source-[\w-]+\.js$/.test(file);
+// The preview's practice bank: every problem's statement, starter and visible tests. Like the
+// course content it ships only in builds with no API, and only when a problem or the Practice tab
+// opens; a build with an API fetches the list and one problem at a time.
+const isPracticeBank = (file) => /\/practice-[\w-]+\.js$/.test(file);
 // The code editor (Monaco, the editor inside VS Code) and the flowchart canvas load after the
 // workspace is interactive, with a plain editor standing in until then, and are cached for good.
 const isEditor = (file) => /\/monaco-setup-[\w-]+\.js$/.test(file);
@@ -66,6 +72,9 @@ const BUDGETS = [
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
   // and JSX highlighters; the engines themselves (Sucrase, React 18, PostgreSQL) load on demand.
   { label: "Workspace JavaScript", files: learn.js, maxBytes: 130 * KB },
+  // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
+  { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 110 * KB },
+  { label: "Dashboard CSS", files: dashboard.css, maxBytes: 20 * KB },
   { label: "Code editor", files: lazy.filter(isEditor), maxBytes: 920 * KB },
   { label: "Flowchart canvas", files: lazy.filter(isFlowEditor), maxBytes: 90 * KB },
   { label: "Code runner", files: lazy.filter(isRunner), maxBytes: 50 * KB },
@@ -78,12 +87,14 @@ const BUDGETS = [
   // It loads only when the workspace opens, and builds with an API never include it: they fetch
   // one lesson or task at a time. Splitting it by course is the next step if it grows again.
   { label: "Preview course content", files: lazy.filter(isPreviewContent), maxBytes: 240 * KB },
+  { label: "Preview practice bank", files: lazy.filter(isPracticeBank), maxBytes: 120 * KB },
   {
     label: "Lazy chunk",
     files: lazy.filter(
       (file) =>
         !isLineArt(file) &&
         !isPreviewContent(file) &&
+        !isPracticeBank(file) &&
         !isEditor(file) &&
         !isFlowEditor(file) &&
         !isRunner(file) &&
