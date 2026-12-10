@@ -1,4 +1,9 @@
 import type {
+  Attendance,
+  Catalog,
+  PracticeList,
+  ProfileChanges,
+  ProfileView,
   CoachReply,
   CoachRun,
   Draft,
@@ -11,7 +16,15 @@ import type {
   TaskProgress,
   Workspace,
 } from "@witness/content";
-import type { CheckResult, Files, Flowchart, IntegrityKind, Lesson } from "@witness/shared";
+import type {
+  CheckResult,
+  Files,
+  Flowchart,
+  IntegrityKind,
+  Lesson,
+  OnboardingDraft,
+  Stack,
+} from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
 /**
@@ -59,6 +72,18 @@ export interface LearnSource {
     disconnect(): Promise<void>;
     /** Saves a submitted test to the student's repository. */
     push(sessionId: string): Promise<GitHubPush>;
+  };
+  /** The dashboard's tabs: attendance, the course catalog, practice and the profile. */
+  dashboard: {
+    attendance(): Promise<Attendance>;
+    catalog(): Promise<Catalog>;
+    /** Adds courses to the workspace; answers every course the student has added. */
+    enrol(courseIds: string[]): Promise<string[]>;
+    practice(): Promise<PracticeList>;
+    profile(): Promise<ProfileView>;
+    saveProfile(changes: ProfileChanges): Promise<ProfileView>;
+    /** Switches the plan to this stack; progress on every course is kept. */
+    changeStack(stack: Stack): Promise<void>;
   };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
@@ -171,6 +196,35 @@ const post = (body: unknown = {}): RequestInit => ({ method: "POST", body: JSON.
 export function remoteSource(config: AuthConfig): LearnSource {
   return {
     local: false,
+    dashboard: {
+      attendance: async () =>
+        (await call<{ attendance: Attendance }>(config, "learn/attendance")).attendance,
+      catalog: async () => (await call<{ catalog: Catalog }>(config, "learn/catalog")).catalog,
+      enrol: async (courses) =>
+        (await call<{ enrolled: string[] }>(config, "learn/enrolments", post({ courses })))
+          .enrolled,
+      practice: () => call<PracticeList>(config, "learn/practice"),
+      profile: async () => (await call<{ profile: ProfileView }>(config, "me/profile")).profile,
+      saveProfile: async (changes) =>
+        (
+          await call<{ profile: ProfileView }>(config, "me/profile", {
+            method: "PATCH",
+            body: JSON.stringify(changes),
+          })
+        ).profile,
+      changeStack: async (stack) => {
+        // The plan comes from the questionnaire, so a new stack is the same answers, finished again.
+        const { onboarding } = await call<{ onboarding: { answers: OnboardingDraft } }>(
+          config,
+          "me/onboarding",
+        );
+        await call(
+          config,
+          "me/onboarding/complete",
+          post({ answers: { ...onboarding.answers, stackMode: "choose", stack } }),
+        );
+      },
+    },
     workspace: async () =>
       (await call<{ workspace: Workspace }>(config, "learn/workspace")).workspace,
     lesson: async (id) =>

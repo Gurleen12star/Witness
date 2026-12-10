@@ -22,6 +22,13 @@ import {
   type Draft,
   type Setup,
   type Workspace,
+  attendanceFrom,
+  bundlesFor,
+  COURSES,
+  dayOf,
+  isCourseId,
+  type PracticeStatus,
+  type ProfileView,
 } from "@witness/content";
 import {
   buildPlan,
@@ -42,9 +49,17 @@ import {
   type Plan,
   type Stack,
   type Target,
+  type Task,
   type WebLevel,
 } from "@witness/shared";
-import { DEMO_PLAN_KEY, DEMO_STACK_KEY, DEMO_WEB_LEVEL_KEY } from "@/features/auth/demo";
+import {
+  DEMO_PLAN_KEY,
+  DEMO_STACK_KEY,
+  DEMO_WEB_LEVEL_KEY,
+  readDemoStudent,
+  rememberDemoStack,
+} from "@/features/auth/demo";
+import type * as PracticeBank from "@witness/content/practice";
 import { judgeStatic } from "./run/compose";
 import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
 
@@ -263,12 +278,126 @@ function cleanFiles(files: Files): Files {
   );
 }
 
+/* ------------------------------------------------------------------- Dashboard in the preview */
+
+const ENROLLED_KEY = "witness-demo-enrolled";
+const ACTIVITY_KEY = "witness-demo-activity";
+const PROFILE_KEY = "witness-demo-profile";
+const JOINED_KEY = "witness-demo-joined";
+
+function readJson<T>(key: string, fallback: T, valid: (value: unknown) => boolean): T {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (valid(value)) return value as T;
+  } catch {
+    // Nothing saved, or storage is off.
+  }
+  return fallback;
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+/** Courses added from the Learn tab, in the order they were added. */
+const loadEnrolled = (): string[] =>
+  readJson<string[]>(ENROLLED_KEY, [], Array.isArray).filter(isCourseId);
+
+/** What was done each day, by India's calendar, as the API counts it. */
+const loadActivity = (): Record<string, number> =>
+  readJson<Record<string, number>>(
+    ACTIVITY_KEY,
+    {},
+    (value) => value !== null && typeof value === "object" && !Array.isArray(value),
+  );
+
+/** Notes one thing done today: a run, a finished lesson, a submission. */
+function noteActivity() {
+  const activity = loadActivity();
+  const today = dayOf(new Date());
+  activity[today] = (activity[today] ?? 0) + 1;
+  // A year and a little more is all the calendar shows.
+  const kept = Object.entries(activity)
+    .sort(([a], [b]) => (a < b ? 1 : -1))
+    .slice(0, 400);
+  writeJson(ACTIVITY_KEY, Object.fromEntries(kept));
+}
+
+function joinedAt(): string {
+  try {
+    const saved = localStorage.getItem(JOINED_KEY);
+    if (saved && !Number.isNaN(Date.parse(saved))) return saved;
+    const now = new Date().toISOString();
+    localStorage.setItem(JOINED_KEY, now);
+    return now;
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
+type SavedProfile = {
+  name?: string;
+  college?: string;
+  city?: string;
+  about?: string;
+  github?: string;
+};
+
+function profileView(): ProfileView {
+  const saved = readJson<SavedProfile>(
+    PROFILE_KEY,
+    {},
+    (value) => value !== null && typeof value === "object" && !Array.isArray(value),
+  );
+  const text = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value.trim() : null;
+  const plan = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null") as {
+        plan?: { decided?: boolean };
+      } | null;
+    } catch {
+      return null;
+    }
+  })();
+  return {
+    name: text(saved.name) ?? readDemoStudent()?.name ?? "Preview student",
+    email: "you@preview.witness",
+    joinedAt: joinedAt(),
+    role: "College student",
+    details: {
+      college: text(saved.college),
+      city: text(saved.city),
+      about: text(saved.about),
+      github: text(saved.github),
+    },
+    plan: { stack: stack(), decided: plan?.plan?.decided ?? false },
+  };
+}
+
+/** The practice bank is its own chunk, loaded only when a problem or the Practice tab opens. */
+let practiceBank: Promise<typeof PracticeBank> | null = null;
+const loadPracticeBank = () => (practiceBank ??= import("@witness/content/practice"));
+
+/** A task the student may open: one of a ready module, or a practice problem. */
+async function openTask(id: string): Promise<Task | undefined> {
+  if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
+  const task = getTask(id);
+  const place = task ? findModule(task.moduleId) : undefined;
+  return task && place?.module.ready ? task : undefined;
+}
+
 export function localSource(): LearnSource {
   return {
     local: true,
     workspace() {
       const saved = load();
-      const courses = coursePath(stack()).flatMap((id) => {
+      const ids = [...new Set<string>([...coursePath(stack()), ...loadEnrolled()])];
+      const courses = ids.flatMap((id) => {
         const course = getCourse(id);
         return course ? [outlineOf(course)] : [];
       });
@@ -302,14 +431,13 @@ export function localSource(): LearnSource {
         lesson && courseModules().some((module) => module.ready && module.lessonIds.includes(id));
       return lesson && ready ? Promise.resolve(lesson) : Promise.reject(notFound("lesson"));
     },
-    task(id) {
-      const task = getTask(id);
-      const place = task ? findModule(task.moduleId) : undefined;
-      if (!task || !place?.module.ready) return Promise.reject(notFound("task"));
+    async task(id) {
+      const task = await openTask(id);
+      if (!task) throw notFound("task");
       const saved = load();
       const entry = saved.tasks[id];
       const draft = saved.drafts[id];
-      return Promise.resolve({
+      return {
         task: toPublicTask(task, entry?.hintsUsed ?? 0),
         progress: {
           failedSubmissions: entry?.failed ?? 0,
@@ -321,12 +449,13 @@ export function localSource(): LearnSource {
             ? { files: cleanFiles(draft.files), flowchart: readFlowchart(draft.flowchart) }
             : null,
         },
-      });
+      };
     },
     completeLesson(id) {
       const saved = load();
       if (!saved.lessons.includes(id)) saved.lessons.push(id);
       store(saved);
+      noteActivity();
       return Promise.resolve();
     },
     recordRun(run) {
@@ -348,6 +477,7 @@ export function localSource(): LearnSource {
       };
       const others = runs.filter((entry) => entry.refId === run.refId).slice(0, RUNS_KEPT - 1);
       storeRuns([saved, ...others, ...runs.filter((entry) => entry.refId !== run.refId)]);
+      noteActivity();
       return Promise.resolve({ id, createdAt });
     },
     runs(refId) {
@@ -367,29 +497,29 @@ export function localSource(): LearnSource {
       const found = loadRuns().find((entry) => entry.id === id);
       return found ? Promise.resolve(found) : Promise.reject(notFound("run"));
     },
-    takeHint(taskId) {
-      const task = getTask(taskId);
-      if (!task) return Promise.reject(notFound("task"));
+    async takeHint(taskId) {
+      const task = await openTask(taskId);
+      if (!task) throw notFound("task");
       const saved = load();
       const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
       if (entry.hintsUsed >= task.hints.length) {
-        return Promise.reject(new LearnError("refused", "You've taken every hint for this task."));
+        throw new LearnError("refused", "You've taken every hint for this task.");
       }
       entry.hintsUsed += 1;
       saved.tasks[taskId] = entry;
       store(saved);
       const number = entry.hintsUsed;
-      return Promise.resolve({
+      return {
         hint: task.hints[number - 1] ?? "",
         number,
         hintsTaken: task.hints.slice(0, number),
         hintsLeft: task.hints.length - number,
         cost: HINT_COSTS[number - 1] ?? 0,
-      });
+      };
     },
-    submit(taskId, draft, browserResults) {
-      const task = getTask(taskId);
-      if (!task) return Promise.reject(notFound("task"));
+    async submit(taskId, draft, browserResults) {
+      const task = await openTask(taskId);
+      if (!task) throw notFound("task");
       const saved = load();
       const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
       // No server here: the visible tests the browser ran are the grade. Hidden tests need the API.
@@ -433,7 +563,8 @@ export function localSource(): LearnSource {
         results,
       };
       storeRuns([run, ...loadRuns()]);
-      return Promise.resolve({
+      noteActivity();
+      return {
         passed,
         results,
         score,
@@ -443,7 +574,66 @@ export function localSource(): LearnSource {
         runId: id,
         seconds: entry.seconds ?? 0,
         integrity: integrityOf(taskId),
-      });
+      };
+    },
+    dashboard: {
+      attendance() {
+        const days = Object.entries(loadActivity()).map(([date, count]) => ({ date, count }));
+        return Promise.resolve(attendanceFrom(days, dayOf(new Date())));
+      },
+      catalog() {
+        const current = stack();
+        const path = coursePath(current);
+        return Promise.resolve({
+          courses: COURSES.map(outlineOf),
+          path,
+          enrolled: loadEnrolled().filter(isCourseId),
+          bundles: bundlesFor(current),
+        });
+      },
+      enrol(courseIds) {
+        if (courseIds.length === 0 || !courseIds.every(isCourseId))
+          return Promise.reject(notFound("course"));
+        const path = new Set<string>(coursePath(stack()));
+        const enrolled = loadEnrolled();
+        for (const id of courseIds) if (!path.has(id) && !enrolled.includes(id)) enrolled.push(id);
+        writeJson(ENROLLED_KEY, enrolled);
+        return Promise.resolve(enrolled);
+      },
+      async practice() {
+        const { PRACTICE } = await loadPracticeBank();
+        const saved = load();
+        const status: PracticeStatus = {};
+        for (const [id, entry] of Object.entries(saved.tasks))
+          if (id.startsWith("p-")) status[id] = { solved: entry.solved, points: entry.points };
+        return { problems: PRACTICE, status };
+      },
+      profile() {
+        return Promise.resolve(profileView());
+      },
+      saveProfile(changes) {
+        const saved = readJson<SavedProfile>(PROFILE_KEY, {}, (value) => typeof value === "object");
+        if (changes.name !== undefined && changes.name.trim() === "")
+          return Promise.reject(new LearnError("failed", "Enter your name."));
+        writeJson(PROFILE_KEY, { ...saved, ...changes });
+        return Promise.resolve(profileView());
+      },
+      changeStack(next) {
+        rememberDemoStack(next, webLevel() ?? undefined);
+        try {
+          const value = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null") as {
+            plan?: Plan;
+            target?: Target;
+          } | null;
+          if (value?.plan) {
+            value.plan = { ...value.plan, stack: next, decided: false };
+            sessionStorage.setItem(DEMO_PLAN_KEY, JSON.stringify(value));
+          }
+        } catch {
+          // No questionnaire in this tab: the stack alone decides the courses.
+        }
+        return Promise.resolve();
+      },
     },
     integrity(refId, kind) {
       // During a test the signal belongs to the test, otherwise to the task.
@@ -804,6 +994,7 @@ async function settleExpired(testId: string): Promise<void> {
 async function submitTest(sessionId: string, auto: boolean): Promise<TestResult> {
   const done = loadTests().results[sessionId];
   if (done) return done;
+  noteActivity();
   return finishTest(sessionId, auto, await gradeInBrowser(sessionId));
 }
 
