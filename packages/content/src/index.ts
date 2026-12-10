@@ -52,6 +52,7 @@ import { reactTasks } from "./react/tasks.js";
 import { pgTasks } from "./postgres/tasks.js";
 import { mongoLessons } from "./mongo/lessons.js";
 import { mongoTasks } from "./mongo/tasks.js";
+import { mysqlTasks } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
 
@@ -148,6 +149,7 @@ export const TASKS: Task[] = [
   ...jsLevelTestTasks,
   ...pgTasks,
   ...mongoTasks,
+  ...mysqlTasks,
   ...SERVER_COURSES.flatMap((course) => course.tasks),
   ...pgIntermediateTasks,
   ...pgAdvancedTasks,
