@@ -201,6 +201,11 @@ export const PRACTICE_SECTIONS: Record<
       summary: "Ranks and running totals.",
       tags: ["window functions", "rank"],
     },
+    {
+      title: "Shaping values",
+      summary: "Text, dates, NULLs and combining lists.",
+      tags: ["coalesce", "strings", "dates", "union", "distinct"],
+    },
   ],
 };
 
