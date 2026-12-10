@@ -24,7 +24,8 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 /** The languages a lesson shows code in. */
 export type CodeLanguage = "html" | "css" | "javascript" | "jsx" | "sql" | "text";
 
-export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql";
+/** `mongo` is JavaScript with a `db` in front of it: an in-memory MongoDB, as in mongosh. */
+export type RunLanguage = "html" | "javascript" | "react" | "node" | "sql" | "mongo";
 
 /** What a set of files is for, from the files themselves (a snippet in a lesson has no task). */
 export function languageOfFiles(files: Files): RunLanguage {
@@ -48,6 +49,7 @@ export const ENTRY_FILE: Record<RunLanguage, FilePath> = {
   node: "server.js",
   react: "App.jsx",
   sql: "answer.sql",
+  mongo: "script.js",
 };
 export type FileName = (typeof FILE_NAMES)[number];
 /**
