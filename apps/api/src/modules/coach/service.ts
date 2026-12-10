@@ -11,6 +11,7 @@ import {
   type CoachReply,
 } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
+import { getPracticePrivate } from "@witness/content/practice/private";
 import { isFilePath, MAX_FILE_LENGTH, readFiles, type Files } from "@witness/shared";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -292,7 +293,10 @@ export async function ask(
   if (where.mode === "task" && !where.submitted) {
     answer = {
       ...answer,
-      text: guardTaskReply(answer.text, getTaskPrivate(body.refId)?.solution ?? null),
+      text: guardTaskReply(
+        answer.text,
+        (getTaskPrivate(body.refId) ?? getPracticePrivate(body.refId))?.solution ?? null,
+      ),
       edit: null,
     };
   }

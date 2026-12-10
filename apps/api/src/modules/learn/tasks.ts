@@ -1,5 +1,6 @@
 import { type HintResult, type SubmitResult } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
+import { getPracticePrivate } from "@witness/content/practice/private";
 import {
   flowchartProblems,
   hideDetails,
@@ -69,7 +70,7 @@ export async function submitTask(
   now: Date,
 ): Promise<SubmitResult> {
   const task = await openTask(db, userId, taskId);
-  const secret = getTaskPrivate(taskId);
+  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId);
   if (!secret) throw new Error(`No private data for ${taskId}`);
   const { files, flowchart } = readWork(input);
 

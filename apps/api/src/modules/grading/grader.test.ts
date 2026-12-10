@@ -1,5 +1,7 @@
 import { getTask } from "@witness/content";
 import { TASKS_PRIVATE } from "@witness/content/private";
+import { getPracticeTask } from "@witness/content/practice";
+import { PRACTICE_PRIVATE } from "@witness/content/practice/private";
 import type { Check, JsonValue } from "@witness/shared";
 import { describe, expect, it } from "vitest";
 import { quickjsGrader } from "./grader.js";
@@ -28,6 +30,24 @@ describe("grading on the server", () => {
       ).toEqual([]);
     }
   }, 180_000);
+
+  it("passes every practice problem's reference answer, and fails its starter", async () => {
+    for (const [id, secret] of Object.entries(PRACTICE_PRIVATE)) {
+      const task = getPracticeTask(id);
+      if (!task) throw new Error(id);
+      const checks = [...task.visibleChecks, ...secret.hiddenChecks];
+      const solved = await quickjsGrader.grade(secret.solution, checks, task.language);
+      expect(
+        solved.filter((result) => !result.passed),
+        id,
+      ).toEqual([]);
+      const started = await quickjsGrader.grade(task.starter, checks, task.language);
+      expect(
+        started.some((result) => !result.passed),
+        id,
+      ).toBe(true);
+    }
+  }, 240_000);
 
   it("fails every starter, so no task is solved before the student starts", async () => {
     for (const [id, secret] of Object.entries(TASKS_PRIVATE)) {

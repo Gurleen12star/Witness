@@ -11,6 +11,7 @@ import {
   toPublicTask,
   type Workspace,
 } from "@witness/content";
+import { getPracticeTask } from "@witness/content/practice";
 import {
   MAX_TASK_SECONDS,
   readFiles,
@@ -63,7 +64,10 @@ export async function readWorkspace(db: Db, userId: string, now = new Date()): P
   for (const row of taskRows) {
     tasks[row.task_id] = { points: row.best_points, solved: row.solved_at !== null };
   }
-  const courses = coursePath(stack).flatMap((id) => {
+  // The plan's path first, then any course the student added from the Learn tab.
+  const enrolled = await enrolledCourses(db, userId);
+  const ids = [...new Set([...coursePath(stack), ...enrolled])];
+  const courses = ids.flatMap((id) => {
     const course = getCourse(id);
     return course ? [outlineOf(course)] : [];
   });
@@ -83,8 +87,24 @@ export function lessonFor(lessonId: string): Lesson {
   return lesson;
 }
 
-/** A practice task of a ready module (test questions are reached only through a test). */
+/** Courses the student added from the Learn tab, oldest first. */
+export async function enrolledCourses(db: Db, userId: string): Promise<string[]> {
+  const rows = await db
+    .selectFrom("course_enrolments")
+    .select("course_id")
+    .where("user_id", "=", userId)
+    .orderBy("enrolled_at")
+    .execute();
+  return rows.map((row) => row.course_id);
+}
+
+/**
+ * A task the student may open on its own: one of a ready module, or a practice problem (test
+ * questions are reached only through a test).
+ */
 export function moduleTaskFor(taskId: string): Task {
+  const practice = getPracticeTask(taskId);
+  if (practice) return practice;
   const task = getTask(taskId);
   const place = task ? findModule(task.moduleId) : undefined;
   if (!task || !place?.module.ready || !place.module.taskIds.includes(taskId)) {
