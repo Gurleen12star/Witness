@@ -263,6 +263,21 @@ export interface RateLimitsTable {
   reset_at: Date;
 }
 
+export interface CourseEnrolmentsTable {
+  user_id: string;
+  course_id: string;
+  enrolled_at: Defaulted<Date>;
+}
+
+export interface ProfileDetailsTable {
+  user_id: string;
+  college: string | null;
+  city: string | null;
+  about: string | null;
+  github: string | null;
+  updated_at: UpdatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   password_credentials: PasswordCredentialsTable;
@@ -286,6 +301,8 @@ export interface Database {
   placements: PlacementsTable;
   github_links: GitHubLinksTable;
   github_pushes: GitHubPushesTable;
+  course_enrolments: CourseEnrolmentsTable;
+  profile_details: ProfileDetailsTable;
 }
 
 export type User = Selectable<UsersTable>;

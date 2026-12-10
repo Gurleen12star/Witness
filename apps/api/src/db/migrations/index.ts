@@ -8,6 +8,7 @@ import * as learning from "./0006_learning.js";
 import * as placements from "./0007_placements.js";
 import * as github from "./0008_github.js";
 import * as timeAndIntegrity from "./0009_time_and_integrity.js";
+import * as dashboard from "./0010_dashboard.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -24,4 +25,5 @@ export const migrations: Record<string, Migration> = {
   "0007_placements": placements,
   "0008_github": github,
   "0009_time_and_integrity": timeAndIntegrity,
+  "0010_dashboard": dashboard,
 };
