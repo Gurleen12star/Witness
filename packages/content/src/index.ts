@@ -55,6 +55,8 @@ import { mongoMoreLessons } from "./mongo/more-lessons.js";
 import { mongoMoreTasks } from "./mongo/more-tasks.js";
 import { mongoTasks } from "./mongo/tasks.js";
 import { mysqlLessons } from "./mysql/lessons.js";
+import { vueLessons } from "./vue/lessons.js";
+import { vueTasks } from "./vue/tasks.js";
 import { mysqlTasks } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
@@ -131,6 +133,7 @@ export const LESSONS: Lesson[] = [
   ...mongoLessons,
   ...mongoMoreLessons,
   ...mysqlLessons,
+  ...vueLessons,
   ...SERVER_LESSONS,
   ...pgIntermediateLessons,
   ...pgAdvancedLessons,
@@ -156,6 +159,7 @@ export const TASKS: Task[] = [
   ...mongoTasks,
   ...mongoMoreTasks,
   ...mysqlTasks,
+  ...vueTasks,
   ...SERVER_COURSES.flatMap((course) => course.tasks),
   ...pgIntermediateTasks,
   ...pgAdvancedTasks,

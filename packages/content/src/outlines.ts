@@ -164,6 +164,7 @@ const WRITTEN: Partial<Record<CourseId, Written>> = {
 };
 
 WRITTEN.mysql = serverWritten("mysql");
+WRITTEN.vue = serverWritten("vue");
 for (const { courseId, prefix } of Object.values(SERVER_LANGS)) {
   WRITTEN[courseId as CourseId] = serverWritten(prefix);
 }
@@ -455,8 +456,12 @@ export const COURSES: Course[] = [
         ["Routing", "Pages and links in a single-page app."],
       ],
       advanced: [
-        ["Performance", "Rendering less and loading faster."],
-        ["Testing components", "Tests that use the page like a person."],
+        id === "vue"
+          ? ["Shared state", "Stores and composables: state that many components use."]
+          : ["Performance", "Rendering less and loading faster."],
+        id === "vue"
+          ? ["Performance", "Computing once and rendering less."]
+          : ["Testing components", "Tests that use the page like a person."],
         ["A complete project", "From plan to deployed app."],
       ],
     }),
