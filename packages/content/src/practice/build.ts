@@ -19,6 +19,7 @@ export const PRACTICE_COURSES = [
   "node_express",
   "postgresql",
   "mysql",
+  "mongodb",
 ] as const;
 export type PracticeCourse = (typeof PRACTICE_COURSES)[number];
 
@@ -225,6 +226,23 @@ export const PRACTICE_SECTIONS: Record<
   ],
   /** Filled in below: MySQL practice uses the same topics as PostgreSQL. */
   mysql: [],
+  mongodb: [
+    {
+      title: "Finding documents",
+      summary: "Filters, operators, lists and embedded documents.",
+      tags: ["find", "distinct", "count"],
+    },
+    {
+      title: "Changing documents",
+      summary: "Updates, upserts, atomic changes and deletes.",
+      tags: ["update", "delete"],
+    },
+    {
+      title: "Aggregation",
+      summary: "Group, join and reshape with a pipeline.",
+      tags: ["aggregate", "group"],
+    },
+  ],
 };
 
 PRACTICE_SECTIONS.mysql = PRACTICE_SECTIONS.postgresql;
@@ -254,6 +272,7 @@ const CODES: Record<PracticeCourse, string> = {
   node_express: "no",
   postgresql: "pg",
   mysql: "my",
+  mongodb: "mo",
 };
 export const practiceId = (courseId: PracticeCourse, slug: string) =>
   `p-${CODES[courseId]}-${slug}`;
