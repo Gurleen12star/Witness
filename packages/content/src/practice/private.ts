@@ -2,6 +2,7 @@ import type { TaskPrivate } from "@witness/shared";
 import { cssPracticePrivate } from "./css.private.js";
 import { htmlPracticePrivate } from "./html.private.js";
 import { jsPracticePrivate } from "./javascript.private.js";
+import { jsPractice2Private } from "./javascript-2.private.js";
 import { nodePracticePrivate } from "./node.private.js";
 import { pgPracticePrivate } from "./postgres.private.js";
 import { reactPracticePrivate } from "./react.private.js";
@@ -11,6 +12,7 @@ export const PRACTICE_PRIVATE: Record<string, TaskPrivate> = {
   ...htmlPracticePrivate,
   ...cssPracticePrivate,
   ...jsPracticePrivate,
+  ...jsPractice2Private,
   ...reactPracticePrivate,
   ...nodePracticePrivate,
   ...pgPracticePrivate,

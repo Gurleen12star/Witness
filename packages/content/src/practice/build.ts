@@ -438,3 +438,59 @@ export const pageSecret = (secret: PageSecret): TaskPrivate => ({
   solution: secret.solution,
   commonMistakes: secret.mistakes,
 });
+
+/* ------------------------------------------------------------------- Compact JavaScript rows */
+
+/**
+ * A JavaScript problem in one row, for writing many quickly: slug, title, difficulty, tags (comma
+ * separated), the problem (paragraphs split by a blank line), the signature as `name(params)`,
+ * examples, and three hints.
+ */
+export type FnRow = [
+  slug: string,
+  title: string,
+  difficulty: Difficulty,
+  tags: string,
+  text: string,
+  signature: string,
+  examples: [args: JsonValue[], expected: JsonValue, why?: string][],
+  hints: [string, string, string],
+];
+
+export function fnRows(rows: FnRow[]): Task[] {
+  return rows.map(([slug, title, difficulty, tags, text, signature, examples, hints]) => {
+    const match = /^(\w+)\((.*)\)$/.exec(signature);
+    if (!match?.[1]) throw new Error(`${slug}: bad signature ${signature}`);
+    return fnTask({
+      slug,
+      title,
+      difficulty,
+      tags: tags.split(",").map((tag) => tag.trim()),
+      text: text.split("\n\n"),
+      fn: match[1],
+      params: match[2] ?? "",
+      examples,
+      hints,
+    });
+  });
+}
+
+/** The hidden side in one row: more calls, the reference function, and a common mistake. */
+export type FnSecretRow = [
+  hidden: [args: JsonValue[], expected: JsonValue][],
+  solution: string,
+  mistake: string,
+];
+
+export function fnSecretRows(rows: Record<string, FnSecretRow>): Record<string, TaskPrivate> {
+  return Object.fromEntries(
+    Object.entries(rows).map(([slug, [hidden, solution, mistake]]) => {
+      const fn = /function\s+(\w+)/.exec(solution)?.[1];
+      if (!fn) throw new Error(`${slug}: the solution has no named function`);
+      return [
+        practiceId("javascript", slug),
+        fnSecret({ fn, hidden, solution, mistakes: [mistake] }),
+      ];
+    }),
+  );
+}
