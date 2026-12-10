@@ -105,6 +105,16 @@ export const PRACTICE_SECTIONS: Record<
       summary: "Problems inside problems.",
       tags: ["recursion", "stacks", "dynamic programming"],
     },
+    {
+      title: "Functions and patterns",
+      summary: "Closures, classes and the helpers interviews ask you to write.",
+      tags: ["closures", "higher-order", "classes", "timing", "event loop", "promises"],
+    },
+    {
+      title: "Trees, lists and grids",
+      summary: "Structures made of nodes and cells.",
+      tags: ["trees", "linked lists", "grids"],
+    },
   ],
   react: [
     {
@@ -237,9 +247,11 @@ const shown = (args: JsonValue[]) => args.map((arg) => JSON.stringify(arg)).join
 /* ---------------------------------------------------------------------------- JavaScript */
 
 export type FnSpec = Common & {
-  /** The function the student writes, and its parameters as written in the starter. */
+  /** The function the tests call, and its parameters as written in the starter. */
   fn: string;
   params: string;
+  /** A whole starter file, when the tests call a driver and the student writes something else. */
+  starter?: string;
   /** Visible tests, which are also the examples: arguments, the answer, and why if it helps. */
   examples: [args: JsonValue[], expected: JsonValue, why?: string][];
 };
@@ -258,7 +270,10 @@ export function fnTask(spec: FnSpec): Task {
       output: JSON.stringify(expected),
       ...(why ? { explanation: why } : {}),
     })),
-    starter: { "script.js": `function ${spec.fn}(${spec.params}) {\n  // Your code here\n}\n` },
+    starter: {
+      "script.js":
+        spec.starter ?? `function ${spec.fn}(${spec.params}) {\n  // Your code here\n}\n`,
+    },
     visibleChecks: spec.examples.map(([args, expected]) => call(spec.fn, args, expected)),
     hints: spec.hints,
     flowchartRequired: false,
@@ -455,10 +470,11 @@ export type FnRow = [
   signature: string,
   examples: [args: JsonValue[], expected: JsonValue, why?: string][],
   hints: [string, string, string],
+  starter?: string,
 ];
 
 export function fnRows(rows: FnRow[]): Task[] {
-  return rows.map(([slug, title, difficulty, tags, text, signature, examples, hints]) => {
+  return rows.map(([slug, title, difficulty, tags, text, signature, examples, hints, starter]) => {
     const match = /^(\w+)\((.*)\)$/.exec(signature);
     if (!match?.[1]) throw new Error(`${slug}: bad signature ${signature}`);
     return fnTask({
@@ -471,6 +487,7 @@ export function fnRows(rows: FnRow[]): Task[] {
       params: match[2] ?? "",
       examples,
       hints,
+      ...(starter ? { starter } : {}),
     });
   });
 }
@@ -480,12 +497,14 @@ export type FnSecretRow = [
   hidden: [args: JsonValue[], expected: JsonValue][],
   solution: string,
   mistake: string,
+  /** The function the tests call, when it isn't the first one in the solution. */
+  fn?: string,
 ];
 
 export function fnSecretRows(rows: Record<string, FnSecretRow>): Record<string, TaskPrivate> {
   return Object.fromEntries(
-    Object.entries(rows).map(([slug, [hidden, solution, mistake]]) => {
-      const fn = /function\s+(\w+)/.exec(solution)?.[1];
+    Object.entries(rows).map(([slug, [hidden, solution, mistake, named]]) => {
+      const fn = named ?? /function\s+(\w+)/.exec(solution)?.[1];
       if (!fn) throw new Error(`${slug}: the solution has no named function`);
       return [
         practiceId("javascript", slug),
