@@ -56,6 +56,8 @@ async function pasteCode(page: Page, text: string, file?: string) {
   // The editor takes this as typing: a bracket it closed on an earlier line is left after the text.
   await page.keyboard.press("ControlOrMeta+Shift+End");
   await page.keyboard.press("Delete");
+  // Let the app take the new text before Run reads it; a person is never this quick.
+  await page.waitForTimeout(800);
 }
 
 const run = (page: Page) => page.getByRole("button", { name: /^Run/ }).click();
@@ -382,6 +384,60 @@ const CASES = [
     file: "script.js",
     lessons: ["mongo-2-1", "mongo-2-2", "mongo-3-1", "mongo-3-2"],
   },
+  {
+    stack: "Vue props and events",
+    task: "vue-2-medium",
+    file: "AddButton.vue",
+    lessons: ["vue-1-1", "vue-1-2", "vue-2-1", "vue-2-2"],
+  },
+  {
+    stack: "Vue routing",
+    task: "vue-6-medium",
+    file: "router.js",
+    lessons: ["vue-5-1", "vue-5-2", "vue-6-1", "vue-6-2"],
+  },
+  {
+    stack: "Vue cart project",
+    task: "vue-9-hard",
+    file: "cart.js",
+    lessons: ["vue-8-1", "vue-8-2", "vue-9-1", "vue-9-2"],
+  },
+  {
+    stack: "Next.js layouts",
+    task: "next-2-medium",
+    file: "app/courses/layout.jsx",
+    lessons: ["next-1-1", "next-1-2", "next-2-1", "next-2-2"],
+  },
+  {
+    stack: "Next.js error pages",
+    task: "next-5-medium",
+    file: "app/students/error.jsx",
+    lessons: ["next-4-1", "next-4-2", "next-5-1", "next-5-2"],
+  },
+  {
+    stack: "Next.js cart project",
+    task: "next-9-hard",
+    file: "components/CartProvider.jsx",
+    lessons: ["next-8-1", "next-8-2", "next-9-1", "next-9-2"],
+  },
+  {
+    stack: "Angular components",
+    task: "ng-2-medium",
+    file: "profile-card.component.ts",
+    lessons: ["ng-1-1", "ng-1-2", "ng-2-1", "ng-2-2"],
+  },
+  {
+    stack: "Angular routing",
+    task: "ng-6-medium",
+    file: "app.routes.ts",
+    lessons: ["ng-5-1", "ng-5-2", "ng-6-1", "ng-6-2"],
+  },
+  {
+    stack: "Angular task project",
+    task: "ng-9-hard",
+    file: "app.component.ts",
+    lessons: ["ng-8-1", "ng-8-2", "ng-9-1", "ng-9-2"],
+  },
 ] as const;
 
 for (const { stack, task, file, lessons } of CASES) {
@@ -403,13 +459,18 @@ for (const { stack, task, file, lessons } of CASES) {
     await page.goto(`/learn/?task=${task}`);
     await expect(page.locator("#task-title")).toBeVisible();
 
-    for (const [path] of changed) await pasteCode(page, "", path);
+    // The starter as given: a task that starts from a working page still must not pass yet.
+    for (const [path] of changed) await pasteCode(page, starter[path] ?? "", path);
     await run(page);
-    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`0/${total}`, {
-      timeout: 120_000,
-    });
+    await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(
+      new RegExp(`\\d+/${total}`),
+      { timeout: 120_000 },
+    );
+    await expect(page.getByRole("tab", { name: /Tests/ })).not.toContainText(`${total}/${total}`);
 
     for (const [path, code] of changed) await pasteCode(page, code as string, path);
+    // A starter may be broken on purpose, so only what the answer logs counts.
+    problems.length = 0;
     await run(page);
     await expect(page.getByRole("tab", { name: /Tests/ })).toContainText(`${total}/${total}`, {
       timeout: 120_000,
@@ -420,7 +481,7 @@ for (const { stack, task, file, lessons } of CASES) {
     expect(
       problems.filter(
         (line) =>
-          !/favicon|connection lost|disk full|Student not found|database password|connection string/.test(
+          !/favicon|connection lost|disk full|Student not found|database password|connection string|Could not load students/.test(
             line,
           ),
       ),
