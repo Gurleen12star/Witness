@@ -24,15 +24,13 @@ import { ActivityBar } from "./ActivityBar";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
-import { WittyPop, type Pop } from "@/components/witty/WittyPop";
-import { PracticeBar, PracticeDrawer, type PracticeSet } from "./PracticeNav";
-import { Shortcuts } from "./editor/Shortcuts";
+import type { Pop } from "@/components/witty/WittyPop";
+import { PracticeBar, type PracticeSet } from "./PracticeNav";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
 import { WittyPanel } from "./coach/WittyPanel";
 import type { LineMark } from "./editor/CodeEditor";
 import type { RunResult } from "./run/runner";
-import { CourseDrawer } from "./CourseDrawer";
 import { LessonPanel } from "./LessonPanel";
 import { placementLater } from "./placement-state";
 import {
@@ -52,7 +50,6 @@ import { TaskClock } from "./TaskClock";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
 import { TopBar } from "./TopBar";
-import { Tour } from "./Tour";
 import { tourDone } from "./tour-state";
 
 // Tests and the placement offer are rare visits: their code loads when they open.
@@ -61,6 +58,21 @@ const TestRoom = lazy(() =>
 );
 const PlacementOffer = lazy(() =>
   import("./PlacementOffer").then((module) => ({ default: module.PlacementOffer })),
+);
+// The side panels and Witty's reactions start loading as the workspace opens, without holding up
+// its first paint: they're closed or empty until someone asks for them.
+const CourseDrawer = lazy(() =>
+  import("./CourseDrawer").then((module) => ({ default: module.CourseDrawer })),
+);
+const PracticeDrawer = lazy(() =>
+  import("./PracticeDrawer").then((module) => ({ default: module.PracticeDrawer })),
+);
+const Tour = lazy(() => import("./Tour").then((module) => ({ default: module.Tour })));
+const Shortcuts = lazy(() =>
+  import("./editor/Shortcuts").then((module) => ({ default: module.Shortcuts })),
+);
+const WittyPop = lazy(() =>
+  import("@/components/witty/WittyPop").then((module) => ({ default: module.WittyPop })),
 );
 
 type Content =
@@ -572,26 +584,28 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         onTour={() => setTour(true)}
         onShortcuts={() => setShortcuts(true)}
       />
-      {practice ? (
-        <PracticeDrawer
-          open={drawer}
-          onClose={() => setDrawer(false)}
-          set={practiceSet}
-          current={practice.id}
-          onOpen={openProblem}
-        />
-      ) : (
-        data.courses.length > 0 && (
-          <CourseDrawer
+      <Suspense fallback={null}>
+        {practice ? (
+          <PracticeDrawer
             open={drawer}
             onClose={() => setDrawer(false)}
-            workspace={data}
-            current={view}
-            onOpen={open}
-            source={source}
+            set={practiceSet}
+            current={practice.id}
+            onOpen={openProblem}
           />
-        )
-      )}
+        ) : (
+          data.courses.length > 0 && (
+            <CourseDrawer
+              open={drawer}
+              onClose={() => setDrawer(false)}
+              workspace={data}
+              current={view}
+              onOpen={open}
+              source={source}
+            />
+          )
+        )}
+      </Suspense>
 
       {content.kind === "test" ? (
         <main id="work" className="flex min-h-0 flex-1 flex-col">
@@ -869,7 +883,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         ))}
       </nav>
 
-      {tour && <Tour onDone={() => setTour(false)} />}
+      {tour && (
+        <Suspense fallback={null}>
+          <Tour onDone={() => setTour(false)} />
+        </Suspense>
+      )}
       {offering && !tour && content.kind !== "test" && (
         <Suspense fallback={null}>
           <PlacementOffer
@@ -889,8 +907,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           />
         </Suspense>
       )}
-      <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
-      <WittyPop pop={pop} onDone={clearPop} />
+      <Suspense fallback={null}>
+        <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
+        <WittyPop pop={pop} onDone={clearPop} />
+      </Suspense>
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 bottom-16 z-40 flex justify-center px-4 lg:bottom-6"
@@ -1027,7 +1047,7 @@ const ERROR_LINES = [
   "Errors are clues. Want me to read this one with you?",
 ];
 const LESSON_LINES = [
-  "Lesson done. Well read!",
+  "Well read! That one’s in the bag.",
   "Another lesson finished.",
   "Done! Ready for the next one?",
 ];

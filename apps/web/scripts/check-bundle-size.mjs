@@ -71,7 +71,9 @@ const BUDGETS = [
   // React and React DOM are about 60 KB of it. The workspace runs five kinds of task now (web
   // page, script, Express server, React app, SQL), so it also carries their run glue and the SQL
   // and JSX highlighters; the engines themselves (Sucrase, React 18, PostgreSQL) load on demand.
-  { label: "Workspace JavaScript", files: learn.js, maxBytes: 130 * KB },
+  // The editor-style layout (activity bar, resizable panels, status bar) and the practice bar
+  // added about 2 KB after the drawers, the tour, the shortcuts and Witty's pop-ups moved out.
+  { label: "Workspace JavaScript", files: learn.js, maxBytes: 134 * KB },
   // The dashboard: its frame and first tab. The other tabs load as their own small chunks.
   { label: "Dashboard JavaScript", files: dashboard.js, maxBytes: 110 * KB },
   { label: "Dashboard CSS", files: dashboard.css, maxBytes: 20 * KB },
