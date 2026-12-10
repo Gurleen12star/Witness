@@ -9,9 +9,17 @@ import {
 import { Logo } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { pageHref } from "@/config/site";
-import { CoursesMenu } from "./CoursesMenu";
+import { LearnMenu } from "./LearnMenu";
 import type { DashboardData } from "./DashboardPage";
-import { initials, searchFor, TABS, workspaceHref, type Route, type TabId } from "./model";
+import {
+  initials,
+  NAV_TABS,
+  navTabOf,
+  searchFor,
+  workspaceHref,
+  type Route,
+  type TabId,
+} from "./model";
 
 type Props = {
   route: Route;
@@ -105,7 +113,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
           menuOpen={Boolean(menu)}
           onMenu={toggleMenu}
         />
-        <CoursesMenu
+        <LearnMenu
           data={data}
           open={Boolean(menu)}
           anchor={menu}
@@ -160,30 +168,28 @@ function TabBar({
         ref={list}
         className="relative flex min-w-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {TABS.map((tab) => {
-          const open = route.tab === tab.id;
+        {NAV_TABS.map((tab) => {
+          const open = navTabOf(route.tab) === tab.id;
           return (
             <Fragment key={tab.id}>
-              <li className="shrink-0">
+              <li className="flex shrink-0 items-center">
                 <a
                   href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
                   onClick={go(tab.id)}
                   aria-current={open ? "page" : undefined}
-                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {tab.label}
                 </a>
-              </li>
-              {tab.id === "learn" && (
-                <li className="shrink-0">
+                {tab.id === "learn" && (
                   <button
                     type="button"
+                    aria-label="Learn menu: roadmaps and courses"
                     aria-expanded={menuOpen}
-                    aria-controls="courses-menu"
+                    aria-controls="learn-menu"
                     onClick={(event) => onMenu(event.currentTarget)}
-                    className={`flex h-11 items-center gap-1 rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${menuOpen ? "text-ink" : "text-muted hover:text-ink"}`}
+                    className={`-ml-0.5 grid h-8 w-7 place-items-center rounded-md transition-colors hover:bg-surface ${menuOpen || open ? "text-ink" : "text-muted hover:text-ink"}`}
                   >
-                    Courses
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 20 20"
@@ -193,8 +199,8 @@ function TabBar({
                       <path d="M5.5 8 10 12.5 14.5 8Z" />
                     </svg>
                   </button>
-                </li>
-              )}
+                )}
+              </li>
             </Fragment>
           );
         })}

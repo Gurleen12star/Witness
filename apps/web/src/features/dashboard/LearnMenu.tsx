@@ -1,10 +1,16 @@
-import { areaOf, type CourseArea } from "@witness/content";
+import { areaOf, ROADMAPS, type CourseArea } from "@witness/content";
 import type { CourseId } from "@witness/shared";
-import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DashboardData } from "./DashboardPage";
 import { courseState, type Route } from "./model";
 
-const GROUPS: { id: CourseArea | "paths"; title: string; lead: string }[] = [
+const GROUPS: { id: CourseArea | "paths" | "roadmaps"; title: string; lead: string }[] = [
+  {
+    id: "roadmaps",
+    title: "Roadmaps",
+    lead: "Journeys for the job you want, level by level.",
+  },
   {
     id: "paths",
     title: "Paths",
@@ -25,10 +31,10 @@ const GROUPS: { id: CourseArea | "paths"; title: string; lead: string }[] = [
 ];
 
 /**
- * The Courses menu in the top bar: groups on the left, their courses on the right, as a
+ * The menu under Learn in the top bar: groups on the left, their courses on the right, as a
  * disclosure. Escape, a click outside or picking a course closes it.
  */
-export function CoursesMenu({
+export function LearnMenu({
   data,
   open,
   onClose,
@@ -41,8 +47,24 @@ export function CoursesMenu({
   onNavigate: (route: Route) => void;
   anchor: HTMLElement | null;
 }) {
-  const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("foundations");
+  const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("roadmaps");
+  const [left, setLeft] = useState<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+
+  // Hang the menu under the button that opened it, kept inside the screen.
+  useLayoutEffect(() => {
+    if (!open || !anchor) return;
+    const place = () => {
+      const header = anchor.closest("header")?.getBoundingClientRect();
+      const box = anchor.getBoundingClientRect();
+      const width = Math.min(736, window.innerWidth - 32);
+      const wanted = box.left - (header?.left ?? 0) - 90;
+      setLeft(Math.max(16, Math.min(wanted, window.innerWidth - width - 16)));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, anchor]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,15 +93,18 @@ export function CoursesMenu({
     onClose();
     onNavigate(route);
   };
-  const shown = GROUPS.find((entry) => entry.id === group) ?? GROUPS[1];
+  const shown = GROUPS.find((entry) => entry.id === group) ?? GROUPS[0];
   const courses =
-    group === "paths" ? [] : data.catalog.courses.filter((course) => areaOf(course.id) === group);
+    group === "paths" || group === "roadmaps"
+      ? []
+      : data.catalog.courses.filter((course) => areaOf(course.id) === group);
 
   return (
     <div
       ref={panel}
-      id="courses-menu"
-      className="courses-menu absolute inset-x-2 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-line bg-canvas shadow-[0_24px_60px_-24px_rgb(0_0_0/0.45)] md:right-auto md:left-[max(1rem,calc((100vw-1240px)/2+9rem))] md:w-[min(46rem,calc(100vw-2rem))]"
+      id="learn-menu"
+      className="courses-menu absolute inset-x-2 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-line bg-canvas shadow-[0_24px_60px_-24px_rgb(0_0_0/0.45)] md:right-auto md:left-[var(--menu-left)] md:w-[min(46rem,calc(100vw-2rem))]"
+      style={{ "--menu-left": `${left ?? 16}px` } as CSSProperties}
     >
       <div className="grid md:grid-cols-[16rem_1fr]">
         <ul
@@ -108,7 +133,26 @@ export function CoursesMenu({
         </ul>
         <div className="p-3 sm:p-4">
           <p className="px-2 pb-2 text-[0.75rem] font-semibold text-muted">{shown?.title}</p>
-          {group === "paths" ? (
+          {group === "roadmaps" ? (
+            <ul>
+              {ROADMAPS.map((roadmap) => (
+                <li key={roadmap.id}>
+                  <MenuItem
+                    title={roadmap.title}
+                    note={`${roadmap.levels.length} levels`}
+                    onClick={() =>
+                      pick({
+                        tab: "roadmaps",
+                        course: null,
+                        practiceCourse: null,
+                        roadmap: roadmap.id,
+                      })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : group === "paths" ? (
             <ul>
               {data.catalog.bundles.map((bundle) => (
                 <li key={bundle.id}>
@@ -119,15 +163,6 @@ export function CoursesMenu({
                   />
                 </li>
               ))}
-              <li>
-                <MenuItem
-                  title="Roadmaps for every job"
-                  note="8 journeys"
-                  onClick={() =>
-                    pick({ tab: "roadmaps", course: null, practiceCourse: null, roadmap: null })
-                  }
-                />
-              </li>
             </ul>
           ) : (
             <ul>
@@ -160,10 +195,14 @@ export function CoursesMenu({
           <div className="mt-2 border-t border-dashed border-line px-2 pt-3">
             <button
               type="button"
-              onClick={() => pick({ tab: "learn", course: null, practiceCourse: null })}
+              onClick={() =>
+                group === "roadmaps"
+                  ? pick({ tab: "roadmaps", course: null, practiceCourse: null, roadmap: null })
+                  : pick({ tab: "learn", course: null, practiceCourse: null })
+              }
               className="group inline-flex items-center gap-2 text-[0.875rem] font-medium text-signal"
             >
-              Explore all courses
+              {group === "roadmaps" ? "See all roadmaps" : "Explore all courses"}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 20 20"

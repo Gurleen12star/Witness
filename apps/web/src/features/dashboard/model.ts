@@ -24,6 +24,11 @@ export const TABS = [
 ] as const;
 export type TabId = (typeof TABS)[number]["id"];
 
+/** The tabs on the top bar: Roadmaps lives under Learn's menu, with the courses. */
+export const NAV_TABS = TABS.filter((tab) => tab.id !== "roadmaps");
+/** The top-bar tab a route belongs to. */
+export const navTabOf = (tab: TabId): TabId => (tab === "roadmaps" ? "learn" : tab);
+
 /** Where the dashboard is: a tab, and for Learn the course whose roadmap is open. */
 export type Route = {
   tab: TabId;
