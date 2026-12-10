@@ -301,7 +301,7 @@ export function PlanView({
             href={continueHref}
             className="inline-flex h-11 items-center rounded-lg bg-ink px-5 text-[0.9375rem] font-medium text-canvas transition-colors hover:bg-ink/85"
           >
-            Continue to Witness
+            Go to my dashboard
           </a>
         </div>
       </div>

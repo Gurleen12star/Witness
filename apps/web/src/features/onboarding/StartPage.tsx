@@ -44,7 +44,8 @@ const ADVANCE_MS = 420;
 const SAVE_MS = 500;
 
 const home = pageHref("home", { from: "start" });
-const workspace = pageHref("learn", { from: "start" });
+/** Where a finished plan goes: the dashboard, which shows it, and from there the editor. */
+const dashboard = pageHref("dashboard", { from: "start" });
 const logIn = pageHref("auth", { from: "start", query: "?mode=login" });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -639,5 +640,5 @@ function PlanFor(
 ) {
   const complete = readAnswers(props.answers);
   if (!complete.ok) return null;
-  return <PlanView {...props} answers={complete.answers} continueHref={workspace} />;
+  return <PlanView {...props} answers={complete.answers} continueHref={dashboard} />;
 }

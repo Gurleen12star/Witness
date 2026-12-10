@@ -36,7 +36,7 @@ export async function readProfile(db: Db, userId: string): Promise<ProfileView> 
     role: profile ? describeProfile(profile) : null,
     details: details ?? EMPTY,
     plan: onboarding.plan
-      ? { stack: onboarding.plan.stack, decided: onboarding.answers.stackMode === "decide" }
+      ? { ...onboarding.plan, decided: onboarding.answers.stackMode === "decide" }
       : null,
   };
 }

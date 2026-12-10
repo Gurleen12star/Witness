@@ -255,6 +255,10 @@ describe("the profile", () => {
       plan: {
         stack: { frontend: "react", backend: "node_express", database: "postgresql" },
         decided: true,
+        modules: expect.arrayContaining([expect.objectContaining({ id: expect.any(String) })]),
+        startModule: expect.any(String),
+        dailyMinutes: expect.any(Number),
+        pace: { status: expect.any(String) },
       },
     });
     expect(new Date(profile.joinedAt).toString()).not.toBe("Invalid Date");

@@ -1,4 +1,4 @@
-import type { CourseId, Stack } from "@witness/shared";
+import type { CourseId, Plan, Stack } from "@witness/shared";
 import type { CourseOutline } from "./index.js";
 import { COURSES, coursePath } from "./outlines.js";
 import type { PracticeEntry } from "./practice/build.js";
@@ -199,11 +199,11 @@ export type ProfileView = {
   /** "B.Tech student" and the like, from the role chosen at sign-up. */
   role: string | null;
   details: ProfileDetails;
-  plan: {
-    stack: Stack;
-    /** True when Witness chose the stack; false when the student picked it. */
-    decided: boolean;
-  } | null;
+  /**
+   * The plan the questionnaire made: stack, the modules in order with their hours, the daily time
+   * and the deadline check. Its `decided` is true when Witness chose the stack.
+   */
+  plan: Plan | null;
 };
 
 /** What the profile form sends: only the fields that changed; empty text clears a field. */

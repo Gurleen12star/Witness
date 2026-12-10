@@ -15,6 +15,7 @@ import {
 } from "./model";
 import { Bar, Figure, Heatmap, Panel, TabHeading } from "./parts";
 import { Robot } from "@/components/witty/WittyPop";
+import { PlanPanel } from "./PlanPanel";
 
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
@@ -148,6 +149,8 @@ export function HomeTab({ data, onNavigate }: Props) {
             />
           </div>
         </Panel>
+
+        {profile.plan && <PlanPanel plan={profile.plan} />}
 
         <Panel className="p-5 sm:p-6 lg:col-span-12" delay={3} label="What you've done">
           <div className="flex flex-wrap items-center justify-between gap-3">

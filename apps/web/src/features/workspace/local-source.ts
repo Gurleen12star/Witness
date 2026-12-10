@@ -159,37 +159,46 @@ function stack(): Stack {
   return { frontend: "react", backend: "node_express", database: "postgresql" };
 }
 
+/** The plan of a first-time student aiming for the stack this tab holds, with no questionnaire. */
+function firstTimePlan(): Plan {
+  return buildPlan({
+    intent: "learn",
+    track: "full_stack",
+    experience: "none",
+    webLevel: webLevel() ?? "new",
+    goals: ["foundations"],
+    target: "not_sure",
+    style: "lecture",
+    daily: "min_30",
+    deadline: "none",
+    stackMode: "choose",
+    stack: stack(),
+  });
+}
+
+/** The plan this tab's questionnaire made, if it made one. */
+function savedPlan(): { plan: Plan; target: Target } | null {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null");
+    if (value && typeof value === "object" && "plan" in value && "target" in value) {
+      const found = value as { plan: Plan; target: Target };
+      if (Array.isArray(found.plan.modules)) return found;
+    }
+  } catch {
+    // No questionnaire in this tab.
+  }
+  return null;
+}
+
 /**
  * How this tab's questionnaire set the courses up: the plan it got, or the plan of a first-time
  * student aiming for the most common stack when the preview is opened without one.
  */
 function setup(): Setup {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null");
-    if (value && typeof value === "object" && "plan" in value && "target" in value) {
-      const { plan, target } = value as { plan: Plan; target: Target };
-      if (Array.isArray(plan.modules)) return setupFromPlan(plan, target);
-    }
-  } catch {
-    // No questionnaire in this tab.
-  }
-  const fallback = stack();
-  return setupFromPlan(
-    buildPlan({
-      intent: "learn",
-      track: "full_stack",
-      experience: "none",
-      webLevel: webLevel() ?? "new",
-      goals: ["foundations"],
-      target: "not_sure",
-      style: "lecture",
-      daily: "min_30",
-      deadline: "none",
-      stackMode: "choose",
-      stack: fallback,
-    }),
-    "not_sure",
-  );
+  const saved = savedPlan();
+  return saved
+    ? setupFromPlan(saved.plan, saved.target)
+    : setupFromPlan(firstTimePlan(), "not_sure");
 }
 
 /** What this tab's questionnaire said about the web, for the placement tests it offers. */
@@ -355,15 +364,7 @@ function profileView(): ProfileView {
   );
   const text = (value: unknown) =>
     typeof value === "string" && value.trim() ? value.trim() : null;
-  const plan = (() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(DEMO_PLAN_KEY) ?? "null") as {
-        plan?: { decided?: boolean };
-      } | null;
-    } catch {
-      return null;
-    }
-  })();
+  const made = savedPlan();
   return {
     name: text(saved.name) ?? readDemoStudent()?.name ?? "Preview student",
     email: "you@preview.witness",
@@ -375,7 +376,8 @@ function profileView(): ProfileView {
       about: text(saved.about),
       github: text(saved.github),
     },
-    plan: { stack: stack(), decided: plan?.plan?.decided ?? false },
+    // The plan the questionnaire made in this tab, carried here; without one, the stack alone.
+    plan: made ? { ...made.plan, stack: stack() } : { ...firstTimePlan(), decided: false },
   };
 }
 
