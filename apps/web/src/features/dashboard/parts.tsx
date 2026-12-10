@@ -1,5 +1,6 @@
 import type { Difficulty } from "@witness/shared";
 import type { CSSProperties, ReactNode } from "react";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 import { useHeadingFocus } from "./focus";
 import type { Attendance } from "@witness/content";
 import { heatmap, longDate, monthLabels, type HeatCell } from "./model";
@@ -43,13 +44,14 @@ export function TabHeading({
   return (
     <div className="dash-rise flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1
+        <HoverHeading
+          as="h1"
           id="tab-title"
           tabIndex={-1}
           className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance outline-none sm:text-[2rem]"
         >
           {title}
-        </h1>
+        </HoverHeading>
         <p className="mt-1.5 max-w-[62ch] text-[0.9375rem] text-pretty text-muted">{lead}</p>
       </div>
       {children}
@@ -87,7 +89,18 @@ export function Bar({
 }
 
 /** A ring that fills to a share, with the percentage in the middle. */
-export function Ring({ share, size = 56, label }: { share: number; size?: number; label: string }) {
+export function Ring({
+  share,
+  size = 56,
+  label,
+  colour,
+}: {
+  share: number;
+  size?: number;
+  label: string;
+  /** A stroke colour of its own; brand orange when left out. */
+  colour?: string;
+}) {
   const percent = Math.round(Math.max(0, Math.min(1, share)) * 100);
   const r = 15.5;
   const circumference = 2 * Math.PI * r;
@@ -120,6 +133,7 @@ export function Ring({ share, size = 56, label }: { share: number; size?: number
             {
               "--dash-offset": `${circumference * (1 - percent / 100)}`,
               "--dash-full": `${circumference}`,
+              ...(colour ? { stroke: colour } : {}),
             } as CSSProperties
           }
         />

@@ -3,6 +3,8 @@ import { Spotlight } from "./Spotlight";
 type Props = {
   as?: "h1" | "h2";
   id?: string;
+  /** -1 lets a script move focus to the heading, as the dashboard does on a new tab. */
+  tabIndex?: number;
   className: string;
   children: string;
 };
@@ -12,10 +14,10 @@ type Props = {
  * animation. The orange layer is a plain copy hidden from assistive technology, so the page
  * still has one heading.
  */
-export function HoverHeading({ as: Tag = "h2", id, className, children }: Props) {
+export function HoverHeading({ as: Tag = "h2", id, tabIndex, className, children }: Props) {
   return (
     <Spotlight instant copy={<p className={`m-0 ${className}`}>{children}</p>}>
-      <Tag id={id} className={className}>
+      <Tag id={id} tabIndex={tabIndex} className={className}>
         {children}
       </Tag>
     </Spotlight>

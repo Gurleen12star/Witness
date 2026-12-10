@@ -6,12 +6,16 @@ import {
   type Roadmap,
   type RoadmapStep,
 } from "@witness/content";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { HoverHeading } from "@/components/effects/HoverHeading";
+import { MagnifyTitle } from "@/components/effects/MagnifyTitle";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
 import { courseState, hrefFor, inWorkspace, nextInCourse, type Route } from "./model";
 import { Bar, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
 import { PRACTICE_META } from "./practice-meta";
+import { RoadScene } from "./RoadScene";
+import { themeFor } from "./roadmap-theme";
 
 type Props = {
   data: DashboardData;
@@ -62,58 +66,113 @@ export function RoadmapsTab({ data, roadmap, onNavigate, onEnrol }: Props) {
         lead="Journeys for the job you want. Each one orders the courses, practice and projects that job needs, level by level."
       />
       <ul className="grid gap-5 md:grid-cols-2">
-        {sorted.map((entry, index) => {
-          const { courses, share, written } = progressOf(entry, data);
-          const mine = matches(entry, data);
-          return (
-            <li key={entry.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => go(onNavigate, entry.id)}
-                className="dash-rise dash-lift roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas p-6 text-left"
-                style={{ "--dash-delay": `${(index + 1) * 60}ms` } as CSSProperties}
-              >
-                <span aria-hidden="true" className="roadmap-trail" />
-                <span className="relative flex items-start justify-between gap-4">
-                  <span className="min-w-0">
-                    {mine && (
-                      <span className="mb-2 inline-flex">
-                        <Pill tone="signal">Matches your plan</Pill>
-                      </span>
-                    )}
-                    <span className="block text-[1.25rem] leading-tight font-semibold text-balance">
-                      {entry.title}
-                    </span>
-                    <span className="mt-2 block text-[0.9375rem] text-pretty text-muted">
-                      {entry.tagline}
-                    </span>
-                  </span>
-                  <Ring share={share} size={56} label={entry.title} />
-                </span>
-                <span className="relative mt-5 flex flex-wrap gap-1.5">
-                  {courses.map((entryCourse) => (
-                    <span
-                      key={entryCourse.id}
-                      className="rounded-full border border-line px-2.5 py-1 text-[0.75rem]"
-                    >
-                      {entryCourse.title}
-                    </span>
-                  ))}
-                </span>
-                <span className="relative mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-[0.8125rem] text-muted">
-                  <span>{entry.levels.length} levels</span>
-                  <span>About {entry.weeks} weeks at an hour a day</span>
-                  <span>
-                    {written} of {courses.length} courses written
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {sorted.map((entry, index) => (
+          <li key={entry.id} className="min-w-0">
+            <RoadmapCard
+              roadmap={entry}
+              data={data}
+              index={index}
+              onOpen={() => go(onNavigate, entry.id)}
+            />
+          </li>
+        ))}
       </ul>
     </div>
   );
+}
+
+/** One card on the Roadmaps tab: a road of its own with a checkpoint per level, then the details. */
+function RoadmapCard({
+  roadmap,
+  data,
+  index,
+  onOpen,
+}: {
+  roadmap: Roadmap;
+  data: DashboardData;
+  index: number;
+  onOpen: () => void;
+}) {
+  const { courses, share, written } = progressOf(roadmap, data);
+  const theme = themeFor(roadmap.id);
+  const [sweep, setSweep] = useState(0);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      onFocus={() => setSweep((value) => value + 1)}
+      className="dash-rise dash-lift roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
+      style={{ "--dash-delay": `${(index + 1) * 60}ms`, "--road": theme.accent } as CSSProperties}
+    >
+      <span className="roadmap-sky relative block border-b border-line">
+        <RoadScene
+          roadmap={roadmap.id}
+          levels={roadmap.levels.length}
+          share={share}
+          label={`${roadmap.title}: ${roadmap.levels.length} checkpoints, ${Math.round(share * 100)}% travelled`}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute top-3 left-3 rounded-md border border-line bg-canvas/90 px-2 py-1 font-mono text-[0.75rem] font-semibold"
+        >
+          {theme.badge}
+        </span>
+        {matches(roadmap, data) && (
+          <span className="absolute top-3 right-3">
+            <Pill tone="signal">Matches your plan</Pill>
+          </span>
+        )}
+      </span>
+      <span className="relative flex flex-1 flex-col p-5 sm:p-6">
+        <span className="flex items-start justify-between gap-4">
+          <span data-title-bounds="" className="block min-w-0 flex-1">
+            <span className="block text-[1.25rem] leading-tight font-semibold text-balance">
+              <MagnifyTitle text={roadmap.title} sweep={sweep} />
+            </span>
+            <span className="mt-2 block text-[0.9375rem] text-pretty text-muted">
+              {roadmap.tagline}
+            </span>
+          </span>
+          <Ring share={share} size={56} label={roadmap.title} colour={theme.accent} />
+        </span>
+        <span className="mt-5 flex flex-wrap gap-1.5">
+          {courses.map((entryCourse) => (
+            <span
+              key={entryCourse.id}
+              className="rounded-full border border-line px-2.5 py-1 text-[0.75rem]"
+            >
+              {entryCourse.title}
+            </span>
+          ))}
+        </span>
+        <span className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-[0.8125rem] text-muted">
+          <span>{roadmap.levels.length} levels</span>
+          <span>About {roadmap.weeks} weeks at an hour a day</span>
+          <span>
+            {written} of {courses.length} courses written
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** How far along each level is: done, the one the student is on, or still ahead. */
+function levelStates(roadmap: Roadmap, data: DashboardData) {
+  const shares = roadmap.levels.map((level) => {
+    const own = level.steps.flatMap((step) => {
+      if (step.kind !== "course") return [];
+      const outline = data.catalog.courses.find((entry) => entry.id === step.courseId);
+      if (!outline) return [];
+      const state = courseState(outline, data.workspace.progress);
+      return state.state === "soon" ? [] : [state.share];
+    });
+    return own.length ? own.reduce((sum, value) => sum + value, 0) / own.length : null;
+  });
+  const current = shares.findIndex((value) => value === null || value < 1);
+  return shares.map((value, index) =>
+    value !== null && value >= 1 ? "done" : index === current ? "current" : "ahead",
+  ) as ("done" | "current" | "ahead")[];
 }
 
 /** One roadmap: its banner and outcomes, then each level with its courses, practice and projects. */
@@ -130,6 +189,14 @@ function Journey({
 }) {
   useHeadingFocus();
   const { share } = progressOf(roadmap, data);
+  const theme = themeFor(roadmap.id);
+  const states = levelStates(roadmap, data);
+  // The lens passes once across the title as the journey opens.
+  const [sweep, setSweep] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSweep(1), 500);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -148,7 +215,7 @@ function Journey({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" style={{ "--road": theme.accent } as CSSProperties}>
       <div className="dash-rise">
         <button
           type="button"
@@ -173,9 +240,9 @@ function Journey({
 
       <section
         aria-labelledby="tab-title"
-        className="roadmap-banner dash-rise relative overflow-hidden rounded-2xl border border-line p-6 sm:p-9"
+        className="roadmap-banner dash-rise relative overflow-hidden rounded-2xl border border-line"
       >
-        <div className="relative max-w-[70ch]">
+        <div data-title-bounds="" className="relative max-w-[70ch] p-6 sm:p-9">
           <p className="inline-flex items-center gap-2 text-[0.8125rem] font-medium text-signal">
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="currentColor">
               <path d="M5 2.5a1 1 0 0 1 1 1v.5h8.2a.8.8 0 0 1 .65 1.27L13 8l1.85 2.73a.8.8 0 0 1-.65 1.27H6v5.5a1 1 0 1 1-2 0v-14a1 1 0 0 1 1-1Z" />
@@ -187,7 +254,7 @@ function Journey({
             tabIndex={-1}
             className="mt-2 text-[2rem] leading-tight font-semibold tracking-[-0.02em] text-balance outline-none sm:text-[2.5rem]"
           >
-            {roadmap.title}
+            <MagnifyTitle text={roadmap.title} sweep={sweep} />
           </h1>
           <p className="mt-3 text-[1rem] text-pretty text-muted">{roadmap.summary}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -203,10 +270,19 @@ function Journey({
             <Bar share={share} label={`${roadmap.title} progress`} />
           </div>
         </div>
+        <div className="border-t border-line">
+          <RoadScene
+            roadmap={roadmap.id}
+            levels={roadmap.levels.length}
+            share={share}
+            size="banner"
+            label={`The road: ${roadmap.levels.length} checkpoints, ${Math.round(share * 100)}% travelled`}
+          />
+        </div>
       </section>
 
       <Panel className="p-6 sm:p-7" delay={1} label="What you'll learn">
-        <h2 className="text-[1.125rem] font-semibold">What you'll learn</h2>
+        <HoverHeading className="text-[1.125rem] font-semibold">What you'll learn</HoverHeading>
         <p className="mt-1 text-[0.875rem] text-muted">{roadmap.forWhom}</p>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {roadmap.outcomes.map((outcome) => (
@@ -244,18 +320,43 @@ function Journey({
           >
             <div className="relative flex flex-col items-center">
               <span
-                className="roadmap-shield grid size-12 place-items-center font-mono text-[1.25rem] font-bold text-on-signal sm:size-14"
                 aria-hidden="true"
+                data-state={states[index]}
+                className="roadmap-stop relative grid size-12 place-items-center rounded-full font-mono text-[1.125rem] font-bold sm:size-14"
               >
-                {index + 1}
+                {states[index] === "done" ? (
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="size-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                  </svg>
+                ) : (
+                  index + 1
+                )}
               </span>
               {index < roadmap.levels.length - 1 && (
-                <span aria-hidden="true" className="roadmap-rail mt-2 w-1 flex-1 rounded-full" />
+                <span
+                  aria-hidden="true"
+                  data-state={states[index]}
+                  className="roadmap-rail mt-2 w-1.5 flex-1 rounded-full"
+                />
               )}
             </div>
             <div className="min-w-0 pb-2">
-              <p className="text-[0.8125rem] text-muted">Level {index + 1}</p>
-              <h2 className="text-[1.375rem] leading-tight font-semibold">{level.title}</h2>
+              <p className="text-[0.8125rem] text-muted">
+                Level {index + 1}
+                {states[index] === "done" && ", done"}
+                {states[index] === "current" && ", you are here"}
+              </p>
+              <HoverHeading className="text-[1.375rem] leading-tight font-semibold">
+                {level.title}
+              </HoverHeading>
               <p className="mt-2 max-w-[65ch] text-[0.9375rem] text-pretty text-muted">
                 {level.summary}
               </p>
