@@ -6,6 +6,7 @@ import {
   type SubmitResult,
   type TaskProgress,
   type Workspace as WorkspaceData,
+  type PracticeList,
 } from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import {
@@ -23,6 +24,7 @@ import { ActivityBar } from "./ActivityBar";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
+import { PracticeBar, PracticeDrawer, type PracticeSet } from "./PracticeNav";
 import { Shortcuts } from "./editor/Shortcuts";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
@@ -96,6 +98,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   // The workspace renders in the browser only, so the stored choice can be read straight away.
   const [tour, setTour] = useState(() => !tourDone());
   const { layout, change: changeLayout, reset: resetLayout } = useLayout();
+  const [practiceList, setPracticeList] = useState<PracticeList | null>(null);
   const work = useRef<HTMLElement>(null);
   const dragFrom = useRef(0);
   const [quiet, setQuiet] = useState(false);
@@ -484,6 +487,39 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     Boolean(editor.flowchart) || (content.kind === "task" && content.task.flowchartRequired);
   const practice =
     content.kind === "task" && content.task.moduleId.startsWith("practice-") ? content.task : null;
+  const practiceCourse = practice ? practice.moduleId.slice("practice-".length) : null;
+  const practiceSet = useMemo<PracticeSet | null>(() => {
+    if (!practiceCourse || !practiceList) return null;
+    return {
+      courseId: practiceCourse,
+      title: `Practice ${PRACTICE_TITLES[practiceCourse] ?? practiceTopic(`practice-${practiceCourse}`, data.courses)}`,
+      problems: practiceList.problems.filter((problem) => problem.courseId === practiceCourse),
+      status: practiceList.status,
+    };
+  }, [practiceCourse, practiceList, data.courses]);
+  const openProblem = useCallback((id: string) => open({ kind: "task", id }), [open]);
+  const solvedNow = submission?.passed ?? false;
+  // The set's problems and how each went: read when a practice problem opens, and again after a
+  // pass, so the list and arrows show it solved.
+  useEffect(() => {
+    if (!practiceCourse) return;
+    let live = true;
+    source.dashboard
+      .practice()
+      .then((list) => {
+        if (live) setPracticeList(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [practiceCourse, source, solvedNow]);
+  const nextProblem =
+    practiceSet && practice
+      ? practiceSet.problems[
+          practiceSet.problems.findIndex((problem) => problem.id === practice.id) + 1
+        ]
+      : undefined;
   const trail = practice
     ? ["Practice", practiceTopic(practice.moduleId, data.courses), practice.title]
     : place
@@ -524,15 +560,25 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         onTour={() => setTour(true)}
         onShortcuts={() => setShortcuts(true)}
       />
-      {data.courses.length > 0 && (
-        <CourseDrawer
+      {practice ? (
+        <PracticeDrawer
           open={drawer}
           onClose={() => setDrawer(false)}
-          workspace={data}
-          current={view}
-          onOpen={open}
-          source={source}
+          set={practiceSet}
+          current={practice.id}
+          onOpen={openProblem}
         />
+      ) : (
+        data.courses.length > 0 && (
+          <CourseDrawer
+            open={drawer}
+            onClose={() => setDrawer(false)}
+            workspace={data}
+            current={view}
+            onOpen={open}
+            source={source}
+          />
+        )
       )}
 
       {content.kind === "test" ? (
@@ -623,36 +669,58 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                   }
                 />
               ) : (
-                <TaskPanel task={content.task} progress={content.progress}>
-                  <HintList hints={content.task.hintsTaken} />
-                  {submission && <SubmissionCard submission={submission} preview={source.local} />}
+                <>
                   {practice && (
-                    <a
-                      href={pageHref("dashboard", {
-                        from: "learn",
-                        query: `?tab=practice&topic=${encodeURIComponent(practice.moduleId.slice("practice-".length))}`,
-                      })}
-                      className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
-                    >
-                      {submission?.passed ? "Pick the next problem" : "Back to practice problems"}
-                    </a>
+                    <PracticeBar
+                      set={practiceSet}
+                      current={practice.id}
+                      onOpen={openProblem}
+                      onList={() => setDrawer(true)}
+                    />
                   )}
-                  {suggestLesson && (
-                    <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                      <p className="text-ink">We suggest the lessons first.</p>
-                      <p className="mt-1">
-                        They teach what this task asks. You can still try the task right now.
-                      </p>
+                  <TaskPanel task={content.task} progress={content.progress}>
+                    <HintList hints={content.task.hintsTaken} />
+                    {submission && (
+                      <SubmissionCard submission={submission} preview={source.local} />
+                    )}
+                    {practice && submission?.passed && nextProblem && (
                       <button
                         type="button"
-                        onClick={() => open({ kind: "lesson", id: suggestLesson })}
-                        className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                        onClick={() => openProblem(nextProblem.id)}
+                        className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
                       >
-                        Open the lesson
+                        Next problem: {nextProblem.title}
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 20 20"
+                          className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+                        </svg>
                       </button>
-                    </div>
-                  )}
-                </TaskPanel>
+                    )}
+                    {suggestLesson && (
+                      <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                        <p className="text-ink">We suggest the lessons first.</p>
+                        <p className="mt-1">
+                          They teach what this task asks. You can still try the task right now.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                          className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                        >
+                          Open the lesson
+                        </button>
+                      </div>
+                    )}
+                  </TaskPanel>
+                </>
               )}
             </div>
 
@@ -917,3 +985,13 @@ function practiceTopic(moduleId: string, courses: WorkspaceData["courses"]): str
     "Practice"
   );
 }
+
+/** Short names for practice set titles ("Practice SQL", not "Practice PostgreSQL"). */
+const PRACTICE_TITLES: Record<string, string> = {
+  html: "HTML",
+  css: "CSS",
+  javascript: "JavaScript",
+  react: "React",
+  node_express: "Express",
+  postgresql: "SQL",
+};
