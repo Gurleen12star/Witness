@@ -90,6 +90,18 @@ for (const colorScheme of ["light", "dark"] as const) {
     }
     await expect(page.getByText("Your own pace")).toBeVisible();
     await expectAccessible(page, "plan");
+
+    // Continue goes to the dashboard, which shows the plan that was just made.
+    await page.getByRole("link", { name: "Go to my dashboard" }).click();
+    await expect(page).toHaveURL(/\/dashboard\//);
+    const plan = page.getByRole("region", { name: "Your plan" });
+    await expect(plan).toBeVisible();
+    await expect(plan.getByText("Start here")).toBeVisible();
+    await expect(plan.getByRole("list", { name: "Your stack" }).getByText("Vue")).toBeVisible();
+    await expect(
+      plan.getByRole("list", { name: "Your milestones" }).getByRole("listitem"),
+    ).not.toHaveCount(0);
+    await expect(plan.getByRole("link", { name: "Open the editor" })).toBeVisible();
     expect(problems).toEqual([]);
   });
 }
