@@ -105,7 +105,7 @@ export function PlanSoFar({
   return (
     <aside
       aria-labelledby="plan-so-far"
-      className="rounded-2xl border border-line bg-canvas/90 p-5 backdrop-blur-sm"
+      className="rounded-2xl border border-line bg-canvas/95 p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="plan-so-far" className="text-[1rem] font-semibold text-ink">

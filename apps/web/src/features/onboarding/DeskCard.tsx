@@ -20,9 +20,7 @@ export function DeskCard({
   className?: string;
 }) {
   return (
-    <figure
-      className={`rounded-2xl border border-line bg-canvas/90 p-4 backdrop-blur-sm ${className}`}
-    >
+    <figure className={`rounded-2xl border border-line bg-canvas/95 p-4 ${className}`}>
       <figcaption className="relative">
         <p
           key={says}

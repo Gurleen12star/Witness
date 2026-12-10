@@ -303,7 +303,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       <main id="main" className="relative overflow-x-clip">
         <Container className="pt-2 pb-20 sm:pt-6">
           {preview && (
-            <p className="mb-5 rounded-xl border border-dashed border-line-strong bg-canvas/90 px-4 py-2.5 text-center text-[0.875rem] text-muted">
+            <p className="mb-5 rounded-xl border border-dashed border-line-strong bg-canvas/95 px-4 py-2.5 text-center text-[0.875rem] text-muted">
               Preview: answers stay on this page and aren't saved to an account.
             </p>
           )}
@@ -378,7 +378,7 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                 noValidate
                 aria-describedby="question-why"
                 // On a panel, like the account pages, so the line art never runs through the words.
-                className="self-start rounded-3xl border border-line bg-canvas/90 p-5 backdrop-blur-sm sm:p-8"
+                className="self-start rounded-3xl border border-line bg-canvas/95 p-5 sm:p-8"
               >
                 <div key={stepId} data-direction={direction} className="onboarding-step">
                   {stepIndex === 0 && (
@@ -488,13 +488,13 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
           )}
 
           {phase.name === "setting-up" && (
-            <div className="mx-auto mt-8 max-w-2xl rounded-3xl border border-line bg-canvas/90 p-5 backdrop-blur-sm sm:p-10">
+            <div className="mx-auto mt-8 max-w-2xl rounded-3xl border border-line bg-canvas/95 p-5 sm:p-10">
               <SettingUpFor answers={answers} />
             </div>
           )}
 
           {phase.name === "planned" && (
-            <div className="mx-auto mt-8 max-w-4xl rounded-3xl border border-line bg-canvas/90 p-5 backdrop-blur-sm sm:p-10">
+            <div className="mx-auto mt-8 max-w-4xl rounded-3xl border border-line bg-canvas/95 p-5 sm:p-10">
               {problem && (
                 <p role="alert" className="mb-4 text-[0.875rem] font-medium text-signal">
                   {problem}
@@ -553,7 +553,7 @@ function Progress({
 }) {
   return (
     // On a panel, so the line art behind the page never runs through the words.
-    <div className="mt-2 rounded-xl border border-line bg-canvas/90 px-4 py-3 backdrop-blur-sm">
+    <div className="mt-2 rounded-xl border border-line bg-canvas/95 px-4 py-3">
       <div className="flex min-h-5 items-center justify-between text-[0.8125rem] text-muted">
         <span>{label}</span>
         <span aria-live="polite">

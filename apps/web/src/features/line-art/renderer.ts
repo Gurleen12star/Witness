@@ -20,13 +20,20 @@ export type LineArtController = {
   destroy(): void;
 };
 
-const MAX_DPR = 2;
+// Fine lines look the same at 1.5x as at 2x, for under three fifths of the pixels to paint.
+const MAX_DPR = 1.5;
 const MAX_SPRITE_PX = 2048;
 const IDLE_FRAME_MS = 1000 / 30;
-const ACTIVE_FRAME_MS = 1000 / 60;
+const ACTIVE_FRAME_MS = 1000 / 30;
 const SLOW_FRAME_MS = 1000 / 20;
 const POINTER_ACTIVE_MS = 1200;
 const BUDGET_MS = 9;
+/**
+ * The figures draw themselves in, then the page settles and the canvas stops. A canvas that
+ * repaints forever behind blurred, translucent panels kept slower laptops busy every frame, so
+ * the art now moves only while it is being drawn.
+ */
+const SETTLE_AFTER_S = 6;
 
 type Sprite = {
   image: HTMLCanvasElement;
@@ -81,6 +88,8 @@ export function createLineArt(
   const pen = preparePen();
 
   let reducedMotion = options.reducedMotion;
+  // Machines with few cores show the art finished and still: drawing it in cost them a stutter.
+  let settled = (navigator.hardwareConcurrency || 4) < 8;
   let width = 0;
   let height = 0;
   let ratio = 1;
@@ -216,12 +225,13 @@ export function createLineArt(
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     buildRibbon();
-    if (reducedMotion || !frameId) draw(performance.now());
+    if (reducedMotion || settled || !frameId) draw(performance.now());
   }
 
   function draw(now: number) {
     if (!ribbonSprite || !ribbonMask) return;
     const time = (now - startedAt) / 1000;
+    const still = reducedMotion || settled;
     pointer.x += (pointer.targetX - pointer.x) * 0.06;
     pointer.y += (pointer.targetY - pointer.y) * 0.06;
     const narrow = width < 640;
@@ -240,16 +250,16 @@ export function createLineArt(
         height,
         time,
         scrollY: window.scrollY,
-        pointerX: reducedMotion ? 0 : pointer.x,
-        pointerY: reducedMotion ? 0 : pointer.y,
-        still: reducedMotion,
+        pointerX: still ? 0 : pointer.x,
+        pointerY: still ? 0 : pointer.y,
+        still,
         trefoilLines: lineCount,
       },
       artMeta,
     );
 
     // Top left: the trefoil ribbon, line by line.
-    const lines = trefoilLines(reducedMotion ? 4 : time, lineCount, narrow ? 200 : 260);
+    const lines = trefoilLines(still ? 4 : time, lineCount, narrow ? 200 : 260);
     ctx.strokeStyle = color;
     ctx.lineWidth = narrow ? 0.8 : 1;
     ctx.lineJoin = "round";
@@ -295,6 +305,12 @@ export function createLineArt(
     if (now - lastFrame < interval - 1) return;
     lastFrame = now;
 
+    if ((now - startedAt) / 1000 > SETTLE_AFTER_S) {
+      settled = true;
+      stop();
+      draw(now);
+      return;
+    }
     const began = performance.now();
     draw(now);
     const took = performance.now() - began;
@@ -303,7 +319,7 @@ export function createLineArt(
   }
 
   function start() {
-    if (reducedMotion || frameId || document.hidden) return;
+    if (reducedMotion || settled || frameId || document.hidden) return;
     if (pausedAt) {
       startedAt += performance.now() - pausedAt;
       pausedAt = 0;
@@ -325,8 +341,14 @@ export function createLineArt(
     pointerAt = performance.now();
   }
 
+  let scrollFrame = 0;
   function onScroll() {
-    if (reducedMotion) draw(performance.now());
+    // Still art fades with scrolling, so it is redrawn, at most once a frame.
+    if ((reducedMotion || settled) && !scrollFrame)
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        draw(performance.now());
+      });
   }
 
   function onVisibility() {
@@ -348,7 +370,7 @@ export function createLineArt(
     refreshColors() {
       readColors();
       buildRibbon();
-      if (reducedMotion) draw(performance.now());
+      if (reducedMotion || settled) draw(performance.now());
     },
     setReducedMotion(value) {
       reducedMotion = value;

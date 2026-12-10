@@ -218,7 +218,8 @@
     #fbbf24 340deg,
     transparent 360deg
   );
-  animation: ring-run 3s linear infinite;
+  /* Runs round twice when the card lights up, then rests: an endless ring repainted every frame. */
+  animation: ring-run 3s linear 2 both;
 }
 
 /*
