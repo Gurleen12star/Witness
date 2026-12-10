@@ -49,7 +49,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
         Skip to the content
       </a>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
           <TabBar
             route={route}
@@ -58,7 +58,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
             menuOpen={Boolean(menu)}
             onMenu={toggleMenu}
           />
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {preview && (
               <span
                 className="hidden text-[0.75rem] text-muted lg:inline"
@@ -70,7 +70,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
             <ThemeToggle />
             <a
               href={workspaceHref()}
-              className="group inline-flex h-9 items-center gap-2 rounded-md bg-ink px-3 text-[0.875rem] font-medium whitespace-nowrap text-canvas transition-colors hover:bg-ink/85"
+              className="group inline-flex h-9 items-center gap-2 rounded-md bg-ink px-2.5 text-[0.875rem] sm:px-3 font-medium whitespace-nowrap text-canvas transition-colors hover:bg-ink/85"
             >
               <svg
                 aria-hidden="true"
@@ -85,7 +85,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
                 <path d="m7 6-4 4 4 4M13 6l4 4-4 4" />
               </svg>
               <span className="hidden sm:inline">Open workspace</span>
-              <span className="sm:hidden">Code</span>
+              <span className="sr-only min-[380px]:not-sr-only sm:hidden">Code</span>
             </a>
             <a
               href={`?tab=profile`}

@@ -57,6 +57,16 @@ import { getPlacement, type PlacementTest, type PlacementView } from "./placemen
 export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {
+  getInterviewList,
+  INTERVIEW,
+  interviewCompanies,
+  type InterviewItem,
+  type InterviewList,
+  type InterviewListId,
+  type InterviewReport,
+  type InterviewSource,
+} from "./interview.js";
+export {
   addDays,
   areaOf,
   ATTENDANCE_DAYS,

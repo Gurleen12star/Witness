@@ -174,7 +174,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
       data={data}
     >
       <div
-        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}`}
+        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}-${route.interview ?? ""}`}
       >
         <Suspense fallback={<TabLoading />}>
           {route.tab === "home" && <HomeTab data={data} onNavigate={navigate} />}
@@ -187,7 +187,13 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
             />
           )}
           {route.tab === "learn" && (
-            <LearnTab data={data} course={route.course} onNavigate={navigate} onEnrol={enrol} />
+            <LearnTab
+              data={data}
+              course={route.course}
+              interview={route.interview ?? null}
+              onNavigate={navigate}
+              onEnrol={enrol}
+            />
           )}
           {route.tab === "practice" && (
             <PracticeTab data={data} topic={route.practiceCourse} onNavigate={navigate} />

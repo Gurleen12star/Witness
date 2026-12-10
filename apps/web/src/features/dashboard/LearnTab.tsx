@@ -15,10 +15,12 @@ import {
 } from "./model";
 import { Bar, DifficultyLabel, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
 import { useHeadingFocus } from "./focus";
+import { InterviewCards, InterviewPage } from "./InterviewTab";
 
 type Props = {
   data: DashboardData;
   course: CourseId | null;
+  interview: string | null;
   onNavigate: (route: Route) => void;
   onEnrol: (courseIds: string[]) => Promise<void>;
 };
@@ -39,7 +41,8 @@ const AREAS: { id: CourseArea; title: string; lead: string }[] = [
 ];
 
 /** The Learn tab: paths through the student's stack, then every course of the track. */
-export function LearnTab({ data, course, onNavigate, onEnrol }: Props) {
+export function LearnTab({ data, course, interview, onNavigate, onEnrol }: Props) {
+  if (interview) return <InterviewPage data={data} listId={interview} onNavigate={onNavigate} />;
   const outline = course ? data.catalog.courses.find((entry) => entry.id === course) : undefined;
   if (outline)
     return <Roadmap data={data} course={outline} onNavigate={onNavigate} onEnrol={onEnrol} />;
@@ -71,6 +74,8 @@ export function LearnTab({ data, course, onNavigate, onEnrol }: Props) {
           ))}
         </div>
       </section>
+
+      <InterviewCards data={data} onNavigate={onNavigate} />
 
       {AREAS.map((area) => {
         const courses = data.catalog.courses.filter((entry) => areaOf(entry.id) === area.id);

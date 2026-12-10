@@ -31,6 +31,8 @@ export type Route = {
   practiceCourse: string | null;
   /** For Roadmaps: the roadmap that's open. */
   roadmap?: string | null;
+  /** For Learn: the interview list that's open. */
+  interview?: string | null;
 };
 
 const isTab = (value: string | null): value is TabId => TABS.some((tab) => tab.id === value);
@@ -41,19 +43,22 @@ export function routeFromSearch(search: string): Route {
   const tab = params.get("tab");
   const course = params.get("course");
   const map = params.get("map");
+  const interview = params.get("interview");
   return {
     tab: isTab(tab) ? tab : "home",
     course: course && SLUG.test(course) ? (course as CourseId) : null,
     practiceCourse:
       params.get("topic") && SLUG.test(params.get("topic") ?? "") ? params.get("topic") : null,
     roadmap: map && /^[a-z0-9-]{2,40}$/.test(map) ? map : null,
+    interview: interview && /^[a-z]{3,16}$/.test(interview) ? interview : null,
   };
 }
 
 export function searchFor(route: Route): string {
   const params = new URLSearchParams();
   if (route.tab !== "home") params.set("tab", route.tab);
-  if (route.tab === "learn" && route.course) params.set("course", route.course);
+  if (route.tab === "learn" && route.interview) params.set("interview", route.interview);
+  else if (route.tab === "learn" && route.course) params.set("course", route.course);
   if (route.tab === "practice" && route.practiceCourse) params.set("topic", route.practiceCourse);
   if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
   const text = params.toString();
