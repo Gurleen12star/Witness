@@ -432,8 +432,14 @@ export function localSource(): LearnSource {
     },
     lesson(id) {
       const lesson = getLesson(id);
+      // Any course's written lesson opens, as on the server; the plan only decides what's suggested.
       const ready =
-        lesson && courseModules().some((module) => module.ready && module.lessonIds.includes(id));
+        lesson &&
+        COURSES.some((course) =>
+          course.levels.some((level) =>
+            level.modules.some((module) => module.ready && module.lessonIds.includes(id)),
+          ),
+        );
       return lesson && ready ? Promise.resolve(lesson) : Promise.reject(notFound("lesson"));
     },
     async task(id) {
@@ -803,12 +809,6 @@ export function localSource(): LearnSource {
       return Promise.resolve();
     },
   };
-}
-
-function courseModules() {
-  return coursePath(stack()).flatMap(
-    (id) => getCourse(id)?.levels.flatMap((level) => level.modules) ?? [],
-  );
 }
 
 function loadRuns(): SavedRun[] {
