@@ -7,6 +7,20 @@ declare function __load(path: string): any;
 /** The file a Vue task starts from: a single-file component, as in a real Vue project. */
 export const VUE_ENTRY = "App.vue";
 
+/** Removes the indentation every line shares, so a script a student indented reads like any other. */
+function dedent(code: string): string {
+  const lines = code.split("\n");
+  let common = Infinity;
+  for (const line of lines) {
+    if (line.trim() === "") continue;
+    common = Math.min(common, /^[ \t]*/.exec(line)?.[0].length ?? 0);
+  }
+  if (!Number.isFinite(common) || common === 0) return code;
+  return lines
+    .map((line) => line.slice(Math.min(common, /^[ \t]*/.exec(line)?.[0].length ?? 0)))
+    .join("\n");
+}
+
 /**
  * Turns a `.vue` single-file component into a JavaScript module: the `<script>` runs as written,
  * the `<template>` becomes the component's template, and `<style>` is added to the page. Both
@@ -27,7 +41,7 @@ export function compileVue(source: string): string {
   let head = "";
   let body = "const __comp = {};";
   if (script) {
-    const code = script[2] ?? "";
+    const code = dedent(script[2] ?? "");
     if (/\bsetup\b/.test(script[1] ?? "")) {
       const imports: string[] = [];
       const inner = code.replace(/^\s*import[\s\S]*?from\s+["'][^"']+["'];?[ \t]*$/gm, (line) => {
