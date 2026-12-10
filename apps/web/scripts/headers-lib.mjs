@@ -53,12 +53,14 @@ export function buildCsp({ scriptHashes, endpoints }) {
 /**
  * The runner page (/runner/) shows students' own pages, so it allows inline scripts and styles,
  * which no other page may. It's framed only by Witness, sandboxed with an origin of its own, and
- * can fetch, send or submit nothing.
+ * can fetch, send or submit nothing. It also allows `eval`: Vue compiles a template and Angular
+ * compiles a binding with `new Function` when a student's page runs. That grants a script nothing
+ * the inline scripts don't already have here, and the site's own policy never allows it.
  */
 export function buildRunnerCsp() {
   return [
     "default-src 'none'",
-    "script-src 'unsafe-inline'",
+    "script-src 'unsafe-inline' 'unsafe-eval'",
     "style-src 'unsafe-inline'",
     "img-src data: blob: https:",
     "media-src data: blob: https:",
