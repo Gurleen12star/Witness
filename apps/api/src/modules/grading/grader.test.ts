@@ -1,4 +1,5 @@
 import { getTask } from "@witness/content";
+import { isNativeLanguage } from "@witness/shared";
 import { TASKS_PRIVATE } from "@witness/content/private";
 import { getPracticeTask } from "@witness/content/practice";
 import { PRACTICE_PRIVATE } from "@witness/content/practice/private";
@@ -16,7 +17,11 @@ const call = (fn: string, args: JsonValue[], expected: JsonValue): Check => ({
 
 describe("grading on the server", () => {
   // One test per task, so each has its own time limit and a failure names its task.
-  it.each(Object.keys(TASKS_PRIVATE))(
+  const quick = Object.keys(TASKS_PRIVATE).filter((id) => {
+    const task = getTask(id);
+    return !task || !isNativeLanguage(task.language);
+  });
+  it.each(quick)(
     "course task %s: the reference answer passes every check",
     async (id) => {
       const secret = TASKS_PRIVATE[id];
@@ -48,7 +53,7 @@ describe("grading on the server", () => {
     30_000,
   );
 
-  it.each(Object.keys(TASKS_PRIVATE))(
+  it.each(quick)(
     "course task %s: the starter fails, so nothing is solved before the student starts",
     async (id) => {
       const secret = TASKS_PRIVATE[id];

@@ -39,7 +39,9 @@ def boot_django():
             "django.contrib.sessions.middleware.SessionMiddleware",
             "django.middleware.common.CommonMiddleware",
             "django.contrib.auth.middleware.AuthenticationMiddleware",
-        ],
+        ]
+        # A student's own middleware: a class called ApiMiddleware in shop/middleware.py.
+        + (["shop.middleware.ApiMiddleware"] if os.path.exists(os.path.join(os.getcwd(), "shop", "middleware.py")) else []),
         DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
         DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
         USE_TZ=True,

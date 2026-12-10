@@ -52,6 +52,7 @@ import { reactTasks } from "./react/tasks.js";
 import { pgTasks } from "./postgres/tasks.js";
 import { mongoLessons } from "./mongo/lessons.js";
 import { mongoTasks } from "./mongo/tasks.js";
+import { SERVER_COURSES } from "./server/courses.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
@@ -145,6 +146,7 @@ export const TASKS: Task[] = [
   ...jsLevelTestTasks,
   ...pgTasks,
   ...mongoTasks,
+  ...SERVER_COURSES.flatMap((course) => course.tasks),
   ...pgIntermediateTasks,
   ...pgAdvancedTasks,
   ...reactTasks,

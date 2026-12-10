@@ -529,6 +529,8 @@ function pick(value: unknown, path: string): unknown {
  * ignores the body, and an expected "<string>" matches any non-empty string, such as a token.
  */
 function shape(actual: unknown, expected: unknown): unknown {
+  if (typeof expected === "string" && expected.startsWith("contains:"))
+    return typeof actual === "string" && actual.includes(expected.slice(9)) ? expected : actual;
   if (expected === "<string>")
     return typeof actual === "string" && actual !== "" ? "<string>" : actual;
   if (Array.isArray(expected) && Array.isArray(actual))
