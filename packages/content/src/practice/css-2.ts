@@ -1,0 +1,653 @@
+import type { Check, Task } from "@witness/shared";
+import { sheet, style, styleAt } from "../helpers.js";
+import { pageTask } from "./build.js";
+import { BUTTON, CARD, GRID, HERO, NAV, styled } from "./css.js";
+
+export const BANNER =
+  '<div id="banner">Exams start on Monday.</div>\n<p>Revise one topic a day.</p>';
+export const LINKS =
+  '<p>\n  <a href="/learn">Learn</a>\n  <a href="https://developer.mozilla.org" target="_blank">MDN</a>\n</p>';
+export const BADGE_CARD =
+  '<div class="card">\n  <span class="badge">New</span>\n  <h2>Witty</h2>\n  <p>Your coding coach.</p>\n</div>';
+export const AVATAR = '<img class="avatar" src="me.png" alt="Me" />\n<p>Asha, 2nd year</p>';
+export const SEARCH =
+  '<form class="search">\n  <input type="search" placeholder="Search problems" />\n  <button>Go</button>\n</form>';
+export const PHOTO = '<img class="photo" src="campus.jpg" alt="Our campus" />';
+export const FORM_BUTTON = '<button class="primary" disabled>Submit</button>';
+
+type Row = [
+  slug: string,
+  title: string,
+  difficulty: "easy" | "medium" | "hard",
+  tags: string[],
+  text: string,
+  html: string,
+  checks: Check[],
+  result: string,
+  hints: [string, string, string],
+];
+
+const rows = (list: Row[]): Task[] =>
+  list.map(([slug, title, difficulty, tags, problem, html, checks, result, hints]) =>
+    pageTask("css", {
+      slug,
+      title,
+      difficulty,
+      tags,
+      text: problem.split("\n\n"),
+      starter: styled(title, html),
+      checks,
+      result,
+      hints,
+    }),
+  );
+
+/** CSS practice, second set: selectors, text, the box model, flexbox, grid, states and screens. */
+export const cssPractice2: Task[] = rows([
+  [
+    "shout-text",
+    "Small capitals",
+    "easy",
+    ["text"],
+    "Make the `.hero` paragraph upper case with `2px` between its letters.",
+    HERO,
+    [
+      style(".hero p", "text-transform", "The text is upper case", "uppercase"),
+      style(".hero p", "letter-spacing", "2px between letters", "2px"),
+    ],
+    "An upper-case, spaced-out line",
+    [
+      "CSS can change case without changing the HTML.",
+      "text-transform and letter-spacing.",
+      ".hero p { text-transform: uppercase; letter-spacing: 2px; }",
+    ],
+  ],
+  [
+    "readable-lines",
+    "Room between lines",
+    "easy",
+    ["text"],
+    "Give the card's paragraph a line height of `1.6` and a font size of `18px`.",
+    CARD,
+    [
+      style(".card p", "line-height", "Line height 1.6", "1.6"),
+      style(".card p", "font-size", "18px text", "18px"),
+    ],
+    "A paragraph with airy lines",
+    [
+      "Space between lines is line-height.",
+      "A plain number multiplies the font size.",
+      ".card p { line-height: 1.6; font-size: 18px; }",
+    ],
+  ],
+  [
+    "semi-bold",
+    "Weight of a heading",
+    "easy",
+    ["text"],
+    "Make the card's heading weight `600` and its colour `#111827`.",
+    CARD,
+    [
+      style(".card h2", "font-weight", "Weight 600", "600"),
+      style(".card h2", "color", "Colour #111827", "#111827"),
+    ],
+    "A semi-bold dark heading",
+    [
+      "Boldness is font-weight.",
+      "Weights go from 100 to 900; 600 is semi-bold.",
+      ".card h2 { font-weight: 600; color: #111827; }",
+    ],
+  ],
+  [
+    "plain-links",
+    "Links without underlines",
+    "easy",
+    ["text", "selectors"],
+    "Take the underline off the menu's links and colour them `#4f46e5`.",
+    NAV,
+    [
+      style(".menu a", "text-decoration", "No underline", "none"),
+      style(".menu a", "color", "Indigo links", "#4f46e5"),
+    ],
+    "Three plain indigo links",
+    [
+      "The underline comes from text-decoration.",
+      "Set it to none.",
+      ".menu a { text-decoration: none; color: #4f46e5; }",
+    ],
+  ],
+  [
+    "id-banner",
+    "Style by id",
+    "easy",
+    ["selectors", "colours"],
+    "Give the element with the id `banner` a background of `#0f766e` and white text. Leave the paragraph alone.",
+    BANNER,
+    [
+      style("#banner", "background-color", "Teal background", "#0f766e"),
+      style("#banner", "color", "White text", "#ffffff"),
+    ],
+    "A teal banner with white text",
+    [
+      "An id selector starts with #.",
+      "#banner picks the element with that id.",
+      "#banner { background: #0f766e; color: white; }",
+    ],
+  ],
+  [
+    "outside-links",
+    "Mark outside links",
+    "medium",
+    ["selectors"],
+    "Colour only the links that open in a new tab `#b91c1c`, using an attribute selector.",
+    LINKS,
+    [style('a[target="_blank"]', "color", "The new-tab link is red", "#b91c1c")],
+    "Only the outside link is red",
+    [
+      "You can select by an attribute's value.",
+      'a[target="_blank"] matches links with that attribute.',
+      'a[target="_blank"] { color: #b91c1c; }',
+    ],
+  ],
+  [
+    "child-links",
+    "Direct children only",
+    "medium",
+    ["selectors", "box model"],
+    "Give each link that is a direct child of `.menu` `8px` of padding, using the child combinator `>`.",
+    NAV,
+    [
+      style(".menu > a", "padding-top", "8px of padding", "8px"),
+      sheet("\\.menu\\s*>\\s*a", "It uses the child combinator"),
+    ],
+    "Padded menu links",
+    [
+      "> means 'directly inside'.",
+      ".menu > a picks links that are children of .menu.",
+      ".menu > a { padding: 8px; }",
+    ],
+  ],
+  [
+    "striped-tiles",
+    "Every other tile",
+    "medium",
+    ["pseudo-classes", "selectors"],
+    "Give the odd tiles (1st, 3rd, 5th) the background `#e0e7ff`, using `:nth-child`.",
+    GRID,
+    [
+      style(".tile:nth-child(1)", "background-color", "Tile 1 is shaded", "#e0e7ff"),
+      style(".tile:nth-child(3)", "background-color", "Tile 3 is shaded", "#e0e7ff"),
+    ],
+    "Alternate tiles shaded",
+    [
+      "There's a pseudo-class that counts children.",
+      ":nth-child(odd) picks the 1st, 3rd, 5th…",
+      ".tile:nth-child(odd) { background: #e0e7ff; }",
+    ],
+  ],
+  [
+    "centred-card",
+    "Centre a box",
+    "medium",
+    ["box model"],
+    "Make the card at most `320px` wide and centre it across the page with automatic side margins.",
+    CARD,
+    [
+      style(".card", "max-width", "At most 320px", "320px"),
+      style(".card", "margin-left", "Auto left margin", "auto"),
+      style(".card", "margin-right", "Auto right margin", "auto"),
+    ],
+    "A narrow card in the middle",
+    [
+      "A block with a width can share leftover space equally.",
+      "margin-left and margin-right: auto.",
+      ".card { max-width: 320px; margin: 0 auto; }",
+    ],
+  ],
+  [
+    "border-box",
+    "Sizes that include padding",
+    "medium",
+    ["box model"],
+    "Make every element size its width including padding and border, with the universal selector `*`.",
+    CARD,
+    [
+      style(".card", "box-sizing", "The card uses border-box", "border-box"),
+      style("h2", "box-sizing", "So does the heading", "border-box"),
+    ],
+    "Every box measured by its border",
+    [
+      "The property that decides is box-sizing.",
+      "* matches every element.",
+      "* { box-sizing: border-box; }",
+    ],
+  ],
+  [
+    "underlined-hero",
+    "A thick underline",
+    "easy",
+    ["box model"],
+    "Give `.hero` a `4px solid #4f46e5` bottom border and `24px` of padding at the bottom.",
+    HERO,
+    [
+      style(".hero", "border-bottom-width", "A 4px bottom border", "4px"),
+      style(".hero", "padding-bottom", "24px below", "24px"),
+    ],
+    "A header with a coloured line under it",
+    [
+      "Borders can be set one side at a time.",
+      "border-bottom takes width, style and colour.",
+      ".hero { border-bottom: 4px solid #4f46e5; padding-bottom: 24px; }",
+    ],
+  ],
+  [
+    "round-avatar",
+    "A round photo",
+    "easy",
+    ["box model"],
+    "Make the avatar `64px` square and round, with `border-radius: 50%`.",
+    AVATAR,
+    [
+      style(".avatar", "width", "64px wide", "64px"),
+      style(".avatar", "border-radius", "Round", "50%"),
+    ],
+    "A small round photo",
+    [
+      "Equal width and height make a square.",
+      "A 50% radius turns a square into a circle.",
+      ".avatar { width: 64px; height: 64px; border-radius: 50%; }",
+    ],
+  ],
+  [
+    "card-shadow",
+    "Lift the card",
+    "easy",
+    ["box model"],
+    "Give the card a soft shadow with `box-shadow` and `12px` rounded corners.",
+    CARD,
+    [
+      sheet("\\.card\\s*\\{[^}]*box-shadow\\s*:", "The card has a shadow"),
+      style(".card", "border-radius", "12px corners", "12px"),
+    ],
+    "A card that floats a little",
+    [
+      "box-shadow draws a shadow around a box.",
+      "It takes x, y, blur and a colour.",
+      ".card { box-shadow: 0 4px 12px rgb(0 0 0 / 0.1); border-radius: 12px; }",
+    ],
+  ],
+  [
+    "menu-column",
+    "A side menu",
+    "easy",
+    ["flexbox"],
+    "Lay the menu out as a column with `8px` between links.",
+    NAV,
+    [
+      style(".menu", "display", "A flex container", "flex"),
+      style(".menu", "flex-direction", "A column", "column"),
+    ],
+    "Links stacked down the side",
+    [
+      "Flex lays out in a row unless told otherwise.",
+      "flex-direction: column stacks children.",
+      ".menu { display: flex; flex-direction: column; gap: 8px; }",
+    ],
+  ],
+  [
+    "dead-centre",
+    "Centre in the middle",
+    "medium",
+    ["flexbox"],
+    "Centre the `.hero` contents both ways in a box at least `100vh` tall, using flexbox.",
+    HERO,
+    [
+      style(".hero", "justify-content", "Centred along the main axis", "center"),
+      style(".hero", "align-items", "Centred across", "center"),
+      style(".hero", "min-height", "At least the window's height", "100vh"),
+    ],
+    "A header centred on the screen",
+    [
+      "justify-content works along the flex direction; align-items across it.",
+      "Both set to center.",
+      ".hero { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; }",
+    ],
+  ],
+  [
+    "wrap-tiles",
+    "Tiles that wrap",
+    "medium",
+    ["flexbox"],
+    "Make the grid a flex row that wraps onto new lines, and make each tile `120px` wide.",
+    GRID,
+    [
+      style(".grid", "flex-wrap", "It wraps", "wrap"),
+      style(".tile", "width", "Tiles are 120px", "120px"),
+    ],
+    "Tiles flowing onto new lines",
+    [
+      "Flex items squeeze onto one line unless allowed to wrap.",
+      "flex-wrap: wrap.",
+      ".grid { display: flex; flex-wrap: wrap; } .tile { width: 120px; }",
+    ],
+  ],
+  [
+    "grow-input",
+    "A search box that fills",
+    "medium",
+    ["flexbox"],
+    "Lay the search form out in a row and let the input take all the space the button doesn't.",
+    SEARCH,
+    [
+      style(".search", "display", "A flex row", "flex"),
+      style(".search input", "flex-grow", "The input grows", "1"),
+    ],
+    "A wide search box with a small button",
+    [
+      "Flex items can grow into leftover space.",
+      "flex: 1 (or flex-grow: 1) on the input.",
+      ".search { display: flex; } .search input { flex: 1; }",
+    ],
+  ],
+  [
+    "four-columns",
+    "Four columns",
+    "easy",
+    ["grid"],
+    "Make the grid four equal columns with `16px` gaps, using `repeat`.",
+    GRID,
+    [
+      style(
+        ".grid",
+        "grid-template-columns",
+        "Four equal columns",
+        "repeat(4, 1fr)",
+        "repeat(4,1fr)",
+        "1fr 1fr 1fr 1fr",
+      ),
+      style(".grid", "column-gap", "16px gaps", "16px"),
+    ],
+    "Two rows: four tiles, then two",
+    [
+      "repeat saves writing 1fr four times.",
+      "grid-template-columns: repeat(4, 1fr)",
+      ".grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }",
+    ],
+  ],
+  [
+    "wide-tile",
+    "A tile that spans",
+    "medium",
+    ["grid"],
+    "In a three-column grid, make the first tile span two columns.",
+    GRID,
+    [
+      style(".grid", "display", "A grid", "grid"),
+      style(
+        ".tile:first-child",
+        "grid-column",
+        "The first tile spans two",
+        "span 2",
+        "span 2 / span 2",
+      ),
+    ],
+    "A wide first tile",
+    [
+      "A grid item can cover more than one cell.",
+      "grid-column: span 2.",
+      ".grid { display: grid; grid-template-columns: repeat(3, 1fr); } .tile:first-child { grid-column: span 2; }",
+    ],
+  ],
+  [
+    "auto-fit",
+    "As many as fit",
+    "hard",
+    ["grid", "responsive"],
+    "Make the grid fit as many columns as it can, each at least `160px` wide, sharing what's left: `repeat(auto-fit, minmax(160px, 1fr))`.",
+    GRID,
+    [
+      style(".grid", "display", "A grid", "grid"),
+      sheet(
+        "grid-template-columns\\s*:\\s*repeat\\(\\s*auto-fit\\s*,\\s*minmax\\(\\s*160px\\s*,\\s*1fr\\s*\\)\\s*\\)",
+        "Columns fit the width",
+      ),
+    ],
+    "A grid that changes columns with the width",
+    [
+      "auto-fit makes as many columns as fit.",
+      "minmax gives each a smallest and largest size.",
+      "grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));",
+    ],
+  ],
+  [
+    "grid-centre",
+    "Centre with grid",
+    "easy",
+    ["grid"],
+    "Centre the `.hero` contents with grid in one line: `place-items: center`.",
+    HERO,
+    [
+      style(".hero", "display", "A grid", "grid"),
+      style(".hero", "place-items", "Centred", "center"),
+    ],
+    "Centred header text",
+    [
+      "Grid can centre with one property.",
+      "place-items sets both alignments.",
+      ".hero { display: grid; place-items: center; }",
+    ],
+  ],
+  [
+    "hover-underline",
+    "Underline on hover",
+    "medium",
+    ["pseudo-classes", "states"],
+    "Take the menu links' underline off, and bring it back only while the pointer is over a link.",
+    NAV,
+    [
+      style(".menu a", "text-decoration", "No underline at rest", "none"),
+      sheet("\\.menu a:hover\\s*\\{[^}]*text-decoration\\s*:\\s*underline", "Underline on hover"),
+    ],
+    "Links that underline on hover",
+    [
+      "Two rules: one at rest, one on hover.",
+      ":hover applies while the pointer is over it.",
+      ".menu a:hover { text-decoration: underline; }",
+    ],
+  ],
+  [
+    "disabled-button",
+    "A disabled look",
+    "medium",
+    ["pseudo-classes", "states"],
+    "Make the button look switched off while it's disabled: `opacity: 0.5` and `cursor: not-allowed`, using `:disabled`.",
+    FORM_BUTTON,
+    [
+      sheet("\\.primary:disabled\\s*\\{[^}]*opacity\\s*:\\s*0?\\.5", "Faded when disabled"),
+      sheet("\\.primary:disabled\\s*\\{[^}]*cursor\\s*:\\s*not-allowed", "A no-entry cursor"),
+    ],
+    "A faded, unclickable-looking button",
+    [
+      "Form controls have state pseudo-classes.",
+      ":disabled matches a disabled control.",
+      ".primary:disabled { opacity: 0.5; cursor: not-allowed; }",
+    ],
+  ],
+  [
+    "focus-ring",
+    "Show keyboard focus",
+    "medium",
+    ["pseudo-classes", "states", "accessibility"],
+    "Give the button a `3px solid #f59e0b` outline when it's focused from the keyboard, using `:focus-visible`, with `2px` of offset.",
+    BUTTON,
+    [
+      sheet(
+        "\\.primary:focus-visible\\s*\\{[^}]*outline\\s*:\\s*3px solid #f59e0b",
+        "An amber focus ring",
+      ),
+      sheet("outline-offset\\s*:\\s*2px", "2px of offset"),
+    ],
+    "A button with a clear focus ring",
+    [
+      ":focus-visible is for keyboard focus.",
+      "outline draws outside the border and takes no space.",
+      ".primary:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }",
+    ],
+  ],
+  [
+    "smooth-hover",
+    "A smooth change",
+    "medium",
+    ["states"],
+    "Make the button's background change over `0.2s` when it changes: a `transition` on `background-color`.",
+    BUTTON,
+    [style(".primary", "transition-property", "It eases its background", "background-color")],
+    "A button that fades between colours",
+    [
+      "transition animates a change in a property.",
+      "Name the property and a time.",
+      ".primary { transition: background-color 0.2s; }",
+    ],
+  ],
+  [
+    "corner-badge",
+    "A corner badge",
+    "hard",
+    ["position"],
+    "Pin the `.badge` to the card's top right corner, `8px` in from each edge. The card must be its reference box.",
+    BADGE_CARD,
+    [
+      style(".card", "position", "The card is the reference", "relative"),
+      style(".badge", "position", "The badge is absolute", "absolute"),
+      style(".badge", "right", "8px from the right", "8px"),
+    ],
+    "A badge in the card's corner",
+    [
+      "absolute positions against the nearest positioned ancestor.",
+      "Give the card position: relative.",
+      ".badge { position: absolute; top: 8px; right: 8px; }",
+    ],
+  ],
+  [
+    "fixed-button",
+    "A button that stays",
+    "medium",
+    ["position"],
+    "Keep the button in the bottom right corner of the window, `16px` from each edge, while the page scrolls.",
+    BUTTON,
+    [
+      style(".primary", "position", "It's fixed", "fixed"),
+      style(".primary", "bottom", "16px from the bottom", "16px"),
+      style(".primary", "right", "16px from the right", "16px"),
+    ],
+    "A floating button",
+    [
+      "fixed positions against the window.",
+      "bottom and right say where.",
+      ".primary { position: fixed; bottom: 16px; right: 16px; }",
+    ],
+  ],
+  [
+    "three-on-desktop",
+    "Three columns on big screens",
+    "hard",
+    ["media queries", "responsive", "grid"],
+    "Start with one column. On screens `768px` wide or more, make the grid three equal columns.",
+    GRID,
+    [
+      style(".grid", "grid-template-columns", "One column by default", "1fr"),
+      styleAt(
+        "@media (min-width: 768px)",
+        ".grid",
+        "grid-template-columns",
+        "Three on wide screens",
+        "repeat(3, 1fr)",
+        "repeat(3,1fr)",
+        "1fr 1fr 1fr",
+      ),
+    ],
+    "One column on phones, three on desktops",
+    [
+      "Mobile first: plain rules for small, a media query for big.",
+      "@media (min-width: 768px) { … }",
+      ".grid { display: grid; grid-template-columns: 1fr; } @media (min-width: 768px) { .grid { grid-template-columns: repeat(3, 1fr); } }",
+    ],
+  ],
+  [
+    "hide-on-phones",
+    "Hide on phones",
+    "medium",
+    ["media queries", "responsive"],
+    "Hide the menu on screens `600px` wide or less.",
+    NAV,
+    [
+      styleAt("@media (max-width: 600px)", ".menu", "display", "Hidden on phones", "none"),
+      sheet("@media", "It uses a media query"),
+    ],
+    "A menu that disappears on phones",
+    [
+      "A media query wraps rules for some screens.",
+      "display: none hides an element.",
+      "@media (max-width: 600px) { .menu { display: none; } }",
+    ],
+  ],
+  [
+    "fluid-image",
+    "Images that fit",
+    "easy",
+    ["responsive"],
+    "Stop the photo from ever being wider than its container, and keep its shape.",
+    PHOTO,
+    [
+      style(".photo", "max-width", "Never wider than its box", "100%"),
+      style(".photo", "height", "It keeps its shape", "auto"),
+    ],
+    "A photo that shrinks with the screen",
+    [
+      "max-width caps the width.",
+      "height: auto keeps the proportions.",
+      ".photo { max-width: 100%; height: auto; }",
+    ],
+  ],
+  [
+    "fluid-heading",
+    "A heading that scales",
+    "hard",
+    ["responsive", "text"],
+    "Make the hero heading's size grow with the window but stay between `32px` and `64px`, using `clamp(32px, 6vw, 64px)`.",
+    HERO,
+    [
+      sheet(
+        "\\.hero h1\\s*\\{[^}]*font-size\\s*:\\s*clamp\\(\\s*32px\\s*,\\s*6vw\\s*,\\s*64px\\s*\\)",
+        "The size is clamped",
+      ),
+    ],
+    "A heading that scales with the screen",
+    [
+      "clamp takes a smallest, a preferred and a largest value.",
+      "vw is a percentage of the window's width.",
+      ".hero h1 { font-size: clamp(32px, 6vw, 64px); }",
+    ],
+  ],
+  [
+    "brand-variable",
+    "One colour, one place",
+    "medium",
+    ["colours"],
+    "Declare a custom property `--brand: #4f46e5` on `:root`, and use it with `var(--brand)` for the button's background.",
+    BUTTON,
+    [
+      sheet(":root\\s*\\{[^}]*--brand\\s*:\\s*#4f46e5", "The variable is declared"),
+      sheet(
+        "\\.primary\\s*\\{[^}]*background(-color)?\\s*:\\s*var\\(\\s*--brand\\s*\\)",
+        "The button uses it",
+      ),
+    ],
+    "A button coloured from a variable",
+    [
+      "Custom properties start with two dashes.",
+      "Read one with var(--name).",
+      ":root { --brand: #4f46e5; } .primary { background: var(--brand); }",
+    ],
+  ],
+]);
