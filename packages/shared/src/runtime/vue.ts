@@ -65,6 +65,11 @@ export function compileVue(source: string): string {
             ?.trim();
           if (name) names.add(name);
         }
+      for (const m of inner.matchAll(/^(?:const|let|var)\s*\[([^\]]*)\]\s*=/gm))
+        for (const part of (m[1] ?? "").split(",")) {
+          const name = part.trim().split("=")[0]?.trim();
+          if (name && /^\w+$/.test(name)) names.add(name);
+        }
       let options = "";
       const wired = inner
         .replace(/defineProps\(([\s\S]*?)\)(?=\s*;?\s*(?:\n|$))/, (_all, arg: string) => {
