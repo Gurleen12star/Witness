@@ -563,8 +563,11 @@ export function CodeArea({
                 className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-x border-transparent px-3 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:border-line aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
               >
                 <FileIcon name={name} />
-                {slash >= 0 && <span className="opacity-60">{name.slice(0, slash + 1)}</span>}
-                {name.slice(slash + 1)}
+                {/* One flex item, so the tab's name reads as the path with no gap in it. */}
+                <span>
+                  {slash >= 0 && <span className="opacity-60">{name.slice(0, slash + 1)}</span>}
+                  {name.slice(slash + 1)}
+                </span>
               </button>
             );
           })}
@@ -622,13 +625,13 @@ export function CodeArea({
           onClick={() => void execute(editor.files, "run")}
           disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition-opacity hover:bg-ink/85 disabled:opacity-50"
+          className="group inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition-opacity hover:bg-ink/85 disabled:opacity-50"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
             <path d="M4.5 3v10l8-5z" />
           </svg>
           Run
-          <span className="hidden font-mono text-[0.6875rem] font-normal opacity-70 xl:inline">
+          <span className="hidden font-mono text-[0.6875rem] font-normal opacity-70 xl:inline xl:group-disabled:hidden">
             {MOD}↵
           </span>
         </button>
@@ -911,20 +914,21 @@ function StatusBar({
   );
 }
 
+/** Each dark enough for white text at 4.5:1. */
 const FILE_COLOURS: Record<string, string> = {
-  html: "#e34c26",
-  css: "#2965f1",
-  js: "#d4a017",
-  jsx: "#0ea5c6",
-  sql: "#7c5cd6",
-  json: "#8a8a8a",
-  md: "#6b7280",
+  html: "#c2410c",
+  css: "#1d4ed8",
+  js: "#a16207",
+  jsx: "#0e7490",
+  sql: "#6d28d9",
+  json: "#6b7280",
+  md: "#4b5563",
 };
 
 /** A small coloured mark for a file's type, as an editor's tabs show. */
 function FileIcon({ name }: { name: string }) {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  const colour = FILE_COLOURS[extension] ?? "#8a8a8a";
+  const colour = FILE_COLOURS[extension] ?? "#6b7280";
   const label = extension === "jsx" ? "⚛" : extension.slice(0, 2).toUpperCase();
   return (
     <span
