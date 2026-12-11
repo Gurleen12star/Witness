@@ -29,11 +29,12 @@ const SLOW_FRAME_MS = 1000 / 20;
 const POINTER_ACTIVE_MS = 1200;
 const BUDGET_MS = 9;
 /**
- * The figures draw themselves in, then the page settles and the canvas stops. A canvas that
- * repaints forever behind blurred, translucent panels kept slower laptops busy every frame, so
- * the art now moves only while it is being drawn.
+ * The figures keep drawing, holding and erasing themselves for as long as the page is open. To
+ * stay light, frames are capped, skipped while the hero is scrolled away or the tab is hidden,
+ * and dropped to 20 fps on a machine that falls behind. Only a device that still can't keep up at
+ * 20 fps settles on the finished art.
  */
-const SETTLE_AFTER_S = 6;
+const GIVE_UP_AFTER_SLOW_FRAMES = 90;
 
 type Sprite = {
   image: HTMLCanvasElement;
@@ -88,8 +89,7 @@ export function createLineArt(
   const pen = preparePen();
 
   let reducedMotion = options.reducedMotion;
-  // Machines with few cores show the art finished and still: drawing it in cost them a stutter.
-  let settled = (navigator.hardwareConcurrency || 4) < 8;
+  let settled = false;
   let width = 0;
   let height = 0;
   let ratio = 1;
@@ -103,6 +103,7 @@ export function createLineArt(
   let startedAt = performance.now();
   let pausedAt = 0;
   let slowFrames = 0;
+  let stuck = 0;
   let pointerAt = -Infinity;
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
@@ -305,17 +306,20 @@ export function createLineArt(
     if (now - lastFrame < interval - 1) return;
     lastFrame = now;
 
-    if ((now - startedAt) / 1000 > SETTLE_AFTER_S) {
-      settled = true;
-      stop();
-      draw(now);
-      return;
-    }
+    // Scrolled well past the hero, the art is faint behind the content: no need to repaint it.
+    if (window.scrollY > height * 1.5) return;
     const began = performance.now();
     draw(now);
     const took = performance.now() - began;
     slowFrames = took > BUDGET_MS ? slowFrames + 1 : Math.max(0, slowFrames - 1);
     if (slowFrames > 12) idleInterval = SLOW_FRAME_MS;
+    // A frame that takes over half its 20 fps slot means the machine is struggling.
+    stuck = took > SLOW_FRAME_MS / 2 ? stuck + 1 : Math.max(0, stuck - 1);
+    if (stuck > GIVE_UP_AFTER_SLOW_FRAMES) {
+      settled = true;
+      stop();
+      draw(now);
+    }
   }
 
   function start() {

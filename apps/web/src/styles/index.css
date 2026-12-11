@@ -516,6 +516,37 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :where(:root:not([data-motion="on"])) {
+      html {
+        scroll-behavior: auto;
+      }
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      /* The account page's drawing holds still, in its resting pose. */
+      .story-art * {
+        animation: none !important;
+      }
+
+      /* A still gradient outline instead of the running light. */
+      .glow-card[data-active],
+      .glow-grid:has(> [data-active]) > .glow-card:not([data-active]) {
+        scale: none;
+        rotate: none !important;
+      }
+
+      .glow-card[data-active]::after {
+        animation: none !important;
+        background: linear-gradient(135deg, var(--signal), #fbbf24);
+      }
+    }
+  }
+  /* The same, when the student turns motion off in Witness. */
+  :where(:root[data-motion="off"]) {
     html {
       scroll-behavior: auto;
     }
@@ -639,6 +670,33 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .onboarding-step,
+    .onboarding-reveal,
+    .plan-row-in,
+    .plan-in,
+    .plan-step {
+      animation: none;
+    }
+    .setup-line {
+      animation: none;
+      opacity: 1;
+    }
+    .setup-spin {
+      display: none !important;
+    }
+    .setup-tick {
+      animation: none;
+      opacity: 1;
+    }
+    .setup-progress {
+      animation: none;
+      scale: 1 1;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .onboarding-step,
   .onboarding-reveal,
   .plan-row-in,
@@ -792,6 +850,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .desk-scene *,
+    .desk-bubble {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .desk-scene *,
   .desk-bubble {
     animation: none !important;
@@ -826,6 +894,15 @@ dialog.drawer::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    dialog.drawer[open],
+    dialog.drawer::backdrop {
+      animation: none !important;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   dialog.drawer[open],
   dialog.drawer::backdrop {
     animation: none !important;
@@ -1004,6 +1081,16 @@ dialog.drawer::backdrop {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .witty-orb *,
+    .witty-orb .witty-body {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .witty-orb *,
   .witty-orb .witty-body {
     animation: none !important;
@@ -1044,6 +1131,14 @@ dialog.drawer::backdrop {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .witty-mic-live::after {
+      animation: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .witty-mic-live::after {
     animation: none;
   }
@@ -1146,6 +1241,28 @@ dialog.drawer::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .dash-rise,
+    .dash-fill,
+    .dash-ring,
+    .dash-cell,
+    .dash-row,
+    .dash-station-live {
+      animation: none;
+    }
+
+    .dash-lift,
+    .dash-tab-mark {
+      transition: none;
+    }
+
+    .dash-lift:hover {
+      transform: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .dash-rise,
   .dash-fill,
   .dash-ring,
@@ -1235,6 +1352,21 @@ body.is-resizing iframe {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .practice-band::after,
+    .practice-tile,
+    .practice-section:not([hidden]) {
+      transition: none;
+      animation: none;
+    }
+
+    .practice-card:hover .practice-tile {
+      transform: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .practice-band::after,
   .practice-tile,
   .practice-section:not([hidden]) {
@@ -1424,6 +1556,19 @@ body.is-resizing iframe {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .road-dashes,
+    .road-pop,
+    .road-halo,
+    .roadmap-stop,
+    .roadmap-stop::after,
+    .roadmap-rail {
+      animation: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .road-dashes,
   .road-pop,
   .road-halo,
@@ -1552,6 +1697,24 @@ body.is-resizing iframe {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .witty-pop,
+    .witty-pop-bubble,
+    .witty-robot,
+    .witty-arm-wave,
+    .witty-arm-scratch,
+    .witty-antenna,
+    .witty-confetti {
+      animation: none !important;
+    }
+
+    .witty-confetti {
+      display: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .witty-pop,
   .witty-pop-bubble,
   .witty-robot,
@@ -1572,6 +1735,14 @@ body.is-resizing iframe {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .witty-greet {
+      animation: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
   .witty-greet {
     animation: none;
   }

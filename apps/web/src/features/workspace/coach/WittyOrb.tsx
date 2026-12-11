@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { WittyMood } from "./mood";
 import type { LevelMeter } from "./level";
+import { prefersReducedMotion } from "@/lib/motion";
 
 type Props = {
   mood: WittyMood;
@@ -16,9 +17,7 @@ type Props = {
 const TAU = Math.PI * 2;
 
 function reducedMotion() {
-  return (
-    typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  );
+  return typeof window !== "undefined" && prefersReducedMotion();
 }
 
 /** A theme colour from the site's tokens, for drawing on the canvas. */

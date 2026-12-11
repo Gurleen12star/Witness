@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Logo } from "@/components/layout/Logo";
+import { MotionToggle } from "@/components/layout/MotionToggle";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { pageHref } from "@/config/site";
 import { LearnMenu } from "./LearnMenu";
@@ -75,6 +76,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
                 Preview
               </span>
             )}
+            <MotionToggle />
             <ThemeToggle />
             <a
               href={workspaceHref()}

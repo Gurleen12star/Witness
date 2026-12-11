@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { isOverText } from "@/lib/text-hit";
+import { useReducedMotion } from "@/lib/motion";
 
 const INTERACTIVE = "a, button, [role='tab'], summary, label";
 const TEXT_FIELDS = "input, textarea, [contenteditable='true']";
@@ -16,12 +17,13 @@ const OPACITY = { normal: 1, interactive: 0.45, text: 0.12 } as const;
 export function CursorAura() {
   const orbRef = useRef<HTMLDivElement>(null);
 
+  const still = useReducedMotion();
+
   useEffect(() => {
     const orb = orbRef.current;
     if (!orb || typeof window.matchMedia !== "function") return;
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!fine.matches || still.matches) return;
+    if (!fine.matches || still) return;
 
     const target = { x: -100, y: -100 };
     const at = { x: -100, y: -100 };
@@ -92,7 +94,7 @@ export function CursorAura() {
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [still]);
 
   return (
     <div

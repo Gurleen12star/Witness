@@ -4,6 +4,7 @@ import { advantages } from "@/content/landing";
 import { subscribeToTheme } from "@/lib/theme";
 import type { WaveController } from "./waveRenderer";
 import { HoverHeading } from "@/components/effects/HoverHeading";
+import { useReducedMotion } from "@/lib/motion";
 
 /**
  * Why Witness, under a flowing band of orange lines. The band is drawn by a separate chunk loaded
@@ -13,12 +14,13 @@ export function Advantages() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
 
+  const still = useReducedMotion();
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window.matchMedia !== "function") return;
     let controller: WaveController | undefined;
     let cancelled = false;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const unsubscribe = subscribeToTheme(() => controller?.refresh());
     import("./waveRenderer")
       .then(({ createWave }) => {
@@ -32,7 +34,7 @@ export function Advantages() {
       unsubscribe();
       controller?.destroy();
     };
-  }, []);
+  }, [still]);
 
   return (
     <section

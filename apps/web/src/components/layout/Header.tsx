@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Container } from "@/components/ui/Container";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { Logo } from "./Logo";
+import { MotionToggle } from "@/components/layout/MotionToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
 const SECTION_IDS = navigation.map((item) => item.href.slice(1));
@@ -67,6 +68,7 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <MotionToggle />
           <ThemeToggle />
           <a
             href={links.account("login")}

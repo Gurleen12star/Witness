@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion, subscribeToMotion } from "@/lib/motion";
 import { subscribeToTheme } from "@/lib/theme";
 import type { LineArtController } from "./renderer";
-
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /**
  * The animated brand background. The canvas is part of the server-rendered page, but the drawing
@@ -18,15 +17,16 @@ export function LineArtBackground() {
 
     let controller: LineArtController | undefined;
     let cancelled = false;
-    const motion = window.matchMedia(REDUCED_MOTION);
-    const onMotionChange = () => controller?.setReducedMotion(motion.matches);
+    let unsubscribeMotion = () => {};
     const unsubscribeTheme = subscribeToTheme(() => controller?.refreshColors());
 
     import("./renderer")
       .then(({ createLineArt }) => {
         if (cancelled) return;
-        controller = createLineArt(canvas, { reducedMotion: motion.matches });
-        motion.addEventListener("change", onMotionChange);
+        controller = createLineArt(canvas, { reducedMotion: prefersReducedMotion() });
+        unsubscribeMotion = subscribeToMotion(() =>
+          controller?.setReducedMotion(prefersReducedMotion()),
+        );
         setReady(true);
       })
       .catch(() => {
@@ -35,7 +35,7 @@ export function LineArtBackground() {
 
     return () => {
       cancelled = true;
-      motion.removeEventListener("change", onMotionChange);
+      unsubscribeMotion();
       unsubscribeTheme();
       controller?.destroy();
     };

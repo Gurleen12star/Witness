@@ -8,4 +8,4 @@ export const THEME_STORAGE_KEY = "witness-theme";
  * read separately: blocked storage (some private modes and in-app browsers) must still fall back
  * to the system's dark mode.
  */
-export const themeBootScript = `(function(){var t;try{t=localStorage.getItem("${THEME_STORAGE_KEY}")}catch(e){}if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}}if(t==="dark")document.documentElement.classList.add("dark")})();`;
+export const themeBootScript = `(function(){var t;try{t=localStorage.getItem("${THEME_STORAGE_KEY}")}catch(e){}if(t!=="light"&&t!=="dark"){try{t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}}if(t==="dark")document.documentElement.classList.add("dark");try{var m=localStorage.getItem("witness-motion");if(m==="on"||m==="off")document.documentElement.dataset.motion=m}catch(e){}})();`;
