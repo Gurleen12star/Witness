@@ -234,7 +234,17 @@ async function enter(page: Page, text: string, file?: string) {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
-  await page.keyboard.insertText(text);
+  // Line by line, taking back the indent the editor adds after Enter, so Python keeps its shape.
+  for (const [n, line] of text.split("\n").entries()) {
+    if (n > 0) {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Shift+Home");
+      await page.keyboard.press("Delete");
+    }
+    if (line) await page.keyboard.insertText(line);
+  }
+  await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+Shift+End");
   await page.keyboard.press("Delete");
   await page.waitForTimeout(800);
@@ -319,23 +329,29 @@ for (const id of ["html-1-easy", "go-1-easy", "fastapi-1-easy"]) {
 test("the profile is edited and kept", async ({ page }) => {
   const problems = await signIn(page);
   await page.goto("/dashboard/?tab=profile");
-  const name = page.getByLabel("Full name");
-  await name.fill("Priya S. Sharma");
-  await page.getByRole("button", { name: /^Save/ }).first().click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Priya S. Sharma");
+  await page.getByLabel("College", { exact: true }).fill("Anna University");
+  await page.getByLabel("City", { exact: true }).fill("Chennai");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Full name")).toHaveValue("Priya S. Sharma");
+  await expect(page.getByRole("heading", { name: "Priya S. Sharma" })).toBeVisible();
+  await expect(page.getByText("Anna University").first()).toBeVisible();
   expect(problems).toEqual([]);
 });
 
 test("logging out ends the session", async ({ page }) => {
   await signIn(page);
   await page.goto("/dashboard/?tab=profile");
-  await page
-    .getByRole("button", { name: /^Log out$/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  // Back on the log-in form, with the session gone from the server.
+  await page.waitForURL((url) => url.pathname === "/auth/" && url.search === "?mode=login");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("tab", { name: "Log in", selected: true })).toBeVisible();
   await expect.poll(() => whoAmI(page)).toBeNull();
+  // The dashboard no longer shows the account: it asks the student to log in again.
   await page.goto("/dashboard/");
-  await page.waitForURL((url) => url.pathname.startsWith("/auth"));
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  await expect(page.getByText("Priya S. Sharma")).toHaveCount(0);
 });
