@@ -76,7 +76,8 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
                 Preview
               </span>
             )}
-            <MotionToggle />
+            {/* On the narrowest phones the bar has no room; the landing page keeps the switch. */}
+            <MotionToggle className="hidden min-[380px]:inline-flex" />
             <ThemeToggle />
             <a
               href={workspaceHref()}
