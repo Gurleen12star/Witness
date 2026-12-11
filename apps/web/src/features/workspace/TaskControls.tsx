@@ -10,10 +10,12 @@ type Props = {
   busy: "hint" | "submit" | null;
   onHint: () => void;
   onSubmit: () => void;
+  /** Opens the submissions page: the verdicts, chart and code of every past submission. */
+  onSubmissions: () => void;
 };
 
 /** Hint and Submit, beside Run. Each asks first, because each has a cost or is final. */
-export function TaskControls({ task, flowchart, busy, onHint, onSubmit }: Props) {
+export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmissions }: Props) {
   const [asking, setAsking] = useState<"hint" | "submit" | null>(null);
   const nextCost = HINT_COSTS[task.hintsTaken.length] ?? 0;
   const problems = task.flowchartRequired
@@ -55,6 +57,26 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit }: Props)
         className="inline-flex h-8 shrink-0 items-center rounded-md bg-signal px-3 text-[0.8125rem] font-semibold text-on-signal hover:opacity-90 disabled:opacity-45"
       >
         {busy === "submit" ? "Grading…" : "Submit"}
+      </button>
+      <button
+        type="button"
+        onClick={onSubmissions}
+        aria-label="Submissions"
+        title="Submissions"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium hover:border-ink hover:bg-surface"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
+        </svg>
+        <span className="hidden 2xl:inline">Submissions</span>
       </button>
       <Confirm
         open={asking === "hint"}
@@ -172,9 +194,11 @@ export function HintList({ hints }: { hints: string[] }) {
 export function SubmissionCard({
   submission,
   preview,
+  onOpen,
 }: {
   submission: SubmitResult;
   preview: boolean;
+  onOpen: () => void;
 }) {
   const hidden = submission.results.filter((result) => result.hidden);
   const visible = submission.results.filter((result) => !result.hidden);
@@ -221,6 +245,13 @@ export function SubmissionCard({
         </p>
       )}
       <WorkReport seconds={submission.seconds} integrity={submission.integrity} label="task" />
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-3 inline-flex h-9 items-center rounded-lg border border-line-strong bg-canvas px-3 text-[0.8125rem] font-medium hover:border-ink"
+      >
+        View submission and past attempts
+      </button>
       {preview && (
         <p className="mt-2 text-[0.75rem] text-muted">
           Preview: only the tests you can see are graded here. With an account, hidden tests run on

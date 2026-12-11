@@ -47,6 +47,7 @@ import {
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
 import { TaskClock } from "./TaskClock";
+import { SubmissionPage } from "./SubmissionPage";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
 import { TopBar } from "./TopBar";
@@ -135,6 +136,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const [pop, setPop] = useState<Pop | null>(null);
   const clearPop = useCallback(() => setPop(null), []);
   const [submission, setSubmission] = useState<SubmitResult | null>(null);
+  const [submissionsOpen, setSubmissionsOpen] = useState(false);
   const [notice, setNotice] = useState<{ text: string; at: number } | null>(() =>
     githubBack
       ? { text: GITHUB_OUTCOMES[githubBack] ?? GITHUB_OUTCOMES.failed ?? "", at: 0 }
@@ -406,6 +408,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       );
       codeArea.current?.showSubmission(outcome.results);
       setSubmission(outcome);
+      // Like a judge: the verdict, its numbers and every past submission open at once.
+      setSubmissionsOpen(true);
       setContent({
         ...content,
         progress: {
@@ -585,6 +589,18 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         onTour={() => setTour(true)}
         onShortcuts={() => setShortcuts(true)}
       />
+      {content.kind === "task" && (
+        <SubmissionPage
+          key={content.task.id}
+          open={submissionsOpen}
+          onClose={() => setSubmissionsOpen(false)}
+          source={source}
+          taskId={content.task.id}
+          title={content.task.title}
+          maxPoints={content.task.points}
+          latest={submission}
+        />
+      )}
       <Suspense fallback={null}>
         {practice ? (
           <PracticeDrawer
@@ -708,7 +724,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                   <TaskPanel task={content.task} progress={content.progress}>
                     <HintList hints={content.task.hintsTaken} />
                     {submission && (
-                      <SubmissionCard submission={submission} preview={source.local} />
+                      <SubmissionCard
+                        submission={submission}
+                        preview={source.local}
+                        onOpen={() => setSubmissionsOpen(true)}
+                      />
                     )}
                     {practice && submission?.passed && nextProblem && (
                       <button
@@ -812,6 +832,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                         busy={busy}
                         onHint={() => void takeHint()}
                         onSubmit={() => void submit()}
+                        onSubmissions={() => setSubmissionsOpen(true)}
                       />
                     )}
                     <ZoomButtons size={fontSize} onSize={setFontSize} />
@@ -910,7 +931,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       )}
       <Suspense fallback={null}>
         <Shortcuts open={shortcuts} onClose={() => setShortcuts(false)} />
-        <WittyPop pop={pop} onDone={clearPop} />
+        {/* The submissions page shows the verdict itself; Witty waits until it closes. */}
+        <WittyPop pop={submissionsOpen ? null : pop} onDone={clearPop} />
       </Suspense>
       <div
         aria-live="polite"
