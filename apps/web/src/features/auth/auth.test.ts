@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEGAL_VERSIONS } from "@witness/shared";
 import {
+  logOut,
   ageToday,
   institutionLogIn,
   needsParent,
@@ -361,5 +362,30 @@ describe("providerUrl", () => {
 
   it("is null with no accounts API", () => {
     expect(providerUrl("google", "login", {})).toBeNull();
+  });
+});
+
+describe("logOut", () => {
+  it("ends the session on the server, sending the cookie", async () => {
+    const fetchMock = respond(204);
+    await logOut({ authEndpoint: "https://api.example.com/auth/" });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.example.com/auth/logout");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST", credentials: "include" });
+  });
+
+  it("forgets the demo student and needs no network", async () => {
+    sessionStorage.setItem("witness-demo-student", JSON.stringify({ name: "Asha", role: "x" }));
+    const fetchMock = respond(204);
+    await logOut({ demo: true });
+    expect(sessionStorage.getItem("witness-demo-student")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still resolves when the network is down", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("offline"))),
+    );
+    await expect(logOut({ authEndpoint: "https://api.example.com/auth" })).resolves.toBeUndefined();
   });
 });
