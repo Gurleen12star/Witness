@@ -10,6 +10,8 @@ import {
   type Stack,
 } from "@witness/shared";
 import { useId, useState, type FormEvent } from "react";
+import { pageHref } from "@/config/site";
+import { logOut } from "@/features/auth/auth";
 import { LearnError } from "@/features/workspace/source";
 import type { DashboardData } from "./DashboardPage";
 import { count, initials, longDate, reportOf, type Route } from "./model";
@@ -104,6 +106,7 @@ export function ProfileTab({ data, onSave, onChangeStack, onNavigate }: Props) {
                 >
                   Edit profile
                 </button>
+                <LogOutButton />
                 {saved && (
                   <p role="status" className="text-[0.8125rem] text-success">
                     Profile saved
@@ -489,5 +492,25 @@ function PlanPanel({
         </ul>
       </div>
     </Panel>
+  );
+}
+
+/** Ends the session and goes back to the log-in page. */
+function LogOutButton() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void logOut().then(() =>
+          window.location.assign(pageHref("auth", { from: "dashboard", query: "?mode=login" })),
+        );
+      }}
+      className="inline-flex h-10 items-center rounded-lg px-4 text-[0.875rem] font-medium text-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-60"
+    >
+      {busy ? "Logging out…" : "Log out"}
+    </button>
   );
 }

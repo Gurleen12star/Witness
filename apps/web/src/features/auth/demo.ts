@@ -26,6 +26,14 @@ export function rememberDemoStudent(student: DemoStudent) {
   }
 }
 
+export function forgetDemoStudent() {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Storage can be off; there's nothing to forget.
+  }
+}
+
 /** The pretend student from this tab's demo sign-in, if any. */
 export function readDemoStudent(): DemoStudent | null {
   try {

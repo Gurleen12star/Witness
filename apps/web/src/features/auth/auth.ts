@@ -12,7 +12,7 @@ import {
   type ProfileAnswers,
 } from "@witness/shared";
 import { isValidEmail, requestEarlyAccess } from "@/lib/early-access";
-import { demoRedirect, rememberDemoStudent } from "./demo";
+import { demoRedirect, forgetDemoStudent, rememberDemoStudent } from "./demo";
 import { postJson, sameSitePath } from "@/lib/http";
 
 /** Everything the sign-up form asks. Profile answers that don't apply to the role are ignored. */
@@ -294,6 +294,20 @@ export async function logIn(input: LogInInput, config: AuthConfig): Promise<Auth
   if (response.ok) return signedIn(response);
   if (response.status === 401) return { kind: "rejected", fields: { password: WRONG_DETAILS } };
   return refusal(response, "Log-in");
+}
+
+/**
+ * Ends the session: the API forgets it and clears the cookie, or the demo forgets its student.
+ * Resolves even when the network is down, so the student is never stuck signed in on screen.
+ */
+export async function logOut(config: AuthConfig = defaultAuthConfig): Promise<void> {
+  forgetDemoStudent();
+  if (!config.authEndpoint) return;
+  try {
+    await post(endpoint(config.authEndpoint, "logout"), {});
+  } catch {
+    // Offline: the cookie stays until it expires, but this page still leaves the account.
+  }
 }
 
 /**
