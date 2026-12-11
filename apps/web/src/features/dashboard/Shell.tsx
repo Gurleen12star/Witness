@@ -57,13 +57,13 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
       >
         Skip to the content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
+      <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
           <TabBar
             route={route}
             go={go}
-            className="ml-4 hidden md:flex"
+            className="ml-4 hidden lg:flex"
             menuOpen={Boolean(menu)}
             onMenu={toggleMenu}
           />
@@ -111,7 +111,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
         <TabBar
           route={route}
           go={go}
-          className="flex border-t border-line px-2 md:hidden"
+          className="flex border-t border-line px-2 lg:hidden"
           mobile
           menuOpen={Boolean(menu)}
           onMenu={toggleMenu}
@@ -180,14 +180,14 @@ function TabBar({
                   href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
                   onClick={go(tab.id)}
                   aria-current={open ? "page" : undefined}
-                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors md:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors lg:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {tab.label}
                 </a>
                 {tab.id === "learn" && (
                   <button
                     type="button"
-                    aria-label="Learn menu: roadmaps and courses"
+                    aria-label="Learn menu: learning paths and courses"
                     aria-expanded={menuOpen}
                     aria-controls="learn-menu"
                     onClick={(event) => onMenu(event.currentTarget)}
@@ -210,7 +210,7 @@ function TabBar({
         {mark && (
           <li
             aria-hidden="true"
-            className="dash-tab-mark pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-signal"
+            className="dash-tab-mark pointer-events-none absolute bottom-0 h-[3px] rounded-full"
             style={{
               transform: `translateX(${mark.left + 10}px)`,
               width: Math.max(0, mark.width - 20),

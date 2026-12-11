@@ -12,14 +12,18 @@ import { MagnifyTitle } from "@/components/effects/MagnifyTitle";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
 import { courseState, hrefFor, inWorkspace, nextInCourse, type Route } from "./model";
-import { Bar, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
+import { Bar, DoneMark, Panel, Pill, Ring, TabHeading, Words } from "./parts";
 import { PRACTICE_META } from "./practice-meta";
 import { RoadScene } from "./RoadScene";
+import { InterviewCards, InterviewPage } from "./InterviewTab";
+import { JourneyMap } from "./JourneyMap";
 import { themeFor } from "./roadmap-theme";
 
 type Props = {
   data: DashboardData;
   roadmap: string | null;
+  /** An interview journey that's open (product, service or campus placement). */
+  interview: string | null;
   onNavigate: (route: Route) => void;
   onEnrol: (courseIds: string[]) => Promise<void>;
 };
@@ -54,29 +58,102 @@ function progressOf(roadmap: Roadmap, data: DashboardData) {
 }
 
 /** The Roadmaps tab: journeys for kinds of jobs, then one journey level by level. */
-export function RoadmapsTab({ data, roadmap, onNavigate, onEnrol }: Props) {
+export function RoadmapsTab({ data, roadmap, interview, onNavigate, onEnrol }: Props) {
+  if (interview) return <InterviewPage data={data} listId={interview} onNavigate={onNavigate} />;
   const open = roadmap ? getRoadmap(roadmap) : undefined;
   if (open) return <Journey data={data} roadmap={open} onNavigate={onNavigate} onEnrol={onEnrol} />;
 
   const sorted = [...ROADMAPS].sort((a, b) => Number(matches(b, data)) - Number(matches(a, data)));
+  const [featured, ...rest] = sorted;
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <TabHeading
         title="Roadmaps"
-        lead="Journeys for the job you want. Each one orders the courses, practice and projects that job needs, level by level."
+        lead="Journeys towards a goal: the job you want, or the interview you're facing. Each one is a road with a checkpoint for every level, so you always know where you are and what's next."
       />
-      <ul className="grid gap-5 md:grid-cols-2">
-        {sorted.map((entry, index) => (
-          <li key={entry.id} className="min-w-0">
-            <RoadmapCard
-              roadmap={entry}
-              data={data}
-              index={index}
-              onOpen={() => go(onNavigate, entry.id)}
-            />
-          </li>
-        ))}
-      </ul>
+
+      {featured && (
+        <section aria-labelledby="featured-title" className="fx-halo dash-rise rounded-2xl">
+          <button
+            type="button"
+            onClick={() => go(onNavigate, featured.id)}
+            className="fx-aurora group grid w-full gap-6 overflow-hidden rounded-2xl border border-line bg-canvas p-6 text-left sm:p-8 lg:grid-cols-[1fr_1.1fr] lg:items-center"
+          >
+            <span className="min-w-0">
+              <span className="inline-flex items-center gap-2 rounded-full bg-signal-soft px-3 py-1 text-[0.75rem] font-semibold text-signal">
+                <span aria-hidden="true" className="fx-pulse size-2 rounded-full bg-signal" />
+                {matches(featured, data) ? "Matches your plan" : "Start here"}
+              </span>
+              <span
+                id="featured-title"
+                className="mt-3 block text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-[2rem]"
+              >
+                <Words text={featured.title} start={3} />
+              </span>
+              <span className="mt-2 block max-w-[52ch] text-[0.9375rem] text-muted">
+                {featured.summary}
+              </span>
+              <span className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-muted">
+                <span>{featured.levels.length} levels</span>
+                <span>About {featured.weeks} weeks</span>
+                <span>{Math.round(progressOf(featured, data).share * 100)}% done</span>
+              </span>
+              <span className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-5 text-[0.9375rem] font-semibold text-canvas transition-transform group-hover:translate-x-1">
+                Open the journey
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+                </svg>
+              </span>
+            </span>
+            <span
+              className="roadmap-sky block overflow-hidden rounded-xl border border-line"
+              style={{ "--road": themeFor(featured.id).accent } as CSSProperties}
+            >
+              <RoadScene
+                roadmap={featured.id}
+                levels={featured.levels.length}
+                share={progressOf(featured, data).share}
+                size="banner"
+                label={`${featured.title}: ${Math.round(progressOf(featured, data).share * 100)}% of the road travelled`}
+              />
+            </span>
+          </button>
+        </section>
+      )}
+
+      <section aria-labelledby="career-title" className="space-y-4">
+        <div className="dash-rise [--dash-delay:120ms]">
+          <h2 id="career-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+            Career journeys
+          </h2>
+          <p className="mt-1 max-w-[62ch] text-[0.875rem] text-muted">
+            The courses, practice and projects a role needs, in the order to learn them.
+          </p>
+        </div>
+        <ul className="grid gap-5 md:grid-cols-2">
+          {rest.map((entry, index) => (
+            <li key={entry.id} className="min-w-0">
+              <RoadmapCard
+                roadmap={entry}
+                data={data}
+                index={index}
+                onOpen={() => go(onNavigate, entry.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <InterviewCards data={data} onNavigate={onNavigate} />
     </div>
   );
 }
@@ -101,7 +178,7 @@ function RoadmapCard({
       type="button"
       onClick={onOpen}
       onFocus={() => setSweep((value) => value + 1)}
-      className="dash-rise dash-lift roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
+      className="dash-rise fx-card roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
       style={{ "--dash-delay": `${(index + 1) * 60}ms`, "--road": theme.accent } as CSSProperties}
     >
       <span className="roadmap-sky relative block border-b border-line">
@@ -305,6 +382,26 @@ function Journey({
         </ul>
       </Panel>
 
+      <section aria-labelledby="journey-map-title" className="dash-rise space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="journey-map-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+            Your journey
+          </h2>
+          <p className="text-[0.8125rem] text-muted">Tap a checkpoint to jump to that level.</p>
+        </div>
+        <JourneyMap
+          levels={roadmap.levels.map((level, index) => ({
+            title: level.title,
+            state: states[index] ?? "ahead",
+          }))}
+          onPick={(index) =>
+            document
+              .getElementById(`level-${index}`)
+              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        />
+      </section>
+
       {error && (
         <p role="alert" className="text-[0.875rem] text-[#b91c1c] dark:text-[#f87171]">
           {error}
@@ -314,6 +411,7 @@ function Journey({
       <ol className="space-y-10">
         {roadmap.levels.map((level, index) => (
           <li
+            id={`level-${index}`}
             key={level.title}
             className="dash-rise relative grid grid-cols-[3rem_1fr] gap-x-4 sm:grid-cols-[4rem_1fr] sm:gap-x-6"
             style={{ "--dash-delay": `${120 + index * 80}ms` } as CSSProperties}

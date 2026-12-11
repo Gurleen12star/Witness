@@ -16,7 +16,7 @@ import { practiceName } from "./practice-meta";
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
 const openList = (onNavigate: Props["onNavigate"], interview: string | null) =>
-  onNavigate({ tab: "learn", course: null, practiceCourse: null, interview });
+  onNavigate({ tab: "roadmaps", course: null, practiceCourse: null, interview });
 
 function solvedIn(list: InterviewList, data: DashboardData) {
   return list.items.filter((item) => data.practice.status[item.id]?.solved).length;
@@ -27,8 +27,8 @@ export function InterviewCards({ data, onNavigate }: Props) {
   return (
     <section aria-labelledby="interview-title">
       <div className="dash-rise">
-        <h2 id="interview-title" className="text-[1.125rem] font-semibold">
-          Interview preparation
+        <h2 id="interview-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+          Interview journeys
         </h2>
         <p className="mt-1 max-w-[62ch] text-[0.875rem] text-muted">
           Fifty problems for each kind of interview, filtered by the companies that candidates say
@@ -44,7 +44,7 @@ export function InterviewCards({ data, onNavigate }: Props) {
               <button
                 type="button"
                 onClick={() => openList(onNavigate, list.id)}
-                className="dash-rise dash-lift group flex h-full w-full flex-col rounded-xl border border-line bg-canvas p-5 text-left"
+                className="dash-rise fx-card group flex h-full w-full flex-col rounded-2xl border border-line bg-canvas p-5 text-left"
                 style={{ "--dash-delay": `${(index + 4) * 60}ms` } as CSSProperties}
               >
                 <span className="text-[1.0625rem] leading-snug font-semibold break-words">
@@ -103,7 +103,7 @@ function Back({ onNavigate }: Pick<Props, "onNavigate">) {
       >
         <path d="M16 10H5M9 5.5 4.5 10 9 14.5" />
       </svg>
-      All of Learn
+      All roadmaps
     </button>
   );
 }

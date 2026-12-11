@@ -7,11 +7,6 @@ import { courseState, type Route } from "./model";
 
 const GROUPS: { id: CourseArea | "paths" | "roadmaps"; title: string; lead: string }[] = [
   {
-    id: "roadmaps",
-    title: "Roadmaps",
-    lead: "Journeys for the job you want, level by level.",
-  },
-  {
     id: "paths",
     title: "Paths",
     lead: "Whole journeys through your stack: front end, back end or all of it.",
@@ -47,7 +42,7 @@ export function LearnMenu({
   onNavigate: (route: Route) => void;
   anchor: HTMLElement | null;
 }) {
-  const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("roadmaps");
+  const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("paths");
   const [left, setLeft] = useState<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 

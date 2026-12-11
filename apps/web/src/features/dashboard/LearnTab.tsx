@@ -15,7 +15,7 @@ import {
 } from "./model";
 import { Bar, DifficultyLabel, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
 import { useHeadingFocus } from "./focus";
-import { InterviewCards, InterviewPage } from "./InterviewTab";
+import { InterviewPage } from "./InterviewTab";
 
 type Props = {
   data: DashboardData;
@@ -74,8 +74,6 @@ export function LearnTab({ data, course, interview, onNavigate, onEnrol }: Props
           ))}
         </div>
       </section>
-
-      <InterviewCards data={data} onNavigate={onNavigate} />
 
       {AREAS.map((area) => {
         const courses = data.catalog.courses.filter((entry) => areaOf(entry.id) === area.id);

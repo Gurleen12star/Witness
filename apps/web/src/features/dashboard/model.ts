@@ -24,10 +24,13 @@ export const TABS = [
 ] as const;
 export type TabId = (typeof TABS)[number]["id"];
 
-/** The tabs on the top bar: Roadmaps lives under Learn's menu, with the courses. */
-export const NAV_TABS = TABS.filter((tab) => tab.id !== "roadmaps");
+/**
+ * The tabs on the top bar. Roadmaps are journeys towards a goal (a kind of company, an
+ * interview, a role); Learn holds the learning paths, course by course and language by language.
+ */
+export const NAV_TABS = TABS;
 /** The top-bar tab a route belongs to. */
-export const navTabOf = (tab: TabId): TabId => (tab === "roadmaps" ? "learn" : tab);
+export const navTabOf = (tab: TabId): TabId => tab;
 
 /** Where the dashboard is: a tab, and for Learn the course whose roadmap is open. */
 export type Route = {
@@ -65,7 +68,8 @@ export function searchFor(route: Route): string {
   if (route.tab === "learn" && route.interview) params.set("interview", route.interview);
   else if (route.tab === "learn" && route.course) params.set("course", route.course);
   if (route.tab === "practice" && route.practiceCourse) params.set("topic", route.practiceCourse);
-  if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
+  if (route.tab === "roadmaps" && route.interview) params.set("interview", route.interview);
+  else if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
   const text = params.toString();
   return text ? `?${text}` : "?";
 }

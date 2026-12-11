@@ -182,6 +182,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
             <RoadmapsTab
               data={data}
               roadmap={route.roadmap ?? null}
+              interview={route.interview ?? null}
               onNavigate={navigate}
               onEnrol={enrol}
             />
