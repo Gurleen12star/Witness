@@ -525,6 +525,9 @@
       *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
+        /* A delayed entrance would otherwise sit half-faded until its delay ran out. */
+        animation-delay: 0s !important;
+        transition-delay: 0s !important;
       }
 
       /* The account page's drawing holds still, in its resting pose. */
@@ -555,6 +558,9 @@
     *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+      /* A delayed entrance would otherwise sit half-faded until its delay ran out. */
+      animation-delay: 0s !important;
+      transition-delay: 0s !important;
     }
 
     /* The account page's drawing holds still, in its resting pose. */
