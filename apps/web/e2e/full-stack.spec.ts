@@ -1,5 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { getLesson, getTask } from "@witness/content";
+import { TASKS_PRIVATE } from "@witness/content/private";
 import { expect, test, type Page } from "@playwright/test";
 
 /*
@@ -163,7 +165,7 @@ test("the student logs in, and a wrong password is explained on the field", asyn
 
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === "/");
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
   expect((await whoAmI(page))?.email).toBe(email);
 });
 
@@ -191,5 +193,149 @@ test("a forgotten password is reset by email, and only the new one works", async
   );
   await page.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL((url) => url.pathname === "/");
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
+});
+
+/* ------------------------------------------------------------------ Learning, against the API */
+
+/** Logs in with the reset password and watches for anything that goes wrong on the way. */
+async function signIn(page: Page) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+  page.on("response", (response) => {
+    if (response.url().startsWith(API as string) && response.status() >= 400) {
+      problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+    }
+  });
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("witness-tour-done", "1");
+    } catch {
+      // The sandboxed frames that run a student's page have no storage.
+    }
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/auth/?mode=login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/dashboard/");
+  return problems;
+}
+
+/** Types an answer into the editor the way the browser checks do: one insert, no autoclosing. */
+async function enter(page: Page, text: string, file?: string) {
+  const editor = page.locator("[data-editor=monaco]");
+  await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 45_000 });
+  if (file) {
+    const tab = page.getByRole("tab", { name: file, exact: true });
+    if (await tab.count()) await tab.click();
+  }
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.insertText(text);
+  await page.keyboard.press("ControlOrMeta+Shift+End");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(800);
+}
+
+async function submit(page: Page) {
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Submit for grading?" })
+    .getByRole("button", { name: "Submit" })
+    .click();
+}
+
+test("every dashboard tab loads the student's own data", async ({ page }) => {
+  test.slow();
+  const problems = await signIn(page);
+  for (const tab of [
+    "",
+    "?tab=roadmaps",
+    "?tab=learn",
+    "?tab=learn&course=go",
+    "?tab=learn&course=vue",
+    "?tab=practice",
+    "?tab=practice&topic=angular",
+    "?tab=progress",
+    "?tab=profile",
+  ]) {
+    await page.goto(`/dashboard/${tab}`);
+    await expect(page.getByRole("heading", { level: 1 }).first(), tab).toBeVisible();
+    await expect(
+      page.getByText(/Something went wrong|Couldn't load|Could not load/i),
+      tab,
+    ).toHaveCount(0);
+    const spill = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(spill, tab).toBeLessThanOrEqual(0);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("a lesson's quick checks are answered and it is saved as done", async ({ page }) => {
+  const problems = await signIn(page);
+  const lesson = getLesson("html-1-1") as NonNullable<ReturnType<typeof getLesson>>;
+  await page.goto("/learn/?lesson=html-1-1");
+  await expect(page.locator("#lesson-title")).toHaveText(lesson.title);
+  const checks = lesson.blocks.flatMap((block) => (block.type === "check" ? [block] : []));
+  const sets = page.locator("fieldset");
+  for (const [n, check] of checks.entries()) {
+    await sets
+      .nth(n)
+      .getByRole("radio", { name: check.options[check.answer] as string, exact: true })
+      .check({ force: true });
+  }
+  await page.getByRole("button", { name: "Finish lesson" }).click();
+  await expect(page.getByText("Lesson done.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Lesson done.")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+for (const id of ["html-1-easy", "go-1-easy", "fastapi-1-easy"]) {
+  test(`${id}: the starter fails on the server and the answer is solved`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const problems = await signIn(page);
+    const task = getTask(id) as NonNullable<ReturnType<typeof getTask>>;
+    const solution = TASKS_PRIVATE[id]?.solution ?? {};
+    await page.goto(`/learn/?task=${id}`);
+    await expect(page.locator("#task-title")).toHaveText(task.title);
+    await submit(page);
+    await expect(page.getByRole("heading", { name: /^Not yet/ })).toBeVisible({ timeout: 120_000 });
+    for (const [path, code] of Object.entries(solution)) {
+      if (code !== task.starter[path]) await enter(page, code ?? "", path);
+    }
+    await submit(page);
+    await expect(page.getByRole("heading", { name: /^Solved/ })).toBeVisible({ timeout: 120_000 });
+    // The grade is the account's: it's there after a reload.
+    await page.reload();
+    await expect(page.getByText(/^Solved, \d+ points$/)).toBeVisible({ timeout: 30_000 });
+    expect(problems).toEqual([]);
+  });
+}
+
+test("the profile is edited and kept", async ({ page }) => {
+  const problems = await signIn(page);
+  await page.goto("/dashboard/?tab=profile");
+  const name = page.getByLabel("Full name");
+  await name.fill("Priya S. Sharma");
+  await page.getByRole("button", { name: /^Save/ }).first().click();
+  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Full name")).toHaveValue("Priya S. Sharma");
+  expect(problems).toEqual([]);
+});
+
+test("logging out ends the session", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/dashboard/?tab=profile");
+  await page
+    .getByRole("button", { name: /^Log out$/ })
+    .first()
+    .click();
+  await expect.poll(() => whoAmI(page)).toBeNull();
+  await page.goto("/dashboard/");
+  await page.waitForURL((url) => url.pathname.startsWith("/auth"));
 });
