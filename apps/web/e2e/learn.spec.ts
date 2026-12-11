@@ -56,6 +56,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/learn/");
     const title = page.locator("#lesson-title");
     await expect(title).toHaveText("What a web page is made of");
+    // The lesson's code runs once as it opens: scan after that, not while Run is dimmed mid-run.
+    await expect(page.getByText("Ran cleanly")).toBeVisible({ timeout: 30_000 });
     await expectAccessible(page, "lesson");
 
     const finish = page.getByRole("button", { name: "Finish lesson" });
@@ -290,9 +292,17 @@ test.describe("writing and running code", () => {
     const confirm = page.getByRole("dialog", { name: "Submit for grading?" });
     await expect(confirm).toContainText("no flowchart yet");
     await confirm.getByRole("button", { name: "Submit" }).click();
-    await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible({
-      timeout: 20_000,
-    });
+    // The submissions page opens with the verdict, the chart and the past submissions.
+    const judged = page.getByRole("dialog", { name: "Two lines" });
+    await expect(judged.getByText("Wrong answer").first()).toBeVisible({ timeout: 20_000 });
+    await expect(judged.getByRole("heading", { name: "Past submissions" })).toBeVisible();
+    await expect(
+      judged.getByRole("button", { name: /^Submission 1: 0 points, wrong answer/ }),
+    ).toBeVisible();
+    await expect(judged.getByRole("heading", { name: "Submitted code" })).toBeVisible();
+    await expect(judged.locator("pre")).toContainText("Namaste, Witness");
+    await judged.getByRole("button", { name: "Back to code" }).click();
+    await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible();
 
     await page.getByRole("tab", { name: "Replay" }).click();
     await page.getByRole("button", { name: "Jump to the difference" }).click();
@@ -308,9 +318,18 @@ test.describe("writing and running code", () => {
       .getByRole("button", { name: "Submit" })
       .click();
     // 100 points, less the flowchart's 20 (none drawn) and 10% for the hint.
-    await expect(page.getByRole("heading", { name: "Solved: 70 of 100 points" })).toBeVisible({
+    await expect(
+      page.getByRole("dialog", { name: "Two lines" }).getByText("Accepted").first(),
+    ).toBeVisible({
       timeout: 20_000,
     });
+    // Both attempts are listed, newest first, and the older one opens with its own code.
+    await expect(judged.getByText("Attempts")).toBeVisible();
+    await judged.getByRole("button", { name: /#1/ }).click();
+    await expect(judged.getByText("Attempt 1")).toBeVisible();
+    await expect(judged.locator("pre")).toContainText('"Namaste, Witness"');
+    await judged.getByRole("button", { name: "Back to code" }).click();
+    await expect(page.getByRole("heading", { name: "Solved: 70 of 100 points" })).toBeVisible();
   });
 
   test("Witty writes CSS into style.css, and that file opens", async ({ page }) => {

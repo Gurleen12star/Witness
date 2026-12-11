@@ -258,6 +258,21 @@ async function submit(page: Page) {
     .click();
 }
 
+/** Waits for the submissions page's verdict, checks it lists the attempt, and goes back. */
+async function verdict(
+  page: Page,
+  title: string,
+  word: "Accepted" | "Wrong answer",
+  attempts: number,
+) {
+  const judged = page.getByRole("dialog", { name: title });
+  await expect(judged.getByText(word).first()).toBeVisible({ timeout: 120_000 });
+  await expect(judged.getByRole("button", { name: /^Submission \d+:/ })).toHaveCount(attempts);
+  await expect(judged.getByRole("heading", { name: "Submitted code" })).toBeVisible();
+  await expect(judged.locator("pre")).not.toBeEmpty();
+  await judged.getByRole("button", { name: "Back to code" }).click();
+}
+
 test("every dashboard tab loads the student's own data", async ({ page }) => {
   test.slow();
   const problems = await signIn(page);
@@ -313,12 +328,17 @@ for (const id of ["html-1-easy", "go-1-easy", "fastapi-1-easy"]) {
     await page.goto(`/learn/?task=${id}`);
     await expect(page.locator("#task-title")).toHaveText(task.title);
     await submit(page);
-    await expect(page.getByRole("heading", { name: /^Not yet/ })).toBeVisible({ timeout: 120_000 });
+    await verdict(page, task.title, "Wrong answer", 1);
+    await expect(page.getByRole("heading", { name: /^Not yet/ })).toBeVisible();
     for (const [path, code] of Object.entries(solution)) {
       if (code !== task.starter[path]) await enter(page, code ?? "", path);
     }
     await submit(page);
-    await expect(page.getByRole("heading", { name: /^Solved/ })).toBeVisible({ timeout: 120_000 });
+    await verdict(page, task.title, "Accepted", 2);
+    await expect(page.getByRole("heading", { name: /^Solved/ })).toBeVisible();
+    // The submissions button opens the history again at any time.
+    await page.getByRole("button", { name: "Submissions" }).click();
+    await verdict(page, task.title, "Accepted", 2);
     // The grade is the account's: it's there after a reload.
     await page.reload();
     await expect(page.getByText(/^Solved, \d+ points$/)).toBeVisible({ timeout: 30_000 });
