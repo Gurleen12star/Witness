@@ -26,8 +26,17 @@ Requirements: Node.js 22 and pnpm 10 (`corepack enable` installs the right pnpm)
 
 ```bash
 pnpm install
-pnpm dev          # start the web app at http://localhost:5173
+pnpm dev:all      # database, migrations, API (:8787) and web app (:5173) in one command
 ```
+
+`pnpm dev:all` needs PostgreSQL 16 on port 5432 (user and password `witness`, database
+`witness_dev`); if none is running it starts one with Docker (`docker-compose.yml`). With no mail
+service in development, sign-up and password emails print their link in this terminal: open it to
+confirm the account. To try the app with no database at all, set `VITE_DEMO=true` and remove
+`VITE_AUTH_ENDPOINT` in `apps/web/.env.development`, then run `pnpm dev`.
+
+Python, Java, Go, C# and MySQL tasks are graded by the API with the real toolchains, so install
+Python 3 (with django, fastapi, httpx), JDK 21, Go, .NET 8 SDK and MySQL 8 where the API runs.
 
 ## Scripts
 

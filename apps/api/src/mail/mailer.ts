@@ -35,6 +35,10 @@ export class LogMailer implements Mailer {
   constructor(private readonly log: FastifyBaseLogger) {}
   send(email: Email): Promise<void> {
     this.log.info({ to: email.to, subject: email.subject, text: email.text }, "email (not sent)");
+    // Make the link easy to find in a busy terminal: with no mail service, it's the only way in.
+    const links = email.text.match(/https?:\/\/\S+/g) ?? [];
+    for (const link of links)
+      process.stdout.write(`\n  ✉  ${email.subject} (${email.to})\n     Open: ${link}\n\n`);
     return Promise.resolve();
   }
 }

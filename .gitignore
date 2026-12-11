@@ -34,3 +34,5 @@ Thumbs.db
 __pycache__/
 *.pyc
 .venv/
+!.env.example
+!.env.development

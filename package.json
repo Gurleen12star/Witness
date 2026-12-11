@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @witness/web dev",
+    "dev:all": "pnpm -r --filter \"./packages/*\" build && node scripts/dev-all.mjs",
     "dev:api": "pnpm --filter @witness/api dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
