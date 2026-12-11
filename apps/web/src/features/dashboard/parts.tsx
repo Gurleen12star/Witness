@@ -1,6 +1,6 @@
 import type { Difficulty } from "@witness/shared";
 import type { CSSProperties, ReactNode } from "react";
-import { HoverHeading } from "@/components/effects/HoverHeading";
+import { CountUp } from "./charts";
 import { useHeadingFocus } from "./focus";
 import type { Attendance } from "@witness/content";
 import { heatmap, longDate, monthLabels, type HeatCell } from "./model";
@@ -42,20 +42,39 @@ export function TabHeading({
 }) {
   useHeadingFocus();
   return (
-    <div className="dash-rise flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <HoverHeading
-          as="h1"
+        <h1
           id="tab-title"
           tabIndex={-1}
-          className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-balance outline-none sm:text-[2rem]"
+          aria-label={title}
+          className="text-[1.875rem] leading-tight font-semibold tracking-[-0.025em] text-balance outline-none sm:text-[2.25rem]"
         >
-          {title}
-        </HoverHeading>
-        <p className="mt-1.5 max-w-[62ch] text-[0.9375rem] text-pretty text-muted">{lead}</p>
+          <Words text={title} />
+        </h1>
+        <span aria-hidden="true" className="fx-underline mt-2.5" />
+        <p className="dash-rise mt-3 max-w-[62ch] text-[0.9375rem] text-pretty text-muted [--dash-delay:220ms]">
+          {lead}
+        </p>
       </div>
       {children}
     </div>
+  );
+}
+
+/** Text that writes itself in word by word. Screen readers get the whole text from the parent. */
+export function Words({ text, start = 0 }: { text: string; start?: number }) {
+  return (
+    <span aria-hidden="true">
+      {text.split(" ").map((word, index) => (
+        <span key={`${word}-${index}`}>
+          <span className="fx-word" style={{ "--i": index + start } as CSSProperties}>
+            {word}
+          </span>
+          {index < text.split(" ").length - 1 ? " " : ""}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -322,8 +341,8 @@ function Day({ cell, order }: { cell: HeatCell; order: number }) {
 export function Figure({ value, label, hint }: { value: string; label: string; hint?: string }) {
   return (
     <div className="min-w-0">
-      <p className="font-mono text-[1.625rem] leading-none font-medium tracking-[-0.02em] tabular-nums">
-        {value}
+      <p className="font-mono text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+        {/^[\d,]+$/.test(value) ? <CountUp value={Number(value.replace(/,/g, ""))} /> : value}
       </p>
       <p className="mt-2 text-[0.8125rem] text-ink">{label}</p>
       {hint && <p className="mt-0.5 text-[0.75rem] text-muted">{hint}</p>}

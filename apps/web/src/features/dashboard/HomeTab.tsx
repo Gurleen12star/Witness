@@ -13,6 +13,8 @@ import {
   type CourseState,
   type Route,
 } from "./model";
+import { ActivityChart } from "./charts";
+import { DailyChallenge } from "./DailyChallenge";
 import { Bar, Figure, Heatmap, Panel, TabHeading } from "./parts";
 import { Robot } from "@/components/witty/WittyPop";
 import { PlanPanel } from "./PlanPanel";
@@ -174,6 +176,15 @@ export function HomeTab({ data, onNavigate }: Props) {
             <Figure value={report.points.toLocaleString("en-IN")} label="Points earned" />
           </div>
         </Panel>
+
+        <Panel className="p-5 sm:p-6 lg:col-span-8" delay={4} label="Activity">
+          <ActivityChart
+            days={data.attendance.days}
+            today={data.attendance.today}
+            label="Your last 30 days"
+          />
+        </Panel>
+        <DailyChallenge data={data} />
 
         <Panel className="p-5 sm:p-6 lg:col-span-12" delay={4} label="Your route">
           <div className="flex flex-wrap items-baseline justify-between gap-3">

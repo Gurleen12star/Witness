@@ -1,6 +1,7 @@
 import type { SubmitResult } from "@witness/content";
 import type { CheckResult } from "@witness/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CountUp } from "@/features/dashboard/charts";
 import type { LearnSource, RunSummary, SavedRun } from "./source";
 
 type Props = {
@@ -161,32 +162,87 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
             ) : (
               <>
                 <section
+                  key={chosen?.id ?? "latest"}
                   aria-label="Verdict"
-                  className="flex flex-wrap items-center gap-x-4 gap-y-2"
+                  className={`relative overflow-hidden rounded-2xl border p-5 sm:p-6 ${passed ? "border-success/40" : "fx-shake border-signal/40"}`}
+                  style={{
+                    background: passed
+                      ? "radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--success) 22%, transparent), transparent 60%), var(--canvas)"
+                      : "radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--signal) 20%, transparent), transparent 60%), var(--canvas)",
+                  }}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`grid size-11 shrink-0 place-items-center rounded-full text-[1.25rem] font-bold ${passed ? "bg-success-soft text-success" : "bg-signal-soft text-signal"}`}
-                  >
-                    {passed ? "✓" : "✕"}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[1.5rem] leading-tight font-semibold ${passed ? "text-success" : "text-signal"}`}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <span
+                      aria-hidden="true"
+                      className="relative grid size-16 shrink-0 place-items-center"
                     >
-                      {passed ? "Accepted" : "Wrong answer"}
-                    </p>
-                    <p className="text-[0.875rem] text-muted">
-                      {isLatest ? "Submitted just now" : `Attempt ${attempt}`}
-                      {chosen && ` · ${TIME.format(new Date(chosen.createdAt))}`}
-                    </p>
+                      {passed &&
+                        Array.from({ length: 14 }, (_, index) => (
+                          <span
+                            key={index}
+                            className="fx-spark"
+                            style={
+                              {
+                                "--a": `${index * (360 / 14)}deg`,
+                                "--d": `${44 + (index % 3) * 12}px`,
+                                "--i": index,
+                                background: index % 2 ? "#f59e0b" : "var(--success)",
+                              } as CSSProperties
+                            }
+                          />
+                        ))}
+                      <span
+                        className={`fx-pop grid size-16 place-items-center rounded-full text-[1.75rem] font-bold text-white shadow-lg ${passed ? "fx-pulse" : ""}`}
+                        style={{
+                          background: passed
+                            ? "linear-gradient(135deg, var(--success), #16a34a)"
+                            : "linear-gradient(135deg, var(--signal), #f59e0b)",
+                        }}
+                      >
+                        {passed ? "✓" : "✕"}
+                      </span>
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[1.875rem] leading-tight font-bold tracking-[-0.02em] sm:text-[2.25rem] ${passed ? "text-success" : "text-signal"}`}
+                      >
+                        {(passed ? "Accepted" : "Wrong answer").split(" ").map((word, index) => (
+                          <span
+                            key={word}
+                            className="fx-word mr-[0.25em]"
+                            style={{ "--i": index + 2 } as CSSProperties}
+                          >
+                            {word}
+                          </span>
+                        ))}
+                      </p>
+                      <p className="text-[0.875rem] text-muted">
+                        {isLatest ? "Submitted just now" : `Attempt ${attempt}`}
+                        {chosen && ` · ${TIME.format(new Date(chosen.createdAt))}`}
+                      </p>
+                    </div>
+                    <div className="ml-auto text-right">
+                      <p className="font-mono text-[1.75rem] leading-none font-semibold">
+                        <CountUp value={all.passed} />
+                        <span className="text-muted">/{all.total}</span>
+                      </p>
+                      <p className="mt-1 text-[0.8125rem] text-muted">tests passed</p>
+                    </div>
                   </div>
-                  <p className="ml-auto text-[0.875rem]">
-                    <span className="font-mono font-semibold">
-                      {all.passed}/{all.total}
-                    </span>{" "}
-                    tests passed
-                  </p>
+                  <div
+                    className="mt-4 h-2 overflow-hidden rounded-full bg-surface-strong"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="fx-grow-x h-full rounded-full"
+                      style={{
+                        width: `${all.total ? (all.passed / all.total) * 100 : 0}%`,
+                        background: passed
+                          ? "linear-gradient(90deg, var(--success), #4ade80)"
+                          : "linear-gradient(90deg, var(--signal), #f59e0b)",
+                      }}
+                    />
+                  </div>
                 </section>
 
                 <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -246,7 +302,8 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
                       {results.map((result, index) => (
                         <li
                           key={`${result.label}-${index}`}
-                          className="min-w-0 rounded-lg border border-line px-3 py-2 text-[0.875rem]"
+                          className="fx-pop min-w-0 rounded-lg border border-line px-3 py-2 text-[0.875rem]"
+                          style={{ "--i": Math.min(index, 12) } as CSSProperties}
                         >
                           <p className="flex items-start gap-2">
                             <span
@@ -334,9 +391,11 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
 
 function Stat({ term, value, detail }: { term: string; value: string; detail: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5">
+    <div className="fx-pop fx-card min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5">
       <dt className="text-[0.75rem] text-muted">{term}</dt>
-      <dd className="mt-0.5 truncate font-mono text-[1.25rem] font-semibold">{value}</dd>
+      <dd className="mt-0.5 truncate font-mono text-[1.375rem] font-semibold">
+        {/^\d+$/.test(value) ? <CountUp value={Number(value)} /> : value}
+      </dd>
       <dd className="truncate text-[0.75rem] text-muted">{detail}</dd>
     </div>
   );
@@ -418,8 +477,8 @@ function PointsChart({
                     className="flex h-[calc(100%-1.5rem)] w-full max-w-10 items-end justify-center"
                   >
                     <span
-                      className={`block w-full rounded-t ${bar.passed ? "bg-success" : "bg-signal"} ${active ? "opacity-100 ring-2 ring-ink ring-offset-2 ring-offset-canvas" : "opacity-80 hover:opacity-100"}`}
-                      style={{ height: tall }}
+                      className={`fx-grow-y block w-full rounded-t ${bar.passed ? "bg-success" : "bg-signal"} ${active ? "opacity-100 ring-2 ring-ink ring-offset-2 ring-offset-canvas" : "opacity-80 hover:opacity-100"}`}
+                      style={{ height: tall, "--i": index } as CSSProperties}
                     />
                   </button>
                   <span

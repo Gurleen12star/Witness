@@ -2,6 +2,8 @@ import { PRACTICE_COURSES } from "@witness/content";
 import type { DashboardData } from "./DashboardPage";
 import { count, courseState, practiceTally, reportOf, type Route } from "./model";
 import { PRACTICE_META } from "./practice-meta";
+import { Achievements } from "./Achievements";
+import { ActivityChart, DifficultyRings } from "./charts";
 import { Bar, DifficultyLabel, Figure, Heatmap, Panel, TabHeading } from "./parts";
 
 type Props = { data: DashboardData; onNavigate: (route: Route) => void };
@@ -46,6 +48,44 @@ export function ProgressTab({ data, onNavigate }: Props) {
           />
           <Figure value={report.points.toLocaleString("en-IN")} label="Points earned" />
         </div>
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Panel className="p-5 sm:p-6 lg:col-span-7" delay={2} label="Activity">
+          <ActivityChart days={attendance.days} today={attendance.today} />
+        </Panel>
+        <Panel className="p-5 sm:p-6 lg:col-span-5" delay={2} label="Practice by difficulty">
+          <h2 className="mb-4 text-[0.9375rem] font-semibold">Practice by difficulty</h2>
+          <DifficultyRings
+            slices={[
+              {
+                label: "Easy",
+                value: tally.easy.solved,
+                total: tally.easy.total,
+                color: "var(--success)",
+                text: "text-success",
+              },
+              {
+                label: "Medium",
+                value: tally.medium.solved,
+                total: tally.medium.total,
+                color: "#f59e0b",
+                text: "text-[#b45309] dark:text-[#f59e0b]",
+              },
+              {
+                label: "Hard",
+                value: tally.hard.solved,
+                total: tally.hard.total,
+                color: "#ef4444",
+                text: "text-[#b91c1c] dark:text-[#f87171]",
+              },
+            ]}
+          />
+        </Panel>
+      </div>
+
+      <Panel className="p-5 sm:p-6" delay={3} label="Achievements">
+        <Achievements data={data} />
       </Panel>
 
       <Panel className="p-5 sm:p-6" delay={2} label="Attendance">
