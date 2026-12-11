@@ -57,7 +57,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     const title = page.locator("#lesson-title");
     await expect(title).toHaveText("What a web page is made of");
     // The lesson's code runs once as it opens: scan after that, not while Run is dimmed mid-run.
-    await expect(page.getByText("Ran cleanly")).toBeVisible({ timeout: 30_000 });
+    const status = page.getByText("Ran cleanly");
+    // Phones show the lesson first and the editor on its own tab, with no status bar in view.
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      await expect(status).toBeVisible({ timeout: 30_000 });
+    }
     await expectAccessible(page, "lesson");
 
     const finish = page.getByRole("button", { name: "Finish lesson" });

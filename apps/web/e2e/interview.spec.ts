@@ -24,12 +24,14 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("Learn shows the three lists and each opens with fifty problems", async ({ page }) => {
+test("Roadmaps show the three interview journeys and each opens with fifty problems", async ({
+  page,
+}) => {
   const problems = collectProblems(page);
-  await page.goto("/dashboard/?tab=learn");
-  await expect(
-    page.getByRole("heading", { level: 2, name: "Interview preparation" }),
-  ).toBeVisible();
+  // The page scrolls smoothly; jumping keeps the click from landing mid-scroll on a long page.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dashboard/?tab=roadmaps");
+  await expect(page.getByRole("heading", { level: 2, name: "Interview journeys" })).toBeVisible();
   for (const title of [
     "Product companies: top 50",
     "Service companies: top 50",
@@ -43,11 +45,8 @@ test("Learn shows the three lists and each opens with fifty problems", async ({ 
     page.getByRole("heading", { level: 1, name: "Service companies: top 50" }),
   ).toBeVisible();
   await expect(page.getByText("Showing 50 of 50")).toBeVisible();
-  await page
-    .getByRole("link", { name: "All of Learn" })
-    .or(page.getByRole("button", { name: "All of Learn" }))
-    .click();
-  await expect(page.getByRole("heading", { level: 1, name: "Learn" })).toBeVisible();
+  await page.getByRole("button", { name: "All roadmaps" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Roadmaps" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -102,7 +101,9 @@ for (const theme of ["light", "dark"] as const) {
           url,
         ).toEqual([]);
         const spill = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
+          () =>
+            document.documentElement.scrollWidth -
+            (window.visualViewport?.width ?? window.innerWidth),
         );
         expect(spill, url).toBeLessThanOrEqual(0);
       }

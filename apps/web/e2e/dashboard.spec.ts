@@ -27,7 +27,10 @@ async function expectAccessible(page: Page, where: string) {
 }
 
 async function expectNoSidewaysScroll(page: Page, where: string) {
-  const spill = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const spill = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth - (window.visualViewport?.width ?? window.innerWidth),
+  );
   expect(spill, where).toBeLessThanOrEqual(0);
 }
 
@@ -122,7 +125,7 @@ test("a practice set opens from its card, and the workspace moves between its pr
   await expect(page.getByRole("dialog", { name: "Practice JavaScript" })).toBeVisible();
 });
 
-test("Roadmaps open a journey, and the Learn menu leads to a roadmap and a course", async ({
+test("Roadmaps open a journey with its road map, and the Learn menu leads to a course", async ({
   page,
 }) => {
   await page.goto("/dashboard/?tab=roadmaps");
@@ -132,24 +135,23 @@ test("Roadmaps open a journey, and the Learn menu leads to a roadmap and a cours
     page.getByRole("heading", { level: 1, name: "Full stack for service companies" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Enterprise back end" })).toBeVisible();
+  // The road: a checkpoint per level, the first one marked as where the student is.
+  await expect(page.getByRole("button", { name: /^Level 1 · You are here/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Level 2 · Ahead Enterprise back end/ }).click();
+  await expect(page.getByRole("heading", { name: "Enterprise back end" })).toBeInViewport();
   await page.getByRole("button", { name: "All roadmaps" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Roadmaps" })).toBeVisible();
 
   const courses = page
     .locator("header")
-    .getByRole("button", { name: "Learn menu: roadmaps and courses" })
+    .getByRole("button", { name: "Learn menu: learning paths and courses" })
     .locator("visible=true");
   await courses.click();
   await expect(courses).toHaveAttribute("aria-expanded", "true");
   await page
     .locator("#learn-menu")
-    .getByRole("button", { name: /^Full stack for startups/ })
-    .click();
-  await expect(page).toHaveURL(/map=startup-full-stack/);
-  await courses.click();
-  await page
-    .locator("#learn-menu")
     .getByRole("button", { name: /^Front end/ })
+    .first()
     .click();
   await page
     .locator("#learn-menu")

@@ -22,7 +22,11 @@ const VIEWPORTS = [
 /** Elements that poke past the sides of the screen, and how wide the page could scroll. */
 async function measureOverflow(page: Page) {
   return page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
+    // On a phone or tablet the layout viewport grows to fit wide content, so measure the screen.
+    const width = Math.min(
+      document.documentElement.clientWidth,
+      window.visualViewport?.width ?? Infinity,
+    );
     const offenders = [...document.querySelectorAll<HTMLElement>("body *")]
       .filter((element) => {
         const rect = element.getBoundingClientRect();
