@@ -246,14 +246,20 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   const changeEditor = useCallback((next: EditorState) => {
     editing.current = true;
+    // Not "Saved" while a change is waiting to be written: the label never claims more than it has.
+    setSaved("saving");
     setEditor(next);
   }, []);
+
+  // Work typed but not written yet, so leaving the page can write it at once.
+  const pending = useRef<(() => void) | null>(null);
 
   // Task work saves itself a moment after the student stops typing.
   useEffect(() => {
     if (content.kind !== "task" || !editing.current) return;
     const taskId = content.task.id;
-    const timer = setTimeout(() => {
+    const save = () => {
+      pending.current = null;
       setSaved("saving");
       source
         .saveDraft(taskId, {
@@ -263,9 +269,18 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         })
         .then(() => setSaved("saved"))
         .catch(() => setSaved("offline"));
-    }, 1200);
+    };
+    pending.current = save;
+    const timer = setTimeout(save, 1200);
     return () => clearTimeout(timer);
   }, [editor, content, source]);
+
+  // Leaving or reloading the page writes what's waiting instead of dropping the last edit.
+  useEffect(() => {
+    const flush = () => pending.current?.();
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   const taskId = content.kind === "task" ? content.task.id : null;
   /** What Witty needs to know about a run: errors, failing tests and what was printed. */
