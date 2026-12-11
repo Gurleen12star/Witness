@@ -713,9 +713,10 @@ export function CodeArea({
             <path d="M4.5 3v10l8-5z" />
           </svg>
           Run
-          <span className="hidden font-mono text-[0.6875rem] font-normal opacity-70 xl:inline xl:group-disabled:hidden">
-            {MOD}↵
-          </span>
+          {/* The shortcut only shows while Run can be used, so a dimmed button never carries faint text. */}
+          {!(running || readOnly) && (
+            <span className="hidden font-mono text-[0.6875rem] font-normal xl:inline">{MOD}↵</span>
+          )}
         </button>
       </div>
 
