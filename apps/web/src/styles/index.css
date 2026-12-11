@@ -1753,3 +1753,356 @@ body.is-resizing iframe {
     animation: none;
   }
 }
+
+/* -------------------------------------------------------------------------------- Effects
+ * The dashboard's motion kit, in the brand's own colours: titles that write themselves in word
+ * by word, an orange underline that sweeps under them, cards that catch the light, charts that
+ * draw. Everything here is still under reduced motion (see the end of this block).
+ */
+.fx-word {
+  display: inline-block;
+  animation: fx-word-in 640ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + var(--dash-delay, 0ms));
+}
+@keyframes fx-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) rotate(2deg);
+    filter: blur(6px);
+  }
+}
+.fx-underline {
+  display: block;
+  height: 3px;
+  width: 4.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--signal), #f59e0b, var(--signal));
+  background-size: 200% 100%;
+  transform-origin: left;
+  animation:
+    fx-underline-in 900ms 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    fx-sheen 3.6s 1.2s linear infinite;
+}
+@keyframes fx-underline-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fx-sheen {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* A card that lifts and catches a sweep of light on hover. */
+.fx-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+.fx-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in srgb, var(--signal) 14%, transparent) 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%);
+}
+/* Only where there is a real pointer: on touch screens a lifted card would stay lifted. */
+@media (hover: hover) {
+  .fx-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--signal) 55%, var(--line));
+    box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--signal) 60%, transparent);
+  }
+  .fx-card:hover::after {
+    transform: translateX(120%);
+    transition: transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+.fx-card:focus-visible {
+  border-color: color-mix(in srgb, var(--signal) 55%, var(--line));
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--signal) 60%, transparent);
+}
+
+/* A slowly turning orange edge, for the one thing on a page that should be found first. */
+.fx-halo {
+  position: relative;
+  isolation: isolate;
+}
+.fx-halo::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--fx-angle, 0deg),
+    transparent 0 60%,
+    var(--signal) 75%,
+    #f59e0b 85%,
+    transparent 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: fx-turn 5s linear infinite;
+}
+@property --fx-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes fx-turn {
+  to {
+    --fx-angle: 360deg;
+  }
+}
+
+/* The dashboard's top bar: a thin orange light runs along its lower edge, and the mark under
+   the open tab is a glowing gradient that slides between tabs. */
+.dash-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--signal), #f59e0b, transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: dash-header-run 7s linear infinite;
+  opacity: 0.8;
+}
+@keyframes dash-header-run {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+.dash-tab-mark {
+  background: linear-gradient(90deg, var(--signal), #f59e0b);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--signal) 70%, transparent);
+}
+
+/* SVG strokes that draw themselves: give the path pathLength="1". */
+.fx-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fx-draw 1400ms var(--fx-draw-delay, 120ms) cubic-bezier(0.6, 0, 0.2, 1) forwards;
+}
+@keyframes fx-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.fx-fade {
+  animation: fade-in 900ms var(--fx-draw-delay, 400ms) ease-out both;
+}
+.fx-grow-y {
+  transform-origin: bottom;
+  animation: fx-grow-y 700ms calc(var(--i, 0) * 45ms + 150ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fx-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.fx-grow-x {
+  transform-origin: left;
+  animation: fx-grow-x 900ms calc(var(--i, 0) * 70ms + 200ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fx-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fx-pop {
+  animation: fx-pop 620ms calc(var(--i, 0) * 80ms) cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes fx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.fx-pulse {
+  animation: fx-pulse 2.2s ease-out infinite;
+}
+@keyframes fx-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+.fx-float {
+  animation: fx-float 4.5s ease-in-out infinite;
+}
+@keyframes fx-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.fx-shake {
+  animation: fx-shake 520ms 200ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes fx-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+/* Sparks that fly out from a centre: each has --a (angle) and --d (distance). */
+.fx-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: fx-spark 900ms calc(var(--i, 0) * 25ms + 250ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fx-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(var(--d)) scale(0.3);
+  }
+}
+.fx-ring-in {
+  animation: fx-ring-in 1200ms calc(var(--i, 0) * 120ms + 200ms) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fx-ring-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+/* The travelled stretch of the journey road paints itself in after the road is drawn. */
+.journey-paint {
+  animation: journey-paint 1600ms 900ms cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes journey-paint {
+  from {
+    stroke-dasharray: 0 99999;
+  }
+}
+.journey-rider {
+  animation: fade-in 500ms 1900ms ease-out both;
+}
+/* A dash that keeps travelling along a road: for the journey map. */
+.fx-march {
+  animation: fx-march 1.6s linear infinite;
+}
+@keyframes fx-march {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+/* A soft orange light that breathes behind a hero. */
+.fx-aurora {
+  background:
+    radial-gradient(
+      60% 80% at 15% 20%,
+      color-mix(in srgb, var(--signal) 18%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 70% at 85% 30%,
+      color-mix(in srgb, #f59e0b 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 60% at 60% 100%,
+      color-mix(in srgb, var(--signal) 10%, transparent),
+      transparent 70%
+    );
+  background-size: 140% 140%;
+  animation: fx-aurora 14s ease-in-out infinite alternate;
+}
+@keyframes fx-aurora {
+  to {
+    background-position: 100% 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .fx-word,
+    .fx-underline,
+    .fx-halo::before,
+    .fx-draw,
+    .fx-fade,
+    .fx-grow-y,
+    .fx-grow-x,
+    .fx-pop,
+    .fx-pulse,
+    .fx-float,
+    .fx-shake,
+    .fx-march,
+    .fx-ring-in,
+    .dash-header::after,
+    .journey-paint,
+    .journey-rider,
+    .fx-aurora {
+      animation: none !important;
+      stroke-dashoffset: 0;
+      filter: none;
+    }
+    .fx-spark {
+      display: none;
+    }
+  }
+}
+/* The same, when the student turns motion off in Witness. */
+:where(:root[data-motion="off"]) {
+  .fx-word,
+  .fx-underline,
+  .fx-halo::before,
+  .fx-draw,
+  .fx-fade,
+  .fx-grow-y,
+  .fx-grow-x,
+  .fx-pop,
+  .fx-pulse,
+  .fx-float,
+  .fx-shake,
+  .fx-march,
+  .fx-ring-in,
+  .dash-header::after,
+  .journey-paint,
+  .journey-rider,
+  .fx-aurora {
+    animation: none !important;
+    stroke-dashoffset: 0;
+    filter: none;
+  }
+  .fx-spark {
+    display: none;
+  }
+}
