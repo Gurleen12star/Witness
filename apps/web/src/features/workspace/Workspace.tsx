@@ -1,5 +1,6 @@
 import {
   changedLines,
+  REPO_MODULE,
   type CoachEdit,
   type CoachRun,
   type PublicTask,
@@ -577,7 +578,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
-  const mode = content.kind === "task" ? "task" : "lesson";
+  const mode =
+    content.kind === "task" ? (content.task.moduleId === REPO_MODULE ? "repo" : "task") : "lesson";
 
   return (
     <div
@@ -818,20 +820,20 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                 key={view ? `${view.kind}:${view.id}` : "none"}
                 editor={editor}
                 onChange={changeEditor}
-                mode={mode}
+                mode={mode === "repo" ? "task" : mode}
                 refId={view?.id ?? null}
                 task={content.kind === "task" ? content.task : null}
                 source={source}
                 fontSize={fontSize}
-                onPasteBlocked={mode === "task" ? pasteBlocked : undefined}
-                onBurst={mode === "task" ? largeBlock : undefined}
+                onPasteBlocked={mode !== "lesson" ? pasteBlocked : undefined}
+                onBurst={mode !== "lesson" ? largeBlock : undefined}
                 controls={codeArea}
                 marks={wittyMarks}
                 onRan={noteRun}
                 onCursor={(file, line) => setCursor({ file, line })}
                 actions={
                   <>
-                    {mode === "task" && <SaveState state={saved} />}
+                    {mode !== "lesson" && <SaveState state={saved} />}
                     {content.kind === "task" && (
                       <TaskClock
                         key={content.task.id}

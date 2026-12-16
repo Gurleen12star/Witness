@@ -198,3 +198,80 @@ describe("Witty's guard and edits", () => {
     expect(changedLines("a\nb", "a\nb")).toEqual([]);
   });
 });
+
+describe("Witty in a repo round", () => {
+  const files = { "README.md": "# ShopKart", "services/pricing.js": "module.exports = {};" };
+
+  it("drafts a change in Agent mode, under the round's rules", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      text: "Added discountFor. Check the rounding.",
+      edit: {
+        file: "services/pricing.js",
+        content: "module.exports = { discountFor };",
+        summary: "Coupons",
+      },
+      note: null,
+    });
+    const response = await c.post(
+      "/coach/messages",
+      ask("r-shopkart-coupons", "Draft the coupon rule", files, { assist: "agent" }),
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.json().reply.edit).toMatchObject({ file: "services/pricing.js", lines: [1] });
+    const system = model.calls[0]?.[0]?.content ?? "";
+    expect(system).toContain("AGENT mode");
+    expect(system).toContain("ShopKart");
+  });
+
+  it("never edits in Ask or Plan mode, even if the model tries", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      text: "Here's the plan.",
+      edit: { file: "services/pricing.js", content: "x", summary: "x" },
+      note: null,
+    });
+    const response = await c.post(
+      "/coach/messages",
+      ask("r-shopkart-coupons", "Plan it", files, { assist: "plan" }),
+    );
+    expect(response.json().reply.edit).toBeNull();
+    expect(model.calls[0]?.[0]?.content).toContain("PLAN mode");
+  });
+
+  it("plans step by step without AI", async () => {
+    const offline = await createHarness();
+    try {
+      const c = client(offline);
+      await signUpAndVerify(offline, c, { email: "repo-offline@college.edu" });
+      await c.post("/me/onboarding/complete", { answers });
+      const first = await c.post(
+        "/coach/messages",
+        ask("r-libraryhub-fines", "Plan it", files, { assist: "plan" }),
+      );
+      expect(first.json().reply.text).toMatch(/^Step 1 of 5: Reproduce each bug/);
+      const second = await c.post(
+        "/coach/messages",
+        ask("r-libraryhub-fines", "Next", files, { assist: "plan" }),
+      );
+      expect(second.json().reply.text).toMatch(/^Step 2 of 5/);
+      const agent = await c.post(
+        "/coach/messages",
+        ask("r-libraryhub-fines", "Do it", files, { assist: "agent" }),
+      );
+      expect(agent.json().reply).toMatchObject({ edit: null });
+      expect(agent.json().reply.text).toContain("isn't connected");
+    } finally {
+      await offline.close();
+    }
+  });
+
+  it("refuses an unknown mode", async () => {
+    const c = await student();
+    const response = await c.post(
+      "/coach/messages",
+      ask("r-shopkart-coupons", "Hi", files, { assist: "autopilot" }),
+    );
+    expect(response.statusCode).toBe(400);
+  });
+});

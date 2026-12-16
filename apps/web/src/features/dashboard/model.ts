@@ -19,6 +19,7 @@ export const TABS = [
   { id: "roadmaps", label: "Roadmaps" },
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
+  { id: "repo", label: "Repo round" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },
 ] as const;
@@ -41,6 +42,8 @@ export type Route = {
   roadmap?: string | null;
   /** For Learn: the interview list that's open. */
   interview?: string | null;
+  /** For Repo round: the round that's open. */
+  round?: string | null;
 };
 
 const isTab = (value: string | null): value is TabId => TABS.some((tab) => tab.id === value);
@@ -52,6 +55,7 @@ export function routeFromSearch(search: string): Route {
   const course = params.get("course");
   const map = params.get("map");
   const interview = params.get("interview");
+  const round = params.get("round");
   return {
     tab: isTab(tab) ? tab : "home",
     course: course && SLUG.test(course) ? (course as CourseId) : null,
@@ -59,6 +63,7 @@ export function routeFromSearch(search: string): Route {
       params.get("topic") && SLUG.test(params.get("topic") ?? "") ? params.get("topic") : null,
     roadmap: map && /^[a-z0-9-]{2,40}$/.test(map) ? map : null,
     interview: interview && /^[a-z]{3,16}$/.test(interview) ? interview : null,
+    round: round && /^[a-z0-9-]{2,40}$/.test(round) ? round : null,
   };
 }
 
@@ -70,6 +75,7 @@ export function searchFor(route: Route): string {
   if (route.tab === "practice" && route.practiceCourse) params.set("topic", route.practiceCourse);
   if (route.tab === "roadmaps" && route.interview) params.set("interview", route.interview);
   else if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
+  if (route.tab === "repo" && route.round) params.set("round", route.round);
   const text = params.toString();
   return text ? `?${text}` : "?";
 }

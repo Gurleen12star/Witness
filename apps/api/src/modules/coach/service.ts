@@ -5,6 +5,7 @@ import {
   getTask,
   mayWrite,
   offlineCoach,
+  repoRoundOfTask,
   WITTY_PERSONA,
   type CoachContext,
   type CoachEdit,
@@ -52,6 +53,8 @@ const askSchema = z.object({
   activeFile: z.string().refine(isFilePath, "Unknown file."),
   cursorLine: z.number().int().min(1).max(10_000),
   run: runSchema.nullable(),
+  /** Repo rounds only: Ask, Plan or Agent. */
+  assist: z.enum(["ask", "plan", "agent"]).optional(),
 });
 
 export type AskInput = z.infer<typeof askSchema>;
@@ -96,6 +99,24 @@ async function situation(db: Db, userId: string, refId: string, now: Date) {
     return { mode: "task" as const, submitted: true, title: question.title, statement: text };
   }
   const task = moduleTaskFor(refId);
+  // A repo round is the AI-assisted round: Witty helps the way the company's AI would.
+  const round = repoRoundOfTask(refId);
+  if (round) {
+    const ticket = task.statement
+      .flatMap((block) =>
+        block.type === "p" || block.type === "list"
+          ? [block.type === "p" ? block.text : block.items.join("; ")]
+          : [],
+      )
+      .join(" ");
+    return {
+      mode: "repo" as const,
+      submitted: true,
+      title: task.title,
+      statement: ticket,
+      plan: round.plan,
+    };
+  }
   const progress = await db
     .selectFrom("task_progress")
     .select(["failed_submissions", "solved_at"])
@@ -188,13 +209,22 @@ const numbered = (code: string) =>
     .map((line, index) => `${String(index + 1).padStart(3)} | ${line}`)
     .join("\n");
 
+const REPO_RULES: Record<"ask" | "plan" | "agent", string> = {
+  ask: "This is a repo round, the AI-assisted codebase interview. ASK mode: explain code, files and errors in this repository clearly; you may quote small pieces of code. `edit` must be null.",
+  plan: "This is a repo round, the AI-assisted codebase interview. PLAN mode: give a short numbered plan in words for the ticket (which files, what to change, how to test). No code. `edit` must be null.",
+  agent:
+    "This is a repo round, the AI-assisted codebase interview. AGENT mode: draft the change they ask for as the whole new content of ONE file in `edit` (any file of the repository, including a new one), and in `text` say in two lines what changed and what they must check before accepting it.",
+};
+
 function systemPrompt(context: CoachContext, statement: string, memory: string[]): string {
   const rules =
-    context.mode === "lesson"
-      ? "This is a lesson. You may write or fix code when it helps: return the whole new file in `edit`."
-      : context.submitted
-        ? "This is a task the student has already submitted. You may now fix their code with them: return the whole new file in `edit`, and explain each change."
-        : "This is a task the student has NOT submitted yet. Never write their code and never show the solution, not even partly or in a code block. Give one small hint at a time, or ask a guiding question. `edit` must be null.";
+    context.mode === "repo"
+      ? REPO_RULES[context.assist ?? "ask"]
+      : context.mode === "lesson"
+        ? "This is a lesson. You may write or fix code when it helps: return the whole new file in `edit`."
+        : context.submitted
+          ? "This is a task the student has already submitted. You may now fix their code with them: return the whole new file in `edit`, and explain each change."
+          : "This is a task the student has NOT submitted yet. Never write their code and never show the solution, not even partly or in a code block. Give one small hint at a time, or ask a guiding question. `edit` must be null.";
   const run = context.run;
   const runText = run
     ? [
@@ -221,7 +251,7 @@ function systemPrompt(context: CoachContext, statement: string, memory: string[]
     WITTY_PERSONA,
     "Keep answers under 90 words. When the message is about code, help them understand and do it themselves.",
     rules,
-    'Reply only with JSON: {"text": string, "edit": null | {"file": "index.html" | "style.css" | "script.js", "content": string, "summary": string}, "note": null | string}. "note" is one short thing worth remembering about how this student learns, or null.',
+    'Reply only with JSON: {"text": string, "edit": null | {"file": string, "content": string, "summary": string}, "note": null | string}. "file" is the path of one of their files. "note" is one short thing worth remembering about how this student learns, or null.',
     memory.length ? `What you remember about this student:\n- ${memory.join("\n- ")}` : "",
     `They're on: ${context.title}. ${statement}`.slice(0, 1500),
     `Their cursor is on line ${context.cursorLine} of ${context.activeFile}.`,
@@ -252,6 +282,7 @@ export async function ask(
     activeFile: body.activeFile,
     cursorLine: body.cursorLine,
     run: body.run,
+    ...(where.mode === "repo" ? { assist: body.assist ?? "ask", plan: where.plan } : {}),
   };
   const memory = await readMemory(db, userId);
   const earlier = await history(db, userId, body.refId);
@@ -274,7 +305,9 @@ export async function ask(
       const parsed = modelReply.safeParse(JSON.parse(await ai.chat(messages)));
       if (parsed.success) {
         const edit: CoachEdit | null =
-          parsed.data.edit && mayWrite(context)
+          parsed.data.edit &&
+          mayWrite(context) &&
+          (context.mode !== "repo" || context.assist === "agent")
             ? {
                 file: parsed.data.edit.file,
                 content: parsed.data.edit.content,

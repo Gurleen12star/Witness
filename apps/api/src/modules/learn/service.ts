@@ -7,6 +7,7 @@ import {
   getTask,
   nextStep,
   outlineOf,
+  REPO_MODULE,
   setupFromPlan,
   toPublicTask,
   type Workspace,
@@ -106,6 +107,8 @@ export function moduleTaskFor(taskId: string): Task {
   const practice = getPracticeTask(taskId);
   if (practice) return practice;
   const task = getTask(taskId);
+  // Repo rounds belong to no course: any signed-in student may take them.
+  if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;
   if (!task || !place?.module.ready || !place.module.taskIds.includes(taskId)) {
     throw notFound("That task doesn't exist.");

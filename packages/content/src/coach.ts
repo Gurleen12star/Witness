@@ -9,7 +9,11 @@ import type { FilePath, Files } from "@witness/shared";
  * words, points at the next step, and in lessons can write small pieces of code. With Azure
  * OpenAI configured, the API uses a model instead, under the same rules.
  */
-export type CoachMode = "lesson" | "task" | "test";
+export type CoachMode = "lesson" | "task" | "test" | "repo";
+
+/** In a repo round, how the student is using Witty, like the modes of a real round's AI. */
+export type RepoAssist = "ask" | "plan" | "agent";
+export const REPO_ASSISTS: readonly RepoAssist[] = ["ask", "plan", "agent"];
 
 export type CoachRun = {
   /** Errors the code hit, with where. */
@@ -32,6 +36,9 @@ export type CoachContext = {
   run: CoachRun | null;
   /** The last few messages of this conversation, so Witty can follow up on what was said. */
   earlier?: { role: "student" | "witty"; text: string }[];
+  /** Repo rounds: Ask, Plan or Agent, and the round's plan for Plan mode. */
+  assist?: RepoAssist;
+  plan?: string[];
 };
 
 export type CoachEdit = { file: FilePath; content: string; lines: number[]; summary: string };
@@ -63,11 +70,16 @@ export function changedLines(before: string, after: string): number[] {
 
 /** Whether Witty may change the student's code here. */
 export const mayWrite = (context: Pick<CoachContext, "mode" | "submitted">) =>
-  context.mode === "lesson" || (context.mode === "task" && context.submitted);
+  context.mode === "lesson" ||
+  context.mode === "repo" ||
+  (context.mode === "task" && context.submitted);
 
 /** What Witty may do, said to the student. */
 export function coachRule(mode: CoachMode, submitted: boolean): string {
   if (mode === "test") return "Witty is off during tests. You've got this.";
+  if (mode === "repo") {
+    return "Like a real round's AI: Ask about the code, Plan the change, or let Agent draft it for you to review.";
+  }
   if (mode === "task") {
     return submitted
       ? "You've submitted, so Witty can now fix code with you."

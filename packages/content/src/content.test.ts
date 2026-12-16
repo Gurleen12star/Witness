@@ -14,6 +14,7 @@ import {
   type DocumentLike,
   judgeOutput,
   modulesOf,
+  readFiles,
   readFlowchart,
 } from "@witness/shared";
 import { describe, expect, it } from "vitest";
@@ -208,7 +209,9 @@ describe("courses", () => {
   });
 
   it("put every module task in its module and every test question in the pool", () => {
-    for (const task of TASKS.filter((entry) => !entry.moduleId.endsWith("-test"))) {
+    for (const task of TASKS.filter(
+      (entry) => !entry.moduleId.endsWith("-test") && entry.moduleId !== "repo",
+    )) {
       expect(findModule(task.moduleId)?.module.taskIds, task.id).toContain(task.id);
     }
     for (const course of COURSES) {
@@ -217,6 +220,10 @@ describe("courses", () => {
         expect(test.passMark).toBe(60);
       }
     }
+  });
+
+  it("start every task with files the API accepts", () => {
+    for (const task of TASKS) expect(readFiles(task.starter), task.id).not.toBeNull();
   });
 
   it("give every course with level tests a final test across all its levels", () => {

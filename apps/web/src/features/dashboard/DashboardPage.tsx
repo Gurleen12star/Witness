@@ -18,6 +18,7 @@ const RoadmapsTab = lazy(() =>
 const PracticeTab = lazy(() =>
   import("./PracticeTab").then((module) => ({ default: module.PracticeTab })),
 );
+const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
 const ProgressTab = lazy(() =>
   import("./ProgressTab").then((module) => ({ default: module.ProgressTab })),
 );
@@ -187,7 +188,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
       data={data}
     >
       <div
-        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}-${route.interview ?? ""}`}
+        key={`${route.tab}-${route.course ?? ""}-${route.roadmap ?? ""}-${route.practiceCourse ?? ""}-${route.interview ?? ""}-${route.round ?? ""}`}
       >
         <Suspense fallback={<TabLoading />}>
           {route.tab === "home" && <HomeTab data={data} onNavigate={navigate} />}
@@ -210,6 +211,9 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               onNavigate={navigate}
               onEnrol={enrol}
             />
+          )}
+          {route.tab === "repo" && (
+            <RepoTab data={data} round={route.round ?? null} onNavigate={navigate} />
           )}
           {route.tab === "practice" && (
             <PracticeTab data={data} topic={route.practiceCourse} onNavigate={navigate} />

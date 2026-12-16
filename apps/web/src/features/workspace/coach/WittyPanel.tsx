@@ -1,4 +1,4 @@
-import { coachRule, type CoachEdit, type CoachRun } from "@witness/content";
+import { coachRule, type CoachEdit, type CoachRun, type RepoAssist } from "@witness/content";
 import { isFilePath, type FilePath, type Files } from "@witness/shared";
 import {
   useCallback,
@@ -27,7 +27,7 @@ import {
 type Props = {
   source: LearnSource;
   refId: string | null;
-  mode: "lesson" | "task" | "test";
+  mode: "lesson" | "task" | "test" | "repo";
   submitted: boolean;
   files: Files;
   activeFile: FilePath;
@@ -59,8 +59,23 @@ const STATUS: Record<WittyMood, string> = {
 };
 
 /** Questions to start with, by where the student is and what they're learning. */
-function suggestionsFor(mode: "lesson" | "task" | "test", refId: string | null): readonly string[] {
+const ASSISTS: { id: RepoAssist; label: string; hint: string }[] = [
+  { id: "ask", label: "Ask", hint: "Explain code and errors" },
+  { id: "plan", label: "Plan", hint: "Steps for the ticket, in words" },
+  { id: "agent", label: "Agent", hint: "Draft a change for you to review" },
+];
+
+function suggestionsFor(
+  mode: "lesson" | "task" | "test" | "repo",
+  refId: string | null,
+  assist: RepoAssist = "ask",
+): readonly string[] {
   if (mode === "test") return [];
+  if (mode === "repo") {
+    if (assist === "plan") return ["Plan the ticket", "What's the next step?"];
+    if (assist === "agent") return ["Draft the service change", "Draft the route change"];
+    return ["Walk me through this repo", "Where does a request go?", "What does this file do?"];
+  }
   if (mode === "task") return ["Give me a nudge", "I'm feeling stuck", "Why is a test failing?"];
   if (refId?.startsWith("css-"))
     return ["Why doesn't my style show?", "I'm confused", "Make a centred column"];
@@ -92,6 +107,7 @@ export function WittyPanel({
   const [messages, setMessages] = useState<Shown[]>([]);
   const [draft, setDraft] = useState("");
   const [mood, setMood] = useState<WittyMood>(mode === "test" ? "off" : "idle");
+  const [assist, setAssist] = useState<RepoAssist>("ask");
   const [caption, setCaption] = useState<{ who: "student" | "witty"; text: string } | null>(null);
   const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
   const [speakReplies, setSpeakReplies] = useState(false);
@@ -167,6 +183,7 @@ export function WittyPanel({
           activeFile,
           cursorLine,
           run,
+          ...(mode === "repo" ? { assist } : {}),
         });
         setMessages((current) => [
           ...current,
@@ -201,7 +218,21 @@ export function WittyPanel({
         setProblem(error instanceof Error ? error.message : "Witty couldn't answer. Try again.");
       }
     },
-    [refId, off, source, files, activeFile, cursorLine, run, onEdit, speakReplies, language, meter],
+    [
+      refId,
+      off,
+      source,
+      files,
+      activeFile,
+      cursorLine,
+      run,
+      onEdit,
+      speakReplies,
+      language,
+      meter,
+      mode,
+      assist,
+    ],
   );
 
   /** Shares what's on screen with Witty during a voice call. */
@@ -420,6 +451,30 @@ export function WittyPanel({
         </div>
       </header>
 
+      {mode === "repo" && (
+        <div
+          role="radiogroup"
+          aria-label="How Witty helps"
+          className="grid shrink-0 grid-cols-3 gap-1 border-b border-line bg-surface p-1.5"
+        >
+          {ASSISTS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={assist === entry.id}
+              title={entry.hint}
+              onClick={() => setAssist(entry.id)}
+              className={`rounded-md px-2 py-1.5 text-[0.8125rem] font-semibold transition-colors ${
+                assist === entry.id ? "bg-canvas text-ink shadow-sm" : "text-muted hover:text-ink"
+              }`}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {memoryOpen && (
         <div className="shrink-0 border-b border-line bg-surface px-4 py-3 text-[0.8125rem]">
           <p className="font-medium text-ink">What Witty remembers about how you learn</p>
@@ -523,7 +578,7 @@ export function WittyPanel({
 
           {messages.length === 0 && (
             <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
-              {suggestionsFor(mode, refId).map((suggestion) => (
+              {suggestionsFor(mode, refId, assist).map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"

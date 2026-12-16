@@ -124,7 +124,7 @@ export {
 } from "./placement.js";
 export type { PlacementTest, PlacementView } from "./placement.js";
 export { EXPLAIN } from "./explain.js";
-export { changedLines, coachRule, mayWrite } from "./coach.js";
+export { changedLines, coachRule, mayWrite, REPO_ASSISTS, type RepoAssist } from "./coach.js";
 export { offlineCoach } from "./offline-coach.js";
 export { WITTY_PERSONA } from "./companion.js";
 export type { CoachContext, CoachEdit, CoachMode, CoachReply, CoachRun } from "./coach.js";
@@ -159,7 +159,10 @@ export const LESSONS: Lesson[] = [
   ...nodeIntermediateLessons,
   ...nodeAdvancedLessons,
 ];
+import { REPO_TASKS } from "./repo/rounds.js";
+
 export const TASKS: Task[] = [
+  ...REPO_TASKS,
   ...htmlTasks,
   ...htmlMoreTasks,
   ...cssTasks,
@@ -503,3 +506,13 @@ export {
   type SheetSection,
   type SheetSpec,
 } from "./sheets.js";
+export {
+  getRepoRound,
+  REPO_MODULE,
+  REPO_ROUNDS,
+  REPO_TASKS,
+  repoRoundOfTask,
+  type RepoKind,
+  type RepoQuestion,
+  type RepoRound,
+} from "./repo/rounds.js";

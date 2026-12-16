@@ -56,6 +56,7 @@ describe("dashboard routes", () => {
       practiceCourse: null,
       roadmap: null,
       interview: null,
+      round: null,
     });
     expect(routeFromSearch("?tab=learn&course=react")).toMatchObject({
       tab: "learn",
@@ -67,11 +68,20 @@ describe("dashboard routes", () => {
       practiceCourse: null,
       roadmap: null,
       interview: null,
+      round: null,
     });
     expect(searchFor({ tab: "practice", course: null, practiceCourse: "javascript" })).toBe(
       "?tab=practice&topic=javascript",
     );
     expect(searchFor({ tab: "home", course: "react", practiceCourse: null })).toBe("?");
+    expect(routeFromSearch("?tab=repo&round=shopkart-coupons")).toMatchObject({
+      tab: "repo",
+      round: "shopkart-coupons",
+    });
+    expect(
+      searchFor({ tab: "repo", course: null, practiceCourse: null, round: "libraryhub-fines" }),
+    ).toBe("?tab=repo&round=libraryhub-fines");
+    expect(routeFromSearch("?tab=repo&round=<x>").round).toBeNull();
   });
 
   it("opens an interview list from the address and keeps it out of other tabs", () => {

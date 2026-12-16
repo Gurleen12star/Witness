@@ -6,6 +6,7 @@ import type {
   ProfileView,
   CoachReply,
   CoachRun,
+  RepoAssist,
   Draft,
   ExecResult,
   HintResult,
@@ -113,6 +114,8 @@ export type CoachQuestion = {
   activeFile: string;
   cursorLine: number;
   run: CoachRun | null;
+  /** Repo rounds: how Witty helps (Ask, Plan or Agent). */
+  assist?: RepoAssist;
 };
 
 export type GitHubStatus = {

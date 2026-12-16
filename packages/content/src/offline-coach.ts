@@ -233,11 +233,39 @@ function explainWords(question: string): string | null {
  */
 export function offlineCoach(question: string, context: CoachContext): CoachReply {
   if (context.mode === "test") return codeCoach(question, context);
+  if (context.mode === "repo" && context.assist && context.assist !== "ask") {
+    return repoAssist(context.assist, context);
+  }
   const talk = companion(question, context, context.earlier ?? []);
   if (talk) return talk;
   const answer = codeCoach(question, context);
   const lead = warmLead(question);
   return lead && !answer.edit ? { ...answer, text: `${lead} ${answer.text}` } : answer;
+}
+
+/**
+ * Plan and Agent in a repo round, without an AI service: Plan gives the round's plan, a step at
+ * a time; Agent can't draft code here, and says so plainly rather than pretending.
+ */
+function repoAssist(assist: "plan" | "agent", context: CoachContext): CoachReply {
+  const plan = context.plan ?? [];
+  if (assist === "plan") {
+    if (plan.length === 0) {
+      return reply("Start with the README: what does the ticket ask, and which file handles it?");
+    }
+    const given = (context.earlier ?? []).filter(
+      (message) => message.role === "witty" && /^Step \d+ of /.test(message.text),
+    ).length;
+    const index = Math.min(given, plan.length - 1);
+    const more =
+      index < plan.length - 1 ? " Ask Plan again for the next step." : " That's the whole plan.";
+    return reply(`Step ${index + 1} of ${plan.length}: ${plan[index]}${more}`, {
+      mood: "thinking",
+    });
+  }
+  return reply(
+    "Agent mode drafts a change with Witty's AI, which isn't connected here. Use Plan for the steps and Ask about any file; in a signed-in workspace with AI, Agent writes a draft for you to review.",
+  );
 }
 
 function codeCoach(question: string, context: CoachContext): CoachReply {

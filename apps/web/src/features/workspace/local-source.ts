@@ -28,6 +28,8 @@ import {
   dayOf,
   isCourseId,
   isModuleId,
+  REPO_MODULE,
+  repoRoundOfTask,
   type PracticeStatus,
   type ProfileView,
 } from "@witness/content";
@@ -392,6 +394,7 @@ const loadPracticeBank = () => (practiceBank ??= import("@witness/content/practi
 async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
   const task = getTask(id);
+  if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;
   return task && place?.module.ready ? task : undefined;
 }
@@ -780,9 +783,11 @@ export function localSource(): LearnSource {
           Boolean(entry?.solved) ||
           (entry?.failed ?? 0) > 0 ||
           Boolean(task?.moduleId.endsWith("-test"));
+        const round = repoRoundOfTask(question.refId);
         const reply = offlineCoach(question.question, {
-          mode: task ? "task" : "lesson",
-          submitted,
+          mode: round ? "repo" : task ? "task" : "lesson",
+          submitted: submitted || Boolean(round),
+          ...(round ? { assist: question.assist ?? "ask", plan: round.plan } : {}),
           title: task?.title ?? lesson?.title ?? "",
           files: question.files,
           activeFile: question.activeFile,
