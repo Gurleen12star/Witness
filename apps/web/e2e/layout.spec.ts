@@ -124,7 +124,13 @@ const STATES: State[] = [
     open: async (page) => {
       await answerUpTo(page, 9);
       await page.locator("form label", { hasText: "Decide for me" }).click();
-      await page.getByRole("button", { name: "Set up my workspace" }).click();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(
+        page.getByRole("heading", { name: "How should we make your roadmap?" }),
+      ).toBeVisible();
+      await page.getByRole("radio", { name: /Plan it from my answers/ }).focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: /workspace is ready/ })).toBeVisible();
     },
   },

@@ -110,7 +110,13 @@ test("the new student is sent to set up their learning, which is kept across vis
   await answer(/1 hour/, "When do you want to finish?");
   await answer(/In 6 months/, "Your language and stack");
   await page.getByRole("radio", { name: /Decide for me/ }).check({ force: true });
-  await page.getByRole("button", { name: "Set up my workspace" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "How should we make your roadmap?" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: /Plan it from my answers/ }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Priya, your workspace is ready" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Your stack" }).getByText("Java and Spring Boot"),

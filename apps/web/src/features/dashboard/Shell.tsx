@@ -63,7 +63,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
           <TabBar
             route={route}
             go={go}
-            className="ml-4 hidden lg:flex"
+            className="ml-4 hidden xl:flex"
             menuOpen={Boolean(menu)}
             onMenu={toggleMenu}
           />
@@ -111,7 +111,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
         <TabBar
           route={route}
           go={go}
-          className="flex border-t border-line px-2 lg:hidden"
+          className="flex border-t border-line px-2 xl:hidden"
           mobile
           menuOpen={Boolean(menu)}
           onMenu={toggleMenu}
@@ -180,7 +180,7 @@ function TabBar({
                   href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
                   onClick={go(tab.id)}
                   aria-current={open ? "page" : undefined}
-                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors lg:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {tab.label}
                 </a>

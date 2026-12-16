@@ -77,7 +77,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(part).toBeChecked();
     }
     await expectAccessible(page, "stack");
-    await page.getByRole("button", { name: "Set up my workspace" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(
+      page.getByRole("heading", { name: "How should we make your roadmap?" }),
+    ).toBeVisible();
+    await page.getByRole("radio", { name: /Plan it from my answers/ }).focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
 
     await expect(page.getByRole("heading", { name: "Your workspace is ready" })).toBeVisible();
     // Some HTML and CSS already: those go on the fast track, and the stack is the student's own.
@@ -130,7 +136,13 @@ test("a tight deadline offers the daily time that meets it", async ({ page }) =>
     await expect(question(page)).toContainText(next);
   }
   await page.getByRole("radio", { name: /Decide for me/ }).click({ force: true });
-  await page.getByRole("button", { name: "Set up my workspace" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page.getByRole("heading", { name: "How should we make your roadmap?" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: /Plan it from my answers/ }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await expect(page.getByText("Tight", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Make it 2 hours or more a day" }).click();
   await expect(page.getByText("On track", { exact: true })).toBeVisible();

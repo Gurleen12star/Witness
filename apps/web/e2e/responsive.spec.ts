@@ -99,6 +99,11 @@ for (const viewport of VIEWPORTS) {
     ["/auth/continue/?step=forgot", "Forgot your password?"],
     ["/legal/", "Terms and privacy"],
     ["/start/", "What are you here for?"],
+    ["/dashboard/?tab=repo", "Repo round"],
+    ["/dashboard/?tab=repo&round=campuseats-pages", "CampusEats: Filters and pages for the menu"],
+    ["/dashboard/?tab=roadmaps&map=build-manual", "Build your roadmap"],
+    ["/dashboard/?tab=roadmaps&map=build-syllabus", "Roadmap from your syllabus"],
+    ["/dashboard/?tab=practice&topic=sheet_placement_series", "Placement series"],
   ] as const) {
     test(`${size} shows ${path} without sideways scroll`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== "desktop-chromium", "Viewport matrix runs once");
