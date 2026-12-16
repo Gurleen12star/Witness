@@ -1,5 +1,5 @@
 import type { Attendance, Catalog, PracticeList, ProfileView, Workspace } from "@witness/content";
-import type { Stack } from "@witness/shared";
+import type { CustomRoadmap, Stack } from "@witness/shared";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
@@ -32,6 +32,8 @@ export type DashboardData = {
   attendance: Attendance;
   practice: PracticeList;
   profile: ProfileView;
+  /** The roadmap the student made from their syllabus or by hand. */
+  myRoadmap: CustomRoadmap | null;
 };
 
 type State =
@@ -40,14 +42,16 @@ type State =
   | { name: "stopped"; error: LearnError };
 
 async function loadAll(source: LearnSource): Promise<DashboardData> {
-  const [workspace, catalog, attendance, practice, profile] = await Promise.all([
+  const [workspace, catalog, attendance, practice, profile, myRoadmap] = await Promise.all([
     source.workspace(),
     source.dashboard.catalog(),
     source.dashboard.attendance(),
     source.dashboard.practice(),
     source.dashboard.profile(),
+    // An older API without custom roadmaps shouldn't stop the dashboard from opening.
+    source.dashboard.myRoadmap().catch(() => null),
   ]);
-  return { workspace, catalog, attendance, practice, profile };
+  return { workspace, catalog, attendance, practice, profile, myRoadmap };
 }
 
 /**
@@ -117,6 +121,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
         attendance: () => source.dashboard.attendance(),
         practice: () => source.dashboard.practice(),
         profile: () => source.dashboard.profile(),
+        myRoadmap: () => source.dashboard.myRoadmap(),
       };
       const value = await loaders[key]();
       setState((current) =>
@@ -160,6 +165,14 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
     await source.dashboard.enrol(courseIds);
     await Promise.all([refresh("catalog"), refresh("workspace")]);
   };
+  const saveMine = async (roadmap: CustomRoadmap) => {
+    await source.dashboard.saveMyRoadmap(roadmap);
+    await refresh("myRoadmap");
+  };
+  const deleteMine = async () => {
+    await source.dashboard.deleteMyRoadmap();
+    await refresh("myRoadmap");
+  };
   const changeStack = async (stack: Stack) => {
     await source.dashboard.changeStack(stack);
     await Promise.all([refresh("catalog"), refresh("workspace"), refresh("profile")]);
@@ -185,6 +198,8 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               interview={route.interview ?? null}
               onNavigate={navigate}
               onEnrol={enrol}
+              onSaveMine={saveMine}
+              onDeleteMine={deleteMine}
             />
           )}
           {route.tab === "learn" && (

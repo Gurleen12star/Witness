@@ -6,6 +6,7 @@ import {
   GOALS,
   LEARNING_TRACKS,
   MAX_GOALS,
+  ROADMAP_SOURCES,
   STACK_MODES,
   STYLES,
   TARGETS,
@@ -26,6 +27,7 @@ export const STEP_IDS = [
   "daily",
   "deadline",
   "stack",
+  "roadmap",
 ] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
@@ -125,6 +127,14 @@ export const STEPS: Record<StepId, Step> = {
     kind: "stack",
     options: STACK_MODES,
     layout: "grid",
+  },
+  roadmap: {
+    id: "roadmap",
+    title: "How should we make your roadmap?",
+    why: "Following a college course? Add its syllabus and your roadmap follows it unit by unit.",
+    kind: "single",
+    options: ROADMAP_SOURCES,
+    layout: "list",
   },
 };
 

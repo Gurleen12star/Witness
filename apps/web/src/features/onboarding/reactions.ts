@@ -51,6 +51,11 @@ const SAYS: Record<StepId, Record<string, string>> = {
     decide: "I'll set up what your target companies use.",
     choose: "Your stack, your call.",
   },
+  roadmap: {
+    plan: "I'll plan every step for you.",
+    syllabus: "Your college syllabus, step by step. Nothing missed.",
+    manual: "Your road, your order.",
+  },
 };
 
 const HELLO = "Hi! Answer a few questions and I'll set up your desk.";

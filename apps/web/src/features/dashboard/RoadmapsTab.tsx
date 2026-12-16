@@ -18,6 +18,9 @@ import { RoadScene } from "./RoadScene";
 import { InterviewCards, InterviewPage } from "./InterviewTab";
 import { JourneyMap } from "./JourneyMap";
 import { themeFor } from "./roadmap-theme";
+import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
+import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
+import type { CustomRoadmap } from "@witness/shared";
 
 type Props = {
   data: DashboardData;
@@ -26,6 +29,8 @@ type Props = {
   interview: string | null;
   onNavigate: (route: Route) => void;
   onEnrol: (courseIds: string[]) => Promise<void>;
+  onSaveMine: (roadmap: CustomRoadmap) => Promise<void>;
+  onDeleteMine: () => Promise<void>;
 };
 
 const go = (onNavigate: Props["onNavigate"], roadmap: string | null) =>
@@ -58,8 +63,40 @@ function progressOf(roadmap: Roadmap, data: DashboardData) {
 }
 
 /** The Roadmaps tab: journeys for kinds of jobs, then one journey level by level. */
-export function RoadmapsTab({ data, roadmap, interview, onNavigate, onEnrol }: Props) {
+export function RoadmapsTab({
+  data,
+  roadmap,
+  interview,
+  onNavigate,
+  onEnrol,
+  onSaveMine,
+  onDeleteMine,
+}: Props) {
   if (interview) return <InterviewPage data={data} listId={interview} onNavigate={onNavigate} />;
+  if (roadmap === MINE)
+    return (
+      <MyRoadmapPage
+        data={data}
+        onNavigate={onNavigate}
+        onEnrol={onEnrol}
+        onDelete={onDeleteMine}
+      />
+    );
+  if (roadmap === BUILD_SYLLABUS || roadmap === BUILD_MANUAL || roadmap === EDIT_MINE)
+    return (
+      <RoadmapBuilder
+        data={data}
+        mode={
+          roadmap === BUILD_SYLLABUS
+            ? "syllabus"
+            : roadmap === EDIT_MINE && data.myRoadmap
+              ? "edit"
+              : "manual"
+        }
+        onNavigate={onNavigate}
+        onSave={onSaveMine}
+      />
+    );
   const open = roadmap ? getRoadmap(roadmap) : undefined;
   if (open) return <Journey data={data} roadmap={open} onNavigate={onNavigate} onEnrol={onEnrol} />;
 
@@ -71,6 +108,8 @@ export function RoadmapsTab({ data, roadmap, interview, onNavigate, onEnrol }: P
         title="Roadmaps"
         lead="Journeys towards a goal: the job you want, or the interview you're facing. Each one is a road with a checkpoint for every level, so you always know where you are and what's next."
       />
+
+      <MyRoadmapCard data={data} onNavigate={onNavigate} />
 
       {featured && (
         <section aria-labelledby="featured-title" className="fx-halo dash-rise rounded-2xl">

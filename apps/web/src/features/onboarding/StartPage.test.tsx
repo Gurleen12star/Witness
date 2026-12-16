@@ -220,12 +220,16 @@ describe("StartPage (preview, without an accounts API)", () => {
 
     // Choosing the stack needs all three parts.
     await user.click(card(/I'll choose/));
-    await user.click(screen.getByRole("button", { name: "Set up my workspace" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Choose a front end, a back end and a database",
     );
     await user.click(card(/Decide for me/));
-    await user.click(screen.getByRole("button", { name: "Set up my workspace" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    // Last: how the roadmap is made. Picking one sets the workspace up.
+    await waitFor(() => expect(question()).toHaveTextContent("How should we make your roadmap?"));
+    await user.click(card(/Plan it from my answers/));
 
     // The plan: a beginner starts at HTML lecture 1; three months at 30 minutes is tight.
     expect(
@@ -265,10 +269,10 @@ describe("StartPage (preview, without an accounts API)", () => {
     render(<StartPage config={{}} />);
     await screen.findByRole("heading", { name: "What are you here for?" });
     const panel = screen.getByRole("complementary", { name: "Your plan so far" });
-    expect(within(panel).getByText("0 of 9")).toBeInTheDocument();
+    expect(within(panel).getByText("0 of 10")).toBeInTheDocument();
     await user.click(card(/Start learning/));
     await waitFor(() => expect(question()).toHaveTextContent("Which track"));
-    expect(within(panel).getByText("1 of 9")).toBeInTheDocument();
+    expect(within(panel).getByText("1 of 10")).toBeInTheDocument();
     fireEvent.click(
       within(panel).getByRole("button", { name: /^Here for:\s*Start learning\. Change it$/ }),
     );

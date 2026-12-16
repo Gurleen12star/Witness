@@ -26,6 +26,7 @@ import type {
   OnboardingDraft,
   RunLanguage,
   Stack,
+  CustomRoadmap,
 } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
@@ -90,6 +91,10 @@ export interface LearnSource {
     saveProfile(changes: ProfileChanges): Promise<ProfileView>;
     /** Switches the plan to this stack; progress on every course is kept. */
     changeStack(stack: Stack): Promise<void>;
+    /** The roadmap the student made from their syllabus or by hand, if any. */
+    myRoadmap(): Promise<CustomRoadmap | null>;
+    saveMyRoadmap(roadmap: CustomRoadmap): Promise<CustomRoadmap>;
+    deleteMyRoadmap(): Promise<void>;
   };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
@@ -229,6 +234,18 @@ export function remoteSource(config: AuthConfig): LearnSource {
           "me/onboarding/complete",
           post({ answers: { ...onboarding.answers, stackMode: "choose", stack } }),
         );
+      },
+      myRoadmap: async () =>
+        (await call<{ roadmap: CustomRoadmap | null }>(config, "learn/my-roadmap")).roadmap,
+      saveMyRoadmap: async (roadmap) =>
+        (
+          await call<{ roadmap: CustomRoadmap }>(config, "learn/my-roadmap", {
+            method: "PUT",
+            body: JSON.stringify(roadmap),
+          })
+        ).roadmap,
+      deleteMyRoadmap: async () => {
+        await call(config, "learn/my-roadmap", { method: "DELETE" });
       },
     },
     workspace: async () =>

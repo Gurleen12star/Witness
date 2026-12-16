@@ -56,7 +56,8 @@ export function JourneyMap({ levels, onPick }: Props) {
   // Measure the road once it's drawn: its length, and the distance along it to the student.
   useLayoutEffect(() => {
     const element = road.current;
-    if (!element) return;
+    // Some environments (and very old browsers) can't measure a path; the map still works.
+    if (!element || typeof element.getTotalLength !== "function") return;
     const length = element.getTotalLength();
     const target = points[reached] ?? start;
     let at = 0;

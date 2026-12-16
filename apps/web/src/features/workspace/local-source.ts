@@ -27,6 +27,7 @@ import {
   COURSES,
   dayOf,
   isCourseId,
+  isModuleId,
   type PracticeStatus,
   type ProfileView,
 } from "@witness/content";
@@ -39,6 +40,7 @@ import {
   MAX_FILE_LENGTH,
   MAX_FILES,
   readFiles,
+  readCustomRoadmap,
   readFlowchart,
   MAX_TASK_SECONDS,
   scoreTask,
@@ -290,6 +292,7 @@ function cleanFiles(files: Files): Files {
 /* ------------------------------------------------------------------- Dashboard in the preview */
 
 const ENROLLED_KEY = "witness-demo-enrolled";
+const MY_ROADMAP_KEY = "witness-demo-my-roadmap";
 const ACTIVITY_KEY = "witness-demo-activity";
 const PROFILE_KEY = "witness-demo-profile";
 const JOINED_KEY = "witness-demo-joined";
@@ -634,6 +637,26 @@ export function localSource(): LearnSource {
           return Promise.reject(new LearnError("failed", "Enter your name."));
         writeJson(PROFILE_KEY, { ...saved, ...changes });
         return Promise.resolve(profileView());
+      },
+      myRoadmap() {
+        const saved = readJson<unknown>(MY_ROADMAP_KEY, null, () => true);
+        if (saved === null) return Promise.resolve(null);
+        const read = readCustomRoadmap(saved, isModuleId);
+        return Promise.resolve(read.ok ? read.roadmap : null);
+      },
+      saveMyRoadmap(roadmap) {
+        const read = readCustomRoadmap(roadmap, isModuleId);
+        if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
+        writeJson(MY_ROADMAP_KEY, read.roadmap);
+        return Promise.resolve(read.roadmap);
+      },
+      deleteMyRoadmap() {
+        try {
+          window.localStorage.removeItem(MY_ROADMAP_KEY);
+        } catch {
+          // Storage may be off; there's nothing kept to remove then.
+        }
+        return Promise.resolve();
       },
       changeStack(next) {
         rememberDemoStack(next, webLevel() ?? undefined);

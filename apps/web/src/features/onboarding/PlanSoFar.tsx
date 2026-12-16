@@ -10,6 +10,7 @@ import {
   LEARNING_TRACKS,
   LEVELS,
   levelFor,
+  ROADMAP_SOURCES,
   STYLES,
   TARGETS,
   labelOf,
@@ -84,6 +85,11 @@ function rows(answers: OnboardingDraft): Row[] {
       value: answers.deadline ? labelOf(DEADLINES, answers.deadline) : null,
     },
     { step: "stack", label: "Stack", value: stack },
+    {
+      step: "roadmap",
+      label: "Roadmap",
+      value: answers.roadmap ? labelOf(ROADMAP_SOURCES, answers.roadmap) : null,
+    },
   ];
 }
 

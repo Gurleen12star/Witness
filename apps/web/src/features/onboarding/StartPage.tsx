@@ -640,5 +640,15 @@ function PlanFor(
 ) {
   const complete = readAnswers(props.answers);
   if (!complete.ok) return null;
-  return <PlanView {...props} answers={complete.answers} continueHref={dashboard} />;
+  // A student who chose their syllabus, or to build it themselves, goes straight to that.
+  const map =
+    complete.answers.roadmap === "syllabus"
+      ? "build-syllabus"
+      : complete.answers.roadmap === "manual"
+        ? "build-manual"
+        : null;
+  const href = map
+    ? pageHref("dashboard", { from: "start", query: `?tab=roadmaps&map=${map}` })
+    : dashboard;
+  return <PlanView {...props} answers={complete.answers} continueHref={href} />;
 }
