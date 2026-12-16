@@ -47,6 +47,7 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
+import { RepoSide } from "./RepoSide";
 import { ThinkFirst } from "./ThinkFirst";
 import { TaskClock } from "./TaskClock";
 import { SubmissionPage } from "./SubmissionPage";
@@ -125,6 +126,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     () => initial.placements.some((offer) => offer.status === "offered") && !placementLater(),
   );
   const codeArea = useRef<CodeAreaControls>(null);
+  /** The file open in the editor, for a repo round's explorer. */
+  const [openFile, setOpenFile] = useState<string | null>(null);
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
   const [testRunning, setTestRunning] = useState(false);
   const [cursor, setCursor] = useState<{
@@ -760,57 +763,82 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                       onList={() => setDrawer(true)}
                     />
                   )}
-                  <TaskPanel task={content.task} progress={content.progress}>
-                    <HintList hints={content.task.hintsTaken} />
-                    <ThinkFirst
-                      task={content.task}
-                      progress={content.progress}
-                      onWalkthrough={openWalkthrough}
-                    />
-                    {submission && (
-                      <SubmissionCard
-                        submission={submission}
-                        preview={source.local}
-                        onOpen={() => setSubmissionsOpen(true)}
+                  {(() => {
+                    const panel = (
+                      <TaskPanel task={content.task} progress={content.progress}>
+                        <HintList hints={content.task.hintsTaken} />
+                        <ThinkFirst
+                          task={content.task}
+                          progress={content.progress}
+                          onWalkthrough={openWalkthrough}
+                        />
+                        {submission && (
+                          <SubmissionCard
+                            submission={submission}
+                            preview={source.local}
+                            onOpen={() => setSubmissionsOpen(true)}
+                          />
+                        )}
+                        {practice && submission?.passed && nextProblem && (
+                          <button
+                            type="button"
+                            onClick={() => openProblem(nextProblem.id)}
+                            className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
+                          >
+                            Next problem: {nextProblem.title}
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 20 20"
+                              className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+                            </svg>
+                          </button>
+                        )}
+                        {suggestLesson && (
+                          <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                            <p className="text-ink">We suggest the lessons first.</p>
+                            <p className="mt-1">
+                              They teach what this task asks. You can still try the task right now.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                              className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                            >
+                              Open the lesson
+                            </button>
+                          </div>
+                        )}
+                      </TaskPanel>
+                    );
+                    if (mode !== "repo") return panel;
+                    const starter = content.task.starter;
+                    return (
+                      <RepoSide
+                        repo={`${content.task.title.split(":")[0]?.toLowerCase() ?? "repo"}-api`}
+                        files={editor.files}
+                        active={openFile}
+                        changed={
+                          new Set(
+                            Object.keys(editor.files).filter(
+                              (path) => editor.files[path] !== starter[path],
+                            ),
+                          )
+                        }
+                        onOpen={(path) => {
+                          codeArea.current?.openFile(path);
+                          setPane("code");
+                        }}
+                        ticket={panel}
                       />
-                    )}
-                    {practice && submission?.passed && nextProblem && (
-                      <button
-                        type="button"
-                        onClick={() => openProblem(nextProblem.id)}
-                        className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
-                      >
-                        Next problem: {nextProblem.title}
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 20 20"
-                          className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
-                        </svg>
-                      </button>
-                    )}
-                    {suggestLesson && (
-                      <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                        <p className="text-ink">We suggest the lessons first.</p>
-                        <p className="mt-1">
-                          They teach what this task asks. You can still try the task right now.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => open({ kind: "lesson", id: suggestLesson })}
-                          className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
-                        >
-                          Open the lesson
-                        </button>
-                      </div>
-                    )}
-                  </TaskPanel>
+                    );
+                  })()}
                 </>
               )}
             </div>
@@ -858,6 +886,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                 marks={wittyMarks}
                 onRan={noteRun}
                 onCursor={(file, line) => setCursor({ file, line })}
+                {...(mode === "repo" ? { firstFile: "README.md" } : {})}
+                onActiveFile={setOpenFile}
                 actions={
                   <>
                     {mode !== "lesson" && <SaveState state={saved} />}

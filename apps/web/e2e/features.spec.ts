@@ -124,19 +124,48 @@ test("a repo round: the brief, the repository in the workspace, and Witty's Plan
 
   await page.getByRole("link", { name: "Start the round" }).click();
   await expect(page).toHaveURL(/learn\/\?task=r-libraryhub-fines/);
+  // The whole repository is open in an explorer, like an editor.
+  const tree = page.getByRole("tree", { name: "Files" });
+  await expect(tree).toBeVisible({ timeout: 30_000 });
+  for (const name of ["README.md", "package.json", "fines.js", "dates.js", "store.js"]) {
+    await expect(tree.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await tree.getByRole("button", { name: "fines.js", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: /services\/fines\.js/, selected: true }),
+  ).toBeVisible();
+  // On a phone or tablet the editor took over the screen; the bottom bar brings the task back.
+  const panes = page.getByRole("navigation", { name: "Workspace" });
+  if (await panes.isVisible()) await panes.getByRole("button", { name: "Task" }).click();
+  await page.getByRole("tab", { name: "Ticket" }).click();
   await expect(
     page.getByRole("heading", { name: /LibraryHub: Fix the late fine bug/ }),
   ).toBeVisible();
+  await expectAccessible(page, "repo workspace");
 
   // Witty works like the round's AI: Plan gives the steps one at a time.
   const witty = page.getByRole("radiogroup", { name: "How Witty helps" });
-  if (!(await witty.isVisible())) {
-    await page.getByRole("button", { name: /Witty/ }).first().click();
-  }
+  if (await panes.isVisible()) await panes.getByRole("button", { name: "Witty" }).click();
   await witty.getByRole("radio", { name: "Plan" }).click();
   await page.getByRole("button", { name: "Plan the ticket" }).click();
   await expect(page.getByText(/Step 1 of 5: Reproduce each bug/)).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test("the round browser searches and filters every generated round", async ({ page }) => {
+  await page.goto("/dashboard/?tab=repo");
+  await expect(page.getByRole("heading", { name: /^\d{3} rounds$/ })).toBeVisible();
+  await expect(page.getByText(/^Showing 24 of \d{3}$/)).toBeVisible();
+  await page.getByRole("radio", { name: /^Fix a bug/ }).click();
+  await page.getByLabel("Company").selectOption("ShelfWise");
+  await expect(page.getByText("Showing 3 of 3")).toBeVisible();
+  await page.getByLabel("Search rounds").fill("pages");
+  await expect(page.getByText("Showing 1 of 1")).toBeVisible();
+  await page.getByRole("button", { name: /Fix the books pages/ }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "ShelfWise: Fix the books pages" }),
+  ).toBeVisible();
+  await expectAccessible(page, "generated round");
 });
 
 test("beside a task: build the logic, syntax cards, and a locked step-by-step solution", async ({

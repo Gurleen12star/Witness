@@ -129,8 +129,12 @@ Marketing wants coupon codes on orders. The coupons are already in \`data/store.
 Keep the price rules in \`services/\`, not in the route.
 `;
 
+const pkg = (name: string) =>
+  `${JSON.stringify({ name, version: "1.0.0", private: true, main: "server.js", scripts: { start: "node server.js" }, dependencies: { express: "^4.19.0" } }, null, 2)}\n`;
+
 const SHOP_STARTER: Files = {
   "README.md": SHOP_README,
+  "package.json": pkg("shopkart-api"),
   "server.js": SHOP_SERVER,
   "routes/orders.js": SHOP_ORDERS,
   "services/pricing.js": SHOP_PRICING,
@@ -243,6 +247,7 @@ Fix the bugs where they start; don't patch around them in the route.
 
 const LIB_STARTER: Files = {
   "README.md": LIB_README,
+  "package.json": pkg("libraryhub-api"),
   "server.js": LIB_SERVER,
   "routes/loans.js": LIB_LOANS,
   "services/fines.js": LIB_FINES,
@@ -326,6 +331,7 @@ route stays short.
 
 const EATS_STARTER: Files = {
   "README.md": EATS_README,
+  "package.json": pkg("campuseats-api"),
   "server.js": EATS_SERVER,
   "routes/menu.js": EATS_MENU,
   "data/store.js": EATS_STORE,
@@ -348,6 +354,7 @@ const WRITTEN_ROUNDS: RepoRound[] = [
     skills: ["Reading a codebase", "Business rules", "Validation", "REST routes"],
     tour: [
       { path: "README.md", about: "The ticket, and how the repository is laid out." },
+      { path: "package.json", about: "The project: Express, and how to start it." },
       { path: "server.js", about: "Makes the Express app and mounts the routers." },
       { path: "routes/orders.js", about: "POST /orders and GET /orders/:id." },
       { path: "services/pricing.js", about: "Works out an order's subtotal. Price rules go here." },

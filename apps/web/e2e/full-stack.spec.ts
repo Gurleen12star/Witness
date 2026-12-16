@@ -379,6 +379,7 @@ test("a repo round is graded on the server, and its walkthrough opens after hone
   const task = getTask(id) as NonNullable<ReturnType<typeof getTask>>;
   const solution = TASKS_PRIVATE[id]?.solution ?? {};
   await page.goto(`/learn/?task=${id}`);
+  await page.getByRole("tab", { name: "Ticket" }).click();
   await expect(page.locator("#task-title")).toHaveText(task.title);
   await submit(page);
   await verdict(page, task.title, "Wrong answer", 1);

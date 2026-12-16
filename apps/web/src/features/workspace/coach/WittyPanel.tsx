@@ -517,13 +517,15 @@ export function WittyPanel({
           >
             {messages.length === 0 && (
               <li className="rounded-xl rounded-bl-sm bg-surface px-3 py-2 text-[0.875rem] text-ink">
-                {mode !== "task"
-                  ? "Hi, I'm Witty. How are you feeling about this lesson? Tell me, or ask anything: by voice or by typing."
-                  : submitted
-                    ? "You've submitted. Want to go through it together? Tell me how it felt, or ask me to fix something."
-                    : refId?.startsWith("js-")
-                      ? "Hi, I'm Witty. Plan it first in your flowchart. How are you feeling about this one: ready, nervous, or not sure?"
-                      : "Hi, I'm Witty. Read the tests, then build it step by step. How are you feeling about this one: ready, nervous, or not sure?"}
+                {mode === "repo"
+                  ? "Hi, I'm Witty, your AI pair for this round. Start with README.md. Ask me about any file, switch to Plan for the steps, or Agent to draft a change you review."
+                  : mode !== "task"
+                    ? "Hi, I'm Witty. How are you feeling about this lesson? Tell me, or ask anything: by voice or by typing."
+                    : submitted
+                      ? "You've submitted. Want to go through it together? Tell me how it felt, or ask me to fix something."
+                      : refId?.startsWith("js-")
+                        ? "Hi, I'm Witty. Plan it first in your flowchart. How are you feeling about this one: ready, nervous, or not sure?"
+                        : "Hi, I'm Witty. Read the tests, then build it step by step. How are you feeling about this one: ready, nervous, or not sure?"}
               </li>
             )}
             {messages.map((message) => (

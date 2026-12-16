@@ -1,5 +1,6 @@
 import { getRepoRound, REPO_ROUNDS, type RepoKind, type RepoRound } from "@witness/content";
-import { useState, type CSSProperties } from "react";
+import { useId, useMemo, useState, type CSSProperties } from "react";
+import type { Difficulty } from "@witness/shared";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
@@ -63,72 +64,318 @@ export function RepoTab({ data, round, onNavigate }: Props) {
             ))}
           </ol>
         </div>
-        <div className="flex items-center justify-center gap-4">
-          <WittyOrb mood="idle" size={120} />
-          <dl className="text-[0.875rem]">
-            <div>
-              <dt className="text-muted">Rounds solved</dt>
-              <dd className="font-mono text-[2rem] leading-none tabular-nums">
-                {solved}
-                <span className="text-[1rem] text-muted"> / {REPO_ROUNDS.length}</span>
-              </dd>
+        <div className="min-w-0 space-y-3">
+          <div
+            aria-hidden="true"
+            className="overflow-hidden rounded-xl border border-[#2a2f3a] bg-[#0f1219] font-mono text-[0.75rem] leading-relaxed text-[#cbd5e1] shadow-xl"
+          >
+            <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
+              <span className="size-2.5 rounded-full bg-[#ef4444]" />
+              <span className="size-2.5 rounded-full bg-[#f59e0b]" />
+              <span className="size-2.5 rounded-full bg-[#22c55e]" />
+              <span className="ml-2 text-[0.6875rem] text-white/50">shelfwise-api — ticket</span>
             </div>
-          </dl>
+            <div className="space-y-1 p-3">
+              {[
+                ["$", "git checkout -b ticket/sorting", "text-[#93c5fd]"],
+                ["$", "npm test", "text-[#93c5fd]"],
+                ["✗", "3 failing: sorted by pages, low to high", "text-[#fca5a5]"],
+                ["witty", "Plan: sort a copy, never the data itself…", "text-[#fdba74]"],
+                ["$", "npm test", "text-[#93c5fd]"],
+                ["✓", "12 passing", "text-[#86efac]"],
+              ].map(([lead, text, tone], index) => (
+                <p
+                  key={index}
+                  className="fx-fade flex gap-2"
+                  style={{ "--fx-draw-delay": `${300 + index * 450}ms` } as CSSProperties}
+                >
+                  <span className={`shrink-0 ${tone}`}>{lead}</span>
+                  <span className="min-w-0 truncate">{text}</span>
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <WittyOrb mood="idle" size={48} />
+            <p className="text-[0.875rem]">
+              <span className="font-mono text-[1.5rem] leading-none tabular-nums">{solved}</span>
+              <span className="text-muted"> of {REPO_ROUNDS.length} rounds solved</span>
+            </p>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="rounds-title" className="space-y-4">
-        <h2 id="rounds-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-          Rounds
-        </h2>
-        <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {REPO_ROUNDS.map((entry, index) => {
-            const status = statusOf(entry, data);
-            return (
-              <li key={entry.id} className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => open(onNavigate, entry.id)}
-                  className="fx-card dash-rise group flex h-full w-full flex-col rounded-2xl border border-line bg-canvas p-5 text-left"
-                  style={{ "--dash-delay": `${120 + index * 70}ms` } as CSSProperties}
-                >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Pill tone="signal">{KIND[entry.kind]}</Pill>
-                    <DifficultyLabel difficulty={entry.difficulty} />
-                    {status?.solved && <Pill tone="success">Solved</Pill>}
-                  </span>
-                  <span className="mt-3 block text-[0.8125rem] font-medium text-muted">
-                    {entry.company} · {entry.stack}
-                  </span>
-                  <span className="mt-0.5 block text-[1.125rem] font-semibold break-words">
-                    {entry.title}
-                  </span>
-                  <span className="mt-1.5 block flex-1 text-[0.875rem] text-muted">
-                    {entry.summary}
-                  </span>
-                  <span className="mt-4 flex flex-wrap gap-1.5">
-                    {entry.skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded bg-surface-strong px-1.5 py-0.5 text-[0.6875rem] text-muted"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="mt-4 text-[0.8125rem] text-muted">
-                    About {entry.minutes} minutes
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="text-[0.8125rem] text-muted">
-          More rounds, in Spring Boot, Django and FastAPI repositories, are on the way.
-        </p>
-      </section>
+      <RoundBrowser data={data} onNavigate={onNavigate} />
     </div>
+  );
+}
+
+const PAGE = 24;
+type KindFilter = "all" | RepoKind;
+type StatusFilter = "all" | "todo" | "solved";
+
+/** Every round, searchable and filtered by kind, difficulty, company and status. */
+function RoundBrowser({
+  data,
+  onNavigate,
+}: {
+  data: DashboardData;
+  onNavigate: Props["onNavigate"];
+}) {
+  const ids = useId();
+  const [text, setText] = useState("");
+  const [kind, setKind] = useState<KindFilter>("all");
+  const [difficulty, setDifficulty] = useState<"all" | Difficulty>("all");
+  const [company, setCompany] = useState("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [shown, setShown] = useState(PAGE);
+  const companies = useMemo(
+    () =>
+      [...new Set(REPO_ROUNDS.map((entry) => entry.company))].sort((a, b) => a.localeCompare(b)),
+    [],
+  );
+  const needle = text.trim().toLowerCase();
+  const found = REPO_ROUNDS.filter((entry) => {
+    const solved = Boolean(statusOf(entry, data)?.solved);
+    return (
+      (kind === "all" || entry.kind === kind) &&
+      (difficulty === "all" || entry.difficulty === difficulty) &&
+      (company === "all" || entry.company === company) &&
+      (status === "all" || (status === "solved") === solved) &&
+      (!needle ||
+        `${entry.title} ${entry.company} ${entry.skills.join(" ")}`.toLowerCase().includes(needle))
+    );
+  });
+  const reset = () => setShown(PAGE);
+  const counts = {
+    all: REPO_ROUNDS.length,
+    feature: REPO_ROUNDS.filter((entry) => entry.kind === "feature").length,
+    bug: REPO_ROUNDS.filter((entry) => entry.kind === "bug").length,
+    extend: REPO_ROUNDS.filter((entry) => entry.kind === "extend").length,
+  };
+  const select =
+    "h-10 min-w-0 rounded-lg border border-line-strong bg-canvas px-2.5 text-[0.875rem] text-ink";
+
+  return (
+    <section aria-labelledby="rounds-title" className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="rounds-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+            {REPO_ROUNDS.length} rounds
+          </h2>
+          <p className="text-[0.875rem] text-muted">
+            {companies.length} companies&apos; codebases: features to build, bugs to hunt, APIs to
+            extend.
+          </p>
+        </div>
+      </div>
+
+      <div className="dash-rise space-y-3 rounded-2xl border border-line bg-canvas p-4">
+        <div role="radiogroup" aria-label="Kind of round" className="flex flex-wrap gap-1.5">
+          {(["all", "feature", "bug", "extend"] as const).map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              role="radio"
+              aria-checked={kind === entry}
+              onClick={() => {
+                setKind(entry);
+                reset();
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[0.8125rem] font-semibold text-muted transition-colors hover:text-ink aria-checked:border-ink aria-checked:bg-ink aria-checked:text-canvas"
+            >
+              {entry === "all" ? "All" : KIND[entry]}
+              <span className="font-mono text-[0.6875rem]">{counts[entry]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div className="min-w-0">
+            <label htmlFor={`${ids}-q`} className="sr-only">
+              Search rounds
+            </label>
+            <input
+              id={`${ids}-q`}
+              type="search"
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                reset();
+              }}
+              placeholder="Search: pagination, PATCH, ShelfWise…"
+              className={`${select} w-full px-3`}
+            />
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={`${ids}-d`} className="sr-only">
+              Difficulty
+            </label>
+            <select
+              id={`${ids}-d`}
+              value={difficulty}
+              onChange={(event) => {
+                setDifficulty(event.target.value as "all" | Difficulty);
+                reset();
+              }}
+              className={`${select} w-full`}
+            >
+              <option value="all">Any difficulty</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={`${ids}-c`} className="sr-only">
+              Company
+            </label>
+            <select
+              id={`${ids}-c`}
+              value={company}
+              onChange={(event) => {
+                setCompany(event.target.value);
+                reset();
+              }}
+              className={`${select} w-full`}
+            >
+              <option value="all">Every company</option>
+              {companies.map((entry) => (
+                <option key={entry} value={entry}>
+                  {entry}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={`${ids}-s`} className="sr-only">
+              Status
+            </label>
+            <select
+              id={`${ids}-s`}
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as StatusFilter);
+                reset();
+              }}
+              className={`${select} w-full`}
+            >
+              <option value="all">Solved or not</option>
+              <option value="todo">Not solved yet</option>
+              <option value="solved">Solved</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-[0.8125rem] text-muted" aria-live="polite">
+        {found.length === 0
+          ? "No rounds match. Clear a filter to see more."
+          : `Showing ${Math.min(shown, found.length)} of ${found.length}`}
+      </p>
+
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {found.slice(0, shown).map((entry, index) => (
+          <li key={entry.id} className="min-w-0">
+            <RoundCard
+              round={entry}
+              solved={Boolean(statusOf(entry, data)?.solved)}
+              tried={Boolean(statusOf(entry, data))}
+              delay={Math.min(index, 8) * 50}
+              onOpen={() => open(onNavigate, entry.id)}
+            />
+          </li>
+        ))}
+      </ul>
+      {shown < found.length && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShown((value) => value + PAGE)}
+            className="inline-flex h-11 items-center rounded-xl border border-line-strong px-5 text-[0.9375rem] font-semibold hover:border-ink"
+          >
+            Show {Math.min(PAGE, found.length - shown)} more
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const KIND_MARK: Record<RepoKind, { icon: string; tone: string }> = {
+  feature: { icon: "+", tone: "bg-signal text-on-signal" },
+  bug: { icon: "!", tone: "bg-[#b91c1c] text-white" },
+  extend: { icon: "↗", tone: "bg-ink text-canvas" },
+};
+
+function RoundCard({
+  round,
+  solved,
+  tried,
+  delay,
+  onOpen,
+}: {
+  round: RepoRound;
+  solved: boolean;
+  tried: boolean;
+  delay: number;
+  onOpen: () => void;
+}) {
+  const mark = KIND_MARK[round.kind];
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="fx-card dash-rise group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
+      style={{ "--dash-delay": `${delay}ms` } as CSSProperties}
+    >
+      <span className="flex items-center gap-2 border-b border-line bg-surface/70 px-4 py-2 font-mono text-[0.75rem] text-muted">
+        <span aria-hidden="true" className="flex gap-1">
+          <span className="size-2 rounded-full bg-[#ef4444]/70" />
+          <span className="size-2 rounded-full bg-[#f59e0b]/70" />
+          <span className="size-2 rounded-full bg-[#22c55e]/70" />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{round.company.toLowerCase()}-api</span>
+        {solved ? (
+          <span className="font-sans font-semibold text-success">Solved</span>
+        ) : tried ? (
+          <span className="font-sans font-semibold text-signal">In progress</span>
+        ) : null}
+      </span>
+      <span className="flex flex-1 flex-col p-4">
+        <span className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`grid size-6 place-items-center rounded-md text-[0.8125rem] font-bold ${mark.tone}`}
+          >
+            {mark.icon}
+          </span>
+          <span className="text-[0.75rem] font-semibold text-muted">{KIND[round.kind]}</span>
+          <span className="ml-auto">
+            <DifficultyLabel difficulty={round.difficulty} />
+          </span>
+        </span>
+        <span className="mt-2 block text-[1.0625rem] font-semibold break-words">{round.title}</span>
+        <span className="mt-1 block flex-1 text-[0.8125rem] text-muted">{round.summary}</span>
+        <span className="mt-3 flex flex-wrap gap-1.5">
+          {round.skills.map((skill) => (
+            <span
+              key={skill}
+              className="rounded bg-surface-strong px-1.5 py-0.5 text-[0.6875rem] text-muted"
+            >
+              {skill}
+            </span>
+          ))}
+        </span>
+        <span className="mt-3 flex items-center justify-between text-[0.75rem] text-muted">
+          <span>
+            {round.stack} · about {round.minutes} min
+          </span>
+          <span className="font-semibold text-ink transition-transform group-hover:translate-x-0.5">
+            Open repo →
+          </span>
+        </span>
+      </span>
+    </button>
   );
 }
 

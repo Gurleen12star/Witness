@@ -61,6 +61,8 @@ export type CodeAreaControls = {
   showSubmission: (results: CheckResult[]) => void;
   /** Opens an earlier run, read-only, ready to replay (a test's answers, after the results). */
   openRun: (id: string) => void;
+  /** Shows a file in the editor, as clicking its tab does (a repo round's explorer). */
+  openFile: (name: string) => void;
 };
 
 type Props = {
@@ -88,6 +90,10 @@ type Props = {
   onRan?: (result: RunResult) => void;
   /** Where the cursor is, for the coach. */
   onCursor?: (file: FilePath, line: number) => void;
+  /** The file to show first, when there is one (a repo round opens on its README). */
+  firstFile?: string;
+  /** Tells the page which file is open, whenever it changes. */
+  onActiveFile?: (file: FilePath | null) => void;
 };
 
 const runnerSrc = RUNNER_SRC;
@@ -112,6 +118,8 @@ export function CodeArea({
   controls,
   onRan,
   onCursor,
+  firstFile,
+  onActiveFile,
   panels,
 }: Props) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
@@ -140,7 +148,9 @@ export function CodeArea({
             a === ENTRY_FILE[language] ? -1 : b === ENTRY_FILE[language] ? 1 : a.localeCompare(b),
           )
       : FILE_NAMES.filter((name) => files[name] !== undefined);
-  const [active, setActive] = useState<FilePath>(names[0] ?? ENTRY_FILE[language]);
+  const [active, setActive] = useState<FilePath>(
+    firstFile && files[firstFile] !== undefined ? firstFile : (names[0] ?? ENTRY_FILE[language]),
+  );
   // When Witty writes in a file, that file opens, so the student sees the tinted lines.
   const [seenMarks, setSeenMarks] = useState(marks);
   if (marks !== seenMarks) {
@@ -151,6 +161,9 @@ export function CodeArea({
   const file: FilePath | null = names.includes(active)
     ? active
     : (names[0] ?? (project ? null : ENTRY_FILE[language]));
+  useEffect(() => {
+    onActiveFile?.(file);
+  }, [file, onActiveFile]);
   // The page the preview shows: index.html, or another page a link in it led to.
   const [entry, setEntry] = useState<FilePath>("index.html");
   const [making, setMaking] = useState<string | null>(null);
@@ -502,6 +515,9 @@ export function CodeArea({
       run: () => {
         if (!readOnly) void execute(editor.files, "run");
       },
+      openFile: (name) => {
+        if (editor.files[name] !== undefined) setActive(name);
+      },
       runForSubmit: () => (readOnly ? Promise.resolve(null) : execute(editor.files, "submit")),
       showSubmission: (results) => {
         setResult((previous) => (previous ? { ...previous, results } : previous));
@@ -647,7 +663,7 @@ export function CodeArea({
                 <FileIcon name={name} />
                 {/* One flex item, so the tab's name reads as the path with no gap in it. */}
                 <span>
-                  {slash >= 0 && <span className="opacity-60">{name.slice(0, slash + 1)}</span>}
+                  {slash >= 0 && <span className="text-muted">{name.slice(0, slash + 1)}</span>}
                   {name.slice(slash + 1)}
                 </span>
               </button>
@@ -1021,7 +1037,7 @@ const FILE_COLOURS: Record<string, string> = {
 };
 
 /** A small coloured mark for a file's type, as an editor's tabs show. */
-function FileIcon({ name }: { name: string }) {
+export function FileIcon({ name }: { name: string }) {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   const colour = FILE_COLOURS[extension] ?? "#6b7280";
   const label = extension === "jsx" ? "⚛" : extension.slice(0, 2).toUpperCase();
