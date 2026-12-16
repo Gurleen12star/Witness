@@ -1,5 +1,6 @@
-import type { Difficulty, Files, Task } from "@witness/shared";
+import type { Files, Task } from "@witness/shared";
 import { h, list, p, request } from "../helpers.js";
+import { generatedRounds } from "./generator.js";
 
 /**
  * Repo rounds: the AI-assisted codebase round that product companies now run before or beside
@@ -11,37 +12,8 @@ import { h, list, p, request } from "../helpers.js";
  * so a round works the same signed in or in the preview.
  */
 
-export type RepoKind = "feature" | "bug" | "extend";
-
-export type RepoQuestion = {
-  prompt: string;
-  options: string[];
-  /** The index of the right option. */
-  answer: number;
-  why: string;
-};
-
-export type RepoRound = {
-  id: string;
-  /** The graded task behind the round. */
-  taskId: string;
-  title: string;
-  /** The made-up company the repository belongs to. */
-  company: string;
-  kind: RepoKind;
-  stack: string;
-  difficulty: Difficulty;
-  minutes: number;
-  summary: string;
-  /** The skills the round tests, for its card. */
-  skills: string[];
-  /** A short map of the repository: each file and what it holds. */
-  tour: { path: string; about: string }[];
-  /** For Witty's Plan mode: the steps a good engineer would take, in words, never code. */
-  plan: string[];
-  /** After submitting: do you understand the change? */
-  questions: RepoQuestion[];
-};
+export type { RepoKind, RepoQuestion, RepoRound } from "./types.js";
+import type { RepoRound } from "./types.js";
 
 export const REPO_MODULE = "repo";
 
@@ -361,7 +333,7 @@ const EATS_STARTER: Files = {
 
 /* ------------------------------------------------------------------------ Rounds */
 
-export const REPO_ROUNDS: RepoRound[] = [
+const WRITTEN_ROUNDS: RepoRound[] = [
   {
     id: "shopkart-coupons",
     taskId: "r-shopkart-coupons",
@@ -595,9 +567,9 @@ const task = (
   tags: ["repo round", ...round.skills.map((skill) => skill.toLowerCase())],
 });
 
-const [shop, library, eats] = REPO_ROUNDS as [RepoRound, RepoRound, RepoRound];
+const [shop, library, eats] = WRITTEN_ROUNDS as [RepoRound, RepoRound, RepoRound];
 
-export const REPO_TASKS: Task[] = [
+const WRITTEN_TASKS: Task[] = [
   task(
     shop,
     SHOP_STARTER,
@@ -742,6 +714,17 @@ export const REPO_TASKS: Task[] = [
       "total = matches.length, pages = Math.ceil(total / limit), items = matches.slice((page - 1) * limit, page * limit).",
     ],
   ),
+];
+
+/** Every round: the three written ones first, then the 300 generated ones. */
+export const REPO_ROUNDS: RepoRound[] = [
+  ...WRITTEN_ROUNDS,
+  ...generatedRounds().map((entry) => entry.round),
+];
+
+export const REPO_TASKS: Task[] = [
+  ...WRITTEN_TASKS,
+  ...generatedRounds().map((entry) => entry.task),
 ];
 
 export const getRepoRound = (id: string): RepoRound | undefined =>

@@ -1,5 +1,6 @@
 import type { Files, TaskPrivate } from "@witness/shared";
 import { request } from "../helpers.js";
+import { generatedPrivate } from "./generator.private.js";
 import { REPO_TASKS } from "./rounds.js";
 
 const starterOf = (id: string): Files => REPO_TASKS.find((task) => task.id === id)?.starter ?? {};
@@ -233,6 +234,7 @@ const VADA = { id: 10, name: "Vada pav", category: "snacks", veg: true, price: 2
 const INVALID = { status: 400, body: { error: "Invalid query" } };
 
 export const REPO_PRIVATE: Record<string, TaskPrivate> = {
+  ...generatedPrivate(),
   "r-shopkart-coupons": {
     hiddenChecks: [
       request(

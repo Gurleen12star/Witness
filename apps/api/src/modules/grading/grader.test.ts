@@ -37,6 +37,18 @@ describe("grading on the server", () => {
     30_000,
   );
 
+  // A repo round's starter must fail a check the student can run, so Run shows the ticket's work.
+  it.each(quick.filter((id) => id.startsWith("r-")))(
+    "repo round %s: the starter fails a visible check",
+    async (id) => {
+      const task = getTask(id);
+      if (!task) throw new Error(id);
+      const results = await quickjsGrader.grade(task.starter, task.visibleChecks, task.language);
+      expect(results.some((result) => !result.passed)).toBe(true);
+    },
+    30_000,
+  );
+
   // One test per problem, so each has its own time limit and a failure names its problem.
   // The programs in Go, Java, C# and Python are built and run by `native/lang-practice.test.ts`.
   const quickPractice = Object.keys(PRACTICE_PRIVATE).filter((id) => {
