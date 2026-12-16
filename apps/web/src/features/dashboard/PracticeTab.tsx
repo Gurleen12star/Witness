@@ -13,6 +13,8 @@ import {
 } from "./model";
 import { Bar, DifficultyLabel, DoneMark, Panel, Pill, TabHeading } from "./parts";
 import { PRACTICE_META } from "./practice-meta";
+import { SheetPage, SheetsPanel } from "./Sheets";
+import { SHEET_PREFIX } from "./own-routes";
 
 type Props = { data: DashboardData; topic: string | null; onNavigate: (route: Route) => void };
 
@@ -351,6 +353,10 @@ function SegmentBar({ tally }: { tally: ReturnType<typeof practiceTally> }) {
  */
 export function PracticeTab({ data, topic, onNavigate }: Props) {
   if (topic === "all") return <AllProblems data={data} onNavigate={onNavigate} />;
+  if (topic?.startsWith(SHEET_PREFIX))
+    return (
+      <SheetPage data={data} sheetId={topic.slice(SHEET_PREFIX.length)} onNavigate={onNavigate} />
+    );
   if (topic && topic in PRACTICE_META)
     return <CoursePractice data={data} courseId={topic} onNavigate={onNavigate} />;
   return <PracticeSets data={data} onNavigate={onNavigate} />;
@@ -446,6 +452,11 @@ function PracticeSets({ data, onNavigate }: Omit<Props, "topic">) {
         </div>
       </Panel>
 
+      <SheetsPanel data={data} onNavigate={onNavigate} />
+
+      <h2 className="dash-rise text-[1.25rem] font-semibold tracking-[-0.01em]">
+        Practice by topic
+      </h2>
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {PRACTICE_COURSES.map((courseId, index) => {
           const meta = PRACTICE_META[courseId];

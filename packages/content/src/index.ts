@@ -493,3 +493,13 @@ export {
   type RoadmapLevel,
   type RoadmapStep,
 } from "./roadmaps.js";
+export {
+  companySheets,
+  resolveSheet,
+  SHEETS,
+  sheetsFor,
+  type Sheet,
+  type SheetKind,
+  type SheetSection,
+  type SheetSpec,
+} from "./sheets.js";
