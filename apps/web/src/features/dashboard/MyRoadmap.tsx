@@ -640,7 +640,7 @@ export function RoadmapBuilder({
             </Panel>
           )}
 
-          <Panel className="p-5 sm:p-6" label="Roadmap name">
+          <Panel className="p-5 sm:p-6" as="div">
             <label htmlFor={`${ids}-name`} className="block text-[0.875rem] font-semibold">
               Roadmap name
             </label>

@@ -352,6 +352,64 @@ for (const id of ["html-1-easy", "go-1-easy", "fastapi-1-easy"]) {
   });
 }
 
+test("an own roadmap from a syllabus is kept on the account", async ({ page }) => {
+  const problems = await signIn(page);
+  await page.goto("/dashboard/?tab=roadmaps&map=build-syllabus");
+  await page
+    .getByLabel("Or paste the syllabus")
+    .fill(
+      "Unit 1: HTML forms and tables, CSS flexbox\nUnit 2: JavaScript loops, DOM events\nUnit 3: Docker basics, Kubernetes",
+    );
+  await page.getByRole("button", { name: "Read my syllabus" }).click();
+  await page.getByRole("textbox", { name: "Roadmap name" }).fill("Semester 5 lab");
+  await page.getByRole("button", { name: "Save my roadmap" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Semester 5 lab" })).toBeVisible();
+  // It's the account's: a new page load reads it from the server.
+  await page.goto("/dashboard/?tab=roadmaps");
+  await expect(page.getByRole("button", { name: /Semester 5 lab/ })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a repo round is graded on the server, and its walkthrough opens after honest tries", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const problems = await signIn(page);
+  const id = "r-libraryhub-fines";
+  const task = getTask(id) as NonNullable<ReturnType<typeof getTask>>;
+  const solution = TASKS_PRIVATE[id]?.solution ?? {};
+  await page.goto(`/learn/?task=${id}`);
+  await expect(page.locator("#task-title")).toHaveText(task.title);
+  await submit(page);
+  await verdict(page, task.title, "Wrong answer", 1);
+  await submit(page);
+  await verdict(page, task.title, "Wrong answer", 2);
+
+  // Two honest tries: the step-by-step solution opens, with the reference answer from the server.
+  await page.getByRole("tab", { name: "Step-by-step solution" }).click();
+  await page.getByRole("button", { name: "Show the step-by-step solution" }).click();
+  await page.getByRole("button", { name: "Open the walkthrough" }).click();
+  await expect(page.getByText(/^Step 1\./)).toBeVisible();
+  await expect(page.getByText("A reference answer")).toBeVisible();
+  await expect(page.getByText("counts as if every hint was taken", { exact: false })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText(/scores as if every hint was taken/)).toBeVisible();
+
+  for (const [path, code] of Object.entries(solution)) {
+    if (code !== task.starter[path]) await enter(page, code ?? "", path);
+  }
+  await submit(page);
+  await verdict(page, task.title, "Accepted", 3);
+
+  // Solved: the round's understanding check opens on the dashboard.
+  await page.goto("/dashboard/?tab=repo&round=libraryhub-fines");
+  await expect(page.getByRole("group", { name: /Why did a book returned/ })).toBeVisible();
+  await page.getByRole("button", { name: /fineFor added 1/ }).click();
+  await expect(page.getByText(/^Right\./)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test("the profile is edited and kept", async ({ page }) => {
   const problems = await signIn(page);
   await page.goto("/dashboard/?tab=profile");
