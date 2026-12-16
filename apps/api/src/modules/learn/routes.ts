@@ -16,6 +16,7 @@ import {
 } from "./service.js";
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
+import { deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
 import { execTask, recordIntegrity, runSnippet, submitTask, takeHint } from "./tasks.js";
 import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
@@ -180,6 +181,24 @@ export function learnRoutes(app: FastifyInstance) {
       })
       .parse(request.body);
     return enrol(deps.db, user.id, courses, deps.clock.now());
+  });
+
+  /** The roadmap the student made from their syllabus or by hand. */
+  app.get("/my-roadmap", { preHandler: authenticate }, async (request) => ({
+    roadmap: await readMyRoadmap(deps.db, signedIn(request).user.id),
+  }));
+
+  app.put("/my-roadmap", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return { roadmap: await saveMyRoadmap(deps.db, user.id, request.body) };
+  });
+
+  app.delete("/my-roadmap", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    await deleteMyRoadmap(deps.db, user.id);
+    return { roadmap: null };
   });
 
   app.get("/practice", { preHandler: authenticate }, async (request) =>

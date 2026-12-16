@@ -68,6 +68,15 @@ import { SERVER_LESSONS } from "./server/lessons.js";
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
 
+export {
+  analyseSyllabus,
+  coursesIn,
+  isModuleId,
+  matchTopic,
+  moduleTitle,
+  splitSyllabus,
+  type SyllabusReading,
+} from "./syllabus.js";
 export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {

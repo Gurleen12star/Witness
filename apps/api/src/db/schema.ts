@@ -278,6 +278,13 @@ export interface ProfileDetailsTable {
   updated_at: UpdatedAt;
 }
 
+export interface CustomRoadmapsTable {
+  user_id: string;
+  /** The roadmap as `readCustomRoadmap` returns it. */
+  roadmap: ColumnType<unknown, string, string>;
+  updated_at: UpdatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   password_credentials: PasswordCredentialsTable;
@@ -303,6 +310,7 @@ export interface Database {
   github_pushes: GitHubPushesTable;
   course_enrolments: CourseEnrolmentsTable;
   profile_details: ProfileDetailsTable;
+  custom_roadmaps: CustomRoadmapsTable;
 }
 
 export type User = Selectable<UsersTable>;

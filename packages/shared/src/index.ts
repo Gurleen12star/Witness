@@ -21,3 +21,4 @@ export * from "./runtime/angular.js";
 export * from "./runtime/mongo.js";
 export * from "./runtime/sql.js";
 export * from "./runtime/stack.js";
+export * from "./syllabus.js";

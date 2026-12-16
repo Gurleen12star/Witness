@@ -246,6 +246,27 @@ export const DATABASES = [
   { id: "mysql", label: "MySQL", description: "Relational; common in service companies." },
 ] as const satisfies readonly Choice<string>[];
 
+/** How the roadmap is made: from the answers, from the college syllabus, or by hand. */
+export const ROADMAP_SOURCES = [
+  {
+    id: "plan",
+    label: "Plan it from my answers",
+    description: "Witness builds your roadmap from everything you've told it.",
+  },
+  {
+    id: "syllabus",
+    label: "Follow my college syllabus",
+    description: "Upload your course or lab syllabus; Witness matches every unit to its lessons.",
+  },
+  {
+    id: "manual",
+    label: "I'll build it myself",
+    description: "Pick the topics and their order yourself.",
+  },
+] as const satisfies readonly Choice<string>[];
+
+export type RoadmapSource = (typeof ROADMAP_SOURCES)[number]["id"];
+
 export type Experience = (typeof EXPERIENCE)[number]["id"];
 export type WebLevel = (typeof WEB_LEVELS)[number]["id"];
 export type Goal = (typeof GOALS)[number]["id"];
@@ -273,6 +294,8 @@ export type OnboardingAnswers = {
   stackMode: "decide" | "choose";
   /** Only when stackMode is "choose". */
   stack?: Stack;
+  /** How the student wants their roadmap made; added later, so older answers have none. */
+  roadmap?: RoadmapSource;
 };
 
 /** Answers so far, as the student goes; any of them may be missing. */
@@ -329,7 +352,8 @@ export function readDraft(
     single("style", STYLES) ??
     single("daily", DAILY_TARGETS) ??
     single("deadline", DEADLINES) ??
-    single("stackMode", STACK_MODES);
+    single("stackMode", STACK_MODES) ??
+    single("roadmap", ROADMAP_SOURCES);
   if (problem) return { ok: false, ...problem };
 
   if (value.goals !== undefined && value.goals !== null) {
@@ -375,6 +399,7 @@ export const ONBOARDING_MESSAGES: Record<OnboardingField, string> = {
   daily: "Choose how much time a day.",
   deadline: "Choose when you want to finish.",
   stackMode: "Choose your stack, or let Witness decide.",
+  roadmap: "Choose how to make your roadmap.",
   stack: "Choose your stack.",
   frontend: "Choose a front end.",
   backend: "Choose a back end.",
@@ -413,6 +438,7 @@ export function readAnswers(
     style: d.style,
     daily: d.daily,
     deadline: d.deadline,
+    ...(d.roadmap ? { roadmap: d.roadmap } : {}),
   };
   if (d.stackMode === "decide") return { ok: true, answers: { ...base, stackMode: "decide" } };
   const stack = d.stack ?? {};
