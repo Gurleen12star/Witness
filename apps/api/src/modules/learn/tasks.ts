@@ -9,12 +9,13 @@ import {
   summariseIntegrity,
   isNativeLanguage,
   scoreTask,
+  type Files,
   type Flowchart,
 } from "@witness/shared";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { Db } from "../../db/db.js";
-import { conflict } from "../../lib/errors.js";
+import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
 import { runMysql } from "../grading/native/mysql.js";
@@ -103,6 +104,61 @@ export async function takeHint(db: Db, userId: string, taskId: string): Promise<
     hintsTaken: task.hints.slice(0, number),
     hintsLeft: task.hints.length - number,
     cost: HINT_COSTS[number - 1] ?? 0,
+  };
+}
+
+/** How many failed submissions open the walkthrough before a task is solved. */
+export const WALKTHROUGH_AFTER = 2;
+
+export type Walkthrough = {
+  /** The way to think it through, step by step, in words. */
+  steps: string[];
+  /** Mistakes students often make here. */
+  mistakes: string[];
+  /** The reference answer, to compare with. */
+  solution: Files;
+  /** Opened before solving: it counted as taking every hint. */
+  early: boolean;
+};
+
+/**
+ * The step-by-step solution: open once a task is solved, or after a few honest tries. Opening it
+ * before solving counts as taking every hint, so the points stay fair.
+ */
+export async function openWalkthrough(
+  db: Db,
+  userId: string,
+  taskId: string,
+): Promise<Walkthrough> {
+  const task = await openTask(db, userId, taskId);
+  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId);
+  if (!secret) throw notFound("That task doesn't exist.");
+  const progress = await db
+    .selectFrom("task_progress")
+    .select(["failed_submissions", "solved_at"])
+    .where("user_id", "=", userId)
+    .where("task_id", "=", taskId)
+    .executeTakeFirst();
+  const solved = Boolean(progress?.solved_at);
+  if (!solved && (progress?.failed_submissions ?? 0) < WALKTHROUGH_AFTER) {
+    throw forbidden(
+      "walkthrough_locked",
+      `Submit ${WALKTHROUGH_AFTER} honest tries first. The walkthrough opens after that, or once you solve it.`,
+    );
+  }
+  if (!solved) {
+    await db
+      .updateTable("task_progress")
+      .set({ hints_used: task.hints.length })
+      .where("user_id", "=", userId)
+      .where("task_id", "=", taskId)
+      .execute();
+  }
+  return {
+    steps: task.hints,
+    mistakes: secret.commonMistakes,
+    solution: secret.solution,
+    early: !solved,
   };
 }
 

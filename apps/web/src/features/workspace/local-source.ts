@@ -65,7 +65,13 @@ import {
 } from "@/features/auth/demo";
 import type * as PracticeBank from "@witness/content/practice";
 import { judgeStatic } from "./run/compose";
-import { LearnError, type CoachMessage, type LearnSource, type SavedRun } from "./source";
+import {
+  LearnError,
+  WALKTHROUGH_AFTER,
+  type CoachMessage,
+  type LearnSource,
+  type SavedRun,
+} from "./source";
 
 /**
  * The preview's source: the bundled content, with progress in this browser. Only preview builds
@@ -519,6 +525,24 @@ export function localSource(): LearnSource {
     run(id) {
       const found = loadRuns().find((entry) => entry.id === id);
       return found ? Promise.resolve(found) : Promise.reject(notFound("run"));
+    },
+    async walkthrough(taskId) {
+      const task = await openTask(taskId);
+      if (!task) throw notFound("task");
+      const saved = load();
+      const entry = saved.tasks[taskId] ?? { points: 0, solved: false, hintsUsed: 0, failed: 0 };
+      if (!entry.solved && entry.failed < WALKTHROUGH_AFTER) {
+        throw new LearnError(
+          "refused",
+          `Submit ${WALKTHROUGH_AFTER} honest tries first. The walkthrough opens after that, or once you solve it.`,
+        );
+      }
+      if (!entry.solved) {
+        entry.hintsUsed = task.hints.length;
+        saved.tasks[taskId] = entry;
+        store(saved);
+      }
+      return { steps: task.hints, mistakes: [], solution: {}, early: !entry.solved };
     },
     async takeHint(taskId) {
       const task = await openTask(taskId);

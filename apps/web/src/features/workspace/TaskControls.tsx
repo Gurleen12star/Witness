@@ -3,6 +3,7 @@ import { flowchartProblems, HINT_COSTS, type Flowchart } from "@witness/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RichText } from "./blocks/RichText";
 import { WorkReport } from "./WorkReport";
+import { fixSteps } from "./feedback";
 
 type Props = {
   task: PublicTask;
@@ -234,10 +235,22 @@ export function SubmissionCard({
           ))}
         </ul>
       )}
-      {submission.flowchartProblems.length > 0 && (
+      {submission.passed && submission.flowchartProblems.length > 0 && (
         <p className="mt-2 text-[0.8125rem] text-ink/80">
           Flowchart: {submission.flowchartProblems[0]}
         </p>
+      )}
+      {!submission.passed && (
+        <div className="mt-3">
+          <p className="text-[0.875rem] font-semibold text-ink">Fix it step by step</p>
+          <ol className="mt-1.5 grid list-decimal gap-1 pl-5 text-[0.8125rem] text-ink/85">
+            {fixSteps(submission).map((step) => (
+              <li key={step} className="break-words">
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
       {submission.solved && !submission.passed && (
         <p className="mt-2 text-[0.8125rem] text-ink/80">

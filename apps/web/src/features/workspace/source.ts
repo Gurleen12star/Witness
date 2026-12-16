@@ -50,6 +50,8 @@ export interface LearnSource {
   runs(refId: string): Promise<RunSummary[]>;
   run(id: string): Promise<SavedRun>;
   takeHint(taskId: string): Promise<HintResult>;
+  /** The step-by-step solution: after solving, or after a few honest tries. */
+  walkthrough(taskId: string): Promise<Walkthrough>;
   /**
    * Submits a task for grading. The API grades on the server and ignores `browserResults`; the
    * preview, with no server, scores the visible tests the browser just ran.
@@ -106,6 +108,18 @@ export interface LearnSource {
     voice(refId: string): Promise<VoiceSession>;
   };
 }
+
+export type Walkthrough = {
+  steps: string[];
+  mistakes: string[];
+  /** The reference answer; empty in the preview, where it stays on the server. */
+  solution: Files;
+  /** Opened before solving, so it counted as taking every hint. */
+  early: boolean;
+};
+
+/** Failed submissions that open the walkthrough before a task is solved, as on the server. */
+export const WALKTHROUGH_AFTER = 2;
 
 export type CoachQuestion = {
   refId: string;
@@ -272,6 +286,8 @@ export function remoteSource(config: AuthConfig): LearnSource {
         .runs,
     run: async (id) =>
       (await call<{ run: SavedRun }>(config, `learn/runs/${encodeURIComponent(id)}`)).run,
+    walkthrough: (taskId) =>
+      call<Walkthrough>(config, `learn/tasks/${encodeURIComponent(taskId)}/walkthrough`, post()),
     takeHint: async (taskId) =>
       (
         await call<{ hint: HintResult }>(

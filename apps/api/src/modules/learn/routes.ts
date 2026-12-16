@@ -17,7 +17,14 @@ import {
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
-import { execTask, recordIntegrity, runSnippet, submitTask, takeHint } from "./tasks.js";
+import {
+  execTask,
+  openWalkthrough,
+  recordIntegrity,
+  runSnippet,
+  submitTask,
+  takeHint,
+} from "./tasks.js";
 import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from "./tests.js";
 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
@@ -123,6 +130,12 @@ export function learnRoutes(app: FastifyInstance) {
   app.get("/runs/:id", { preHandler: authenticate }, async (request) => {
     const { id } = z.object({ id: z.string().max(64) }).parse(request.params);
     return { run: await readRun(deps.db, signedIn(request).user.id, id) };
+  });
+
+  app.post("/tasks/:id/walkthrough", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return openWalkthrough(deps.db, user.id, params.parse(request.params).id);
   });
 
   app.post("/tasks/:id/hints", { preHandler: authenticate }, async (request) => {

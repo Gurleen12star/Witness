@@ -47,6 +47,7 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
+import { ThinkFirst } from "./ThinkFirst";
 import { TaskClock } from "./TaskClock";
 import { SubmissionPage } from "./SubmissionPage";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
@@ -386,6 +387,27 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const noteSeconds = useCallback((value: number) => {
     seconds.current = value;
   }, []);
+
+  /** The step-by-step solution. Opened before solving, every hint counts as taken. */
+  async function openWalkthrough() {
+    if (content.kind !== "task") throw new Error("No task is open.");
+    const walkthrough = await source.walkthrough(content.task.id);
+    if (walkthrough.early) {
+      setContent((current) =>
+        current.kind === "task"
+          ? {
+              ...current,
+              task: {
+                ...current.task,
+                hintsTaken: walkthrough.steps,
+                hintsLeft: 0,
+              },
+            }
+          : current,
+      );
+    }
+    return walkthrough;
+  }
 
   async function takeHint() {
     if (content.kind !== "task") return;
@@ -740,6 +762,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                   )}
                   <TaskPanel task={content.task} progress={content.progress}>
                     <HintList hints={content.task.hintsTaken} />
+                    <ThinkFirst
+                      task={content.task}
+                      progress={content.progress}
+                      onWalkthrough={openWalkthrough}
+                    />
                     {submission && (
                       <SubmissionCard
                         submission={submission}

@@ -516,3 +516,11 @@ export {
   type RepoQuestion,
   type RepoRound,
 } from "./repo/rounds.js";
+export {
+  checkLogic,
+  LOGIC_STEPS,
+  syntaxFor,
+  type LogicCheck,
+  type SyntaxCard,
+  type SyntaxSheet,
+} from "./syntax.js";

@@ -34,6 +34,8 @@ const SAYS: Record<StepId, Record<string, string>> = {
     lecture: "Lecture first, then code. Got it.",
     code: "Hands on the keyboard from minute one.",
     project: "We'll learn by building something real.",
+    logic_first: "Think it through, then code it. Smart.",
+    syntax_first: "The how-to-write first, then the problems.",
   },
   daily: {
     min_15: "15 minutes a day adds up fast.",

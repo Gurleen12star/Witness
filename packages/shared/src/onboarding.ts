@@ -167,6 +167,16 @@ export const STYLES = [
     label: "Project based",
     description: "Build one real app, learning each piece when it's needed.",
   },
+  {
+    id: "logic_first",
+    label: "Logic first",
+    description: "Work out the steps in plain words, then turn them into code.",
+  },
+  {
+    id: "syntax_first",
+    label: "Syntax first",
+    description: "Learn how each piece of code is written before solving with it.",
+  },
 ] as const satisfies readonly Choice<string>[];
 
 export const DAILY_TARGETS = [

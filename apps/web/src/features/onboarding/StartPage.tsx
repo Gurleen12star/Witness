@@ -640,6 +640,15 @@ function PlanFor(
 ) {
   const complete = readAnswers(props.answers);
   if (!complete.ok) return null;
+  // Tasks open on the helper that matches how the student said they learn.
+  try {
+    if (complete.answers.style === "logic_first")
+      localStorage.setItem("witness-think-tab", "logic");
+    if (complete.answers.style === "syntax_first")
+      localStorage.setItem("witness-think-tab", "syntax");
+  } catch {
+    // Storage may be off; tasks then open on the logic helper.
+  }
   // A student who chose their syllabus, or to build it themselves, goes straight to that.
   const map =
     complete.answers.roadmap === "syllabus"

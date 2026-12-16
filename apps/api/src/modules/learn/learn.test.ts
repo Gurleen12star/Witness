@@ -263,6 +263,43 @@ describe("tasks: hints, submitting and scoring", () => {
     expect((await c.post("/learn/tasks/js-2-hard/hints")).statusCode).toBe(200);
   });
 
+  it("opens the step-by-step walkthrough only after honest tries, at the cost of every hint", async () => {
+    const c = await open();
+    const wrong = 'function grade(marks) {\n  return "A";\n}';
+    const locked = await c.post("/learn/tasks/js-2-hard/walkthrough");
+    expect(locked.statusCode).toBe(403);
+    expect(locked.json().error.code).toBe("walkthrough_locked");
+    let opened = locked;
+    let tries = 0;
+    while (opened.statusCode !== 200 && tries < 6) {
+      await c.post("/learn/tasks/js-2-hard/submit", {
+        files: { "script.js": wrong },
+        flowchart: chart,
+      });
+      tries += 1;
+      opened = await c.post("/learn/tasks/js-2-hard/walkthrough");
+    }
+    expect(tries).toBeGreaterThanOrEqual(2);
+    const walkthrough = opened.json();
+    expect(walkthrough.early).toBe(true);
+    expect(walkthrough.steps).toHaveLength(3);
+    expect(walkthrough.solution["script.js"]).toContain("function grade");
+    const { task } = (await c.get("/learn/tasks/js-2-hard")).json();
+    expect(task.hintsLeft).toBe(0);
+    // Tests never open one.
+    expect((await c.post("/learn/tasks/js-ft-1/walkthrough")).statusCode).toBe(404);
+  });
+
+  it("opens the walkthrough straight away once solved, at no cost", async () => {
+    const c = await open();
+    await c.post("/learn/tasks/js-2-hard/submit", {
+      files: { "script.js": good },
+      flowchart: chart,
+    });
+    const walkthrough = (await c.post("/learn/tasks/js-2-hard/walkthrough")).json();
+    expect(walkthrough.early).toBe(false);
+  });
+
   it("gives hints one at a time, three at most, each costing more", async () => {
     const c = await open();
     const first = (await c.post("/learn/tasks/js-2-hard/hints")).json().hint;
