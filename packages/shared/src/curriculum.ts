@@ -99,13 +99,18 @@ export type FileName = (typeof FILE_NAMES)[number];
 export type FilePath = string;
 export type Files = { [path: FilePath]: string | undefined };
 
-/** A lower-case folder name. A Next.js route folder may be `[id]`. */
-const DIR = String.raw`(?:[a-z0-9\[\]][a-z0-9_\[\]-]{0,31}\/){0,3}`;
+/**
+ * Lower-case folder names, at most five deep. A Next.js route folder may be `[id]` or a catch-all
+ * `[...slug]`.
+ */
+const DIR = String.raw`(?:(?:[a-z0-9\[][a-z0-9_\[\]-]{0,31}|\[\.\.\.[a-z0-9_-]{1,24}\])\/){0,5}`;
 
-/** Lower-case folders and a name ending .html, .css, .js, .jsx, .ts or .sql; at most three folders deep. */
+/** A name that starts lower-case (camelCase is fine) and ends in a known extension. */
 const FILE_PATH = new RegExp(
-  `^${DIR}[a-z0-9][a-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json)$`,
+  `^${DIR}[a-z0-9][A-Za-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json|md)$`,
 );
+/** A repository's README, the one capitalised name every codebase has. */
+const README_PATH = new RegExp(`^${DIR}README\\.md$`);
 /** Components are the exception: a capital letter first, as in `components/Card.jsx` or `Card.vue`. */
 const COMPONENT_PATH = new RegExp(`^${DIR}[A-Z][A-Za-z0-9]{0,47}\\.(?:jsx|tsx|vue)$`);
 
@@ -114,9 +119,13 @@ const CLASS_PATH = /^(?:[a-z0-9][a-z0-9_-]{0,31}\/){0,3}[A-Za-z][A-Za-z0-9_]{0,4
 
 export function isFilePath(path: string): boolean {
   return (
-    (FILE_PATH.test(path) || COMPONENT_PATH.test(path) || CLASS_PATH.test(path)) &&
-    !path.includes("..") &&
-    !path.includes("./")
+    (FILE_PATH.test(path) ||
+      COMPONENT_PATH.test(path) ||
+      CLASS_PATH.test(path) ||
+      README_PATH.test(path)) &&
+    // ".." climbs out of the project; a Next.js catch-all folder `[...slug]` is the one exception.
+    !path.replace(/\[\.\.\.[a-z0-9_-]+\]/g, "x").includes("..") &&
+    !path.replace(/\[\.\.\.[a-z0-9_-]+\]/g, "x").includes("./")
   );
 }
 

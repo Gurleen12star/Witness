@@ -203,11 +203,21 @@ describe("files from the browser", () => {
       "Caps.html",
       "x.php",
       "a b.html",
-      "a/b/c/d/e.html",
+      "a/b/c/d/e/f/g.html",
       ".hidden.css",
       "x",
     ])
       expect(isFilePath(bad), bad).toBe(false);
+    // Real projects: a hook in camelCase, Next.js dynamic and catch-all routes, a README.
+    for (const good of [
+      "useCounter.js",
+      "app/api/students/[id]/route.js",
+      "app/docs/[...slug]/page.jsx",
+      "README.md",
+      "routes/orders.js",
+    ])
+      expect(isFilePath(good), good).toBe(true);
+    expect(isFilePath("app/[...slug]/../x.js")).toBe(false);
     const many = Object.fromEntries(
       Array.from({ length: MAX_FILES + 1 }, (_, i) => [`p${i}.html`, ""]),
     );
