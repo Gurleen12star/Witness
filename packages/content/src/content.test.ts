@@ -219,6 +219,14 @@ describe("courses", () => {
     }
   });
 
+  it("give every course with level tests a final test across all its levels", () => {
+    for (const course of COURSES) {
+      if (!course.levels.every((level) => level.test.sets.length)) continue;
+      expect(course.finalTest.sets.length, course.id).toBeGreaterThan(0);
+      for (const set of course.finalTest.sets) expect(new Set(set).size).toBe(set.length);
+    }
+  });
+
   it("outline tests by size, never by question", () => {
     const outline = outlineOf(COURSES[0]!);
     expect(outline.levels[0]!.test).toEqual({

@@ -66,9 +66,27 @@ function course(
       title: "Final test",
       minutes: 90,
       passMark: 60,
-      sets: tests.final ?? [],
+      sets: tests.final ?? finalFromLevels(tests),
     },
   };
+}
+
+/**
+ * A final test made from the level tests when a course has none of its own: two sets, each with
+ * questions from every level, so it covers the whole course and a retake gets different ones.
+ */
+export function finalFromLevels(tests: Partial<Record<LevelId, string[][]>>): string[][] {
+  const f = tests.foundation;
+  const i = tests.intermediate;
+  const a = tests.advanced;
+  const full = (sets: string[][] | undefined): sets is string[][] =>
+    Boolean(sets && sets.length >= 2 && sets.every((set) => set.length >= 2));
+  if (!full(f) || !full(i) || !full(a)) return [];
+  const last = (set: string[]) => set[set.length - 1]!;
+  return [0, 1].map((n) => {
+    const m = 1 - n;
+    return [last(f[n]!), i[m]![1]!, a[n]![0]!, last(a[m]!)];
+  });
 }
 
 /**
