@@ -121,7 +121,8 @@ test("a tight deadline offers the daily time that meets it", async ({ page }) =>
     [/None yet/, "How well do you know"],
     [/New to it/, "What do you want"],
   ] as const) {
-    await page.getByRole("radio", { name }).click({ force: true });
+    // Tap the card, as a person does: the radio inside it is visually hidden.
+    await page.locator("form label").filter({ hasText: name }).first().click();
     await expect(question(page)).toContainText(next);
   }
   await page.getByRole("checkbox", { name: /Get placed/ }).check({ force: true });
@@ -132,10 +133,15 @@ test("a tight deadline offers the daily time that meets it", async ({ page }) =>
     [/30 minutes/, "When do you want"],
     [/In 3 months/, "Your language and stack"],
   ] as const) {
-    await page.getByRole("radio", { name }).click({ force: true });
+    // Tap the card, as a person does: the radio inside it is visually hidden.
+    await page.locator("form label").filter({ hasText: name }).first().click();
     await expect(question(page)).toContainText(next);
   }
-  await page.getByRole("radio", { name: /Decide for me/ }).click({ force: true });
+  await page
+    .locator("form label")
+    .filter({ hasText: /Decide for me/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { name: "How should we make your roadmap?" }),
