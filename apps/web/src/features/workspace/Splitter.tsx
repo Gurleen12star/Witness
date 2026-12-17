@@ -65,11 +65,11 @@ export function Splitter({ label, value, min, max, onDrag, onDragStart, onStep, 
       tabIndex={0}
       onPointerDown={start}
       onKeyDown={key}
-      className="group relative z-10 -mx-[3px] w-[7px] shrink-0 cursor-col-resize touch-none focus-visible:outline-none"
+      className="group relative z-10 -mx-[3px] w-[7px] shrink-0 cursor-col-resize touch-none focus-visible:outline-none xl:mx-0 xl:w-2.5"
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-[3px] w-px bg-line transition-[background-color,width,left] duration-150 group-hover:left-[2px] group-hover:w-[3px] group-hover:bg-signal/60 group-focus-visible:left-[2px] group-focus-visible:w-[3px] group-focus-visible:bg-signal"
+        className="absolute inset-y-0 left-[2px] w-[3px] rounded-full bg-transparent transition-colors duration-150 group-hover:bg-signal/60 group-focus-visible:bg-signal xl:inset-y-3 xl:left-1"
       />
     </div>
   );

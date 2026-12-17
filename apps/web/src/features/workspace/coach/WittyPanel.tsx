@@ -123,9 +123,6 @@ export function WittyPanel({
   const off = mode === "test";
   const [meter] = useState(createLevelMeter);
   // A smaller Witty on short screens, so the conversation keeps its room.
-  const [orbSize] = useState(() =>
-    typeof window !== "undefined" && window.innerHeight < 760 ? 96 : 128,
-  );
   const streams = useRef<{ microphone: MediaStream | null; witty: MediaStream | null }>({
     microphone: null,
     witty: null,
@@ -385,8 +382,30 @@ export function WittyPanel({
       data-tour="coach"
       className="flex h-full min-h-0 flex-col bg-canvas"
     >
-      <header className="witty-hero relative shrink-0 border-b border-line px-4 pt-3 pb-4">
-        <div className="absolute top-2 right-2 flex gap-0.5">
+      <header className="witty-hero relative flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
+        <WittyOrb
+          mood={off ? "off" : mood}
+          size={52}
+          meter={meter}
+          follow
+          className="-my-1 shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 id="coach-title" className="truncate text-[0.9375rem] font-semibold text-ink">
+            {mode === "repo" ? "AI assistant" : "Witty"}
+          </h2>
+          <p
+            className="mt-0.5 flex items-center gap-1.5 text-[0.75rem] font-medium text-ink/80"
+            aria-live="polite"
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 shrink-0 rounded-full ${off ? "bg-line-strong" : mood === "idle" || mood === "happy" ? "bg-success" : "animate-pulse bg-signal"}`}
+            />
+            <span className="truncate">{STATUS[off ? "off" : mood]}</span>
+          </p>
+        </div>
+        <div className="-mr-1.5 flex shrink-0 gap-0.5">
           {!off && (
             <button
               type="button"
@@ -430,32 +449,16 @@ export function WittyPanel({
             </button>
           )}
         </div>
-        <div className="flex flex-col items-center text-center">
-          <WittyOrb mood={off ? "off" : mood} size={orbSize} meter={meter} follow />
-          <h2 id="coach-title" className="-mt-1 text-[1rem] font-semibold text-ink">
-            Witty
-          </h2>
-          <p
-            className="mt-0.5 flex items-center gap-1.5 text-[0.75rem] font-medium text-ink/80"
-            aria-live="polite"
-          >
-            <span
-              aria-hidden="true"
-              className={`size-1.5 rounded-full ${off ? "bg-line-strong" : mood === "idle" || mood === "happy" ? "bg-success" : "animate-pulse bg-signal"}`}
-            />
-            {STATUS[off ? "off" : mood]}
-          </p>
-          <p className="mt-1 max-w-[30ch] text-[0.75rem] break-words text-muted">
-            {coachRule(mode, submitted)}
-          </p>
-        </div>
       </header>
+      <p className="shrink-0 border-b border-line px-4 py-2 text-[0.75rem] break-words text-muted">
+        {coachRule(mode, submitted)}
+      </p>
 
       {mode === "repo" && (
         <div
           role="radiogroup"
           aria-label="How Witty helps"
-          className="grid shrink-0 grid-cols-3 gap-1 border-b border-line bg-surface p-1.5"
+          className="mx-3 mt-3 grid shrink-0 grid-cols-3 gap-1 rounded-lg bg-surface p-1"
         >
           {ASSISTS.map((entry) => (
             <button
@@ -602,78 +605,95 @@ export function WittyPanel({
             </p>
           )}
 
-          <form onSubmit={onSubmit} className="shrink-0 border-t border-line p-3">
+          <form onSubmit={onSubmit} className="shrink-0 p-3">
             <label htmlFor={inputId} className="sr-only">
               Ask Witty
             </label>
-            <textarea
-              id={inputId}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={onKeyDown}
-              rows={2}
-              maxLength={1000}
-              placeholder={
-                inCall ? "Voice is on: just talk, or type here." : "Ask, or press the mic and talk"
-              }
-              className="block w-full resize-none rounded-lg border border-line-strong bg-canvas px-3 py-2 text-[0.875rem] text-ink outline-none placeholder:text-muted focus:border-ink"
-            />
-            <div className="mt-2 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void talk()}
-                aria-pressed={listening || inCall}
-                aria-label={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
-                title={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
-                className={`witty-mic relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors ${listening || inCall ? "witty-mic-live bg-signal text-on-signal" : "bg-ink text-canvas hover:bg-ink/85"}`}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  className="size-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
+            <div className="rounded-xl border border-line-strong bg-canvas transition-colors focus-within:border-ink">
+              <textarea
+                id={inputId}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={onKeyDown}
+                rows={2}
+                maxLength={1000}
+                placeholder={
+                  inCall
+                    ? "Voice is on: just talk, or type here."
+                    : "Ask, or press the mic and talk"
+                }
+                className="block w-full resize-none rounded-t-xl bg-transparent px-3 pt-2.5 pb-1 text-[0.875rem] text-ink outline-none placeholder:text-muted"
+              />
+              <div className="flex items-center gap-1.5 px-2 pb-2">
+                <button
+                  type="button"
+                  onClick={() => void talk()}
+                  aria-pressed={listening || inCall}
+                  aria-label={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
+                  title={inCall ? "End voice" : listening ? "Stop listening" : "Talk to Witty"}
+                  className={`witty-mic relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors ${listening || inCall ? "witty-mic-live bg-signal text-on-signal" : "bg-ink text-canvas hover:bg-ink/85"}`}
                 >
-                  {inCall ? (
-                    <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
-                  ) : (
-                    <>
-                      <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
-                      <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" />
-                    </>
-                  )}
-                </svg>
-              </button>
-              <select
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as VoiceLanguage)}
-                aria-label="Voice language"
-                className="h-9 min-w-0 rounded-md border border-line bg-canvas px-1.5 text-[0.75rem] text-ink"
-              >
-                {LANGUAGES.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <label className="flex min-w-0 items-center gap-1 text-[0.75rem] text-muted">
-                <input
-                  type="checkbox"
-                  checked={speakReplies}
-                  onChange={(event) => setSpeakReplies(event.target.checked)}
-                  className="accent-[var(--signal)]"
-                />
-                Read aloud
-              </label>
-              <button
-                type="submit"
-                disabled={!draft.trim() || mood === "thinking"}
-                className="ml-auto h-9 shrink-0 rounded-lg bg-ink px-3 text-[0.8125rem] font-semibold text-canvas disabled:opacity-40"
-              >
-                Send
-              </button>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  >
+                    {inCall ? (
+                      <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+                    ) : (
+                      <>
+                        <rect x="5.5" y="1.5" width="5" height="8" rx="2.5" />
+                        <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" />
+                      </>
+                    )}
+                  </svg>
+                </button>
+                <select
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value as VoiceLanguage)}
+                  aria-label="Voice language"
+                  className="h-8 min-w-0 rounded-md border border-transparent bg-transparent px-1 text-[0.75rem] text-muted hover:border-line hover:text-ink"
+                >
+                  {LANGUAGES.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  aria-pressed={speakReplies}
+                  onClick={() => setSpeakReplies((value) => !value)}
+                  aria-label="Read replies aloud"
+                  title="Read replies aloud"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink aria-pressed:bg-signal-soft aria-pressed:text-ink"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2.5 6v4h2.5L8.5 13V3L5 6z" />
+                    <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6 6 0 0 1 0 9" />
+                  </svg>
+                </button>
+                <button
+                  type="submit"
+                  disabled={!draft.trim() || mood === "thinking"}
+                  className="ml-auto h-8 shrink-0 rounded-lg bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition-opacity hover:bg-ink/85 disabled:opacity-40"
+                >
+                  Send
+                </button>
+              </div>
             </div>
           </form>
         </>

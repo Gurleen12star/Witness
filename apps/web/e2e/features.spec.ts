@@ -124,28 +124,60 @@ test("a repo round: the brief, the repository in the workspace, and Witty's Plan
 
   await page.getByRole("link", { name: "Start the round" }).click();
   await expect(page).toHaveURL(/learn\/\?task=r-libraryhub-fines/);
-  // The whole repository is open in an explorer, like an editor.
-  const tree = page.getByRole("tree", { name: "Files" });
-  await expect(tree).toBeVisible({ timeout: 30_000 });
-  for (const name of ["README.md", "package.json", "fines.js", "dates.js", "store.js"]) {
-    await expect(tree.getByRole("button", { name, exact: true })).toBeVisible();
-  }
-  await tree.getByRole("button", { name: "fines.js", exact: true }).click();
-  await expect(
-    page.getByRole("tab", { name: /services\/fines\.js/, selected: true }),
-  ).toBeVisible();
-  // On a phone or tablet the editor took over the screen; the bottom bar brings the task back.
+  // A calm three-part room: the brief, the repository and the AI assistant.
+  await expect(page.getByRole("link", { name: "Repo rounds" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Run checks" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit", exact: true })).toBeVisible();
   const panes = page.getByRole("navigation", { name: "Workspace" });
-  if (await panes.isVisible()) await panes.getByRole("button", { name: "Task" }).click();
-  await page.getByRole("tab", { name: "Ticket" }).click();
+  const phone = await panes.isVisible();
+  const brief = page.getByRole("region", { name: "Brief" });
+  await expect(brief.locator("#task-title")).toHaveText(/LibraryHub: Fix the late fine bug/);
+  // The ticket reads as numbered requirements, with the API the checks call and the checks.
+  await expect(brief.getByText("R1", { exact: true })).toBeVisible();
+  await expect(brief.getByRole("heading", { name: "API contract" })).toBeVisible();
+  await expect(brief.getByText("POST", { exact: true }).first()).toBeVisible();
+  await expect(brief.getByRole("heading", { name: "Supplied checks" })).toBeVisible();
+  await expectAccessible(page, "repo brief");
+  await expectNoSpill(page, "repo brief");
+
+  // The repository's map in the brief opens a file in the editor.
+  await brief.getByRole("button", { name: /services\/fines\.js/ }).click();
   await expect(
-    page.getByRole("heading", { name: /LibraryHub: Fix the late fine bug/ }),
+    page.getByRole("tab", { name: "fines.js in services", selected: true }),
   ).toBeVisible();
+  // The whole repository is open in an explorer, like an editor (a file picker on a phone).
+  const tree = page.getByRole("tree", { name: "Files" });
+  if (await tree.isVisible()) {
+    for (const name of ["README.md", "package.json", "fines.js", "dates.js", "store.js"]) {
+      await expect(tree.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await tree.getByRole("button", { name: "dates.js", exact: true }).click();
+  } else {
+    await page.getByLabel("File", { exact: true }).selectOption("utils/dates.js");
+  }
+  const dates = page.getByRole("tab", { name: "dates.js in utils" });
+  await expect(dates).toHaveAttribute("aria-selected", "true");
+  // Only opened files have tabs, and each closes: Delete from the keyboard, × with the mouse.
+  await dates.focus();
+  await page.keyboard.press("Delete");
+  await expect(dates).toHaveCount(0);
+  await page.locator('[data-close-tab="services/fines.js"]').click();
+  await expect(page.getByRole("tab", { name: "fines.js in services" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "README.md" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await expectAccessible(page, "repo workspace");
+  await expectNoSpill(page, "repo workspace");
+
+  // Submissions have their own tab in the brief.
+  if (phone) await panes.getByRole("button", { name: "Brief" }).click();
+  await brief.getByRole("tab", { name: "Submissions" }).click();
+  await expect(brief.getByText("Nothing submitted yet")).toBeVisible();
 
   // Witty works like the round's AI: Plan gives the steps one at a time.
+  if (phone) await panes.getByRole("button", { name: "Assistant" }).click();
   const witty = page.getByRole("radiogroup", { name: "How Witty helps" });
-  if (await panes.isVisible()) await panes.getByRole("button", { name: "Witty" }).click();
   await witty.getByRole("radio", { name: "Plan" }).click();
   await page.getByRole("button", { name: "Plan the ticket" }).click();
   await expect(page.getByText(/Step 1 of 5: Reproduce each bug/)).toBeVisible();

@@ -13,10 +13,26 @@ type Props = {
   onSubmit: () => void;
   /** Opens the submissions page: the verdicts, chart and code of every past submission. */
   onSubmissions: () => void;
+  /**
+   * A repo round's top bar: Run checks sits between Hint and Submit, and the submissions live
+   * in the brief's own tab instead of a button here.
+   */
+  onRunChecks?: (() => void) | undefined;
+  running?: boolean;
 };
 
 /** Hint and Submit, beside Run. Each asks first, because each has a cost or is final. */
-export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmissions }: Props) {
+export function TaskControls({
+  task,
+  flowchart,
+  busy,
+  onHint,
+  onSubmit,
+  onSubmissions,
+  onRunChecks,
+  running = false,
+}: Props) {
+  const bar = onRunChecks !== undefined;
   const [asking, setAsking] = useState<"hint" | "submit" | null>(null);
   const nextCost = HINT_COSTS[task.hintsTaken.length] ?? 0;
   const problems = task.flowchartRequired
@@ -32,7 +48,8 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         type="button"
         onClick={() => setAsking("hint")}
         disabled={task.hintsLeft === 0 || busy !== null}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink disabled:opacity-45"
+        title={bar ? `Hint (${task.hintsLeft} left)` : undefined}
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink disabled:opacity-45 ${bar ? "h-9 px-2.5 hover:bg-surface" : "h-8 border border-line-strong bg-canvas px-2.5 hover:border-ink"}`}
       >
         <svg
           aria-hidden="true"
@@ -45,40 +62,63 @@ export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmis
         >
           <path d="M6 13h4M6.5 15h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2V11h4v-.1c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z" />
         </svg>
-        {busy === "hint"
-          ? "Getting a hint…"
-          : task.hintsLeft === 0
-            ? "No hints left"
-            : `Hint (${task.hintsLeft} left)`}
+        <span className={bar ? "hidden 2xl:inline" : undefined}>
+          {busy === "hint"
+            ? "Getting a hint…"
+            : task.hintsLeft === 0
+              ? "No hints left"
+              : `Hint (${task.hintsLeft} left)`}
+        </span>
+        {bar && (
+          <span className="hidden sm:inline 2xl:hidden">
+            Hint<span className="sr-only"> ({task.hintsLeft} left)</span>
+          </span>
+        )}
       </button>
+      {bar && (
+        <button
+          type="button"
+          onClick={onRunChecks}
+          disabled={running || busy !== null}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 text-[0.8125rem] font-semibold text-ink transition-colors hover:border-ink disabled:opacity-50"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+            <path d="M4.5 3v10l8-5z" />
+          </svg>
+          {running ? "Running…" : "Run checks"}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setAsking("submit")}
         disabled={busy !== null}
-        className="inline-flex h-8 shrink-0 items-center rounded-md bg-signal px-3 text-[0.8125rem] font-semibold text-on-signal hover:opacity-90 disabled:opacity-45"
+        className={`inline-flex shrink-0 items-center bg-signal text-[0.8125rem] font-semibold text-on-signal hover:opacity-90 disabled:opacity-45 ${bar ? "h-9 rounded-lg px-4" : "h-8 rounded-md px-3"}`}
       >
         {busy === "submit" ? "Grading…" : "Submit"}
       </button>
-      <button
-        type="button"
-        onClick={onSubmissions}
-        aria-label="Submissions"
-        title="Submissions"
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium hover:border-ink hover:bg-surface"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
+      {!bar && (
+        <button
+          type="button"
+          onClick={onSubmissions}
+          aria-label="Submissions"
+          title="Submissions"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium hover:border-ink hover:bg-surface"
         >
-          <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
-        </svg>
-        <span className="hidden 2xl:inline">Submissions</span>
-      </button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          >
+            <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
+          </svg>
+          <span className="hidden 2xl:inline">Submissions</span>
+        </button>
+      )}
       <Confirm
         open={asking === "hint"}
         title="Take a hint?"

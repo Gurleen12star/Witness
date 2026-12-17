@@ -75,6 +75,8 @@ export function applyTheme(dark: boolean) {
       "editor.background": css("--canvas", dark ? "#000000" : "#ffffff"),
       "editor.foreground": css("--ink", dark ? "#f5f5f5" : "#0a0a0a"),
       "editorLineNumber.foreground": css("--muted", dark ? "#a1a1a1" : "#5c5c5a"),
+      // The last empty line's number is dimmed by default: too faint to read.
+      "editorLineNumber.dimmedForeground": css("--muted", dark ? "#a1a1a1" : "#5c5c5a"),
       "editorLineNumber.activeForeground": css("--ink", dark ? "#f5f5f5" : "#0a0a0a"),
       "editor.lineHighlightBackground": dark ? "#111111" : "#f7f7f6",
       "editorCursor.foreground": css("--signal", dark ? "#ff6b1a" : "#c2410c"),

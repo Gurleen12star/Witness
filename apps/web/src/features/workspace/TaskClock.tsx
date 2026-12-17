@@ -10,10 +10,12 @@ export function TaskClock({
   startAt,
   paused,
   onTick,
+  className = "",
 }: {
   startAt: number;
   paused: boolean;
   onTick: (seconds: number) => void;
+  className?: string;
 }) {
   const seconds = useActiveSeconds(startAt, paused, onTick);
   // A new task starts from its own saved time, not the last task's.
@@ -25,7 +27,7 @@ export function TaskClock({
   const rest = String(seconds % 60).padStart(2, "0");
   return (
     <span
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] text-muted tabular-nums"
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] text-muted tabular-nums ${className}`}
       title={`Time on this task: ${formatDuration(seconds)}${paused ? " (stopped: solved)" : ""}`}
     >
       <svg

@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
@@ -94,6 +95,11 @@ type Props = {
   firstFile?: string;
   /** Tells the page which file is open, whenever it changes. */
   onActiveFile?: (file: FilePath | null) => void;
+  /**
+   * "card": a repo round's editor, inside its card beside the file tree. One quiet row of tabs;
+   * Run lives in the round's top bar as Run checks.
+   */
+  chrome?: "full" | "card";
 };
 
 const runnerSrc = RUNNER_SRC;
@@ -120,6 +126,7 @@ export function CodeArea({
   onCursor,
   firstFile,
   onActiveFile,
+  chrome = "full",
   panels,
 }: Props) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
@@ -164,6 +171,27 @@ export function CodeArea({
   useEffect(() => {
     onActiveFile?.(file);
   }, [file, onActiveFile]);
+  const card = chrome === "card";
+  // In a card, as in an editor, only the files the student opened have tabs; the tree has the rest.
+  const [opened, setOpened] = useState<FilePath[]>(() => (file ? [file] : []));
+  if (card && file && !opened.includes(file)) setOpened([...opened, file]);
+  const tabNames = card ? opened.filter((name) => names.includes(name)) : names;
+  const tabList = useRef<HTMLDivElement>(null);
+  // The open file's tab is always in view, however many tabs the strip holds.
+  useEffect(() => {
+    tabList.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [file, tabNames.length]);
+  const closeTab = (name: FilePath) => {
+    const left = opened.filter((entry) => entry !== name);
+    setOpened(left);
+    if (name === file) {
+      const at = opened.indexOf(name);
+      const next = left[Math.min(at, left.length - 1)];
+      if (next) setActive(next);
+    }
+  };
   // The page the preview shows: index.html, or another page a link in it led to.
   const [entry, setEntry] = useState<FilePath>("index.html");
   const [making, setMaking] = useState<string | null>(null);
@@ -640,37 +668,100 @@ export function CodeArea({
 
   return (
     <div ref={column} className="@container/code flex h-full min-h-0 flex-col" data-tour="code">
-      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 pt-1">
+      <div
+        className={
+          card
+            ? "flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2"
+            : "flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 pt-1"
+        }
+      >
         <div
+          ref={tabList}
           role="tablist"
-          aria-label="Files"
-          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${canAddFiles ? "basis-full border-b border-line pb-1" : "basis-full border-b border-line @[52rem]/code:basis-auto @[52rem]/code:flex-1 @[52rem]/code:border-b-0"}`}
+          aria-label={card ? "Open files" : "Files"}
+          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${card ? "h-full flex-1 gap-0 [scrollbar-width:none]" : canAddFiles ? "basis-full border-b border-line pb-1" : "basis-full border-b border-line @[52rem]/code:basis-auto @[52rem]/code:flex-1 @[52rem]/code:border-b-0"}`}
         >
-          {names.map((name) => {
+          {tabNames.map((name) => {
             const slash = name.lastIndexOf("/");
-            return (
+            const tabButton = (
               <button
                 key={name}
                 type="button"
                 role="tab"
+                title={card ? name : undefined}
                 aria-selected={name === file}
+                {...(card && tabNames.length > 1
+                  ? {
+                      "aria-keyshortcuts": "Delete",
+                      onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+                        if (event.key === "Delete") {
+                          event.preventDefault();
+                          closeTab(name);
+                        }
+                      },
+                      onAuxClick: (event: ReactMouseEvent<HTMLButtonElement>) => {
+                        if (event.button === 1) closeTab(name);
+                      },
+                    }
+                  : {})}
                 onClick={() => {
                   setActive(name);
                   setDeleting(false);
                 }}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-x border-transparent px-3 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:border-line aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
+                className={
+                  card
+                    ? `relative inline-flex h-full shrink-0 items-center gap-1.5 pl-3.5 ${tabNames.length > 1 ? "pr-8" : "pr-3.5"} font-mono text-[0.8125rem] text-muted transition-colors hover:bg-surface/60 hover:text-ink aria-selected:bg-canvas aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:top-0 aria-selected:after:h-0.5 aria-selected:after:bg-signal`
+                    : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-x border-transparent px-3 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:border-line aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
+                }
               >
                 <FileIcon name={name} />
-                {/* One flex item, so the tab's name reads as the path with no gap in it. */}
-                <span>
-                  {slash >= 0 && <span className="text-muted">{name.slice(0, slash + 1)}</span>}
-                  {name.slice(slash + 1)}
-                </span>
+                {card ? (
+                  // The tab shows the file's name; its folder is read out after it.
+                  <span>
+                    {name.slice(slash + 1)}
+                    {slash >= 0 && <span className="sr-only"> in {name.slice(0, slash)}</span>}
+                  </span>
+                ) : (
+                  // One flex item, so the tab's name reads as the path with no gap in it.
+                  <span>
+                    {slash >= 0 && <span className="text-muted">{name.slice(0, slash + 1)}</span>}
+                    {name.slice(slash + 1)}
+                  </span>
+                )}
               </button>
+            );
+            if (!card || tabNames.length < 2) return tabButton;
+            return (
+              <span
+                key={name}
+                role="presentation"
+                className="group/tab relative flex h-full shrink-0"
+              >
+                {tabButton}
+                {/* The × is for the mouse; from the keyboard, Delete on a tab closes it. */}
+                <span
+                  aria-hidden="true"
+                  data-close-tab={name}
+                  title={`Close ${name}`}
+                  onClick={() => closeTab(name)}
+                  className={`absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted hover:bg-surface-strong hover:text-ink ${name === file ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"}`}
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    className="size-3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+                  </svg>
+                </span>
+              </span>
             );
           })}
         </div>
-        {canAddFiles && <span className="flex-1" />}
+        {canAddFiles && !card && <span className="flex-1" />}
         {canAddFiles && !readOnly && (
           <>
             <button
@@ -680,7 +771,13 @@ export function CodeArea({
                 setMakeProblem(null);
               }}
               aria-expanded={making !== null}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink"
+              aria-label={card ? "New file" : undefined}
+              title={card ? "New file" : undefined}
+              className={
+                card
+                  ? "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink aria-expanded:bg-surface aria-expanded:text-ink"
+                  : "inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink"
+              }
             >
               <svg
                 aria-hidden="true"
@@ -693,16 +790,39 @@ export function CodeArea({
               >
                 <path d="M8 3v10M3 8h10" />
               </svg>
-              New file
+              {!card && "New file"}
             </button>
             {file && (
               <button
                 type="button"
                 onClick={() => (deleting ? deleteFile(file) : setDeleting(true))}
                 onBlur={() => setDeleting(false)}
-                className={`h-8 shrink-0 rounded-md px-2.5 text-[0.8125rem] font-medium ${deleting ? "bg-signal text-on-signal" : "text-muted hover:text-ink"}`}
+                aria-label={card && !deleting ? `Delete ${file}` : undefined}
+                title={card && !deleting ? `Delete ${file}` : undefined}
+                className={`inline-flex h-8 shrink-0 items-center justify-center rounded-md text-[0.8125rem] font-medium ${deleting ? "bg-signal px-2.5 text-on-signal" : card ? "w-8 text-muted hover:bg-surface hover:text-ink" : "px-2.5 text-muted hover:text-ink"}`}
               >
-                {deleting ? `Delete ${file}?` : "Delete file"}
+                {deleting ? (
+                  card ? (
+                    "Delete?"
+                  ) : (
+                    `Delete ${file}?`
+                  )
+                ) : card ? (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="size-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 8.5h6.6l.7-8.5" />
+                  </svg>
+                ) : (
+                  "Delete file"
+                )}
               </button>
             )}
           </>
@@ -720,6 +840,7 @@ export function CodeArea({
         {actions}
         <button
           type="button"
+          hidden={card}
           onClick={() => void execute(editor.files, "run")}
           disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"

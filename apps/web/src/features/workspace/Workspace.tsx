@@ -47,7 +47,9 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
-import { RepoSide } from "./RepoSide";
+import { RepoBrief } from "./RepoBrief";
+import { RepoTopBar } from "./RepoTopBar";
+import { RepoTree } from "./RepoTree";
 import { ThinkFirst } from "./ThinkFirst";
 import { TaskClock } from "./TaskClock";
 import { SubmissionPage } from "./SubmissionPage";
@@ -606,6 +608,81 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const mode =
     content.kind === "task" ? (content.task.moduleId === REPO_MODULE ? "repo" : "task") : "lesson";
 
+  const codeEditor = (
+    <CodeArea
+      panels={panels}
+      key={view ? `${view.kind}:${view.id}` : "none"}
+      editor={editor}
+      onChange={changeEditor}
+      mode={mode === "repo" ? "task" : mode}
+      refId={view?.id ?? null}
+      task={content.kind === "task" ? content.task : null}
+      source={source}
+      fontSize={fontSize}
+      onPasteBlocked={mode !== "lesson" ? pasteBlocked : undefined}
+      onBurst={mode !== "lesson" ? largeBlock : undefined}
+      controls={codeArea}
+      marks={wittyMarks}
+      onRan={noteRun}
+      onCursor={(file, line) => setCursor({ file, line })}
+      {...(mode === "repo" ? { firstFile: "README.md", chrome: "card" as const } : {})}
+      onActiveFile={setOpenFile}
+      actions={
+        mode === "repo" ? (
+          <SaveState state={saved} />
+        ) : (
+          <>
+            {mode !== "lesson" && <SaveState state={saved} />}
+            {content.kind === "task" && (
+              <TaskClock
+                key={content.task.id}
+                startAt={content.progress.seconds}
+                paused={content.progress.solved}
+                onTick={noteSeconds}
+              />
+            )}
+            {content.kind === "task" && (
+              <TaskControls
+                task={content.task}
+                flowchart={editor.flowchart}
+                busy={busy}
+                onHint={() => void takeHint()}
+                onSubmit={() => void submit()}
+                onSubmissions={() => setSubmissionsOpen(true)}
+              />
+            )}
+            <ZoomButtons size={fontSize} onSize={setFontSize} />
+          </>
+        )
+      }
+    />
+  );
+  const witty = (
+    <WittyPanel
+      key={view ? `${view.kind}:${view.id}` : "none"}
+      source={source}
+      refId={view?.id ?? null}
+      mode={mode}
+      submitted={content.kind === "task" && content.progress.submitted}
+      files={editor.files}
+      activeFile={cursor.file}
+      cursorLine={cursor.line}
+      run={coachRun}
+      onEdit={applyWittyEdit}
+      onUndo={undo ? undoWittyEdit : null}
+      celebrate={celebrate}
+      onClose={() => changeLayout({ coach: false })}
+    />
+  );
+  const repoTask = content.kind === "task" && mode === "repo" ? content : null;
+  const repoName = repoTask
+    ? `${repoTask.task.title.split(":")[0]?.trim().toLowerCase().replace(/\s+/g, "-") ?? "repo"}-api`
+    : "";
+  const openRepoFile = (path: string) => {
+    codeArea.current?.openFile(path);
+    setPane("code");
+  };
+
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden bg-canvas text-ink ${quiet ? "workspace-quiet" : ""}`}
@@ -616,21 +693,57 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       >
         Skip to the lesson
       </a>
-      <TopBar
-        onMenu={() => {
-          if (testRunning) setNotice({ text: "Finish or submit the test first.", at: Date.now() });
-          else setDrawer(true);
-        }}
-        menuOpen={drawer}
-        trail={trail}
-        share={share}
-        home={pageHref("home", { from: "learn" })}
-        dashboard={pageHref("dashboard", { from: "learn" })}
-        quiet={quiet}
-        onQuiet={() => setQuiet((value) => !value)}
-        onTour={() => setTour(true)}
-        onShortcuts={() => setShortcuts(true)}
-      />
+      {repoTask ? (
+        <RepoTopBar
+          back={pageHref("dashboard", { from: "learn", query: "?tab=repo" })}
+          repo={repoName}
+          clock={
+            <TaskClock
+              key={repoTask.task.id}
+              startAt={repoTask.progress.seconds}
+              paused={repoTask.progress.solved}
+              onTick={noteSeconds}
+            />
+          }
+          controls={
+            <TaskControls
+              task={repoTask.task}
+              flowchart={editor.flowchart}
+              busy={busy}
+              onHint={() => void takeHint()}
+              onSubmit={() => void submit()}
+              onSubmissions={() => setSubmissionsOpen(true)}
+              onRunChecks={() => {
+                codeArea.current?.run();
+                setPane("code");
+              }}
+            />
+          }
+          assistant={!quiet && layout.coach}
+          onAssistant={() => {
+            if (quiet) setQuiet(false);
+            changeLayout({ coach: quiet ? true : !layout.coach });
+          }}
+          onShortcuts={() => setShortcuts(true)}
+        />
+      ) : (
+        <TopBar
+          onMenu={() => {
+            if (testRunning)
+              setNotice({ text: "Finish or submit the test first.", at: Date.now() });
+            else setDrawer(true);
+          }}
+          menuOpen={drawer}
+          trail={trail}
+          share={share}
+          home={pageHref("home", { from: "learn" })}
+          dashboard={pageHref("dashboard", { from: "learn" })}
+          quiet={quiet}
+          onQuiet={() => setQuiet((value) => !value)}
+          onTour={() => setTour(true)}
+          onShortcuts={() => setShortcuts(true)}
+        />
+      )}
       {content.kind === "task" && (
         <SubmissionPage
           key={content.task.id}
@@ -695,6 +808,114 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             />
           </Suspense>
         </main>
+      ) : repoTask ? (
+        <main id="work" className="flex min-h-0 flex-1 gap-3 bg-surface p-0 lg:p-3">
+          <section
+            aria-label="Brief"
+            className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:w-[clamp(18rem,24vw,26rem)] lg:flex-none lg:rounded-2xl lg:border lg:border-line ${pane === "learn" ? "flex" : "hidden"} lg:flex`}
+          >
+            <RepoBrief
+              key={repoTask.task.id}
+              task={repoTask.task}
+              progress={repoTask.progress}
+              onOpenFile={openRepoFile}
+              submitted={repoTask.progress.submitted || submission !== null}
+              submissions={
+                <div className="grid gap-3">
+                  {submission && (
+                    <SubmissionCard
+                      submission={submission}
+                      preview={source.local}
+                      onOpen={() => setSubmissionsOpen(true)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSubmissionsOpen(true)}
+                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong px-4 text-[0.875rem] font-medium text-ink transition-colors hover:border-ink"
+                  >
+                    Every submission, with its code
+                  </button>
+                </div>
+              }
+              help={
+                <>
+                  <HintList hints={repoTask.task.hintsTaken} />
+                  <ThinkFirst
+                    task={repoTask.task}
+                    progress={repoTask.progress}
+                    onWalkthrough={openWalkthrough}
+                  />
+                </>
+              }
+            />
+          </section>
+
+          <section
+            aria-label="Repository"
+            className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas lg:rounded-2xl lg:border lg:border-line lg:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-20px_rgb(0_0_0/0.18)] ${pane === "code" ? "flex" : "hidden"} lg:flex`}
+          >
+            <aside
+              aria-label="Explorer"
+              className="hidden w-52 shrink-0 flex-col border-r border-line bg-surface/50 md:flex lg:hidden xl:flex xl:w-48 2xl:w-56"
+            >
+              <p className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4 text-[0.75rem] font-semibold text-muted">
+                Files
+                <span className="rounded-full bg-canvas px-1.5 font-medium tabular-nums">
+                  {Object.keys(editor.files).length}
+                </span>
+              </p>
+              <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <RepoTree
+                  files={editor.files}
+                  active={openFile}
+                  changed={
+                    new Set(
+                      Object.keys(editor.files).filter(
+                        (path) => editor.files[path] !== repoTask.task.starter[path],
+                      ),
+                    )
+                  }
+                  onOpen={openRepoFile}
+                />
+              </div>
+            </aside>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {/* A phone has no room for the tree: the repository's files are one tap away here. */}
+              <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface/50 px-3 py-2 md:hidden">
+                <label
+                  htmlFor="repo-file"
+                  className="shrink-0 text-[0.75rem] font-medium text-muted"
+                >
+                  File
+                </label>
+                <select
+                  id="repo-file"
+                  value={openFile ?? ""}
+                  onChange={(event) => openRepoFile(event.target.value)}
+                  className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2 font-mono text-[0.8125rem] text-ink"
+                >
+                  {Object.keys(editor.files)
+                    .sort((a, b) => a.localeCompare(b))
+                    .map((path) => (
+                      <option key={path} value={path}>
+                        {path}
+                        {editor.files[path] !== repoTask.task.starter[path] ? " (changed)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              {codeEditor}
+            </div>
+          </section>
+
+          <section
+            aria-label="AI assistant"
+            className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas lg:w-[clamp(17rem,22vw,23rem)] lg:flex-none lg:rounded-2xl lg:border lg:border-line ${quiet ? "hidden" : pane === "coach" ? "block" : "hidden"} ${!quiet && layout.coach ? "lg:block" : "lg:hidden"}`}
+          >
+            {witty}
+          </section>
+        </main>
       ) : (
         <div className="flex min-h-0 flex-1">
           <ActivityBar
@@ -716,7 +937,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           <main
             id="work"
             ref={work}
-            className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row"
+            className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row xl:bg-surface xl:p-2.5"
             style={
               {
                 "--problem-w": `${layout.problemShare * 100}%`,
@@ -727,7 +948,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             <div
               ref={heading}
               data-tour="lesson"
-              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain border-line px-4 py-6 sm:px-6 lg:w-[var(--problem-w)] lg:flex-none lg:border-r ${pane === "learn" ? "block" : "hidden"} ${layout.problem ? "lg:block" : "lg:hidden"}`}
+              className={`min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas px-4 py-6 sm:px-6 lg:w-[var(--problem-w)] lg:flex-none lg:border-r lg:border-line xl:rounded-2xl xl:border ${pane === "learn" ? "block" : "hidden"} ${layout.problem ? "lg:block" : "lg:hidden"}`}
             >
               {!view ? (
                 <AllDone />
@@ -763,82 +984,58 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                       onList={() => setDrawer(true)}
                     />
                   )}
-                  {(() => {
-                    const panel = (
-                      <TaskPanel task={content.task} progress={content.progress}>
-                        <HintList hints={content.task.hintsTaken} />
-                        <ThinkFirst
-                          task={content.task}
-                          progress={content.progress}
-                          onWalkthrough={openWalkthrough}
-                        />
-                        {submission && (
-                          <SubmissionCard
-                            submission={submission}
-                            preview={source.local}
-                            onOpen={() => setSubmissionsOpen(true)}
-                          />
-                        )}
-                        {practice && submission?.passed && nextProblem && (
-                          <button
-                            type="button"
-                            onClick={() => openProblem(nextProblem.id)}
-                            className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
-                          >
-                            Next problem: {nextProblem.title}
-                            <svg
-                              aria-hidden="true"
-                              viewBox="0 0 20 20"
-                              className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
-                            </svg>
-                          </button>
-                        )}
-                        {suggestLesson && (
-                          <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
-                            <p className="text-ink">We suggest the lessons first.</p>
-                            <p className="mt-1">
-                              They teach what this task asks. You can still try the task right now.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => open({ kind: "lesson", id: suggestLesson })}
-                              className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
-                            >
-                              Open the lesson
-                            </button>
-                          </div>
-                        )}
-                      </TaskPanel>
-                    );
-                    if (mode !== "repo") return panel;
-                    const starter = content.task.starter;
-                    return (
-                      <RepoSide
-                        repo={`${content.task.title.split(":")[0]?.toLowerCase() ?? "repo"}-api`}
-                        files={editor.files}
-                        active={openFile}
-                        changed={
-                          new Set(
-                            Object.keys(editor.files).filter(
-                              (path) => editor.files[path] !== starter[path],
-                            ),
-                          )
-                        }
-                        onOpen={(path) => {
-                          codeArea.current?.openFile(path);
-                          setPane("code");
-                        }}
-                        ticket={panel}
+
+                  <TaskPanel task={content.task} progress={content.progress}>
+                    <HintList hints={content.task.hintsTaken} />
+                    <ThinkFirst
+                      task={content.task}
+                      progress={content.progress}
+                      onWalkthrough={openWalkthrough}
+                    />
+                    {submission && (
+                      <SubmissionCard
+                        submission={submission}
+                        preview={source.local}
+                        onOpen={() => setSubmissionsOpen(true)}
                       />
-                    );
-                  })()}
+                    )}
+                    {practice && submission?.passed && nextProblem && (
+                      <button
+                        type="button"
+                        onClick={() => openProblem(nextProblem.id)}
+                        className="group mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 py-2 text-left text-[0.875rem] font-medium text-canvas hover:bg-ink/85"
+                      >
+                        Next problem: {nextProblem.title}
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 20 20"
+                          className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+                        </svg>
+                      </button>
+                    )}
+                    {suggestLesson && (
+                      <div className="mt-5 rounded-lg border border-line bg-surface p-3 text-[0.875rem] text-muted">
+                        <p className="text-ink">We suggest the lessons first.</p>
+                        <p className="mt-1">
+                          They teach what this task asks. You can still try the task right now.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => open({ kind: "lesson", id: suggestLesson })}
+                          className="mt-2 inline-flex min-h-9 items-center rounded-md border border-line bg-canvas px-3 font-medium text-ink transition-colors hover:border-signal"
+                        >
+                          Open the lesson
+                        </button>
+                      </div>
+                    )}
+                  </TaskPanel>
                 </>
               )}
             </div>
@@ -868,51 +1065,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             )}
 
             <div
-              className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${pane === "code" ? "flex" : "hidden"}`}
+              className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:flex xl:rounded-2xl xl:border xl:border-line ${pane === "code" ? "flex" : "hidden"}`}
             >
-              <CodeArea
-                panels={panels}
-                key={view ? `${view.kind}:${view.id}` : "none"}
-                editor={editor}
-                onChange={changeEditor}
-                mode={mode === "repo" ? "task" : mode}
-                refId={view?.id ?? null}
-                task={content.kind === "task" ? content.task : null}
-                source={source}
-                fontSize={fontSize}
-                onPasteBlocked={mode !== "lesson" ? pasteBlocked : undefined}
-                onBurst={mode !== "lesson" ? largeBlock : undefined}
-                controls={codeArea}
-                marks={wittyMarks}
-                onRan={noteRun}
-                onCursor={(file, line) => setCursor({ file, line })}
-                {...(mode === "repo" ? { firstFile: "README.md" } : {})}
-                onActiveFile={setOpenFile}
-                actions={
-                  <>
-                    {mode !== "lesson" && <SaveState state={saved} />}
-                    {content.kind === "task" && (
-                      <TaskClock
-                        key={content.task.id}
-                        startAt={content.progress.seconds}
-                        paused={content.progress.solved}
-                        onTick={noteSeconds}
-                      />
-                    )}
-                    {content.kind === "task" && (
-                      <TaskControls
-                        task={content.task}
-                        flowchart={editor.flowchart}
-                        busy={busy}
-                        onHint={() => void takeHint()}
-                        onSubmit={() => void submit()}
-                        onSubmissions={() => setSubmissionsOpen(true)}
-                      />
-                    )}
-                    <ZoomButtons size={fontSize} onSize={setFontSize} />
-                  </>
-                }
-              />
+              {codeEditor}
             </div>
 
             {!quiet && layout.coach && (
@@ -934,23 +1089,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               </div>
             )}
             <div
-              className={`min-h-0 flex-1 border-line lg:w-[var(--coach-w)] lg:flex-none lg:border-l ${quiet ? "hidden" : pane === "coach" ? "block" : "hidden"} ${!quiet && layout.coach ? "lg:block" : "lg:hidden"}`}
+              className={`min-h-0 flex-1 overflow-hidden bg-canvas lg:w-[var(--coach-w)] lg:flex-none lg:border-l lg:border-line xl:rounded-2xl xl:border ${quiet ? "hidden" : pane === "coach" ? "block" : "hidden"} ${!quiet && layout.coach ? "lg:block" : "lg:hidden"}`}
             >
-              <WittyPanel
-                key={view ? `${view.kind}:${view.id}` : "none"}
-                source={source}
-                refId={view?.id ?? null}
-                mode={mode}
-                submitted={content.kind === "task" && content.progress.submitted}
-                files={editor.files}
-                activeFile={cursor.file}
-                cursorLine={cursor.line}
-                run={coachRun}
-                onEdit={applyWittyEdit}
-                onUndo={undo ? undoWittyEdit : null}
-                celebrate={celebrate}
-                onClose={() => changeLayout({ coach: false })}
-              />
+              {witty}
             </div>
           </main>
         </div>
@@ -962,9 +1103,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       >
         {(
           [
-            ["learn", content.kind === "task" ? "Task" : "Lesson"],
+            ["learn", repoTask ? "Brief" : content.kind === "task" ? "Task" : "Lesson"],
             ["code", "Code"],
-            ["coach", "Witty"],
+            ["coach", repoTask ? "Assistant" : "Witty"],
           ] as const
         ).map(([id, label]) => (
           <button

@@ -234,8 +234,17 @@ async function enter(page: Page, text: string, file?: string) {
   const editor = page.locator("[data-editor=monaco]");
   await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 45_000 });
   if (file) {
-    const tab = page.getByRole("tab", { name: file, exact: true });
+    const slash = file.lastIndexOf("/");
+    const named = slash < 0 ? file : `${file.slice(slash + 1)} in ${file.slice(0, slash)}`;
+    const tab = page
+      .getByRole("tab", { name: file, exact: true })
+      .or(page.getByRole("tab", { name: named, exact: true }));
     if (await tab.count()) await tab.click();
+    // A repo round's editor has tabs only for open files: the explorer opens the rest.
+    else if (await page.getByRole("tree", { name: "Files" }).isVisible())
+      await page.getByRole("tree", { name: "Files" }).getByTitle(file, { exact: true }).click();
+    else if (await page.locator("#repo-file").isVisible())
+      await page.locator("#repo-file").selectOption(file);
   }
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
@@ -379,7 +388,6 @@ test("a repo round is graded on the server, and its walkthrough opens after hone
   const task = getTask(id) as NonNullable<ReturnType<typeof getTask>>;
   const solution = TASKS_PRIVATE[id]?.solution ?? {};
   await page.goto(`/learn/?task=${id}`);
-  await page.getByRole("tab", { name: "Ticket" }).click();
   await expect(page.locator("#task-title")).toHaveText(task.title);
   await submit(page);
   await verdict(page, task.title, "Wrong answer", 1);

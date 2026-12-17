@@ -105,7 +105,7 @@ export function ThinkFirst({
       <div
         role="tablist"
         aria-label="Ways to get unstuck"
-        className="flex gap-1 overflow-x-auto border-b border-line bg-surface p-1 [scrollbar-width:none]"
+        className="grid grid-cols-3 gap-1 border-b border-line bg-surface p-1"
       >
         {TABS.map((entry) => (
           <button
@@ -116,7 +116,7 @@ export function ThinkFirst({
             aria-selected={tab === entry.id}
             aria-controls={`${ids}-panel`}
             onClick={() => choose(entry.id)}
-            className={`shrink-0 rounded-md px-3 py-1.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors ${
+            className={`min-w-0 rounded-md px-2 py-1.5 text-center text-[0.8125rem] leading-snug font-semibold text-balance transition-colors ${
               tab === entry.id ? "bg-canvas text-ink shadow-sm" : "text-muted hover:text-ink"
             }`}
           >
@@ -173,7 +173,7 @@ function LogicTab({ task }: { task: PublicTask }) {
         </p>
         <ol className="mt-2 grid gap-1.5">
           {steps.map((step, index) => (
-            <li key={index} className="flex items-center gap-2">
+            <li key={index} className="flex min-w-0 items-center gap-2">
               <span className="w-5 shrink-0 text-right font-mono text-[0.75rem] text-muted">
                 {index + 1}
               </span>
@@ -236,7 +236,7 @@ function LogicTab({ task }: { task: PublicTask }) {
       {checked && (
         <ul aria-live="polite" className="grid gap-1 text-[0.8125rem]">
           {checks.map((check) => (
-            <li key={check.label} className="flex items-center gap-2">
+            <li key={check.label} className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden="true"
                 className={`grid size-4 place-items-center rounded-full text-[0.625rem] ${check.ok ? "bg-success text-on-success" : "bg-surface-strong text-muted"}`}
