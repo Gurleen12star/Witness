@@ -19,6 +19,7 @@ import {
 } from "@witness/shared";
 import { describe, expect, it } from "vitest";
 import {
+  allRepoTasks,
   COURSES,
   coursePath,
   EXPLAIN,
@@ -76,6 +77,8 @@ function grade(files: Files, checks: Check[]): CheckResult[] {
     return judgeFiles(check, files, page);
   });
 }
+
+const getTaskIn = (id: string) => TASKS.find((task) => task.id === id);
 
 describe("lessons", () => {
   it("have unique ids, unique check ids and known figures", () => {
@@ -135,7 +138,8 @@ describe("tasks", () => {
       expect(task.flowchartRequired, task.id).toBe(task.language === "javascript");
       expect(task.visibleChecks.length, task.id).toBeGreaterThan(0);
     }
-    expect(Object.keys(TASKS_PRIVATE).sort()).toEqual(TASKS.map((task) => task.id).sort());
+    const every = [...TASKS, ...allRepoTasks().filter((task) => !getTaskIn(task.id))];
+    expect(Object.keys(TASKS_PRIVATE).sort()).toEqual(every.map((task) => task.id).sort());
   });
 
   it("keep hidden checks and answers out of the public data", () => {
@@ -223,7 +227,9 @@ describe("courses", () => {
   });
 
   it("start every task with files the API accepts", () => {
-    for (const task of TASKS) expect(readFiles(task.starter), task.id).not.toBeNull();
+    for (const task of [...TASKS, ...allRepoTasks()]) {
+      expect(readFiles(task.starter), task.id).not.toBeNull();
+    }
   });
 
   it("give every course with level tests a final test across all its levels", () => {

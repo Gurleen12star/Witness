@@ -135,7 +135,7 @@ export function RepoSide({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="sticky top-0 z-10 border-b border-line bg-canvas/95 backdrop-blur">
+      <div className="sticky top-0 z-10 border-b border-line bg-canvas">
         <div className="flex items-center gap-2 px-3 pt-3 pb-2">
           <svg
             aria-hidden="true"

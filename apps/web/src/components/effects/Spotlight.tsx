@@ -35,18 +35,32 @@ export function Spotlight({ children, copy, className = "", instant = false }: P
     const element = ref.current;
     if (!element || !enabled) return;
 
-    const move = (event: PointerEvent) => {
+    // Pointer events come faster than frames: keep the latest and apply it once a frame, so the
+    // masked copy repaints at most once per frame.
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const apply = () => {
+      frame = 0;
       const box = element.getBoundingClientRect();
-      element.style.setProperty("--spot-x", `${event.clientX - box.left}px`);
-      element.style.setProperty("--spot-y", `${event.clientY - box.top}px`);
-      element.dataset.spot = "on";
+      element.style.setProperty("--spot-x", `${x - box.left}px`);
+      element.style.setProperty("--spot-y", `${y - box.top}px`);
+      if (element.dataset.spot !== "on") element.dataset.spot = "on";
+    };
+    const move = (event: PointerEvent) => {
+      x = event.clientX;
+      y = event.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
     };
     const leave = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
       element.dataset.spot = "off";
     };
-    element.addEventListener("pointermove", move);
+    element.addEventListener("pointermove", move, { passive: true });
     element.addEventListener("pointerleave", leave);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerleave", leave);
     };

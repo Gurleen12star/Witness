@@ -57,7 +57,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
       >
         Skip to the content
       </a>
-      <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
+      <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/[0.97] supports-[backdrop-filter]:bg-canvas/75">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
           <TabBar

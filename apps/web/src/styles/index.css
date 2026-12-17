@@ -424,10 +424,7 @@
 
 @keyframes bar-fill {
   from {
-    width: 0;
-  }
-  to {
-    width: var(--bar);
+    transform: scaleX(0);
   }
 }
 
@@ -444,12 +441,10 @@
   from {
     opacity: 0;
     transform: translateY(6px);
-    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 
@@ -510,7 +505,8 @@
 
   /* High-contrast modes replace page colours; decorative line art would only add noise. */
   @media (forced-colors: active) {
-    .line-art {
+    .line-art,
+    .line-art-layer {
       display: none;
     }
   }
@@ -1169,13 +1165,15 @@ dialog.drawer::backdrop {
 
 .dash-fill {
   width: var(--dash-share, 0%);
+  transform-origin: left;
   animation: dash-fill 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: calc(var(--dash-delay, 0ms) + 160ms);
 }
 
+/* Grows by scale, not width: a width animation lays the page out again on every frame. */
 @keyframes dash-fill {
   from {
-    width: 0%;
+    transform: scaleX(0);
   }
 }
 
@@ -1236,13 +1234,22 @@ dialog.drawer::backdrop {
 
 /* The course being learned on the route: a soft ring that breathes. */
 .dash-station-live {
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent);
+  position: relative;
+}
+.dash-station-live::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--signal) 22%, transparent);
+  pointer-events: none;
+  opacity: 0;
   animation: dash-station 2400ms ease-in-out infinite;
 }
 
 @keyframes dash-station {
   50% {
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--signal) 0%, transparent);
+    opacity: 1;
   }
 }
 
@@ -1253,7 +1260,7 @@ dialog.drawer::backdrop {
     .dash-ring,
     .dash-cell,
     .dash-row,
-    .dash-station-live {
+    .dash-station-live::after {
       animation: none;
     }
 
@@ -1274,7 +1281,7 @@ dialog.drawer::backdrop {
   .dash-ring,
   .dash-cell,
   .dash-row,
-  .dash-station-live {
+  .dash-station-live::after {
     animation: none;
   }
 
@@ -1404,11 +1411,13 @@ body.is-resizing iframe {
 
 .road-dashes {
   stroke: color-mix(in oklab, var(--road) 60%, var(--canvas));
-  animation: road-drift 1400ms linear infinite;
+  animation: road-drift 1400ms linear 3;
 }
 
-.roadmap-card:hover .road-dashes {
-  animation-duration: 480ms;
+@media (hover: hover) {
+  .roadmap-card:hover .road-dashes {
+    animation: road-drift 600ms linear infinite;
+  }
 }
 
 @keyframes road-drift {
@@ -1535,29 +1544,39 @@ body.is-resizing iframe {
 }
 
 .roadmap-rail {
+  position: relative;
   min-height: 3rem;
+  overflow: hidden;
+}
+.roadmap-rail::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 0;
   background: repeating-linear-gradient(
     180deg,
     color-mix(in oklab, var(--road) 70%, transparent) 0 10px,
     transparent 10px 20px
   );
-  background-size: 100% 20px;
   animation: rail-flow 900ms linear infinite;
 }
 
 .roadmap-rail[data-state="ahead"] {
   opacity: 0.4;
+}
+.roadmap-rail[data-state="ahead"]::before {
   animation: none;
 }
 
 .roadmap-rail[data-state="done"] {
   background: var(--road);
-  animation: none;
+}
+.roadmap-rail[data-state="done"]::before {
+  display: none;
 }
 
 @keyframes rail-flow {
   to {
-    background-position-y: 20px;
+    transform: translateY(20px);
   }
 }
 
@@ -1568,7 +1587,7 @@ body.is-resizing iframe {
     .road-halo,
     .roadmap-stop,
     .roadmap-stop::after,
-    .roadmap-rail {
+    .roadmap-rail::before {
       animation: none;
     }
   }
@@ -1580,7 +1599,7 @@ body.is-resizing iframe {
   .road-halo,
   .roadmap-stop,
   .roadmap-stop::after,
-  .roadmap-rail {
+  .roadmap-rail::before {
     animation: none;
   }
 }
@@ -1768,20 +1787,27 @@ body.is-resizing iframe {
   from {
     opacity: 0;
     transform: translateY(0.45em) rotate(2deg);
-    filter: blur(6px);
   }
 }
 .fx-underline {
+  position: relative;
   display: block;
   height: 3px;
   width: 4.5rem;
+  overflow: hidden;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--signal), #f59e0b, var(--signal));
-  background-size: 200% 100%;
+  background: linear-gradient(90deg, var(--signal), #f59e0b);
   transform-origin: left;
-  animation:
-    fx-underline-in 900ms 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    fx-sheen 3.6s 1.2s linear infinite;
+  animation: fx-underline-in 900ms 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.fx-underline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
+  transform: translateX(-100%);
+  animation: fx-sheen 3.6s 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 @keyframes fx-underline-in {
   from {
@@ -1789,8 +1815,9 @@ body.is-resizing iframe {
   }
 }
 @keyframes fx-sheen {
+  60%,
   to {
-    background-position: -200% 0;
+    transform: translateX(200%);
   }
 }
 
@@ -1839,59 +1866,48 @@ body.is-resizing iframe {
 .fx-halo {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
+  padding: 1.5px;
 }
 .fx-halo::before {
   content: "";
   position: absolute;
-  inset: -1px;
+  top: 50%;
+  left: 50%;
   z-index: -1;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--fx-angle, 0deg),
-    transparent 0 60%,
-    var(--signal) 75%,
-    #f59e0b 85%,
-    transparent 100%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  width: max(160%, 720px);
+  aspect-ratio: 1;
+  background: conic-gradient(transparent 0 60%, var(--signal) 75%, #f59e0b 85%, transparent 100%);
+  transform: translate(-50%, -50%) rotate(0deg);
   animation: fx-turn 5s linear infinite;
-}
-@property --fx-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
+  will-change: transform;
 }
 @keyframes fx-turn {
   to {
-    --fx-angle: 360deg;
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
 /* The dashboard's top bar: a thin orange light runs along its lower edge, and the mark under
    the open tab is a glowing gradient that slides between tabs. */
+.dash-header {
+  overflow-x: clip;
+}
 .dash-header::after {
   content: "";
   position: absolute;
-  inset-inline: 0;
+  left: 0;
   bottom: -1px;
+  width: 40%;
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--signal), #f59e0b, transparent);
-  background-size: 50% 100%;
-  background-repeat: no-repeat;
+  transform: translateX(-100%);
   animation: dash-header-run 7s linear infinite;
   opacity: 0.8;
 }
 @keyframes dash-header-run {
-  from {
-    background-position: -50% 0;
-  }
   to {
-    background-position: 150% 0;
+    transform: translateX(250%);
   }
 }
 .dash-tab-mark {
@@ -1940,16 +1956,27 @@ body.is-resizing iframe {
     transform: scale(0.4);
   }
 }
-.fx-pulse {
+.fx-pulse:not(.absolute) {
+  position: relative;
+}
+.fx-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 55%, transparent);
+  pointer-events: none;
   animation: fx-pulse 2.2s ease-out infinite;
 }
 @keyframes fx-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 55%, transparent);
+  from {
+    transform: scale(1);
+    opacity: 1;
   }
   70%,
-  100% {
-    box-shadow: 0 0 0 16px transparent;
+  to {
+    transform: scale(1.8);
+    opacity: 0;
   }
 }
 .fx-float {
@@ -2017,7 +2044,7 @@ body.is-resizing iframe {
 }
 /* A dash that keeps travelling along a road: for the journey map. */
 .fx-march {
-  animation: fx-march 1.6s linear infinite;
+  animation: fx-march 1.6s 2.2s linear 4;
 }
 @keyframes fx-march {
   to {
@@ -2026,6 +2053,17 @@ body.is-resizing iframe {
 }
 /* A soft orange light that breathes behind a hero. */
 .fx-aurora {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.fx-aurora::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
   background:
     radial-gradient(
       60% 80% at 15% 20%,
@@ -2042,12 +2080,11 @@ body.is-resizing iframe {
       color-mix(in srgb, var(--signal) 10%, transparent),
       transparent 70%
     );
-  background-size: 140% 140%;
   animation: fx-aurora 14s ease-in-out infinite alternate;
 }
 @keyframes fx-aurora {
   to {
-    background-position: 100% 60%;
+    transform: translate3d(9%, 6%, 0) scale(1.05);
   }
 }
 
@@ -2055,13 +2092,14 @@ body.is-resizing iframe {
   :where(:root:not([data-motion="on"])) {
     .fx-word,
     .fx-underline,
+    .fx-underline::after,
     .fx-halo::before,
     .fx-draw,
     .fx-fade,
     .fx-grow-y,
     .fx-grow-x,
     .fx-pop,
-    .fx-pulse,
+    .fx-pulse::after,
     .fx-float,
     .fx-shake,
     .fx-march,
@@ -2069,7 +2107,7 @@ body.is-resizing iframe {
     .dash-header::after,
     .journey-paint,
     .journey-rider,
-    .fx-aurora {
+    .fx-aurora::before {
       animation: none !important;
       stroke-dashoffset: 0;
       filter: none;
@@ -2083,13 +2121,14 @@ body.is-resizing iframe {
 :where(:root[data-motion="off"]) {
   .fx-word,
   .fx-underline,
+  .fx-underline::after,
   .fx-halo::before,
   .fx-draw,
   .fx-fade,
   .fx-grow-y,
   .fx-grow-x,
   .fx-pop,
-  .fx-pulse,
+  .fx-pulse::after,
   .fx-float,
   .fx-shake,
   .fx-march,
@@ -2097,7 +2136,7 @@ body.is-resizing iframe {
   .dash-header::after,
   .journey-paint,
   .journey-rider,
-  .fx-aurora {
+  .fx-aurora::before {
     animation: none !important;
     stroke-dashoffset: 0;
     filter: none;

@@ -1581,11 +1581,14 @@ function blocksOf(markdown: string): Task["statement"] {
   return blocks;
 }
 
-export type GeneratedRound = { round: RepoRound; task: Task; family: Family; domain: Domain };
+export type GeneratedRound = { round: RepoRound; family: Family; domain: Domain };
 
 let cache: GeneratedRound[] | null = null;
 
-/** All 300 generated rounds, made once. */
+/**
+ * All 300 generated rounds, described but not built: building a round's repository and checks
+ * waits until it's opened (`generatedTask`), so loading a page doesn't pay for 300 of them.
+ */
 export function generatedRounds(): GeneratedRound[] {
   if (cache) return cache;
   cache = FAMILIES.flatMap((family) =>
@@ -1606,32 +1609,47 @@ export function generatedRounds(): GeneratedRound[] {
         plan: PLANS[family.id]!(d),
         questions: QUESTIONS[family.id]!(d),
       };
-      const starter = starterOf(family.id, d);
-      const text = ticket(family.id, d);
-      const task: Task = {
-        id: round.taskId,
-        moduleId: "repo",
-        difficulty: family.difficulty,
-        title: `${d.company}: ${round.title}`,
-        language: "node",
-        statement: [
-          p(
-            `You've joined **${d.company}**, which runs ${d.about}. The whole repository is open: read README.md, find your way round, and make the change. Witty can explain code (Ask), plan the work (Plan), or draft a change for you to review (Agent).`,
-          ),
-          h("The ticket"),
-          ...blocksOf(text.split("\n").slice(2).join("\n")),
-          h("The repository"),
-          list(round.tour.map((file) => `\`${file.path}\`: ${file.about}`)),
-        ],
-        examples: [],
-        starter,
-        visibleChecks: checksOf(story(family.id, d).slice(0, 3)),
-        hints: HINTS[family.id]!(d),
-        flowchartRequired: false,
-        tags: ["repo round", family.kind, ...family.skills.map((skill) => skill.toLowerCase())],
-      };
-      return { round, task, family, domain: d };
+      return { round, family, domain: d };
     }),
   );
   return cache;
 }
+
+const built = new Map<string, Task>();
+
+/** A generated round's task, built the first time it's asked for. */
+export function generatedTask(taskId: string): Task | undefined {
+  const done = built.get(taskId);
+  if (done) return done;
+  const entry = generatedRounds().find((item) => item.round.taskId === taskId);
+  if (!entry) return undefined;
+  const { round, family, domain: d } = entry;
+  const task: Task = {
+    id: round.taskId,
+    moduleId: "repo",
+    difficulty: family.difficulty,
+    title: `${d.company}: ${round.title}`,
+    language: "node",
+    statement: [
+      p(
+        `You've joined **${d.company}**, which runs ${d.about}. The whole repository is open: read README.md, find your way round, and make the change. Witty can explain code (Ask), plan the work (Plan), or draft a change for you to review (Agent).`,
+      ),
+      h("The ticket"),
+      ...blocksOf(ticket(family.id, d).split("\n").slice(2).join("\n")),
+      h("The repository"),
+      list(round.tour.map((file) => `\`${file.path}\`: ${file.about}`)),
+    ],
+    examples: [],
+    starter: starterOf(family.id, d),
+    visibleChecks: checksOf(story(family.id, d).slice(0, 3)),
+    hints: HINTS[family.id]!(d),
+    flowchartRequired: false,
+    tags: ["repo round", family.kind, ...family.skills.map((skill) => skill.toLowerCase())],
+  };
+  built.set(taskId, task);
+  return task;
+}
+
+/** Every generated task, built: for tests and the grader, never for a page. */
+export const allGeneratedTasks = (): Task[] =>
+  generatedRounds().flatMap((entry) => generatedTask(entry.round.taskId) ?? []);

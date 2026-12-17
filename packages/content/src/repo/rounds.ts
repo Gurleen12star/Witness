@@ -1,6 +1,6 @@
 import type { Files, Task } from "@witness/shared";
 import { h, list, p, request } from "../helpers.js";
-import { generatedRounds } from "./generator.js";
+import { allGeneratedTasks, generatedRounds, generatedTask } from "./generator.js";
 
 /**
  * Repo rounds: the AI-assisted codebase round that product companies now run before or beside
@@ -729,10 +729,15 @@ export const REPO_ROUNDS: RepoRound[] = [
   ...generatedRounds().map((entry) => entry.round),
 ];
 
-export const REPO_TASKS: Task[] = [
-  ...WRITTEN_TASKS,
-  ...generatedRounds().map((entry) => entry.task),
-];
+/** The written rounds' tasks. The generated ones are built when opened: see `getRepoTask`. */
+export const REPO_TASKS: Task[] = WRITTEN_TASKS;
+
+/** Any repo round's task, written or generated. */
+export const getRepoTask = (taskId: string): Task | undefined =>
+  WRITTEN_TASKS.find((task) => task.id === taskId) ?? generatedTask(taskId);
+
+/** Every repo round's task, all built: for tests and the grader. */
+export const allRepoTasks = (): Task[] => [...WRITTEN_TASKS, ...allGeneratedTasks()];
 
 export const getRepoRound = (id: string): RepoRound | undefined =>
   REPO_ROUNDS.find((round) => round.id === id);

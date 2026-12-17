@@ -23,8 +23,12 @@ export type LineArtController = {
 // Fine lines look the same at 1.5x as at 2x, for under three fifths of the pixels to paint.
 const MAX_DPR = 1.5;
 const MAX_SPRITE_PX = 2048;
-const IDLE_FRAME_MS = 1000 / 30;
-const ACTIVE_FRAME_MS = 1000 / 30;
+/** How far (as a share of the ribbon) the pen moves before the ribbon is cut out again. */
+const CUT_STEP = 0.006;
+/** Full frame rate where the machine keeps up; it steps down to 30, then 20, if it can't. */
+const IDLE_FRAME_MS = 1000 / 60;
+const STEADY_FRAME_MS = 1000 / 30;
+const ACTIVE_FRAME_MS = 1000 / 60;
 const SLOW_FRAME_MS = 1000 / 20;
 const POINTER_ACTIVE_MS = 1200;
 const BUDGET_MS = 9;
@@ -97,6 +101,39 @@ export function createLineArt(
   let strength = 0.9;
   let ribbonSprite: Sprite | null = null;
   let ribbonMask: HTMLCanvasElement | null = null;
+  /** The finished ribbon at display size, and the part-drawn cut of it (see fittedRibbon). */
+  let fitted: { canvas: HTMLCanvasElement; scale: number } | null = null;
+  let cut: { canvas: HTMLCanvasElement; head: number; tail: number; size: number } | null = null;
+  /**
+   * The ribbon has a canvas of its own, above the main one, that the GPU moves and turns: its
+   * pixels change only while it's being drawn or erased, not every frame.
+   */
+  // A fixed frame the size of the screen clips the turning layer, so it never widens the page.
+  const frame = document.createElement("div");
+  frame.setAttribute("aria-hidden", "true");
+  frame.className = "line-art-layer";
+  Object.assign(frame.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "-10",
+    overflow: "hidden",
+    pointerEvents: "none",
+  });
+  const layer = document.createElement("canvas");
+  Object.assign(layer.style, {
+    position: "absolute",
+    top: "0",
+    left: "0",
+    transformOrigin: "0 0",
+    willChange: "transform, opacity",
+    opacity: "0",
+  });
+  frame.append(layer);
+  canvas.after(frame);
+  const layerContext = layer.getContext("2d");
+  let layerSource: HTMLCanvasElement | null = null;
+  let layerKey = "";
+  const bornAt = performance.now();
   let frameId = 0;
   let lastFrame = 0;
   let idleInterval = IDLE_FRAME_MS;
@@ -133,6 +170,9 @@ export function createLineArt(
       for (const d of figure.paths) g.fill(new Path2D(d));
     }
     ribbonSprite = { image, width: w, height: h, pxPerUnit };
+    fitted = null;
+    cut = null;
+    layerKey = "";
     ribbonMask = document.createElement("canvas");
     ribbonMask.width = w;
     ribbonMask.height = h;
@@ -166,6 +206,115 @@ export function createLineArt(
     m.setTransform(1, 0, 0, 1, 0, 0);
     m.drawImage(sprite.image, 0, 0);
     return mask;
+  }
+
+  /**
+   * The finished ribbon, resampled once to the size it's shown at. Drawing the big sprite scaled
+   * down, every frame, was most of the page's work; a copy at the right size is drawn at 1:1.
+   */
+  function fittedRibbon(sprite: Sprite, t: Transform): HTMLCanvasElement | null {
+    const size = (t.scale / sprite.pxPerUnit) * ratio;
+    if (fitted && Math.abs(fitted.scale - size) / size < 0.02) return fitted.canvas;
+    const w = Math.max(1, Math.round(sprite.width * size));
+    const h = Math.max(1, Math.round(sprite.height * size));
+    const canvas = fitted?.canvas ?? document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext("2d");
+    if (!c) return null;
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = "high";
+    c.clearRect(0, 0, w, h);
+    c.drawImage(sprite.image, 0, 0, w, h);
+    fitted = { canvas, scale: size };
+    return canvas;
+  }
+
+  /**
+   * The ribbon part-drawn, at display size: the pen's circles cut the fitted copy out on a canvas
+   * of the same size, so nothing is scaled each frame. The cut is reused while the pen hasn't
+   * moved by a visible amount.
+   */
+  function revealFitted(sprite: Sprite, fittedCanvas: HTMLCanvasElement, stroke: Stroke) {
+    const size = fitted?.scale ?? 1;
+    if (
+      cut &&
+      cut.size === size &&
+      Math.abs(cut.head - stroke.head) < CUT_STEP &&
+      Math.abs(cut.tail - stroke.tail) < CUT_STEP
+    ) {
+      return cut.canvas;
+    }
+    const canvas = cut?.canvas ?? document.createElement("canvas");
+    if (canvas.width !== fittedCanvas.width || canvas.height !== fittedCanvas.height) {
+      canvas.width = fittedCanvas.width;
+      canvas.height = fittedCanvas.height;
+    }
+    const m = canvas.getContext("2d");
+    if (!m) return null;
+    m.globalCompositeOperation = "source-over";
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.clearRect(0, 0, canvas.width, canvas.height);
+    cut = { canvas, head: stroke.head, tail: stroke.tail, size };
+    const from = stroke.tail * pen.total;
+    const to = stroke.head * pen.total;
+    if (to <= from) return canvas;
+    const unit = sprite.pxPerUnit * (canvas.width / sprite.width);
+    m.setTransform(unit, 0, 0, unit, canvas.width / 2, canvas.height / 2);
+    m.beginPath();
+    for (let i = 0; i < pen.distance.length; i++) {
+      const d = pen.distance[i] ?? 0;
+      if (d < from || d > to) continue;
+      const x = pen.xs[i] ?? 0;
+      const y = pen.ys[i] ?? 0;
+      const r = pen.radii[i] ?? 0;
+      m.moveTo(x + r, y);
+      m.arc(x, y, r, 0, Math.PI * 2);
+    }
+    m.fillStyle = "#000";
+    m.fill();
+    m.globalCompositeOperation = "source-in";
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.drawImage(fittedCanvas, 0, 0);
+    return canvas;
+  }
+
+  /** Puts a ribbon image on the ribbon layer (only when it changed) and places the layer. */
+  function showOnLayer(
+    source: HTMLCanvasElement,
+    key: string,
+    t: Transform,
+    alpha: number,
+    now: number,
+  ) {
+    if (!layerContext) return false;
+    if (layerKey !== key || layerSource !== source) {
+      if (layer.width !== source.width || layer.height !== source.height) {
+        layer.width = source.width;
+        layer.height = source.height;
+        layer.style.width = `${source.width / ratio}px`;
+        layer.style.height = `${source.height / ratio}px`;
+      }
+      layerContext.clearRect(0, 0, layer.width, layer.height);
+      layerContext.drawImage(source, 0, 0);
+      layerKey = key;
+      layerSource = source;
+    }
+    // The main canvas fades in over 1.6s (in CSS); the layer follows the same curve.
+    const fade = Math.min(1, (now - bornAt) / 1600);
+    layer.style.opacity = String(alpha * (1 - (1 - fade) ** 3));
+    layer.style.transform = `translate(${t.x}px, ${t.y}px) rotate(${t.rotation}rad) translate(-50%, -50%)`;
+    return true;
+  }
+
+  function drawFitted(canvas: HTMLCanvasElement, t: Transform) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(t.x * ratio, t.y * ratio);
+    ctx.rotate(t.rotation);
+    ctx.imageSmoothingQuality = "low";
+    ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    ctx.restore();
   }
 
   function drawSprite(image: CanvasImageSource, sprite: Sprite, t: Transform) {
@@ -275,8 +424,16 @@ export function createLineArt(
     // Bottom right: the exact ribbon, revealed along its band.
     const { stroke } = scene.ribbon;
     const complete = stroke.head >= 1 && stroke.tail <= 0;
-    const image = complete ? ribbonSprite.image : revealRibbon(ribbonSprite, ribbonMask, stroke);
-    drawSprite(image, ribbonSprite, scene.ribbon);
+    const whole = fittedRibbon(ribbonSprite, scene.ribbon);
+    const ready = whole && (complete ? whole : revealFitted(ribbonSprite, whole, stroke));
+    const key = complete ? `whole:${fitted?.scale}` : `cut:${cut?.head}:${cut?.tail}:${cut?.size}`;
+    if (ready && showOnLayer(ready, key, scene.ribbon, alpha, now)) {
+      // Drawn by the layer.
+    } else if (ready) drawFitted(ready, scene.ribbon);
+    else {
+      const image = complete ? ribbonSprite.image : revealRibbon(ribbonSprite, ribbonMask, stroke);
+      drawSprite(image, ribbonSprite, scene.ribbon);
+    }
 
     // Centre: the contour rings, inside out, fainter than the corner figures.
     ctx.globalAlpha = alpha * CONTOUR_OPACITY;
@@ -302,7 +459,8 @@ export function createLineArt(
 
   function loop(now: number) {
     frameId = requestAnimationFrame(loop);
-    const interval = now - pointerAt < POINTER_ACTIVE_MS ? ACTIVE_FRAME_MS : idleInterval;
+    const interval =
+      now - pointerAt < POINTER_ACTIVE_MS ? Math.max(ACTIVE_FRAME_MS, idleInterval) : idleInterval;
     if (now - lastFrame < interval - 1) return;
     lastFrame = now;
 
@@ -312,7 +470,10 @@ export function createLineArt(
     draw(now);
     const took = performance.now() - began;
     slowFrames = took > BUDGET_MS ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-    if (slowFrames > 12) idleInterval = SLOW_FRAME_MS;
+    if (slowFrames > 12) {
+      idleInterval = idleInterval < STEADY_FRAME_MS ? STEADY_FRAME_MS : SLOW_FRAME_MS;
+      slowFrames = 0;
+    }
     // A frame that takes over half its 20 fps slot means the machine is struggling.
     stuck = took > SLOW_FRAME_MS / 2 ? stuck + 1 : Math.max(0, stuck - 1);
     if (stuck > GIVE_UP_AFTER_SLOW_FRAMES) {
@@ -387,6 +548,7 @@ export function createLineArt(
     },
     destroy() {
       stop();
+      frame.remove();
       observer.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);

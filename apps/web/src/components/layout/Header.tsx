@@ -43,7 +43,7 @@ export function Header() {
   return (
     <header
       data-scrolled={scrolled || open}
-      className="sticky top-0 z-40 border-b border-transparent bg-linear-to-b from-canvas via-canvas/75 to-transparent transition-[background-color,border-color] duration-300 data-[scrolled=true]:border-line data-[scrolled=true]:bg-canvas/80 data-[scrolled=true]:backdrop-blur-md"
+      className="sticky top-0 z-40 border-b border-transparent bg-linear-to-b from-canvas via-canvas/75 to-transparent transition-[background-color,border-color] duration-300 data-[scrolled=true]:border-line data-[scrolled=true]:bg-canvas/[0.96]"
     >
       <Container className="flex h-16 items-center justify-between gap-6">
         <Logo />

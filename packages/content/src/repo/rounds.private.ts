@@ -1,9 +1,9 @@
 import type { Files, TaskPrivate } from "@witness/shared";
 import { request } from "../helpers.js";
 import { generatedPrivate } from "./generator.private.js";
-import { REPO_TASKS } from "./rounds.js";
+import { getRepoTask } from "./rounds.js";
 
-const starterOf = (id: string): Files => REPO_TASKS.find((task) => task.id === id)?.starter ?? {};
+const starterOf = (id: string): Files => getRepoTask(id)?.starter ?? {};
 
 /* ------------------------------------------------------------------ 1: coupon codes */
 

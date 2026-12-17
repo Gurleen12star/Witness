@@ -159,7 +159,7 @@ export const LESSONS: Lesson[] = [
   ...nodeIntermediateLessons,
   ...nodeAdvancedLessons,
 ];
-import { REPO_TASKS } from "./repo/rounds.js";
+import { getRepoTask, REPO_TASKS } from "./repo/rounds.js";
 
 export const TASKS: Task[] = [
   ...REPO_TASKS,
@@ -195,7 +195,8 @@ const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
 const taskById = new Map(TASKS.map((task) => [task.id, task]));
 
 export const getLesson = (id: string): Lesson | undefined => lessonById.get(id);
-export const getTask = (id: string): Task | undefined => taskById.get(id);
+export const getTask = (id: string): Task | undefined =>
+  taskById.get(id) ?? (id.startsWith("r-") ? getRepoTask(id) : undefined);
 
 /** A course as the drawer shows it: every module, and each test's size but not its questions. */
 export type CourseOutline = Omit<Course, "levels" | "finalTest"> & {
@@ -511,6 +512,8 @@ export {
   REPO_MODULE,
   REPO_ROUNDS,
   REPO_TASKS,
+  allRepoTasks,
+  getRepoTask,
   repoRoundOfTask,
   type RepoKind,
   type RepoQuestion,

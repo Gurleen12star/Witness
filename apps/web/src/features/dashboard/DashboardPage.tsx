@@ -26,6 +26,26 @@ const ProfileTab = lazy(() =>
   import("./ProfileTab").then((module) => ({ default: module.ProfileTab })),
 );
 
+/**
+ * Fetches every tab's code once the page is idle, so switching tabs never waits on the network
+ * or shows a loading state. The browser keeps the modules; lazy() then resolves at once.
+ */
+function preloadTabs() {
+  const load = () => {
+    void import("./LearnTab");
+    void import("./RoadmapsTab");
+    void import("./PracticeTab");
+    void import("./RepoTab");
+    void import("./ProgressTab");
+    void import("./ProfileTab");
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(load, { timeout: 3000 });
+  } else {
+    setTimeout(load, 1500);
+  }
+}
+
 /** Everything the dashboard shows, loaded together when it opens. */
 export type DashboardData = {
   workspace: Workspace;
@@ -64,6 +84,10 @@ async function loadAll(source: LearnSource): Promise<DashboardData> {
 export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthConfig }) {
   const [state, setState] = useState<State>({ name: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const ready = state.name === "ready";
+  useEffect(() => {
+    if (ready) preloadTabs();
+  }, [ready]);
   const [route, setRoute] = useState<Route>(() =>
     typeof window === "undefined"
       ? { tab: "home", course: null, practiceCourse: null }
