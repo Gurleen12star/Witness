@@ -157,8 +157,7 @@
     rotate 350ms cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 400ms ease-out,
     border-color 300ms ease-out,
-    background-color 300ms ease-out,
-    padding 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    background-color 300ms ease-out;
 }
 
 .glow-card[data-active] {
@@ -170,6 +169,11 @@
 
 .glow-grid:has(> [data-active]) > .glow-card:not([data-active]) {
   scale: 0.975;
+}
+
+/* While the lens sweeps, script moves every letter each frame: a CSS ease on top would trail it. */
+[data-sweeping] [data-letter] {
+  transition: none;
 }
 
 /* The title grows from its start, so it never pushes past the card's edge into the next one. */

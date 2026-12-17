@@ -101,22 +101,32 @@ export function MagnifyTitle({ text, sweep }: Props) {
 
   const schedule = (lensX: number | null, lensY: number | null = null) => {
     cancelAnimationFrame(frame.current);
+    // The pointer takes over from a sweep: hand the letters back to their CSS ease.
+    if (lineRef.current) delete lineRef.current.dataset.sweeping;
     frame.current = requestAnimationFrame(() => place(lensX, lensY));
   };
 
   // One pass of the lens from just before the first letter to just after the last.
   useEffect(() => {
     if (sweep === 0 || prefersReducedMotion() || !lineRef.current) return;
-    const width = lineRef.current.offsetWidth;
+    const line = lineRef.current;
     const start = performance.now();
+    line.dataset.sweeping = "";
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / SWEEP_MS);
       const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      // Measured each frame: the card around the title may still be growing.
+      const width = line.offsetWidth;
       place(t < 1 ? -LENS_RADIUS + eased * (width + LENS_RADIUS * 2) : null);
       if (t < 1) frame.current = requestAnimationFrame(step);
+      else delete line.dataset.sweeping;
     };
     frame.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame.current);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      delete line.dataset.sweeping;
+      place(null);
+    };
   }, [sweep, place]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);

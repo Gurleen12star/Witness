@@ -108,6 +108,13 @@ export function GlowCard({
         setLit(false);
         settle();
       }}
+      onClick={(event) => {
+        rest.onClick?.(event as never);
+        // A click with a mouse plays the lens again, so choosing a card always answers.
+        if ((event.nativeEvent as globalThis.PointerEvent).pointerType === "mouse") {
+          setSweep((count) => count + 1);
+        }
+      }}
       onPointerDown={(event: PointerEvent<HTMLElement>) => {
         if (event.pointerType === "mouse") return;
         window.dispatchEvent(new CustomEvent(TOUCHED, { detail: event.currentTarget }));

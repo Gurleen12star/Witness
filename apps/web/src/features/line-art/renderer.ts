@@ -38,7 +38,8 @@ const BUDGET_MS = 9;
  * and dropped to 20 fps on a machine that falls behind. Only a device that still can't keep up at
  * 20 fps settles on the finished art.
  */
-const GIVE_UP_AFTER_SLOW_FRAMES = 90;
+/** Quick frames in a row before a slowed background speeds up again. */
+const RECOVER_AFTER_QUICK_FRAMES = 180;
 
 type Sprite = {
   image: HTMLCanvasElement;
@@ -93,7 +94,6 @@ export function createLineArt(
   const pen = preparePen();
 
   let reducedMotion = options.reducedMotion;
-  let settled = false;
   let width = 0;
   let height = 0;
   let ratio = 1;
@@ -375,13 +375,13 @@ export function createLineArt(
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     buildRibbon();
-    if (reducedMotion || settled || !frameId) draw(performance.now());
+    if (reducedMotion || !frameId) draw(performance.now());
   }
 
   function draw(now: number) {
     if (!ribbonSprite || !ribbonMask) return;
     const time = (now - startedAt) / 1000;
-    const still = reducedMotion || settled;
+    const still = reducedMotion;
     pointer.x += (pointer.targetX - pointer.x) * 0.06;
     pointer.y += (pointer.targetY - pointer.y) * 0.06;
     const narrow = width < 640;
@@ -474,17 +474,17 @@ export function createLineArt(
       idleInterval = idleInterval < STEADY_FRAME_MS ? STEADY_FRAME_MS : SLOW_FRAME_MS;
       slowFrames = 0;
     }
-    // A frame that takes over half its 20 fps slot means the machine is struggling.
-    stuck = took > SLOW_FRAME_MS / 2 ? stuck + 1 : Math.max(0, stuck - 1);
-    if (stuck > GIVE_UP_AFTER_SLOW_FRAMES) {
-      settled = true;
-      stop();
-      draw(now);
+    // A busy moment (a page transition, a heavy click) mustn't freeze the art for good: after a
+    // long run of quick frames it steps back up towards full speed.
+    stuck = took < BUDGET_MS / 2 ? stuck + 1 : 0;
+    if (stuck > RECOVER_AFTER_QUICK_FRAMES && idleInterval > IDLE_FRAME_MS) {
+      idleInterval = idleInterval > STEADY_FRAME_MS ? STEADY_FRAME_MS : IDLE_FRAME_MS;
+      stuck = 0;
     }
   }
 
   function start() {
-    if (reducedMotion || settled || frameId || document.hidden) return;
+    if (reducedMotion || frameId || document.hidden) return;
     if (pausedAt) {
       startedAt += performance.now() - pausedAt;
       pausedAt = 0;
@@ -509,7 +509,7 @@ export function createLineArt(
   let scrollFrame = 0;
   function onScroll() {
     // Still art fades with scrolling, so it is redrawn, at most once a frame.
-    if ((reducedMotion || settled) && !scrollFrame)
+    if (reducedMotion && !scrollFrame)
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = 0;
         draw(performance.now());
@@ -535,7 +535,7 @@ export function createLineArt(
     refreshColors() {
       readColors();
       buildRibbon();
-      if (reducedMotion || settled) draw(performance.now());
+      if (reducedMotion) draw(performance.now());
     },
     setReducedMotion(value) {
       reducedMotion = value;
