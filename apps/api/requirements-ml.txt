@@ -1,0 +1,7 @@
+# Python packages the API needs to grade data and AI tasks (numpy, pandas, matplotlib).
+# Install with: pip install -r apps/api/requirements-ml.txt
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+scipy>=1.13
+scikit-learn>=1.5
