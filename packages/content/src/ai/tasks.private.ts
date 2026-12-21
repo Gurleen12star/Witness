@@ -6,6 +6,8 @@ import { mathsBuilt } from "./maths.tasks.private.js";
 import { mlBuilt } from "./ml.tasks.private.js";
 import { pythonBuilt } from "./python.tasks.private.js";
 import { statsBuilt } from "./stats.tasks.private.js";
+import { nlpBuilt } from "./nlp.tasks.private.js";
+import { genaiBuilt } from "./genai.tasks.private.js";
 
 /**
  * Server only: every AI course task with its hidden checks and solution. The public half of each
@@ -19,6 +21,8 @@ export const AI_BUILT: Built[] = [
   ...dataBuilt,
   ...mlBuilt,
   ...dlBuilt,
+  ...nlpBuilt,
+  ...genaiBuilt,
 ];
 
 const collected = collect(AI_BUILT);

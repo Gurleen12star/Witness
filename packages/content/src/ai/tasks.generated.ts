@@ -2370,4 +2370,658 @@ export const AI_TASKS: Task[] = [
     flowchartRequired: false,
     tags: ["training", "backpropagation", "neural networks"],
   },
+  {
+    id: "ai-nlp-1-easy",
+    moduleId: "ai-nlp-1",
+    difficulty: "easy",
+    title: "A tokeniser you can trust",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `tokenize(text)` that lowercases the text, keeps runs of letters a–z, digits and apostrophes, and strips apostrophes from both ends of each token. Tokens that end up empty are dropped.",
+      },
+    ],
+    examples: [
+      {
+        input: "tokenize(\"'Meh' - Didn't LOVE it!\")",
+        output: "['meh', \"didn't\", 'love', 'it']",
+      },
+    ],
+    starter: {
+      "main.py": "import re\n\n\ndef tokenize(text):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Lowercases and splits",
+        test: 'expect_equal(tokenize("Good FOOD, good!"), ["good", "food", "good"])',
+      },
+      {
+        kind: "py",
+        label: "Keeps inner apostrophes",
+        test: 'expect_equal(tokenize("Didn\'t"), ["didn\'t"])',
+      },
+    ],
+    hints: [
+      "re.findall with a character class finds every run of allowed characters.",
+      "Lowercase first, so the class only needs a–z.",
+      'str.strip("\'") trims apostrophes from both ends; keep a token only if something is left.',
+    ],
+    flowchartRequired: false,
+    tags: ["tokenising", "regex"],
+  },
+  {
+    id: "ai-nlp-1-medium",
+    moduleId: "ai-nlp-1",
+    difficulty: "medium",
+    title: "Bag of words",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `bag_of_words(docs)` for a list of token lists. Return `(vocab, rows)`: `vocab` is the sorted list of distinct tokens, and `rows` has one list per document with the count of each vocabulary word, in vocabulary order.",
+      },
+    ],
+    examples: [
+      {
+        input: 'bag_of_words([["good", "food", "good"], ["bad", "food"]])',
+        output: "(['bad', 'food', 'good'], [[0, 1, 2], [1, 1, 0]])",
+      },
+    ],
+    starter: {
+      "main.py": "def bag_of_words(docs):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Two short reviews",
+        test: 'expect_equal(bag_of_words([["good", "food", "good"], ["bad", "food"]]), (["bad", "food", "good"], [[0, 1, 2], [1, 1, 0]]))',
+      },
+    ],
+    hints: [
+      "A set comprehension collects the distinct tokens; sorted() fixes their order.",
+      "A dict from word to column number makes counting fast.",
+      "Start each row as zeros and add one per token.",
+    ],
+    flowchartRequired: false,
+    tags: ["bag of words", "counting"],
+  },
+  {
+    id: "ai-nlp-1-hard",
+    moduleId: "ai-nlp-1",
+    difficulty: "hard",
+    title: "The most common phrases",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `ngrams(tokens, n)` returning the list of n-grams as tuples, in order, and `top_ngrams(docs, n, k)` returning the `k` most common n-grams across a list of token lists as `(ngram, count)` pairs. Sort by count, highest first; break ties alphabetically. n-grams never cross from one document into the next.",
+      },
+    ],
+    examples: [
+      {
+        input: 'ngrams(["not", "good", "at", "all"], 2)',
+        output: "[('not', 'good'), ('good', 'at'), ('at', 'all')]",
+      },
+    ],
+    starter: {
+      "main.py": "def ngrams(tokens, n):\n    pass\n\n\ndef top_ngrams(docs, n, k):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Bigrams in order",
+        test: 'expect_equal(ngrams(["not", "good", "at", "all"], 2), [("not", "good"), ("good", "at"), ("at", "all")])',
+      },
+      {
+        kind: "py",
+        label: "Most common bigram",
+        test: 'expect_equal(top_ngrams([["not", "good"], ["not", "good", "food"]], 2, 1), [(("not", "good"), 2)])',
+      },
+    ],
+    hints: [
+      "There are len(tokens) - n + 1 n-grams; slice tokens[i:i + n] and turn it into a tuple.",
+      "collections.Counter adds up n-grams from every document.",
+      "Sort with a key of (-count, ngram) and take the first k.",
+    ],
+    flowchartRequired: false,
+    tags: ["n-grams", "sorting"],
+  },
+  {
+    id: "ai-nlp-2-easy",
+    moduleId: "ai-nlp-2",
+    difficulty: "easy",
+    title: "Inverse document frequency",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `idf(docs)` for a list of token lists. Return a dict from each word to `log(N / df)`, where N is the number of documents and df how many of them contain the word (a word counts once per document). Use the natural log.",
+      },
+    ],
+    examples: [
+      {
+        input: 'idf([["a", "b"], ["a"]])',
+        output: "{'a': 0.0, 'b': 0.693...}",
+      },
+    ],
+    starter: {
+      "main.py": "import math\n\n\ndef idf(docs):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Common and rare words",
+        test: 'r = idf([["a", "b"], ["a"]]); expect_close(r["a"], 0.0); expect_close(r["b"], math.log(2))',
+      },
+    ],
+    hints: [
+      "Turn each document into a set before counting, so repeats count once.",
+      "Keep a dict of document frequencies.",
+      "math.log(N / df) for each word.",
+    ],
+    flowchartRequired: false,
+    tags: ["tf-idf"],
+  },
+  {
+    id: "ai-nlp-2-medium",
+    moduleId: "ai-nlp-2",
+    difficulty: "medium",
+    title: "TF-IDF vectors",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `tfidf(docs)` returning `(vocab, X)`: `vocab` sorted, and `X` a NumPy array with one row per document where each entry is `count / len(doc) * idf(word)`. An empty document is a row of zeros.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import math\nimport numpy as np\n\n\ndef tfidf(docs):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Two documents",
+        test: 'v, X = tfidf([["a", "b"], ["a"]]); expect_equal(v, ["a", "b"]); expect_close(X, [[0.0, 0.5 * math.log(2)], [0.0, 0.0]])',
+      },
+    ],
+    hints: [
+      "Build the vocabulary and the idf dict first.",
+      "Make X with np.zeros((len(docs), len(vocab))).",
+      "For each document, add idf / len(doc) for every token; skip empty documents.",
+    ],
+    flowchartRequired: false,
+    tags: ["tf-idf", "numpy"],
+  },
+  {
+    id: "ai-nlp-2-hard",
+    moduleId: "ai-nlp-2",
+    difficulty: "hard",
+    title: "A tiny search engine",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `search(query, docs, k)`. `query` is a token list and `docs` a list of token lists. Fit TF-IDF on `docs` only, vectorise the query with the same idf (ignore words not in the vocabulary), and return the indices of the `k` documents with the highest cosine similarity. A zero vector has similarity 0. Ties go to the lower index.",
+      },
+    ],
+    examples: [
+      {
+        input:
+          'search(["biryani"], [["great", "service"], ["biryani", "was", "great"], ["slow"]], 1)',
+        output: "[1]",
+      },
+    ],
+    starter: {
+      "main.py": "import math\nimport numpy as np\n\n\ndef search(query, docs, k):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Finds the matching review",
+        test: 'expect_equal(search(["biryani"], [["great", "service"], ["biryani", "was", "great"], ["slow"]], 1), [1])',
+      },
+    ],
+    hints: [
+      "Reuse your TF-IDF code to get vocab, idf and the document matrix.",
+      "Build the query vector with the same columns; skip words not in vocab.",
+      "Compute cosines, then sort indices by (-score, index).",
+    ],
+    flowchartRequired: false,
+    tags: ["search", "cosine", "tf-idf"],
+  },
+  {
+    id: "ai-nlp-3-easy",
+    moduleId: "ai-nlp-3",
+    difficulty: "easy",
+    title: "Cosine similarity, safely",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `cosine(a, b)` for two equal-length vectors (lists or arrays). If either has zero length, return 0.0.",
+      },
+    ],
+    examples: [
+      {
+        input: "cosine([1, 0], [0, 1])",
+        output: "0.0",
+      },
+    ],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef cosine(a, b):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Perpendicular",
+        test: "expect_close(cosine([1, 0], [0, 1]), 0.0)",
+      },
+      {
+        kind: "py",
+        label: "Same direction",
+        test: "expect_close(cosine([1, 2], [2, 4]), 1.0)",
+      },
+    ],
+    hints: [
+      "np.asarray turns lists into arrays.",
+      "np.linalg.norm gives the length.",
+      "Check the product of norms before dividing, and wrap the answer in float().",
+    ],
+    flowchartRequired: false,
+    tags: ["embeddings", "cosine"],
+  },
+  {
+    id: "ai-nlp-3-medium",
+    moduleId: "ai-nlp-3",
+    difficulty: "medium",
+    title: "Nearest words",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `most_similar(word, vectors, k)` where `vectors` maps words to NumPy arrays. Return the `k` other words with the highest cosine similarity to `word`, as a list of words, best first; ties go alphabetically. A word not in `vectors` raises `KeyError`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef most_similar(word, vectors, k):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Chai is closest to coffee",
+        test: 'V = {"chai": np.array([1.0, 0.9]), "coffee": np.array([0.9, 1.0]), "ice": np.array([-1.0, 0.2])}; expect_equal(most_similar("chai", V, 1), ["coffee"])',
+      },
+    ],
+    hints: [
+      "Look up the target vector first; a missing key raises KeyError by itself.",
+      "Score every other word with cosine similarity.",
+      "Sort by (-score, word) and take k.",
+    ],
+    flowchartRequired: false,
+    tags: ["embeddings", "ranking"],
+  },
+  {
+    id: "ai-nlp-3-hard",
+    moduleId: "ai-nlp-3",
+    difficulty: "hard",
+    title: "Analogies by vector arithmetic",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `analogy(a, b, c, vectors)`: "a is to b as c is to ?". Compute `vectors[b] - vectors[a] + vectors[c]` and return the word, other than a, b and c, whose vector has the highest cosine similarity to it. Ties go alphabetically. Return `None` if no other word exists.',
+      },
+    ],
+    examples: [
+      {
+        input: 'analogy("man", "king", "woman", V)',
+        output: "'queen'",
+      },
+    ],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef analogy(a, b, c, vectors):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "King and queen",
+        test: 'V = {"king": np.array([0.8, 0.9, 0.1]), "queen": np.array([0.8, 0.1, 0.9]), "man": np.array([0.2, 0.9, 0.1]), "woman": np.array([0.2, 0.1, 0.9]), "apple": np.array([0.1, 0.5, 0.5])}; expect_equal(analogy("man", "king", "woman", V), "queen")',
+      },
+    ],
+    hints: [
+      "Build the target vector first: b − a + c.",
+      "Skip a, b and c while scoring.",
+      "Keep the best (score, word) pair, preferring the alphabetically smaller word on ties.",
+    ],
+    flowchartRequired: false,
+    tags: ["embeddings", "analogy"],
+  },
+  {
+    id: "ai-gen-1-easy",
+    moduleId: "ai-gen-1",
+    difficulty: "easy",
+    title: "Softmax with temperature",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `softmax(logits, temperature=1.0)` returning a NumPy array of probabilities. Divide the logits by the temperature, subtract the largest before `exp` so huge logits don't overflow, and normalise. A temperature of 0 or less raises `ValueError`.",
+      },
+    ],
+    examples: [
+      {
+        input: "softmax([0.0, 0.0])",
+        output: "array([0.5, 0.5])",
+      },
+    ],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef softmax(logits, temperature=1.0):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Equal logits, equal chances",
+        test: "expect_close(softmax([0.0, 0.0]), [0.5, 0.5])",
+      },
+      {
+        kind: "py",
+        label: "Adds to one",
+        test: "expect_close(float(np.sum(softmax([3.0, 1.0, -2.0]))), 1.0)",
+      },
+    ],
+    hints: [
+      "np.asarray(logits, dtype=float) / temperature gives the scaled scores.",
+      "Subtract z.max() before np.exp.",
+      "Divide by the sum to normalise; check the temperature first.",
+    ],
+    flowchartRequired: false,
+    tags: ["softmax", "sampling"],
+  },
+  {
+    id: "ai-gen-1-medium",
+    moduleId: "ai-gen-1",
+    difficulty: "medium",
+    title: "Top-k filtering",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `top_k(probs, k)` that keeps the `k` largest probabilities, sets the rest to 0 and renormalises so they add to 1. When values tie at the cut-off, keep the lower indices. Return a NumPy array the same length as `probs`.",
+      },
+    ],
+    examples: [
+      {
+        input: "top_k([0.5, 0.3, 0.2], 2)",
+        output: "array([0.625, 0.375, 0.   ])",
+      },
+    ],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef top_k(probs, k):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Keeps the two largest",
+        test: "expect_close(top_k([0.5, 0.3, 0.2], 2), [0.625, 0.375, 0.0])",
+      },
+    ],
+    hints: [
+      "np.argsort(-probs, kind='stable') orders indices from largest, ties by index.",
+      "Make a zeros array and copy over the kept entries.",
+      "Divide by the kept sum.",
+    ],
+    flowchartRequired: false,
+    tags: ["sampling", "numpy"],
+  },
+  {
+    id: "ai-gen-1-hard",
+    moduleId: "ai-gen-1",
+    difficulty: "hard",
+    title: "Nucleus (top-p) filtering",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `top_p(probs, p)`: sort tokens from most to least likely (ties by lower index), keep the smallest prefix whose probabilities add to at least `p`, zero the rest and renormalise. Always keep at least one token. Return an array the same length as `probs`. Allow for floating-point error: a sum within 1e-9 of `p` counts as reaching it.",
+      },
+    ],
+    examples: [
+      {
+        input: "top_p([0.5, 0.25, 0.15, 0.1], 0.75)",
+        output: "array([0.667, 0.333, 0., 0.])",
+      },
+    ],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef top_p(probs, p):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Keeps just enough",
+        test: "expect_close(top_p([0.5, 0.25, 0.15, 0.1], 0.75), [2 / 3, 1 / 3, 0.0, 0.0])",
+      },
+    ],
+    hints: [
+      "Order indices with np.argsort(-probs, kind='stable').",
+      "np.cumsum over the sorted probabilities shows where p is reached.",
+      "Keep everything up to and including the first position where the sum ≥ p − 1e-9.",
+    ],
+    flowchartRequired: false,
+    tags: ["sampling", "nucleus"],
+  },
+  {
+    id: "ai-gen-2-easy",
+    moduleId: "ai-gen-2",
+    difficulty: "easy",
+    title: "A few-shot prompt builder",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `few_shot(instruction, examples, query)`. `examples` is a list of `(input, output)` pairs. Return the instruction, a blank line, then for each example `Input: …` and `Output: …` on their own lines followed by a blank line, and finally `Input: <query>` and `Output:` with nothing after the colon.",
+      },
+    ],
+    examples: [
+      {
+        input: 'few_shot("Label it.", [("great", "positive")], "awful")',
+        output: "'Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:'",
+      },
+    ],
+    starter: {
+      "main.py": "def few_shot(instruction, examples, query):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One example",
+        test: 'expect_equal(few_shot("Label it.", [("great", "positive")], "awful"), "Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:")',
+      },
+    ],
+    hints: [
+      "Build a list of parts and join them with newlines.",
+      "Each example adds three lines: Input, Output, and an empty one.",
+      "Finish with the query's Input line and a bare 'Output:'.",
+    ],
+    flowchartRequired: false,
+    tags: ["prompting"],
+  },
+  {
+    id: "ai-gen-2-medium",
+    moduleId: "ai-gen-2",
+    difficulty: "medium",
+    title: "Pull JSON out of a chatty reply",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `extract_json(reply)` that finds the first JSON object in a model's reply and returns it as a dict. The object may sit inside prose or a ```json code fence, and may contain nested objects. Return `None` if there's no valid object.",
+      },
+    ],
+    examples: [
+      {
+        input: 'extract_json(\'Sure! {"label": "mixed"} Hope that helps.\')',
+        output: "{'label': 'mixed'}",
+      },
+    ],
+    starter: {
+      "main.py": "import json\n\n\ndef extract_json(reply):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Inside prose",
+        test: 'expect_equal(extract_json(\'Sure! {"label": "mixed"} Hope that helps.\'), {"label": "mixed"})',
+      },
+      {
+        kind: "py",
+        label: "Inside a code fence",
+        test: 'expect_equal(extract_json(\'```json\\n{"a": 1}\\n```\'), {"a": 1})',
+      },
+    ],
+    hints: [
+      "json.JSONDecoder().raw_decode(text, i) parses one value starting at position i and tells you where it ended.",
+      "Try it at every '{' in the reply, in order.",
+      "Catch json.JSONDecodeError and move on; return the first dict that parses.",
+    ],
+    flowchartRequired: false,
+    tags: ["structured output", "parsing"],
+  },
+  {
+    id: "ai-gen-2-hard",
+    moduleId: "ai-gen-2",
+    difficulty: "hard",
+    title: "Validate before you trust",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `validate(data, schema)`. `schema` maps field names to a type name: `"str"`, `"int"`, `"float"`, `"bool"` or `"list"`. Return a sorted list of problems, empty when `data` is valid: `"missing: <field>"` for absent fields and `"wrong type: <field>"` for present ones of the wrong type. Booleans are not ints, an int is fine where a float is expected, and fields not in the schema are ignored. If `data` isn\'t a dict, return `["not an object"]`.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def validate(data, schema):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Valid data",
+        test: 'expect_equal(validate({"label": "mixed", "score": 0.6}, {"label": "str", "score": "float"}), [])',
+      },
+      {
+        kind: "py",
+        label: "A missing field",
+        test: 'expect_equal(validate({"label": "mixed"}, {"label": "str", "score": "float"}), ["missing: score"])',
+      },
+    ],
+    hints: [
+      "A dict from type name to a checking function keeps this tidy.",
+      "isinstance(True, int) is True in Python, so test for bool first.",
+      "Collect problems in a list and return sorted(problems).",
+    ],
+    flowchartRequired: false,
+    tags: ["structured output", "validation"],
+  },
+  {
+    id: "ai-gen-3-easy",
+    moduleId: "ai-gen-3",
+    difficulty: "easy",
+    title: "Chunk with overlap",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `chunk(words, size, overlap)` that splits a list of words into windows of `size` words, each starting `size - overlap` words after the previous one. Stop once a window reaches the end. Return a list of word lists. An empty input gives `[]`; `overlap` must be less than `size`, or raise `ValueError`.",
+      },
+    ],
+    examples: [
+      {
+        input: "chunk(list('abcdefg'), 3, 1)",
+        output: "[['a','b','c'], ['c','d','e'], ['e','f','g']]",
+      },
+    ],
+    starter: {
+      "main.py": "def chunk(words, size, overlap):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Three windows",
+        test: "expect_equal(chunk(list('abcdefg'), 3, 1), [list('abc'), list('cde'), list('efg')])",
+      },
+    ],
+    hints: [
+      "The step between window starts is size − overlap.",
+      "Slice words[start:start + size] for each start.",
+      "Break as soon as start + size reaches len(words).",
+    ],
+    flowchartRequired: false,
+    tags: ["rag", "chunking"],
+  },
+  {
+    id: "ai-gen-3-medium",
+    moduleId: "ai-gen-3",
+    difficulty: "medium",
+    title: "Vector search",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `retrieve(query, chunks, k)`. `query` is a 1-D NumPy vector and `chunks` a 2-D array with one embedding per row. Return the row indices of the `k` most cosine-similar chunks, best first, ties by lower index. Rows of all zeros score 0. Do it without a Python loop over rows.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef retrieve(query, chunks, k):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Best match first",
+        test: "expect_equal(retrieve(np.array([1.0, 0.0]), np.array([[0.0, 1.0], [2.0, 0.1], [1.0, 1.0]]), 2), [1, 2])",
+      },
+    ],
+    hints: [
+      "chunks @ query gives every dot product at once.",
+      "np.linalg.norm(chunks, axis=1) gives every row's length; guard zeros with np.where.",
+      "Round scores slightly, then np.argsort(-scores, kind='stable').",
+    ],
+    flowchartRequired: false,
+    tags: ["rag", "embeddings", "numpy"],
+  },
+  {
+    id: "ai-gen-3-hard",
+    moduleId: "ai-gen-3",
+    difficulty: "hard",
+    title: "Diverse results with MMR",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Plain retrieval can return five copies of the same fact. Write `mmr(query, chunks, k, lam)` using **maximal marginal relevance**: pick chunks one at a time; each pick maximises `lam * sim(query, c) - (1 - lam) * max sim(c, already picked)` (the second term is 0 for the first pick). Use cosine similarity, ties by lower index, and return the picked indices in order.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef mmr(query, chunks, k, lam):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Skips the near-duplicate",
+        test: "C = np.array([[1.0, 0.0], [0.99, -0.01], [0.7, 0.7]]); expect_equal(mmr(np.array([1.0, 0.1]), C, 2, 0.5), [0, 2])",
+      },
+    ],
+    hints: [
+      "Precompute cosine similarities: query to each chunk, and chunk to chunk.",
+      "Keep a list of picked indices and a set of the rest.",
+      "For each candidate, the penalty is the max similarity to anything picked so far.",
+    ],
+    flowchartRequired: false,
+    tags: ["rag", "diversity"],
+  },
 ];
