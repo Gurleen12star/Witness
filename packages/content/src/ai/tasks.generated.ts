@@ -3592,4 +3592,843 @@ export const AI_TASKS: Task[] = [
     flowchartRequired: false,
     tags: ["scatter", "regression"],
   },
+  {
+    id: "ai-cv-1-easy",
+    moduleId: "ai-cv-1",
+    difficulty: "easy",
+    title: "Colour to grayscale",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `to_gray(img)` for an H×W×3 array. Return an H×W float array using 0.299 R + 0.587 G + 0.114 B.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef to_gray(img):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A pure red pixel",
+        test: "expect_close(to_gray(np.array([[[255, 0, 0]]], dtype=np.uint8)), [[76.245]])",
+      },
+    ],
+    hints: [
+      "Convert to float first.",
+      "img @ np.array([0.299, 0.587, 0.114]) weights the last axis.",
+      "The result has one less dimension.",
+    ],
+    flowchartRequired: false,
+    tags: ["images", "numpy"],
+  },
+  {
+    id: "ai-cv-1-medium",
+    moduleId: "ai-cv-1",
+    difficulty: "medium",
+    title: "Centre crop",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `center_crop(img, h, w)` returning the h×w window at the centre of a 2-D or 3-D image. When the margin is odd, put the extra pixel at the bottom and right. Raise `ValueError` if the crop is bigger than the image.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef center_crop(img, h, w):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A 4×4 to 2×2",
+        test: "img = np.arange(16).reshape(4, 4); expect_equal(center_crop(img, 2, 2).tolist(), [[5, 6], [9, 10]])",
+      },
+    ],
+    hints: [
+      "top = (H - h) // 2 puts any extra pixel below.",
+      "Same for left with widths.",
+      "img[top:top + h, left:left + w] keeps any channel axis.",
+    ],
+    flowchartRequired: false,
+    tags: ["images", "slicing"],
+  },
+  {
+    id: "ai-cv-1-hard",
+    moduleId: "ai-cv-1",
+    difficulty: "hard",
+    title: "Nearest-neighbour resize",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `resize_nearest(img, h, w)` for 2-D or 3-D images. Output pixel (r, c) copies input pixel (floor(r · H / h), floor(c · W / w)). Use NumPy indexing, not Python loops over pixels.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef resize_nearest(img, h, w):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Double a 2×2",
+        test: "img = np.array([[1, 2], [3, 4]]); expect_equal(resize_nearest(img, 4, 4).tolist(), [[1, 1, 2, 2], [1, 1, 2, 2], [3, 3, 4, 4], [3, 3, 4, 4]])",
+      },
+    ],
+    hints: [
+      "rows = (np.arange(h) * H) // h.",
+      "cols = (np.arange(w) * W) // w.",
+      "img[rows[:, None], cols] picks every pixel at once.",
+    ],
+    flowchartRequired: false,
+    tags: ["images", "indexing"],
+  },
+  {
+    id: "ai-cv-2-easy",
+    moduleId: "ai-cv-2",
+    difficulty: "easy",
+    title: "2-D convolution, valid",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `conv2d(img, kernel)` for 2-D arrays: slide the kernel over every position where it fits completely and return the array of weighted sums (no kernel flip, no padding).",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef conv2d(img, kernel):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A box sum",
+        test: "expect_close(conv2d(np.ones((3, 3)), np.ones((2, 2))), np.full((2, 2), 4.0))",
+      },
+    ],
+    hints: [
+      "The output is (H − kh + 1) × (W − kw + 1).",
+      "Loop over output positions.",
+      "np.sum(img[r:r + kh, c:c + kw] * kernel).",
+    ],
+    flowchartRequired: false,
+    tags: ["convolution"],
+  },
+  {
+    id: "ai-cv-2-medium",
+    moduleId: "ai-cv-2",
+    difficulty: "medium",
+    title: "Sobel edge strength",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `edges(img)` returning the Sobel gradient magnitude √(gx² + gy²) of a 2-D image (valid positions only), where gx uses [[-1,0,1],[-2,0,2],[-1,0,1]] and gy is its transpose.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef edges(img):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A vertical edge",
+        test: "img = np.zeros((3, 4)); img[:, 2:] = 1; expect_close(edges(img), [[4.0, 4.0]])",
+      },
+    ],
+    hints: [
+      "Write or reuse a valid 2-D convolution.",
+      "Apply gx and gy separately.",
+      "np.sqrt(gx**2 + gy**2).",
+    ],
+    flowchartRequired: false,
+    tags: ["edges", "convolution"],
+  },
+  {
+    id: "ai-cv-2-hard",
+    moduleId: "ai-cv-2",
+    difficulty: "hard",
+    title: "Max pooling",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `max_pool(img, size)` for a 2-D array: split it into non-overlapping size×size blocks (drop rows and columns that don't fill a block) and return each block's maximum. No Python loops over blocks.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef max_pool(img, size):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "2×2 pooling",
+        test: "img = np.array([[1, 3, 2, 0], [4, 2, 1, 5], [0, 1, 9, 2], [3, 2, 1, 1]]); expect_equal(max_pool(img, 2).tolist(), [[4, 5], [3, 9]])",
+      },
+    ],
+    hints: [
+      "Trim to H − H % size rows and W − W % size columns.",
+      "reshape(h, size, w, size) groups each block.",
+      ".max(axis=(1, 3)).",
+    ],
+    flowchartRequired: false,
+    tags: ["pooling", "numpy"],
+  },
+  {
+    id: "ai-cv-3-easy",
+    moduleId: "ai-cv-3",
+    difficulty: "easy",
+    title: "One-hot labels",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `one_hot(labels, n)` returning an array of shape (len(labels), n) with a 1 in each row's label column. Labels outside 0..n−1 raise `ValueError`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef one_hot(labels, n):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Three labels",
+        test: "expect_equal(one_hot([0, 2, 1], 3).tolist(), [[1, 0, 0], [0, 0, 1], [0, 1, 0]])",
+      },
+    ],
+    hints: [
+      "np.zeros((len(labels), n)).",
+      "out[np.arange(len(labels)), labels] = 1.",
+      "Check the labels' range first.",
+    ],
+    flowchartRequired: false,
+    tags: ["labels"],
+  },
+  {
+    id: "ai-cv-3-medium",
+    moduleId: "ai-cv-3",
+    difficulty: "medium",
+    title: "Confusion matrix",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `confusion(y_true, y_pred, n)` returning an n×n integer array where entry [i, j] counts images of class i predicted as class j, and `accuracy(y_true, y_pred)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import numpy as np\n\n\ndef confusion(y_true, y_pred, n):\n    pass\n\n\ndef accuracy(y_true, y_pred):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Small example",
+        test: "expect_equal(confusion([0, 1, 1, 2], [0, 1, 2, 2], 3).tolist(), [[1, 0, 0], [0, 1, 1], [0, 0, 1]])",
+      },
+    ],
+    hints: [
+      "Start from np.zeros((n, n), dtype=int).",
+      "Add 1 at [true, pred] for each pair; np.add.at does it without a loop.",
+      "Accuracy is the mean of y_true == y_pred.",
+    ],
+    flowchartRequired: false,
+    tags: ["evaluation"],
+  },
+  {
+    id: "ai-cv-3-hard",
+    moduleId: "ai-cv-3",
+    difficulty: "hard",
+    title: "A nearest-centroid image classifier",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `fit(images, labels)` returning a dict from class to its mean flattened image, and `predict(model, images)` returning the class whose centroid is nearest (Euclidean) for each image, ties to the smaller class.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import numpy as np\n\n\ndef fit(images, labels):\n    pass\n\n\ndef predict(model, images):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Bars",
+        test: "v = np.zeros((3, 3)); v[:, 1] = 1; h = v.T; m = fit(np.array([v, v, h]), [0, 0, 1]); expect_equal(predict(m, np.array([h, v])), [1, 0])",
+      },
+    ],
+    hints: [
+      "Flatten with images.reshape(len(images), -1).",
+      "Group by label and take the mean.",
+      "For prediction, compare distances to every centroid in sorted class order.",
+    ],
+    flowchartRequired: false,
+    tags: ["classification"],
+  },
+  {
+    id: "ai-agt-1-easy",
+    moduleId: "ai-agt-1",
+    difficulty: "easy",
+    title: "What will this cost?",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `request_cost(prompt_tokens, output_tokens, price_in, price_out)` where prices are per million tokens, and `monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out)` for `per_day` requests a day. Round both to 2 decimals.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "def request_cost(prompt_tokens, output_tokens, price_in, price_out):\n    pass\n\n\ndef monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One request",
+        test: "expect_close(request_cost(1_000_000, 0, 25, 100), 25.0)",
+      },
+    ],
+    hints: [
+      "tokens / 1_000_000 × price.",
+      "Add input and output costs.",
+      "monthly = request cost × per_day × days, rounded at the end.",
+    ],
+    flowchartRequired: false,
+    tags: ["cost"],
+  },
+  {
+    id: "ai-agt-1-medium",
+    moduleId: "ai-agt-1",
+    difficulty: "medium",
+    title: "Retry with exponential backoff",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `with_retries(call, attempts, base, sleep)`. Call `call()`; if it raises `TimeoutError` or `ConnectionError`, call `sleep(base * 2**n)` (n = 0, 1, …) and try again, up to `attempts` calls in total, then re-raise the last error. Any other exception is raised at once. Return the first successful result.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def with_retries(call, attempts, base, sleep):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Succeeds on the third try",
+        test: 'waits = []\ntries = iter([TimeoutError(), ConnectionError(), "ok"])\ndef call():\n    value = next(tries)\n    if isinstance(value, Exception):\n        raise value\n    return value\nexpect_equal(with_retries(call, 5, 1.0, waits.append), "ok")\nexpect_equal(waits, [1.0, 2.0])\n',
+      },
+    ],
+    hints: [
+      "Loop for n in range(attempts).",
+      "Catch only (TimeoutError, ConnectionError).",
+      "Don't sleep after the final failure: re-raise instead.",
+    ],
+    flowchartRequired: false,
+    tags: ["reliability"],
+  },
+  {
+    id: "ai-agt-1-hard",
+    moduleId: "ai-agt-1",
+    difficulty: "hard",
+    title: "A per-user rate limiter",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write a class `RateLimiter(limit, window)` with `allow(user, now)` returning True if the user has made fewer than `limit` allowed requests in the last `window` seconds (requests at time ≥ now − window count), recording the request when allowed. Refused requests aren't recorded.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "class RateLimiter:\n    def __init__(self, limit, window):\n        pass\n\n    def allow(self, user, now):\n        pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Two per minute",
+        test: "r = RateLimiter(2, 60); expect_equal([r.allow('a', t) for t in (0, 1, 2)], [True, True, False])",
+      },
+    ],
+    hints: [
+      "Keep a list of allowed times per user in a dict.",
+      "Drop times older than now − window before deciding.",
+      "Use a deque to drop from the left efficiently.",
+    ],
+    flowchartRequired: false,
+    tags: ["rate limiting"],
+  },
+  {
+    id: "ai-agt-2-easy",
+    moduleId: "ai-agt-2",
+    difficulty: "easy",
+    title: "Read a tool call",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `parse_call(reply)` that parses a model reply as JSON and returns `(tool, args)` when it\'s an object with a string `"tool"` and an object `"args"`. Return `None` for anything else, including invalid JSON.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import json\n\n\ndef parse_call(reply):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A good call",
+        test: 'expect_equal(parse_call(\'{"tool": "add", "args": {"a": 1}}\'), ("add", {"a": 1}))',
+      },
+    ],
+    hints: [
+      "json.loads inside try/except json.JSONDecodeError.",
+      "Check isinstance(data, dict).",
+      "Check the two fields' types.",
+    ],
+    flowchartRequired: false,
+    tags: ["tool calling"],
+  },
+  {
+    id: "ai-agt-2-medium",
+    moduleId: "ai-agt-2",
+    difficulty: "medium",
+    title: "Run a tool safely",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `run_tool(tool, args, tools)`. `tools` maps names to `(function, required_arg_names)`. Return `{"ok": result}` on success, `{"error": "unknown tool: <name>"}`, `{"error": "missing args: a, b"}` (sorted names), `{"error": "unexpected args: x"}` (sorted), or `{"error": "<tool> failed: <message>"}` if the function raises.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def run_tool(tool, args, tools):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Runs it",
+        test: "T = {'add': (lambda a, b: a + b, ['a', 'b'])}; expect_equal(run_tool('add', {'a': 1, 'b': 2}, T), {'ok': 3})",
+      },
+    ],
+    hints: [
+      "Look the tool up first.",
+      "Compare set(required) with set(args) both ways.",
+      "Wrap the call in try/except Exception as error.",
+    ],
+    flowchartRequired: false,
+    tags: ["tool calling", "safety"],
+  },
+  {
+    id: "ai-agt-2-hard",
+    moduleId: "ai-agt-2",
+    difficulty: "hard",
+    title: "The agent loop",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `run_agent(model, tools, question, max_steps)`. Start a transcript `[{"role": "user", "content": question}]`. Each step, call `model(transcript)`: a dict with `"answer"` ends the loop; a dict with `"tool"` and `"args"` runs `tools[tool](**args)` and appends `{"role": "tool", "name": tool, "content": result}`. Return `(answer, transcript)`. After `max_steps` model calls without an answer, return `(None, transcript)`. An unknown tool appends a tool message whose content is `"unknown tool"`.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def run_agent(model, tools, question, max_steps):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Uses a tool, then answers",
+        test: 'def model(t):\n    if t[-1]["role"] == "user":\n        return {"tool": "add", "args": {"a": 2, "b": 3}}\n    return {"answer": f"It is {t[-1][\'content\']}"}\nanswer, t = run_agent(model, {"add": lambda a, b: a + b}, "2+3?", 5)\nexpect_equal(answer, "It is 5")\nexpect_equal(len(t), 2)\n',
+      },
+    ],
+    hints: [
+      "for _ in range(max_steps): reply = model(transcript).",
+      "If 'answer' in reply, return it with the transcript.",
+      "Otherwise run the tool (or note it's unknown) and append the result.",
+    ],
+    flowchartRequired: false,
+    tags: ["agents"],
+  },
+  {
+    id: "ai-agt-3-easy",
+    moduleId: "ai-agt-3",
+    difficulty: "easy",
+    title: "A grounded prompt",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `rag_prompt(question, chunks)` returning: the line `Answer using only the sources below. Cite them like [1]. If they don't contain the answer, say \"I don't know\".`, a blank line, one line `[n] chunk` per chunk numbered from 1, a blank line, and `Question: <question>`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def rag_prompt(question, chunks):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Two sources",
+        test: 'expect_equal(rag_prompt("Free?", ["Yes, free.", "For students."]), \'Answer using only the sources below. Cite them like [1]. If they don\\\'t contain the answer, say "I don\\\'t know".\\n\\n[1] Yes, free.\\n[2] For students.\\n\\nQuestion: Free?\')',
+      },
+    ],
+    hints: ["Build a list of lines.", "enumerate(chunks, start=1).", "Join with newlines."],
+    flowchartRequired: false,
+    tags: ["rag", "prompting"],
+  },
+  {
+    id: "ai-agt-3-medium",
+    moduleId: "ai-agt-3",
+    difficulty: "medium",
+    title: "Check the citations",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `bad_citations(answer, n_sources)` returning the sorted list of distinct citation numbers like `[4]` in the answer that don't refer to a source 1..n_sources. Also write `uncited(answer)` returning True when the answer has no citations and isn't \"I don't know\".",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import re\n\n\ndef bad_citations(answer, n_sources):\n    pass\n\n\ndef uncited(answer):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One bad",
+        test: "expect_equal(bad_citations('Free [1], for students [4].', 2), [4])",
+      },
+    ],
+    hints: [
+      "re.findall(r'\\[(\\d+)\\]', answer).",
+      "Convert to ints, keep those outside 1..n.",
+      "sorted(set(...)).",
+    ],
+    flowchartRequired: false,
+    tags: ["rag", "evaluation"],
+  },
+  {
+    id: "ai-agt-3-hard",
+    moduleId: "ai-agt-3",
+    difficulty: "hard",
+    title: "Is every sentence grounded?",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `ungrounded(answer, sources, min_overlap=0.5)`. Split the answer into sentences on `.`, `!` or `?`; drop empty ones. For each sentence, take its lowercase words of 3+ letters (ignore citations like [1]). It's grounded if some source contains at least `min_overlap` of those words (as lowercase words). Return the ungrounded sentences, stripped, in order. A sentence with no such words counts as grounded.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import re\n\n\ndef ungrounded(answer, sources, min_overlap=0.5):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One invented claim",
+        test: "expect_equal(ungrounded('Witness is free for students. It runs on Mars!', ['Witness is free for students.']), ['It runs on Mars'])",
+      },
+    ],
+    hints: [
+      "re.split(r'[.!?]', answer) gives sentences.",
+      "re.findall(r'[a-z]{3,}', s.lower()) after removing [n] gives words.",
+      "Compare against set(re.findall(r'[a-z]+', source.lower())) for each source.",
+    ],
+    flowchartRequired: false,
+    tags: ["rag", "evaluation"],
+  },
+  {
+    id: "ai-ops-1-easy",
+    moduleId: "ai-ops-1",
+    difficulty: "easy",
+    title: "Seed everything",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `seed_everything(seed)` that seeds Python's `random` and NumPy's global generator, and `sample(seed)` that seeds everything then returns `[random.random(), float(np.random.rand())]`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import random\nimport numpy as np\n\n\ndef seed_everything(seed):\n    pass\n\n\ndef sample(seed):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Repeatable",
+        test: "expect_equal(len(sample(3)), 2); expect_equal(sample(3), sample(3))",
+      },
+    ],
+    hints: [
+      "random.seed(seed).",
+      "np.random.seed(seed).",
+      "Call seed_everything first inside sample.",
+    ],
+    flowchartRequired: false,
+    tags: ["reproducibility"],
+  },
+  {
+    id: "ai-ops-1-medium",
+    moduleId: "ai-ops-1",
+    difficulty: "medium",
+    title: "A stable run id",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `run_id(config)` returning the first 12 hex characters of the SHA-256 of the config as JSON with sorted keys and no spaces (`separators=(',', ':')`). Key order in the dict must not matter.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import hashlib\nimport json\n\n\ndef run_id(config):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Order doesn't matter",
+        test: "r = run_id({'lr': 0.1, 'epochs': 3}); check(isinstance(r, str), 'return the id as a string'); expect_equal(r, run_id({'epochs': 3, 'lr': 0.1}))",
+      },
+    ],
+    hints: [
+      "json.dumps(config, sort_keys=True, separators=(',', ':')).",
+      "hashlib.sha256(text.encode()).hexdigest().",
+      "Slice the first 12 characters.",
+    ],
+    flowchartRequired: false,
+    tags: ["experiment tracking"],
+  },
+  {
+    id: "ai-ops-1-hard",
+    moduleId: "ai-ops-1",
+    difficulty: "hard",
+    title: "Pick the best run",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `best_run(runs, metric, higher_is_better=True)` for a list of dicts like `{"id": "a", "metrics": {"f1": 0.8}}`. Ignore runs missing the metric. Return the id of the best run; ties go to the earlier run. Return `None` if no run has the metric.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def best_run(runs, metric, higher_is_better=True):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Highest f1",
+        test: "R = [{'id': 'a', 'metrics': {'f1': 0.7}}, {'id': 'b', 'metrics': {'f1': 0.9}}]; expect_equal(best_run(R, 'f1'), 'b')",
+      },
+    ],
+    hints: [
+      "Loop and keep the best so far.",
+      "Replace only on strictly better, so ties keep the earlier run.",
+      "Flip the comparison when lower is better.",
+    ],
+    flowchartRequired: false,
+    tags: ["experiment tracking"],
+  },
+  {
+    id: "ai-ops-2-easy",
+    moduleId: "ai-ops-2",
+    difficulty: "easy",
+    title: "Fingerprint a dataset",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `fingerprint(rows)` for a list of row dicts: the SHA-256 hex digest of the rows as JSON with sorted keys, one row per line, rows in the given order.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import hashlib\nimport json\n\n\ndef fingerprint(rows):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Same data, same hash",
+        test: "f = fingerprint([{'a': 1, 'b': 2}]); check(isinstance(f, str) and len(f) == 64, 'return a 64-character hex digest'); expect_equal(f, fingerprint([{'b': 2, 'a': 1}]))",
+      },
+    ],
+    hints: [
+      "json.dumps(row, sort_keys=True) for each row.",
+      "Join the lines with '\\n'.",
+      "Hash the encoded text.",
+    ],
+    flowchartRequired: false,
+    tags: ["data versioning"],
+  },
+  {
+    id: "ai-ops-2-medium",
+    moduleId: "ai-ops-2",
+    difficulty: "medium",
+    title: "What changed between versions?",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `diff_versions(old, new, key)` for two lists of row dicts with a unique `key` column. Return `{"added": [...], "removed": [...], "changed": [...]}`, each a sorted list of key values.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def diff_versions(old, new, key):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One of each",
+        test: "o = [{'id': 1, 'x': 1}, {'id': 2, 'x': 2}]; n = [{'id': 2, 'x': 5}, {'id': 3, 'x': 3}]; expect_equal(diff_versions(o, n, 'id'), {'added': [3], 'removed': [1], 'changed': [2]})",
+      },
+    ],
+    hints: [
+      "Index each version by key with a dict comprehension.",
+      "Set differences give added and removed.",
+      "For keys in both, compare the row dicts.",
+    ],
+    flowchartRequired: false,
+    tags: ["data versioning"],
+  },
+  {
+    id: "ai-ops-2-hard",
+    moduleId: "ai-ops-2",
+    difficulty: "hard",
+    title: "Population stability index",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `psi(expected, actual, bins=10)`. Make bin edges from the expected data's quantiles (0, 1/bins, …, 1), count both samples into those bins (values outside the range go to the first or last bin), turn counts into shares, replace zero shares with 1e-4, and return Σ (a − e) · ln(a / e).",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import numpy as np\n\n\ndef psi(expected, actual, bins=10):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Same data, no drift",
+        test: "x = np.linspace(0, 1, 1000); expect_close(psi(x, x), 0.0, tol=1e-9)",
+      },
+    ],
+    hints: [
+      "edges = np.quantile(expected, np.linspace(0, 1, bins + 1)).",
+      "np.clip(np.searchsorted(edges, x, side='right') - 1, 0, bins - 1) gives each value's bin.",
+      "np.bincount(..., minlength=bins) / len(x), then np.where(share == 0, 1e-4, share).",
+    ],
+    flowchartRequired: false,
+    tags: ["monitoring", "drift"],
+  },
+  {
+    id: "ai-ops-3-easy",
+    moduleId: "ai-ops-3",
+    difficulty: "easy",
+    title: "Save and load a linear model",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `save(model)` returning a JSON string of the model dict, and `load(text)` returning the dict. `load` raises `ValueError` if the `"version"` isn\'t 1 or any of `"features"`, `"weights"`, `"bias"` is missing.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "import json\n\n\ndef save(model):\n    pass\n\n\ndef load(text):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Round trip",
+        test: "M = {'version': 1, 'features': ['a'], 'weights': [2.0], 'bias': 1.0}; expect_equal(load(save(M)), M)",
+      },
+    ],
+    hints: [
+      "json.dumps and json.loads.",
+      "Check data.get('version') == 1.",
+      "Check each required key is in the dict.",
+    ],
+    flowchartRequired: false,
+    tags: ["packaging"],
+  },
+  {
+    id: "ai-ops-3-medium",
+    moduleId: "ai-ops-3",
+    difficulty: "medium",
+    title: "A prediction endpoint",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `predict(model, payload)` for a model like `{"version": 1, "features": [...], "weights": [...], "bias": b}`. If `payload` is a dict with every feature as a number (not a bool), return `{"prediction": value, "version": 1}`. Otherwise return `{"error": ...}`: `"payload must be an object"`, `"missing: a, b"` (sorted) or `"not a number: x"` (first bad feature in model order).',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def predict(model, payload):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "A prediction",
+        test: "M = {'version': 1, 'features': ['h', 'a'], 'weights': [5.0, 0.5], 'bias': 30.0}; expect_equal(predict(M, {'a': 80, 'h': 6}), {'prediction': 100.0, 'version': 1})",
+      },
+    ],
+    hints: [
+      "Check isinstance(payload, dict) first.",
+      "Find missing features with a set difference.",
+      "isinstance(v, bool) is checked before (int, float).",
+    ],
+    flowchartRequired: false,
+    tags: ["serving", "validation"],
+  },
+  {
+    id: "ai-ops-3-hard",
+    moduleId: "ai-ops-3",
+    difficulty: "hard",
+    title: "Batch scoring with a report",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `score_batch(model, rows)` (same model shape as before) returning `{"predictions": [...], "errors": {index: message}, "ok": n_ok}`. Each row that passes the same validation gets a prediction rounded to 4 places; failed rows get `None` in `predictions` and their error message (as from the previous task) under their index.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def score_batch(model, rows):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Mixed batch",
+        test: "M = {'version': 1, 'features': ['x'], 'weights': [2.0], 'bias': 1.0}; expect_equal(score_batch(M, [{'x': 1}, {}, {'x': 'a'}]), {'predictions': [3.0, None, None], 'errors': {1: 'missing: x', 2: 'not a number: x'}, 'ok': 1})",
+      },
+    ],
+    hints: [
+      "Write a validate-and-predict helper first (your previous task).",
+      "Loop with enumerate(rows).",
+      "Count the successes as you go.",
+    ],
+    flowchartRequired: false,
+    tags: ["serving", "batch"],
+  },
 ];
