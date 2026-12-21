@@ -1,7 +1,7 @@
 import type { BoardEntry, ProjectResult, ProjectSpec, ProjectSummary } from "@witness/shared";
 import { higherIsBetter, projectById } from "@witness/shared";
 import { useEffect, useRef, useState } from "react";
-import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
+import { ShelfCard } from "./cards";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Panel } from "@/features/dashboard/parts";
 import type { LearnSource } from "@/features/workspace/source";
@@ -27,37 +27,31 @@ export function ProjectCards({
   onNavigate: (route: AiRoute) => void;
 }) {
   return (
-    <ul className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid min-w-0 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {projects.map((summary, i) => {
         const spec = projectById(summary.id);
         if (!spec) return null;
         return (
-          <GlowCard
-            as="li"
-            key={spec.id}
-            style={{ "--i": i } as React.CSSProperties}
-            className={`ai-rise min-w-0 rounded-2xl border bg-canvas ${summary.done ? "border-success/50" : "border-line hover:border-line-strong"}`}
-          >
-            <button
-              type="button"
-              onClick={() => onNavigate({ tab: "practice", project: spec.id })}
-              className="grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"
-            >
-              <span className="flex flex-wrap gap-1.5">
-                {spec.gpu && <Tag tone="signal">Free GPU</Tag>}
-                {summary.done && <Tag tone="success">Target reached</Tag>}
-              </span>
-              <span className="font-semibold break-words" data-title-bounds>
-                <GlowTitle text={spec.title} />
-              </span>
-              <span className="line-clamp-2 text-[0.8125rem] text-muted">{spec.summary}</span>
-              <span className="mt-auto text-[0.75rem] text-muted tabular-nums">
-                {summary.best === null
-                  ? `${METRIC[spec.metric]}, target ${formatScore(spec, spec.target)}`
-                  : `Your best ${formatScore(spec, summary.best)} in ${summary.attempts} ${summary.attempts === 1 ? "try" : "tries"}`}
-              </span>
-            </button>
-          </GlowCard>
+          <li key={spec.id} className="min-w-0">
+            <ShelfCard
+              id={spec.course}
+              title={spec.title}
+              summary={spec.summary}
+              index={i}
+              pill={
+                summary.done
+                  ? { label: "Target reached", tone: "success" }
+                  : spec.gpu
+                    ? { label: "Free GPU", tone: "signal" }
+                    : undefined
+              }
+              left={METRIC[spec.metric]}
+              right={summary.best === null ? undefined : formatScore(spec, summary.best)}
+              meta={`Target ${formatScore(spec, spec.target)}${summary.attempts ? `, ${summary.attempts} ${summary.attempts === 1 ? "try" : "tries"}` : ""}`}
+              share={summary.done ? 1 : summary.best === null ? 0 : 0.5}
+              onOpen={() => onNavigate({ tab: "practice", project: spec.id })}
+            />
+          </li>
         );
       })}
     </ul>

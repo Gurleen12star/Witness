@@ -159,7 +159,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     for (const [query, name] of views) {
       await page.goto(`ai/${query}`);
       await expect(page.locator("[data-view-heading]").first()).toBeVisible();
-      await page.waitForTimeout(450); // Let entrance animations settle before contrast checks.
+      await page.waitForTimeout(1100); // Let entrance animations settle before contrast checks.
       await expectNoSidewaysScroll(page, `${name}, ${theme}`);
       await expectAccessible(page, `${name}, ${theme}`);
     }

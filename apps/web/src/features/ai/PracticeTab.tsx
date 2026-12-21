@@ -5,6 +5,8 @@ import type { ProjectSummary } from "@witness/shared";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import type { LearnSource } from "@/features/workspace/source";
 import { ProjectCards } from "./ProjectView";
+import { ShelfCard } from "./cards";
+import { AI_COURSES_INFO, isAiCourseId } from "@witness/shared";
 import { coursesForTrack, placeOf, tasksById, type AiRoute } from "./model";
 import { DoneMark, ViewHead } from "./parts";
 import { DIFFICULTY_TONE } from "./styles";
@@ -111,8 +113,46 @@ export function PracticeTab({
           <div className="h-36 animate-pulse rounded-2xl bg-surface" />
         )}
       </section>
-      <HoverHeading className="text-[1.125rem] font-semibold">Problems</HoverHeading>
-      <div className="flex min-w-0 flex-wrap gap-1.5" role="radiogroup" aria-label="Stack">
+      <HoverHeading
+        id="ai-problems"
+        className="scroll-mt-28 text-[1.25rem] font-semibold tracking-[-0.01em]"
+      >
+        Practice by stack
+      </HoverHeading>
+      <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {stacks.map((course, index) => {
+          const own = rows.filter((r) => r.courseId === course.id);
+          const solvedHere = own.filter((r) => solved.has(r.id)).length;
+          const levels = [...new Set(own.map((r) => r.difficulty))];
+          return (
+            <li key={course.id} className="min-w-0">
+              <ShelfCard
+                id={course.id}
+                title={course.title}
+                summary={isAiCourseId(course.id) ? AI_COURSES_INFO[course.id].blurb : ""}
+                index={index}
+                pill={stack === course.id ? { label: "Showing below", tone: "signal" } : undefined}
+                left={`${own.length} problems`}
+                right={`${solvedHere}/${own.length} solved`}
+                meta={levels.map((l) => l[0]?.toUpperCase() + l.slice(1)).join(", ")}
+                share={own.length ? solvedHere / own.length : 0}
+                onOpen={() => {
+                  setStack(course.id);
+                  document
+                    .getElementById("ai-problem-list")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <div
+        id="ai-problem-list"
+        className="flex min-w-0 scroll-mt-28 flex-wrap gap-1.5"
+        role="radiogroup"
+        aria-label="Stack"
+      >
         {[
           { id: "all", title: "All stacks" },
           ...stacks.map((c) => ({ id: c.id, title: c.title })),

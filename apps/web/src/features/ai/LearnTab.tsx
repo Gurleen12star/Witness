@@ -18,10 +18,10 @@ import {
   tasksById,
   type AiRoute,
 } from "./model";
-import { CourseMark, DoneMark, Meter, Tag, ViewHead } from "./parts";
+import { DoneMark, Meter, Tag, ViewHead } from "./parts";
 import { DIFFICULTY_TONE } from "./styles";
-import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
 import { HoverHeading } from "@/components/effects/HoverHeading";
+import { Monogram, ShelfCard } from "./cards";
 
 type Done = { lessons: ReadonlySet<string>; tasks: ReadonlySet<string> };
 
@@ -79,60 +79,41 @@ function CourseGrid({
   onNavigate: (route: AiRoute) => void;
 }) {
   return (
-    <section aria-label={title} className="grid min-w-0 gap-3">
-      <HoverHeading className="text-[1.125rem] font-semibold">{title}</HoverHeading>
-      <ul className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <section aria-label={title} className="grid min-w-0 gap-4">
+      <HoverHeading className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+        {title}
+      </HoverHeading>
+      <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course, i) => {
           if (!isAiCourseId(course.id)) return null;
-          const info = AI_COURSES_INFO[course.id];
+          const id = course.id;
+          const info = AI_COURSES_INFO[id];
           const p = courseProgress(course, done);
-          const planned = inPlan.has(course.id);
+          const planned = inPlan.has(id);
+          const pill =
+            p.total && p.finished === p.total
+              ? { label: "Finished", tone: "success" as const }
+              : planned
+                ? { label: "In your plan", tone: "signal" as const }
+                : p.ready
+                  ? undefined
+                  : { label: "Coming soon", tone: "muted" as const };
           return (
-            <GlowCard
-              as="li"
-              key={course.id}
-              style={{ "--i": i } as React.CSSProperties}
-              className={`ai-rise min-w-0 rounded-2xl border bg-canvas ${planned ? "border-signal/45" : "border-line hover:border-line-strong"}`}
-            >
-              <a
-                href={`?tab=learn&course=${course.id}`}
-                onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
-                    return;
-                  event.preventDefault();
-                  onNavigate({ tab: "learn", course: course.id as AiCourseId });
-                }}
-                className="grid h-full gap-3 rounded-2xl p-4 sm:p-5"
-              >
-                <span className="flex min-w-0 items-start gap-3">
-                  <CourseMark id={course.id} title={course.title} />
-                  <span className="min-w-0">
-                    <span className="block font-semibold break-words" data-title-bounds>
-                      <GlowTitle text={course.title} />
-                    </span>
-                    <span className="block text-[0.78rem] text-muted">
-                      About {info.hours} hours
-                      {p.ready ? `, ${p.ready} modules ready` : ", being written"}
-                    </span>
-                  </span>
-                </span>
-                <span className="line-clamp-2 text-[0.8125rem] leading-snug text-muted">
-                  {info.blurb}
-                </span>
-                <span className="mt-auto grid gap-1.5">
-                  <Meter
-                    share={p.share}
-                    label={`${course.title}: ${Math.round(p.share * 100)}% done`}
-                  />
-                  <span className="flex justify-between text-[0.72rem] text-muted">
-                    <span>{planned ? "In your plan" : info.elective ? "Elective" : "Core"}</span>
-                    <span className="tabular-nums">
-                      {p.total ? `${p.finished} of ${p.total}` : "Soon"}
-                    </span>
-                  </span>
-                </span>
-              </a>
-            </GlowCard>
+            <li key={id} className="min-w-0">
+              <ShelfCard
+                id={id}
+                title={course.title}
+                summary={info.blurb}
+                index={i}
+                pill={pill}
+                left={p.total ? `${p.ready} modules, ${p.total} steps` : "Outline ready"}
+                right={p.total ? `${p.finished}/${p.total} done` : undefined}
+                meta={`About ${info.hours} hours${info.elective ? ", elective" : ""}`}
+                share={p.share}
+                href={`?tab=learn&course=${id}`}
+                onOpen={() => onNavigate({ tab: "learn", course: id })}
+              />
+            </li>
           );
         })}
       </ul>
@@ -169,14 +150,17 @@ function CourseView({
         title={course.title}
         lead={info.blurb}
         action={
-          <div className="grid w-52 gap-1.5 text-[0.78rem] text-muted">
-            <Meter
-              share={p.share}
-              label={`${Math.round(p.share * 100)}% of ${course.title} done`}
-            />
-            <span className="tabular-nums">
-              {p.finished} of {p.total} steps, about {info.hours} hours
-            </span>
+          <div className="flex items-end gap-4">
+            <Monogram id={id} size="lg" />
+            <div className="grid w-52 gap-1.5 text-[0.78rem] text-muted">
+              <Meter
+                share={p.share}
+                label={`${Math.round(p.share * 100)}% of ${course.title} done`}
+              />
+              <span className="tabular-nums">
+                {p.finished} of {p.total} steps, about {info.hours} hours
+              </span>
+            </div>
           </div>
         }
       />

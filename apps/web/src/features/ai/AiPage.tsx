@@ -259,6 +259,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
             <PracticeTab state={ai} track={track} source={source} onNavigate={navigate} />
           ) : route.tab === "roadmaps" ? (
             <RoadmapsTab
+              state={ai}
               roadmap={route.roadmap}
               onNavigate={navigate}
               onUse={(draft) => {

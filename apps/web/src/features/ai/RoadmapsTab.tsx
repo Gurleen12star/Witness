@@ -1,19 +1,22 @@
 import { topicById } from "@witness/content";
 import { TRACKS, type AiDraft } from "@witness/shared";
 import { useState } from "react";
-import type { AiRoute } from "./model";
 import { PlanCourses } from "./PlanView";
-import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
-import { Tag, ViewHead } from "./parts";
+import type { AiTrackState } from "@witness/content";
+import { RoadCard } from "./cards";
+import { courseById, courseProgress, doneSets, type AiRoute } from "./model";
+import { ViewHead } from "./parts";
 import { primaryButton } from "./styles";
 import { ROADMAPS, draftOf, planOf, roadmapById, type Roadmap } from "./roadmaps";
 
 /** Ready-made roadmaps: by goal (internship, GATE, higher studies) and by role, with variants. */
 export function RoadmapsTab({
+  state,
   roadmap,
   onNavigate,
   onUse,
 }: {
+  state: AiTrackState;
   roadmap: string | undefined;
   onNavigate: (route: AiRoute) => void;
   onUse: (draft: AiDraft) => void;
@@ -22,6 +25,7 @@ export function RoadmapsTab({
   const [kind, setKind] = useState<"goal" | "role">("goal");
   if (open) return <RoadmapView roadmap={open} onNavigate={onNavigate} onUse={onUse} />;
   const list = ROADMAPS.filter((r) => r.kind === kind);
+  const done = doneSets(state);
   return (
     <div className="grid min-w-0 gap-6">
       <ViewHead
@@ -46,34 +50,33 @@ export function RoadmapsTab({
           </button>
         ))}
       </div>
-      <ul key={kind} className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul key={kind} className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {list.map((r, i) => {
           const plan = planOf(r);
+          const titles = plan.courses.map((c) => c.title);
           return (
-            <GlowCard
-              as="li"
-              key={r.id}
-              style={{ "--i": i } as React.CSSProperties}
-              className="ai-rise min-w-0 rounded-2xl border border-line bg-canvas hover:border-line-strong"
-            >
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "roadmaps", roadmap: r.id })}
-                className={"grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"}
-              >
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Tag>{TRACKS[r.answers.track].label}</Tag>
-                  <Tag tone="signal">{plan.courses.length} courses</Tag>
-                </span>
-                <span className="font-semibold break-words" data-title-bounds>
-                  <GlowTitle text={r.title} />
-                </span>
-                <span className="line-clamp-2 text-[0.8125rem] text-muted">{r.blurb}</span>
-                <span className="mt-auto text-[0.75rem] text-muted tabular-nums">
-                  About {plan.totalHours} hours{plan.deadlineWeeks ? `, ${plan.weeks} weeks` : ""}
-                </span>
-              </button>
-            </GlowCard>
+            <li key={r.id} className="min-w-0">
+              <RoadCard
+                id={r.id}
+                title={r.title}
+                tagline={r.blurb}
+                courses={
+                  titles.length > 6 ? [...titles.slice(0, 5), `+${titles.length - 5} more`] : titles
+                }
+                share={progressOf(
+                  plan.courses.map((c) => c.id),
+                  done,
+                )}
+                index={i}
+                badge={r.kind === "goal" ? "GOAL" : TRACKS[r.answers.track].short}
+                facts={[
+                  `${plan.courses.length} courses`,
+                  `About ${plan.totalHours} hours`,
+                  TRACKS[r.answers.track].label,
+                ]}
+                onOpen={() => onNavigate({ tab: "roadmaps", roadmap: r.id })}
+              />
+            </li>
           );
         })}
       </ul>
@@ -148,4 +151,15 @@ function RoadmapView({
       </div>
     </div>
   );
+}
+
+/** How far the student is along a roadmap: the average progress of its written courses. */
+function progressOf(ids: string[], done: ReturnType<typeof doneSets>): number {
+  const shares = ids.flatMap((id) => {
+    const course = courseById(id as Parameters<typeof courseById>[0]);
+    if (!course) return [];
+    const p = courseProgress(course, done);
+    return p.total ? [p.share] : [];
+  });
+  return shares.length ? shares.reduce((sum, v) => sum + v, 0) / shares.length : 0;
 }
