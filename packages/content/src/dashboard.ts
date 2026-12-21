@@ -132,7 +132,7 @@ export function bundlesFor(stack: Stack): Bundle[] {
 /** What a course is for, in the Learn tab's groups. */
 export type CourseArea = "foundations" | "frontend" | "backend" | "database";
 
-const AREAS: Record<CourseId, CourseArea> = {
+const AREAS: Partial<Record<CourseId, CourseArea>> = {
   html: "foundations",
   css: "foundations",
   javascript: "foundations",
@@ -152,7 +152,7 @@ const AREAS: Record<CourseId, CourseArea> = {
   mongodb: "database",
 };
 
-export const areaOf = (courseId: CourseId): CourseArea => AREAS[courseId];
+export const areaOf = (courseId: CourseId): CourseArea => AREAS[courseId] ?? "foundations";
 
 /** Every course of the full stack track, in the order the Learn tab lists them. */
 export const TRACK_COURSES: CourseId[] = COURSES.map((course) => course.id);

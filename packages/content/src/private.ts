@@ -31,9 +31,11 @@ import { reactTasksPrivate } from "./react/tasks.private.js";
  * the website; the bundle-size check fails the build if any of it reaches the client.
  */
 import { REPO_PRIVATE } from "./repo/rounds.private.js";
+import { AI_SECRETS } from "./ai/tasks.private.js";
 
 export const TASKS_PRIVATE: Record<string, TaskPrivate> = {
   ...REPO_PRIVATE,
+  ...AI_SECRETS,
   ...htmlTasksPrivate,
   ...htmlMoreTasksPrivate,
   ...cssTasksPrivate,

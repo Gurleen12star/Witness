@@ -64,6 +64,7 @@ import { vueTasks } from "./vue/tasks.js";
 import { mysqlTasks } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
+import { AI_LESSONS, AI_TASKS } from "./ai/index.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
@@ -77,7 +78,9 @@ export {
   splitSyllabus,
   type SyllabusReading,
 } from "./syllabus.js";
-export { COURSES, coursePath, findModule, getCourse } from "./outlines.js";
+export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outlines.js";
+export { AI_COURSES, AI_PREFIX } from "./ai/index.js";
+export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {
   getInterviewList,
@@ -158,6 +161,7 @@ export const LESSONS: Lesson[] = [
   ...nodeLessons,
   ...nodeIntermediateLessons,
   ...nodeAdvancedLessons,
+  ...AI_LESSONS,
 ];
 import { getRepoTask, REPO_TASKS } from "./repo/rounds.js";
 
@@ -189,6 +193,7 @@ export const TASKS: Task[] = [
   ...nodeTasks,
   ...nodeIntermediateTasks,
   ...nodeAdvancedTasks,
+  ...AI_TASKS,
 ];
 
 const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));

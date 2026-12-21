@@ -1,0 +1,135 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  LAB_IDS,
+  PY_HARNESS,
+  pyJob,
+  readPyAnswer,
+  type Check,
+  type Files,
+  type PyAnswer,
+  type PyCheck,
+} from "@witness/shared";
+import { AI_COURSES, AI_LESSONS, AI_TASKS } from "./index.js";
+import { AI_SECRETS, AI_TASKS_FROM_SOURCE } from "./tasks.private.js";
+
+/** Runs files and checks through the real harness in CPython, as the server does. */
+function runHarness(files: Files, checks: readonly Check[]): PyAnswer {
+  const dir = mkdtempSync(join(tmpdir(), "witness-ai-"));
+  try {
+    for (const [name, text] of Object.entries(files))
+      if (text !== undefined) writeFileSync(join(dir, name), text);
+    writeFileSync(join(dir, "_h.py"), PY_HARNESS);
+    const done = spawnSync("python3", ["-B", "_h.py"], {
+      cwd: dir,
+      input: JSON.stringify(pyJob(checks as PyCheck[], false)),
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, MPLBACKEND: "Agg", MPLCONFIGDIR: dir },
+    });
+    const answer = readPyAnswer(done.stdout ?? "");
+    if (!answer) throw new Error(`No answer from the harness: ${done.stderr}`);
+    return answer;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("the generated public tasks", () => {
+  it("match the private sources: run `pnpm gen:ai` after changing a task", () => {
+    expect(AI_TASKS).toEqual(AI_TASKS_FROM_SOURCE);
+  });
+
+  it("carry no solution or hidden check", () => {
+    const text = JSON.stringify(AI_TASKS);
+    for (const secret of Object.values(AI_SECRETS)) {
+      const solution = secret.solution["main.py"] ?? "";
+      expect(text.includes(JSON.stringify(solution).slice(1, -1))).toBe(false);
+    }
+  });
+});
+
+describe("the AI courses", () => {
+  const lessonIds = new Set(AI_LESSONS.map((lesson) => lesson.id));
+  const taskIds = new Set(AI_TASKS.map((task) => task.id));
+
+  it("has unique lesson and task ids", () => {
+    expect(lessonIds.size).toBe(AI_LESSONS.length);
+    expect(taskIds.size).toBe(AI_TASKS.length);
+  });
+
+  it("points every ready module at lessons and tasks that exist, and only ready ones at any", () => {
+    for (const course of AI_COURSES)
+      for (const level of course.levels)
+        for (const module of level.modules) {
+          for (const id of module.lessonIds) expect(lessonIds, `${module.id}: ${id}`).toContain(id);
+          for (const id of module.taskIds) expect(taskIds, `${module.id}: ${id}`).toContain(id);
+          if (!module.ready) expect(module.lessonIds).toEqual([]);
+        }
+  });
+
+  it("gives every task a module that lists it, and a secret", () => {
+    const listed = new Set(
+      AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds))),
+    );
+    for (const task of AI_TASKS) {
+      expect(listed, task.id).toContain(task.id);
+      expect(AI_SECRETS[task.id], task.id).toBeDefined();
+    }
+  });
+
+  it("names only labs the website draws", () => {
+    for (const lesson of AI_LESSONS)
+      for (const block of lesson.blocks)
+        if (block.type === "lab") expect(LAB_IDS).toContain(block.lab);
+  });
+
+  it("gives every task three hints and checks of both kinds", () => {
+    for (const task of AI_TASKS) {
+      expect(
+        task.hints.every((hint) => hint.length > 10),
+        task.id,
+      ).toBe(true);
+      expect(task.visibleChecks.length, task.id).toBeGreaterThan(0);
+      expect(AI_SECRETS[task.id]?.hiddenChecks.length, task.id).toBeGreaterThan(0);
+      expect(
+        task.visibleChecks.every((check) => check.kind === "py"),
+        task.id,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("every AI task, graded by the real harness", () => {
+  for (const task of AI_TASKS) {
+    const secret = AI_SECRETS[task.id]!;
+    it(`${task.id}: the solution passes every check`, () => {
+      const answer = runHarness(secret.solution, [...task.visibleChecks, ...secret.hiddenChecks]);
+      const failed = answer.results.filter((result) => !result.passed);
+      expect(answer.error, task.id).toBeNull();
+      expect(failed, task.id).toEqual([]);
+    }, 90_000);
+
+    it(`${task.id}: the starter fails a visible check`, () => {
+      const answer = runHarness(task.starter, task.visibleChecks);
+      expect(
+        answer.results.some((result) => !result.passed),
+        task.id,
+      ).toBe(true);
+    }, 90_000);
+  }
+});
+
+describe("every runnable cell in the AI lessons", () => {
+  for (const lesson of AI_LESSONS)
+    lesson.blocks.forEach((block, index) => {
+      if (block.type !== "tryit" || block.language !== "python") return;
+      it(`${lesson.id} cell ${index} runs without an error`, () => {
+        const answer = runHarness({ "main.py": block.code }, []);
+        expect(answer.error, `${lesson.id}#${index}`).toBeNull();
+      }, 90_000);
+    });
+});

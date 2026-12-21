@@ -1,0 +1,73 @@
+import {
+  AI_COURSE_IDS,
+  AI_COURSES_INFO,
+  type AiCourseId,
+  type Course,
+  type Lesson,
+  type LevelId,
+} from "@witness/shared";
+import { course, type ModuleSpec } from "../course-kit.js";
+import { AI_TASKS } from "./tasks.generated.js";
+import { OUTLINES, type Outline } from "./outlines.js";
+import { DATA_OUTLINE, dataLessons } from "./data.js";
+import { ML_OUTLINE, mlLessons } from "./ml.js";
+import { DL_OUTLINE, dlLessons } from "./dl.js";
+import { MATHS_OUTLINE, mathsLessons } from "./maths.js";
+import { PYTHON_OUTLINE, pythonLessons } from "./python.js";
+import { STATS_OUTLINE, statsLessons } from "./stats.js";
+
+/**
+ * The data science and AI/ML courses. Every course has its full outline; modules whose lessons
+ * are written are ready, and the rest show as coming soon.
+ */
+
+/** Each course's id prefix: modules are `ai-py-1`, lessons `ai-py-1-l1`, tasks `ai-py-1-easy`. */
+export const AI_PREFIX: Record<AiCourseId, string> = {
+  python_ml: "ai-py",
+  maths_ml: "ai-mth",
+  stats_ml: "ai-st",
+  sql_ds: "ai-sql",
+  data_analysis: "ai-da",
+  data_viz: "ai-viz",
+  ml: "ai-ml",
+  dl: "ai-dl",
+  nlp: "ai-nlp",
+  cv: "ai-cv",
+  genai: "ai-gen",
+  agents: "ai-agt",
+  mlops: "ai-ops",
+  time_series: "ai-ts",
+  recsys: "ai-rec",
+  rl: "ai-rl",
+};
+
+const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
+  python_ml: PYTHON_OUTLINE,
+  maths_ml: MATHS_OUTLINE,
+  stats_ml: STATS_OUTLINE,
+  data_analysis: DATA_OUTLINE,
+  ml: ML_OUTLINE,
+  dl: DL_OUTLINE,
+};
+
+const toSpecs = (rows: Outline[LevelId]): ModuleSpec[] =>
+  rows.map(([title, summary, lessons]) => [title, summary, lessons ? [...lessons] : []]);
+
+export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) => {
+  const outline = WRITTEN[id] ?? OUTLINES[id];
+  return course(id, AI_PREFIX[id], AI_COURSES_INFO[id].title, AI_COURSES_INFO[id].blurb, {
+    foundation: toSpecs(outline.foundation),
+    intermediate: toSpecs(outline.intermediate),
+    advanced: toSpecs(outline.advanced),
+  });
+});
+
+export const AI_LESSONS: Lesson[] = [
+  ...pythonLessons,
+  ...mathsLessons,
+  ...statsLessons,
+  ...dataLessons,
+  ...mlLessons,
+  ...dlLessons,
+];
+export { AI_TASKS };

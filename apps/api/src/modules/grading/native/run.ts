@@ -4,7 +4,16 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Check, CheckResult, Files, NativeLanguage } from "@witness/shared";
-import { judgeCall, judgeOutput } from "@witness/shared";
+import {
+  PY_HARNESS,
+  judgeCall,
+  judgeOutput,
+  pyJob,
+  pyResults,
+  readPyAnswer,
+  usesPyHarness,
+  type PyCheck,
+} from "@witness/shared";
 import { converse, run, type Conversation } from "./sandbox.js";
 
 /**
@@ -31,6 +40,8 @@ export const NATIVE_LIMITS = {
   startMs: 25_000,
   /** One request to a booted server. */
   requestMs: 5_000,
+  /** A data or machine-learning run: importing pandas and scikit-learn alone takes a second. */
+  pyDataMs: 20_000,
   parallel: 2,
   queue: 40,
 };
@@ -60,6 +71,8 @@ async function turn<T>(work: () => Promise<T>): Promise<T> {
 
 export type NativeRun = {
   results: CheckResult[];
+  /** Charts a data run drew, as PNG data URLs. */
+  figures?: string[];
   /** What the program printed for its first check, to show as the console. */
   printed: string[];
   /** Why it could not run at all: the compiler's complaint. */
@@ -126,6 +139,8 @@ async function runOne(
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, text);
     }
+    if (language === "python" && usesPyHarness(checks))
+      return await pyChecks(dir, checks as readonly PyCheck[], entries, clean);
     const server = isServerTask(checks);
     const prepare = PREPARE[language];
     const prepared = await prepare(dir, entries, server, clean);
@@ -408,6 +423,54 @@ async function programChecks(
     }
   }
   return { results, printed: printed ?? [], problems: [] };
+}
+
+/**
+ * Python with the data stack: the shared harness runs main.py, then every check in its
+ * namespace, and answers with one JSON line. The browser runs the same harness in Pyodide.
+ */
+async function pyChecks(
+  dir: string,
+  checks: readonly PyCheck[],
+  entries: [string, string][],
+  clean: (text: string) => string,
+): Promise<NativeRun> {
+  const names = entries.map(([name]) => name);
+  const entry = names.includes("main.py")
+    ? "main.py"
+    : (names.find((n) => n.endsWith(".py")) ?? "main.py");
+  await writeFile(join(dir, "_witness_py.py"), PY_HARNESS);
+  const done = await run("python3", ["-B", "_witness_py.py"], {
+    cwd: dir,
+    stdin: JSON.stringify(pyJob(checks, true, entry)),
+    timeoutMs: NATIVE_LIMITS.pyDataMs,
+    env: {
+      PYTHONDONTWRITEBYTECODE: "1",
+      PYTHONIOENCODING: "utf-8",
+      MPLBACKEND: "Agg",
+      MPLCONFIGDIR: join(dir, ".tmp"),
+      OMP_NUM_THREADS: "1",
+      OPENBLAS_NUM_THREADS: "1",
+    },
+    memoryMb: 2048,
+    maxOutput: 2 * 1024 * 1024,
+  });
+  if (done.timedOut)
+    return fail(
+      checks,
+      `It ran for more than ${NATIVE_LIMITS.pyDataMs / 1000} seconds, so it was stopped.`,
+    );
+  const answer = readPyAnswer(done.stdout);
+  if (!answer) return fail(checks, clean(done.stderr) || "The program did not finish.");
+  const printed = lines(answer.printed);
+  while (printed.length > 0 && printed.at(-1) === "") printed.pop();
+  if (answer.error) printed.push(...answer.error.split("\n"));
+  return {
+    results: pyResults(checks, answer),
+    printed: printed.slice(0, 200),
+    problems: answer.error ? [answer.error] : [],
+    figures: answer.figures,
+  };
 }
 
 /** What the console shows for a run: what it printed, then why it stopped, if it did. */

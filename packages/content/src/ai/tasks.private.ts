@@ -1,0 +1,27 @@
+import type { Task, TaskPrivate } from "@witness/shared";
+import { collect, type Built } from "./kit.js";
+import { dataBuilt } from "./data.tasks.private.js";
+import { dlBuilt } from "./dl.tasks.private.js";
+import { mathsBuilt } from "./maths.tasks.private.js";
+import { mlBuilt } from "./ml.tasks.private.js";
+import { pythonBuilt } from "./python.tasks.private.js";
+import { statsBuilt } from "./stats.tasks.private.js";
+
+/**
+ * Server only: every AI course task with its hidden checks and solution. The public half of each
+ * task is generated into `tasks.generated.ts` (run `pnpm gen:ai`), so solutions never reach the
+ * website's bundle; a test fails if the generated file falls behind.
+ */
+export const AI_BUILT: Built[] = [
+  ...pythonBuilt,
+  ...mathsBuilt,
+  ...statsBuilt,
+  ...dataBuilt,
+  ...mlBuilt,
+  ...dlBuilt,
+];
+
+const collected = collect(AI_BUILT);
+
+export const AI_TASKS_FROM_SOURCE: Task[] = collected.tasks;
+export const AI_SECRETS: Record<string, TaskPrivate> = collected.secrets;

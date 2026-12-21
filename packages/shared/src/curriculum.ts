@@ -9,6 +9,7 @@
 
 import type { ApiMock, DomExpect, ScenarioStep, SentRequest } from "./runtime/scenario.js";
 import type { Flowchart } from "./flowchart.js";
+import type { AiCourseId } from "./ai.js";
 
 export const LEVEL_IDS = ["foundation", "intermediate", "advanced"] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
@@ -201,7 +202,41 @@ export type Block =
       done: TerminalGoal[];
     }
   /** A check question; answered before the module's tasks open. */
-  | { type: "check"; id: string; question: string; options: string[]; answer: number; why: string };
+  | { type: "check"; id: string; question: string; options: string[]; answer: number; why: string }
+  /**
+   * An interactive lab the website draws: sliders and a live graph for an idea in maths or ML.
+   * `goal` is what to try ("Find a learning rate that overshoots").
+   */
+  | { type: "lab"; lab: LabId; goal: string; caption: string }
+  /** A formula, set apart and read aloud as written. Plain text with Unicode maths symbols. */
+  | { type: "formula"; text: string; caption?: string }
+  /** A short sequence of named steps: how an algorithm or a workflow goes. */
+  | { type: "steps"; items: { title: string; text: string }[] };
+
+/** The interactive labs. Each is drawn by the website; content only names one. */
+export const LAB_IDS = [
+  "vectors",
+  "matrix-transform",
+  "dot-product",
+  "derivative",
+  "gradient-descent",
+  "linear-fit",
+  "distribution",
+  "central-limit",
+  "bayes",
+  "bias-variance",
+  "logistic",
+  "knn",
+  "kmeans",
+  "pca",
+  "regularization",
+  "threshold",
+  "neuron",
+  "softmax",
+  "attention",
+  "convolution",
+] as const;
+export type LabId = (typeof LAB_IDS)[number];
 
 export const FIGURE_IDS = [
   "page-anatomy",
@@ -336,6 +371,12 @@ export type Check = (
       ordered?: boolean;
     }
   | { kind: "output"; label: string; expected: string[] }
+  /**
+   * Python with the data stack: after the student's `main.py` runs, `test` runs in the same
+   * namespace with the Witness helpers (`check`, `close`, `shape_of`, `imports`, `printed`,
+   * `source`). It passes unless it raises. The same harness runs in the browser and on the server.
+   */
+  | { kind: "py"; label: string; test: string }
 ) & { page?: FilePath };
 
 export type JsonValue =
@@ -435,7 +476,8 @@ export type CourseId =
   | "go"
   | "postgresql"
   | "mysql"
-  | "mongodb";
+  | "mongodb"
+  | AiCourseId;
 
 export type Course = {
   id: CourseId;

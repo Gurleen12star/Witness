@@ -29,7 +29,8 @@
     "build": "tsc -p tsconfig.build.json",
     "prepare": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:ai": "tsx scripts/gen-ai-tasks.ts"
   },
   "dependencies": {
     "@witness/shared": "workspace:*"

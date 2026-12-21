@@ -10,84 +10,10 @@ import type {
 import { SERVER_LANGS } from "./server/kit.js";
 import { serverWritten } from "./server/lessons.js";
 
-type ModuleSpec = [title: string, summary: string, lessonIds?: string[], taskIds?: string[]];
+import { course, finalFromLevels, type ModuleSpec } from "./course-kit.js";
+import { AI_COURSES } from "./ai/index.js";
 
-const LEVEL_TITLES: Record<LevelId, string> = {
-  foundation: "Foundation",
-  intermediate: "Intermediate",
-  advanced: "Advanced",
-};
-
-/** A course from its module titles, three levels of them; modules with lessons are ready. */
-function course(
-  id: CourseId,
-  prefix: string,
-  title: string,
-  summary: string,
-  levels: Record<LevelId, ModuleSpec[]>,
-  tests: Partial<Record<LevelId | "final", string[][]>> = {},
-): Course {
-  let number = 0;
-  const built: CourseLevel[] = (Object.keys(LEVEL_TITLES) as LevelId[]).map((level) => {
-    const modules: Module[] = levels[level].map(
-      ([moduleTitle, moduleSummary, lessonIds = [], taskIds]) => {
-        number += 1;
-        const moduleId = `${prefix}-${number}`;
-        const ready = lessonIds.length > 0;
-        return {
-          id: moduleId,
-          number,
-          title: moduleTitle,
-          summary: moduleSummary,
-          ready,
-          lessonIds,
-          taskIds:
-            taskIds ??
-            (ready ? [`${moduleId}-easy`, `${moduleId}-medium`, `${moduleId}-hard`] : []),
-        };
-      },
-    );
-    const test: TestDefinition = {
-      id: `${prefix}-test-${level}`,
-      title: `${LEVEL_TITLES[level]} test`,
-      minutes: 45,
-      passMark: 60,
-      sets: tests[level] ?? [],
-    };
-    return { id: level, title: LEVEL_TITLES[level], modules, test };
-  });
-  return {
-    id,
-    title,
-    summary,
-    levels: built,
-    finalTest: {
-      id: `${prefix}-test-final`,
-      title: "Final test",
-      minutes: 90,
-      passMark: 60,
-      sets: tests.final ?? finalFromLevels(tests),
-    },
-  };
-}
-
-/**
- * A final test made from the level tests when a course has none of its own: two sets, each with
- * questions from every level, so it covers the whole course and a retake gets different ones.
- */
-export function finalFromLevels(tests: Partial<Record<LevelId, string[][]>>): string[][] {
-  const f = tests.foundation;
-  const i = tests.intermediate;
-  const a = tests.advanced;
-  const full = (sets: string[][] | undefined): sets is string[][] =>
-    Boolean(sets && sets.length >= 2 && sets.every((set) => set.length >= 2));
-  if (!full(f) || !full(i) || !full(a)) return [];
-  const last = (set: string[]) => set[set.length - 1]!;
-  return [0, 1].map((n) => {
-    const m = 1 - n;
-    return [last(f[n]!), i[m]![1]!, a[n]![0]!, last(a[m]!)];
-  });
-}
+export { finalFromLevels };
 
 /**
  * The modules of the stack courses that are written: the lessons of each module, in order (the
@@ -599,7 +525,10 @@ export const COURSES: Course[] = [
   ),
 ];
 
-const byId = new Map(COURSES.map((entry) => [entry.id, entry]));
+/** Every course: the full stack track's, then the data and AI tracks'. */
+export const ALL_COURSES: Course[] = [...COURSES, ...AI_COURSES];
+
+const byId = new Map(ALL_COURSES.map((entry) => [entry.id, entry]));
 
 export const getCourse = (id: string): Course | undefined => byId.get(id as CourseId);
 
@@ -618,7 +547,7 @@ export const coursePath = (stack: Stack): CourseId[] => [
 export function findModule(
   moduleId: string,
 ): { course: Course; level: CourseLevel; module: Module } | undefined {
-  for (const entry of COURSES) {
+  for (const entry of ALL_COURSES) {
     for (const level of entry.levels) {
       const module = level.modules.find((item) => item.id === moduleId);
       if (module) return { course: entry, level, module };
@@ -631,7 +560,7 @@ export function findModule(
 export function findTest(
   testId: string,
 ): { course: Course; level: CourseLevel | null; test: TestDefinition } | undefined {
-  for (const entry of COURSES) {
+  for (const entry of ALL_COURSES) {
     if (entry.finalTest.id === testId) return { course: entry, level: null, test: entry.finalTest };
     for (const level of entry.levels) {
       if (level.test.id === testId) return { course: entry, level, test: level.test };
