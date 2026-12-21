@@ -1,4 +1,5 @@
 import type {
+  AiTrackState,
   Attendance,
   Catalog,
   PracticeList,
@@ -19,6 +20,8 @@ import type {
   Workspace,
 } from "@witness/content";
 import type {
+  AiAnswers,
+  AiDraft,
   CheckResult,
   Files,
   Flowchart,
@@ -98,6 +101,13 @@ export interface LearnSource {
     myRoadmap(): Promise<CustomRoadmap | null>;
     saveMyRoadmap(roadmap: CustomRoadmap): Promise<CustomRoadmap>;
     deleteMyRoadmap(): Promise<void>;
+  };
+  /** The data science and AI/ML tracks: questionnaire, plan and progress. */
+  ai: {
+    state(): Promise<AiTrackState>;
+    saveAnswers(draft: AiDraft): Promise<AiDraft>;
+    complete(answers: AiAnswers): Promise<AiTrackState>;
+    reset(): Promise<AiTrackState>;
   };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
@@ -264,6 +274,18 @@ export function remoteSource(config: AuthConfig): LearnSource {
       deleteMyRoadmap: async () => {
         await call(config, "learn/my-roadmap", { method: "DELETE" });
       },
+    },
+    ai: {
+      state: () => call<AiTrackState>(config, "learn/ai"),
+      saveAnswers: async (draft) =>
+        (
+          await call<{ answers: AiDraft }>(config, "learn/ai/answers", {
+            method: "PUT",
+            body: JSON.stringify(draft),
+          })
+        ).answers,
+      complete: (answers) => call<AiTrackState>(config, "learn/ai/complete", post(answers)),
+      reset: () => call<AiTrackState>(config, "learn/ai", { method: "DELETE" }),
     },
     workspace: async () =>
       (await call<{ workspace: Workspace }>(config, "learn/workspace")).workspace,

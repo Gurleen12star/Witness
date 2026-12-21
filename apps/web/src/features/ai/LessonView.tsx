@@ -1,0 +1,202 @@
+import type { Lesson } from "@witness/shared";
+import { useEffect, useState } from "react";
+import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
+import type { LearnSource } from "@/features/workspace/source";
+import { lessonsById, nextStep, placeOf, tasksById, type AiRoute } from "./model";
+import { DoneMark } from "./parts";
+import { primaryButton, quietButton } from "./styles";
+
+/** One lesson of the data and AI tracks, with its module's steps beside it. */
+export function LessonView({
+  id,
+  source,
+  doneLessons,
+  solvedTasks,
+  onDone,
+  onNavigate,
+}: {
+  id: string;
+  source: LearnSource;
+  doneLessons: ReadonlySet<string>;
+  solvedTasks: ReadonlySet<string>;
+  onDone: (id: string) => Promise<void>;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const [lesson, setLesson] = useState<Lesson | null | "missing">(null);
+  const [answered, setAnswered] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const place = placeOf(id);
+  const next = nextStep(id);
+
+  useEffect(() => {
+    let live = true;
+    source.lesson(id).then(
+      (found) => live && setLesson(found),
+      () => live && setLesson("missing"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, source]);
+
+  if (lesson === "missing" || !place) {
+    return (
+      <div className="grid gap-3 py-10 text-center">
+        <h1 tabIndex={-1} data-view-heading className="text-[1.5rem] font-semibold outline-none">
+          This lesson isn&apos;t open yet
+        </h1>
+        <p className="text-muted">It may still be being written.</p>
+        <div>
+          <button
+            type="button"
+            className={quietButton}
+            onClick={() => onNavigate({ tab: "learn" })}
+          >
+            Back to courses
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const finish = async () => {
+    setSaving(true);
+    try {
+      await onDone(id);
+      if (next)
+        onNavigate(
+          next.kind === "lesson"
+            ? { tab: "learn", lesson: next.id }
+            : { tab: "practice", task: next.id },
+        );
+      else onNavigate({ tab: "learn", course: place.course.id as AiRoute["course"] });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <article className="min-w-0">
+        <nav
+          aria-label="Where you are"
+          className="mb-3 flex min-w-0 flex-wrap items-center gap-1.5 text-[0.8125rem] text-muted"
+        >
+          <button
+            type="button"
+            className="hover:text-ink"
+            onClick={() =>
+              onNavigate({ tab: "learn", course: place.course.id as AiRoute["course"] })
+            }
+          >
+            {place.course.title}
+          </button>
+          <span aria-hidden="true">/</span>
+          <span className="min-w-0 truncate">
+            Module {place.module.number}: {place.module.title}
+          </span>
+        </nav>
+        {lesson ? (
+          <div className="ai-rise min-w-0">
+            <h1
+              tabIndex={-1}
+              data-view-heading
+              className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] break-words outline-none sm:text-[2.125rem]"
+            >
+              {lesson.title}
+            </h1>
+            <p className="mt-1.5 mb-6 text-[0.8125rem] text-muted">
+              About {lesson.minutes} minutes
+            </p>
+            <div className="max-w-[46rem]">
+              <LessonBlocks
+                blocks={lesson.blocks}
+                answered={answered}
+                onAnswered={(check) => setAnswered((set) => new Set(set).add(check))}
+                onTry={() => undefined}
+                inlinePython
+                serverRun={source.local ? undefined : (files) => source.snippet("python", files)}
+              />
+              <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-line pt-6">
+                <button
+                  type="button"
+                  className={primaryButton}
+                  onClick={() => void finish()}
+                  disabled={saving}
+                >
+                  {doneLessons.has(id) ? "Continue" : "Mark done and continue"}
+                </button>
+                {next && (
+                  <span className="min-w-0 text-[0.8125rem] text-muted">
+                    Next:{" "}
+                    {next.kind === "lesson"
+                      ? lessonsById.get(next.id)?.title
+                      : tasksById.get(next.id)?.title}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div aria-live="polite" className="grid gap-3">
+            <span className="sr-only">Opening the lesson…</span>
+            <div className="h-9 w-2/3 animate-pulse rounded-lg bg-surface" />
+            <div className="h-4 w-1/4 animate-pulse rounded bg-surface" />
+            <div className="mt-4 h-40 animate-pulse rounded-xl bg-surface" />
+          </div>
+        )}
+      </article>
+      <aside aria-label="This module" className="hidden min-w-0 lg:block">
+        <div className="sticky top-24 grid gap-1 rounded-2xl border border-line p-3">
+          <p className="px-2 pb-1 text-[0.78rem] font-medium text-muted">
+            Module {place.module.number}
+          </p>
+          {place.module.lessonIds.map((lessonId) => (
+            <Step
+              key={lessonId}
+              active={lessonId === id}
+              done={doneLessons.has(lessonId)}
+              title={lessonsById.get(lessonId)?.title ?? "Lesson"}
+              onOpen={() => onNavigate({ tab: "learn", lesson: lessonId })}
+            />
+          ))}
+          {place.module.taskIds.map((taskId) => (
+            <Step
+              key={taskId}
+              active={false}
+              done={solvedTasks.has(taskId)}
+              title={tasksById.get(taskId)?.title ?? "Problem"}
+              onOpen={() => onNavigate({ tab: "practice", task: taskId })}
+            />
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Step({
+  active,
+  done,
+  title,
+  onOpen,
+}: {
+  active: boolean;
+  done: boolean;
+  title: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-current={active ? "step" : undefined}
+      className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.8125rem] transition-colors ${
+        active ? "bg-surface font-semibold text-ink" : "text-muted hover:bg-surface hover:text-ink"
+      }`}
+    >
+      <DoneMark done={done} label={done ? "Done" : "Not done"} />
+      <span className="min-w-0 truncate">{title}</span>
+    </button>
+  );
+}

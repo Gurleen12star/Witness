@@ -37,7 +37,8 @@ export const navigation = [
   { label: "FAQ", href: "#faq" },
 ] as const;
 
-export type PageId = "home" | "auth" | "continue" | "legal" | "start" | "learn" | "dashboard";
+export type PageId =
+  "home" | "auth" | "continue" | "legal" | "start" | "learn" | "dashboard" | "ai";
 
 /** What each page tells search engines and link previews. */
 export const pageMeta: Record<
@@ -79,6 +80,13 @@ export const pageMeta: Record<
       "Your progress, courses, practice problems and attendance in one place. Pick up where you left off.",
     indexed: false,
   },
+  ai: {
+    path: "/ai/",
+    title: "Data science and AI/ML | Witness",
+    description:
+      "Courses, interactive labs, Python problems, roadmaps and interview prep for data science and AI/ML.",
+    indexed: false,
+  },
   legal: {
     path: "/legal/",
     title: "Terms of Use and Privacy Notice | Witness",
@@ -103,6 +111,7 @@ const FOLDERS: Record<PageId, string> = {
   start: "start/",
   learn: "learn/",
   dashboard: "dashboard/",
+  ai: "ai/",
 };
 const depth = (page: PageId) => FOLDERS[page].split("/").filter(Boolean).length;
 

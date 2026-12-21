@@ -1,4 +1,7 @@
 import {
+  ALL_COURSES,
+  AI_COURSES,
+  type AiTrackState,
   findTest,
   placementOutcome,
   placementsFor,
@@ -34,6 +37,10 @@ import {
   type ProfileView,
 } from "@witness/content";
 import {
+  buildAiPlan,
+  readAiAnswers,
+  readAiDraft,
+  type AiDraft,
   buildPlan,
   flowchartProblems,
   hideDetails,
@@ -405,6 +412,47 @@ async function openTask(id: string): Promise<Task | undefined> {
   return task && place?.module.ready ? task : undefined;
 }
 
+/* ------------------------------------------------------------- Data science and AI/ML */
+
+const AI_KEY = "witness-ai-track";
+type SavedAi = { answers: AiDraft; completedAt: string | null };
+
+const AI_LESSON_IDS = new Set(
+  AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.flatMap((m) => m.lessonIds))),
+);
+const AI_TASK_IDS = new Set(
+  AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds))),
+);
+
+function loadAi(): SavedAi {
+  const saved = readJson<SavedAi>(AI_KEY, { answers: {}, completedAt: null }, (value) => {
+    return typeof value === "object" && value !== null && "answers" in value;
+  });
+  const draft = readAiDraft(saved.answers);
+  return { answers: draft.ok ? draft.draft : {}, completedAt: saved.completedAt ?? null };
+}
+
+function aiState(): AiTrackState {
+  const saved = loadAi();
+  const complete = saved.completedAt ? readAiAnswers(saved.answers) : null;
+  const progress = load();
+  const tasks: AiTrackState["progress"]["tasks"] = {};
+  for (const [id, entry] of Object.entries(progress.tasks)) {
+    if (AI_TASK_IDS.has(id) || id.startsWith("aip-"))
+      tasks[id] = { points: entry.points, solved: entry.solved };
+  }
+  return {
+    available: true,
+    answers: saved.answers,
+    completedAt: complete?.ok ? saved.completedAt : null,
+    plan: complete?.ok ? buildAiPlan(complete.answers) : null,
+    progress: {
+      lessons: progress.lessons.filter((id) => AI_LESSON_IDS.has(id)).sort(),
+      tasks,
+    },
+  };
+}
+
 const NO_SERVER =
   "Python, Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
 
@@ -447,7 +495,7 @@ export function localSource(): LearnSource {
       // Any course's written lesson opens, as on the server; the plan only decides what's suggested.
       const ready =
         lesson &&
-        COURSES.some((course) =>
+        ALL_COURSES.some((course) =>
           course.levels.some((level) =>
             level.modules.some((module) => module.ready && module.lessonIds.includes(id)),
           ),
@@ -622,6 +670,27 @@ export function localSource(): LearnSource {
         seconds: entry.seconds ?? 0,
         integrity: integrityOf(taskId),
       };
+    },
+    ai: {
+      state() {
+        return Promise.resolve(aiState());
+      },
+      saveAnswers(draft) {
+        const read = readAiDraft(draft);
+        if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
+        writeJson(AI_KEY, { ...loadAi(), answers: read.draft });
+        return Promise.resolve(read.draft);
+      },
+      complete(answers) {
+        const read = readAiAnswers(answers);
+        if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
+        writeJson(AI_KEY, { answers: read.answers, completedAt: new Date().toISOString() });
+        return Promise.resolve(aiState());
+      },
+      reset() {
+        writeJson(AI_KEY, { answers: {}, completedAt: null });
+        return Promise.resolve(aiState());
+      },
     },
     dashboard: {
       attendance() {

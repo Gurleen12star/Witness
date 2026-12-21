@@ -10,7 +10,7 @@ export function Stopped({
 }: {
   error: LearnError;
   onRetry: () => void;
-  from?: "learn" | "dashboard";
+  from?: "learn" | "dashboard" | "ai";
 }) {
   const action =
     error.kind === "signed-out"

@@ -10,6 +10,7 @@ import { Logo } from "@/components/layout/Logo";
 import { MotionToggle } from "@/components/layout/MotionToggle";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { pageHref } from "@/config/site";
+import { TrackSwitch } from "@/features/ai/TrackSwitch";
 import { LearnMenu } from "./LearnMenu";
 import type { DashboardData } from "./DashboardPage";
 import {
@@ -60,6 +61,9 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
       <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/[0.97] supports-[backdrop-filter]:bg-canvas/75">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
+          <div className="hidden md:block">
+            <TrackSwitch current="full_stack" from="dashboard" />
+          </div>
           <TabBar
             route={route}
             go={go}

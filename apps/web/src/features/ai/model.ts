@@ -1,0 +1,205 @@
+import {
+  AI_COURSES,
+  AI_LESSONS,
+  AI_TASKS,
+  type AiTrackState,
+  type InterviewTopicId,
+} from "@witness/content";
+import {
+  AI_COURSES_INFO,
+  isAiCourseId,
+  isAiTrack,
+  type AiCourseId,
+  type AiTrackId,
+  type Course,
+  type Module,
+  type Task,
+} from "@witness/shared";
+
+export const AI_TABS = [
+  { id: "home", label: "Home" },
+  { id: "learn", label: "Learn" },
+  { id: "roadmaps", label: "Roadmaps" },
+  { id: "practice", label: "Practice" },
+  { id: "interview", label: "Interview" },
+] as const;
+export type AiTab = (typeof AI_TABS)[number]["id"];
+const isTab = (value: string | null): value is AiTab => AI_TABS.some((tab) => tab.id === value);
+
+/** Where the student is on the AI page; every part of it is in the address. */
+export type AiRoute = {
+  tab: AiTab;
+  course?: AiCourseId | undefined;
+  lesson?: string | undefined;
+  task?: string | undefined;
+  company?: string | undefined;
+  topic?: InterviewTopicId | undefined;
+  roadmap?: string | undefined;
+  /** The questionnaire, to start or change the plan. */
+  setup?: boolean | undefined;
+};
+
+const ID = /^[a-z0-9_-]{1,60}$/;
+
+export function routeFromSearch(search: string): AiRoute {
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  const pick = (key: string) => {
+    const value = params.get(key);
+    return value && ID.test(value) ? value : undefined;
+  };
+  const course = params.get("course");
+  return {
+    tab: isTab(tab) ? tab : "home",
+    course: isAiCourseId(course) ? course : undefined,
+    lesson: pick("lesson"),
+    task: pick("task"),
+    company: pick("company"),
+    topic: pick("topic") as InterviewTopicId | undefined,
+    roadmap: pick("roadmap"),
+    setup: params.get("setup") === "1" || undefined,
+  };
+}
+
+export function searchFor(route: AiRoute): string {
+  const params = new URLSearchParams();
+  if (route.tab !== "home") params.set("tab", route.tab);
+  for (const key of ["course", "lesson", "task", "company", "topic", "roadmap"] as const) {
+    const value = route[key];
+    if (value) params.set(key, value);
+  }
+  if (route.setup) params.set("setup", "1");
+  const text = params.toString();
+  return text ? `?${text}` : "./";
+}
+
+/* ----------------------------------------------------------------------- Course lookups */
+
+export const courseById = (id: AiCourseId): Course | undefined =>
+  AI_COURSES.find((course) => course.id === id);
+
+/** Every module of a course, with the level it sits in. */
+export function modulesWithLevel(course: Course) {
+  return course.levels.flatMap((level) => level.modules.map((module) => ({ level, module })));
+}
+
+/** The course, level and module a lesson or task belongs to. */
+export function placeOf(
+  id: string,
+): { course: Course; module: Module; index: number; kind: "lesson" | "task" } | undefined {
+  for (const course of AI_COURSES) {
+    for (const level of course.levels) {
+      for (const module of level.modules) {
+        const lesson = module.lessonIds.indexOf(id);
+        if (lesson >= 0) return { course, module, index: lesson, kind: "lesson" };
+        const task = module.taskIds.indexOf(id);
+        if (task >= 0) return { course, module, index: task, kind: "task" };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** The step after this one in its module: the next lesson, then the module's tasks. */
+export function nextStep(id: string): { kind: "lesson" | "task"; id: string } | undefined {
+  const place = placeOf(id);
+  if (!place) return undefined;
+  const steps = [
+    ...place.module.lessonIds.map((lesson) => ({ kind: "lesson" as const, id: lesson })),
+    ...place.module.taskIds.map((task) => ({ kind: "task" as const, id: task })),
+  ];
+  const at = steps.findIndex((step) => step.id === id);
+  return steps[at + 1];
+}
+
+export const tasksById = new Map<string, Task>(AI_TASKS.map((task) => [task.id, task]));
+export const lessonsById = new Map(AI_LESSONS.map((lesson) => [lesson.id, lesson]));
+
+/** Courses on a track, the required ones first, then the electives. */
+export function coursesForTrack(track: AiTrackId) {
+  const list = AI_COURSES.filter((course) =>
+    isAiCourseId(course.id) ? AI_COURSES_INFO[course.id].tracks.includes(track) : false,
+  );
+  return list.sort((a, b) => {
+    const ea = isAiCourseId(a.id) && AI_COURSES_INFO[a.id].elective ? 1 : 0;
+    const eb = isAiCourseId(b.id) && AI_COURSES_INFO[b.id].elective ? 1 : 0;
+    return ea - eb;
+  });
+}
+
+/* ---------------------------------------------------------------- The track being viewed */
+
+const TRACK_KEY = "witness-ai-view";
+
+export function storedTrack(): AiTrackId | null {
+  try {
+    const value = window.localStorage.getItem(TRACK_KEY);
+    return isAiTrack(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+export function storeTrack(track: AiTrackId) {
+  try {
+    window.localStorage.setItem(TRACK_KEY, track);
+  } catch {
+    // Private windows can refuse storage; the switch still works for this visit.
+  }
+}
+
+/** Ready lessons and tasks of a course, and how many the student has done. */
+export function courseProgress(
+  course: Course,
+  done: { lessons: ReadonlySet<string>; tasks: ReadonlySet<string> },
+) {
+  const modules = course.levels.flatMap((level) => level.modules).filter((m) => m.ready);
+  const lessons = modules.flatMap((m) => m.lessonIds);
+  const tasks = modules.flatMap((m) => m.taskIds);
+  const finished =
+    lessons.filter((id) => done.lessons.has(id)).length +
+    tasks.filter((id) => done.tasks.has(id)).length;
+  const total = lessons.length + tasks.length;
+  return { finished, total, share: total ? finished / total : 0, ready: modules.length };
+}
+
+/** What to do next: the first unfinished lesson or task in the plan's ready modules. */
+export function nextUp(
+  state: AiTrackState,
+): { kind: "lesson" | "task"; id: string; course: string } | null {
+  if (!state.plan) return null;
+  const lessons = new Set(state.progress.lessons);
+  const solved = new Set(
+    Object.entries(state.progress.tasks)
+      .filter(([, t]) => t.solved)
+      .map(([id]) => id),
+  );
+  const order = [
+    ...state.plan.courses.filter((c) => c.pace !== "check"),
+    ...state.plan.courses.filter((c) => c.pace === "check"),
+  ];
+  for (const planned of order) {
+    const course = courseById(planned.id);
+    if (!course) continue;
+    for (const level of course.levels)
+      for (const module of level.modules) {
+        if (!module.ready) continue;
+        for (const id of module.lessonIds)
+          if (!lessons.has(id)) return { kind: "lesson", id, course: course.title };
+        for (const id of module.taskIds)
+          if (!solved.has(id)) return { kind: "task", id, course: course.title };
+      }
+  }
+  return null;
+}
+
+/** Lessons done and tasks solved, as sets. */
+export function doneSets(state: AiTrackState) {
+  return {
+    lessons: new Set(state.progress.lessons),
+    tasks: new Set(
+      Object.entries(state.progress.tasks)
+        .filter(([, t]) => t.solved)
+        .map(([id]) => id),
+    ),
+  };
+}

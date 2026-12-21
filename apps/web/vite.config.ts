@@ -53,6 +53,7 @@ export default defineConfig({
         start: page("./start/index.html"),
         learn: page("./learn/index.html"),
         dashboard: page("./dashboard/index.html"),
+        ai: page("./ai/index.html"),
       },
     },
   },
