@@ -99,6 +99,20 @@ print(sum(w * row[f] for w, f in zip(loaded["weights"], loaded["features"])) + l
         "Hugging Face Spaces runs a small app for free; GitHub Actions runs your tests on every push.",
       ],
     ),
+    quiz(
+      "ai-ops-3-l2-q1",
+      "A request is missing a feature. What should the endpoint do?",
+      [
+        "Return a clear error naming the feature",
+        "Predict with 0 for the missing value",
+        "Crash, so someone notices",
+      ],
+      0,
+      "Silent defaults give confident wrong answers. A clear error is fixable by the caller.",
+    ),
+    tip(
+      "Return the model version with every prediction. When a complaint arrives, the logs tell you which model answered.",
+    ),
   ]),
 ];
 
