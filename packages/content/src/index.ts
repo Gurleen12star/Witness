@@ -79,8 +79,9 @@ export {
   type SyllabusReading,
 } from "./syllabus.js";
 export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outlines.js";
-export { AI_COURSES, AI_PREFIX } from "./ai/index.js";
+export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
+export * from "./ai/interview.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {
   getInterviewList,
@@ -292,7 +293,20 @@ export type TaskProgress = {
   seconds: number;
 };
 
-/** What a submission came to, as the student sees it. */
+/** The data science and AI/ML tracks for one student: questionnaire, plan and progress. */
+export type AiTrackState = {
+  /** Whether this student's role has the questionnaire (college students, for now). */
+  available: boolean;
+  answers: import("@witness/shared").AiDraft;
+  completedAt: string | null;
+  /** Built fresh from the answers, so it always follows today's rules. */
+  plan: import("@witness/shared").AiPlan | null;
+  progress: {
+    lessons: string[];
+    tasks: Record<string, { points: number; solved: boolean }>;
+  };
+};
+
 /** What running a server-side task (Python, Java, Go, C#, MySQL) gives back for the Run button. */
 export type ExecResult = {
   results: import("@witness/shared").CheckResult[];
@@ -306,6 +320,7 @@ export type ExecResult = {
   figures?: string[];
 };
 
+/** What a submission came to, as the student sees it. */
 export type SubmitResult = {
   passed: boolean;
   /** Visible tests in full; hidden ones say only whether they passed. */

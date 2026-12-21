@@ -1,4 +1,4 @@
-import { AI_COURSES } from "@witness/content";
+import { AI_COURSES, type AiTrackState } from "@witness/content";
 import {
   AI_ONBOARDING_VERSION,
   buildAiPlan,
@@ -16,17 +16,7 @@ import { loadProfile } from "../auth/profile.js";
  * they can finish on another device), the plan it gives, and their progress on the tracks'
  * lessons and tasks. Progress lives in the same tables as the full stack track's.
  */
-export type AiTrackState = {
-  available: boolean;
-  answers: AiDraft;
-  completedAt: string | null;
-  /** Built fresh from the answers, so it always follows today's rules. */
-  plan: AiPlan | null;
-  progress: {
-    lessons: string[];
-    tasks: Record<string, { points: number; solved: boolean }>;
-  };
-};
+export type { AiTrackState };
 
 /** Every lesson and task id of the AI courses, to keep progress to this track's own. */
 const AI_LESSON_IDS = new Set(
