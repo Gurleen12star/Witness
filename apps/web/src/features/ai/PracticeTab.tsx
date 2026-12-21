@@ -1,6 +1,10 @@
 import type { AiTrackState } from "@witness/content";
 import type { Difficulty } from "@witness/shared";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { ProjectSummary } from "@witness/shared";
+import { HoverHeading } from "@/components/effects/HoverHeading";
+import type { LearnSource } from "@/features/workspace/source";
+import { ProjectCards } from "./ProjectView";
 import { coursesForTrack, placeOf, tasksById, type AiRoute } from "./model";
 import { DoneMark, ViewHead } from "./parts";
 import { DIFFICULTY_TONE } from "./styles";
@@ -10,12 +14,25 @@ import type { AiTrackId } from "@witness/shared";
 export function PracticeTab({
   state,
   track,
+  source,
   onNavigate,
 }: {
   state: AiTrackState;
   track: AiTrackId;
+  source: LearnSource;
   onNavigate: (route: AiRoute) => void;
 }) {
+  const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    source.ai.projects().then(
+      (list) => live && setProjects(list),
+      () => live && setProjects([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [source]);
   const [stack, setStack] = useState<string>("all");
   const [level, setLevel] = useState<Difficulty | "all">("all");
   const [status, setStatus] = useState<"all" | "todo" | "solved">("all");
@@ -79,6 +96,22 @@ export function PracticeTab({
         title="Practice"
         lead={`${rows.length} problems you solve in real Python, graded on hidden tests. ${solvedCount} solved so far.`}
       />
+      <section aria-labelledby="projects-h" className="grid min-w-0 gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+          <HoverHeading id="projects-h" className="text-[1.125rem] font-semibold">
+            Projects on real data
+          </HoverHeading>
+          <span className="text-[0.8125rem] text-muted">
+            Train anywhere, even on a free GPU. Upload predictions.
+          </span>
+        </div>
+        {projects ? (
+          <ProjectCards projects={projects} onNavigate={onNavigate} />
+        ) : (
+          <div className="h-36 animate-pulse rounded-2xl bg-surface" />
+        )}
+      </section>
+      <HoverHeading className="text-[1.125rem] font-semibold">Problems</HoverHeading>
       <div className="flex min-w-0 flex-wrap gap-1.5" role="radiogroup" aria-label="Stack">
         {[
           { id: "all", title: "All stacks" },

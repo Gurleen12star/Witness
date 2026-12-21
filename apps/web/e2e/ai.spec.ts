@@ -71,6 +71,7 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
   const problems = collectProblems(page);
   await page.goto("ai/");
   await expect(page.getByRole("heading", { name: "Which track do you want?" })).toBeVisible();
+  await page.waitForTimeout(900); // The title writes itself in; check contrast once it has.
   await expectAccessible(page, "questionnaire");
   const next = page.getByRole("button", { name: "Continue" });
   await expect(next).toBeDisabled();
@@ -151,6 +152,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=interview", "interview"],
     ["?tab=interview&company=flipkart", "a company sheet"],
     ["?tab=interview&topic=llm", "a topic sheet"],
+    ["?tab=practice&project=patterns", "a project"],
   ] as const;
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
@@ -247,4 +249,29 @@ test("the track switch links the dashboard and the AI page both ways", async ({
   );
   await page.goto("ai/?tab=learn");
   await expect(page.getByRole("heading", { name: "Data science courses" })).toBeVisible();
+});
+
+test("a project scores an uploaded predictions file", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=practice");
+  await page.getByRole("button", { name: /Price a flat/ }).click();
+  await expect(page.getByRole("heading", { name: "Price a flat" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Test data/ }).click();
+  expect((await download).suggestedFilename()).toBe("flat-prices-test.csv");
+  const rows = Array.from({ length: 1000 }, (_, i) => `${i},60`).join("\n");
+  await page.locator("#project-upload").setInputFiles({
+    name: "predictions.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`id,prediction\n${rows}\n`),
+  });
+  await expect(page.getByText("This try")).toBeVisible();
+  await expect(page.getByText("(you)")).toBeVisible();
+  await page.locator("#project-upload").setInputFiles({
+    name: "broken.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("id,prediction\n0,1\n"),
+  });
+  await expect(page.getByRole("alert")).toContainText("Id 1 has no prediction");
+  await expectNoSidewaysScroll(page, "project");
 });

@@ -325,3 +325,22 @@ export function scoreProject(
 export const higherIsBetter = (metric: ProjectMetric) => metric !== "rmse";
 export const meetsTarget = (project: ProjectSpec, score: number) =>
   higherIsBetter(project.metric) ? score >= project.target : score <= project.target;
+
+/** A student's standing on one project. */
+export type ProjectSummary = { id: string; best: number | null; attempts: number; done: boolean };
+/** What an upload came to. */
+export type ProjectResult = {
+  score: number;
+  best: number;
+  attempts: number;
+  done: boolean;
+  rank: number;
+};
+/** One leaderboard row: first name and an initial only. */
+export type BoardEntry = {
+  rank: number;
+  name: string;
+  best: number;
+  attempts: number;
+  me: boolean;
+};

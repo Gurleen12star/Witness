@@ -22,6 +22,9 @@ import type {
 import type {
   AiAnswers,
   AiDraft,
+  BoardEntry,
+  ProjectResult,
+  ProjectSummary,
   CheckResult,
   Files,
   Flowchart,
@@ -108,6 +111,10 @@ export interface LearnSource {
     saveAnswers(draft: AiDraft): Promise<AiDraft>;
     complete(answers: AiAnswers): Promise<AiTrackState>;
     reset(): Promise<AiTrackState>;
+    projects(): Promise<ProjectSummary[]>;
+    projectFile(id: string, part: "train" | "test"): Promise<string>;
+    submitProject(id: string, csv: string): Promise<ProjectResult>;
+    leaderboard(id: string): Promise<BoardEntry[]>;
   };
   coach: {
     ask(question: CoachQuestion): Promise<CoachReply>;
@@ -286,6 +293,21 @@ export function remoteSource(config: AuthConfig): LearnSource {
         ).answers,
       complete: (answers) => call<AiTrackState>(config, "learn/ai/complete", post(answers)),
       reset: () => call<AiTrackState>(config, "learn/ai", { method: "DELETE" }),
+      projects: async () =>
+        (await call<{ projects: ProjectSummary[] }>(config, "learn/ai/projects")).projects,
+      projectFile: async (id, part) =>
+        (await send(config, `learn/ai/projects/${id}/${part}.csv`, {})).text(),
+      submitProject: async (id, csv) =>
+        (
+          await call<{ result: ProjectResult }>(
+            config,
+            `learn/ai/projects/${id}/submit`,
+            post({ csv }),
+          )
+        ).result,
+      leaderboard: async (id) =>
+        (await call<{ leaderboard: BoardEntry[] }>(config, `learn/ai/projects/${id}/leaderboard`))
+          .leaderboard,
     },
     workspace: async () =>
       (await call<{ workspace: Workspace }>(config, "learn/workspace")).workspace,

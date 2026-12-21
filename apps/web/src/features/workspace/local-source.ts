@@ -37,6 +37,17 @@ import {
   type ProfileView,
 } from "@witness/content";
 import {
+  PROJECTS,
+  PUBLIC_PROJECT_SEED,
+  generateProject,
+  higherIsBetter,
+  meetsTarget,
+  projectById,
+  projectCsv,
+  readPredictions,
+  scoreProject,
+  type ProjectData,
+  type ProjectSpec,
   buildAiPlan,
   readAiAnswers,
   readAiDraft,
@@ -453,6 +464,23 @@ function aiState(): AiTrackState {
   };
 }
 
+/* Projects in the preview: public-seed data, scores kept in this browser. */
+const PROJECT_KEY = "witness-ai-projects";
+type SavedProjects = Record<string, { best: number; attempts: number }>;
+const loadProjects = () =>
+  readJson<SavedProjects>(PROJECT_KEY, {}, (value) => typeof value === "object" && value !== null);
+const previewData = new Map<string, ProjectData>();
+function previewProject(id: string): { spec: ProjectSpec; data: ProjectData } {
+  const spec = projectById(id);
+  if (!spec) throw notFound("project");
+  let data = previewData.get(id);
+  if (!data) {
+    data = generateProject(spec, PUBLIC_PROJECT_SEED);
+    previewData.set(id, data);
+  }
+  return { spec, data };
+}
+
 const NO_SERVER =
   "Python, Java, Go, C# and MySQL run on Witness's servers, and this preview has none. Sign in to Witness to run them.";
 
@@ -690,6 +718,59 @@ export function localSource(): LearnSource {
       reset() {
         writeJson(AI_KEY, { answers: {}, completedAt: null });
         return Promise.resolve(aiState());
+      },
+      projects() {
+        const saved = loadProjects();
+        return Promise.resolve(
+          PROJECTS.map((spec) => {
+            const mine = saved[spec.id];
+            return {
+              id: spec.id,
+              best: mine ? mine.best : null,
+              attempts: mine ? mine.attempts : 0,
+              done: mine ? meetsTarget(spec, mine.best) : false,
+            };
+          }),
+        );
+      },
+      projectFile(id, part) {
+        const { spec, data } = previewProject(id);
+        return Promise.resolve(projectCsv(spec, data, part));
+      },
+      submitProject(id, csv) {
+        const { spec, data } = previewProject(id);
+        const read = readPredictions(csv, data.test.length);
+        if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
+        const score = scoreProject(
+          spec.metric,
+          data.test.map((row) => row.label),
+          read.values,
+        );
+        const saved = loadProjects();
+        const before = saved[id];
+        const better = higherIsBetter(spec.metric);
+        const best = before
+          ? better
+            ? Math.max(before.best, score)
+            : Math.min(before.best, score)
+          : score;
+        saved[id] = { best, attempts: (before?.attempts ?? 0) + 1 };
+        writeJson(PROJECT_KEY, saved);
+        return Promise.resolve({
+          score,
+          best,
+          attempts: saved[id].attempts,
+          done: meetsTarget(spec, best),
+          rank: 1,
+        });
+      },
+      leaderboard(id) {
+        const mine = loadProjects()[id];
+        return Promise.resolve(
+          mine
+            ? [{ rank: 1, name: "You", best: mine.best, attempts: mine.attempts, me: true }]
+            : [],
+        );
       },
     },
     dashboard: {

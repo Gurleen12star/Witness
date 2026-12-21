@@ -35,6 +35,8 @@ export type AiRoute = {
   company?: string | undefined;
   topic?: InterviewTopicId | undefined;
   roadmap?: string | undefined;
+  /** An off-platform project: train anywhere, upload predictions. */
+  project?: string | undefined;
   /** The questionnaire, to start or change the plan. */
   setup?: boolean | undefined;
 };
@@ -57,6 +59,7 @@ export function routeFromSearch(search: string): AiRoute {
     company: pick("company"),
     topic: pick("topic") as InterviewTopicId | undefined,
     roadmap: pick("roadmap"),
+    project: pick("project"),
     setup: params.get("setup") === "1" || undefined,
   };
 }
@@ -64,7 +67,15 @@ export function routeFromSearch(search: string): AiRoute {
 export function searchFor(route: AiRoute): string {
   const params = new URLSearchParams();
   if (route.tab !== "home") params.set("tab", route.tab);
-  for (const key of ["course", "lesson", "task", "company", "topic", "roadmap"] as const) {
+  for (const key of [
+    "course",
+    "lesson",
+    "task",
+    "company",
+    "topic",
+    "roadmap",
+    "project",
+  ] as const) {
     const value = route[key];
     if (value) params.set(key, value);
   }

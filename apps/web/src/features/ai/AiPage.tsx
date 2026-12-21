@@ -26,6 +26,7 @@ const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.L
 const ProblemRoom = lazy(() => import("./ProblemRoom").then((m) => ({ default: m.ProblemRoom })));
 const PracticeTab = lazy(() => import("./PracticeTab").then((m) => ({ default: m.PracticeTab })));
 const RoadmapsTab = lazy(() => import("./RoadmapsTab").then((m) => ({ default: m.RoadmapsTab })));
+const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
 const InterviewTab = lazy(() =>
   import("./InterviewTab").then((m) => ({ default: m.InterviewTab })),
 );
@@ -39,6 +40,7 @@ function preload() {
     void import("./PracticeTab");
     void import("./RoadmapsTab");
     void import("./InterviewTab");
+    void import("./ProjectView");
     void import("../labs/Lab");
   };
   if (typeof window.requestIdleCallback === "function")
@@ -111,7 +113,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, []);
 
   // A new view's heading takes focus, so screen readers announce where they are.
-  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.setup ? 1 : 0}`;
+  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.setup ? 1 : 0}`;
   const firstView = useRef(true);
   useLayoutEffect(() => {
     if (firstView.current) {
@@ -240,6 +242,8 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               }}
               onNavigate={navigate}
             />
+          ) : route.project ? (
+            <ProjectView id={route.project} source={source} onNavigate={navigate} />
           ) : route.task ? (
             <ProblemRoom
               id={route.task}
@@ -252,7 +256,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           ) : route.tab === "learn" ? (
             <LearnTab state={ai} track={track} course={route.course} onNavigate={navigate} />
           ) : route.tab === "practice" ? (
-            <PracticeTab state={ai} track={track} onNavigate={navigate} />
+            <PracticeTab state={ai} track={track} source={source} onNavigate={navigate} />
           ) : route.tab === "roadmaps" ? (
             <RoadmapsTab
               roadmap={route.roadmap}

@@ -8,8 +8,11 @@ import {
   projectCsv,
   readPredictions,
   scoreProject,
+  type BoardEntry,
   type ProjectData,
+  type ProjectResult,
   type ProjectSpec,
+  type ProjectSummary,
 } from "@witness/shared";
 import { sql } from "kysely";
 import type { Db } from "../../db/db.js";
@@ -45,13 +48,6 @@ function find(id: string): ProjectSpec {
   return project;
 }
 
-export type ProjectSummary = {
-  id: string;
-  best: number | null;
-  attempts: number;
-  done: boolean;
-};
-
 export async function listProjects(db: Db, userId: string): Promise<ProjectSummary[]> {
   const rows = await db
     .selectFrom("ai_project_scores")
@@ -76,14 +72,6 @@ export function projectFile(id: string, part: string, secret: string | undefined
   return projectCsv(project, dataFor(project, secret), part);
 }
 
-export type ProjectResult = {
-  score: number;
-  best: number;
-  attempts: number;
-  done: boolean;
-  rank: number;
-};
-
 export async function submitProject(
   db: Db,
   userId: string,
@@ -92,8 +80,7 @@ export async function submitProject(
   secret: string | undefined,
 ): Promise<ProjectResult> {
   const project = find(id);
-  const csv =
-    typeof body === "object" && body && "csv" in body ? (body).csv : null;
+  const csv = typeof body === "object" && body && "csv" in body ? body.csv : null;
   if (typeof csv !== "string")
     throw badRequest("invalid_predictions", "Send the predictions file's text.");
   const data = dataFor(project, secret);
@@ -133,14 +120,6 @@ export async function submitProject(
     rank: Number(ahead.n) + 1,
   };
 }
-
-export type BoardEntry = {
-  rank: number;
-  name: string;
-  best: number;
-  attempts: number;
-  me: boolean;
-};
 
 /** The top 20, with first names and an initial only. */
 export async function leaderboard(db: Db, userId: string, id: string): Promise<BoardEntry[]> {

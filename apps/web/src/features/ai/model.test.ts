@@ -24,6 +24,7 @@ describe("AI routes", () => {
       lesson: undefined,
       task: undefined,
       roadmap: undefined,
+      project: undefined,
     });
   });
 
