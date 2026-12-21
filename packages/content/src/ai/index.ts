@@ -17,6 +17,8 @@ import { PYTHON_OUTLINE, pythonLessons } from "./python.js";
 import { STATS_OUTLINE, statsLessons } from "./stats.js";
 import { NLP_OUTLINE, nlpLessons } from "./nlp.js";
 import { GENAI_OUTLINE, genaiLessons } from "./genai.js";
+import { SQL_OUTLINE, sqlLessons } from "./sql.js";
+import { VIZ_OUTLINE, vizLessons } from "./viz.js";
 
 /**
  * The data science and AI/ML courses. Every course has its full outline; modules whose lessons
@@ -52,6 +54,8 @@ const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
   dl: DL_OUTLINE,
   nlp: NLP_OUTLINE,
   genai: GENAI_OUTLINE,
+  sql_ds: SQL_OUTLINE,
+  data_viz: VIZ_OUTLINE,
 };
 
 const toSpecs = (rows: Outline[LevelId]): ModuleSpec[] =>
@@ -75,5 +79,7 @@ export const AI_LESSONS: Lesson[] = [
   ...dlLessons,
   ...nlpLessons,
   ...genaiLessons,
+  ...sqlLessons,
+  ...vizLessons,
 ];
 export { AI_TASKS };

@@ -8,6 +8,8 @@ import { pythonBuilt } from "./python.tasks.private.js";
 import { statsBuilt } from "./stats.tasks.private.js";
 import { nlpBuilt } from "./nlp.tasks.private.js";
 import { genaiBuilt } from "./genai.tasks.private.js";
+import { sqlBuilt } from "./sql.tasks.private.js";
+import { vizBuilt } from "./viz.tasks.private.js";
 
 /**
  * Server only: every AI course task with its hidden checks and solution. The public half of each
@@ -23,6 +25,8 @@ export const AI_BUILT: Built[] = [
   ...dlBuilt,
   ...nlpBuilt,
   ...genaiBuilt,
+  ...sqlBuilt,
+  ...vizBuilt,
 ];
 
 const collected = collect(AI_BUILT);

@@ -3024,4 +3024,572 @@ export const AI_TASKS: Task[] = [
     flowchartRequired: false,
     tags: ["rag", "diversity"],
   },
+  {
+    id: "ai-sql-1-easy",
+    moduleId: "ai-sql-1",
+    difficulty: "easy",
+    title: "Big delivered orders",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to SQL that returns the `id` and `amount` of delivered orders of at least 900, largest first.",
+      },
+    ],
+    examples: [
+      {
+        input: "orders",
+        output: "[(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)]",
+      },
+    ],
+    starter: {
+      "main.py": 'QUERY = """\nSELECT\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "The four big ones, largest first",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)])\n",
+      },
+    ],
+    hints: [
+      "Filter with WHERE on two conditions joined by AND.",
+      "At least 900 is >= 900.",
+      "ORDER BY amount DESC.",
+    ],
+    flowchartRequired: false,
+    tags: ["select", "where"],
+  },
+  {
+    id: "ai-sql-1-medium",
+    moduleId: "ai-sql-1",
+    difficulty: "medium",
+    title: "Customers who joined in spring",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return the `name` of customers who joined from 1 March 2025 to 31 March 2025 inclusive, alphabetically. Some rows may have no join date: leave them out.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "March joiners",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Kabir',), ('Zoya',)])\n",
+      },
+    ],
+    hints: [
+      "Dates as YYYY-MM-DD text compare correctly.",
+      "BETWEEN '2025-03-01' AND '2025-03-31' includes both ends.",
+      "ORDER BY name.",
+    ],
+    flowchartRequired: false,
+    tags: ["dates", "where"],
+  },
+  {
+    id: "ai-sql-1-hard",
+    moduleId: "ai-sql-1",
+    difficulty: "hard",
+    title: "Clean up messy cities",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "City names arrive messy. Set `QUERY` to return the distinct cities of all customers, trimmed of spaces and in lowercase, sorted, ignoring missing cities.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Clean distinct cities",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('chennai',), ('delhi',), ('jaipur',), ('pune',)])\n",
+      },
+    ],
+    hints: [
+      "SELECT DISTINCT removes repeats.",
+      "LOWER(TRIM(city)) cleans one value.",
+      "Filter NULLs with IS NOT NULL.",
+    ],
+    flowchartRequired: false,
+    tags: ["text", "distinct"],
+  },
+  {
+    id: "ai-sql-2-easy",
+    moduleId: "ai-sql-2",
+    difficulty: "easy",
+    title: "Revenue by status",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return each `status` with its number of orders and total amount, highest total first.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Three statuses",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('delivered', 8, 6765.0), ('returned', 1, 640.0), ('cancelled', 1, 300.0)])\n",
+      },
+    ],
+    hints: ["GROUP BY status.", "COUNT(*) and SUM(amount).", "ORDER BY the sum, descending."],
+    flowchartRequired: false,
+    tags: ["group by"],
+  },
+  {
+    id: "ai-sql-2-medium",
+    moduleId: "ai-sql-2",
+    difficulty: "medium",
+    title: "Repeat buyers",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return `customer_id` and their number of delivered orders, for customers with at least two delivered orders, most orders first, then by id.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Repeat buyers",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 3), (5, 2)])\n",
+      },
+    ],
+    hints: [
+      "Filter delivered rows with WHERE first.",
+      "GROUP BY customer_id, count, then HAVING COUNT(*) >= 2.",
+      "ORDER BY the count DESC, then customer_id.",
+    ],
+    flowchartRequired: false,
+    tags: ["group by", "having"],
+  },
+  {
+    id: "ai-sql-2-hard",
+    moduleId: "ai-sql-2",
+    difficulty: "hard",
+    title: "Each customer's latest order",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return `customer_id`, `id` and `amount` of each customer's most recent order (by `placed`), ordered by `customer_id`. Use a window function.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Latest per customer",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 10, 980.0), (2, 5, 990.0), (3, 8, 640.0), (4, 6, 150.0), (5, 9, 75.0)])\n",
+      },
+    ],
+    hints: [
+      "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY placed DESC) numbers each customer's orders.",
+      "Do that in a subquery.",
+      "Keep the rows where the number is 1.",
+    ],
+    flowchartRequired: false,
+    tags: ["window functions"],
+  },
+  {
+    id: "ai-sql-3-easy",
+    moduleId: "ai-sql-3",
+    difficulty: "easy",
+    title: "Orders with names",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return the customer `name` and order `amount` for every cancelled or returned order, ordered by order id.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Two problem orders",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ravi', 300.0), ('Meera', 640.0)])\n",
+      },
+    ],
+    hints: [
+      "JOIN customers ON customers.id = orders.customer_id.",
+      "status IN ('cancelled', 'returned').",
+      "ORDER BY orders.id.",
+    ],
+    flowchartRequired: false,
+    tags: ["joins"],
+  },
+  {
+    id: "ai-sql-3-medium",
+    moduleId: "ai-sql-3",
+    difficulty: "medium",
+    title: "Customers who never ordered",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return the `name` of customers with no orders at all, alphabetically. Use an anti join.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Only Ishan",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ishan',)])\n",
+      },
+    ],
+    hints: [
+      "LEFT JOIN orders onto customers.",
+      "Unmatched customers have NULL order columns.",
+      "WHERE o.id IS NULL.",
+    ],
+    flowchartRequired: false,
+    tags: ["joins", "anti join"],
+  },
+  {
+    id: "ai-sql-3-hard",
+    moduleId: "ai-sql-3",
+    difficulty: "hard",
+    title: "City revenue league",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Set `QUERY` to return every city with its delivered revenue (0 for a city with none) and its rank by revenue (1 is highest, ties share a rank), ordered by rank then city.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": 'QUERY = """\n"""\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "League table",
+        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Pune', 3450.0, 1), ('Delhi', 3165.0, 2), ('Chennai', 150.0, 3), ('Jaipur', 0.0, 4)])\n",
+      },
+    ],
+    hints: [
+      "LEFT JOIN orders with the delivered filter in the ON clause, so cities without sales stay.",
+      "COALESCE(SUM(o.amount), 0) turns no sales into 0.",
+      "RANK() OVER (ORDER BY revenue DESC) on the grouped result.",
+    ],
+    flowchartRequired: false,
+    tags: ["joins", "window functions"],
+  },
+  {
+    id: "ai-viz-1-easy",
+    moduleId: "ai-viz-1",
+    difficulty: "easy",
+    title: "Pick the chart",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `pick_chart(goal)` mapping `"compare"` → `"bar"`, `"trend"` → `"line"`, `"distribution"` → `"histogram"`, `"relationship"` → `"scatter"` and `"part_of_whole"` → `"stacked_bar"`. Any other goal raises `ValueError`.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py": "def pick_chart(goal):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Trend is a line",
+        test: 'expect_equal(pick_chart("trend"), "line")',
+      },
+      {
+        kind: "py",
+        label: "Compare is a bar",
+        test: 'expect_equal(pick_chart("compare"), "bar")',
+      },
+    ],
+    hints: [
+      "A dict maps goals to charts.",
+      "Look the goal up in the dict.",
+      "Raise ValueError when it's missing.",
+    ],
+    flowchartRequired: false,
+    tags: ["charts"],
+  },
+  {
+    id: "ai-viz-1-medium",
+    moduleId: "ai-viz-1",
+    difficulty: "medium",
+    title: "Sorted horizontal bars",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `ranked_bars(labels, values, title)` that draws a horizontal bar chart with the largest value at the top, sets the title, and returns `(fig, ax)`. The x-axis starts at zero.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef ranked_bars(labels, values, title):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Largest at the top",
+        test: "fig, ax = ranked_bars(['a', 'b', 'c'], [2, 9, 5], 'T'); widths = [p.get_width() for p in ax.patches]; ys = [p.get_y() for p in ax.patches]; expect_equal([w for _, w in sorted(zip(ys, widths), reverse=True)], [9, 5, 2])",
+      },
+    ],
+    hints: [
+      "Sort the pairs by value, smallest first: barh draws the first bar at the bottom.",
+      "ax.barh(labels, values) after sorting.",
+      "ax.set_xlim(left=0) and ax.set_title(title).",
+    ],
+    flowchartRequired: false,
+    tags: ["matplotlib", "bar chart"],
+  },
+  {
+    id: "ai-viz-1-hard",
+    moduleId: "ai-viz-1",
+    difficulty: "hard",
+    title: "Small multiples",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `small_multiples(series)` for a dict of name → list of numbers. Draw one line plot per name in a single row, sharing the y-axis, each titled with its name in dict order. Return the figure.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef small_multiples(series):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "One plot each",
+        test: "fig = small_multiples({'Pune': [1, 2], 'Goa': [3, 1]}); expect_equal([a.get_title() for a in fig.axes], ['Pune', 'Goa'])",
+      },
+    ],
+    hints: [
+      "plt.subplots(1, n, sharey=True, squeeze=False) always gives a 2-D array of axes.",
+      "Loop over zip(axes[0], series.items()).",
+      "ax.plot(values) and ax.set_title(name).",
+    ],
+    flowchartRequired: false,
+    tags: ["matplotlib", "subplots"],
+  },
+  {
+    id: "ai-viz-2-easy",
+    moduleId: "ai-viz-2",
+    difficulty: "easy",
+    title: "A fully labelled line chart",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `labelled_line(x, y, title, xlabel, ylabel)` that plots one line with markers, sets the title and both axis labels, and returns `(fig, ax)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef labelled_line(x, y, title, xlabel, ylabel):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Labels set",
+        test: "fig, ax = labelled_line([1, 2], [3, 4], 'T', 'X', 'Y'); expect_equal((ax.get_title(), ax.get_xlabel(), ax.get_ylabel()), ('T', 'X', 'Y'))",
+      },
+    ],
+    hints: [
+      "fig, ax = plt.subplots().",
+      "ax.plot(x, y, marker='o').",
+      "ax.set_title, ax.set_xlabel, ax.set_ylabel.",
+    ],
+    flowchartRequired: false,
+    tags: ["matplotlib"],
+  },
+  {
+    id: "ai-viz-2-medium",
+    moduleId: "ai-viz-2",
+    difficulty: "medium",
+    title: "Lines with a legend",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `compare_lines(x, series)` for a dict of name → y values. Plot one line per name, labelled with the name, add a legend, and return `(fig, ax)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef compare_lines(x, series):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Legend names",
+        test: "fig, ax = compare_lines([1, 2], {'orders': [1, 2], 'returns': [0, 1]}); expect_equal([t.get_text() for t in ax.get_legend().get_texts()], ['orders', 'returns'])",
+      },
+    ],
+    hints: [
+      "Loop over series.items().",
+      "ax.plot(x, values, label=name).",
+      "ax.legend() at the end.",
+    ],
+    flowchartRequired: false,
+    tags: ["matplotlib", "legend"],
+  },
+  {
+    id: "ai-viz-2-hard",
+    moduleId: "ai-viz-2",
+    difficulty: "hard",
+    title: "Point out the peak",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: 'Write `mark_peak(x, y)` that plots the line, then annotates the highest point with the text `"peak: <y>"` (the y value as given) pointing at it, and returns `(fig, ax)`. If several points tie, mark the first.',
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef mark_peak(x, y):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Annotates the peak",
+        test: "fig, ax = mark_peak([1, 2, 3], [4, 9, 2]); expect_equal([t.get_text() for t in ax.texts], ['peak: 9'])",
+      },
+    ],
+    hints: [
+      "y.index(max(y)) finds the first peak.",
+      "ax.annotate(text, xy=(x[i], y[i]), xytext=...) points at it.",
+      "Format the text with an f-string.",
+    ],
+    flowchartRequired: false,
+    tags: ["matplotlib", "annotation"],
+  },
+  {
+    id: "ai-viz-3-easy",
+    moduleId: "ai-viz-3",
+    difficulty: "easy",
+    title: "A histogram with chosen bins",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `histogram(values, bins, title)` drawing a histogram with exactly `bins` bars, titled, and returning `(fig, ax)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef histogram(values, bins, title):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Ten bins",
+        test: "fig, ax = histogram(list(range(100)), 10, 'T'); expect_equal(len(ax.patches), 10)",
+      },
+    ],
+    hints: ["ax.hist(values, bins=bins).", "Each bar is a patch.", "Set the title on ax."],
+    flowchartRequired: false,
+    tags: ["histogram"],
+  },
+  {
+    id: "ai-viz-3-medium",
+    moduleId: "ai-viz-3",
+    difficulty: "medium",
+    title: "Box plots by group",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `box_by_group(groups)` for a dict of group name → values. Draw one box per group, in dict order, with the group names as tick labels, and return `(fig, ax)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef box_by_group(groups):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Named boxes",
+        test: "fig, ax = box_by_group({'Pune': [1, 2, 3], 'Goa': [4, 5, 9]}); expect_equal([t.get_text() for t in ax.get_xticklabels()], ['Pune', 'Goa'])",
+      },
+    ],
+    hints: [
+      "ax.boxplot takes a list of lists.",
+      "list(groups.values()) and list(groups.keys()).",
+      "Set the tick labels with ax.set_xticks and ax.set_xticklabels, or the labels argument.",
+    ],
+    flowchartRequired: false,
+    tags: ["box plot"],
+  },
+  {
+    id: "ai-viz-3-hard",
+    moduleId: "ai-viz-3",
+    difficulty: "hard",
+    title: "Scatter with a fitted line",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `scatter_fit(x, y)` that draws a scatter plot, fits a least squares line, draws it across the range of x, and returns `(slope, intercept, ax)`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\n\n\ndef scatter_fit(x, y):\n    pass\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Exact line",
+        test: "slope, intercept, ax = scatter_fit([0, 1, 2], [1, 3, 5]); expect_close([slope, intercept], [2.0, 1.0])",
+      },
+    ],
+    hints: [
+      "np.polyfit(x, y, 1) returns slope then intercept.",
+      "ax.scatter(x, y) draws the points.",
+      "Plot the line at min(x) and max(x).",
+    ],
+    flowchartRequired: false,
+    tags: ["scatter", "regression"],
+  },
 ];
