@@ -12,10 +12,16 @@ import { CheckQuestion } from "./CheckQuestion";
 import { CodeBlock } from "./CodeBlock";
 import { LessonFigure } from "./Figures";
 import { RichText } from "./RichText";
+import type { ServerRun } from "../../python/PyCell";
 
 // Only Git lessons have a terminal, and it brings its own Git: loaded when one appears.
 const GitTerminal = lazy(() =>
   import("./GitTerminal").then((module) => ({ default: module.GitTerminal })),
+);
+// The labs and Python cells belong to the data and AI tracks: loaded when a lesson has one.
+const Lab = lazy(() => import("../../labs/Lab").then((module) => ({ default: module.Lab })));
+const PyCell = lazy(() =>
+  import("../../python/PyCell").then((module) => ({ default: module.PyCell })),
 );
 
 type Props = {
@@ -25,7 +31,17 @@ type Props = {
   onAnswered: (checkId: string) => void;
   /** Puts code into the editor, to run and change. */
   onTry: (files: Files, flowchart?: Flowchart) => void;
+  /** Python snippets run right in the lesson (the data and AI tracks) instead of the editor. */
+  inlinePython?: boolean;
+  /** Where an inline Python cell runs when the browser can't run Python. */
+  serverRun?: ServerRun | undefined;
 };
+
+const loading = (what: string) => (
+  <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[0.875rem] text-muted">
+    Loading the {what}…
+  </p>
+);
 
 /** How a runnable snippet is coloured in the lesson. */
 const TRY_LANGUAGE: Record<RunLanguage, CodeLanguage> = {
@@ -49,7 +65,14 @@ const tryButton =
   "inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.8125rem] font-medium text-ink transition-colors hover:border-ink";
 
 /** A lesson's blocks, in order. */
-export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
+export function LessonBlocks({
+  blocks,
+  answered,
+  onAnswered,
+  onTry,
+  inlinePython = false,
+  serverRun,
+}: Props) {
   return (
     <div className="grid min-w-0 gap-4 text-[0.9375rem] leading-[1.7] text-ink/90">
       {blocks.map((block, index) => {
@@ -118,6 +141,12 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
               </div>
             );
           case "tryit": {
+            if (inlinePython && block.language === "python")
+              return (
+                <Suspense key={index} fallback={loading("Python cell")}>
+                  <PyCell code={block.code} prompt={block.prompt} server={serverRun} />
+                </Suspense>
+              );
             const files: Files = { [ENTRY_FILE[block.language]]: block.code };
             return (
               <div key={index} className="grid gap-2">
@@ -160,6 +189,55 @@ export function LessonBlocks({ blocks, answered, onAnswered, onTry }: Props) {
                   goals={block.done}
                 />
               </Suspense>
+            );
+          case "lab":
+            return (
+              <Suspense key={index} fallback={loading("lab")}>
+                <Lab lab={block.lab} goal={block.goal} caption={block.caption} />
+              </Suspense>
+            );
+          case "formula":
+            return (
+              <figure
+                key={index}
+                className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3"
+              >
+                <p className="overflow-x-auto whitespace-pre-wrap text-center font-serif text-[1.125rem] italic leading-relaxed text-ink">
+                  {block.text}
+                </p>
+                {block.caption && (
+                  <figcaption className="mt-1.5 text-center text-[0.8125rem] not-italic text-muted">
+                    <RichText text={block.caption} />
+                  </figcaption>
+                )}
+              </figure>
+            );
+          case "steps":
+            return (
+              <ol key={index} className="grid min-w-0 gap-0">
+                {block.items.map((item, i) => (
+                  <li
+                    key={item.title}
+                    className="relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-3 pb-4 last:pb-0"
+                  >
+                    {i < block.items.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[0.8125rem] top-7 bottom-0 w-px bg-line-strong"
+                      />
+                    )}
+                    <span className="grid size-7 place-items-center rounded-full border border-line-strong bg-canvas font-mono text-[0.75rem] font-semibold text-ink">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <p className="font-semibold text-ink">{item.title}</p>
+                      <p className="break-words text-ink/85">
+                        <RichText text={item.text} />
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             );
           case "check":
             return (

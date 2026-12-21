@@ -74,6 +74,26 @@ export function buildRunnerCsp() {
   ].join("; ");
 }
 
+/**
+ * The Python page (/python/) runs students' Python in Pyodide. It's framed only by Witness,
+ * sandboxed with an origin of its own, and may load only Pyodide and its packages from the
+ * official CDN. WebAssembly needs 'wasm-unsafe-eval', Pyodide's loader needs 'unsafe-eval', and
+ * the worker it runs in is made from a blob.
+ */
+export function buildPythonCsp() {
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net",
+    "worker-src blob:",
+    "connect-src https://cdn.jsdelivr.net",
+    "img-src data: blob:",
+    "style-src 'unsafe-inline'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'self'",
+  ].join("; ");
+}
+
 /** Headers every response gets. */
 export function securityHeaders(csp) {
   return {
@@ -94,7 +114,11 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
  * `_headers`, read by Cloudflare Pages (and Netlify). The runner's policy replaces the site's:
  * `! Content-Security-Policy` removes the one set for every path first.
  */
-export function buildHeadersFile(headers, runnerCsp = buildRunnerCsp()) {
+export function buildHeadersFile(
+  headers,
+  runnerCsp = buildRunnerCsp(),
+  pythonCsp = buildPythonCsp(),
+) {
   const lines = ["/*", ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`)];
   lines.push("", "/assets/*", `  Cache-Control: ${IMMUTABLE}`);
   lines.push(
@@ -102,12 +126,20 @@ export function buildHeadersFile(headers, runnerCsp = buildRunnerCsp()) {
     "/runner/*",
     "  ! Content-Security-Policy",
     `  Content-Security-Policy: ${runnerCsp}`,
+    "",
+    "/python/*",
+    "  ! Content-Security-Policy",
+    `  Content-Security-Policy: ${pythonCsp}`,
   );
   return `${lines.join("\n")}\n`;
 }
 
 /** `staticwebapp.config.json`, read by Azure Static Web Apps. */
-export function buildAzureConfig(headers, runnerCsp = buildRunnerCsp()) {
+export function buildAzureConfig(
+  headers,
+  runnerCsp = buildRunnerCsp(),
+  pythonCsp = buildPythonCsp(),
+) {
   return `${JSON.stringify(
     {
       globalHeaders: headers,
@@ -115,6 +147,7 @@ export function buildAzureConfig(headers, runnerCsp = buildRunnerCsp()) {
         { route: "/assets/*", headers: { "Cache-Control": IMMUTABLE } },
         // A route's headers replace the global ones of the same name.
         { route: "/runner/*", headers: { "Content-Security-Policy": runnerCsp } },
+        { route: "/python/*", headers: { "Content-Security-Policy": pythonCsp } },
       ],
       responseOverrides: { 404: { rewrite: "/404.html" } },
     },

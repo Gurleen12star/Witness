@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <!--
+      Runs students' Python, apart from Witness. Witness frames this page with
+      sandbox="allow-scripts" (no allow-same-origin), so it has an origin of its own: Python here
+      can't read Witness's cookies or storage, or call the API as the student. Pyodide (CPython
+      compiled to WebAssembly, with numpy, pandas, scikit-learn and matplotlib) loads from its
+      official CDN and runs in a worker, so a long training loop never freezes the page, and a run
+      that overruns is stopped by ending the worker.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net; img-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Python</title>
+  </head>
+  <body>
+    <script>
+      (function () {
+        "use strict";
+        var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
+        var worker = null;
+        var ready = false;
+        var busy = null;
+        var timer = null;
+        var limit = 30000;
+
+        function arm(ms) {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            var id = busy;
+            stop();
+            send({ type: "timeout", id: id });
+          }, ms);
+        }
+
+        var WORKER = [
+          "var PYODIDE = " + JSON.stringify(PYODIDE) + ";",
+          "var pyodide = null; var out = [];",
+          "async function boot() {",
+          "  importScripts(PYODIDE + 'pyodide.js');",
+          "  pyodide = await loadPyodide({ indexURL: PYODIDE });",
+          "  pyodide.setStdout({ batched: function (s) { out.push(s + '\\n'); } });",
+          "  pyodide.setStderr({ batched: function () {} });",
+          "}",
+          "var booting = null;",
+          "self.onmessage = async function (event) {",
+          "  var data = event.data || {};",
+          "  try {",
+          "    if (!booting) { booting = boot(); }",
+          "    if (data.type === 'warm') { await booting; self.postMessage({ type: 'ready' }); return; }",
+          "    if (data.type !== 'run') return;",
+          "    await booting;",
+          "    self.postMessage({ type: 'status', id: data.id, status: 'packages' });",
+          "    var code = Object.keys(data.files).filter(function (n) { return /\\.py$/.test(n); })",
+          "      .map(function (n) { return data.files[n]; }).join('\\n') + '\\n' +",
+          "      data.job.checks.map(function (c) { return c.test; }).join('\\n');",
+          "    await pyodide.loadPackagesFromImports(code + (data.job.figures ? '\\nimport matplotlib' : ''));",
+          "    var root = '/home/pyodide/work';",
+          "    try { pyodide.FS.mkdirTree(root); } catch (e) {}",
+          "    pyodide.FS.chdir(root);",
+          "    Object.keys(data.files).forEach(function (name) {",
+          "      var parts = name.split('/'); parts.pop();",
+          "      if (parts.length) { try { pyodide.FS.mkdirTree(root + '/' + parts.join('/')); } catch (e) {} }",
+          "      pyodide.FS.writeFile(root + '/' + name, data.files[name]);",
+          "    });",
+          "    out = [];",
+          "    self.postMessage({ type: 'status', id: data.id, status: 'running' });",
+          "    pyodide.globals.set('_witness_job', JSON.stringify(data.job));",
+          "    await pyodide.runPythonAsync(data.harness + '\\nimport json as _j\\nmain(_j.loads(_witness_job))');",
+          "    self.postMessage({ type: 'done', id: data.id, stdout: out.join('') });",
+          "  } catch (error) {",
+          "    self.postMessage({ type: 'failed', id: data.id, error: String(error && error.message || error).slice(0, 2000) });",
+          "  }",
+          "};",
+        ].join("\n");
+
+        function send(message) {
+          window.parent.postMessage(Object.assign({ source: "witness-python" }, message), "*");
+        }
+
+        function start() {
+          if (worker) return;
+          var url = URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" }));
+          worker = new Worker(url);
+          URL.revokeObjectURL(url);
+          ready = false;
+          worker.onmessage = function (event) {
+            var data = event.data || {};
+            if (data.type === "ready") {
+              ready = true;
+              send({ type: "ready" });
+              return;
+            }
+            if (!busy || data.id !== busy) return;
+            if (data.type === "status") {
+              // Downloading Python and its packages doesn't count: the clock starts with the code.
+              if (data.status === "running") arm(limit);
+              send({ type: "status", id: data.id, status: data.status });
+              return;
+            }
+            clearTimeout(timer);
+            ready = true;
+            busy = null;
+            send(data);
+          };
+          worker.onerror = function (event) {
+            var id = busy;
+            stop();
+            send({
+              type: "failed",
+              id: id,
+              error: String((event && event.message) || "Python stopped."),
+            });
+          };
+        }
+
+        function stop() {
+          clearTimeout(timer);
+          if (worker) worker.terminate();
+          worker = null;
+          ready = false;
+          busy = null;
+        }
+
+        window.addEventListener("message", function (event) {
+          if (event.source !== window.parent) return;
+          var data = event.data;
+          if (!data || typeof data !== "object") return;
+          if (data.type === "warm") {
+            start();
+            worker.postMessage({ type: "warm" });
+            return;
+          }
+          if (data.type === "stop") {
+            var stopped = busy;
+            stop();
+            if (stopped) send({ type: "failed", id: stopped, error: "Stopped." });
+            return;
+          }
+          if (
+            data.type !== "run" ||
+            typeof data.id !== "number" ||
+            typeof data.harness !== "string"
+          )
+            return;
+          if (busy) stop();
+          start();
+          busy = data.id;
+          limit = Math.min(Math.max(Number(data.limitMs) || 30000, 1000), 120000);
+          // Until the code starts, allow time to download Python and packages on a slow line.
+          arm(180000);
+          worker.postMessage({
+            type: "run",
+            id: data.id,
+            files: data.files,
+            job: data.job,
+            harness: data.harness,
+          });
+        });
+
+        send({ type: "loaded" });
+      })();
+    </script>
+  </body>
+</html>
