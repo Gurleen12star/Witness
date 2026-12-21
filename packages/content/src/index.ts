@@ -302,6 +302,8 @@ export type ExecResult = {
   problems: string[];
   /** For SQL: the rows the student's own query gave. */
   table: { columns: string[]; rows: unknown[][] } | null;
+  /** For Python data tasks: the charts the code drew, as PNG data URLs. */
+  figures?: string[];
 };
 
 export type SubmitResult = {

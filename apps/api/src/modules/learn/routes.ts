@@ -17,6 +17,7 @@ import {
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
+import { completeAiTrack, readAiTrack, resetAiTrack, saveAiDraft } from "./ai-track.js";
 import {
   execTask,
   openWalkthrough,
@@ -212,6 +213,33 @@ export function learnRoutes(app: FastifyInstance) {
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
     await deleteMyRoadmap(deps.db, user.id);
     return { roadmap: null };
+  });
+
+  /* ---------------------------------------------------------- Data science and AI/ML */
+
+  /** The AI tracks' questionnaire, plan and progress. */
+  app.get("/ai", { preHandler: authenticate }, async (request) =>
+    readAiTrack(deps.db, signedIn(request).user.id),
+  );
+
+  app.put("/ai/answers", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    return { answers: await saveAiDraft(deps.db, user.id, request.body) };
+  });
+
+  app.post("/ai/complete", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    await completeAiTrack(deps.db, user.id, request.body, deps.clock.now());
+    return readAiTrack(deps.db, user.id);
+  });
+
+  app.delete("/ai", { preHandler: authenticate }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+    await resetAiTrack(deps.db, user.id);
+    return readAiTrack(deps.db, user.id);
   });
 
   app.get("/practice", { preHandler: authenticate }, async (request) =>

@@ -20,7 +20,14 @@ import { newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
 import { runMysql } from "../grading/native/mysql.js";
 import { runNative } from "../grading/native/run.js";
-import { jsonb, moduleTaskFor, nextSeconds, readSeconds, readWork, stackOf } from "./service.js";
+import {
+  jsonb,
+  moduleTaskFor,
+  nextSeconds,
+  readSeconds,
+  readWork,
+  requireLearner,
+} from "./service.js";
 
 /** A flowchart counts when it follows every rule and has a step between Start and Stop. */
 export const flowchartCounts = (chart: Flowchart | null) =>
@@ -28,7 +35,7 @@ export const flowchartCounts = (chart: Flowchart | null) =>
 
 async function openTask(db: Db, userId: string, taskId: string) {
   const task = moduleTaskFor(taskId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   return task;
 }
 
@@ -47,7 +54,13 @@ export async function execTask(
   const { files } = readWork(input);
   if (isNativeLanguage(task.language)) {
     const done = await runNative(files, task.visibleChecks, task.language);
-    return { results: done.results, printed: done.printed, problems: done.problems, table: null };
+    return {
+      results: done.results,
+      printed: done.printed,
+      problems: done.problems,
+      table: null,
+      ...(done.figures?.length ? { figures: done.figures } : {}),
+    };
   }
   const results = await grader.grade(files, task.visibleChecks, task.language);
   if (task.language !== "mysql") return { results, printed: [], problems: [], table: null };

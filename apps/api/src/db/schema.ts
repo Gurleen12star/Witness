@@ -285,6 +285,15 @@ export interface CustomRoadmapsTable {
   updated_at: UpdatedAt;
 }
 
+export interface AiOnboardingTable {
+  user_id: string;
+  version: number;
+  /** The draft as `readAiDraft` returns it. */
+  answers: ColumnType<unknown, string | undefined, string>;
+  completed_at: Date | null;
+  updated_at: UpdatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   password_credentials: PasswordCredentialsTable;
@@ -311,6 +320,7 @@ export interface Database {
   course_enrolments: CourseEnrolmentsTable;
   profile_details: ProfileDetailsTable;
   custom_roadmaps: CustomRoadmapsTable;
+  ai_onboarding: AiOnboardingTable;
 }
 
 export type User = Selectable<UsersTable>;

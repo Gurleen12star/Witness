@@ -1,5 +1,5 @@
 import {
-  COURSES,
+  ALL_COURSES,
   coursePath,
   findModule,
   getCourse,
@@ -30,6 +30,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import { readOnboarding } from "../onboarding/service.js";
 import { readPlacements, skippedModules } from "./placement.js";
+import { hasAiPlan } from "./ai-track.js";
 
 /** A value stored as JSON. Arrays need this: the driver would otherwise send a Postgres array. */
 export const jsonb = <T>(value: T) => sql<T>`${JSON.stringify(value)}::jsonb`;
@@ -41,6 +42,17 @@ export async function stackOf(db: Db, userId: string): Promise<Stack> {
     throw conflict("onboarding_required", "Finish setting up your plan first.");
   }
   return onboarding.plan.stack;
+}
+
+/**
+ * Lessons, tasks, tests and Witty open once a student has a plan, from either questionnaire:
+ * the full stack track's or the data and AI tracks'.
+ */
+export async function requireLearner(db: Db, userId: string): Promise<void> {
+  const onboarding = await readOnboarding(db, userId);
+  if (onboarding.plan) return;
+  if (await hasAiPlan(db, userId)) return;
+  throw conflict("onboarding_required", "Finish setting up your plan first.");
 }
 
 export async function readWorkspace(db: Db, userId: string, now = new Date()): Promise<Workspace> {
@@ -81,7 +93,7 @@ export async function readWorkspace(db: Db, userId: string, now = new Date()): P
 export function lessonFor(lessonId: string): Lesson {
   const lesson = getLesson(lessonId);
   const owner =
-    lesson && COURSES.flatMap((course) => course.levels).flatMap((level) => level.modules);
+    lesson && ALL_COURSES.flatMap((course) => course.levels).flatMap((level) => level.modules);
   if (!lesson || !owner?.some((module) => module.ready && module.lessonIds.includes(lessonId))) {
     throw notFound("That lesson doesn't exist.");
   }
@@ -118,7 +130,7 @@ export function moduleTaskFor(taskId: string): Task {
 
 export async function completeLesson(db: Db, userId: string, lessonId: string, now: Date) {
   lessonFor(lessonId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   const row = await db
     .insertInto("lesson_progress")
     .values({ user_id: userId, lesson_id: lessonId, completed_at: now })
@@ -138,7 +150,7 @@ export async function completeLesson(db: Db, userId: string, lessonId: string, n
 /** The task with the hints the student has already taken, and their saved work. */
 export async function readTask(db: Db, userId: string, taskId: string) {
   const task = moduleTaskFor(taskId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   const progress = await db
     .selectFrom("task_progress")
     .select([
@@ -208,7 +220,7 @@ export const nextSeconds = (before: number, reported: number | null) =>
 /** Saves the editor's work on a task as the student types, so it's there on any device. */
 export async function saveTaskDraft(db: Db, userId: string, taskId: string, input: unknown) {
   moduleTaskFor(taskId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   const draft = readWork(input);
   const reported = readSeconds(input);
   await db.transaction().execute(async (trx) => {
@@ -258,7 +270,7 @@ export async function recordRun(db: Db, userId: string, input: unknown, now: Dat
   const body = runBody.parse(input);
   if (body.mode === "lesson") lessonFor(body.refId);
   else moduleTaskFor(body.refId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   const { files, flowchart } = readWork(input);
   const results = (body.results ?? []).map((result) => ({
     label: result.label,

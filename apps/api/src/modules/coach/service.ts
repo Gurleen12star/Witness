@@ -19,7 +19,7 @@ import { z } from "zod";
 import type { Db } from "../../db/db.js";
 import { badRequest, forbidden, notFound } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
-import { jsonb, lessonFor, moduleTaskFor, stackOf } from "../learn/service.js";
+import { jsonb, lessonFor, moduleTaskFor, requireLearner } from "../learn/service.js";
 import type { ChatMessage, CoachAi, RealtimeSession } from "./azure.js";
 
 const runSchema = z.object({
@@ -64,7 +64,7 @@ export const MEMORY_SIZE = 12;
 
 /** Where the student is, and what Witty may do there. Test time switches Witty off. */
 async function situation(db: Db, userId: string, refId: string, now: Date) {
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   const testRunning = await db
     .selectFrom("test_sessions")
     .select("id")

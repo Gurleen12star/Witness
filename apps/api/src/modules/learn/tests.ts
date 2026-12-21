@@ -26,7 +26,7 @@ import { addSeconds } from "../../lib/clock.js";
 import { conflict, forbidden, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import type { Grader } from "../grading/grader.js";
-import { jsonb, stackOf } from "./service.js";
+import { jsonb, requireLearner } from "./service.js";
 import { pushOf } from "../github/service.js";
 import { placementOffered, recordPlacement } from "./placement.js";
 import { flowchartCounts } from "./tasks.js";
@@ -94,7 +94,7 @@ export async function readTest(
   now: Date,
 ): Promise<TestState> {
   const { test } = testFor(testId);
-  await stackOf(db, userId);
+  await requireLearner(db, userId);
   await finishExpired(db, grader, userId, now);
   const [open, attempts, running] = await Promise.all([
     opens(db, userId, testId),
