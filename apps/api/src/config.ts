@@ -41,6 +41,11 @@ const schema = z
      * above and this key (32 random bytes, base64), which seals their tokens. The callback to
      * allow is {API_ORIGIN}/auth/oauth/github/callback/repo (under the sign-in one).
      */
+    /*
+     * Seeds the hidden test labels of the AI projects (Colab and Kaggle tasks). Set it to a long
+     * random string in production; without it a development seed is used.
+     */
+    PROJECT_SEED: z.string().min(16).optional(),
     GITHUB_TOKEN_KEY: z
       .string()
       .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64")

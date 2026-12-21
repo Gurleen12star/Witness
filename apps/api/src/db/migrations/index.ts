@@ -11,6 +11,7 @@ import * as timeAndIntegrity from "./0009_time_and_integrity.js";
 import * as dashboard from "./0010_dashboard.js";
 import * as customRoadmaps from "./0011_custom_roadmaps.js";
 import * as aiTracks from "./0012_ai_tracks.js";
+import * as aiProjects from "./0013_ai_projects.js";
 
 /**
  * Every migration, in order. Listed by hand rather than read from the folder, so the compiled
@@ -30,4 +31,5 @@ export const migrations: Record<string, Migration> = {
   "0010_dashboard": dashboard,
   "0011_custom_roadmaps": customRoadmaps,
   "0012_ai_tracks": aiTracks,
+  "0013_ai_projects": aiProjects,
 };

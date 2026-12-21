@@ -294,6 +294,15 @@ export interface AiOnboardingTable {
   updated_at: UpdatedAt;
 }
 
+export interface AiProjectScoresTable {
+  user_id: string;
+  project_id: string;
+  best: number;
+  last: number;
+  attempts: number;
+  updated_at: UpdatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   password_credentials: PasswordCredentialsTable;
@@ -321,6 +330,7 @@ export interface Database {
   profile_details: ProfileDetailsTable;
   custom_roadmaps: CustomRoadmapsTable;
   ai_onboarding: AiOnboardingTable;
+  ai_project_scores: AiProjectScoresTable;
 }
 
 export type User = Selectable<UsersTable>;

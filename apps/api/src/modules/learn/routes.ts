@@ -18,6 +18,7 @@ import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
 import { deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
 import { completeAiTrack, readAiTrack, resetAiTrack, saveAiDraft } from "./ai-track.js";
+import { leaderboard, listProjects, projectFile, submitProject } from "./ai-projects.js";
 import {
   execTask,
   openWalkthrough,
@@ -241,6 +242,43 @@ export function learnRoutes(app: FastifyInstance) {
     await resetAiTrack(deps.db, user.id);
     return readAiTrack(deps.db, user.id);
   });
+
+  /** Projects: download data, train anywhere, upload predictions, climb the leaderboard. */
+  const projectParams = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/) });
+  app.get("/ai/projects", { preHandler: authenticate }, async (request) => ({
+    projects: await listProjects(deps.db, signedIn(request).user.id),
+  }));
+
+  app.get("/ai/projects/:id/:part", { preHandler: authenticate }, async (request, reply) => {
+    const { id } = projectParams.parse(request.params);
+    const part = z.object({ part: z.enum(["train.csv", "test.csv"]) }).parse(request.params).part;
+    const text = projectFile(id, part.replace(".csv", ""), deps.config.PROJECT_SEED);
+    return reply
+      .header("content-type", "text/csv; charset=utf-8")
+      .header("content-disposition", `attachment; filename="${id}-${part}"`)
+      .send(text);
+  });
+
+  app.post(
+    "/ai/projects/:id/submit",
+    { preHandler: authenticate, bodyLimit: 300 * 1024 },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `project:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
+      const { id } = projectParams.parse(request.params);
+      return {
+        result: await submitProject(deps.db, user.id, id, request.body, deps.config.PROJECT_SEED),
+      };
+    },
+  );
+
+  app.get("/ai/projects/:id/leaderboard", { preHandler: authenticate }, async (request) => ({
+    leaderboard: await leaderboard(
+      deps.db,
+      signedIn(request).user.id,
+      projectParams.parse(request.params).id,
+    ),
+  }));
 
   app.get("/practice", { preHandler: authenticate }, async (request) =>
     readPractice(deps.db, signedIn(request).user.id),
