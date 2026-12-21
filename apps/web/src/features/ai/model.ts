@@ -173,9 +173,17 @@ export function nextUp(
       .filter(([, t]) => t.solved)
       .map(([id]) => id),
   );
+  // Where the student chose to start comes first, then the rest of the path, checks last.
+  const courses = state.plan.courses;
+  const first =
+    state.answers.start === "course" && state.answers.startCourse
+      ? state.answers.startCourse
+      : state.plan.startCourse;
+  const start = courses.filter((c) => c.id === first);
   const order = [
-    ...state.plan.courses.filter((c) => c.pace !== "check"),
-    ...state.plan.courses.filter((c) => c.pace === "check"),
+    ...start,
+    ...courses.filter((c) => c.pace !== "check" && c.id !== first),
+    ...courses.filter((c) => c.pace === "check" && c.id !== first),
   ];
   for (const planned of order) {
     const course = courseById(planned.id);

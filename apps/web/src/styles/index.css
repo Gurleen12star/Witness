@@ -2240,7 +2240,7 @@ body.is-resizing iframe {
 /* Panels and cards that arrive: one quiet rise. */
 .ai-rise {
   animation: ai-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation-delay: calc(min(var(--i, 0), 8) * 35ms);
 }
 @keyframes ai-rise {
   from {

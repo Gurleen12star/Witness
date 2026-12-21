@@ -118,7 +118,7 @@ export function CourseMark({ id, title }: { id: string; title: string }) {
       aria-hidden="true"
       className="grid size-10 shrink-0 place-items-center rounded-xl font-mono text-[0.8125rem] font-semibold"
       style={{
-        color: family,
+        color: "var(--ink)",
         background: `color-mix(in srgb, ${family} 12%, transparent)`,
         border: `1px solid color-mix(in srgb, ${family} 30%, transparent)`,
       }}

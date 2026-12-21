@@ -265,22 +265,20 @@ export function ProblemRoom({
           aria-label="Problem"
           className={`${pane === "problem" ? "flex" : "hidden"} min-h-[70dvh] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-canvas lg:flex lg:min-h-0`}
         >
-          <div
-            role="tablist"
-            aria-label="About the problem"
-            className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2"
-          >
-            <PaneTab on={left === "description"} onClick={() => setLeft("description")}>
-              Description
-            </PaneTab>
-            <PaneTab on={left === "hints"} onClick={() => setLeft("hints")}>
-              Hints
-            </PaneTab>
-            {out?.submit && (
-              <PaneTab on={left === "result"} onClick={() => setLeft("result")}>
-                Submission
+          <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+            <div role="tablist" aria-label="About the problem" className="flex items-center gap-1">
+              <PaneTab on={left === "description"} onClick={() => setLeft("description")}>
+                Description
               </PaneTab>
-            )}
+              <PaneTab on={left === "hints"} onClick={() => setLeft("hints")}>
+                Hints
+              </PaneTab>
+              {out?.submit && (
+                <PaneTab on={left === "result"} onClick={() => setLeft("result")}>
+                  Submission
+                </PaneTab>
+              )}
+            </div>
             <button
               type="button"
               onClick={() =>
@@ -416,20 +414,22 @@ export function ProblemRoom({
             </div>
           </div>
           <div className="flex min-h-[14rem] flex-[2] flex-col overflow-hidden rounded-xl border border-line bg-canvas">
-            <div
-              role="tablist"
-              aria-label="Tests and output"
-              className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2"
-            >
-              <PaneTab on={bottom === "tests"} onClick={() => setBottom("tests")}>
-                Tests
-              </PaneTab>
-              <PaneTab on={bottom === "result"} onClick={() => setBottom("result")}>
-                Result{out && total ? ` ${passed}/${total}` : ""}
-              </PaneTab>
-              <PaneTab on={bottom === "output"} onClick={() => setBottom("output")}>
-                Output
-              </PaneTab>
+            <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+              <div
+                role="tablist"
+                aria-label="Tests and output"
+                className="flex min-w-0 items-center gap-1"
+              >
+                <PaneTab on={bottom === "tests"} onClick={() => setBottom("tests")}>
+                  Tests
+                </PaneTab>
+                <PaneTab on={bottom === "result"} onClick={() => setBottom("result")}>
+                  Result{out && total ? ` ${passed}/${total}` : ""}
+                </PaneTab>
+                <PaneTab on={bottom === "output"} onClick={() => setBottom("output")}>
+                  Output
+                </PaneTab>
+              </div>
               <div className="ml-auto flex shrink-0 gap-1.5">
                 <button
                   type="button"
