@@ -12,6 +12,8 @@ import {
 } from "@witness/content";
 import { useEffect, useState } from "react";
 import { courseById, type AiRoute } from "./model";
+import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Tag, ViewHead } from "./parts";
 import { card, primaryButton, quietButton } from "./styles";
 
@@ -60,9 +62,9 @@ function Overview({
         lead={`${COMPANY_SHEETS.length} company sheets and ${INTERVIEW_TOPICS.length} topic sheets with questions written for each skill.`}
       />
       <section aria-labelledby="topics-h" className="grid min-w-0 gap-3">
-        <h2 id="topics-h" className="text-[1.0625rem] font-semibold">
+        <HoverHeading id="topics-h" className="text-[1.125rem] font-semibold">
           By topic
-        </h2>
+        </HoverHeading>
         <ul className="grid min-w-0 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {INTERVIEW_TOPICS.map((t, i) => (
             <li key={t.id} style={{ "--i": i } as React.CSSProperties} className="ai-rise min-w-0">
@@ -80,9 +82,9 @@ function Overview({
       </section>
       <section aria-labelledby="companies-h" className="grid min-w-0 gap-3">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <h2 id="companies-h" className="text-[1.0625rem] font-semibold">
+          <HoverHeading id="companies-h" className="text-[1.125rem] font-semibold">
             By company
-          </h2>
+          </HoverHeading>
           <input
             type="search"
             value={query}
@@ -110,20 +112,26 @@ function Overview({
             </button>
           ))}
         </div>
-        <ul key={kind} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul
+          key={kind}
+          className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
           {shown.map((c, i) => (
-            <li
+            <GlowCard
+              as="li"
               key={c.id}
               style={{ "--i": Math.min(i, 12) } as React.CSSProperties}
-              className="ai-rise min-w-0"
+              className={`ai-rise min-w-0 rounded-2xl border bg-canvas ${mine.includes(c.id) ? "border-signal/45" : "border-line hover:border-line-strong"}`}
             >
               <button
                 type="button"
                 onClick={() => onNavigate({ tab: "interview", company: c.id })}
-                className={`${card} grid h-full w-full gap-2 text-left ${mine.includes(c.id) ? "border-signal/45" : ""}`}
+                className="grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"
               >
                 <span className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="min-w-0 truncate font-semibold">{c.name}</span>
+                  <span className="min-w-0 font-semibold" data-title-bounds>
+                    <GlowTitle text={c.name} />
+                  </span>
                   {mine.includes(c.id) && <Tag tone="signal">Yours</Tag>}
                 </span>
                 <span className="text-[0.75rem] text-muted">{COMPANY_KINDS[c.kind].label}</span>
@@ -131,7 +139,7 @@ function Overview({
                   {c.roles.join(", ")}
                 </span>
               </button>
-            </li>
+            </GlowCard>
           ))}
           {!shown.length && (
             <li className="text-[0.875rem] text-muted">No company matches. Try another name.</li>

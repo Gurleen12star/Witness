@@ -75,24 +75,56 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
   const next = page.getByRole("button", { name: "Continue" });
   await expect(next).toBeDisabled();
 
-  await page.getByRole("radio", { name: /AI and machine learning/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /AI and machine learning/ })
+    .first()
+    .click();
   await next.click();
-  await page.getByRole("checkbox", { name: /Crack a specific company/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /Crack a specific company/ })
+    .first()
+    .click();
   await expect(next).toBeDisabled();
   await page.getByRole("checkbox", { name: "Swiggy" }).click();
   await next.click();
-  await page.getByRole("radio", { name: /AI engineer/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /AI engineer/ })
+    .first()
+    .click();
   await next.click();
   await next.click(); // Nothing known yet is a fine answer.
-  await page.getByRole("radio", { name: /Straight to one course/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /Straight to one course/ })
+    .first()
+    .click();
   await expect(next).toBeDisabled();
   await page.getByRole("radio", { name: "Natural language processing" }).click();
   await next.click();
-  await page.getByRole("radio", { name: /About 6 hours/ }).click();
-  await page.getByRole("radio", { name: /No deadline/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /About 6 hours/ })
+    .first()
+    .click();
+  await page
+    .locator("label")
+    .filter({ hasText: /No deadline/ })
+    .first()
+    .click();
   await next.click();
-  await page.getByRole("radio", { name: /Logic first/ }).click();
-  await page.getByRole("radio", { name: /Just my laptop/ }).click();
+  await page
+    .locator("label")
+    .filter({ hasText: /Logic first/ })
+    .first()
+    .click();
+  await page
+    .locator("label")
+    .filter({ hasText: /Just my laptop/ })
+    .first()
+    .click();
   await next.click();
   await expect(page.getByText("Start here")).toBeVisible();
   await expectNoSidewaysScroll(page, "plan");

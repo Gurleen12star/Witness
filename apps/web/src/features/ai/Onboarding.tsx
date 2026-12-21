@@ -21,6 +21,8 @@ import {
   type AiTrackId,
 } from "@witness/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Words } from "@/features/dashboard/parts";
+import { OptionCards } from "@/features/onboarding/OptionCards";
 import { PlanCourses } from "./PlanView";
 import { primaryButton, quietButton } from "./styles";
 
@@ -386,22 +388,24 @@ function Title({
         id="ai-step-title"
         ref={ref}
         tabIndex={-1}
+        aria-label={text}
         className="text-[1.5rem] leading-tight font-semibold tracking-[-0.02em] break-words outline-none sm:text-[1.875rem]"
       >
-        {text}
+        <Words text={text} />
       </h1>
+      <span aria-hidden="true" className="fx-underline mt-2" />
       {lead && <p className="mt-1.5 text-[0.9375rem] text-muted">{lead}</p>}
     </div>
   );
 }
 
+/** One question's answers as the start page's glowing cards: real radios and checkboxes. */
 function Options({
   label,
   options,
   selected,
   onPick,
   multi = false,
-  large = false,
   compact = false,
 }: {
   label: string;
@@ -412,61 +416,17 @@ function Options({
   large?: boolean;
   compact?: boolean;
 }) {
+  const name = `ai-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
   return (
-    <div
-      role={multi ? "group" : "radiogroup"}
-      aria-label={label}
-      className={`grid min-w-0 gap-2 ${large ? "sm:grid-cols-2" : compact ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"}`}
-    >
-      {options.map((option, i) => {
-        const on = selected.includes(option.id);
-        return (
-          <button
-            key={option.id}
-            type="button"
-            role={multi ? "checkbox" : "radio"}
-            aria-checked={on}
-            onClick={() => onPick(option.id)}
-            style={{ "--i": i } as React.CSSProperties}
-            className={`ai-rise group relative grid min-w-0 gap-1 rounded-xl border p-4 text-left transition-[border-color,background-color,transform] duration-200 active:scale-[0.99] ${
-              large ? "min-h-32 content-end" : ""
-            } ${on ? "border-ink bg-surface" : "border-line hover:border-line-strong"}`}
-          >
-            <span className="flex min-w-0 items-start justify-between gap-3">
-              <span
-                className={`min-w-0 break-words font-semibold ${large ? "text-[1.125rem]" : "text-[0.9375rem]"}`}
-              >
-                {option.label}
-              </span>
-              <span
-                aria-hidden="true"
-                className={`mt-0.5 grid size-4 shrink-0 place-items-center border transition-colors ${multi ? "rounded" : "rounded-full"} ${
-                  on ? "border-signal bg-signal" : "border-line-strong"
-                }`}
-              >
-                {on &&
-                  (multi ? (
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="size-3 text-canvas"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="m4 8.5 2.5 2.5L12 5.5" />
-                    </svg>
-                  ) : (
-                    <span className="size-1.5 rounded-full bg-canvas" />
-                  ))}
-              </span>
-            </span>
-            <span className="text-[0.8125rem] leading-snug text-muted">{option.description}</span>
-          </button>
-        );
-      })}
-    </div>
+    <OptionCards
+      name={name}
+      labelledBy="ai-step-title"
+      options={options}
+      value={multi ? selected : selected[0]}
+      onPick={(id) => onPick(id)}
+      multiple={multi}
+      layout={compact ? "compact" : "grid"}
+    />
   );
 }
 

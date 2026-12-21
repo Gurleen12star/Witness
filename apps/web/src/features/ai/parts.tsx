@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
+import { Words } from "@/features/dashboard/parts";
 
-/** A page's heading block: the title takes focus when the view opens, for screen readers. */
+/**
+ * A view's heading, in the dashboard's language: the title writes itself in word by word, an
+ * orange line sweeps under it, and the lead rises in after. The title takes focus on a new view.
+ */
 export function ViewHead({
   title,
   lead,
@@ -13,19 +17,29 @@ export function ViewHead({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="ai-rise flex min-w-0 flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0 max-w-[46rem]">
-        {eyebrow && <div className="mb-2 min-w-0 text-[0.8125rem] text-muted">{eyebrow}</div>}
+    <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 max-w-[48rem]">
+        {eyebrow && (
+          <div className="dash-rise mb-2 min-w-0 text-[0.8125rem] text-muted">{eyebrow}</div>
+        )}
         <h1
           tabIndex={-1}
           data-view-heading
-          className="text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] break-words outline-none sm:text-[2rem]"
+          aria-label={title}
+          className="text-[1.875rem] leading-tight font-semibold tracking-[-0.025em] text-balance break-words outline-none sm:text-[2.25rem]"
         >
-          {title}
+          <Words text={title} />
         </h1>
-        {lead && <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{lead}</p>}
+        <span aria-hidden="true" className="fx-underline mt-2.5" />
+        {lead && (
+          <p className="dash-rise mt-3 max-w-[62ch] text-[0.9375rem] leading-relaxed text-pretty text-muted [--dash-delay:220ms]">
+            {lead}
+          </p>
+        )}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+      {action && (
+        <div className="dash-rise flex shrink-0 flex-wrap gap-2 [--dash-delay:280ms]">{action}</div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,10 @@ import type { AiTrackState } from "@witness/content";
 import { LAB_IDS, TRACKS, type AiTrackId, type LabId } from "@witness/shared";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { courseById, courseProgress, lessonsById, nextUp, tasksById, type AiRoute } from "./model";
+import { HoverHeading } from "@/components/effects/HoverHeading";
+import { Robot } from "@/components/witty/WittyPop";
+import { CountUp } from "@/features/dashboard/charts";
+import { Bar, Panel } from "@/features/dashboard/parts";
 import { PlanCourses } from "./PlanView";
 import { ViewHead } from "./parts";
 import { card, primaryButton, quietButton } from "./styles";
@@ -59,11 +63,22 @@ export function HomeTab({
       : (tasksById.get(next.id)?.title ?? "Your next problem")
     : null;
 
+  const planShare = useMemo(() => {
+    const values = Object.values(progress);
+    return values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0;
+  }, [progress]);
   if (!plan) return null;
   const otherTrack = plan.track !== track;
 
+  const greeting =
+    done.tasks.size > 0
+      ? `${done.tasks.size} solved. Keep the streak going!`
+      : state.progress.lessons.length > 0
+        ? "Nice start. One more today?"
+        : "Ready to train your first model?";
+
   return (
-    <div className="grid min-w-0 gap-8">
+    <div className="grid min-w-0 gap-6">
       <ViewHead
         eyebrow={TRACKS[plan.track].label}
         title={next ? "Pick up where you left off" : "You're up to date"}
@@ -73,62 +88,96 @@ export function HomeTab({
             : `${plan.courses.length} courses, ${plan.hoursPerWeek} hours a week, about ${plan.weeks} weeks in all.`
         }
         action={
-          <button
-            type="button"
-            className={quietButton}
-            onClick={() => onNavigate({ tab: "home", setup: true })}
-          >
-            Change my plan
-          </button>
+          <div className="flex items-end gap-3">
+            <div className="witty-greet hidden items-end gap-2 sm:flex" aria-hidden="true">
+              <p className="witty-pop-bubble mb-8 max-w-[13rem] rounded-2xl rounded-br-sm border border-line-strong bg-canvas px-3 py-2 text-[0.8125rem] leading-snug font-medium">
+                {greeting}
+              </p>
+              <span className={done.tasks.size > 0 ? "witty-pop-streak" : "witty-pop-passed"}>
+                <Robot kind={done.tasks.size > 0 ? "streak" : "passed"} />
+              </span>
+            </div>
+            <button
+              type="button"
+              className={quietButton}
+              onClick={() => onNavigate({ tab: "home", setup: true })}
+            >
+              Change my plan
+            </button>
+          </div>
         }
       />
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-stretch">
-        <div className="ai-rise relative min-w-0 overflow-hidden rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12 lg:gap-5">
+        <Panel
+          className="relative overflow-hidden p-5 sm:p-6 lg:col-span-8"
+          delay={1}
+          label="Next up"
+        >
           <span
             aria-hidden="true"
             className="ai-glow pointer-events-none absolute -top-20 -right-16 size-56 rounded-full"
           />
           {next && nextTitle ? (
-            <div className="relative grid min-w-0 gap-3">
+            <div className="relative flex h-full min-w-0 flex-col">
               <p className="text-[0.8125rem] text-muted">
-                {next.kind === "lesson" ? "Next lesson" : "Next problem"} in {next.course}
+                {next.kind === "lesson" ? "Next lesson" : "Next problem"} in{" "}
+                <span className="font-medium text-ink">{next.course}</span>
               </p>
-              <p className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] break-words">
+              <h2 className="mt-2 text-[1.375rem] leading-snug font-semibold tracking-[-0.01em] text-balance break-words sm:text-[1.5rem]">
                 {nextTitle}
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <button
-                  type="button"
-                  className={primaryButton}
-                  onClick={() =>
-                    onNavigate(
-                      next.kind === "lesson"
-                        ? { tab: "learn", lesson: next.id }
-                        : { tab: "practice", task: next.id },
-                    )
-                  }
-                >
-                  {next.kind === "lesson" ? "Open the lesson" : "Open the problem"}
-                </button>
-                <button
-                  type="button"
-                  className={quietButton}
-                  onClick={() => onNavigate({ tab: "learn" })}
-                >
-                  All courses
-                </button>
+              </h2>
+              <div className="mt-6 sm:mt-auto sm:pt-8">
+                <div className="mb-2 flex items-center justify-between text-[0.8125rem]">
+                  <span className="text-muted">Plan progress</span>
+                  <span className="font-mono tabular-nums">{Math.round(planShare * 100)}%</span>
+                </div>
+                <Bar share={planShare} label="Plan progress" />
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={`group ${primaryButton}`}
+                    onClick={() =>
+                      onNavigate(
+                        next.kind === "lesson"
+                          ? { tab: "learn", lesson: next.id }
+                          : { tab: "practice", task: next.id },
+                      )
+                    }
+                  >
+                    {next.kind === "lesson" ? "Open the lesson" : "Open the problem"}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 10h12M11 5l5 5-5 5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={quietButton}
+                    onClick={() => onNavigate({ tab: "learn" })}
+                  >
+                    All courses
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
             <div className="relative grid gap-2">
-              <p className="text-[1.25rem] font-semibold">
+              <h2 className="text-[1.375rem] font-semibold">
                 Every written lesson in your plan is done.
-              </p>
+              </h2>
               <p className="text-[0.9375rem] text-muted">
                 New modules arrive every week. Meanwhile, practise or prepare for interviews.
               </p>
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-3">
                 <button
                   type="button"
                   className={primaryButton}
@@ -146,28 +195,26 @@ export function HomeTab({
               </div>
             </div>
           )}
-        </div>
-        <div className="grid min-w-0 grid-cols-3 content-stretch gap-3">
-          <Stat label="Lessons done" value={String(state.progress.lessons.length)} />
-          <Stat label="Problems solved" value={String(done.tasks.size)} />
-          <Stat label="Points" value={points.toLocaleString("en-IN")} />
+        </Panel>
+        <div className="grid min-w-0 grid-cols-3 gap-3 lg:col-span-4 lg:grid-cols-1">
+          <Stat label="Lessons done" value={state.progress.lessons.length} delay={2} />
+          <Stat label="Problems solved" value={done.tasks.size} delay={3} />
+          <Stat label="Points" value={points} delay={4} />
         </div>
       </div>
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <section aria-labelledby="ai-path" className="min-w-0">
-          <h2 id="ai-path" className="mb-3 text-[1.0625rem] font-semibold">
-            Your path
-          </h2>
+        <Panel className="p-5" delay={5} label="Your path">
+          <HoverHeading className="mb-3 text-[1.125rem] font-semibold">Your path</HoverHeading>
           <PlanCourses
             plan={plan}
             progress={progress}
             onOpen={(course) => onNavigate({ tab: "learn", course })}
           />
-        </section>
-        <section aria-labelledby="ai-lab" className="min-w-0">
+        </Panel>
+        <section aria-labelledby="ai-lab" className="dash-rise min-w-0 [--dash-delay:360ms]">
           <div className="mb-3 flex min-w-0 items-baseline justify-between gap-2">
-            <h2 id="ai-lab" className="text-[1.0625rem] font-semibold">
+            <h2 id="ai-lab" className="text-[1.125rem] font-semibold">
               Today&apos;s lab
             </h2>
             <span className="text-[0.78rem] text-muted">A new one every day</span>
@@ -185,13 +232,13 @@ export function HomeTab({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, delay }: { label: string; value: number; delay: number }) {
   return (
-    <div className="ai-rise flex min-w-0 flex-col justify-between rounded-2xl border border-line p-3 sm:p-4">
+    <Panel className="flex min-w-0 flex-col justify-between p-3 sm:p-4" delay={delay} as="div">
       <p className="truncate text-[0.75rem] text-muted sm:text-[0.8125rem]">{label}</p>
-      <p className="mt-1 truncate font-mono text-[1.25rem] font-semibold tabular-nums sm:text-[1.5rem]">
-        {value}
+      <p className="mt-1 truncate font-mono text-[1.25rem] font-semibold tabular-nums sm:text-[1.75rem]">
+        <CountUp value={value} />
       </p>
-    </div>
+    </Panel>
   );
 }

@@ -19,7 +19,9 @@ import {
   type AiRoute,
 } from "./model";
 import { CourseMark, DoneMark, Meter, Tag, ViewHead } from "./parts";
-import { DIFFICULTY_TONE, card } from "./styles";
+import { DIFFICULTY_TONE } from "./styles";
+import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
+import { HoverHeading } from "@/components/effects/HoverHeading";
 
 type Done = { lessons: ReadonlySet<string>; tasks: ReadonlySet<string> };
 
@@ -78,18 +80,19 @@ function CourseGrid({
 }) {
   return (
     <section aria-label={title} className="grid min-w-0 gap-3">
-      <h2 className="text-[1.0625rem] font-semibold">{title}</h2>
-      <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <HoverHeading className="text-[1.125rem] font-semibold">{title}</HoverHeading>
+      <ul className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {courses.map((course, i) => {
           if (!isAiCourseId(course.id)) return null;
           const info = AI_COURSES_INFO[course.id];
           const p = courseProgress(course, done);
           const planned = inPlan.has(course.id);
           return (
-            <li
+            <GlowCard
+              as="li"
               key={course.id}
               style={{ "--i": i } as React.CSSProperties}
-              className="ai-rise min-w-0"
+              className={`ai-rise min-w-0 rounded-2xl border bg-canvas ${planned ? "border-signal/45" : "border-line hover:border-line-strong"}`}
             >
               <a
                 href={`?tab=learn&course=${course.id}`}
@@ -99,12 +102,14 @@ function CourseGrid({
                   event.preventDefault();
                   onNavigate({ tab: "learn", course: course.id as AiCourseId });
                 }}
-                className={`${card} grid h-full gap-3 ${planned ? "border-signal/45" : ""}`}
+                className="grid h-full gap-3 rounded-2xl p-4 sm:p-5"
               >
                 <span className="flex min-w-0 items-start gap-3">
                   <CourseMark id={course.id} title={course.title} />
                   <span className="min-w-0">
-                    <span className="block font-semibold break-words">{course.title}</span>
+                    <span className="block font-semibold break-words" data-title-bounds>
+                      <GlowTitle text={course.title} />
+                    </span>
                     <span className="block text-[0.78rem] text-muted">
                       About {info.hours} hours
                       {p.ready ? `, ${p.ready} modules ready` : ", being written"}
@@ -127,7 +132,7 @@ function CourseGrid({
                   </span>
                 </span>
               </a>
-            </li>
+            </GlowCard>
           );
         })}
       </ul>
@@ -192,7 +197,7 @@ function CourseView({
       )}
       {course.levels.map((level) => (
         <section key={level.id} aria-label={level.title} className="grid min-w-0 gap-3">
-          <h2 className="text-[1.0625rem] font-semibold">{level.title}</h2>
+          <HoverHeading className="text-[1.125rem] font-semibold">{level.title}</HoverHeading>
           <ol className="grid min-w-0 gap-3">
             {level.modules.map((module, i) => (
               <li

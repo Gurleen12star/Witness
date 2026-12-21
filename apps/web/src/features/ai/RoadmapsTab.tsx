@@ -3,8 +3,9 @@ import { TRACKS, type AiDraft } from "@witness/shared";
 import { useState } from "react";
 import type { AiRoute } from "./model";
 import { PlanCourses } from "./PlanView";
+import { GlowCard, GlowTitle } from "@/components/effects/GlowCard";
 import { Tag, ViewHead } from "./parts";
-import { card, primaryButton } from "./styles";
+import { primaryButton } from "./styles";
 import { ROADMAPS, draftOf, planOf, roadmapById, type Roadmap } from "./roadmaps";
 
 /** Ready-made roadmaps: by goal (internship, GATE, higher studies) and by role, with variants. */
@@ -45,27 +46,34 @@ export function RoadmapsTab({
           </button>
         ))}
       </div>
-      <ul key={kind} className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul key={kind} className="glow-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((r, i) => {
           const plan = planOf(r);
           return (
-            <li key={r.id} style={{ "--i": i } as React.CSSProperties} className="ai-rise min-w-0">
+            <GlowCard
+              as="li"
+              key={r.id}
+              style={{ "--i": i } as React.CSSProperties}
+              className="ai-rise min-w-0 rounded-2xl border border-line bg-canvas hover:border-line-strong"
+            >
               <button
                 type="button"
                 onClick={() => onNavigate({ tab: "roadmaps", roadmap: r.id })}
-                className={`${card} grid h-full w-full gap-2 text-left`}
+                className={"grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"}
               >
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <Tag>{TRACKS[r.answers.track].label}</Tag>
                   <Tag tone="signal">{plan.courses.length} courses</Tag>
                 </span>
-                <span className="font-semibold break-words">{r.title}</span>
+                <span className="font-semibold break-words" data-title-bounds>
+                  <GlowTitle text={r.title} />
+                </span>
                 <span className="line-clamp-2 text-[0.8125rem] text-muted">{r.blurb}</span>
                 <span className="mt-auto text-[0.75rem] text-muted tabular-nums">
                   About {plan.totalHours} hours{plan.deadlineWeeks ? `, ${plan.weeks} weeks` : ""}
                 </span>
               </button>
-            </li>
+            </GlowCard>
           );
         })}
       </ul>
