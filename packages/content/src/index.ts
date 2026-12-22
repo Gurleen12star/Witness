@@ -127,7 +127,7 @@ export {
   placementsFor,
 } from "./placement.js";
 export type { PlacementTest, PlacementView } from "./placement.js";
-export { EXPLAIN } from "./explain.js";
+export { BOILERPLATE, EXPLAIN, explainAt } from "./explain.js";
 export { changedLines, coachRule, mayWrite, REPO_ASSISTS, type RepoAssist } from "./coach.js";
 export { offlineCoach } from "./offline-coach.js";
 export { WITTY_PERSONA } from "./companion.js";

@@ -93,8 +93,22 @@ export function TaskControls({
         type="button"
         onClick={() => setAsking("submit")}
         disabled={busy !== null}
-        className={`inline-flex shrink-0 items-center bg-signal text-[0.8125rem] font-semibold text-on-signal hover:opacity-90 disabled:opacity-45 ${bar ? "h-9 rounded-lg px-4" : "h-8 rounded-md px-3"}`}
+        className={`inline-flex shrink-0 items-center gap-1.5 bg-signal text-[0.8125rem] font-semibold text-on-signal shadow-sm transition hover:opacity-90 active:translate-y-px disabled:opacity-45 ${bar ? "h-9 rounded-lg px-4" : "order-[99] h-8 rounded-md px-3.5"}`}
       >
+        {!bar && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M8 12.5V3.5M4.5 7 8 3.5 11.5 7" />
+          </svg>
+        )}
         {busy === "submit" ? "Grading…" : "Submit"}
       </button>
       {!bar && (

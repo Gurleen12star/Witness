@@ -22,7 +22,9 @@ import {
   allRepoTasks,
   COURSES,
   coursePath,
+  BOILERPLATE,
   EXPLAIN,
+  explainAt,
   findModule,
   findTest,
   getLesson,
@@ -372,5 +374,25 @@ describe("setup by level", () => {
       kind: "lesson",
       id: "css-1-1",
     });
+  });
+});
+
+describe("explainAt", () => {
+  it("explains boilerplate lines before single words", () => {
+    expect(explainAt("html", "<!DOCTYPE html>", "html")?.title).toBe("<!DOCTYPE html>");
+    expect(explainAt("python", 'if __name__ == "__main__":', "if")?.title).toContain("__main__");
+  });
+  it("explains words in the file's language", () => {
+    expect(explainAt("python", "def area(w, h):", "def")?.meaning).toMatch(/function/);
+    expect(explainAt("sql", "SELECT name FROM users", "SELECT")?.meaning).toMatch(/columns/);
+    expect(explainAt("javascript", "const x = 1;", "const")?.meaning).toMatch(/never changes/);
+  });
+  it("says nothing for unknown words or languages", () => {
+    expect(explainAt("javascript", "const banana = 1;", "banana")).toBeNull();
+    expect(explainAt("go", "x := 1", "x")).toBeNull();
+    expect(explainAt("javascript", "", null)).toBeNull();
+  });
+  it("keeps every boilerplate explanation short", () => {
+    for (const entry of BOILERPLATE) expect(entry.meaning.length).toBeLessThan(120);
   });
 });

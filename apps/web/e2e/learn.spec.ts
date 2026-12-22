@@ -401,6 +401,42 @@ test.describe("writing and running code", () => {
     await expect(page.locator(".editor-line-witty")).toHaveCount(0);
   });
 
+  test("ghost text finishes lines in a lesson, never in a task, and a click explains syntax", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await skipTour(page);
+    await page.goto("/learn/?lesson=html-1-1");
+    await page.getByRole("button", { name: "Start in the editor" }).click();
+    await typeCode(page, "<h1>He");
+    // The ghost finishes the line from the lesson's own example; Tab takes it.
+    await expect(page.locator("[data-editor=monaco] .ghost-text-decoration").first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-editor=monaco] .view-lines")).toContainText(
+      "<h1>Hello, world</h1>",
+    );
+    // Clicking a tag name says what it is.
+    await page.locator("[data-editor=monaco] .view-line span", { hasText: /^h1$/ }).first().click();
+    const card = page.getByRole("status").filter({ hasText: "main heading" });
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+
+    // In a task there is no ghost text: the student writes every line.
+    await page.goto("/learn/?task=js-1-medium");
+    await typeCode(page, "console.log(width");
+    await page.waitForTimeout(1500);
+    await expect(page.locator("[data-editor=monaco] .ghost-text-decoration")).toHaveCount(0);
+    // Syntax explanations still work there: they explain, they don't solve.
+    await page
+      .locator("[data-editor=monaco] .view-line span", { hasText: /^console$/ })
+      .first()
+      .click();
+    await expect(page.getByRole("status").filter({ hasText: "developer console" })).toBeVisible();
+  });
+
   test("the shortcuts open with ? and close with Escape", async ({ page }) => {
     await doneLessons(page, []);
     await page.goto("/learn/?lesson=html-1-1");

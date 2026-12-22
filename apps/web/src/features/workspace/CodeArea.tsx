@@ -31,7 +31,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { CodeEditor, type LineMark } from "./editor/CodeEditor";
+import { CodeEditor, type Explained, type LineMark } from "./editor/CodeEditor";
 import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
@@ -100,6 +100,10 @@ type Props = {
    * Run lives in the round's top bar as Run checks.
    */
   chrome?: "full" | "card";
+  /** Lessons only: lines of the lesson's examples that ghost text may finish. */
+  ghost?: readonly string[] | undefined;
+  /** Clicking a keyword or boilerplate line explains it (lessons and practice, never tests). */
+  explain?: boolean;
 };
 
 const runnerSrc = RUNNER_SRC;
@@ -128,7 +132,10 @@ export function CodeArea({
   onActiveFile,
   chrome = "full",
   panels,
+  ghost,
+  explain = false,
 }: Props) {
+  const [explained, setExplained] = useState<Explained | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const files = viewing?.files ?? editor.files;
   const flowchart = viewing ? viewing.flowchart : editor.flowchart;
@@ -672,7 +679,7 @@ export function CodeArea({
         className={
           card
             ? "flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2"
-            : "flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 pt-1"
+            : "flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-[var(--code-gutter)] px-2 pt-1"
         }
       >
         <div
@@ -844,7 +851,7 @@ export function CodeArea({
           onClick={() => void execute(editor.files, "run")}
           disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          className="group inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition-opacity hover:bg-ink/85 disabled:opacity-50"
+          className="group order-[98] ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-surface-strong px-3 text-[0.8125rem] font-semibold text-ink transition hover:border-ink active:translate-y-px disabled:opacity-50"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
             <path d="M4.5 3v10l8-5z" />
@@ -852,7 +859,7 @@ export function CodeArea({
           Run
           {/* The shortcut only shows while Run can be used, so a dimmed button never carries faint text. */}
           {!(running || readOnly) && (
-            <span className="hidden font-mono text-[0.6875rem] font-normal xl:inline">{MOD}↵</span>
+            <span className="hidden font-mono text-[0.6875rem] font-normal 2xl:inline">{MOD}↵</span>
           )}
         </button>
       </div>
@@ -913,7 +920,7 @@ export function CodeArea({
           <div
             role="tabpanel"
             aria-label={file ?? "No files yet"}
-            className="min-h-[140px] min-w-0 flex-1"
+            className="relative min-h-[140px] min-w-0 flex-1"
           >
             {file === null ? (
               <div className="grid h-full place-items-center p-6 text-center">
@@ -945,8 +952,11 @@ export function CodeArea({
                   onCursor?.(file, line);
                 }}
                 reveal={reveal}
+                ghost={ghost}
+                onExplain={explain ? setExplained : undefined}
               />
             )}
+            {explained && <ExplainCard found={explained} onClose={() => setExplained(null)} />}
           </div>
           {wantsFlow && showFlow && (
             <aside
@@ -1170,5 +1180,60 @@ export function FileIcon({ name }: { name: string }) {
     >
       {label}
     </span>
+  );
+}
+
+/**
+ * What a clicked keyword or boilerplate line means, in a card over the bottom of the editor.
+ * Announced politely; Escape or the close button puts it away.
+ */
+function ExplainCard({ found, onClose }: { found: Explained; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="explain-card absolute inset-x-3 bottom-3 z-10 flex items-start gap-3 rounded-xl border border-line-strong bg-canvas px-3.5 py-3 shadow-lg sm:right-auto sm:max-w-md"
+    >
+      <span
+        aria-hidden="true"
+        className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-signal text-[0.75rem] font-bold text-on-signal"
+      >
+        ?
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-mono text-[0.8125rem] font-semibold break-words text-ink">
+          {found.title}
+          <span className="ml-2 font-sans text-[0.6875rem] font-normal text-muted">
+            line {found.line}
+          </span>
+        </p>
+        <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink/85">{found.meaning}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close the explanation"
+        className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+        </svg>
+      </button>
+    </div>
   );
 }

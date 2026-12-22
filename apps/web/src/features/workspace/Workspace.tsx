@@ -27,6 +27,7 @@ import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
 import type { Pop } from "@/components/witty/WittyPop";
 import { PracticeBar, type PracticeSet } from "./PracticeNav";
+import { referenceLines } from "./editor/ghost";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
 import { WittyPanel } from "./coach/WittyPanel";
@@ -559,6 +560,18 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     Boolean(editor.flowchart) || (content.kind === "task" && content.task.flowchartRequired);
   const practice =
     content.kind === "task" && content.task.moduleId.startsWith("practice-") ? content.task : null;
+  // Ghost text is for learning only: it finishes lines from the lesson's own examples.
+  const lessonExamples = useMemo(
+    () =>
+      content.kind === "lesson"
+        ? referenceLines(
+            content.lesson.blocks.flatMap((block) =>
+              block.type === "code" || block.type === "tryit" ? [block.code] : [],
+            ),
+          )
+        : undefined,
+    [content],
+  );
   const practiceCourse = practice ? practice.moduleId.slice("practice-".length) : null;
   const practiceSet = useMemo<PracticeSet | null>(() => {
     if (!practiceCourse || !practiceList) return null;
@@ -619,6 +632,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       task={content.kind === "task" ? content.task : null}
       source={source}
       fontSize={fontSize}
+      ghost={lessonExamples}
+      explain={mode !== "repo"}
       onPasteBlocked={mode !== "lesson" ? pasteBlocked : undefined}
       onBurst={mode !== "lesson" ? largeBlock : undefined}
       controls={codeArea}

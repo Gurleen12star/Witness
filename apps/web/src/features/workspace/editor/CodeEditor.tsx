@@ -1,6 +1,7 @@
 import { languageOf, type FilePath } from "@witness/shared";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as MonacoSetup from "./monaco-setup";
+import { explainAt } from "@witness/content";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
 import { PlainEditor } from "./PlainEditor";
 
@@ -26,7 +27,13 @@ type Props = {
   onCursor?: ((line: number) => void) | undefined;
   /** Reveal this line (a flowchart box was clicked). Changes each time it's asked. */
   reveal?: { line: number; at: number } | undefined;
+  /** Lessons only: the lines ghost text may suggest. Undefined turns ghost text off. */
+  ghost?: readonly string[] | undefined;
+  /** Clicking a keyword or a boilerplate line explains it; null when the click meant nothing. */
+  onExplain?: ((found: Explained | null) => void) | undefined;
 };
+
+export type Explained = { title: string; meaning: string; line: number };
 
 /** One change that adds more than this many characters isn't typing. */
 const BURST_CHARACTERS = 150;
@@ -82,6 +89,8 @@ function MonacoEditor({
   onRun,
   onCursor,
   reveal,
+  ghost,
+  onExplain,
 }: Props & { api: Monaco }) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
@@ -89,12 +98,12 @@ function MonacoEditor({
   // What the editor itself reported recently. React hands these back as `value` a moment later,
   // possibly after more typing; they're echoes, not changes from outside, and must not be applied.
   const echoes = useRef<string[]>([]);
-  const callbacks = useRef({ onChange, onPasteBlocked, onBurst, onRun, onCursor });
+  const callbacks = useRef({ onChange, onPasteBlocked, onBurst, onRun, onCursor, onExplain });
   /** Set while the app itself puts text in (a new lesson, Witty's edit): not the student's doing. */
   const outside = useRef(false);
   // Monaco's listeners are set up once; they read the latest callbacks from here.
   useLayoutEffect(() => {
-    callbacks.current = { onChange, onPasteBlocked, onBurst, onRun, onCursor };
+    callbacks.current = { onChange, onPasteBlocked, onBurst, onRun, onCursor, onExplain };
   });
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
   const { monaco } = api;
@@ -142,6 +151,22 @@ function MonacoEditor({
     const cursor = instance.onDidChangeCursorPosition((event) =>
       callbacks.current.onCursor?.(event.position.lineNumber),
     );
+    // A click on a keyword or a boilerplate line, with nothing selected, explains it.
+    const clicks = instance.onMouseUp((event) => {
+      const explain = callbacks.current.onExplain;
+      const model = instance.getModel();
+      if (!explain || !model) return;
+      const position = event.target.position;
+      if (event.target.type !== monaco.editor.MouseTargetType.CONTENT_TEXT || !position) return;
+      if (!instance.getSelection()?.isEmpty()) return;
+      const word = model.getWordAtPosition(position);
+      const found = explainAt(
+        model.getLanguageId(),
+        model.getLineContent(position.lineNumber),
+        word?.word ?? null,
+      );
+      explain(found ? { ...found, line: position.lineNumber } : null);
+    });
     instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () =>
       callbacks.current.onRun?.(),
     );
@@ -159,6 +184,7 @@ function MonacoEditor({
       element.removeEventListener("drop", blockPaste, true);
       changes.dispose();
       cursor.dispose();
+      clicks.dispose();
       for (const model of monaco.editor.getModels()) model.dispose();
       instance.dispose();
       editor.current = null;
@@ -181,6 +207,14 @@ function MonacoEditor({
       outside.current = false;
     }
   }, [monaco, file, value]);
+
+  // Ghost text follows the model: on for a lesson's files, off everywhere else.
+  useEffect(() => {
+    const model = editor.current?.getModel();
+    if (!model) return;
+    api.setGhost(model, ghost ?? null);
+    editor.current?.updateOptions({ inlineSuggest: { enabled: Boolean(ghost) } });
+  }, [api, ghost, file]);
 
   useEffect(() => {
     editor.current?.updateOptions({

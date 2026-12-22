@@ -2,7 +2,10 @@
  * One-line meanings for the editor's "Explain this" hovers: what a tag, attribute, property or
  * keyword is for, never how to finish the student's task.
  */
-export const EXPLAIN: Record<"html" | "css" | "javascript" | "git", Record<string, string>> = {
+export const EXPLAIN: Record<
+  "html" | "css" | "javascript" | "git" | "python" | "sql",
+  Record<string, string>
+> = {
   html: {
     "!doctype": "Tells the browser this is a modern HTML page. Always the first line.",
     html: "The root element: everything on the page goes inside it. Set lang for the language.",
@@ -102,5 +105,203 @@ export const EXPLAIN: Record<"html" | "css" | "javascript" | "git", Record<strin
     while: "A loop that repeats while its condition is true.",
     break: "Leaves the loop at once.",
     floor: "Math.floor drops the decimals: Math.floor(7.9) is 7.",
+    var: "The old way to make a variable. Prefer let or const: var ignores blocks.",
+    of: "for (const item of list) visits each item of a list in turn.",
+    in: "for (const key in object) visits each key of an object.",
+    async: "Marks a function that waits for slow work, such as a network call, with await.",
+    await: "Pauses this async function until the promise settles, then gives its value.",
+    fetch: "Asks a server for something over the network and returns a promise.",
+    try: "Runs code that might fail; if it throws, the catch block runs instead.",
+    catch: "Handles the error thrown inside try, so the program keeps going.",
+    throw: "Stops with an error that a catch can handle.",
+    class: "A blueprint for objects with the same fields and methods.",
+    new: "Makes a new object from a class or constructor.",
+    this: "The object the current method was called on.",
+    import: "Brings in code another file or package exports.",
+    export: "Lets other files import this value, function or class.",
+    default: "The one main thing a file exports, imported without braces.",
+    typeof: "Gives the type of a value as text, such as 'number' or 'string'.",
+    null: "A value that means 'nothing here', set on purpose.",
+    undefined: "What a variable holds before it's given a value.",
+    map: "list.map(fn) makes a new list with fn applied to each item.",
+    filter: "list.filter(fn) keeps only the items for which fn returns true.",
+    reduce: "list.reduce(fn, start) folds a list into one value, such as a total.",
+    length: "How many items a list has, or characters a string has.",
+    push: "list.push(x) adds x to the end of the list.",
+    document: "The page itself, as objects your script can read and change.",
+    querySelector: "Finds the first element that matches a CSS selector.",
+    addEventListener: "Runs a function when something happens, such as a click.",
+    JSON: "Turns objects into text (stringify) and text back into objects (parse).",
+    require: "Node's older way to bring in another file or package.",
+    module: "In Node, module.exports is what this file gives to require.",
+    switch: "Picks one of several blocks by comparing a value with each case.",
+    continue: "Skips the rest of this round of the loop and starts the next.",
+  },
+  python: {
+    def: "Defines a function: a name, its inputs in brackets, then an indented body.",
+    return: "Ends the function and gives a value back to the caller.",
+    print: "Shows values in the output, one line per call.",
+    if: "Runs the indented block only when the condition is true.",
+    elif: "Short for 'else if': checked when the conditions above were false.",
+    else: "Runs when none of the conditions above were true.",
+    for: "Repeats the block once for each item: for item in items.",
+    while: "Repeats the block while its condition stays true.",
+    in: "Checks membership, or walks each item in a for loop.",
+    range: "range(n) gives 0, 1, ... up to n - 1, for counting loops.",
+    len: "How many items a list, string or dict has.",
+    import: "Brings in a module, such as math or numpy, to use its tools.",
+    from: "Imports only the named parts of a module.",
+    as: "Gives an import or a with-value a shorter name.",
+    class: "A blueprint for objects with the same attributes and methods.",
+    self: "The object a method was called on; always a method's first input.",
+    lambda: "A tiny one-line function without a name.",
+    none: "Python's 'nothing here' value. A function with no return gives None.",
+    true: "The boolean value yes.",
+    false: "The boolean value no.",
+    and: "True only when both sides are true.",
+    or: "True when either side is true.",
+    not: "Flips True and False.",
+    list: "An ordered, changeable collection: [1, 2, 3].",
+    dict: "Pairs of keys and values: {'name': 'Asha'}.",
+    append: "list.append(x) adds x to the end of the list.",
+    with: "Opens something, such as a file, and closes it for you after the block.",
+    try: "Runs code that might fail; except handles the error.",
+    except: "Handles an error raised in the try block.",
+    sum: "Adds up every number in a list.",
+    zip: "Pairs up items from two lists, side by side.",
+    enumerate: "Gives each item with its position: for i, item in enumerate(items).",
+    np: "numpy, the library for fast maths on arrays of numbers.",
+    numpy: "The library for fast maths on whole arrays of numbers at once.",
+    dot: "The dot product: multiply matching items and add them up.",
+    sqrt: "The square root.",
+    pd: "pandas, the library for tables of data (DataFrames).",
+  },
+  sql: {
+    select: "Says which columns to show. * means all of them.",
+    from: "Says which table the rows come from.",
+    where: "Keeps only the rows that match the condition.",
+    join: "Combines rows from two tables where the ON condition matches.",
+    on: "The condition that pairs rows in a JOIN.",
+    group: "GROUP BY puts rows with the same value together, for COUNT or SUM.",
+    order: "ORDER BY sorts the result; add DESC for largest first.",
+    by: "Goes with GROUP or ORDER: which column to group or sort by.",
+    count: "Counts rows, or non-empty values in a column.",
+    sum: "Adds up a column's values.",
+    avg: "The average of a column's values.",
+    having: "Like WHERE, but for groups after GROUP BY.",
+    limit: "Shows at most this many rows.",
+    insert: "Adds new rows to a table.",
+    update: "Changes values in rows that already exist.",
+    delete: "Removes rows. Without WHERE it removes every row.",
+    create: "Makes a new table, index or view.",
+    distinct: "Removes repeated rows from the result.",
+    as: "Gives a column or table a short name in this query.",
+    left: "LEFT JOIN keeps every row from the left table, matched or not.",
+    null: "A missing value. Test it with IS NULL, never = NULL.",
   },
 };
+
+/**
+ * Lines that every file of a kind starts with, explained as a whole. Matched before single
+ * words, so clicking anywhere on the line explains it.
+ */
+export const BOILERPLATE: { pattern: RegExp; title: string; meaning: string }[] = [
+  {
+    pattern: /<!doctype html>/i,
+    title: "<!DOCTYPE html>",
+    meaning: "Tells the browser this is a modern HTML page. It is always the very first line.",
+  },
+  {
+    pattern: /<meta\s+charset/i,
+    title: "<meta charset>",
+    meaning: "Says which character set the page uses. UTF-8 covers every language, Hindi included.",
+  },
+  {
+    pattern: /<meta\s+name="viewport"/i,
+    title: "The viewport line",
+    meaning: "Makes phones show the page at its real width instead of zooming out.",
+  },
+  {
+    pattern: /<html\s+lang=/i,
+    title: "<html lang>",
+    meaning:
+      "The page's language, so screen readers pronounce it right and browsers can translate.",
+  },
+  {
+    pattern: /if\s+__name__\s*==\s*["']__main__["']/,
+    title: 'if __name__ == "__main__":',
+    meaning:
+      "Runs the block only when this file is run directly, not when another file imports it.",
+  },
+  {
+    pattern: /^\s*["']use strict["']/,
+    title: '"use strict"',
+    meaning: "Turns on JavaScript's strict mode, which turns silent mistakes into errors.",
+  },
+  {
+    pattern: /module\.exports\s*=/,
+    title: "module.exports",
+    meaning: "What this Node file hands to any file that requires it.",
+  },
+  {
+    pattern: /express\(\)/,
+    title: "express()",
+    meaning: "Makes an Express app: the object you add routes to and start with listen.",
+  },
+  {
+    pattern: /\.listen\(/,
+    title: "listen",
+    meaning: "Starts the server on a port, so the browser can reach it at localhost:port.",
+  },
+  {
+    pattern: /export\s+default\s+function/,
+    title: "export default function",
+    meaning: "The file's main component or function, imported without braces.",
+  },
+  {
+    pattern: /public\s+static\s+void\s+main/,
+    title: "public static void main",
+    meaning: "Where a Java program starts. The JVM calls main first.",
+  },
+  {
+    pattern: /^\s*package\s+main/,
+    title: "package main",
+    meaning: "Marks a Go file as a program to run, not a library. func main is where it starts.",
+  },
+  {
+    pattern: /^\s*import\s+numpy\s+as\s+np/,
+    title: "import numpy as np",
+    meaning: "Brings in numpy under the short name np, as every data scientist writes it.",
+  },
+];
+
+const DICTIONARY_FOR: Record<string, keyof typeof EXPLAIN> = {
+  html: "html",
+  css: "css",
+  javascript: "javascript",
+  typescript: "javascript",
+  python: "python",
+  sql: "sql",
+  mysql: "sql",
+};
+
+/**
+ * What a click on a line means: the line's boilerplate if it is one, otherwise the word clicked
+ * in the file's language. Null when there is nothing to say.
+ */
+export function explainAt(
+  language: string,
+  line: string,
+  word: string | null,
+): { title: string; meaning: string } | null {
+  const plate = BOILERPLATE.find((entry) => entry.pattern.test(line));
+  if (plate) return { title: plate.title, meaning: plate.meaning };
+  if (!word) return null;
+  const dictionary = DICTIONARY_FOR[language];
+  if (!dictionary) return null;
+  let key = word.toLowerCase();
+  if (dictionary === "html" && /<!\s*doctype/i.test(line)) key = "!doctype";
+  const words = EXPLAIN[dictionary];
+  const meaning = words[key] ?? words[word];
+  return meaning ? { title: word, meaning } : null;
+}

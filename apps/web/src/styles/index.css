@@ -2611,3 +2611,55 @@ body.is-resizing iframe {
   stroke-dashoffset: 0;
   opacity: 1;
 }
+
+/* A task's facts as chips, LeetCode-style: difficulty tinted, the rest quiet. */
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.5rem;
+  max-width: 100%;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+  font-size: 0.75rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.task-chip-easy {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+.task-chip-medium {
+  background: color-mix(in srgb, var(--code-number) 14%, transparent);
+}
+.task-chip-hard {
+  background: color-mix(in srgb, var(--signal) 14%, transparent);
+}
+.task-chip-solved {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+/* Each worked example sits behind a rule on its left, like a quoted block. */
+.task-example {
+  border-left: 2px solid var(--line-strong);
+  padding: 0.25rem 0 0.25rem 0.875rem;
+}
+/* The word inside a difficulty chip, darkened towards the ink so it reads on its tint. */
+.task-chip-easy > span,
+.task-chip-medium > span,
+.task-chip-hard > span {
+  color: color-mix(in srgb, currentColor 62%, var(--ink));
+}
+.task-chip-easy > span {
+  color: color-mix(in srgb, var(--success) 62%, var(--ink));
+}
+.task-chip-medium > span {
+  color: color-mix(in srgb, var(--code-number) 62%, var(--ink));
+}
+.task-chip-hard > span {
+  color: color-mix(in srgb, var(--signal) 62%, var(--ink));
+}
+.task-chip-solved {
+  color: color-mix(in srgb, var(--success) 62%, var(--ink));
+}

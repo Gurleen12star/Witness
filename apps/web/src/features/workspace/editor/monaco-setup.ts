@@ -21,6 +21,7 @@ import HtmlWorker from "monaco-editor/esm/vs/language/html/html.worker.js?worker
 import CssWorker from "monaco-editor/esm/vs/language/css/css.worker.js?worker";
 import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker.js?worker";
 import { EXPLAIN } from "@witness/content";
+import { ghostFor, ghostLanguage } from "./ghost";
 import type * as MonacoMain from "monaco-editor";
 
 declare global {
@@ -94,7 +95,67 @@ const LANGUAGE_DICTIONARY = {
   html: EXPLAIN.html,
   css: EXPLAIN.css,
   javascript: EXPLAIN.javascript,
+  python: EXPLAIN.python,
+  sql: EXPLAIN.sql,
 } as const;
+
+/** The lesson examples each model may ghost from; a model not in here gets no ghost text. */
+const ghosts = new WeakMap<MonacoMain.editor.ITextModel, readonly string[]>();
+
+/** Turns ghost text on for a model, with the lines it may suggest, or off with null. */
+export function setGhost(
+  model: MonacoMain.editor.ITextModel,
+  references: readonly string[] | null,
+) {
+  if (references) ghosts.set(model, references);
+  else ghosts.delete(model);
+}
+
+let ghostsRegistered = false;
+/** Ghost text: the faint rest of the line, from the lesson's own examples. Tab takes it. */
+function registerGhosts() {
+  if (ghostsRegistered) return;
+  ghostsRegistered = true;
+  for (const language of ["html", "css", "javascript", "typescript", "python", "sql"]) {
+    monaco.languages.registerInlineCompletionsProvider(language, {
+      provideInlineCompletions(model, position) {
+        const references = ghosts.get(model as unknown as MonacoMain.editor.ITextModel);
+        if (!references) return { items: [] };
+        const line = model.getLineContent(position.lineNumber);
+        let previous: string | null = null;
+        for (let number = position.lineNumber - 1; number >= 1; number--) {
+          const text = model.getLineContent(number);
+          if (text.trim()) {
+            previous = text;
+            break;
+          }
+        }
+        const text = ghostFor({
+          language: ghostLanguage(model.getLanguageId()),
+          before: line.slice(0, position.column - 1),
+          after: line.slice(position.column - 1),
+          previous,
+          references,
+        });
+        if (!text) return { items: [] };
+        return {
+          items: [
+            {
+              insertText: text,
+              range: new monaco.Range(
+                position.lineNumber,
+                position.column,
+                position.lineNumber,
+                position.column,
+              ),
+            },
+          ],
+        };
+      },
+      disposeInlineCompletions() {},
+    });
+  }
+}
 
 let registered = false;
 /** "Explain this": hovering a tag, attribute, property or keyword says what it's for. */
@@ -130,6 +191,7 @@ function registerExplanations() {
 }
 
 registerExplanations();
+registerGhosts();
 // Plain JavaScript, as students write it: no TypeScript complaints, but real syntax errors.
 // The module's own typings are empty; the full editor's typings describe what it exports.
 const { javascriptDefaults, ScriptTarget } =
