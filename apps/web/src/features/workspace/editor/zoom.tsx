@@ -9,7 +9,9 @@ export function ZoomButtons({ size, onSize }: { size: number; onSize: (size: num
     <div
       role="group"
       aria-label={`Code size ${size}`}
-      className="hidden shrink-0 items-center sm:flex"
+      // In a narrow editor column the bar keeps Run, Submit and the save state; zoom also has
+      // keyboard shortcuts.
+      className="hidden shrink-0 items-center @[50rem]/code:flex"
     >
       <button
         type="button"

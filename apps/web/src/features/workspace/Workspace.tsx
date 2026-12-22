@@ -1281,7 +1281,7 @@ function SaveState({ state }: { state: "idle" | "saving" | "saved" | "offline" }
   return (
     <span
       aria-live="polite"
-      className={`shrink-0 px-1 text-[0.75rem] ${state === "offline" ? "inline text-signal" : "hidden text-muted @[46rem]/code:inline"}`}
+      className={`hidden shrink-0 px-1 text-[0.75rem] sm:inline ${state === "offline" ? "text-signal" : "text-muted"}`}
     >
       {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Not saved: offline"}
     </span>
