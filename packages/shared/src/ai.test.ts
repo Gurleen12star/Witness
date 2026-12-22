@@ -177,3 +177,48 @@ describe("the plan", () => {
     expect(buildAiPlan(base)).toEqual(buildAiPlan({ ...base }));
   });
 });
+
+describe("Let Witness choose", () => {
+  const base = {
+    track: "ai_ml" as const,
+    goals: ["company" as const],
+    role: "ml_engineer" as const,
+    companies: ["flipkart", "nvidia"],
+    knows: ["python" as const],
+    start: "witness" as const,
+    hours: "h10" as const,
+    deadline: "m6" as const,
+    style: "logic_first" as const,
+    compute: "colab" as const,
+  };
+
+  it("adds what the target companies lean on, and says why", () => {
+    const plan = buildAiPlan(base);
+    const ids = plan.courses.map((c) => c.id);
+    expect(ids).toContain("recsys");
+    expect(ids).toContain("cv");
+    expect(plan.courses.find((c) => c.id === "recsys")?.reason).toBe(
+      "Your target companies use it",
+    );
+  });
+
+  it("turns what's known into checks and groundwork into refreshers for confident students", () => {
+    const plan = buildAiPlan({ ...base, level: "strong" });
+    expect(plan.courses.find((c) => c.id === "python_ml")?.pace).toBe("check");
+    expect(plan.courses.find((c) => c.id === "maths_ml")?.pace).toBe("refresher");
+    expect(
+      buildAiPlan({ ...base, level: "new" }).courses.find((c) => c.id === "maths_ml")?.pace,
+    ).toBe("full");
+  });
+
+  it("notes the framework on deep learning courses", () => {
+    const plan = buildAiPlan({ ...base, framework: "pytorch" });
+    expect(plan.courses.find((c) => c.id === "dl")?.reason).toMatch(/PyTorch/);
+  });
+
+  it("keeps level and framework through the draft reader", () => {
+    const read = readAiAnswers({ ...base, level: "some", framework: "tensorflow" });
+    expect(read.ok && read.answers.level).toBe("some");
+    expect(readAiDraft({ level: "expert" }).ok).toBe(false);
+  });
+});

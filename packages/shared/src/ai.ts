@@ -374,6 +374,11 @@ const KNOWN_COURSE: Record<(typeof AI_KNOWS)[number]["id"], AiCourseId[]> = {
 
 export const AI_STARTS = [
   {
+    id: "witness",
+    label: "Let Witness choose",
+    description: "We build the roadmap from your goals, companies, level, timeline and stack.",
+  },
+  {
     id: "beginning",
     label: "From the beginning",
     description: "Every course in order, nothing assumed.",
@@ -452,6 +457,74 @@ export type AiDeadline = (typeof AI_DEADLINES)[number]["id"];
 export type AiStyle = (typeof AI_STYLES)[number]["id"];
 export type AiCompute = (typeof AI_COMPUTE)[number]["id"];
 
+export const AI_LEVELS = [
+  { id: "new", label: "New to it", description: "I'm starting from zero, or close to it." },
+  { id: "some", label: "Some experience", description: "I've done a course or a small project." },
+  {
+    id: "strong",
+    label: "Confident",
+    description: "I've built and shipped things; I need depth and interviews.",
+  },
+] as const;
+export type AiLevel = (typeof AI_LEVELS)[number]["id"];
+
+export const AI_FRAMEWORKS = [
+  { id: "pytorch", label: "PyTorch", description: "What most research and new AI teams use." },
+  {
+    id: "tensorflow",
+    label: "TensorFlow and Keras",
+    description: "Common in older production systems.",
+  },
+  {
+    id: "either",
+    label: "No preference",
+    description: "Witness teaches PyTorch and shows Keras side by side.",
+  },
+] as const;
+export type AiFramework = (typeof AI_FRAMEWORKS)[number]["id"];
+
+/**
+ * Where each company's products lean on a specialism, so "Let Witness choose" adds that course.
+ * Ids match the company sheets on the Interview tab.
+ */
+export const COMPANY_FOCUS: Record<string, AiCourseId[]> = {
+  amazon: ["recsys"],
+  flipkart: ["recsys"],
+  netflix: ["recsys"],
+  meesho: ["recsys"],
+  myntra: ["recsys", "cv"],
+  sharechat: ["recsys", "nlp"],
+  linkedin: ["recsys", "nlp"],
+  makemytrip: ["recsys"],
+  meta: ["recsys"],
+  walmart: ["time_series", "recsys"],
+  swiggy: ["time_series"],
+  zomato: ["time_series"],
+  zepto: ["time_series"],
+  uber: ["time_series"],
+  apple: ["cv"],
+  nvidia: ["cv", "genai"],
+  qualcomm: ["cv"],
+  samsung: ["cv"],
+  intel: ["cv"],
+  adobe: ["cv", "genai"],
+  microsoft: ["genai", "nlp"],
+  google: ["nlp", "genai"],
+  salesforce: ["genai", "agents"],
+  atlassian: ["genai", "agents"],
+  intuit: ["genai", "nlp"],
+  freshworks: ["nlp", "genai"],
+  zoho: ["nlp"],
+  ibm: ["genai", "mlops"],
+  sarvam: ["nlp", "genai"],
+  krutrim: ["nlp", "genai"],
+  jpmorgan: ["nlp"],
+  tiger: ["mlops"],
+  fractal: ["genai"],
+  accenture: ["genai"],
+  infosys: ["genai"],
+};
+
 export const MAX_AI_GOALS = 3;
 export const MAX_AI_COMPANIES = 5;
 export const MAX_CUSTOM_COURSES = AI_COURSE_IDS.length;
@@ -472,6 +545,10 @@ export type AiAnswers = {
   deadline: AiDeadline;
   style: AiStyle;
   compute: AiCompute;
+  /** How far along the student says they are. */
+  level?: AiLevel;
+  /** The deep learning framework they want to work in. */
+  framework?: AiFramework;
 };
 
 export type AiDraft = Partial<AiAnswers>;
@@ -490,6 +567,8 @@ export const AI_MESSAGES: Record<AiField, string> = {
   deadline: "Choose when you want to be ready.",
   style: "Choose how you like to learn.",
   compute: "Choose what you can run code on.",
+  level: "Choose how experienced you are.",
+  framework: "Choose a framework, or no preference.",
 };
 
 type Problem = { field: AiField; message: string };
@@ -534,6 +613,8 @@ export function readAiDraft(
     ["deadline", AI_DEADLINES],
     ["style", AI_STYLES],
     ["compute", AI_COMPUTE],
+    ["level", AI_LEVELS],
+    ["framework", AI_FRAMEWORKS],
   ];
   for (const [key, options] of singles) {
     if (!present(key)) continue;
@@ -612,6 +693,8 @@ export function readAiAnswers(
       deadline: d.deadline,
       style: d.style,
       compute: d.compute,
+      ...(d.level ? { level: d.level } : {}),
+      ...(d.framework ? { framework: d.framework } : {}),
     },
   };
 }
@@ -746,6 +829,15 @@ export function orderCourses(courses: readonly AiCourseId[]): AiCourseId[] {
   return out;
 }
 
+/** The groundwork courses a confident student only needs a refresher of. */
+const FOUNDATIONS = new Set<AiCourseId>([
+  "python_ml",
+  "maths_ml",
+  "stats_ml",
+  "data_analysis",
+  "sql_ds",
+]);
+
 /** Builds the plan from complete answers. Pure: the same answers always give the same plan. */
 export function buildAiPlan(answers: AiAnswers): AiPlan {
   const known = new Set(answers.knows.flatMap((know) => KNOWN_COURSE[know]));
@@ -760,6 +852,22 @@ export function buildAiPlan(answers: AiAnswers): AiPlan {
     const after = rest.slice(Math.max(0, rest.indexOf(target)));
     chosen = [...prerequisitesOf(target), ...(after.includes(target) ? after : [target, ...after])];
     reasons.set(target, "Where you chose to start");
+  } else if (answers.start === "witness") {
+    // Witness chooses: the role's path, then what the student's companies and goals lean on.
+    chosen = [...ROLE_COURSES[answers.role]];
+    for (const company of answers.companies)
+      for (const id of COMPANY_FOCUS[company] ?? [])
+        if (!chosen.includes(id)) {
+          chosen.push(id);
+          reasons.set(id, "Your target companies use it");
+        }
+    if (answers.goals.includes("higher_studies"))
+      for (const id of ["maths_ml", "stats_ml", "dl"] as const)
+        if (!chosen.includes(id)) chosen.push(id);
+    if (answers.goals.includes("projects") && !chosen.includes("mlops")) {
+      chosen.push("mlops");
+      reasons.set("mlops", "To deploy what you build");
+    }
   } else {
     chosen = [...ROLE_COURSES[answers.role]];
   }
@@ -785,6 +893,8 @@ export function buildAiPlan(answers: AiAnswers): AiPlan {
     let pace: AiPace = "full";
     if (answers.start !== "beginning" && known.has(id)) pace = "check";
     else if (beforeStart.has(id)) pace = known.has(id) ? "check" : "refresher";
+    else if (answers.start === "witness" && answers.level === "strong" && FOUNDATIONS.has(id))
+      pace = "refresher";
     const reason =
       reasons.get(id) ??
       (pace === "check"
@@ -792,7 +902,21 @@ export function buildAiPlan(answers: AiAnswers): AiPlan {
         : pace === "refresher"
           ? "A short refresher first"
           : `Part of the ${AI_ROLES.find((role) => role.id === answers.role)?.label ?? ""} path`.trim());
-    return { id, title: info.title, pace, hours: hoursAt(pace, info.hours), reason };
+    const framework =
+      answers.framework &&
+      answers.framework !== "either" &&
+      ["dl", "cv", "nlp", "genai"].includes(id)
+        ? answers.framework === "pytorch"
+          ? ", in PyTorch"
+          : ", with Keras alongside"
+        : "";
+    return {
+      id,
+      title: info.title,
+      pace,
+      hours: hoursAt(pace, info.hours),
+      reason: reason + framework,
+    };
   });
 
   const start = courses.find((course) => course.pace !== "check") ?? courses[0];

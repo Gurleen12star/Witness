@@ -20,6 +20,7 @@ import { AiShell } from "./AiShell";
 import { HomeTab } from "./HomeTab";
 import { routeFromSearch, searchFor, storeTrack, storedTrack, type AiRoute } from "./model";
 import { Onboarding } from "./Onboarding";
+import { RoadmapReveal } from "./RoadmapReveal";
 
 const LearnTab = lazy(() => import("./LearnTab").then((m) => ({ default: m.LearnTab })));
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
@@ -70,6 +71,8 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   });
   /** Answers handed to the questionnaire by "Use this roadmap". */
   const [preset, setPreset] = useState<AiDraft | null>(null);
+  /** The roadmap just made, shown once before the dashboard. */
+  const [revealing, setRevealing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -183,6 +186,28 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   const { source, ai } = state;
   const track: AiTrackId = view ?? ai.plan?.track ?? ai.answers.track ?? "ai_ml";
 
+  if (revealing && ai.plan) {
+    const read = readAiAnswers(ai.answers);
+    if (read.ok)
+      return (
+        <div className="flex min-h-dvh flex-col bg-canvas text-ink">
+          <header className="flex h-14 items-center gap-3 border-b border-line px-4 sm:px-6">
+            <Logo href={pageHref("home", { from: "ai" })} />
+          </header>
+          <main id="ai-main" className="flex-1 px-4 py-8 sm:px-6 sm:py-12">
+            <RoadmapReveal
+              plan={ai.plan}
+              answers={read.answers}
+              onContinue={() => {
+                setRevealing(false);
+                navigate({ tab: "home" });
+              }}
+            />
+          </main>
+        </div>
+      );
+  }
+
   if (!ai.plan || route.setup) {
     const initial = preset ?? ai.answers;
     return (
@@ -212,6 +237,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               setState({ name: "ready", source, ai: next });
               pickTrack(read.answers.track);
               setPreset(null);
+              setRevealing(true);
               navigate({ tab: "home" });
             }}
           />

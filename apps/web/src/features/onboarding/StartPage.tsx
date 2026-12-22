@@ -68,6 +68,8 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
   // Counts answers given on this page, so the student at the desk hops at each one.
   const [hop, setHop] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  /** Data science or AI/ML picked on the track question: those continue on the AI page. */
+  const [aiPick, setAiPick] = useState<string | null>(null);
   const dirty = useRef(false);
   // Once a plan exists, changes are kept on this page until the student finishes again: the
   // server keeps the working plan rather than a half-changed draft.
@@ -198,6 +200,10 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
 
   const next = useCallback(
     (from: StepId, current: OnboardingDraft) => {
+      if (from === "track" && aiPick) {
+        window.location.assign(aiPageFor(aiPick));
+        return;
+      }
       if (!isAnswered(from, current)) {
         setProblem(
           from === "goals"
@@ -223,12 +229,28 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
       }
       void finish(complete.answers);
     },
-    [finish, goTo],
+    [aiPick, finish, goTo],
   );
 
   /** A single-choice answer: saved, and a click moves on by itself once the choice is seen. */
   const pickOne = useCallback(
     (field: Exclude<StepId, "goals" | "stack">, id: string, by: PickedBy) => {
+      if (field === "track") {
+        if (AI_TRACK_IDS_HERE.has(id)) {
+          // Not saved here: the AI page has its own questionnaire and roadmap.
+          setAiPick(id);
+          setProblem(null);
+          if (by === "pointer") {
+            clearTimeout(advance.current);
+            advance.current = setTimeout(
+              () => window.location.assign(aiPageFor(id)),
+              prefersReducedMotion() ? 0 : ADVANCE_MS,
+            );
+          }
+          return;
+        }
+        setAiPick(null);
+      }
       const change = { [field]: id } as Partial<OnboardingDraft>;
       update(change);
       if (by !== "pointer") return;
@@ -405,8 +427,12 @@ export function StartPage({ config = defaultAuthConfig }: { config?: AuthConfig 
                       <OptionCards
                         name={step.id}
                         labelledBy="question"
-                        options={step.options}
-                        value={answers[step.id as Exclude<StepId, "goals" | "stack">]}
+                        options={step.id === "track" ? TRACK_CHOICES : step.options}
+                        value={
+                          step.id === "track" && aiPick
+                            ? aiPick
+                            : answers[step.id as Exclude<StepId, "goals" | "stack">]
+                        }
                         onPick={(id, by) =>
                           pickOne(step.id as Exclude<StepId, "goals" | "stack">, id, by)
                         }
@@ -661,3 +687,36 @@ function PlanFor(
     : dashboard;
   return <PlanView {...props} answers={complete.answers} continueHref={href} />;
 }
+
+/** Track answers that continue on the AI page, with the AI track each one opens. */
+const AI_TRACK_IDS_HERE = new Map([
+  ["ai_ml", "ai_ml"],
+  ["data_analytics", "data_science"],
+]);
+const aiPageFor = (id: string) =>
+  pageHref("ai", {
+    from: "start",
+    query: `?setup=1&track=${AI_TRACK_IDS_HERE.get(id) ?? "ai_ml"}`,
+  });
+
+/**
+ * The track question's answers with data and AI unlocked: they open their own questionnaire on
+ * the AI page, which builds the roadmap and then the track's dashboard.
+ */
+const TRACK_CHOICES = STEPS.track.options.map((option) =>
+  option.id === "ai_ml"
+    ? {
+        ...option,
+        soon: false,
+        description:
+          "Maths to deep learning, NLP, vision, LLMs, agents and MLOps. Its own roadmap.",
+      }
+    : option.id === "data_analytics"
+      ? {
+          ...option,
+          label: "Data science and analytics",
+          soon: false,
+          description: "Python, SQL, statistics, analysis and machine learning. Its own roadmap.",
+        }
+      : option,
+);

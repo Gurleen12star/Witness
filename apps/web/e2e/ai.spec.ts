@@ -96,7 +96,14 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
     .first()
     .click();
   await next.click();
-  await next.click(); // Nothing known yet is a fine answer.
+  // Nothing ticked is a fine answer; the overall level is still needed.
+  await expect(next).toBeDisabled();
+  await page
+    .locator("label")
+    .filter({ hasText: /New to it/ })
+    .first()
+    .click();
+  await next.click();
   await page
     .locator("label")
     .filter({ hasText: /Straight to one course/ })
@@ -126,10 +133,23 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
     .filter({ hasText: /Just my laptop/ })
     .first()
     .click();
+  await expect(next).toBeDisabled();
+  await page
+    .locator("label")
+    .filter({ hasText: /^PyTorch/ })
+    .first()
+    .click();
   await next.click();
   await expect(page.getByText("Start here")).toBeVisible();
   await expectNoSidewaysScroll(page, "plan");
-  await page.getByRole("button", { name: "Start learning" }).click();
+  await page.getByRole("button", { name: "Build my roadmap" }).click();
+
+  // The roadmap is shown once, then the dashboard.
+  await expect(page.getByRole("heading", { name: "Your roadmap is ready" })).toBeVisible();
+  await page.waitForTimeout(900);
+  await expectAccessible(page, "roadmap reveal");
+  await expectNoSidewaysScroll(page, "roadmap reveal");
+  await page.getByRole("button", { name: "Go to my dashboard" }).click();
 
   await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
   await expect(page.getByText("Next lesson in Natural language processing")).toBeVisible();
@@ -274,4 +294,59 @@ test("a project scores an uploaded predictions file", async ({ page }) => {
   });
   await expect(page.getByRole("alert")).toContainText("Id 1 has no prediction");
   await expectNoSidewaysScroll(page, "project");
+});
+
+test("after sign-up, picking AI/ML on the track question opens its own questionnaire", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("start/");
+  await page
+    .locator("form label")
+    .filter({ hasText: /Start learning/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Which track");
+  await page
+    .locator("form label")
+    .filter({ hasText: /AI and machine learning/ })
+    .first()
+    .click();
+  await page.waitForURL(/\/ai\/.*setup=1/);
+  // The track is already chosen, so the AI questionnaire starts at goals.
+  await expect(page.getByRole("heading", { name: "What are you working towards?" })).toBeVisible();
+  await expect(page.getByText("Step 2 of 8")).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("radio", { name: /AI and machine learning/ })).toBeChecked();
+});
+
+test("Witness can choose the roadmap from companies, level and timeline", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("ai/?setup=1&track=ai_ml");
+  const next = page.getByRole("button", { name: "Continue" });
+  const pick = (text: RegExp) => page.locator("label").filter({ hasText: text }).first().click();
+  await pick(/Get placed/);
+  await page.getByRole("checkbox", { name: "Flipkart" }).click();
+  await next.click();
+  await pick(/ML engineer/);
+  await next.click();
+  await pick(/^Python/);
+  await pick(/Confident/);
+  await next.click();
+  await pick(/Let Witness choose/);
+  await next.click();
+  await pick(/About 10 hours/);
+  await pick(/In about 6 months/);
+  await next.click();
+  await pick(/Visual first/);
+  await pick(/free Colab/);
+  await pick(/No preference/);
+  await next.click();
+  await expect(page.getByText("Your target companies use it")).toBeVisible();
+  await page.getByRole("button", { name: "Build my roadmap" }).click();
+  await expect(page.getByRole("heading", { name: "Your roadmap is ready" })).toBeVisible();
+  await expect(page.getByText(/Witness chose it from your role/)).toBeVisible();
+  await expect(page.getByText("Flipkart")).toBeVisible();
+  await page.getByRole("button", { name: "Go to my dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
 });

@@ -3,6 +3,8 @@ import {
   AI_COMPUTE,
   AI_COURSES_INFO,
   AI_DEADLINES,
+  AI_FRAMEWORKS,
+  AI_LEVELS,
   AI_GOALS,
   AI_HOURS,
   AI_KNOWS,
@@ -16,6 +18,8 @@ import {
   isAiCourseId,
   readAiAnswers,
   type AiAnswers,
+  type AiFramework,
+  type AiLevel,
   type AiCourseId,
   type AiDraft,
   type AiTrackId,
@@ -36,7 +40,7 @@ const STEPS = [
   "Start",
   "Time",
   "Style",
-  "Your plan",
+  "Your roadmap",
 ] as const;
 
 /**
@@ -63,7 +67,8 @@ export function Onboarding({
     ...initial,
     ...(presetTrack ? { track: presetTrack } : {}),
   }));
-  const [step, setStep] = useState(0);
+  // A track picked on the start page skips the track question.
+  const [step, setStep] = useState(presetTrack ? 1 : 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -106,12 +111,12 @@ export function Onboarding({
     Boolean(draft.track),
     (draft.goals?.length ?? 0) > 0 && (!needsCompanies || (draft.companies?.length ?? 0) > 0),
     Boolean(draft.role),
-    true,
+    Boolean(draft.level),
     Boolean(draft.start) &&
       (draft.start !== "course" || Boolean(draft.startCourse)) &&
       (draft.start !== "custom" || (draft.custom?.length ?? 0) > 0),
     Boolean(draft.hours && draft.deadline),
-    Boolean(draft.style && draft.compute),
+    Boolean(draft.style && draft.compute && draft.framework),
     complete.ok,
   ][step];
 
@@ -192,12 +197,13 @@ export function Onboarding({
               onPick={(id) => toggle("goals", id, MAX_AI_GOALS)}
               multi
             />
-            {needsCompanies && (
+            {
               <CompanyPicker
+                required={needsCompanies}
                 selected={draft.companies ?? []}
                 onToggle={(id) => toggle("companies", id, MAX_AI_COMPANIES)}
               />
-            )}
+            }
           </>
         )}
         {step === 2 && (
@@ -228,6 +234,14 @@ export function Onboarding({
               selected={draft.knows ?? []}
               onPick={(id) => toggle("knows", id, AI_KNOWS.length)}
               multi
+            />
+            <p className="text-[0.875rem] font-medium">How would you rate yourself overall?</p>
+            <Options
+              label="Level"
+              options={AI_LEVELS}
+              selected={draft.level ? [draft.level] : []}
+              onPick={(id) => set({ level: id as AiLevel })}
+              compact
             />
           </>
         )}
@@ -307,6 +321,14 @@ export function Onboarding({
               onPick={(id) => set({ compute: id as AiAnswers["compute"] })}
               compact
             />
+            <p className="text-[0.875rem] font-medium">Which deep learning framework?</p>
+            <Options
+              label="Framework"
+              options={AI_FRAMEWORKS}
+              selected={draft.framework ? [draft.framework] : []}
+              onPick={(id) => set({ framework: id as AiFramework })}
+              compact
+            />
           </>
         )}
         {step === 7 && (
@@ -365,7 +387,7 @@ export function Onboarding({
             onClick={() => void finish()}
             disabled={!canNext || busy}
           >
-            {busy ? "Building your plan…" : "Start learning"}
+            {busy ? "Building your roadmap…" : "Build my roadmap"}
           </button>
         )}
       </div>
@@ -433,9 +455,11 @@ function Options({
 function CompanyPicker({
   selected,
   onToggle,
+  required,
 }: {
   selected: readonly string[];
   onToggle: (id: string) => void;
+  required: boolean;
 }) {
   const [query, setQuery] = useState("");
   const shown = COMPANY_SHEETS.filter((c) =>
@@ -444,7 +468,10 @@ function CompanyPicker({
   return (
     <div className="grid min-w-0 gap-3 rounded-xl border border-line bg-surface p-4">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <p className="text-[0.875rem] font-medium">Which companies? Up to {MAX_AI_COMPANIES}.</p>
+        <p className="text-[0.875rem] font-medium">
+          {required ? "Which companies?" : "Any companies you're aiming for? Optional."} Up to{" "}
+          {MAX_AI_COMPANIES}; your roadmap adds what they use.
+        </p>
         <input
           type="search"
           value={query}
