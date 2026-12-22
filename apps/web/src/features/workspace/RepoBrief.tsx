@@ -1,6 +1,6 @@
 import type { Files } from "@witness/shared";
 import type { PublicTask, TaskProgress } from "@witness/content";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { LessonBlocks } from "./blocks/LessonBlocks";
 import { RichText } from "./blocks/RichText";
 import { FileIcon } from "./CodeArea";
@@ -165,8 +165,195 @@ export function RepoBrief({
     return [...seen.values()];
   }, [calls]);
 
+  const [reading, setReading] = useState(false);
+  const renderDescription = (inDialog: boolean) => (
+    <article aria-labelledby={inDialog ? `${ids}-read-title` : "task-title"} className="min-w-0">
+      <header>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-muted">
+          <Difficulty level={task.difficulty} />
+          <span aria-hidden="true">·</span>
+          <span>{task.points} points</span>
+          {progress.solved && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-success">Solved, {progress.bestPoints} points</span>
+            </>
+          )}
+        </p>
+        <h1
+          id={inDialog ? `${ids}-read-title` : "task-title"}
+          tabIndex={-1}
+          className="mt-1.5 text-[1.25rem] leading-snug font-semibold tracking-[-0.01em] text-balance text-ink outline-none"
+        >
+          {task.title}
+        </h1>
+      </header>
+
+      {!inDialog && (
+        <button
+          type="button"
+          onClick={() => setReading(true)}
+          className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[0.75rem] font-semibold hover:border-ink"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 4.5h5.5a2 2 0 0 1 2 2V16a1.5 1.5 0 0 0-1.5-1.5H3zM17 4.5h-5.5a2 2 0 0 0-2 2V16a1.5 1.5 0 0 1 1.5-1.5H17z" />
+          </svg>
+          Read in full
+        </button>
+      )}
+      {intro.length > 0 && (
+        <div className="mt-3 text-ink/85">
+          <LessonBlocks
+            blocks={intro}
+            answered={new Set()}
+            onAnswered={() => undefined}
+            onTry={() => undefined}
+          />
+        </div>
+      )}
+
+      {sections.map((section, index) => {
+        const id = `${ids}-section-${index}`;
+        const { files, isMap, isTicket } = section;
+        return (
+          <section key={id} aria-labelledby={id} className="mt-7">
+            <Heading id={id}>{isTicket ? "Requirements" : section.title}</Heading>
+            {isMap ? (
+              <ul className="mt-2.5 grid gap-1">
+                {files.map((file) =>
+                  file ? (
+                    <li key={file.path}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenFile(file.path)}
+                        className="group grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface"
+                      >
+                        <span className="mt-0.5">
+                          <FileIcon name={file.path} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-mono text-[0.8125rem] text-ink group-hover:text-signal">
+                            {file.path}
+                          </span>
+                          <span className="block text-[0.75rem] break-words text-muted">
+                            <RichText text={file.about} />
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            ) : (
+              <div className="mt-2.5 grid gap-2.5">
+                {section.blocks.map((block, at) =>
+                  block.type === "list" && isTicket ? (
+                    <ol key={at} className="grid gap-2">
+                      {block.items.map((item, n) => {
+                        const requirement = (section.starts[at] ?? 0) + n + 1;
+                        return (
+                          <li
+                            key={item}
+                            className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-line bg-surface/60 px-3 py-2.5"
+                          >
+                            <span className="font-mono text-[0.75rem] leading-[1.4rem] font-semibold text-signal">
+                              R{requirement}
+                            </span>
+                            <span className="text-[0.875rem] leading-[1.4rem] break-words text-ink/90">
+                              <RichText text={item} />
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <div key={at} className="text-[0.875rem] [&_p]:text-[0.875rem]">
+                      <LessonBlocks
+                        blocks={[block]}
+                        answered={new Set()}
+                        onAnswered={() => undefined}
+                        onTry={() => undefined}
+                      />
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+
+      {routes.length > 0 && (
+        <section aria-labelledby={`${ids}-api`} className="mt-7">
+          <Heading id={`${ids}-api`}>API contract</Heading>
+          <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-lg border border-line">
+            {routes.map((route) => (
+              <li
+                key={`${route.method} ${route.path}`}
+                className="flex min-w-0 items-center px-3 py-2"
+              >
+                <Method name={route.method} />
+                <code className="min-w-0 truncate font-mono text-[0.8125rem] text-ink">
+                  {route.path}
+                </code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby={`${ids}-checks`} className="mt-7">
+        <Heading id={`${ids}-checks`}>Supplied checks</Heading>
+        <p className="mt-0.5 text-[0.75rem] text-muted">
+          Run checks runs these. Submit adds hidden checks too.
+        </p>
+        <ul className="mt-2.5 grid gap-1.5">
+          {calls.map(({ label, call }) => (
+            <li key={label} className="rounded-lg border border-line px-3 py-2 text-[0.8125rem]">
+              <span className="block break-words text-ink">{label}</span>
+              {call && (
+                <span className="mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[0.6875rem] text-muted">
+                  <span className="shrink-0">{call.method}</span>
+                  <span className="min-w-0 truncate">{call.path}</span>
+                  {call.status !== null && (
+                    <span className="ml-auto shrink-0 rounded bg-surface px-1.5 py-px text-ink/80">
+                      {call.status}
+                    </span>
+                  )}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {round === "practice" ? (
+        <div className="mt-7">{help}</div>
+      ) : (
+        <p className="mt-7 rounded-lg border border-line bg-surface/60 px-3 py-2.5 text-[0.8125rem] text-muted">
+          Test mode: the step-by-step help is off, and the assistant only explains. Switch to
+          practice any time from the round's page.
+        </p>
+      )}
+    </article>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {reading && (
+        <ReadingView title={task.title} onClose={() => setReading(false)}>
+          {renderDescription(true)}
+        </ReadingView>
+      )}
       <div
         role="tablist"
         aria-label="Round"
@@ -216,169 +403,57 @@ export function RepoBrief({
             )}
           </div>
         ) : (
-          <article aria-labelledby="task-title" className="min-w-0">
-            <header>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-muted">
-                <Difficulty level={task.difficulty} />
-                <span aria-hidden="true">·</span>
-                <span>{task.points} points</span>
-                {progress.solved && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-medium text-success">
-                      Solved, {progress.bestPoints} points
-                    </span>
-                  </>
-                )}
-              </p>
-              <h1
-                id="task-title"
-                tabIndex={-1}
-                className="mt-1.5 text-[1.25rem] leading-snug font-semibold tracking-[-0.01em] text-balance text-ink outline-none"
-              >
-                {task.title}
-              </h1>
-            </header>
-
-            {intro.length > 0 && (
-              <div className="mt-3 text-[0.875rem] text-muted [&_p]:text-[0.875rem]">
-                <LessonBlocks
-                  blocks={intro}
-                  answered={new Set()}
-                  onAnswered={() => undefined}
-                  onTry={() => undefined}
-                />
-              </div>
-            )}
-
-            {sections.map((section, index) => {
-              const id = `${ids}-section-${index}`;
-              const { files, isMap, isTicket } = section;
-              return (
-                <section key={id} aria-labelledby={id} className="mt-7">
-                  <Heading id={id}>{isTicket ? "Requirements" : section.title}</Heading>
-                  {isMap ? (
-                    <ul className="mt-2.5 grid gap-1">
-                      {files.map((file) =>
-                        file ? (
-                          <li key={file.path}>
-                            <button
-                              type="button"
-                              onClick={() => onOpenFile(file.path)}
-                              className="group grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface"
-                            >
-                              <span className="mt-0.5">
-                                <FileIcon name={file.path} />
-                              </span>
-                              <span className="min-w-0">
-                                <span className="block truncate font-mono text-[0.8125rem] text-ink group-hover:text-signal">
-                                  {file.path}
-                                </span>
-                                <span className="block text-[0.75rem] break-words text-muted">
-                                  <RichText text={file.about} />
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        ) : null,
-                      )}
-                    </ul>
-                  ) : (
-                    <div className="mt-2.5 grid gap-2.5">
-                      {section.blocks.map((block, at) =>
-                        block.type === "list" && isTicket ? (
-                          <ol key={at} className="grid gap-2">
-                            {block.items.map((item, n) => {
-                              const requirement = (section.starts[at] ?? 0) + n + 1;
-                              return (
-                                <li
-                                  key={item}
-                                  className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-line bg-surface/60 px-3 py-2.5"
-                                >
-                                  <span className="font-mono text-[0.75rem] leading-[1.4rem] font-semibold text-signal">
-                                    R{requirement}
-                                  </span>
-                                  <span className="text-[0.875rem] leading-[1.4rem] break-words text-ink/90">
-                                    <RichText text={item} />
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                        ) : (
-                          <div key={at} className="text-[0.875rem] [&_p]:text-[0.875rem]">
-                            <LessonBlocks
-                              blocks={[block]}
-                              answered={new Set()}
-                              onAnswered={() => undefined}
-                              onTry={() => undefined}
-                            />
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-
-            {routes.length > 0 && (
-              <section aria-labelledby={`${ids}-api`} className="mt-7">
-                <Heading id={`${ids}-api`}>API contract</Heading>
-                <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-lg border border-line">
-                  {routes.map((route) => (
-                    <li
-                      key={`${route.method} ${route.path}`}
-                      className="flex min-w-0 items-center px-3 py-2"
-                    >
-                      <Method name={route.method} />
-                      <code className="min-w-0 truncate font-mono text-[0.8125rem] text-ink">
-                        {route.path}
-                      </code>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            <section aria-labelledby={`${ids}-checks`} className="mt-7">
-              <Heading id={`${ids}-checks`}>Supplied checks</Heading>
-              <p className="mt-0.5 text-[0.75rem] text-muted">
-                Run checks runs these. Submit adds hidden checks too.
-              </p>
-              <ul className="mt-2.5 grid gap-1.5">
-                {calls.map(({ label, call }) => (
-                  <li
-                    key={label}
-                    className="rounded-lg border border-line px-3 py-2 text-[0.8125rem]"
-                  >
-                    <span className="block break-words text-ink">{label}</span>
-                    {call && (
-                      <span className="mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[0.6875rem] text-muted">
-                        <span className="shrink-0">{call.method}</span>
-                        <span className="min-w-0 truncate">{call.path}</span>
-                        {call.status !== null && (
-                          <span className="ml-auto shrink-0 rounded bg-surface px-1.5 py-px text-ink/80">
-                            {call.status}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {round === "practice" ? (
-              <div className="mt-7">{help}</div>
-            ) : (
-              <p className="mt-7 rounded-lg border border-line bg-surface/60 px-3 py-2.5 text-[0.8125rem] text-muted">
-                Test mode: the step-by-step help is off, and the assistant only explains. Switch to
-                practice any time from the round's page.
-              </p>
-            )}
-          </article>
+          renderDescription(false)
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The round's description at a comfortable reading width, over the workspace. */
+function ReadingView({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    close.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      before?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Description: ${title}`}
+      className="reading-view fixed inset-0 z-[70] overflow-y-auto bg-canvas/95 backdrop-blur-sm"
+    >
+      <div className="mx-auto max-w-[46rem] px-5 py-8 text-[1rem] sm:px-8">
+        <div className="mb-4 flex justify-end">
+          <button
+            ref={close}
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink"
+          >
+            Back to the round
+          </button>
+        </div>
+        <div className="rounded-2xl border border-line bg-canvas p-6 shadow-[0_24px_48px_-32px_rgb(0_0_0/0.45)] sm:p-8">
+          {children}
+        </div>
       </div>
     </div>
   );

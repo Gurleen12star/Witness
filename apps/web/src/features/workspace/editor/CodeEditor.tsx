@@ -327,6 +327,11 @@ function MonacoEditor({
     }
   }, [monaco, file, value]);
 
+  // Notes and READMEs wrap, so a ticket reads without scrolling sideways; code never wraps.
+  useEffect(() => {
+    editor.current?.updateOptions({ wordWrap: /\.(md|markdown|txt)$/i.test(file) ? "on" : "off" });
+  }, [file]);
+
   // Ghost text follows the model: on for a lesson's files, off everywhere else.
   useEffect(() => {
     const model = editor.current?.getModel();
