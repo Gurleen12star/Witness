@@ -4152,6 +4152,132 @@ export const AI_TASKS: Task[] = [
     tags: ["rag", "evaluation"],
   },
   {
+    id: "ai-agt-4-easy",
+    moduleId: "ai-agt-4",
+    difficulty: "easy",
+    title: "Cosine similarity from scratch",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Finish the stubs without NumPy: `dot(a, b)` multiplies matching items and adds them, `norm(a)` is the square root of `dot(a, a)`, and `cosine_similarity(a, b)` is `dot / (norm(a) * norm(b))`. If either vector is all zeros, `cosine_similarity` returns `0.0`.",
+      },
+    ],
+    examples: [
+      {
+        input: "cosine_similarity([1, 0], [5, 0])",
+        output: "1.0",
+        explanation: "Same direction.",
+      },
+      {
+        input: "cosine_similarity([1, 0], [0, 3])",
+        output: "0.0",
+        explanation: "At right angles.",
+      },
+    ],
+    starter: {
+      "main.py":
+        "import math\n\n\ndef dot(a, b):\n    return\n\n\ndef norm(a):\n    return\n\n\ndef cosine_similarity(a, b):\n    return\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "dot of two short vectors",
+        test: "expect_equal(dot([1, 2, 3], [4, 5, 6]), 32)",
+      },
+      {
+        kind: "py",
+        label: "Same direction is 1",
+        test: "expect_close(cosine_similarity([1, 0], [5, 0]), 1.0)",
+      },
+    ],
+    hints: [
+      "dot: zip the two lists and add up x * y.",
+      "norm: math.sqrt(dot(a, a)).",
+      "Check for a zero norm before dividing.",
+    ],
+    flowchartRequired: false,
+    tags: ["agent round", "similarity"],
+  },
+  {
+    id: "ai-agt-4-medium",
+    moduleId: "ai-agt-4",
+    difficulty: "medium",
+    title: "Embed and retrieve the top k",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `embed(text, vocab)`: a list with, for each word of `vocab` in order, how many times it appears in `text` (lower-cased, split on spaces). Then write `top_k(query, docs, vocab, k)`: embed the query and each document, score each with cosine similarity, and return the indices of the `k` best documents, best first, ties by lower index. `cosine_similarity` is given.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        "import math\n\n\ndef cosine_similarity(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return 0.0 if na == 0 or nb == 0 else dot / (na * nb)\n\n\ndef embed(text, vocab):\n    return\n\n\ndef top_k(query, docs, vocab, k):\n    return\n",
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Counts words in vocab order",
+        test: "expect_equal(embed('the cat sat on the cat', ['cat', 'dog', 'the']), [2, 0, 2])",
+      },
+      {
+        kind: "py",
+        label: "The closest document first",
+        test: "expect_equal(top_k('cat food', ['dog toys', 'cat food deals', 'fresh food'], ['cat', 'dog', 'food', 'toys', 'deals', 'fresh'], 2), [1, 2])",
+      },
+    ],
+    hints: [
+      "embed: split the lower-cased text, then count each vocab word with list.count.",
+      "Score every document: a list of (score, index) pairs.",
+      "Sort by -score, then index; keep the first k indices.",
+    ],
+    flowchartRequired: false,
+    tags: ["agent round", "retrieval"],
+  },
+  {
+    id: "ai-agt-4-hard",
+    moduleId: "ai-agt-4",
+    difficulty: "hard",
+    title: "Route a query and take one agent step",
+    language: "python",
+    statement: [
+      {
+        type: "p",
+        text: "Write `choose_tool(query, tools)`: `tools` maps a tool's name to its description. Score each tool by how many distinct words (lower-cased, split on spaces, ignoring the words in `STOP`) the query shares with its description. Return the best tool's name, ties by name in alphabetical order, or `None` if every score is 0.",
+      },
+      {
+        type: "p",
+        text: "Then write `agent_step(query, tools, run)`: choose a tool; if there is one, call `run(name, query)` and return `{'tool': name, 'result': <what run returned>}`. With no tool, return `{'tool': None, 'result': \"I don't know\"}` without calling `run`.",
+      },
+    ],
+    examples: [],
+    starter: {
+      "main.py":
+        'STOP = {"the", "a", "an", "is", "of", "to", "for", "in", "what", "me"}\n\n\ndef choose_tool(query, tools):\n    return\n\n\ndef agent_step(query, tools, run):\n    return\n',
+    },
+    visibleChecks: [
+      {
+        kind: "py",
+        label: "Picks the tool that shares the most words",
+        test: "expect_equal(choose_tool('what is the weather in pune', {'weather': 'current weather for a city', 'calculator': 'add or multiply numbers'}), 'weather')",
+      },
+      {
+        kind: "py",
+        label: "No tool when nothing matches",
+        test: "expect_equal(choose_tool('tell me a joke', {'weather': 'weather for a city'}), None)",
+      },
+    ],
+    hints: [
+      "Turn the query and each description into sets of words, minus STOP.",
+      "The score is the size of the intersection of the two sets.",
+      "Sort the tools by (-score, name) and check the best score is above 0.",
+    ],
+    flowchartRequired: false,
+    tags: ["agent round", "routing"],
+  },
+  {
     id: "ai-ops-1-easy",
     moduleId: "ai-ops-1",
     difficulty: "easy",

@@ -130,6 +130,7 @@ export {
 export type { PlacementTest, PlacementView } from "./placement.js";
 export { BOILERPLATE, EXPLAIN, explainAt } from "./explain.js";
 export {
+  AGENT_ROUND_TEST,
   getHiring,
   getOaTest,
   HIRING,

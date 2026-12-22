@@ -25,6 +25,7 @@ import {
   BOILERPLATE,
   EXPLAIN,
   explainAt,
+  AGENT_ROUND_TEST,
   HIRING,
   ROUND_PROMPTS,
   findModule,
@@ -420,5 +421,13 @@ describe("hiring journeys", () => {
       expect(prompts.length).toBeGreaterThanOrEqual(4);
       for (const prompt of prompts) expect(prompt.endsWith("?") || prompt.endsWith(".")).toBe(true);
     }
+  });
+});
+
+describe("the AI agent round", () => {
+  it("is a 45-minute test of the agent round's three tasks", () => {
+    const found = findTest(AGENT_ROUND_TEST.id);
+    expect(found?.test.minutes).toBe(45);
+    for (const id of found?.test.sets.flat() ?? []) expect(getTask(id), id).toBeDefined();
   });
 });

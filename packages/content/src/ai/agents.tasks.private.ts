@@ -535,4 +535,243 @@ def ungrounded(answer, sources, min_overlap=0.5):
     mistakes: ["Counting the citation numbers as words"],
     tags: ["rag", "evaluation"],
   }),
+  pyTask({
+    id: "ai-agt-4-easy",
+    moduleId: m(4),
+    difficulty: "easy",
+    title: "Cosine similarity from scratch",
+    statement: [
+      p(
+        "Finish the stubs without NumPy: `dot(a, b)` multiplies matching items and adds them, `norm(a)` is the square root of `dot(a, a)`, and `cosine_similarity(a, b)` is `dot / (norm(a) * norm(b))`. If either vector is all zeros, `cosine_similarity` returns `0.0`.",
+      ),
+    ],
+    examples: [
+      { input: "cosine_similarity([1, 0], [5, 0])", output: "1.0", explanation: "Same direction." },
+      {
+        input: "cosine_similarity([1, 0], [0, 3])",
+        output: "0.0",
+        explanation: "At right angles.",
+      },
+    ],
+    starter: `
+import math
+
+
+def dot(a, b):
+    return
+
+
+def norm(a):
+    return
+
+
+def cosine_similarity(a, b):
+    return
+`,
+    visible: [
+      ["dot of two short vectors", "expect_equal(dot([1, 2, 3], [4, 5, 6]), 32)"],
+      ["Same direction is 1", "expect_close(cosine_similarity([1, 0], [5, 0]), 1.0)"],
+    ],
+    hidden: [
+      ["norm of 3-4", "expect_close(norm([3, 4]), 5.0)"],
+      ["Right angles are 0", "expect_close(cosine_similarity([1, 0], [0, 3]), 0.0)"],
+      ["Opposite is -1", "expect_close(cosine_similarity([1, 2], [-2, -4]), -1.0)"],
+      ["A zero vector gives 0", "expect_close(cosine_similarity([0, 0], [1, 1]), 0.0)"],
+      [
+        "Works on longer vectors",
+        "expect_close(cosine_similarity([1, 2, 3], [4, 5, 6]), 0.974631846)",
+      ],
+    ],
+    hints: [
+      "dot: zip the two lists and add up x * y.",
+      "norm: math.sqrt(dot(a, a)).",
+      "Check for a zero norm before dividing.",
+    ],
+    solution: `
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def norm(a):
+    return math.sqrt(dot(a, a))
+
+
+def cosine_similarity(a, b):
+    na, nb = norm(a), norm(b)
+    if na == 0 or nb == 0:
+        return 0.0
+    return dot(a, b) / (na * nb)
+`,
+    mistakes: ["Dividing by a zero norm", "Returning the dot product without dividing"],
+    tags: ["agent round", "similarity"],
+  }),
+  pyTask({
+    id: "ai-agt-4-medium",
+    moduleId: m(4),
+    difficulty: "medium",
+    title: "Embed and retrieve the top k",
+    statement: [
+      p(
+        "Write `embed(text, vocab)`: a list with, for each word of `vocab` in order, how many times it appears in `text` (lower-cased, split on spaces). Then write `top_k(query, docs, vocab, k)`: embed the query and each document, score each with cosine similarity, and return the indices of the `k` best documents, best first, ties by lower index. `cosine_similarity` is given.",
+      ),
+    ],
+    starter: `
+import math
+
+
+def cosine_similarity(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return 0.0 if na == 0 or nb == 0 else dot / (na * nb)
+
+
+def embed(text, vocab):
+    return
+
+
+def top_k(query, docs, vocab, k):
+    return
+`,
+    visible: [
+      [
+        "Counts words in vocab order",
+        "expect_equal(embed('the cat sat on the cat', ['cat', 'dog', 'the']), [2, 0, 2])",
+      ],
+      [
+        "The closest document first",
+        "expect_equal(top_k('cat food', ['dog toys', 'cat food deals', 'fresh food'], ['cat', 'dog', 'food', 'toys', 'deals', 'fresh'], 2), [1, 2])",
+      ],
+    ],
+    hidden: [
+      ["Lower-cases first", "expect_equal(embed('Cat CAT', ['cat']), [2])"],
+      ["k bigger than the list", "expect_equal(len(top_k('a', ['a', 'b'], ['a', 'b'], 5)), 2)"],
+      [
+        "Ties keep the lower index",
+        "expect_equal(top_k('x', ['y', 'z', 'x'], ['x', 'y', 'z'], 3), [2, 0, 1])",
+      ],
+      [
+        "An empty query scores 0 everywhere",
+        "expect_equal(top_k('', ['a', 'b'], ['a', 'b'], 2), [0, 1])",
+      ],
+    ],
+    hints: [
+      "embed: split the lower-cased text, then count each vocab word with list.count.",
+      "Score every document: a list of (score, index) pairs.",
+      "Sort by -score, then index; keep the first k indices.",
+    ],
+    solution: `
+import math
+
+
+def cosine_similarity(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return 0.0 if na == 0 or nb == 0 else dot / (na * nb)
+
+
+def embed(text, vocab):
+    words = text.lower().split()
+    return [words.count(word) for word in vocab]
+
+
+def top_k(query, docs, vocab, k):
+    q = embed(query, vocab)
+    scored = [(-cosine_similarity(q, embed(doc, vocab)), i) for i, doc in enumerate(docs)]
+    scored.sort()
+    return [i for _, i in scored[:k]]
+`,
+    mistakes: ["Sorting by score alone, so ties come out in any order", "Forgetting to lower-case"],
+    tags: ["agent round", "retrieval"],
+  }),
+  pyTask({
+    id: "ai-agt-4-hard",
+    moduleId: m(4),
+    difficulty: "hard",
+    title: "Route a query and take one agent step",
+    statement: [
+      p(
+        "Write `choose_tool(query, tools)`: `tools` maps a tool's name to its description. Score each tool by how many distinct words (lower-cased, split on spaces, ignoring the words in `STOP`) the query shares with its description. Return the best tool's name, ties by name in alphabetical order, or `None` if every score is 0.",
+      ),
+      p(
+        "Then write `agent_step(query, tools, run)`: choose a tool; if there is one, call `run(name, query)` and return `{'tool': name, 'result': <what run returned>}`. With no tool, return `{'tool': None, 'result': \"I don't know\"}` without calling `run`.",
+      ),
+    ],
+    starter: `
+STOP = {"the", "a", "an", "is", "of", "to", "for", "in", "what", "me"}
+
+
+def choose_tool(query, tools):
+    return
+
+
+def agent_step(query, tools, run):
+    return
+`,
+    visible: [
+      [
+        "Picks the tool that shares the most words",
+        "expect_equal(choose_tool('what is the weather in pune', {'weather': 'current weather for a city', 'calculator': 'add or multiply numbers'}), 'weather')",
+      ],
+      [
+        "No tool when nothing matches",
+        "expect_equal(choose_tool('tell me a joke', {'weather': 'weather for a city'}), None)",
+      ],
+    ],
+    hidden: [
+      [
+        "Stop words don't count",
+        "expect_equal(choose_tool('the the the', {'x': 'the a an'}), None)",
+      ],
+      [
+        "Ties go to the name first in the alphabet",
+        "expect_equal(choose_tool('city', {'maps': 'city map', 'atlas': 'city atlas'}), 'atlas')",
+      ],
+      [
+        "Each word counts once",
+        "expect_equal(choose_tool('add add add numbers', {'calc': 'add numbers', 'adder': 'add add add'}), 'calc')",
+      ],
+      [
+        "A step calls the tool",
+        "expect_equal(agent_step('weather pune', {'weather': 'weather city'}, lambda name, q: name + ':' + q), {'tool': 'weather', 'result': 'weather:weather pune'})",
+      ],
+      [
+        "No tool, no call",
+        "calls = []\nresult = agent_step('joke', {'weather': 'weather'}, lambda n, q: calls.append(n))\nexpect_equal((result, calls), ({'tool': None, 'result': \"I don't know\"}, []))",
+      ],
+    ],
+    hints: [
+      "Turn the query and each description into sets of words, minus STOP.",
+      "The score is the size of the intersection of the two sets.",
+      "Sort the tools by (-score, name) and check the best score is above 0.",
+    ],
+    solution: `
+STOP = {"the", "a", "an", "is", "of", "to", "for", "in", "what", "me"}
+
+
+def _words(text):
+    return set(text.lower().split()) - STOP
+
+
+def choose_tool(query, tools):
+    asked = _words(query)
+    scored = sorted((-len(asked & _words(about)), name) for name, about in tools.items())
+    if not scored or scored[0][0] == 0:
+        return None
+    return scored[0][1]
+
+
+def agent_step(query, tools, run):
+    name = choose_tool(query, tools)
+    if name is None:
+        return {"tool": None, "result": "I don't know"}
+    return {"tool": name, "result": run(name, query)}
+`,
+    mistakes: ["Counting repeated words more than once", "Calling the tool when none matched"],
+    tags: ["agent round", "routing"],
+  }),
 ];

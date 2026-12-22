@@ -97,6 +97,42 @@ print(prompt)
     ]),
     warn("A fluent answer is not a correct one. Measure groundedness, don't eyeball it."),
   ]),
+  lesson("ai-agt-4-l1", "The AI agent round: what it asks", 12, [
+    p(
+      "**Goal:** know the shape of the new campus round where you fill in an agent's helper functions against the clock, with no AI to help.",
+    ),
+    p(
+      "The paper gives a file of stubs, such as `def cosine_similarity(a, b):` with only `return` under it, and asks you to finish each one so the agent works: compare vectors, pick the closest documents, choose a tool, take one step. Each function is small. The pressure is the clock and the blank page.",
+    ),
+    steps(
+      ["Read every stub first", "Note what each returns and which ones call the others."],
+      ["Do the leaves first", "dot and norm before cosine; cosine before top_k."],
+      ["Test with a tiny case", "Two vectors you can check by hand, before the next stub."],
+      [
+        "Handle the empty case",
+        "A zero vector or no tools: return what the docstring says, don't crash.",
+      ],
+    ),
+    tip("Write the plain loop first. Make it clever only if time is left."),
+  ]),
+  lesson("ai-agt-4-l2", "Similarity, retrieval and routing by hand", 14, [
+    p("**Goal:** write the three pieces every agent round uses, without NumPy."),
+    cell(
+      `
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+print(dot([1, 2, 3], [4, 5, 6]))  # 32
+`,
+      "Now write norm(a) as the square root of dot(a, a).",
+    ),
+    list([
+      "**Cosine similarity:** dot(a, b) / (norm(a) × norm(b)); 0 when either is all zeros.",
+      "**Top k:** score every document, sort by score (ties by position), keep k.",
+      "**Routing:** count the words a query shares with each tool's description; the best wins.",
+    ]),
+    warn("Dividing by a zero norm is the classic crash in this round. Check it first."),
+  ]),
 ];
 
 export const AGENTS_OUTLINE: Outline = {
@@ -115,6 +151,11 @@ export const AGENTS_OUTLINE: Outline = {
       "Building a RAG app end to end",
       "From documents to a cited answer in a web app.",
       ["ai-agt-3-l1", "ai-agt-3-l2"],
+    ],
+    [
+      "The AI agent round",
+      "Fill in an agent's helper functions on a clock, the way campus rounds now test it.",
+      ["ai-agt-4-l1", "ai-agt-4-l2"],
     ],
   ],
   intermediate: OUTLINES.agents.intermediate,

@@ -1,4 +1,6 @@
+import { pageHref } from "@/config/site";
 import {
+  AGENT_ROUND_TEST,
   COMPANY_KINDS,
   COMPANY_SHEETS,
   INTERVIEW_TOPICS,
@@ -61,6 +63,28 @@ function Overview({
         title="Interview prep"
         lead={`${COMPANY_SHEETS.length} company sheets and ${INTERVIEW_TOPICS.length} topic sheets with questions written for each skill.`}
       />
+      <section
+        aria-labelledby="agent-round-h"
+        className="ai-rise grid min-w-0 gap-4 rounded-2xl border border-signal/40 bg-canvas p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6"
+      >
+        <div className="min-w-0">
+          <p className="text-[0.75rem] font-semibold text-signal">New campus round</p>
+          <h2 id="agent-round-h" className="mt-1 text-[1.125rem] font-semibold">
+            The AI agent round, on a clock
+          </h2>
+          <p className="mt-1 max-w-[62ch] text-[0.875rem] text-muted">
+            A file of stubs such as <code className="font-mono">cosine_similarity(a, b)</code> to
+            finish in 45 minutes, with no AI to help. Learn it in Agents module 4, then take the
+            timed round: three functions, pasting off, Witty off.
+          </p>
+        </div>
+        <a
+          href={pageHref("learn", { from: "ai", query: `?test=${AGENT_ROUND_TEST.id}` })}
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal"
+        >
+          Take the 45-minute round
+        </a>
+      </section>
       <section aria-labelledby="topics-h" className="grid min-w-0 gap-3">
         <HoverHeading id="topics-h" className="text-[1.125rem] font-semibold">
           By topic

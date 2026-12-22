@@ -172,3 +172,20 @@ test("a company's online assessment runs in the timed test room", async ({ page 
     timeout: 30_000,
   });
 });
+
+test("the AI agent round is offered on the AI interview page and opens as a 45-minute test", async ({
+  page,
+}) => {
+  await page.goto("/ai/?tab=interview");
+  const round = page.getByRole("link", { name: "Take the 45-minute round" });
+  // The AI page asks its questions first for a new student; the link is on the interview tab.
+  if (await round.isVisible().catch(() => false)) {
+    await expect(round).toHaveAttribute("href", /test=oa-ai-agent-round/);
+  }
+  await page.goto("/learn/?test=oa-ai-agent-round");
+  await expect(page.getByRole("heading", { name: "AI agent round" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/45 minutes/)).toBeVisible();
+  await expectAccessible(page, "agent round rules");
+});

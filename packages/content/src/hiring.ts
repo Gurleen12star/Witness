@@ -358,5 +358,20 @@ export const OA_TESTS: TestDefinition[] = HIRING.map((journey) => {
   };
 });
 
+/**
+ * The campus "AI agent round": a file of helper-function stubs (similarity, retrieval, routing)
+ * to finish in 45 minutes with no AI. Run in the test room like any assessment.
+ */
+export const AGENT_ROUND_TEST: TestDefinition = {
+  id: "oa-ai-agent-round",
+  title: "AI agent round",
+  minutes: 45,
+  passMark: 60,
+  sets: [
+    ["ai-agt-4-easy", "ai-agt-4-medium", "ai-agt-4-hard"],
+    ["ai-agt-4-easy", "ai-agt-4-medium", "ai-agt-4-hard"],
+  ],
+};
+
 export const getOaTest = (id: string): TestDefinition | undefined =>
-  OA_TESTS.find((test) => test.id === id);
+  id === AGENT_ROUND_TEST.id ? AGENT_ROUND_TEST : OA_TESTS.find((test) => test.id === id);
