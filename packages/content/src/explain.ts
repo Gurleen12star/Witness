@@ -3,7 +3,7 @@
  * keyword is for, never how to finish the student's task.
  */
 export const EXPLAIN: Record<
-  "html" | "css" | "javascript" | "git" | "python" | "sql",
+  "html" | "css" | "javascript" | "git" | "python" | "sql" | "java" | "c" | "csharp" | "go",
   Record<string, string>
 > = {
   html: {
@@ -136,6 +136,63 @@ export const EXPLAIN: Record<
     module: "In Node, module.exports is what this file gives to require.",
     switch: "Picks one of several blocks by comparing a value with each case.",
     continue: "Skips the rest of this round of the loop and starts the next.",
+    forEach: "Runs a function once for each item of an array, in order. Returns nothing.",
+    find: "Gives the first item for which the function returns true, or undefined.",
+    includes: "True when the array or text contains the value.",
+    slice: "A copy of part of an array or text, from a start index up to (not including) an end.",
+    splice: "Removes or inserts items in an array, changing it in place.",
+    sort: "Sorts the array in place. Pass (a, b) => a - b to sort numbers correctly.",
+    join: "Joins an array's items into one text, with the separator you give.",
+    split: "Splits text into an array at each separator.",
+    trim: "The text without spaces at the start and end.",
+    keys: "Object.keys gives an array of an object's property names.",
+    values: "Object.values gives an array of an object's values.",
+    entries: "Object.entries gives [name, value] pairs, handy in for...of loops.",
+    parseInt: 'Reads a whole number from text, such as parseInt("42") giving 42.',
+    Number: "Turns a value into a number; NaN when it can't.",
+    String: "Turns a value into text.",
+    Array: "Built-in lists. Array.isArray tells whether a value is one.",
+    Object: "Built-in helpers for objects: keys, values, entries and assign.",
+    Promise: "A value that arrives later. Wait for it with await or .then.",
+    then: "Runs a function when a promise finishes, with its result.",
+    setTimeout: "Runs a function once, after a delay in milliseconds.",
+    setInterval: "Runs a function again and again, every so many milliseconds.",
+    localStorage: "Small storage in the browser that stays after a reload.",
+    innerHTML: "The HTML inside an element. Setting it replaces the contents.",
+    textContent: "The text inside an element, with no HTML. Safer than innerHTML.",
+    getElementById: "Finds the one element with that id, or null.",
+    value: "What's typed or chosen in an input, select or textarea.",
+    preventDefault: "Stops the browser's own action, such as a form reloading the page.",
+    event: "The details of what happened: which key, which element, where.",
+    target: "The element an event happened on.",
+    useState:
+      "A React hook: a value the component remembers, and a function to change it. Changing it redraws the component.",
+    useEffect:
+      "A React hook: runs code after the component draws, such as fetching data. Its list says when to run again.",
+    useRef:
+      "A React hook: a box whose .current survives redraws without causing one. Often holds a DOM element.",
+    ref: "A reference to a DOM element or a value kept between renders. Read it with ref.current.",
+    useMemo: "A React hook: remembers a calculated value until its inputs change.",
+    useContext:
+      "A React hook: reads a value shared by a Provider higher up, without passing props.",
+    props: "The inputs a component receives from its parent, read like an object.",
+    className: "In JSX, the class attribute (class is a reserved word in JavaScript).",
+    onClick: "In JSX, the function to run when the element is clicked.",
+    onChange: "In JSX, the function to run when an input's value changes.",
+    key: "In a React list, a stable id for each item, so React can track it between renders.",
+    children: "What's written between a component's opening and closing tags.",
+    useNavigate: "React Router: a function that moves to another page in the app.",
+    app: "In Express, the app: add routes to it, then start it with listen.",
+    req: "In Express, the request: its params, query, body and headers.",
+    res: "In Express, the response: send, json and status reply to the browser.",
+    send: "Sends a reply to the browser and ends the response.",
+    json: "Sends a value as JSON. JSON.parse and JSON.stringify read and write it.",
+    status: "Sets the HTTP status code, such as 404 for not found.",
+    params: "The parts of a URL path named in the route, such as :id.",
+    body: "The data a client sent, such as a submitted form. Needs express.json() to be read.",
+    query: "The values after ? in the URL, such as ?page=2.",
+    next: "In Express middleware, passes the request on to the next handler.",
+    Router: "In Express, a small group of routes you mount under one path.",
   },
   python: {
     def: "Defines a function: a name, its inputs in brackets, then an indented body.",
@@ -198,6 +255,116 @@ export const EXPLAIN: Record<
     as: "Gives a column or table a short name in this query.",
     left: "LEFT JOIN keeps every row from the left table, matched or not.",
     null: "A missing value. Test it with IS NULL, never = NULL.",
+  },
+  java: {
+    public: "Visible to code anywhere. Classes and methods often start with it.",
+    private: "Visible only inside this class.",
+    static: "Belongs to the class itself, not to one object. main is static.",
+    void: "The method returns nothing.",
+    class: "A blueprint for objects. In Java every line of code lives in a class.",
+    String: "Text. Compare two Strings with .equals, not ==.",
+    int: "A whole number, from about −2 billion to 2 billion.",
+    long: "A whole number for big values, up to about 9 × 10¹⁸.",
+    double: "A number with a decimal point.",
+    boolean: "true or false.",
+    char: "One character, in single quotes.",
+    new: "Makes a new object from a class.",
+    System: "Java's link to the outside: System.out prints, System.in reads.",
+    out: "System.out: the console to print to.",
+    println: "Prints a value and moves to a new line.",
+    print: "Prints a value without a new line.",
+    Scanner: "Reads input, such as numbers typed by the user or given by the judge.",
+    ArrayList: "A list that grows as you add to it.",
+    HashMap: "Pairs of keys and values, found quickly by key.",
+    extends: "This class builds on another and gets its methods.",
+    implements: "This class promises to have the methods an interface lists.",
+    interface: "A list of methods a class must have.",
+    final: "Can't be changed after it's set.",
+    this: "The object the method was called on.",
+    throws: "Says the method may throw these exceptions.",
+    try: "Runs code that might fail; catch handles the failure.",
+    catch: "Handles an exception thrown in the try block.",
+    return: "Ends the method and gives a value back.",
+    for: "Repeats a block: start; condition; step.",
+    while: "Repeats a block while the condition is true.",
+    if: "Runs the block only when the condition is true.",
+    else: "Runs when the if's condition is false.",
+    length: "How many items an array holds (for a String, call length()).",
+    main: "Where the program starts.",
+    import: "Brings in classes from a package, such as java.util.Scanner.",
+  },
+  c: {
+    include: "Pastes in a header file, such as <iostream> or <stdio.h>, before compiling.",
+    iostream: "C++'s input and output: cout and cin.",
+    cout: "C++'s console output. Send values to it with <<.",
+    cin: "C++'s console input. Read values from it with >>.",
+    endl: 'Ends the line and flushes the output. "\\n" is faster.',
+    std: "The standard library's namespace: std::cout, std::vector.",
+    namespace: "A named group of names. using namespace std; lets you drop std::.",
+    using: "Brings names into scope, such as using namespace std;.",
+    int: "A whole number.",
+    long: "A bigger whole number. long long holds up to about 9 × 10¹⁸.",
+    double: "A number with a decimal point.",
+    char: "One character.",
+    bool: "true or false.",
+    main: "Where the program starts. Returning 0 means it finished fine.",
+    printf: "C's formatted print: %d for whole numbers, %s for text, %f for decimals.",
+    scanf: "C's formatted read. Pass the address of the variable, such as &n.",
+    vector: "C++'s list that grows: push_back adds to the end.",
+    push_back: "Adds an item to the end of a vector.",
+    size: "How many items the container holds.",
+    sizeof: "How many bytes a type or value takes.",
+    struct: "A type that groups several values under one name.",
+    nullptr: "A pointer that points at nothing.",
+    return: "Ends the function and gives a value back.",
+    for: "Repeats a block: start; condition; step.",
+    while: "Repeats a block while the condition is true.",
+    if: "Runs the block only when the condition is true.",
+    else: "Runs when the if's condition is false.",
+    auto: "Lets the compiler work out the type from the value.",
+    const: "Can't be changed after it's set.",
+    string: "C++ text (std::string).",
+  },
+  csharp: {
+    using: "Brings in a namespace, such as using System;.",
+    Console: "The console: Console.WriteLine prints, Console.ReadLine reads.",
+    WriteLine: "Prints a value and moves to a new line.",
+    ReadLine: "Reads one line the user typed, as text.",
+    namespace: "A named group of classes.",
+    class: "A blueprint for objects.",
+    static: "Belongs to the class, not to one object.",
+    void: "The method returns nothing.",
+    var: "Lets the compiler work out the type from the value.",
+    List: "A list that grows as you add to it.",
+    foreach: "Runs the block once for each item of a collection.",
+    string: "Text.",
+    int: "A whole number.",
+    new: "Makes a new object.",
+    public: "Visible to code anywhere.",
+    return: "Ends the method and gives a value back.",
+    Main: "Where the program starts.",
+  },
+  go: {
+    package: "Says which package this file belongs to. package main is a program.",
+    import: "Brings in packages, such as fmt.",
+    func: "Defines a function. func main is where the program starts.",
+    fmt: "Go's formatting package: Println, Printf, Sprintf.",
+    Println: "Prints values with spaces between and a new line at the end.",
+    Printf: "Formatted print: %d whole numbers, %s text, %v any value.",
+    var: "Declares a variable with a type.",
+    range: "Loops over a slice, map or string, giving index and value.",
+    make: "Makes a slice, map or channel ready to use.",
+    append: "Adds items to a slice and returns the new slice.",
+    len: "How many items, or bytes in a string.",
+    defer: "Runs a call when the surrounding function ends.",
+    go: "Starts a function running alongside the rest (a goroutine).",
+    chan: "A channel: goroutines send and receive values on it.",
+    struct: "A type that groups named fields.",
+    nil: "No value: an empty pointer, slice, map or error.",
+    err: "By convention, the error a function returned. Check if err != nil.",
+    return: "Ends the function and gives values back.",
+    for: "Go's only loop: for i := 0; i < n; i++ or for condition.",
+    if: "Runs the block only when the condition is true.",
   },
 };
 
@@ -280,9 +447,17 @@ const DICTIONARY_FOR: Record<string, keyof typeof EXPLAIN> = {
   css: "css",
   javascript: "javascript",
   typescript: "javascript",
+  javascriptreact: "javascript",
+  typescriptreact: "javascript",
   python: "python",
   sql: "sql",
   mysql: "sql",
+  pgsql: "sql",
+  java: "java",
+  c: "c",
+  cpp: "c",
+  csharp: "csharp",
+  go: "go",
 };
 
 /**
@@ -304,4 +479,64 @@ export function explainAt(
   const words = EXPLAIN[dictionary];
   const meaning = words[key] ?? words[word];
   return meaning ? { title: word, meaning } : null;
+}
+
+export type WordMeaning = {
+  title: string;
+  meaning: string;
+  /** A keyword or built-in; a name the student made; or a whole boilerplate line. */
+  kind: "keyword" | "yours" | "line";
+};
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * What a word under the pointer means, for the hover card. Keywords and built-ins first, then a
+ * name the student made (where it was made, and as what), then the line's boilerplate.
+ */
+export function explainWord(
+  language: string,
+  code: string,
+  lineNumber: number,
+  word: string | null,
+): WordMeaning | null {
+  const lines = code.split(/\r?\n/);
+  const line = lines[lineNumber - 1] ?? "";
+  if (word && /^[A-Za-z_$][\w$]*$/.test(word)) {
+    const dictionary = DICTIONARY_FOR[language];
+    if (dictionary) {
+      const words = EXPLAIN[dictionary];
+      const meaning = words[word] ?? words[word.toLowerCase()];
+      if (meaning) return { title: word, meaning, kind: "keyword" };
+    }
+    const name = escape(word);
+    const declaration = new RegExp(
+      `(?:^|[^\\w$.])(?:(const|let|var|val|auto|int|long|double|float|char|bool|boolean|String|string)\\s+(?:\\*\\s*)?${name}\\b|(function|def|func|class|struct|interface)\\s+${name}\\b|${name}\\s*(?::=|=(?![=>])))`,
+    );
+    for (let index = 0; index < lines.length; index += 1) {
+      const text = lines[index] ?? "";
+      const found = declaration.exec(text);
+      if (!found) continue;
+      const shown = text.trim().slice(0, 70);
+      const keyword = found[2];
+      const what =
+        keyword === "class" || keyword === "struct" || keyword === "interface"
+          ? `A ${keyword} you defined`
+          : keyword ||
+              new RegExp(`${name}\\s*=\\s*(?:async\\s*)?(?:\\([^)]*\\)|\\w+)\\s*=>`).test(text)
+            ? "A function you wrote"
+            : "A variable you made";
+      return {
+        title: word,
+        meaning:
+          index + 1 === lineNumber
+            ? `${what} here, on line ${index + 1}.`
+            : `${what} on line ${index + 1}: ${shown}`,
+        kind: "yours",
+      };
+    }
+  }
+  const plate = BOILERPLATE.find((entry) => entry.pattern.test(line));
+  if (plate) return { title: plate.title, meaning: plate.meaning, kind: "line" };
+  return null;
 }
