@@ -90,7 +90,7 @@ export function PlainEditor({
         onScroll={(event) => {
           if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
         }}
-        className="min-h-0 flex-1 resize-none bg-canvas px-3 py-3 text-ink outline-none [tab-size:2] placeholder:text-muted"
+        className="min-h-0 flex-1 resize-none bg-[var(--code-bg)] px-3 py-3 text-ink outline-none [tab-size:2] placeholder:text-muted"
         placeholder="Write your code here."
       />
     </div>

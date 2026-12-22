@@ -38,7 +38,7 @@ export function AiShell({ route, track, onTrack, onNavigate, preview, children }
         <div className="mx-auto flex h-14 max-w-[1240px] min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "ai" })} />
           <TrackSwitch current={track} onPick={onTrack} from="ai" />
-          <Tabs route={route} go={go} className="ml-2 hidden lg:flex" />
+          <Tabs route={route} go={go} className="ml-2 hidden xl:flex" />
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             {preview && (
               <span
@@ -52,7 +52,7 @@ export function AiShell({ route, track, onTrack, onNavigate, preview, children }
             <ThemeToggle />
           </div>
         </div>
-        <Tabs route={route} go={go} className="flex border-t border-line px-2 lg:hidden" mobile />
+        <Tabs route={route} go={go} className="flex border-t border-line px-2 xl:hidden" mobile />
       </header>
       <main
         id="ai-main"
@@ -102,7 +102,7 @@ function Tabs({
                 href={searchFor({ tab: tab.id })}
                 onClick={go(tab.id)}
                 aria-current={open ? "page" : undefined}
-                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors lg:h-14 ${
+                className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 ${
                   open ? "text-ink" : "text-muted hover:text-ink"
                 }`}
               >

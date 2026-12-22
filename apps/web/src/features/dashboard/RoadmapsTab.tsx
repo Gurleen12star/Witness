@@ -14,7 +14,7 @@ import { useHeadingFocus } from "./focus";
 import { courseState, hrefFor, inWorkspace, nextInCourse, type Route } from "./model";
 import { Bar, DoneMark, Panel, Pill, Ring, TabHeading, Words } from "./parts";
 import { PRACTICE_META } from "./practice-meta";
-import { RoadScene } from "./RoadScene";
+import { TopicScene } from "./TopicScene";
 import { InterviewCards, InterviewPage } from "./InterviewTab";
 import { JourneyMap } from "./JourneyMap";
 import { themeFor } from "./roadmap-theme";
@@ -157,7 +157,7 @@ export function RoadmapsTab({
               className="roadmap-sky block overflow-hidden rounded-xl border border-line"
               style={{ "--road": themeFor(featured.id).accent } as CSSProperties}
             >
-              <RoadScene
+              <TopicScene
                 roadmap={featured.id}
                 levels={featured.levels.length}
                 share={progressOf(featured, data).share}
@@ -178,8 +178,54 @@ export function RoadmapsTab({
             The courses, practice and projects a role needs, in the order to learn them.
           </p>
         </div>
-        <ul className="grid gap-5 md:grid-cols-2">
-          {rest.map((entry, index) => (
+        <JourneyGrid roadmaps={rest} data={data} onNavigate={onNavigate} startWith="goal" />
+      </section>
+
+      <InterviewCards data={data} onNavigate={onNavigate} />
+    </div>
+  );
+}
+
+/** Journeys aimed at a kind of company; the rest are aimed at a role. */
+const GOAL_ROADMAPS = new Set(["product-full-stack", "service-full-stack", "startup-full-stack"]);
+
+/** The journeys under a goal or role switch, so each list stays short and easy to scan. */
+function JourneyGrid({
+  roadmaps: rest,
+  data,
+  onNavigate,
+  startWith,
+}: {
+  roadmaps: Roadmap[];
+  data: DashboardData;
+  onNavigate: Props["onNavigate"];
+  startWith: "goal" | "role";
+}) {
+  const [kind, setKind] = useState<"goal" | "role">(startWith);
+  return (
+    <>
+      <div
+        role="tablist"
+        aria-label="Kind of journey"
+        className="dash-rise flex w-fit gap-1 rounded-lg border border-line bg-surface p-0.5"
+      >
+        {(["goal", "role"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={kind === k}
+            onClick={() => setKind(k)}
+            className={`h-8 rounded-md px-3 text-[0.8125rem] font-medium transition-colors ${kind === k ? "bg-canvas text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-muted hover:text-ink"}`}
+          >
+            {k === "goal" ? "By goal" : "By role"}
+          </button>
+        ))}
+      </div>
+      <ul key={kind} className="grid gap-5 md:grid-cols-2">
+        {rest
+          .filter((entry) => (GOAL_ROADMAPS.has(entry.id) ? "goal" : "role") === kind)
+          .map((entry, index) => (
             <li key={entry.id} className="min-w-0">
               <RoadmapCard
                 roadmap={entry}
@@ -189,11 +235,8 @@ export function RoadmapsTab({
               />
             </li>
           ))}
-        </ul>
-      </section>
-
-      <InterviewCards data={data} onNavigate={onNavigate} />
-    </div>
+      </ul>
+    </>
   );
 }
 
@@ -221,7 +264,7 @@ function RoadmapCard({
       style={{ "--dash-delay": `${(index + 1) * 60}ms`, "--road": theme.accent } as CSSProperties}
     >
       <span className="roadmap-sky relative block border-b border-line">
-        <RoadScene
+        <TopicScene
           roadmap={roadmap.id}
           levels={roadmap.levels.length}
           share={share}
@@ -387,7 +430,7 @@ function Journey({
           </div>
         </div>
         <div className="border-t border-line">
-          <RoadScene
+          <TopicScene
             roadmap={roadmap.id}
             levels={roadmap.levels.length}
             share={share}

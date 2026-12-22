@@ -22,6 +22,8 @@ export const AI_TABS = [
   { id: "roadmaps", label: "Roadmaps" },
   { id: "practice", label: "Practice" },
   { id: "interview", label: "Interview" },
+  { id: "progress", label: "Progress" },
+  { id: "profile", label: "Profile" },
 ] as const;
 export type AiTab = (typeof AI_TABS)[number]["id"];
 const isTab = (value: string | null): value is AiTab => AI_TABS.some((tab) => tab.id === value);

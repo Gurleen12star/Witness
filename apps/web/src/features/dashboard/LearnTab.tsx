@@ -1,6 +1,8 @@
+import { ShelfCard, type Look } from "@/features/ai/cards";
+import { PRACTICE_META } from "./practice-meta";
 import { areaOf, type Bundle, type CourseArea, type CourseOutline } from "@witness/content";
 import type { CourseId } from "@witness/shared";
-import { useState, type CSSProperties, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import type { DashboardData } from "./DashboardPage";
 import {
   count,
@@ -13,7 +15,7 @@ import {
   testHref,
   type Route,
 } from "./model";
-import { Bar, DifficultyLabel, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
+import { DifficultyLabel, DoneMark, Panel, Pill, Ring, TabHeading } from "./parts";
 import { useHeadingFocus } from "./focus";
 import { InterviewPage } from "./InterviewTab";
 
@@ -129,38 +131,30 @@ function CourseCard({
 }) {
   const status = statusOf(course, data);
   const { state } = status;
+  const meta = PRACTICE_META[course.id];
+  const look: Look = meta
+    ? { colour: meta.colour, ink: meta.ink === "dark" ? "dark" : "light", monogram: meta.monogram }
+    : { colour: "#b93c1d", ink: "light", monogram: course.title.slice(0, 3) };
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="dash-rise dash-lift group flex h-full w-full flex-col rounded-xl border border-line bg-canvas p-5 text-left"
-      style={{ "--dash-delay": `${delay * 60}ms` } as CSSProperties}
-    >
-      <span className="flex w-full items-start justify-between gap-3">
-        <span className="min-w-0 text-[1.0625rem] leading-snug font-semibold break-words">
-          {course.title}
-        </span>
-        <Pill tone={status.tone}>{status.label}</Pill>
-      </span>
-      <span className="mt-2 line-clamp-2 text-[0.875rem] text-muted">{course.summary}</span>
-      <span className="mt-auto block w-full pt-5">
-        <span className="mb-2 flex items-center justify-between text-[0.8125rem] text-muted">
-          <span>
-            {state.state === "soon"
-              ? "Outline ready, lessons being written"
-              : state.tasks > 0
-                ? `${count(state.lessons, "lesson")}, ${count(state.tasks, "task")}`
-                : count(state.lessons, "lesson")}
-          </span>
-          {state.state !== "soon" && (
-            <span className="font-mono text-ink tabular-nums">
-              {Math.round(state.share * 100)}%
-            </span>
-          )}
-        </span>
-        <Bar share={state.share} label={`${course.title} progress`} />
-      </span>
-    </button>
+    <ShelfCard
+      id={course.id}
+      look={look}
+      title={course.title}
+      summary={course.summary}
+      index={Math.round(delay)}
+      pill={{ label: status.label, tone: status.tone }}
+      left={
+        state.state === "soon"
+          ? "Outline ready"
+          : state.tasks > 0
+            ? `${count(state.lessons, "lesson")}, ${count(state.tasks, "task")}`
+            : count(state.lessons, "lesson")
+      }
+      right={state.state === "soon" ? undefined : `${Math.round(state.share * 100)}%`}
+      meta={`${course.levels.length} levels, a test after each`}
+      share={state.share}
+      onOpen={onOpen}
+    />
   );
 }
 

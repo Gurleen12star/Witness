@@ -1,7 +1,7 @@
 import type { AiCourseId } from "@witness/shared";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { MagnifyTitle } from "@/components/effects/MagnifyTitle";
-import { RoadScene } from "@/features/dashboard/RoadScene";
+import { TopicScene } from "@/features/dashboard/TopicScene";
 import { Bar, Pill, Ring } from "@/features/dashboard/parts";
 import { themeFor } from "@/features/dashboard/roadmap-theme";
 
@@ -28,8 +28,18 @@ const LOOK: Record<AiCourseId, { colour: string; ink: "dark" | "light"; monogram
 const lookOf = (id: string) =>
   LOOK[id as AiCourseId] ?? { colour: "#f97316", ink: "dark" as const, monogram: "AI" };
 
-export function Monogram({ id, size = "md" }: { id: string; size?: "md" | "lg" }) {
-  const look = lookOf(id);
+export type Look = { colour: string; ink: "dark" | "light"; monogram: string };
+
+export function Monogram({
+  id,
+  size = "md",
+  look: given,
+}: {
+  id: string;
+  size?: "md" | "lg";
+  look?: Look | undefined;
+}) {
+  const look = given ?? lookOf(id);
   return (
     <span
       aria-hidden="true"
@@ -78,7 +88,9 @@ export function ShelfCard({
   share,
   href,
   onOpen,
+  look,
 }: {
+  look?: Look | undefined;
   id: string;
   title: string;
   summary: string;
@@ -95,11 +107,14 @@ export function ShelfCard({
     <>
       <span aria-hidden="true" className="practice-band block h-16 w-full" />
       <span className="-mt-9 flex flex-1 flex-col px-5 pb-5">
-        <span className="flex items-end justify-between gap-3">
-          <Monogram id={id} />
-          {pill && <Pill tone={pill.tone}>{pill.label}</Pill>}
-        </span>
+        <Monogram id={id} look={look} />
         <span className="mt-4 text-[1.25rem] leading-tight font-semibold break-words">{title}</span>
+        {/* After the title in reading order, so the card is named by its title; drawn top right. */}
+        {pill && (
+          <span className="absolute top-[4.4rem] right-5">
+            <Pill tone={pill.tone}>{pill.label}</Pill>
+          </span>
+        )}
         <span className="mt-2 line-clamp-3 text-[0.875rem] text-muted">{summary}</span>
         <span className="mt-auto block w-full pt-5">
           <span className="block border-t border-line pt-4" />
@@ -126,10 +141,10 @@ export function ShelfCard({
     </>
   );
   const className =
-    "dash-rise dash-lift practice-card group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left";
+    "dash-rise dash-lift practice-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left";
   const style = {
     "--dash-delay": `${Math.min(index + 1, 10) * 60}ms`,
-    "--set-colour": lookOf(id).colour,
+    "--set-colour": (look ?? lookOf(id)).colour,
   } as CSSProperties;
   return href ? (
     <a
@@ -192,7 +207,7 @@ export function RoadCard({
       }
     >
       <span className="roadmap-sky relative block border-b border-line">
-        <RoadScene
+        <TopicScene
           roadmap={id}
           levels={Math.max(2, Math.min(6, courses.length))}
           share={share}

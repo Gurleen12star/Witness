@@ -173,6 +173,8 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=interview&company=flipkart", "a company sheet"],
     ["?tab=interview&topic=llm", "a topic sheet"],
     ["?tab=practice&project=patterns", "a project"],
+    ["?tab=progress", "progress"],
+    ["?tab=profile", "profile"],
   ] as const;
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });

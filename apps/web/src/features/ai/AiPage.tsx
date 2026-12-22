@@ -28,6 +28,8 @@ const ProblemRoom = lazy(() => import("./ProblemRoom").then((m) => ({ default: m
 const PracticeTab = lazy(() => import("./PracticeTab").then((m) => ({ default: m.PracticeTab })));
 const RoadmapsTab = lazy(() => import("./RoadmapsTab").then((m) => ({ default: m.RoadmapsTab })));
 const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
+const ProgressTab = lazy(() => import("./ProgressTab").then((m) => ({ default: m.ProgressTab })));
+const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.ProfileTab })));
 const InterviewTab = lazy(() =>
   import("./InterviewTab").then((m) => ({ default: m.InterviewTab })),
 );
@@ -283,6 +285,15 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
             <LearnTab state={ai} track={track} course={route.course} onNavigate={navigate} />
           ) : route.tab === "practice" ? (
             <PracticeTab state={ai} track={track} source={source} onNavigate={navigate} />
+          ) : route.tab === "progress" ? (
+            <ProgressTab state={ai} source={source} onNavigate={navigate} />
+          ) : route.tab === "profile" ? (
+            <ProfileTab
+              state={ai}
+              source={source}
+              onNavigate={navigate}
+              onReset={(next) => setState({ name: "ready", source, ai: next })}
+            />
           ) : route.tab === "roadmaps" ? (
             <RoadmapsTab
               state={ai}
