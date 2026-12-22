@@ -37,7 +37,11 @@ import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
 import { ReplayLauncher } from "./replay/ReplayLauncher";
-import { ReplayStudio } from "./replay/ReplayStudio";
+
+// The studio loads when a student first opens a replay, not with the editor.
+const ReplayStudio = lazy(() =>
+  import("./replay/ReplayStudio").then((module) => ({ default: module.ReplayStudio })),
+);
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -1035,14 +1039,16 @@ export function CodeArea({
         </div>
       </div>
       {studio && replayed && (
-        <ReplayStudio
-          result={replayed}
-          checks={task?.visibleChecks ?? []}
-          flowchart={null}
-          title={task?.title ?? "your code"}
-          atMistake={studio.atMistake}
-          onClose={() => setStudio(null)}
-        />
+        <Suspense fallback={null}>
+          <ReplayStudio
+            result={replayed}
+            checks={task?.visibleChecks ?? []}
+            flowchart={null}
+            title={task?.title ?? "your code"}
+            atMistake={studio.atMistake}
+            onClose={() => setStudio(null)}
+          />
+        </Suspense>
       )}
       <StatusBar
         language={language}

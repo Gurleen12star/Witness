@@ -6,7 +6,7 @@ import {
   type Roadmap,
   type RoadmapStep,
 } from "@witness/content";
-import { useEffect, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { MagnifyTitle } from "@/components/effects/MagnifyTitle";
 import type { DashboardData } from "./DashboardPage";
@@ -19,7 +19,11 @@ import { InterviewCards, InterviewPage } from "./InterviewTab";
 import { JourneyMap } from "./JourneyMap";
 import { themeFor } from "./roadmap-theme";
 import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
-import { RoadmapWizard } from "./RoadmapWizard";
+
+// Create your roadmap (and its screenshot reader) loads only when a student opens it.
+const RoadmapWizard = lazy(() =>
+  import("./RoadmapWizard").then((module) => ({ default: module.RoadmapWizard })),
+);
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
 import type { CustomRoadmap } from "@witness/shared";
 import type { CustomizeRequest } from "@/features/workspace/source";
@@ -89,7 +93,11 @@ export function RoadmapsTab({
       />
     );
   if (roadmap === BUILD_SYLLABUS)
-    return <RoadmapWizard data={data} onNavigate={onNavigate} onCustomize={onCustomizeMine} />;
+    return (
+      <Suspense fallback={<p className="text-[0.9375rem] text-muted">Opening…</p>}>
+        <RoadmapWizard data={data} onNavigate={onNavigate} onCustomize={onCustomizeMine} />
+      </Suspense>
+    );
   if (roadmap === BUILD_MANUAL || roadmap === EDIT_MINE)
     return (
       <RoadmapBuilder
