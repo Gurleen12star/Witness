@@ -16,7 +16,7 @@ import {
 } from "./service.js";
 import { declinePlacement } from "./placement.js";
 import { enrol, readAttendance, readCatalog, readPractice } from "./dashboard.js";
-import { deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
+import { customizeMyRoadmap, deleteMyRoadmap, readMyRoadmap, saveMyRoadmap } from "./my-roadmap.js";
 import { completeAiTrack, readAiTrack, resetAiTrack, saveAiDraft } from "./ai-track.js";
 import { leaderboard, listProjects, projectFile, submitProject } from "./ai-projects.js";
 import {
@@ -38,6 +38,11 @@ export const WORK_BODY_LIMIT = 256 * 1024;
 
 /** Submissions are graded on the server: generous for honest work, a wall for floods. */
 export const SUBMIT_LIMIT = { max: 40, windowSeconds: 15 * 60 };
+
+/** Customising reads a whole syllabus and may call the model: a handful an hour is plenty. */
+export const CUSTOMIZE_LIMIT = { max: 12, windowSeconds: 60 * 60 };
+/** A syllabus of 60,000 characters, as JSON with its escapes, and the answers. */
+export const CUSTOMIZE_BODY_LIMIT = 160 * 1024;
 
 /** Writes are frequent while learning (runs, autosave), but bounded per student. */
 /** Runs of server-side languages cost a compiler each: fewer than saves, more than submits. */
@@ -208,6 +213,17 @@ export function learnRoutes(app: FastifyInstance) {
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
     return { roadmap: await saveMyRoadmap(deps.db, user.id, request.body) };
   });
+
+  /** Witty customises the roadmap from the syllabus and the student's answers, then saves it. */
+  app.post(
+    "/my-roadmap/customize",
+    { preHandler: authenticate, bodyLimit: CUSTOMIZE_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `roadmap:user:${user.id}`, CUSTOMIZE_LIMIT, deps.clock.now());
+      return customizeMyRoadmap(deps.db, deps.ai, user.id, request.body, deps.clock.now());
+    },
+  );
 
   app.delete("/my-roadmap", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
