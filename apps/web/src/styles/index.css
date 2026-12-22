@@ -2576,3 +2576,38 @@ body.is-resizing iframe {
 :where(:root[data-motion="off"]) .topic-scene * {
   animation: none !important;
 }
+
+/* The progress chart's line draws itself once; its fill fades in behind it. */
+.chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: chart-draw 900ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+}
+.chart-draw-fade {
+  opacity: 0;
+  animation: ts-fade-in 600ms 400ms ease-out forwards;
+}
+@keyframes chart-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ts-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-draw,
+  .chart-draw-fade {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+:root[data-motion="off"] .chart-draw,
+:root[data-motion="off"] .chart-draw-fade {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}

@@ -301,10 +301,17 @@ test.describe("writing and running code", () => {
     await expect(judged.getByText("Wrong answer").first()).toBeVisible({ timeout: 20_000 });
     await expect(judged.getByRole("heading", { name: "Past submissions" })).toBeVisible();
     await expect(
-      judged.getByRole("button", { name: /^Submission 1: 0 points, wrong answer/ }),
+      judged.getByRole("button", { name: /^Submission 1: #1 Wrong answer/ }),
     ).toBeVisible();
     await expect(judged.getByRole("heading", { name: "Submitted code" })).toBeVisible();
     await expect(judged.locator("pre")).toContainText("Namaste, Witness");
+    // Witty's review says what to fix first, and each failed test says what it likely means.
+    await expect(judged.getByRole("heading", { name: "Witty's review" })).toBeVisible();
+    await expect(judged.getByRole("heading", { name: "Your progress over time" })).toBeVisible();
+    await expect(judged.getByRole("button", { name: /^Skip to next/ })).toBeVisible();
+    await page.waitForTimeout(1000);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submit-fail.png` });
+    await expectAccessible(page, "submission page, wrong answer");
     await judged.getByRole("button", { name: "Back to code" }).click();
     await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible();
 
@@ -327,9 +334,14 @@ test.describe("writing and running code", () => {
     ).toBeVisible({
       timeout: 20_000,
     });
+    await expect(judged.getByRole("button", { name: /^Next question/ }).first()).toBeVisible();
+    await expect(judged.getByLabel("Time on this question")).toBeVisible();
+    await page.waitForTimeout(1200);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/submit-pass.png` });
+    await expectAccessible(page, "submission page, accepted");
     // Both attempts are listed, newest first, and the older one opens with its own code.
     await expect(judged.getByText("Attempts")).toBeVisible();
-    await judged.getByRole("button", { name: /#1/ }).click();
+    await judged.getByRole("button", { name: /^Submission 1:/ }).click();
     await expect(judged.getByText("Attempt 1")).toBeVisible();
     await expect(judged.locator("pre")).toContainText('"Namaste, Witness"');
     await judged.getByRole("button", { name: "Back to code" }).click();

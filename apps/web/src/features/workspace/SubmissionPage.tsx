@@ -1,7 +1,15 @@
 import type { SubmitResult } from "@witness/content";
-import type { CheckResult } from "@witness/shared";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  INTEGRITY_INFO,
+  type CheckResult,
+  type Difficulty,
+  type IntegrityKind,
+} from "@witness/shared";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CountUp } from "@/features/dashboard/charts";
+import { fixSteps } from "./feedback";
+import { diagnose } from "./insight";
+import { ProgressTimeChart, TimeMeter } from "./SubmissionChart";
 import type { LearnSource, RunSummary, SavedRun } from "./source";
 
 type Props = {
@@ -14,6 +22,11 @@ type Props = {
   maxPoints: number;
   /** The submission just made, if the page opened because of one. */
   latest: SubmitResult | null;
+  difficulty: Difficulty;
+  /** The question after this one, for the Next question button. */
+  next?: { title: string; onOpen: () => void } | undefined;
+  /** How far through the course or practice set, counting this question. */
+  progress?: { label: string; done: number; total: number } | undefined;
 };
 
 const TIME = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -45,7 +58,18 @@ const tally = (results: CheckResult[]) => ({
  * Every submission of one question, the way a judge shows it: the verdict of the latest, its
  * numbers, a chart of points across attempts, and each past submission with its code and tests.
  */
-export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints, latest }: Props) {
+export function SubmissionPage({
+  open,
+  onClose,
+  source,
+  taskId,
+  title,
+  maxPoints,
+  latest,
+  difficulty,
+  next,
+  progress,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Each answer is kept with the request it belongs to, so a stale one is never shown.
   const request = `${taskId}:${latest?.runId ?? ""}:${open ? "open" : "shut"}`;
@@ -136,13 +160,27 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
               {title}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-line-strong px-3 text-[0.875rem] font-medium hover:border-ink hover:bg-surface"
-          >
-            Back to code
-          </button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3 text-[0.875rem] font-medium hover:border-ink hover:bg-surface"
+            >
+              Back to code
+            </button>
+            {next && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  next.onOpen();
+                }}
+                className="hidden h-9 items-center rounded-lg bg-ink px-3 text-[0.875rem] font-semibold text-canvas hover:opacity-90 sm:inline-flex"
+              >
+                Next question
+              </button>
+            )}
+          </div>
         </header>
 
         <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:overflow-hidden">
@@ -243,7 +281,39 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
                       }}
                     />
                   </div>
+                  {(next || progress) && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      {progress ? (
+                        <p className="min-w-0 text-[0.8125rem] text-muted">
+                          {progress.label}:{" "}
+                          <span className="font-semibold text-ink">
+                            {progress.done} of {progress.total}
+                          </span>{" "}
+                          done
+                        </p>
+                      ) : (
+                        <span />
+                      )}
+                      {next && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            next.onOpen();
+                          }}
+                          className={`inline-flex h-10 max-w-full items-center gap-2 rounded-xl px-4 text-[0.875rem] font-semibold ${passed ? "bg-ink text-canvas hover:opacity-90" : "border border-line-strong hover:border-ink"}`}
+                        >
+                          <span className="truncate">
+                            {passed ? "Next question" : "Skip to next"}: {next.title}
+                          </span>
+                          <span aria-hidden="true">›</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </section>
+
+                {isLatest && latest && <Review submission={latest} />}
 
                 <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Stat term="Points" value={`${points}`} detail={`of ${maxPoints}`} />
@@ -264,7 +334,11 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
                   />
                 </dl>
 
-                <PointsChart
+                {isLatest && latest && latest.seconds > 0 && (
+                  <TimeMeter seconds={latest.seconds} difficulty={difficulty} />
+                )}
+
+                <ProgressTimeChart
                   submits={submits}
                   maxPoints={maxPoints}
                   selected={selected}
@@ -315,6 +389,12 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
                               {result.hidden ? `Hidden test ${index + 1}` : result.label}
                             </span>
                           </p>
+                          {!result.passed && (
+                            <p className="mt-1 text-[0.8125rem] text-ink/80">
+                              <span className="font-medium">{diagnose(result).title}.</span>{" "}
+                              {diagnose(result).tip}
+                            </p>
+                          )}
                           {!result.passed && !result.hidden && (result.expected || result.got) && (
                             <dl className="mt-1.5 grid gap-1 font-mono text-[0.75rem]">
                               {result.expected !== undefined && (
@@ -361,6 +441,7 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
                       onClick={() => setSelected(entry.id)}
                       className="flex w-full min-w-0 items-center gap-3 rounded-lg border border-line px-3 py-2 text-left transition-colors hover:border-ink aria-[current]:border-ink aria-[current]:bg-surface"
                     >
+                      <span className="sr-only">Submission {submits.length - index}: </span>
                       <span className="w-7 shrink-0 font-mono text-[0.75rem] text-muted">
                         #{submits.length - index}
                       </span>
@@ -389,6 +470,74 @@ export function SubmissionPage({ open, onClose, source, taskId, title, maxPoints
   );
 }
 
+/**
+ * Witty's review of the submission just made: on a pass, what went well and how clean the
+ * attempt was; otherwise the fixes in the order that unblocks the most. Words only, no code.
+ */
+function Review({ submission }: { submission: SubmitResult }) {
+  const flags = (Object.entries(submission.integrity) as [IntegrityKind, number][]).filter(
+    ([, count]) => count > 0,
+  );
+  const steps = fixSteps(submission);
+  const failedVisible = submission.results.filter((result) => !result.passed && !result.hidden);
+  const hintCost = submission.score.parts.find((part) => /hint/i.test(part.label));
+  return (
+    <section
+      aria-labelledby="witty-review"
+      className="mt-5 rounded-2xl border border-line bg-surface/60 p-4 sm:p-5"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-[0.8125rem] font-bold text-canvas"
+        >
+          W
+        </span>
+        <div className="min-w-0">
+          <h3 id="witty-review" className="text-[0.9375rem] font-semibold">
+            Witty's review
+          </h3>
+          <p className="text-[0.75rem] text-muted">
+            {submission.passed ? "What went well, and what to keep" : "What to fix, in order"}
+          </p>
+        </div>
+      </div>
+      {submission.passed ? (
+        <ul className="mt-3 grid gap-1.5 text-[0.875rem]">
+          <li>
+            {submission.results.some((result) => result.hidden)
+              ? "Every test passed, the hidden edge cases included."
+              : "Every test passed."}
+          </li>
+          <li>
+            {hintCost && hintCost.points < 0
+              ? `You used hints, which cost ${-hintCost.points} points. Next time, try the stuck-steps first.`
+              : "No hints used, so you kept every point for the code."}
+          </li>
+          <li>
+            {flags.length === 0
+              ? "A clean attempt: nothing was pasted and you stayed on the page."
+              : `Noted while you worked: ${flags.map(([kind, count]) => `${INTEGRITY_INFO[kind].label.toLowerCase()} (${count})`).join(", ")}.`}
+          </li>
+        </ul>
+      ) : (
+        <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-[0.875rem] marker:font-semibold marker:text-signal">
+          {steps.map((step) => (
+            <li key={step} className="break-words">
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!submission.passed && failedVisible[0] && (
+        <p className="mt-3 text-[0.8125rem] text-muted">
+          Most likely: {diagnose(failedVisible[0]).title.toLowerCase()}.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Stat({ term, value, detail }: { term: string; value: string; detail: string }) {
   return (
     <div className="fx-pop fx-card min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5">
@@ -398,102 +547,6 @@ function Stat({ term, value, detail }: { term: string; value: string; detail: st
       </dd>
       <dd className="truncate text-[0.75rem] text-muted">{detail}</dd>
     </div>
-  );
-}
-
-/**
- * Points per submission, oldest on the left. One series, so no legend: accepted and wrong
- * answers carry a ✓ or ✕ under the bar as well as their colour, and the list beside it is the
- * table view. Hover or focus a bar for its numbers; click to open it.
- */
-function PointsChart({
-  submits,
-  maxPoints,
-  selected,
-  onSelect,
-}: {
-  submits: RunSummary[];
-  maxPoints: number;
-  selected: string | null;
-  onSelect: (id: string) => void;
-}) {
-  const [hover, setHover] = useState<string | null>(null);
-  const bars = useMemo(() => [...submits].reverse().slice(-20), [submits]);
-  if (bars.length === 0) return null;
-  const height = 140;
-  const scale = Math.max(1, maxPoints);
-  const shown = bars.find((bar) => bar.id === (hover ?? selected));
-  return (
-    <section aria-labelledby="points-chart" className="mt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="points-chart" className="text-[0.9375rem] font-semibold">
-          Points per submission
-        </h3>
-        <p className="text-[0.75rem] text-muted" aria-live="polite">
-          {shown
-            ? `#${bars.indexOf(shown) + 1 + (submits.length - bars.length)}: ${shown.points ?? 0} of ${maxPoints} points, ${shown.passed ? "accepted" : "wrong answer"}`
-            : "Hover a bar for its points"}
-        </p>
-      </div>
-      <div className="mt-3 flex min-w-0 gap-2">
-        <div
-          aria-hidden="true"
-          className="flex shrink-0 flex-col justify-between pb-6 text-right font-mono text-[0.6875rem] text-muted"
-          style={{ height: height + 24 }}
-        >
-          <span>{maxPoints}</span>
-          <span>{Math.round(maxPoints / 2)}</span>
-          <span>0</span>
-        </div>
-        <div className="relative min-w-0 flex-1">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0"
-            style={{ height }}
-          >
-            <div className="absolute inset-x-0 top-0 border-t border-dashed border-line" />
-            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-line" />
-            <div className="absolute inset-x-0 bottom-0 border-t border-line-strong" />
-          </div>
-          <ol className="relative flex items-end gap-[2px]" style={{ height: height + 24 }}>
-            {bars.map((bar, index) => {
-              const value = Math.max(0, Math.min(scale, bar.points ?? 0));
-              const tall = Math.max(4, (value / scale) * height);
-              const active = bar.id === selected;
-              return (
-                <li
-                  key={bar.id}
-                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelect(bar.id)}
-                    onMouseEnter={() => setHover(bar.id)}
-                    onMouseLeave={() => setHover(null)}
-                    onFocus={() => setHover(bar.id)}
-                    onBlur={() => setHover(null)}
-                    aria-label={`Submission ${index + 1 + (submits.length - bars.length)}: ${bar.points ?? 0} points, ${bar.passed ? "accepted" : "wrong answer"}`}
-                    aria-pressed={active}
-                    className="flex h-[calc(100%-1.5rem)] w-full max-w-10 items-end justify-center"
-                  >
-                    <span
-                      className={`fx-grow-y block w-full rounded-t ${bar.passed ? "bg-success" : "bg-signal"} ${active ? "opacity-100 ring-2 ring-ink ring-offset-2 ring-offset-canvas" : "opacity-80 hover:opacity-100"}`}
-                      style={{ height: tall, "--i": index } as CSSProperties}
-                    />
-                  </button>
-                  <span
-                    aria-hidden="true"
-                    className={`mt-1 h-5 text-[0.75rem] leading-5 font-semibold ${bar.passed ? "text-success" : "text-signal"}`}
-                  >
-                    {bar.passed ? "✓" : "✕"}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </div>
-    </section>
   );
 }
 

@@ -754,6 +754,41 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           title={content.task.title}
           maxPoints={content.task.points}
           latest={submission}
+          difficulty={content.task.difficulty}
+          next={
+            practice
+              ? nextProblem
+                ? { title: nextProblem.title, onOpen: () => openProblem(nextProblem.id) }
+                : undefined
+              : near.next
+                ? {
+                    title: place?.course.titles[near.next.id] ?? "Next",
+                    onOpen: () => near.next && open(near.next),
+                  }
+                : undefined
+          }
+          progress={
+            practice && practiceSet
+              ? {
+                  label: practiceSet.title,
+                  done: practiceSet.problems.filter(
+                    (problem) =>
+                      practiceSet.status[problem.id]?.solved ||
+                      (problem.id === practice.id && solvedNow),
+                  ).length,
+                  total: practiceSet.problems.length,
+                }
+              : place
+                ? {
+                    label: `${place.module.title} tasks`,
+                    done: place.module.taskIds.filter(
+                      (id) =>
+                        data.progress.tasks[id]?.solved || (id === content.task.id && solvedNow),
+                    ).length,
+                    total: place.module.taskIds.length,
+                  }
+                : undefined
+          }
         />
       )}
       <Suspense fallback={null}>
