@@ -1,6 +1,6 @@
 /**
  * Monaco, the editor inside VS Code, with only what Witness needs: HTML, CSS and JavaScript, their
- * language services in workers, and the "Explain this" hovers. Loaded only when the workspace
+ * language services in workers, and ghost text. Loaded only when the workspace
  * opens the editor, never with the page.
  */
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
@@ -20,7 +20,6 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import HtmlWorker from "monaco-editor/esm/vs/language/html/html.worker.js?worker";
 import CssWorker from "monaco-editor/esm/vs/language/css/css.worker.js?worker";
 import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker.js?worker";
-import { EXPLAIN } from "@witness/content";
 import { ghostFor, ghostLanguage } from "./ghost";
 import type * as MonacoMain from "monaco-editor";
 
@@ -91,14 +90,6 @@ export function applyTheme(dark: boolean) {
   monaco.editor.setTheme(name);
 }
 
-const LANGUAGE_DICTIONARY = {
-  html: EXPLAIN.html,
-  css: EXPLAIN.css,
-  javascript: EXPLAIN.javascript,
-  python: EXPLAIN.python,
-  sql: EXPLAIN.sql,
-} as const;
-
 /** The lesson examples each model may ghost from; a model not in here gets no ghost text. */
 const ghosts = new WeakMap<MonacoMain.editor.ITextModel, readonly string[]>();
 
@@ -157,40 +148,6 @@ function registerGhosts() {
   }
 }
 
-let registered = false;
-/** "Explain this": hovering a tag, attribute, property or keyword says what it's for. */
-function registerExplanations() {
-  if (registered) return;
-  registered = true;
-  for (const [language, words] of Object.entries(LANGUAGE_DICTIONARY)) {
-    monaco.languages.registerHoverProvider(language, {
-      provideHover(model, position) {
-        const word = model.getWordAtPosition(position);
-        if (!word) return null;
-        const line = model.getLineContent(position.lineNumber);
-        let key = word.word.toLowerCase();
-        if (
-          language === "html" &&
-          line.slice(Math.max(0, word.startColumn - 3), word.startColumn - 1).endsWith("<!")
-        )
-          key = "!doctype";
-        const meaning = words[key as keyof typeof words] as string | undefined;
-        if (!meaning) return null;
-        return {
-          range: new monaco.Range(
-            position.lineNumber,
-            word.startColumn,
-            position.lineNumber,
-            word.endColumn,
-          ),
-          contents: [{ value: `**${word.word}**` }, { value: meaning }],
-        };
-      },
-    });
-  }
-}
-
-registerExplanations();
 registerGhosts();
 // Plain JavaScript, as students write it: no TypeScript complaints, but real syntax errors.
 // The module's own typings are empty; the full editor's typings describe what it exports.

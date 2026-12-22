@@ -24,13 +24,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
 } from "react";
-import { CodeEditor, type Explained, type LineMark } from "./editor/CodeEditor";
+import { CodeEditor, type Explained, type HoverExplain, type LineMark } from "./editor/CodeEditor";
 import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
@@ -136,6 +137,7 @@ export function CodeArea({
   explain = false,
 }: Props) {
   const [explained, setExplained] = useState<Explained | null>(null);
+  const [hovered, setHovered] = useState<HoverExplain | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const files = viewing?.files ?? editor.files;
   const flowchart = viewing ? viewing.flowchart : editor.flowchart;
@@ -924,8 +926,10 @@ export function CodeArea({
                 reveal={reveal}
                 ghost={ghost}
                 onExplain={explain ? setExplained : undefined}
+                onHoverExplain={explain ? setHovered : undefined}
               />
             )}
+            {hovered && file !== null && <HoverCard hover={hovered} />}
             {explained && <ExplainCard found={explained} onClose={() => setExplained(null)} />}
           </div>
           {wantsFlow && showFlow && (
@@ -1136,6 +1140,105 @@ export function FileIcon({ name }: { name: string }) {
     >
       {label}
     </span>
+  );
+}
+
+const HOVER_KIND: Record<"keyword" | "yours" | "line" | "error", string> = {
+  keyword: "Keyword",
+  yours: "Yours",
+  line: "This line",
+  error: "Problem",
+};
+
+/**
+ * Beside a word the pointer rested on: first a ring that fills while it waits, then a card with
+ * what the word means: a keyword, a name the student made, the line, or a problem found there.
+ * It never takes the pointer, so moving on simply puts it away.
+ */
+function HoverCard({ hover }: { hover: HoverExplain }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [flip, setFlip] = useState<{ up: boolean; left: number } | null>(null);
+  useLayoutEffect(() => {
+    const card = box.current;
+    const parent = card?.parentElement;
+    if (!card || !parent) return;
+    const room = parent.clientHeight - (hover.y + hover.height + 8);
+    const width = card.offsetWidth;
+    setFlip({
+      up: room < card.offsetHeight && hover.y > card.offsetHeight,
+      left: Math.max(8, Math.min(hover.x, parent.clientWidth - width - 8)),
+    });
+  }, [hover]);
+  if (hover.phase === "waiting") {
+    const left = hover.x - 4;
+    const remaining = Math.max(200, hover.remainingMs);
+    return (
+      <span
+        aria-hidden="true"
+        className="hover-ring pointer-events-none absolute z-20 size-4"
+        style={
+          { left: left - 8, top: hover.y - 12, "--hover-ms": `${remaining}ms` } as CSSProperties
+        }
+      >
+        <svg viewBox="0 0 20 20" className="size-4 -rotate-90">
+          <circle
+            cx="10"
+            cy="10"
+            r="8"
+            fill="var(--canvas)"
+            stroke="var(--line-strong)"
+            strokeWidth="3"
+          />
+          <circle
+            cx="10"
+            cy="10"
+            r="8"
+            fill="none"
+            stroke="var(--signal)"
+            strokeWidth="3"
+            strokeLinecap="round"
+            pathLength="100"
+            className="hover-ring-fill"
+          />
+        </svg>
+      </span>
+    );
+  }
+  const { found } = hover;
+  const error = found.kind === "error";
+  return (
+    <div
+      ref={box}
+      role="status"
+      aria-live="polite"
+      className={`hover-card pointer-events-none absolute z-20 w-[min(22rem,calc(100%-1rem))] rounded-xl border bg-canvas p-3 shadow-[0_16px_32px_-18px_rgb(0_0_0/0.5)] ${
+        error ? "border-[#f5b5b5] dark:border-[#7f1d1d]" : "border-line-strong"
+      } ${flip?.up ? "hover-card-up" : ""}`}
+      style={{
+        left: flip?.left ?? hover.x,
+        top: flip?.up ? undefined : hover.y + hover.height + 6,
+        bottom: flip?.up ? `calc(100% - ${hover.y - 6}px)` : undefined,
+        visibility: flip ? "visible" : "hidden",
+      }}
+    >
+      <p className="flex items-center gap-2">
+        <span
+          className={`rounded-md px-1.5 py-0.5 text-[0.625rem] font-semibold ${
+            error
+              ? "bg-[#fde8e8] text-[#991b1b] dark:bg-[#3b1414] dark:text-[#fca5a5]"
+              : found.kind === "yours"
+                ? "bg-success-soft text-ink"
+                : "bg-signal-soft text-ink"
+          }`}
+        >
+          {HOVER_KIND[found.kind]}
+        </span>
+        <span className="min-w-0 truncate font-mono text-[0.875rem] font-semibold">
+          {found.title}
+        </span>
+      </p>
+      <p className="mt-1.5 text-[0.8125rem] leading-snug break-words">{found.meaning}</p>
+    </div>
   );
 }
 

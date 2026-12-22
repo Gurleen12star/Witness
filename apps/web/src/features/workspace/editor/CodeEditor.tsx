@@ -1,7 +1,7 @@
 import { languageOf, type FilePath } from "@witness/shared";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as MonacoSetup from "./monaco-setup";
-import { explainAt } from "@witness/content";
+import { explainAt, explainWord } from "@witness/content";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
 import { PlainEditor } from "./PlainEditor";
 
@@ -31,9 +31,30 @@ type Props = {
   ghost?: readonly string[] | undefined;
   /** Clicking a keyword or a boilerplate line explains it; null when the click meant nothing. */
   onExplain?: ((found: Explained | null) => void) | undefined;
+  /** Resting the pointer on a word for two seconds explains it in a card beside it. */
+  onHoverExplain?: ((hover: HoverExplain | null) => void) | undefined;
 };
 
 export type Explained = { title: string; meaning: string; line: number };
+
+/** How long the pointer rests on a word before its meaning shows. */
+export const HOVER_DWELL_MS = 2000;
+/** When the ring that counts down to the card appears. */
+const HOVER_RING_MS = 450;
+
+/**
+ * The hover card's state: a ring filling at the word while the pointer rests, then the meaning.
+ * Positions are in pixels from the editor's top-left corner.
+ */
+export type HoverExplain =
+  | { phase: "waiting"; x: number; y: number; height: number; remainingMs: number }
+  | {
+      phase: "shown";
+      x: number;
+      y: number;
+      height: number;
+      found: Explained & { kind: "keyword" | "yours" | "line" | "error" };
+    };
 
 /** One change that adds more than this many characters isn't typing. */
 const BURST_CHARACTERS = 150;
@@ -91,6 +112,7 @@ function MonacoEditor({
   reveal,
   ghost,
   onExplain,
+  onHoverExplain,
 }: Props & { api: Monaco }) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
@@ -98,12 +120,28 @@ function MonacoEditor({
   // What the editor itself reported recently. React hands these back as `value` a moment later,
   // possibly after more typing; they're echoes, not changes from outside, and must not be applied.
   const echoes = useRef<string[]>([]);
-  const callbacks = useRef({ onChange, onPasteBlocked, onBurst, onRun, onCursor, onExplain });
+  const callbacks = useRef({
+    onChange,
+    onPasteBlocked,
+    onBurst,
+    onRun,
+    onCursor,
+    onExplain,
+    onHoverExplain,
+  });
   /** Set while the app itself puts text in (a new lesson, Witty's edit): not the student's doing. */
   const outside = useRef(false);
   // Monaco's listeners are set up once; they read the latest callbacks from here.
   useLayoutEffect(() => {
-    callbacks.current = { onChange, onPasteBlocked, onBurst, onRun, onCursor, onExplain };
+    callbacks.current = {
+      onChange,
+      onPasteBlocked,
+      onBurst,
+      onRun,
+      onCursor,
+      onExplain,
+      onHoverExplain,
+    };
   });
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
   const { monaco } = api;
@@ -167,6 +205,82 @@ function MonacoEditor({
       );
       explain(found ? { ...found, line: position.lineNumber } : null);
     });
+    // Resting on a word: a ring appears, fills for two seconds, then the meaning shows. Moving to
+    // another word, typing, scrolling or leaving starts over.
+    let hoverKey = "";
+    let ringTimer: number | undefined;
+    let showTimer: number | undefined;
+    const stopHover = () => {
+      window.clearTimeout(ringTimer);
+      window.clearTimeout(showTimer);
+      if (hoverKey) callbacks.current.onHoverExplain?.(null);
+      hoverKey = "";
+    };
+    const moves = instance.onMouseMove((event) => {
+      const report = callbacks.current.onHoverExplain;
+      const model = instance.getModel();
+      const position = event.target.position;
+      if (!report || !model || !position) return stopHover();
+      if (event.target.type !== monaco.editor.MouseTargetType.CONTENT_TEXT) return stopHover();
+      const word = model.getWordAtPosition(position);
+      if (!word) return stopHover();
+      const key = `${model.uri.toString()}:${position.lineNumber}:${word.startColumn}`;
+      if (key === hoverKey) return;
+      stopHover();
+      hoverKey = key;
+      const at = instance.getScrolledVisiblePosition({
+        lineNumber: position.lineNumber,
+        column: word.startColumn,
+      });
+      if (!at) return;
+      const place = { x: at.left, y: at.top, height: at.height };
+      ringTimer = window.setTimeout(() => {
+        if (hoverKey === key)
+          report({ phase: "waiting", ...place, remainingMs: HOVER_DWELL_MS - HOVER_RING_MS });
+      }, HOVER_RING_MS);
+      showTimer = window.setTimeout(() => {
+        if (hoverKey !== key) return;
+        // A problem Monaco found at the word comes first: the card says it plainly.
+        const marker = monaco.editor
+          .getModelMarkers({ resource: model.uri })
+          .find(
+            (entry) =>
+              entry.severity >= monaco.MarkerSeverity.Warning &&
+              entry.startLineNumber <= position.lineNumber &&
+              entry.endLineNumber >= position.lineNumber &&
+              (entry.startLineNumber < position.lineNumber ||
+                entry.startColumn <= word.endColumn) &&
+              (entry.endLineNumber > position.lineNumber || entry.endColumn >= word.startColumn),
+          );
+        if (marker) {
+          report({
+            phase: "shown",
+            ...place,
+            found: {
+              title: `Problem on line ${marker.startLineNumber}`,
+              meaning: marker.message,
+              kind: "error",
+              line: position.lineNumber,
+            },
+          });
+          return;
+        }
+        const found = explainWord(
+          model.getLanguageId(),
+          model.getValue(),
+          position.lineNumber,
+          word.word,
+        );
+        if (!found) {
+          report(null);
+          return;
+        }
+        report({ phase: "shown", ...place, found: { ...found, line: position.lineNumber } });
+      }, HOVER_DWELL_MS);
+    });
+    const leaves = instance.onMouseLeave(stopHover);
+    const scrolls = instance.onDidScrollChange(stopHover);
+    const types = instance.onKeyDown(stopHover);
     instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () =>
       callbacks.current.onRun?.(),
     );
@@ -185,6 +299,11 @@ function MonacoEditor({
       changes.dispose();
       cursor.dispose();
       clicks.dispose();
+      moves.dispose();
+      leaves.dispose();
+      scrolls.dispose();
+      types.dispose();
+      stopHover();
       for (const model of monaco.editor.getModels()) model.dispose();
       instance.dispose();
       editor.current = null;
@@ -215,6 +334,12 @@ function MonacoEditor({
     api.setGhost(model, ghost ?? null);
     editor.current?.updateOptions({ inlineSuggest: { enabled: Boolean(ghost) } });
   }, [api, ghost, file]);
+
+  // Our own card explains words after a rest, so Monaco's instant hover stays out of the way.
+  const hoverCards = Boolean(onHoverExplain);
+  useEffect(() => {
+    editor.current?.updateOptions({ hover: { enabled: !hoverCards } });
+  }, [hoverCards]);
 
   useEffect(() => {
     editor.current?.updateOptions({

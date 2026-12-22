@@ -363,6 +363,37 @@ test.describe("writing and running code", () => {
     await expect(page.getByRole("heading", { name: "Solved: 70 of 100 points" })).toBeVisible();
   });
 
+  test("resting the pointer on a word for two seconds explains it in a card", async ({ page }) => {
+    test.setTimeout(90_000);
+    await doneLessons(page, []);
+    await page.goto("/learn/?lesson=js-1-1");
+    await page.getByRole("button", { name: "Start in the editor" }).click();
+    await typeCode(page, "const total = 199;\nconsole.log(total);");
+    const line = page.locator("[data-editor=monaco] .view-line").nth(1);
+    const log = line.locator("span span").filter({ hasText: "log" }).first();
+    const box = await log.boundingBox();
+    if (!box) throw new Error("No word to rest on");
+    await page.mouse.move(box.x + 4, box.y + box.height / 2);
+    // Nothing at once: the card waits for the pointer to rest.
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("status").filter({ hasText: "Prints values" })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Prints values" })).toBeVisible({
+      timeout: 4000,
+    });
+    // A name the student made says where it was made.
+    const total = line.locator("span span").filter({ hasText: "total" }).first();
+    const at = await total.boundingBox();
+    if (!at) throw new Error("No name to rest on");
+    await page.mouse.move(at.x + 4, at.y + at.height / 2);
+    await expect(
+      page.getByRole("status").filter({ hasText: "A variable you made on line 1" }),
+    ).toBeVisible({ timeout: 4000 });
+    await page.mouse.move(5, 5);
+    await expect(page.getByRole("status").filter({ hasText: "A variable you made" })).toHaveCount(
+      0,
+    );
+  });
+
   test("Witty writes CSS into style.css, and that file opens", async ({ page }) => {
     test.setTimeout(90_000);
     await doneLessons(page, []);
