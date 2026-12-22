@@ -316,11 +316,26 @@ test.describe("writing and running code", () => {
     await expect(page.getByRole("heading", { name: "Not yet: some tests failed" })).toBeVisible();
 
     await page.getByRole("tab", { name: "Replay" }).click();
-    await page.getByRole("button", { name: "Jump to the difference" }).click();
+    await page.getByRole("button", { name: "Jump to the mistake" }).click();
+    // The replay studio: code, what happened, and the output beside what was expected.
+    const studio = page.getByRole("dialog", { name: "Replay: Two lines" });
+    await expect(studio.getByRole("region", { name: "Code" })).toBeVisible();
     await expect(
-      page.getByText('Line 1 printed "Namaste, Witness" where "Namaste, Witness!" was expected.'),
+      studio.getByText("Line 1 printed “Namaste, Witness” where “Namaste, Witness!” was expected."),
     ).toBeVisible();
-    await expect(page.getByText("script.js, line 1")).toBeVisible();
+    await expect(studio.getByText("Your run", { exact: true })).toBeVisible();
+    await expect(studio.getByText("What should happen", { exact: true })).toBeVisible();
+    await studio.getByRole("tab", { name: "Output", exact: true }).click();
+    await expect(studio.getByText("Console so far")).toBeVisible();
+    await studio.getByRole("button", { name: "Next step" }).click();
+    await expect(studio.getByText(/^Step 2 of/)).toBeVisible();
+    await studio.getByRole("button", { name: "First step" }).click();
+    await expect(studio.getByText(/^Step 1 of/)).toBeVisible();
+    await page.waitForTimeout(600);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/replay.png` });
+    await expectAccessible(page, "replay studio");
+    await page.keyboard.press("Escape");
+    await expect(studio).toBeHidden();
 
     await typeCode(page, 'console.log("Namaste, Witness!");\nconsole.log("Let\'s code.");');
     await page.getByRole("button", { name: "Submit", exact: true }).click();

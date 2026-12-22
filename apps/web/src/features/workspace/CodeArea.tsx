@@ -7,7 +7,6 @@ import {
   isFilePath,
   languageOfFiles,
   MAX_FILES,
-  nodesForLine,
   resolvePath,
   type CheckResult,
   type FilePath,
@@ -36,7 +35,8 @@ import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
-import { ReplayPanel } from "./output/ReplayPanel";
+import { ReplayLauncher } from "./replay/ReplayLauncher";
+import { ReplayStudio } from "./replay/ReplayStudio";
 import { Runner, RUNNER_SRC, type LogLine, type RunResult } from "./run/runner";
 import type { LearnSource, RunSummary } from "./source";
 import type { EditorState } from "./Workspace";
@@ -207,7 +207,8 @@ export function CodeArea({
   const [runner] = useState(() => new Runner());
   const [result, setResult] = useState<RunResult | null>(null);
   const [replayed, setReplayed] = useState<RunResult | null>(null);
-  const [step, setStep] = useState(0);
+  /** The replay studio, when open: from the start or at the mistake. */
+  const [studio, setStudio] = useState<null | { atMistake: boolean }>(null);
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [live, setLive] = useState<LogLine[]>([]);
   const [running, setRunning] = useState(false);
@@ -374,7 +375,6 @@ export function CodeArea({
         );
         if (record) {
           setReplayed(outcome);
-          setStep(0);
           setMinimised(false);
           setTab(
             checks.length
@@ -534,14 +534,14 @@ export function CodeArea({
         });
         const outcome = await execute(saved.files, false);
         setReplayed({ ...outcome, results: saved.results });
-        setStep(0);
         setTab("replay");
+        setStudio({ atMistake: false });
       } catch {
         // The list refreshes; an old run that's gone simply doesn't open.
         refreshHistory();
       }
     },
-    [source, execute, refreshHistory, setViewing, setReplayed, setStep, setTab],
+    [source, execute, refreshHistory, setViewing, setReplayed, setTab, setStudio],
   );
 
   useImperativeHandle(
@@ -569,7 +569,6 @@ export function CodeArea({
   function closeRun() {
     setViewing(null);
     setReplayed(result);
-    setStep(0);
   }
 
   const errorMarks = useMemo<LineMark[]>(() => {
@@ -590,42 +589,13 @@ export function CodeArea({
     }));
   }, [result]);
 
-  // While replaying, the step's line is lit in the editor and its boxes in the flowchart.
-  const replaying = tab === "replay" && !minimised && replayed !== null;
-  const current = replaying ? replayed.steps[step] : undefined;
-  const replayFile = current && files[current.f] !== undefined ? current.f : null;
-  const replayAt = current?.l ?? 0;
-  const replayLine = useMemo(
-    () => (replayFile ? { file: replayFile, line: replayAt } : null),
-    [replayFile, replayAt],
-  );
-  const replayNodes =
-    replayLine &&
-    flowchart &&
-    replayLine.file === (files["script.js"] !== undefined ? "script.js" : "index.html")
-      ? nodesForLine(flowchart, replayLine.line)
-      : [];
   const allMarks: LineMark[] = [
     ...(viewing ? [] : errorMarks),
     ...marks,
     ...(picked?.lines?.length && file
       ? [{ file, lines: picked.lines, tone: "focus" as const }]
       : []),
-    ...(replayLine
-      ? [{ file: replayLine.file, lines: [replayLine.line], tone: "focus" as const }]
-      : []),
   ];
-
-  // Following a replay: the step's file opens and its line comes into view.
-  const followed = useRef("");
-  useEffect(() => {
-    if (!replayLine) return;
-    const key = `${replayLine.file}:${replayLine.line}`;
-    if (key === followed.current) return;
-    followed.current = key;
-    setActive(replayLine.file);
-    setReveal({ line: replayLine.line, at: Date.now() });
-  }, [replayLine]);
 
   function pickNode(node: FlowNode | null) {
     setPicked(node);
@@ -671,7 +641,7 @@ export function CodeArea({
     // Replay follows a web page or script line by line; the other languages have no such trace.
     ...(!stack && (replayed || history.length) ? (["replay"] as const) : []),
   ];
-  const lit = [...(picked ? [picked.id] : []), ...replayNodes];
+  const lit = picked ? [picked.id] : [];
 
   return (
     <div ref={column} className="@container/code flex h-full min-h-0 flex-col" data-tour="code">
@@ -975,7 +945,6 @@ export function CodeArea({
                     readOnly={false}
                     cursorLine={cursorLine}
                     onSelect={pickNode}
-                    active={replayNodes}
                   />
                 </Suspense>
               ) : flowchart ? (
@@ -1049,40 +1018,27 @@ export function CodeArea({
               mode === "task" ? "Run your code to check it against the tests." : "No tests here."
             }
             replay={
-              replayed ? (
-                <ReplayPanel
-                  result={replayed}
-                  step={Math.min(step, Math.max(0, replayed.steps.length - 1))}
-                  onStep={(next) => setStep(Math.max(0, Math.min(next, replayed.steps.length - 1)))}
-                  checks={task?.visibleChecks ?? []}
-                  css={replayed.files["style.css"] ?? ""}
-                  history={history}
-                  onOpenRun={(id) => void openRun(id)}
-                  viewing={viewing ? { label: viewing.label, onBack: closeRun } : null}
-                />
-              ) : (
-                <div className="p-3 text-[0.875rem] text-muted">
-                  <p>Run your code to replay it step by step, or open an earlier run.</p>
-                  <ul className="mt-2 grid gap-1">
-                    {history.slice(0, 10).map((entry) => (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          onClick={() => void openRun(entry.id)}
-                          className="text-ink underline underline-offset-2"
-                        >
-                          {entry.kind === "submit" ? "Submitted" : "Ran"} at{" "}
-                          {new Date(entry.createdAt).toLocaleTimeString()}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
+              <ReplayLauncher
+                result={replayed}
+                history={history}
+                onOpen={(atMistake) => setStudio({ atMistake })}
+                onOpenRun={(id) => void openRun(id)}
+                viewing={viewing ? { label: viewing.label, onBack: closeRun } : null}
+              />
             }
           />
         </div>
       </div>
+      {studio && replayed && (
+        <ReplayStudio
+          result={replayed}
+          checks={task?.visibleChecks ?? []}
+          flowchart={null}
+          title={task?.title ?? "your code"}
+          atMistake={studio.atMistake}
+          onClose={() => setStudio(null)}
+        />
+      )}
       <StatusBar
         language={language}
         file={file}
