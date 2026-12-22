@@ -6,6 +6,7 @@ import { taskHref, type Route } from "./model";
 import { Bar, DifficultyLabel, DoneMark, Panel, Pill, TabHeading } from "./parts";
 
 import { SHEET_PREFIX } from "./own-routes";
+import { CompanyMark } from "@/components/ui/CompanyMark";
 
 const KINDS: Record<SheetKind, { label: string; tone: "signal" | "success" | "plain" | "muted" }> =
   {
@@ -81,8 +82,9 @@ export function SheetsPanel({
                   <button
                     type="button"
                     onClick={() => open(onNavigate, sheet.id)}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-line-strong px-4 text-[0.875rem] font-medium transition-colors hover:border-ink hover:bg-surface"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-line-strong py-1 pr-4 pl-1.5 text-[0.875rem] font-medium transition-colors hover:border-ink hover:bg-surface"
                   >
+                    <CompanyMark name={sheet.sections[0]?.title ?? "?"} size="sm" />
                     {sheet.sections[0]?.title}
                     <span className="font-mono text-[0.75rem] text-muted tabular-nums">
                       {solved}/{total}
@@ -98,6 +100,24 @@ export function SheetsPanel({
   );
 }
 
+const KIND_LOOK: Record<SheetKind, { accent: string; icon: string }> = {
+  placement: { accent: "var(--signal)", icon: "M4 20V5M4 5h11l-2 3.5L15 12H4" },
+  internship: { accent: "#16a34a", icon: "M4 7h16v13H4zM4 11h16M9 4v5M15 4v5" },
+  oa: {
+    accent: "#2563eb",
+    icon: "M12 8v5l3 2M9 3h6M12 3v2M5.5 13a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0",
+  },
+  company: { accent: "#7c3aed", icon: "M4 20h16M6 20V8l6-4 6 4v12M10 20v-5h4v5" },
+};
+
+/** Easy, medium and hard problems in a sheet. */
+function mix(sheet: Sheet) {
+  const counts = { easy: 0, medium: 0, hard: 0 };
+  for (const section of sheet.sections)
+    for (const problem of section.problems) counts[problem.difficulty] += 1;
+  return counts;
+}
+
 function SheetCard({
   sheet,
   data,
@@ -111,24 +131,146 @@ function SheetCard({
 }) {
   const { solved, total, share } = tally(sheet, data.practice.status);
   const kind = KINDS[sheet.kind];
+  const look = KIND_LOOK[sheet.kind];
+  const counts = mix(sheet);
+  const sections = sheet.sections.slice(0, 30);
+  const percent = Math.round(share * 100);
+  const ring = 2 * Math.PI * 16;
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="fx-card dash-rise group flex h-full w-full flex-col rounded-xl border border-line bg-canvas p-5 text-left"
-      style={{ "--dash-delay": `${100 + index * 60}ms` } as CSSProperties}
+      className="fx-card dash-rise sheet-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas p-5 text-left"
+      style={
+        { "--dash-delay": `${100 + index * 60}ms`, "--sheet-accent": look.accent } as CSSProperties
+      }
     >
-      <span className="flex flex-wrap items-center gap-2">
+      <span
+        aria-hidden="true"
+        className="sheet-glow pointer-events-none absolute inset-x-0 top-0 h-24"
+      />
+      <span className="relative flex items-start justify-between gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-white shadow-[0_8px_18px_-10px_var(--sheet-accent)] transition-transform group-hover:-rotate-6"
+          style={{ background: look.accent }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d={look.icon} />
+          </svg>
+        </span>
+        <span className="relative grid size-11 shrink-0 place-items-center" aria-hidden="true">
+          <svg viewBox="0 0 40 40" className="size-11 -rotate-90">
+            <circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" strokeWidth="4" />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              fill="none"
+              stroke="var(--sheet-accent)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={ring}
+              strokeDashoffset={ring * (1 - share)}
+              className="dash-ring"
+              style={
+                {
+                  "--dash-full": `${ring}`,
+                  "--dash-offset": `${ring * (1 - share)}`,
+                } as CSSProperties
+              }
+            />
+          </svg>
+          <span className="absolute text-[0.6875rem] font-semibold tabular-nums">{percent}%</span>
+        </span>
+      </span>
+      <span className="relative mt-3 flex flex-wrap items-center gap-2">
         <Pill tone={kind.tone}>{kind.label}</Pill>
         <span className="text-[0.75rem] text-muted">{sheet.length}</span>
       </span>
-      <span className="mt-3 block text-[1.0625rem] font-semibold break-words">{sheet.title}</span>
-      <span className="mt-1 block flex-1 text-[0.875rem] text-muted">{sheet.tagline}</span>
-      <span className="mt-4 block">
-        <Bar share={share} label={`${sheet.title}: solved`} />
+      <span className="relative mt-2 block text-[1.125rem] font-semibold break-words">
+        {sheet.title}
       </span>
-      <span className="mt-2 block font-mono text-[0.75rem] text-muted tabular-nums">
-        {solved} of {total} solved
+      <span className="relative mt-1 block flex-1 text-[0.875rem] text-pretty text-muted">
+        {sheet.tagline}
+      </span>
+
+      <span className="relative mt-4 block" aria-hidden="true">
+        <span className="flex h-2 overflow-hidden rounded-full bg-line">
+          {(["easy", "medium", "hard"] as const).map((level) =>
+            counts[level] > 0 ? (
+              <span
+                key={level}
+                className={`sheet-mix h-full ${level === "easy" ? "bg-success" : level === "medium" ? "bg-[#d97706]" : "bg-[#dc2626]"}`}
+                style={{ flexGrow: counts[level] }}
+              />
+            ) : null,
+          )}
+        </span>
+      </span>
+      <span className="relative mt-1.5 flex flex-wrap gap-x-3 text-[0.75rem] text-muted">
+        <span>
+          <span className="font-semibold text-success">{counts.easy}</span> easy
+        </span>
+        <span>
+          <span className="font-semibold text-[#b45309] dark:text-[#fbbf24]">{counts.medium}</span>{" "}
+          medium
+        </span>
+        <span>
+          <span className="font-semibold text-[#b91c1c] dark:text-[#f87171]">{counts.hard}</span>{" "}
+          hard
+        </span>
+      </span>
+
+      {sections.length > 1 && (
+        <span className="relative mt-3 flex flex-wrap gap-1" aria-hidden="true">
+          {sections.map((section, at) => {
+            const done =
+              section.problems.length > 0 &&
+              section.problems.every((problem) => data.practice.status[problem.id]?.solved);
+            return (
+              <span
+                key={`${section.title}-${at}`}
+                className={`sheet-dot size-2 rounded-full ${done ? "" : "bg-line-strong"}`}
+                style={
+                  { ...(done ? { background: look.accent } : {}), "--sheet-i": at } as CSSProperties
+                }
+              />
+            );
+          })}
+        </span>
+      )}
+
+      <span className="relative mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span className="text-[0.8125rem] text-muted tabular-nums">
+          {solved} of {total} solved
+        </span>
+        <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold">
+          {solved > 0 ? "Continue" : "Start"}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-4 transition-transform group-hover:translate-x-1"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+          </svg>
+        </span>
+      </span>
+      <span className="sr-only">
+        {`${counts.easy} easy, ${counts.medium} medium and ${counts.hard} hard. ${percent}% solved.`}
       </span>
     </button>
   );

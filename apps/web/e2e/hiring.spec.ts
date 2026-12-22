@@ -90,7 +90,20 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   await expectAccessible(page, "hiring index");
   await expectNoSpill(page, "hiring index");
 
-  await page.getByRole("button", { name: /^Microsoft/ }).click();
+  // Choose a company: it becomes the target at the top, with what it practises.
+  await page
+    .getByRole("list", { name: "Companies" })
+    .getByRole("button", { name: "Microsoft" })
+    .click();
+  const target = page.getByRole("region", { name: "Microsoft" });
+  await expect(target.getByText("Your target")).toBeVisible();
+  await expect(target.getByText("Data structures and algorithms").first()).toBeVisible();
+  // Finding a company narrows the cards.
+  await page.getByLabel("Find a company or role").fill("UI engineer");
+  await expect(page.getByRole("button", { name: /^Flipkart UI engineer/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Amazon SDE 1/ })).toHaveCount(0);
+  await page.getByLabel("Find a company or role").fill("");
+  await target.getByRole("button", { name: "Start the journey" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Microsoft/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The skills it looks for" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Take the timed assessment" })).toHaveAttribute(

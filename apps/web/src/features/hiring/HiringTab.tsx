@@ -10,6 +10,9 @@ import { useId, useState, type CSSProperties } from "react";
 import type { DashboardData } from "@/features/dashboard/DashboardPage";
 import { taskHref, testHref, type Route } from "@/features/dashboard/model";
 import { TabHeading, Words } from "@/features/dashboard/parts";
+import { CompanyMark } from "@/components/ui/CompanyMark";
+import { practisedBy } from "./skills";
+import { Tabs } from "@/components/ui/Tabs";
 import type { LearnSource } from "@/features/workspace/source";
 import { InterviewRoom } from "./InterviewRoom";
 import { projectQuestions, type InterviewKind, type InterviewReport } from "@witness/shared";
@@ -67,74 +70,399 @@ const open = (onNavigate: Props["onNavigate"], round: string | null) =>
   onNavigate({ tab: "hiring", course: null, practiceCourse: null, round });
 
 /** The Hiring tab: a company's whole process, round by round, practised and then tested. */
+const TARGET = "witness-hiring-target";
+type Filter = "all" | HiringJourney["kind"];
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "product", label: "Product" },
+  { id: "service", label: "Service" },
+  { id: "startup", label: "Startup" },
+] as const;
+
+function loadTarget(): string | null {
+  try {
+    const id = window.localStorage.getItem(TARGET);
+    return id && getHiring(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveTarget(id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(TARGET, id);
+    else window.localStorage.removeItem(TARGET);
+  } catch {
+    // Storage may be off; the choice lasts for this visit.
+  }
+}
+
+/** Rounds a candidate can practise here: everything but the online assessment's own test. */
+const practisedOf = (journey: HiringJourney, saved: Saved) =>
+  Object.keys(saved[journey.id] ?? {}).length;
+
 export function HiringTab({ data, source, journey, onNavigate }: Props) {
   const found = journey ? getHiring(journey) : undefined;
   if (found)
     return <JourneyPage data={data} source={source} journey={found} onNavigate={onNavigate} />;
-  const saved = loadSaved();
+  return <HiringIndex onNavigate={onNavigate} />;
+}
+
+function HiringIndex({ onNavigate }: { onNavigate: Props["onNavigate"] }) {
+  const searchId = useId();
+  const [saved] = useState(loadSaved);
+  const [target, setTarget] = useState<string | null>(loadTarget);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const chosen = target ? getHiring(target) : undefined;
+  const words = query.trim().toLowerCase();
+  const shown = HIRING.filter(
+    (entry) =>
+      (filter === "all" || entry.kind === filter) &&
+      (!words || `${entry.company} ${entry.role}`.toLowerCase().includes(words)),
+  );
+  function choose(id: string | null) {
+    setTarget(id);
+    saveTarget(id);
+  }
   return (
     <div className="space-y-8">
       <TabHeading
         title="Hiring journeys"
         lead="Pick a company and role, and go through its process the way candidates describe it: the skills it wants, a timed online assessment, interviews with Witty as the interviewer, your project questioned in depth, and HR."
       />
-      <p className="dash-rise max-w-[72ch] rounded-xl border border-line bg-surface/60 px-4 py-3 text-[0.8125rem] text-muted">
+
+      <section
+        aria-labelledby="pick-title"
+        className="dash-rise rounded-2xl border border-line bg-canvas p-5 sm:p-6"
+      >
+        <h2 id="pick-title" className="text-[1.0625rem] font-semibold">
+          Choose your company
+        </h2>
+        <p className="mt-1 text-[0.875rem] text-muted">
+          Pick the one you're aiming for: it stays at the top, with your progress through its
+          rounds.
+        </p>
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Companies">
+          {HIRING.map((entry) => {
+            const on = entry.id === target;
+            return (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => choose(on ? null : entry.id)}
+                  className={`inline-flex h-11 items-center gap-2 rounded-full border py-1 pr-4 pl-1.5 text-[0.875rem] font-medium transition-[border-color,background-color,transform] hover:-translate-y-px ${
+                    on ? "border-signal bg-signal-soft" : "border-line-strong hover:border-ink"
+                  }`}
+                >
+                  <CompanyMark name={entry.company} size="sm" />
+                  {entry.company}
+                  {on && (
+                    <span aria-hidden="true" className="text-signal">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {chosen && (
+        <TargetCard
+          journey={chosen}
+          practised={practisedOf(chosen, saved)}
+          onOpen={() => open(onNavigate, chosen.id)}
+          onClear={() => choose(null)}
+        />
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full max-w-xs">
+          <label htmlFor={searchId} className="block text-[0.8125rem] font-semibold">
+            Find a company or role
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="For example: Amazon, UI engineer"
+            className="mt-1.5 h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.875rem]"
+          />
+        </div>
+        <div className="w-full max-w-sm">
+          <Tabs
+            items={FILTERS}
+            value={filter}
+            onChange={setFilter}
+            label="Kind of company"
+            idPrefix="hire-kind"
+            controls="hire-list"
+            variant="segment"
+          />
+        </div>
+      </div>
+
+      <p className="max-w-[72ch] rounded-xl border border-line bg-surface/60 px-4 py-3 text-[0.8125rem] text-muted">
         The order of rounds follows public candidate reports and changes by team and year. Every
         question here is Witness's own, written for the skill a round tests; none is a company's
-        real question.
+        real question. Companies are shown by their initials, not their logos.
       </p>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {HIRING.map((entry, index) => {
-          const done = Object.keys(saved[entry.id] ?? {}).length;
-          return (
-            <li key={entry.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => open(onNavigate, entry.id)}
-                className="dash-rise fx-card group flex h-full w-full flex-col rounded-2xl border border-line bg-canvas p-5 text-left"
-                style={{ "--dash-delay": `${index * 50}ms` } as CSSProperties}
-              >
-                <span className="flex items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-[1rem] font-bold text-canvas"
-                  >
-                    {entry.company.slice(0, 1)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[1.0625rem] font-semibold">
-                      {entry.company}
-                    </span>
-                    <span className="block truncate text-[0.8125rem] text-muted">{entry.role}</span>
-                  </span>
-                </span>
-                <span className="mt-3 line-clamp-2 text-[0.875rem] text-muted">
-                  {entry.summary}
-                </span>
-                <span
-                  className="mt-4 flex flex-wrap items-center gap-1"
-                  aria-label={`${entry.rounds.length} rounds`}
-                >
-                  {entry.rounds.map((round, at) => (
-                    <span
-                      key={`${round.kind}-${at}`}
-                      title={round.title}
-                      className="rounded-md bg-surface-strong px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-ink/80"
-                    >
-                      {ROUND_ICON[round.kind]}
-                    </span>
-                  ))}
-                </span>
-                <span className="mt-auto flex items-center justify-between gap-2 pt-4 text-[0.75rem] text-muted">
-                  <span>{KIND_LABEL[entry.kind]}</span>
-                  <span>{done > 0 ? `${done} practised` : "Not started"}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+
+      <div id="hire-list" role="tabpanel" aria-labelledby={`hire-kind-${filter}`}>
+        {shown.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line-strong p-6 text-center text-[0.9375rem] text-muted">
+            No company matches “{query}”. Try another name or role.
+          </p>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {shown.map((entry, index) => (
+              <li key={entry.id} className="min-w-0">
+                <JourneyCard
+                  journey={entry}
+                  index={index}
+                  practised={practisedOf(entry, saved)}
+                  target={entry.id === target}
+                  onOpen={() => open(onNavigate, entry.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
+  );
+}
+
+function Checklist({ journey, limit = 4 }: { journey: HiringJourney; limit?: number }) {
+  const taught = journey.skills.filter((skill) => skill.course || practisedBy(skill));
+  const elsewhere = journey.skills.filter((skill) => !skill.course && !practisedBy(skill));
+  return (
+    <span className="block space-y-1">
+      {taught.slice(0, limit).map((skill) => (
+        <span key={skill.name} className="flex gap-2 text-[0.8125rem]">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="mt-0.5 size-4 shrink-0 text-success"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+          </svg>
+          <span className="min-w-0">
+            <span className="sr-only">You learn here: </span>
+            <span className="font-medium">{skill.name}</span>
+            <span className="text-muted">
+              {" "}
+              · {practisedBy(skill) ? `practised ${practisedBy(skill)}` : skill.why}
+            </span>
+          </span>
+        </span>
+      ))}
+      {elsewhere.slice(0, 2).map((skill) => (
+        <span key={skill.name} className="flex gap-2 text-[0.8125rem] text-muted">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="mt-0.5 size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M6 6l8 8M14 6l-8 8" />
+          </svg>
+          <span className="min-w-0">
+            <span className="sr-only">Not taught on Witness yet: </span>
+            {skill.name}
+            <span> · study it elsewhere</span>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function RoundLine({ journey }: { journey: HiringJourney }) {
+  const total = journey.rounds.reduce((sum, round) => sum + round.minutes, 0);
+  return (
+    <span className="block">
+      <span className="flex items-center" aria-hidden="true">
+        {journey.rounds.map((round, at) => (
+          <span key={`${round.kind}-${at}`} className="flex flex-1 items-center last:flex-none">
+            <span
+              title={round.title}
+              className="hire-stop grid h-6 min-w-7 shrink-0 place-items-center rounded-md bg-surface-strong px-1 font-mono text-[0.625rem] font-semibold text-ink/85"
+              style={{ "--hire-i": at } as CSSProperties}
+            >
+              {ROUND_ICON[round.kind]}
+            </span>
+            {at < journey.rounds.length - 1 && (
+              <span
+                className="hire-link mx-0.5 h-px flex-1 bg-line-strong"
+                style={{ "--hire-i": at } as CSSProperties}
+              />
+            )}
+          </span>
+        ))}
+      </span>
+      <span className="mt-1.5 block text-[0.75rem] text-muted">
+        {journey.rounds.length} rounds: {journey.rounds.map((round) => round.title).join(", ")}.
+        About {Math.round(total / 60)} hours in all.
+      </span>
+    </span>
+  );
+}
+
+function JourneyCard({
+  journey,
+  index,
+  practised,
+  target,
+  onOpen,
+}: {
+  journey: HiringJourney;
+  index: number;
+  practised: number;
+  target: boolean;
+  onOpen: () => void;
+}) {
+  const share = Math.min(1, practised / Math.max(1, journey.rounds.length));
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`dash-rise fx-card group flex h-full w-full flex-col rounded-2xl border bg-canvas p-5 text-left ${target ? "border-signal" : "border-line"}`}
+      style={{ "--dash-delay": `${index * 50}ms` } as CSSProperties}
+    >
+      <span className="flex items-start gap-3">
+        <CompanyMark
+          name={journey.company}
+          size="lg"
+          className="transition-transform group-hover:-rotate-3 group-hover:scale-105"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2">
+            <span className="text-[1.125rem] font-semibold break-words">{journey.company}</span>
+            {target && (
+              <span className="rounded-full bg-signal-soft px-2 py-0.5 text-[0.6875rem] font-semibold">
+                Your target
+              </span>
+            )}
+          </span>
+          <span className="block text-[0.8125rem] break-words text-muted">{journey.role}</span>
+          <span className="mt-1 inline-block rounded-full border border-line-strong px-2 py-0.5 text-[0.6875rem] font-medium">
+            {KIND_LABEL[journey.kind]}
+          </span>
+        </span>
+      </span>
+      <span className="mt-3 block text-[0.875rem] text-pretty">{journey.summary}</span>
+      <span className="mt-4 block text-[0.75rem] font-semibold text-muted">What you practise</span>
+      <span className="mt-1.5 block flex-1">
+        <Checklist journey={journey} />
+      </span>
+      <span className="mt-4 block">
+        <RoundLine journey={journey} />
+      </span>
+      <span className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <span
+              className="dash-fill block h-full rounded-full bg-signal"
+              style={{ "--dash-share": `${share * 100}%` } as CSSProperties}
+            />
+          </span>
+          <span className="truncate text-[0.75rem] text-muted">
+            {practised > 0 ? `${practised} practised` : "Not started"}
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold">
+          {practised > 0 ? "Continue" : "Start"}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="size-4 transition-transform group-hover:translate-x-1"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+          </svg>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function TargetCard({
+  journey,
+  practised,
+  onOpen,
+  onClear,
+}: {
+  journey: HiringJourney;
+  practised: number;
+  onOpen: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby="target-title"
+      className="dash-rise fx-aurora relative overflow-hidden rounded-2xl border border-signal/50 bg-canvas p-5 sm:p-7"
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <CompanyMark name={journey.company} size="lg" />
+            <div className="min-w-0">
+              <p className="text-[0.75rem] font-semibold text-muted">Your target</p>
+              <h2
+                id="target-title"
+                className="text-[1.5rem] leading-tight font-semibold tracking-[-0.015em] break-words"
+              >
+                {journey.company}
+              </h2>
+              <p className="text-[0.875rem] text-muted">{journey.role}</p>
+            </div>
+          </div>
+          <p className="mt-3 max-w-[60ch] text-[0.9375rem] text-pretty">{journey.summary}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={onOpen}
+              className="inline-flex h-11 items-center rounded-xl bg-ink px-5 text-[0.9375rem] font-semibold text-canvas transition-transform hover:-translate-y-px"
+            >
+              {practised > 0 ? "Continue the journey" : "Start the journey"}
+            </button>
+            <button
+              type="button"
+              onClick={onClear}
+              className="h-11 px-3 text-[0.875rem] font-medium text-muted hover:text-ink"
+            >
+              Choose another
+            </button>
+          </div>
+        </div>
+        <div className="min-w-0 space-y-4">
+          <div>
+            <p className="text-[0.75rem] font-semibold text-muted">What you practise</p>
+            <div className="mt-1.5">
+              <Checklist journey={journey} limit={6} />
+            </div>
+          </div>
+          <RoundLine journey={journey} />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -231,7 +559,12 @@ function JourneyPage({
         </span>
         All companies
       </button>
-      <TabHeading title={`${journey.company}: ${journey.role}`} lead={journey.summary} />
+      <div className="flex items-start gap-4">
+        <CompanyMark name={journey.company} size="lg" className="mt-1 hidden sm:grid" />
+        <div className="min-w-0 flex-1">
+          <TabHeading title={`${journey.company}: ${journey.role}`} lead={journey.summary} />
+        </div>
+      </div>
 
       <section aria-labelledby={`${ids}-skills`} className="dash-rise">
         <h2
@@ -247,8 +580,47 @@ function JourneyPage({
               key={skill.name}
               className="min-w-0 rounded-xl border border-line bg-canvas px-4 py-3"
             >
-              <p className="font-semibold break-words">{skill.name}</p>
-              <p className="text-[0.8125rem] text-muted">{skill.why}</p>
+              <p className="flex items-start gap-2 font-semibold break-words">
+                {skill.course ? (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    className="mt-0.5 size-4 shrink-0 text-success"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                  </svg>
+                ) : (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    className="mt-0.5 size-4 shrink-0 text-muted"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  >
+                    <path d="M6 6l8 8M14 6l-8 8" />
+                  </svg>
+                )}
+                <span className="min-w-0">
+                  <span className="sr-only">
+                    {skill.course ? "Taught on Witness: " : "Not taught on Witness yet: "}
+                  </span>
+                  {skill.name}
+                </span>
+              </p>
+              <p className="pl-6 text-[0.8125rem] text-muted">
+                {skill.why}
+                {!skill.course &&
+                  (practisedBy(skill)
+                    ? `. Practised ${practisedBy(skill)}.`
+                    : ". Study it elsewhere for now.")}
+              </p>
               {skill.course && (
                 <button
                   type="button"
