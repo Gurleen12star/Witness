@@ -10,6 +10,8 @@ import {
   type TestState,
 } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
+import { getPracticeTask } from "@witness/content/practice";
+import { getPracticePrivate } from "@witness/content/practice/private";
 import {
   hideDetails,
   summariseIntegrity,
@@ -40,6 +42,10 @@ const GRACE_SECONDS = 30;
 
 type Row = Selectable<TestSessionsTable>;
 
+/** A test's question: a course task, or a practice problem (a company assessment uses those). */
+const questionTask = (id: string) => getTask(id) ?? getPracticeTask(id);
+const questionSecret = (id: string) => getTaskPrivate(id) ?? getPracticePrivate(id);
+
 const testFor = (testId: string) => {
   const found = findTest(testId);
   if (!found || found.test.sets.length === 0) throw notFound("That test doesn't exist.");
@@ -68,7 +74,7 @@ function sessionView(
     deadlineAt: row.deadline_at.toISOString(),
     tabLeaves: row.tab_leaves,
     questions: row.task_ids.flatMap((id) => {
-      const task = getTask(id);
+      const task = questionTask(id);
       return task ? [toTestQuestion(task)] : [];
     }),
     answers: row.answers,
@@ -170,7 +176,7 @@ export async function startTest(
         task_ids: taskIds,
         answers: jsonb(
           Object.fromEntries(
-            taskIds.map((id) => [id, { files: getTask(id)?.starter ?? {}, flowchart: null }]),
+            taskIds.map((id) => [id, { files: questionTask(id)?.starter ?? {}, flowchart: null }]),
           ),
         ),
         started_at: now,
@@ -247,8 +253,8 @@ async function finish(
   const { test, placement } = testFor(row.test_id);
   const questions: TestResult["questions"] = [];
   for (const taskId of row.task_ids) {
-    const task = getTask(taskId);
-    const secret = getTaskPrivate(taskId);
+    const task = questionTask(taskId);
+    const secret = questionSecret(taskId);
     if (!task || !secret) continue;
     const answer = row.answers[taskId] ?? { files: task.starter, flowchart: null };
     const graded = await grader.grade(
@@ -453,7 +459,7 @@ export async function resultOf(
     const entry = (row.results ?? {})[taskId];
     return {
       taskId,
-      title: getTask(taskId)?.title ?? taskId,
+      title: questionTask(taskId)?.title ?? taskId,
       points: entry?.points ?? 0,
       max: entry?.max ?? 0,
       results: entry?.results ?? [],

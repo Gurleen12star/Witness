@@ -67,6 +67,7 @@ import { SERVER_LESSONS } from "./server/lessons.js";
 import { AI_LESSONS, AI_TASKS } from "./ai/index.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
+import { getOaTest } from "./hiring.js";
 import { getPlacement, type PlacementTest, type PlacementView } from "./placement.js";
 
 export {
@@ -128,6 +129,17 @@ export {
 } from "./placement.js";
 export type { PlacementTest, PlacementView } from "./placement.js";
 export { BOILERPLATE, EXPLAIN, explainAt } from "./explain.js";
+export {
+  getHiring,
+  getOaTest,
+  HIRING,
+  OA_TESTS,
+  ROUND_PROMPTS,
+  type HiringJourney,
+  type HiringRound,
+  type HiringRoundKind,
+  type HiringSkill,
+} from "./hiring.js";
 export { changedLines, coachRule, mayWrite, REPO_ASSISTS, type RepoAssist } from "./coach.js";
 export { offlineCoach } from "./offline-coach.js";
 export { WITTY_PERSONA } from "./companion.js";
@@ -447,6 +459,12 @@ export function findTest(
   if (placement) {
     const course = getCourse(placement.courseId);
     return course ? { course, level: null, test: placement, placement } : undefined;
+  }
+  // A company's online assessment: practice problems on a clock, filed under JavaScript.
+  const assessment = getOaTest(testId);
+  if (assessment) {
+    const course = getCourse("javascript");
+    return course ? { course, level: null, test: assessment } : undefined;
   }
   return findCourseTest(testId);
 }

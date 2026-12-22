@@ -20,6 +20,7 @@ export const TABS = [
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
   { id: "repo", label: "Repo round" },
+  { id: "hiring", label: "Hiring" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },
 ] as const;
@@ -75,7 +76,8 @@ export function searchFor(route: Route): string {
   if (route.tab === "practice" && route.practiceCourse) params.set("topic", route.practiceCourse);
   if (route.tab === "roadmaps" && route.interview) params.set("interview", route.interview);
   else if (route.tab === "roadmaps" && route.roadmap) params.set("map", route.roadmap);
-  if (route.tab === "repo" && route.round) params.set("round", route.round);
+  if ((route.tab === "repo" || route.tab === "hiring") && route.round)
+    params.set("round", route.round);
   const text = params.toString();
   return text ? `?${text}` : "?";
 }

@@ -19,6 +19,9 @@ const PracticeTab = lazy(() =>
   import("./PracticeTab").then((module) => ({ default: module.PracticeTab })),
 );
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
+const HiringTab = lazy(() =>
+  import("@/features/hiring/HiringTab").then((module) => ({ default: module.HiringTab })),
+);
 const ProgressTab = lazy(() =>
   import("./ProgressTab").then((module) => ({ default: module.ProgressTab })),
 );
@@ -36,6 +39,7 @@ function preloadTabs() {
     void import("./RoadmapsTab");
     void import("./PracticeTab");
     void import("./RepoTab");
+    void import("@/features/hiring/HiringTab");
     void import("./ProgressTab");
     void import("./ProfileTab");
   };
@@ -235,6 +239,9 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               onNavigate={navigate}
               onEnrol={enrol}
             />
+          )}
+          {route.tab === "hiring" && (
+            <HiringTab data={data} journey={route.round ?? null} onNavigate={navigate} />
           )}
           {route.tab === "repo" && (
             <RepoTab data={data} round={route.round ?? null} onNavigate={navigate} />

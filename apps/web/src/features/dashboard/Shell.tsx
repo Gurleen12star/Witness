@@ -59,7 +59,7 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
         Skip to the content
       </a>
       <header className="dash-header sticky top-0 z-30 border-b border-line bg-canvas/[0.97] supports-[backdrop-filter]:bg-canvas/75">
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-2 px-3 sm:gap-3 sm:px-6">
           <Logo href={pageHref("home", { from: "dashboard" })} />
           <div className="hidden md:block">
             <TrackSwitch current="full_stack" from="dashboard" />
@@ -67,21 +67,22 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
           <TabBar
             route={route}
             go={go}
-            className="ml-4 hidden xl:flex"
+            className="ml-1 hidden xl:flex 2xl:ml-4"
             menuOpen={Boolean(menu)}
             onMenu={toggleMenu}
           />
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {preview && (
               <span
-                className="hidden text-[0.75rem] text-muted lg:inline"
+                className="hidden text-[0.75rem] text-muted lg:inline xl:hidden min-[1760px]:inline"
                 title="Progress is kept in this browser only"
               >
                 Preview
               </span>
             )}
             {/* On the narrowest phones the bar has no room; the landing page keeps the switch. */}
-            <MotionToggle className="hidden min-[380px]:inline-flex" />
+            {/* Beside the full tab bar there's room for it only on the widest screens. */}
+            <MotionToggle className="hidden min-[380px]:inline-flex xl:hidden min-[1760px]:inline-flex" />
             <ThemeToggle />
             <a
               href={workspaceHref()}
@@ -99,8 +100,9 @@ export function Shell({ route, onNavigate, name, preview, data, children }: Prop
               >
                 <path d="m7 6-4 4 4 4M13 6l4 4-4 4" />
               </svg>
-              <span className="hidden sm:inline">Open workspace</span>
+              <span className="hidden sm:inline xl:hidden min-[1760px]:inline">Open workspace</span>
               <span className="sr-only min-[380px]:not-sr-only sm:hidden">Code</span>
+              <span className="sr-only xl:not-sr-only min-[1760px]:sr-only">Code</span>
             </a>
             <a
               href={`?tab=profile`}
@@ -184,7 +186,7 @@ function TabBar({
                   href={searchFor({ tab: tab.id, course: null, practiceCourse: null })}
                   onClick={go(tab.id)}
                   aria-current={open ? "page" : undefined}
-                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
+                  className={`relative flex h-11 items-center rounded-md px-3 text-[0.875rem] font-medium whitespace-nowrap transition-colors xl:h-14 xl:px-2 2xl:px-3 ${tab.id === "learn" ? "pr-1.5" : ""} ${open ? "text-ink" : "text-muted hover:text-ink"}`}
                 >
                   {tab.label}
                 </a>

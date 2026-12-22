@@ -452,6 +452,24 @@ describe("tests: timed, one set at a time, results after", () => {
   const good =
     '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Code Club</title></head><body><h1>Code Club</h1><p>We build things.</p><ul><li>Monday</li><li>Wednesday</li><li>Friday</li></ul><a href="join.html">Join the club</a></body></html>';
 
+  it("runs a company's online assessment from practice problems, graded on submit", async () => {
+    const c = await student();
+    expect((await c.get("/learn/tests/oa-microsoft-sde")).json().test.status).toBe("ready");
+    const session = (await c.post("/learn/tests/oa-microsoft-sde/start")).json().session;
+    expect(session.questions.map((question: { id: string }) => question.id)).toEqual([
+      "p-js-two-sum",
+      "p-js-longest-unique-substring",
+      "p-js-merge-intervals",
+    ]);
+    expect(JSON.stringify(session)).not.toMatch(/hiddenChecks|solution/);
+    expect(new Date(session.deadlineAt).getTime() - new Date(session.startedAt).getTime()).toBe(
+      90 * 60 * 1000,
+    );
+    const result = (await c.post(`/learn/test-sessions/${session.id}/submit`)).json().result;
+    expect(result.passed).toBe(false);
+    expect(result.questions).toHaveLength(3);
+  });
+
   it("opens at once, runs to a deadline, and shows results only once submitted", async () => {
     const c = await student();
     await html(c);

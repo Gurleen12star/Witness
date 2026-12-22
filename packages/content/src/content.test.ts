@@ -25,6 +25,8 @@ import {
   BOILERPLATE,
   EXPLAIN,
   explainAt,
+  HIRING,
+  ROUND_PROMPTS,
   findModule,
   findTest,
   getLesson,
@@ -394,5 +396,29 @@ describe("explainAt", () => {
   });
   it("keeps every boilerplate explanation short", () => {
     for (const entry of BOILERPLATE) expect(entry.meaning.length).toBeLessThan(120);
+  });
+});
+
+describe("hiring journeys", () => {
+  it("each has skills, rounds that start with its assessment, and a runnable test", async () => {
+    const { getPracticeTask } = await import("./practice/index.js");
+    expect(HIRING.length).toBeGreaterThanOrEqual(10);
+    for (const journey of HIRING) {
+      expect(journey.skills.length).toBeGreaterThan(1);
+      expect(journey.rounds[0]?.kind).toBe("oa");
+      const test = findTest(journey.oa.testId);
+      expect(test?.test.sets.length).toBe(2);
+      for (const set of test?.test.sets ?? []) {
+        expect(set).toHaveLength(3);
+        for (const id of set) expect(getPracticeTask(id), id).toBeDefined();
+      }
+    }
+    expect(new Set(HIRING.map((journey) => journey.id)).size).toBe(HIRING.length);
+  });
+  it("asks every interview round's questions in our own words", () => {
+    for (const prompts of Object.values(ROUND_PROMPTS)) {
+      expect(prompts.length).toBeGreaterThanOrEqual(4);
+      for (const prompt of prompts) expect(prompt.endsWith("?") || prompt.endsWith(".")).toBe(true);
+    }
   });
 });

@@ -867,17 +867,22 @@ export function localSource(): LearnSource {
         await settleExpired(testId);
         return testState(testId);
       },
-      start(testId) {
+      async start(testId) {
         const state = testState(testId);
-        if (state.session) return Promise.resolve(state.session);
+        if (state.session) return state.session;
         if (state.status === "locked")
-          return Promise.reject(new LearnError("refused", "Finish the lessons before this test."));
+          throw new LearnError("refused", "Finish the lessons before this test.");
         if (state.status === "waiting")
-          return Promise.reject(
-            new LearnError("refused", "You can retake this test a day after your last try."),
-          );
+          throw new LearnError("refused", "You can retake this test a day after your last try.");
         const found = findTest(testId);
-        if (!found) return Promise.reject(notFound("test"));
+        if (!found) throw notFound("test");
+        // A company assessment draws on the practice bank, which loads only when it's needed.
+        const bank = (
+          await Promise.all(
+            found.test.sets.flat().some((id) => id.startsWith("p-")) ? [loadPracticeBank()] : [],
+          )
+        )[0];
+        const getQuestion = (id: string) => getTask(id) ?? bank?.getPracticeTask(id);
         const ids = found.test.sets[state.attempts.length % found.test.sets.length] ?? [];
         const now = new Date();
         const session: TestSession = {
@@ -887,17 +892,17 @@ export function localSource(): LearnSource {
           deadlineAt: new Date(now.getTime() + found.test.minutes * 60_000).toISOString(),
           tabLeaves: 0,
           questions: ids.flatMap((id) => {
-            const task = getTask(id);
+            const task = getQuestion(id);
             return task ? [toTestQuestion(task)] : [];
           }),
           answers: Object.fromEntries(
-            ids.map((id) => [id, { files: getTask(id)?.starter ?? {}, flowchart: null }]),
+            ids.map((id) => [id, { files: getQuestion(id)?.starter ?? {}, flowchart: null }]),
           ),
         };
         const tests = loadTests();
         tests.sessions.push(session);
         storeTests(tests);
-        return Promise.resolve(session);
+        return session;
       },
       save(sessionId, taskId, draft) {
         const tests = loadTests();
