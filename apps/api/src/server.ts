@@ -2,6 +2,7 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/db.js";
 import { systemClock } from "./lib/clock.js";
+import { scheduleSweep } from "./lib/housekeeping.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
@@ -48,6 +49,12 @@ const app = await buildApp(
   registerRoutes,
 );
 app.deps.mailer = createMailer(config, app.log);
+// Expired sessions, tokens and rate-limit counters are swept every ten minutes.
+const stopSweep = scheduleSweep(
+  db,
+  () => systemClock.now(),
+  (error) => { app.log.error({ err: error }, "housekeeping sweep failed"); },
+);
 
 /*
  * Graceful shutdown: on SIGTERM (a deploy or scale-in) stop taking new requests, let the ones in
@@ -57,6 +64,7 @@ let closing = false;
 async function shutdown(signal: string) {
   if (closing) process.exit(1);
   closing = true;
+  stopSweep();
   app.log.info({ signal }, "shutting down");
   const force = setTimeout(() => process.exit(1), 25_000);
   force.unref();
