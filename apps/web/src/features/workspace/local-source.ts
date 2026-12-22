@@ -54,6 +54,9 @@ import {
   type AiDraft,
   buildPlan,
   flowchartProblems,
+  followUpFor,
+  scoreInterview,
+  watchCode,
   hideDetails,
   HINT_COSTS,
   isFilePath,
@@ -1004,6 +1007,31 @@ export function localSource(): LearnSource {
       },
       voice() {
         return Promise.resolve({ available: false as const });
+      },
+      // The preview has no language model: Witty uses its built-in judgement.
+      async watch(input) {
+        const task = await openTask(input.refId).catch(() => undefined);
+        const lesson = lessonById(input.refId);
+        return watchCode({
+          signal: input.signal,
+          mode: lesson ? "lesson" : task?.moduleId === REPO_MODULE ? "repo" : "task",
+          files: input.files,
+          activeFile: input.activeFile,
+          starter: task?.starter ?? {},
+          idleSeconds: input.idleSeconds,
+          run: input.run,
+        });
+      },
+      interviewTurn(input) {
+        return Promise.resolve({
+          verdict: null,
+          why: "",
+          followUp: input.followUp ? null : followUpFor(input.kind, input.question, input.answer),
+          coach: "",
+        });
+      },
+      interviewReport(input) {
+        return Promise.resolve(scoreInterview(input.kind, input.turns));
       },
     },
     saveDraft(taskId, draft) {

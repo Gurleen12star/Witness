@@ -42,6 +42,10 @@ type Props = {
   onClose?: (() => void) | undefined;
   /** Repo rounds: the ways Witty may help. A timed test allows Ask only. */
   assists?: readonly RepoAssist[] | undefined;
+  /** Something Witty noticed while watching the code: shown as its own message. */
+  nudge?: { id: string; text: string } | null | undefined;
+  /** "Is my code right so far?": Witty checks the code now. */
+  onCheck?: (() => void) | undefined;
 };
 
 type Shown = CoachMessage & { edit?: CoachEdit | undefined };
@@ -106,6 +110,8 @@ export function WittyPanel({
   celebrate,
   onClose,
   assists,
+  nudge,
+  onCheck,
 }: Props) {
   const [messages, setMessages] = useState<Shown[]>([]);
   const [draft, setDraft] = useState("");
@@ -163,6 +169,20 @@ export function WittyPanel({
     },
     [],
   );
+
+  // What Witty noticed while watching joins the conversation, once each.
+  const shownNudge = useRef<string | null>(null);
+  useEffect(() => {
+    if (!nudge || shownNudge.current === nudge.id) return;
+    shownNudge.current = nudge.id;
+    const at = new Date().toISOString();
+    queueMicrotask(() =>
+      setMessages((current) => [
+        ...current,
+        { id: `n-${nudge.id}`, role: "witty", text: nudge.text, at },
+      ]),
+    );
+  }, [nudge]);
 
   const send = useCallback(
     async (question: string, spoken: boolean) => {
@@ -584,8 +604,28 @@ export function WittyPanel({
             )}
           </ol>
 
+          {onCheck && !off && messages.length > 0 && (
+            <div className="flex shrink-0 px-4 pb-2">
+              <button
+                type="button"
+                onClick={onCheck}
+                className="rounded-full border border-line-strong px-2.5 py-1 text-[0.75rem] text-ink hover:border-ink"
+              >
+                Is my code right so far?
+              </button>
+            </div>
+          )}
           {messages.length === 0 && (
             <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
+              {onCheck && !off && (
+                <button
+                  type="button"
+                  onClick={onCheck}
+                  className="rounded-full border border-signal/60 bg-signal-soft px-2.5 py-1 text-[0.75rem] font-medium text-ink hover:border-signal"
+                >
+                  Is my code right so far?
+                </button>
+              )}
               {suggestionsFor(mode, refId, assist).map((suggestion) => (
                 <button
                   key={suggestion}

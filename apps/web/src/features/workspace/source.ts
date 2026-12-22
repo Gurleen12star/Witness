@@ -20,6 +20,12 @@ import type {
   Workspace,
 } from "@witness/content";
 import type {
+  InterviewKind,
+  InterviewReport,
+  Turn,
+  Verdict,
+  WatchReply,
+  WatchSignal,
   AiAnswers,
   AiDraft,
   BoardEntry,
@@ -123,8 +129,43 @@ export interface LearnSource {
     forget(): Promise<void>;
     /** A voice session with Azure GPT Realtime, where the API has it. */
     voice(refId: string): Promise<VoiceSession>;
+    /** Witty looks at the code so far and decides whether to say something. */
+    watch(input: WatchRequest): Promise<WatchReply>;
+    /** One interview turn: a verdict on the answer and an adaptive follow-up. */
+    interviewTurn(input: InterviewTurnRequest): Promise<InterviewTurnReply>;
+    /** The report at the end of an interview round. */
+    interviewReport(input: InterviewReportRequest): Promise<InterviewReport>;
   };
 }
+
+export type WatchRequest = {
+  refId: string;
+  files: Files;
+  activeFile: string;
+  cursorLine: number;
+  run: CoachRun | null;
+  signal: WatchSignal;
+  idleSeconds: number;
+};
+
+export type InterviewTurnRequest = {
+  kind: InterviewKind;
+  round: string;
+  question: string;
+  answer: string;
+  code?: string;
+  followUp: boolean;
+  history: Turn[];
+};
+
+export type InterviewTurnReply = {
+  verdict: Verdict;
+  why: string;
+  followUp: string | null;
+  coach: string;
+};
+
+export type InterviewReportRequest = { kind: InterviewKind; round: string; turns: Turn[] };
 
 export type Walkthrough = {
   steps: string[];
@@ -439,9 +480,36 @@ export function remoteSource(config: AuthConfig): LearnSource {
       },
       voice: async (refId) =>
         (await call<{ voice: VoiceSession }>(config, "coach/voice", post({ refId }))).voice,
+      watch: async (input) =>
+        (await call<{ watch: WatchReply }>(config, "coach/watch", post(input))).watch,
+      interviewTurn: async (input) =>
+        (
+          await call<{ turn: InterviewTurnReply }>(
+            config,
+            "coach/interview/turn",
+            post({ ...input, history: input.history.map(wireTurn) }),
+          )
+        ).turn,
+      interviewReport: async (input) =>
+        (
+          await call<{ report: InterviewReport }>(
+            config,
+            "coach/interview/report",
+            post({ ...input, turns: input.turns.map(wireTurn) }),
+          )
+        ).report,
     },
   };
 }
+
+/** A turn as the API takes it: no reasons, which are the interviewer's own. */
+const wireTurn = ({ question, answer, code, followUp, verdict }: Turn) => ({
+  question,
+  answer,
+  ...(code ? { code } : {}),
+  ...(followUp ? { followUp } : {}),
+  ...(verdict !== undefined ? { verdict } : {}),
+});
 
 /**
  * The source for this build. The preview's source (and the content it bundles, hints included)

@@ -10,11 +10,17 @@ import { useId, useState, type CSSProperties } from "react";
 import type { DashboardData } from "@/features/dashboard/DashboardPage";
 import { taskHref, testHref, type Route } from "@/features/dashboard/model";
 import { TabHeading, Words } from "@/features/dashboard/parts";
+import type { LearnSource } from "@/features/workspace/source";
 import { InterviewRoom } from "./InterviewRoom";
-import { projectQuestions, type InterviewKind, type InterviewReport } from "./interviewer";
+import { projectQuestions, type InterviewKind, type InterviewReport } from "@witness/shared";
 import { readZip, ZipError } from "./zip";
 
-type Props = { data: DashboardData; journey: string | null; onNavigate: (route: Route) => void };
+type Props = {
+  data: DashboardData;
+  source: LearnSource;
+  journey: string | null;
+  onNavigate: (route: Route) => void;
+};
 
 const KIND_LABEL: Record<HiringJourney["kind"], string> = {
   product: "Product company",
@@ -61,9 +67,10 @@ const open = (onNavigate: Props["onNavigate"], round: string | null) =>
   onNavigate({ tab: "hiring", course: null, practiceCourse: null, round });
 
 /** The Hiring tab: a company's whole process, round by round, practised and then tested. */
-export function HiringTab({ data, journey, onNavigate }: Props) {
+export function HiringTab({ data, source, journey, onNavigate }: Props) {
   const found = journey ? getHiring(journey) : undefined;
-  if (found) return <JourneyPage data={data} journey={found} onNavigate={onNavigate} />;
+  if (found)
+    return <JourneyPage data={data} source={source} journey={found} onNavigate={onNavigate} />;
   const saved = loadSaved();
   return (
     <div className="space-y-8">
@@ -142,10 +149,12 @@ type Room = {
 
 function JourneyPage({
   data,
+  source,
   journey,
   onNavigate,
 }: {
   data: DashboardData;
+  source: LearnSource;
   journey: HiringJourney;
   onNavigate: Props["onNavigate"];
 }) {
@@ -185,6 +194,7 @@ function JourneyPage({
       <div className="space-y-4">
         <InterviewRoom
           key={room.key + room.mode}
+          source={source}
           title={`${journey.company}: ${room.title}`}
           kind={room.kind}
           prompts={room.prompts}

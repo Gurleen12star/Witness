@@ -32,6 +32,7 @@ import { referenceLines } from "./editor/ghost";
 import { ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
 import { WittyPanel } from "./coach/WittyPanel";
+import { useMentor } from "./coach/useMentor";
 import type { LineMark } from "./editor/CodeEditor";
 import type { RunResult } from "./run/runner";
 import { LessonPanel } from "./LessonPanel";
@@ -621,6 +622,16 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const share = course ? courseShare(course, data.progress) : 0;
   const mode =
     content.kind === "task" ? (content.task.moduleId === REPO_MODULE ? "repo" : "task") : "lesson";
+  // Witty watches the code like a mentor beside the student: in lessons and tasks, never in tests.
+  const mentor = useMentor({
+    source,
+    refId: content.kind === "task" || content.kind === "lesson" ? (view?.id ?? null) : null,
+    enabled: (content.kind === "task" || content.kind === "lesson") && !testRunning && !quiet,
+    files: editor.files,
+    activeFile: cursor.file,
+    cursorLine: cursor.line,
+    run: coachRun,
+  });
 
   const codeEditor = (
     <CodeArea
@@ -693,6 +704,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       celebrate={celebrate}
       onClose={() => changeLayout({ coach: false })}
       assists={repoTestMode ? ["ask"] : undefined}
+      nudge={repoTestMode ? null : mentor.nudge}
+      onCheck={repoTestMode ? undefined : mentor.check}
     />
   );
   const repoTask = content.kind === "task" && mode === "repo" ? content : null;

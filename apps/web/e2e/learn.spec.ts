@@ -437,6 +437,23 @@ test.describe("writing and running code", () => {
     await expect(page.getByRole("status").filter({ hasText: "developer console" })).toBeVisible();
   });
 
+  test("Witty watches the code: one line written, it says whether that line is right", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await skipTour(page);
+    await page.goto("/learn/?task=js-2-medium");
+    // The editor closes the brace itself.
+    await typeCode(page, "function largest(a, b, c) {\nlet best = a;");
+    await page.getByRole("button", { name: "Is my code right so far?" }).click();
+    const talk = page.getByRole("list", { name: "Conversation with Witty" });
+    await expect(talk.getByText(/looks fine as far as it goes/)).toBeVisible();
+    // A renamed function is caught before any run.
+    await typeCode(page, "function biggest(a, b, c) {\nreturn a;");
+    await page.getByRole("button", { name: "Is my code right so far?" }).click();
+    await expect(talk.getByText(/The tests call `largest`|The tests call largest/)).toBeVisible();
+  });
+
   test("the shortcuts open with ? and close with Escape", async ({ page }) => {
     await doneLessons(page, []);
     await page.goto("/learn/?lesson=html-1-1");

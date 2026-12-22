@@ -113,8 +113,18 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
     "First I would use a hash map because lookups are O(1), so one pass is linear time. The trade-off is extra memory. I would test an empty array and duplicates.",
   );
   await page.getByRole("button", { name: "Send answer" }).click();
+  // Pasting into an answer is refused, and noted in the report.
+  await answer.evaluate((element) =>
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true })),
+  );
+  await expect(page.getByText(/Pasting is off in interviews/)).toBeVisible();
   await page.getByRole("button", { name: "End and see the report" }).click();
   await expect(page.getByText("Witty's report", { exact: false })).toBeVisible();
+  // The long answer filled in at once by the test reads as a burst too: both are reported.
+  await expect(
+    page.getByText(/^Integrity: (a few things were noted|flagged for review)$/),
+  ).toBeVisible();
+  await expect(page.getByText(/Pasting into an answer was tried: 1/)).toBeVisible();
   for (const line of ["Problem solving", "Communication", "Depth", "Judgment"]) {
     await expect(page.getByText(line, { exact: true })).toBeVisible();
   }
@@ -122,6 +132,15 @@ test("a company journey: skills, rounds, a practice interview with a follow-up, 
   await expectAccessible(page, "interview report");
   await page.getByRole("button", { name: "Back to the journey" }).click();
   await expect(page.getByText(/best \d+\/100/).first()).toBeVisible();
+
+  // A mock starts with its rules: full screen, no pasting, leaving the tab is counted.
+  await page.getByRole("button", { name: "Mock interview" }).first().click();
+  await expect(page.getByText(/the third time ends the interview/)).toBeVisible();
+  await page.waitForTimeout(900); // The panel rises in; check contrast once it has.
+  await expectAccessible(page, "mock rules");
+  await page.getByRole("button", { name: "Start the mock" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("button", { name: "Leave" }).click();
 
   // A project zip is read in the browser and turned into questions about it.
   await page

@@ -241,7 +241,12 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
             />
           )}
           {route.tab === "hiring" && (
-            <HiringTab data={data} journey={route.round ?? null} onNavigate={navigate} />
+            <HiringTab
+              data={data}
+              source={source}
+              journey={route.round ?? null}
+              onNavigate={navigate}
+            />
           )}
           {route.tab === "repo" && (
             <RepoTab data={data} round={route.round ?? null} onNavigate={navigate} />
