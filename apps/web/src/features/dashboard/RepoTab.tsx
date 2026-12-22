@@ -4,7 +4,7 @@ import type { Difficulty } from "@witness/shared";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
-import { taskHref, type Route } from "./model";
+import { taskHref, workspaceHref, type Route } from "./model";
 import { DifficultyLabel, DoneMark, Panel, Pill, TabHeading, Words } from "./parts";
 
 type Props = { data: DashboardData; round: string | null; onNavigate: (route: Route) => void };
@@ -412,18 +412,47 @@ function RoundPage({
         All rounds
       </button>
 
-      <TabHeading title={`${round.company}: ${round.title}`} lead={round.summary}>
-        <a
-          href={taskHref(round.taskId)}
-          className="inline-flex h-11 items-center rounded-xl bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal"
+      <TabHeading title={`${round.company}: ${round.title}`} lead={round.summary} />
+
+      <section aria-label="Practice or test" className="grid gap-4 sm:grid-cols-2">
+        <div className="dash-rise flex min-w-0 flex-col rounded-2xl border border-line bg-canvas p-5">
+          <p className="text-[0.75rem] font-semibold text-success">Practice</p>
+          <h2 className="mt-1 text-[1.0625rem] font-semibold">Learn the repository with Witty</h2>
+          <ul className="mt-2 grid gap-1 text-[0.8125rem] text-muted">
+            <li>Witty in Ask, Plan and Agent modes</li>
+            <li>Hints, the logic coach and the step-by-step help</li>
+            <li>No clock: take as long as you need</li>
+          </ul>
+          <a
+            href={taskHref(round.taskId)}
+            className="mt-4 inline-flex h-11 items-center justify-center self-start rounded-xl border border-line-strong px-5 text-[0.9375rem] font-semibold text-ink hover:border-ink"
+          >
+            {status?.solved
+              ? "Practise again"
+              : status
+                ? "Continue practising"
+                : "Start practising"}
+          </a>
+        </div>
+        <div
+          className="dash-rise flex min-w-0 flex-col rounded-2xl border border-signal/40 bg-canvas p-5"
+          style={{ "--dash-delay": "90ms" } as CSSProperties}
         >
-          {status?.solved
-            ? "Open the repository again"
-            : status
-              ? "Continue the round"
-              : "Start the round"}
-        </a>
-      </TabHeading>
+          <p className="text-[0.75rem] font-semibold text-signal">Test</p>
+          <h2 className="mt-1 text-[1.0625rem] font-semibold">Take it like the real round</h2>
+          <ul className="mt-2 grid gap-1 text-[0.8125rem] text-muted">
+            <li>{round.minutes} minutes on a clock; it submits itself at zero</li>
+            <li>The assistant only explains (Ask), as in most company rounds</li>
+            <li>No hints and no pasting; leaving the tab is noted</li>
+          </ul>
+          <a
+            href={workspaceHref(`?task=${encodeURIComponent(round.taskId)}&round=test`)}
+            className="mt-4 inline-flex h-11 items-center justify-center self-start rounded-xl bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal"
+          >
+            Start the test
+          </a>
+        </div>
+      </section>
 
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <Panel className="p-5 sm:p-6" label="The repository">

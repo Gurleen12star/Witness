@@ -6,6 +6,8 @@ type Props = {
   back: string;
   /** The repository's name, as a clone would call it. */
   repo: string;
+  /** Practice or a timed test, shown beside the repository's name. */
+  round?: "practice" | "test";
   /** The task's clock. */
   clock: ReactNode;
   /** Hint, Run checks and Submit. */
@@ -26,6 +28,7 @@ const iconButton =
 export function RepoTopBar({
   back,
   repo,
+  round,
   clock,
   controls,
   assistant,
@@ -33,7 +36,9 @@ export function RepoTopBar({
   onShortcuts,
 }: Props) {
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line bg-canvas px-2 sm:px-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    <header
+      className={`grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-line bg-canvas px-2 sm:px-3 md:h-14 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-0 ${round === "test" ? "min-h-14 py-1.5" : "h-14"}`}
+    >
       <nav aria-label="Breadcrumb" className="min-w-0">
         <ol className="flex min-w-0 items-center gap-1 text-[0.875rem]">
           <li className="shrink-0">
@@ -72,15 +77,25 @@ export function RepoTopBar({
             <span className="truncate font-mono text-[0.8125rem] font-semibold text-ink">
               {repo}
             </span>
+            {round && (
+              <span
+                className={`ml-1 shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${round === "test" ? "bg-signal text-on-signal" : "bg-surface-strong text-ink"}`}
+              >
+                {round === "test" ? "Test" : "Practice"}
+              </span>
+            )}
           </li>
         </ol>
       </nav>
 
-      <div className="hidden justify-center md:flex">
+      {/* A test's countdown shows on phones too: time left must always be in sight. */}
+      <div className={`justify-center ${round === "test" ? "flex" : "hidden md:flex"}`}>
         <div className="rounded-full border border-line bg-surface/60 px-1.5">{clock}</div>
       </div>
 
-      <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-1.5">
+      <div
+        className={`flex min-w-0 items-center justify-end gap-1 sm:gap-1.5 ${round === "test" ? "max-md:col-span-2" : ""}`}
+      >
         <div className="hidden items-center lg:flex">
           <button
             type="button"

@@ -40,6 +40,8 @@ type Props = {
   /** Set when the task was just solved, for a moment of joy. */
   celebrate: number;
   onClose?: (() => void) | undefined;
+  /** Repo rounds: the ways Witty may help. A timed test allows Ask only. */
+  assists?: readonly RepoAssist[] | undefined;
 };
 
 type Shown = CoachMessage & { edit?: CoachEdit | undefined };
@@ -103,6 +105,7 @@ export function WittyPanel({
   onUndo,
   celebrate,
   onClose,
+  assists,
 }: Props) {
   const [messages, setMessages] = useState<Shown[]>([]);
   const [draft, setDraft] = useState("");
@@ -460,7 +463,7 @@ export function WittyPanel({
           aria-label="How Witty helps"
           className="mx-3 mt-3 grid shrink-0 grid-cols-3 gap-1 rounded-lg bg-surface p-1"
         >
-          {ASSISTS.map((entry) => (
+          {ASSISTS.filter((entry) => !assists || assists.includes(entry.id)).map((entry) => (
             <button
               key={entry.id}
               type="button"

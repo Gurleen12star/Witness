@@ -1,9 +1,12 @@
+import type { Files } from "@witness/shared";
 import type { PublicTask, TaskProgress } from "@witness/content";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { LessonBlocks } from "./blocks/LessonBlocks";
 import { RichText } from "./blocks/RichText";
 import { FileIcon } from "./CodeArea";
 import { Difficulty } from "./CourseDrawer";
+import { Playground } from "./Playground";
+import { RepoArchitecture } from "./RepoArchitecture";
 
 type Block = PublicTask["statement"][number];
 
@@ -117,15 +120,36 @@ type Props = {
   submitted: boolean;
   /** Hints taken, and the step-by-step help. */
   help: ReactNode;
+  /** The repository's files as they are now, for the architecture view. */
+  files: Files;
+  /** "test": the timed round, where the step-by-step help is hidden. */
+  round?: "practice" | "test";
+};
+
+type BriefTab = "description" | "architecture" | "playground" | "submissions";
+const TAB_LABEL: Record<BriefTab, string> = {
+  description: "Description",
+  architecture: "Architecture",
+  playground: "Playground",
+  submissions: "Submissions",
 };
 
 /**
  * A repo round's brief, beside the editor: the ticket as numbered requirements, the API the
  * checks call, the checks themselves and a map of the repository. Submissions sit in a tab.
  */
-export function RepoBrief({ task, progress, onOpenFile, submissions, submitted, help }: Props) {
+export function RepoBrief({
+  task,
+  progress,
+  onOpenFile,
+  submissions,
+  submitted,
+  help,
+  files,
+  round = "practice",
+}: Props) {
   const ids = useId();
-  const [tab, setTab] = useState<"description" | "submissions">("description");
+  const [tab, setTab] = useState<BriefTab>("description");
   const { intro, sections } = useMemo(() => briefOf(task.statement), [task.statement]);
   const calls = useMemo(
     () => task.visibleChecks.map((check) => ({ label: check.label, call: callOf(check) })),
@@ -146,9 +170,9 @@ export function RepoBrief({ task, progress, onOpenFile, submissions, submitted, 
       <div
         role="tablist"
         aria-label="Round"
-        className="flex shrink-0 gap-1 border-b border-line px-3"
+        className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-line px-2 [scrollbar-width:none]"
       >
-        {(["description", "submissions"] as const).map((entry) => (
+        {(["description", "architecture", "playground", "submissions"] as const).map((entry) => (
           <button
             key={entry}
             id={`${ids}-${entry}`}
@@ -157,9 +181,9 @@ export function RepoBrief({ task, progress, onOpenFile, submissions, submitted, 
             aria-selected={tab === entry}
             aria-controls={`${ids}-panel`}
             onClick={() => setTab(entry)}
-            className="relative inline-flex h-11 items-center gap-1.5 px-2.5 text-[0.8125rem] font-semibold text-muted transition-colors hover:text-ink aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:rounded-full aria-selected:after:bg-signal"
+            className="relative inline-flex h-11 shrink-0 items-center gap-1.5 px-1.5 text-[0.8125rem] font-semibold text-muted transition-colors hover:text-ink aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:rounded-full aria-selected:after:bg-signal"
           >
-            {entry === "description" ? "Description" : "Submissions"}
+            {TAB_LABEL[entry]}
             {entry === "submissions" && progress.solved && (
               <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
             )}
@@ -173,7 +197,11 @@ export function RepoBrief({ task, progress, onOpenFile, submissions, submitted, 
         aria-labelledby={`${ids}-${tab}`}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
       >
-        {tab === "submissions" ? (
+        {tab === "architecture" ? (
+          <RepoArchitecture files={files} routes={routes} onOpenFile={onOpenFile} />
+        ) : tab === "playground" ? (
+          <Playground storageKey={`witness-playground-${task.id}`} />
+        ) : tab === "submissions" ? (
           <div className="min-w-0">
             {!submitted ? (
               <div className="rounded-xl border border-dashed border-line-strong p-5 text-center">
@@ -341,7 +369,14 @@ export function RepoBrief({ task, progress, onOpenFile, submissions, submitted, 
               </ul>
             </section>
 
-            <div className="mt-7">{help}</div>
+            {round === "practice" ? (
+              <div className="mt-7">{help}</div>
+            ) : (
+              <p className="mt-7 rounded-lg border border-line bg-surface/60 px-3 py-2.5 text-[0.8125rem] text-muted">
+                Test mode: the step-by-step help is off, and the assistant only explains. Switch to
+                practice any time from the round's page.
+              </p>
+            )}
           </article>
         )}
       </div>

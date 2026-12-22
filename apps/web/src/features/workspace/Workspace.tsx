@@ -1,6 +1,7 @@
 import {
   changedLines,
   REPO_MODULE,
+  REPO_ROUNDS,
   type CoachEdit,
   type CoachRun,
   type PublicTask,
@@ -52,7 +53,7 @@ import { RepoBrief } from "./RepoBrief";
 import { RepoTopBar } from "./RepoTopBar";
 import { RepoTree } from "./RepoTree";
 import { ThinkFirst } from "./ThinkFirst";
-import { TaskClock } from "./TaskClock";
+import { Countdown, TaskClock } from "./TaskClock";
 import { SubmissionPage } from "./SubmissionPage";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
@@ -672,6 +673,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       }
     />
   );
+  const repoTestMode =
+    mode === "repo" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("round") === "test";
   const witty = (
     <WittyPanel
       key={view ? `${view.kind}:${view.id}` : "none"}
@@ -687,9 +692,15 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       onUndo={undo ? undoWittyEdit : null}
       celebrate={celebrate}
       onClose={() => changeLayout({ coach: false })}
+      assists={repoTestMode ? ["ask"] : undefined}
     />
   );
   const repoTask = content.kind === "task" && mode === "repo" ? content : null;
+  // A repo round is practised with every kind of help, or taken as a timed test with Ask only.
+  const repoRound: "practice" | "test" = repoTask && repoTestMode ? "test" : "practice";
+  const repoMinutes = repoTask
+    ? (REPO_ROUNDS.find((round) => round.taskId === repoTask.task.id)?.minutes ?? 60)
+    : 60;
   const repoName = repoTask
     ? `${repoTask.task.title.split(":")[0]?.trim().toLowerCase().replace(/\s+/g, "-") ?? "repo"}-api`
     : "";
@@ -712,13 +723,33 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         <RepoTopBar
           back={pageHref("dashboard", { from: "learn", query: "?tab=repo" })}
           repo={repoName}
+          round={repoRound}
           clock={
-            <TaskClock
-              key={repoTask.task.id}
-              startAt={repoTask.progress.seconds}
-              paused={repoTask.progress.solved}
-              onTick={noteSeconds}
-            />
+            repoRound === "test" ? (
+              <>
+                <Countdown
+                  key={repoTask.task.id}
+                  id={repoTask.task.id}
+                  minutes={repoMinutes}
+                  onExpire={() => void submit()}
+                />
+                <span className="hidden">
+                  <TaskClock
+                    key={repoTask.task.id}
+                    startAt={repoTask.progress.seconds}
+                    paused={repoTask.progress.solved}
+                    onTick={noteSeconds}
+                  />
+                </span>
+              </>
+            ) : (
+              <TaskClock
+                key={repoTask.task.id}
+                startAt={repoTask.progress.seconds}
+                paused={repoTask.progress.solved}
+                onTick={noteSeconds}
+              />
+            )
           }
           controls={
             <TaskControls
@@ -728,6 +759,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               onHint={() => void takeHint()}
               onSubmit={() => void submit()}
               onSubmissions={() => setSubmissionsOpen(true)}
+              noHints={repoRound === "test"}
               onRunChecks={() => {
                 codeArea.current?.run();
                 setPane("code");
@@ -869,6 +901,8 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               task={repoTask.task}
               progress={repoTask.progress}
               onOpenFile={openRepoFile}
+              files={editor.files}
+              round={repoRound}
               submitted={repoTask.progress.submitted || submission !== null}
               submissions={
                 <div className="grid gap-3">

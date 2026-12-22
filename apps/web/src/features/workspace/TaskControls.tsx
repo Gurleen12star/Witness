@@ -19,6 +19,8 @@ type Props = {
    */
   onRunChecks?: (() => void) | undefined;
   running?: boolean;
+  /** A timed test: no hints. */
+  noHints?: boolean;
 };
 
 /** Hint and Submit, beside Run. Each asks first, because each has a cost or is final. */
@@ -31,6 +33,7 @@ export function TaskControls({
   onSubmissions,
   onRunChecks,
   running = false,
+  noHints = false,
 }: Props) {
   const bar = onRunChecks !== undefined;
   const [asking, setAsking] = useState<"hint" | "submit" | null>(null);
@@ -47,8 +50,8 @@ export function TaskControls({
       <button
         type="button"
         onClick={() => setAsking("hint")}
-        disabled={task.hintsLeft === 0 || busy !== null}
-        title={bar ? `Hint (${task.hintsLeft} left)` : undefined}
+        disabled={noHints || task.hintsLeft === 0 || busy !== null}
+        title={noHints ? "Hint: none in a test" : bar ? `Hint (${task.hintsLeft} left)` : undefined}
         className={`inline-flex shrink-0 items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink disabled:opacity-45 ${bar ? "h-9 px-2.5 hover:bg-surface" : "h-8 border border-line-strong bg-canvas px-2.5 hover:border-ink"}`}
       >
         <svg

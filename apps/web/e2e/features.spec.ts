@@ -122,7 +122,8 @@ test("a repo round: the brief, the repository in the workspace, and Witty's Plan
   await expect(page.getByText("Opens when your change passes the tests.")).toBeVisible();
   await expectAccessible(page, "repo round");
 
-  await page.getByRole("link", { name: "Start the round" }).click();
+  await expect(page.getByRole("link", { name: "Start the test" })).toBeVisible();
+  await page.getByRole("link", { name: "Start practising" }).click();
   await expect(page).toHaveURL(/learn\/\?task=r-libraryhub-fines/);
   // A calm three-part room: the brief, the repository and the AI assistant.
   await expect(page.getByRole("link", { name: "Repo rounds" })).toBeVisible({ timeout: 30_000 });
@@ -181,6 +182,58 @@ test("a repo round: the brief, the repository in the workspace, and Witty's Plan
   await witty.getByRole("radio", { name: "Plan" }).click();
   await page.getByRole("button", { name: "Plan the ticket" }).click();
   await expect(page.getByText(/Step 1 of 5: Reproduce each bug/)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a repo round shows its architecture, has a playground, and runs as a timed test", async ({
+  page,
+}) => {
+  const problems = collectProblems(page);
+  await page.goto("/learn/?task=r-libraryhub-fines");
+  const panes = page.getByRole("navigation", { name: "Workspace" });
+  const brief = page.getByRole("region", { name: "Brief" });
+  await expect(brief.locator("#task-title")).toBeVisible({ timeout: 30_000 });
+  const phone = await panes.isVisible();
+
+  // The architecture is read from the files' own requires.
+  await brief.getByRole("tab", { name: "Architecture" }).click();
+  await expect(brief.getByRole("heading", { name: "How the code fits together" })).toBeVisible();
+  const diagram = brief.getByRole("group", { name: /Files by layer/ });
+  await expect(diagram.getByRole("button", { name: "fines.js services" })).toBeVisible();
+  await expectAccessible(page, "repo architecture");
+  await brief.getByRole("radio", { name: "Request flow" }).click();
+  await expect(brief.getByRole("list", { name: /^Files for / }).first()).toBeVisible();
+  await brief.getByRole("radio", { name: "Diagram" }).click();
+  await diagram.getByRole("button", { name: "fines.js services" }).click();
+  await expect(
+    page.getByRole("tab", { name: "fines.js in services", selected: true }),
+  ).toBeVisible();
+  if (phone) await panes.getByRole("button", { name: "Brief" }).click();
+
+  // The playground runs JavaScript away from the repository.
+  await brief.getByRole("tab", { name: "Playground" }).click();
+  await brief.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(brief.getByRole("log", { name: "Playground output" })).toContainText("Total: 2048");
+  await brief.getByLabel("Playground code").fill("while (true) {}");
+  await brief.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(brief.getByRole("log", { name: "Playground output" })).toContainText(
+    "Stopped after 3 seconds",
+    { timeout: 8000 },
+  );
+  await expectAccessible(page, "playground");
+
+  // The same round as a test: a clock, no hints, and the assistant only explains.
+  await page.goto("/learn/?task=r-libraryhub-fines&round=test");
+  await expect(page.getByRole("timer")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Test", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Hint/ })).toBeDisabled();
+  if (phone) await panes.getByRole("button", { name: "Assistant" }).click();
+  const witty = page.getByRole("radiogroup", { name: "How Witty helps" });
+  await expect(witty.getByRole("radio")).toHaveCount(1);
+  await expect(witty.getByRole("radio", { name: "Ask" })).toBeVisible();
+  if (phone) await panes.getByRole("button", { name: "Brief" }).click();
+  await expect(page.getByText(/Test mode: the step-by-step help is off/)).toBeVisible();
+  await expectAccessible(page, "repo test");
   expect(problems).toEqual([]);
 });
 
