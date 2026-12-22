@@ -5,7 +5,12 @@ import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
-import { LearnError, sourceFor, type LearnSource } from "@/features/workspace/source";
+import {
+  LearnError,
+  sourceFor,
+  type CustomizeRequest,
+  type LearnSource,
+} from "@/features/workspace/source";
 import { Stopped } from "@/features/workspace/Stopped";
 import { headingFocus, routeFromSearch, searchFor, type Route } from "./model";
 import { Shell } from "./Shell";
@@ -198,6 +203,11 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
     await source.dashboard.saveMyRoadmap(roadmap);
     await refresh("myRoadmap");
   };
+  const customizeMine = async (request: CustomizeRequest) => {
+    const result = await source.dashboard.customizeMyRoadmap(request);
+    await refresh("myRoadmap");
+    return result;
+  };
   const deleteMine = async () => {
     await source.dashboard.deleteMyRoadmap();
     await refresh("myRoadmap");
@@ -228,6 +238,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               onNavigate={navigate}
               onEnrol={enrol}
               onSaveMine={saveMine}
+              onCustomizeMine={customizeMine}
               onDeleteMine={deleteMine}
             />
           )}

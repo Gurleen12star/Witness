@@ -1,17 +1,11 @@
-import { analyseSyllabus, type CourseOutline, type SyllabusReading } from "@witness/content";
-import {
-  CUSTOM_LIMITS,
-  MAX_SYLLABUS_LENGTH,
-  type CustomRoadmap,
-  type CustomStep,
-} from "@witness/shared";
-import { useId, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
-import { DocumentError, readDocument } from "@/lib/read-document";
+import type { CourseOutline } from "@witness/content";
+import { CUSTOM_LIMITS, type CustomRoadmap, type CustomStep } from "@witness/shared";
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
 import { JourneyMap } from "./JourneyMap";
 import { hrefFor, inWorkspace, lessonHref, taskHref, type Route } from "./model";
-import { Bar, DoneMark, Panel, Pill, TabHeading, Words } from "./parts";
+import { Bar, DoneMark, Panel, Pill, TabHeading } from "./parts";
 
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
 
@@ -96,16 +90,26 @@ export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNav
     const share =
       mine.steps.reduce((sum, step) => sum + stepShare(step, modules, data), 0) /
       Math.max(1, mine.steps.length);
+    const summary = mine.summary;
     return (
       <section aria-labelledby="mine-title" className="dash-rise">
         <button
           type="button"
           onClick={() => to(onNavigate, MINE)}
-          className="fx-card group grid w-full gap-4 rounded-2xl border border-signal/40 bg-canvas p-6 text-left sm:grid-cols-[1fr_auto] sm:items-center"
+          className="fx-card group relative grid w-full gap-5 overflow-hidden rounded-2xl border border-signal/40 bg-canvas p-6 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
         >
-          <span className="min-w-0">
-            <span className="text-[0.8125rem] font-medium text-signal">
-              Your own roadmap · {mine.source === "syllabus" ? "from your syllabus" : "made by you"}
+          <span aria-hidden="true" className="mine-sheen pointer-events-none absolute inset-0" />
+          <span className="relative min-w-0">
+            <span className="inline-flex flex-wrap items-center gap-2 text-[0.8125rem] font-medium">
+              <span className="text-signal">
+                Your own roadmap ·{" "}
+                {mine.source === "syllabus" ? "from your syllabus" : "made by you"}
+              </span>
+              {summary && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[0.6875rem] font-semibold text-canvas">
+                  <span aria-hidden="true">✦</span> Customised by Witty
+                </span>
+              )}
             </span>
             <span
               id="mine-title"
@@ -113,15 +117,41 @@ export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNav
             >
               {mine.title}
             </span>
-            <span className="mt-3 block max-w-md">
-              <Bar share={share} label={`${mine.title}: progress`} />
+            {summary && (
+              <span className="mt-1.5 block max-w-[64ch] text-[0.875rem] text-pretty text-muted">
+                {summary.text}
+              </span>
+            )}
+            <span className="mt-3 flex h-2.5 max-w-md gap-[3px]" aria-hidden="true">
+              {mine.steps.map((step, index) => {
+                const done = stepShare(step, modules, data) >= 1 && step.moduleIds.length > 0;
+                return (
+                  <span
+                    key={index}
+                    className={`mine-seg h-full min-w-1 flex-1 rounded-full ${
+                      done
+                        ? "bg-success"
+                        : step.plan?.focus
+                          ? "bg-signal"
+                          : step.plan?.done
+                            ? "bg-success/40"
+                            : "bg-line-strong"
+                    }`}
+                    style={{ "--mine-i": index, flexGrow: step.plan?.hours ?? 1 } as CSSProperties}
+                  />
+                );
+              })}
             </span>
-            <span className="mt-2 block text-[0.8125rem] text-muted">
-              {mine.steps.length} {mine.steps.length === 1 ? "step" : "steps"} ·{" "}
-              {Math.round(share * 100)}% done
+            <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] text-muted">
+              <span>
+                {mine.steps.length} {mine.steps.length === 1 ? "step" : "steps"}
+              </span>
+              {summary && <span>{summary.weeks} weeks</span>}
+              {summary?.weeksLeft != null && <span>Exam in {summary.weeksLeft} weeks</span>}
+              <span>{Math.round(share * 100)}% done</span>
             </span>
           </span>
-          <span className="inline-flex h-11 items-center justify-center rounded-xl bg-ink px-5 text-[0.9375rem] font-semibold text-canvas transition-transform group-hover:translate-x-1">
+          <span className="relative inline-flex h-11 items-center justify-center rounded-xl bg-ink px-5 text-[0.9375rem] font-semibold text-canvas transition-transform group-hover:translate-x-1">
             Open my roadmap
           </span>
         </button>
@@ -131,27 +161,47 @@ export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNav
   return (
     <section
       aria-labelledby="own-title"
-      className="dash-rise fx-aurora rounded-2xl border border-line bg-canvas p-6 sm:p-8"
+      className="dash-rise fx-aurora relative overflow-hidden rounded-2xl border border-line bg-canvas p-6 sm:p-8"
     >
-      <h2 id="own-title" className="text-[1.375rem] font-semibold tracking-[-0.015em]">
-        Create your own roadmap
-      </h2>
-      <p className="mt-2 max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
-        Follow your college exactly. Add your course or lab syllabus and Witness finds the lessons,
-        tasks and tests for every unit, in your college's order. Or pick the modules yourself.
-      </p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <OptionButton
-          title="From my syllabus"
-          lead="Upload a PDF or paste the text. Witness reads it on your device."
-          onClick={() => to(onNavigate, BUILD_SYLLABUS)}
-          strong
-        />
-        <OptionButton
-          title="Pick topics myself"
-          lead="Build it step by step from any course's modules."
-          onClick={() => to(onNavigate, BUILD_MANUAL)}
-        />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-2 rounded-full bg-signal-soft px-3 py-1 text-[0.75rem] font-semibold text-ink">
+            <span aria-hidden="true" className="fx-pulse size-2 rounded-full bg-signal" />
+            Planned by Witty
+          </span>
+          <h2 id="own-title" className="mt-3 text-[1.5rem] font-semibold tracking-[-0.015em]">
+            Create your roadmap
+          </h2>
+          <p className="mt-2 max-w-[62ch] text-[0.9375rem] text-pretty text-muted">
+            Follow your college exactly. Paste your syllabus, upload it or add a screenshot. Witty
+            asks about your exam and your time, then plans every unit with the lessons, tasks and
+            tests that teach it.
+          </p>
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Ways to add your syllabus">
+            {["Paste text", "PDF or text file", "Screenshot"].map((way, index) => (
+              <li
+                key={way}
+                className="plan-chip rounded-full border border-line-strong bg-canvas px-3 py-1 text-[0.8125rem] font-medium"
+                style={{ "--plan-i": index } as CSSProperties}
+              >
+                {way}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:w-72 lg:grid-cols-1">
+          <OptionButton
+            title="Create your roadmap"
+            lead="From your syllabus, customised by Witty."
+            onClick={() => to(onNavigate, BUILD_SYLLABUS)}
+            strong
+          />
+          <OptionButton
+            title="Pick topics myself"
+            lead="Build it step by step from any course."
+            onClick={() => to(onNavigate, BUILD_MANUAL)}
+          />
+        </div>
       </div>
     </section>
   );
@@ -282,6 +332,15 @@ export function MyRoadmapPage({
         }
       >
         <div className="flex flex-wrap gap-2">
+          {mine.source === "syllabus" && (
+            <button
+              type="button"
+              onClick={() => to(onNavigate, BUILD_SYLLABUS)}
+              className="inline-flex h-10 items-center rounded-lg bg-ink px-4 text-[0.875rem] font-semibold text-canvas hover:bg-ink/85"
+            >
+              {mine.summary ? "Customise again" : "Customise with Witty"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => to(onNavigate, EDIT_MINE)}
@@ -318,6 +377,50 @@ export function MyRoadmapPage({
           )}
         </div>
       </TabHeading>
+
+      {mine.summary && (
+        <Panel className="mine-summary relative overflow-hidden p-5 sm:p-6" label="Witty's plan">
+          <div className="flex flex-wrap items-start gap-4">
+            <span
+              aria-hidden="true"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-signal text-[1.125rem] text-on-signal"
+            >
+              ✦
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[1.0625rem] font-semibold">Witty's plan for you</h2>
+              <p className="mt-1 max-w-[70ch] text-[0.9375rem] text-pretty">{mine.summary.text}</p>
+            </div>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {[
+              ["Study time", `${mine.summary.totalHours} hours`],
+              ["Weeks", `${mine.summary.weeks}`],
+              ["A week", `${mine.prefs?.hoursPerWeek ?? "–"} hours`],
+              [
+                "Exam",
+                mine.summary.weeksLeft === null
+                  ? "No fixed date"
+                  : `In ${mine.summary.weeksLeft} ${mine.summary.weeksLeft === 1 ? "week" : "weeks"}`,
+              ],
+            ].map(([term, value], index) => (
+              <div
+                key={term}
+                className="plan-stat min-w-0 rounded-xl border border-line bg-canvas p-3"
+                style={{ "--plan-i": index } as CSSProperties}
+              >
+                <dt className="text-[0.75rem] text-muted">{term}</dt>
+                <dd className="mt-0.5 font-semibold break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {mine.summary.hoursNeeded !== null && (
+            <p className="mt-3 rounded-lg bg-signal-soft px-3 py-2 text-[0.875rem]" role="note">
+              To finish before your exam, give it {mine.summary.hoursNeeded} hours a week.
+            </p>
+          )}
+        </Panel>
+      )}
 
       <Panel className="p-5 sm:p-6" label="Progress on your roadmap">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -357,13 +460,44 @@ export function MyRoadmapPage({
             <Panel delay={Math.min(index, 6)} className="p-5 sm:p-6" as="article">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[0.8125rem] font-medium text-signal">Step {index + 1}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] font-medium">
+                    <span className="text-signal">Step {index + 1}</span>
+                    {step.plan && (
+                      <span className="text-muted">
+                        {step.plan.fromWeek === step.plan.toWeek
+                          ? `Week ${step.plan.fromWeek}`
+                          : `Weeks ${step.plan.fromWeek}–${step.plan.toWeek}`}
+                        , {step.plan.hours} {step.plan.hours === 1 ? "hour" : "hours"}
+                      </span>
+                    )}
+                    {step.plan?.focus && (
+                      <span className="rounded-full bg-signal-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-ink ring-1 ring-signal">
+                        Hard for you: extra time
+                      </span>
+                    )}
+                    {step.plan?.done && (
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 text-[0.6875rem] font-semibold text-ink ring-1 ring-success">
+                        Done in class: revise
+                      </span>
+                    )}
+                  </p>
                   <h3 className="mt-0.5 text-[1.125rem] font-semibold break-words">{step.title}</h3>
                 </div>
                 <Pill tone={shareAt(index) >= 1 && step.moduleIds.length ? "success" : "muted"}>
                   {Math.round(shareAt(index) * 100)}%
                 </Pill>
               </div>
+              {step.plan && (
+                <p className="mt-3 flex gap-2 rounded-lg bg-surface px-3 py-2.5 text-[0.875rem]">
+                  <span aria-hidden="true" className="text-signal">
+                    ✦
+                  </span>
+                  <span className="min-w-0">
+                    <span className="sr-only">Witty's tip: </span>
+                    {step.plan.tip}
+                  </span>
+                </p>
+              )}
               {step.moduleIds.length > 0 && (
                 <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
                   {step.moduleIds.map((id) => {
@@ -429,7 +563,7 @@ export function RoadmapBuilder({
   onSave,
 }: {
   data: DashboardData;
-  mode: "syllabus" | "manual" | "edit";
+  mode: "manual" | "edit";
   onNavigate: Navigate;
   onSave: (roadmap: CustomRoadmap) => Promise<void>;
 }) {
@@ -440,47 +574,10 @@ export function RoadmapBuilder({
   const [draft, setDraft] = useState<Draft | null>(
     existing
       ? { title: existing.title, steps: existing.steps, source: existing.source }
-      : mode === "manual"
-        ? { title: "My roadmap", steps: [], source: "manual" }
-        : null,
+      : { title: "My roadmap", steps: [], source: "manual" },
   );
-  const [text, setText] = useState("");
-  const [title, setTitle] = useState("");
-  const [reading, setReading] = useState<SyllabusReading | null>(null);
-  const [status, setStatus] = useState<"idle" | "reading" | "saving">("idle");
+  const [status, setStatus] = useState<"idle" | "saving">("idle");
   const [error, setError] = useState<string | null>(null);
-
-  async function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setStatus("reading");
-    setError(null);
-    try {
-      const content = await readDocument(file);
-      setText(content);
-      if (!title) setTitle(file.name.replace(/\.[a-z0-9]+$/i, "").slice(0, CUSTOM_LIMITS.title));
-    } catch (problem) {
-      setError(problem instanceof DocumentError ? problem.message : "That file couldn't be read.");
-    } finally {
-      setStatus("idle");
-    }
-  }
-
-  function analyse() {
-    setError(null);
-    if (text.trim().length < 10) {
-      setError("Add your syllabus first: upload a file or paste its text.");
-      return;
-    }
-    const result = analyseSyllabus(text, data.workspace.stack, title || undefined);
-    if (result.roadmap.steps.length === 0) {
-      setError("No topics were found in that text. Paste the units and topics of your syllabus.");
-      return;
-    }
-    setReading(result);
-    setDraft({ title: result.roadmap.title, steps: result.roadmap.steps, source: "syllabus" });
-  }
 
   const usable = draft?.steps.filter((step) => step.moduleIds.length || step.missing.length) ?? [];
 
@@ -497,7 +594,13 @@ export function RoadmapBuilder({
         version: 1,
         source: draft.source,
         title: draft.title.trim() || "My roadmap",
-        steps: usable,
+        // Hand edits change what each week holds, so Witty's weekly plan no longer fits.
+        steps: usable.map((step) => ({
+          title: step.title,
+          moduleIds: step.moduleIds,
+          covered: step.covered,
+          missing: step.missing,
+        })),
       });
       to(onNavigate, MINE);
     } catch (problem) {
@@ -530,12 +633,7 @@ export function RoadmapBuilder({
       current ? { ...current, steps: current.steps.filter((_, at) => at !== index) } : current,
     );
 
-  const heading =
-    mode === "syllabus"
-      ? "Roadmap from your syllabus"
-      : mode === "edit"
-        ? "Edit your roadmap"
-        : "Build your roadmap";
+  const heading = mode === "edit" ? "Edit your roadmap" : "Build your roadmap";
 
   return (
     <div className="space-y-8">
@@ -545,101 +643,14 @@ export function RoadmapBuilder({
       <TabHeading
         title={heading}
         lead={
-          mode === "syllabus"
-            ? "Upload your course or lab syllabus (PDF or text), or paste it. Witness reads it on your device, finds the units and matches every topic to the module that teaches it."
+          existing?.summary
+            ? "Name each step and add or remove modules. Saving your changes replaces Witty's weekly plan; customise again any time."
             : "Name each step, then add the modules for it from any course. Reorder steps as you like."
         }
       />
 
-      {mode === "syllabus" && !draft && (
-        <Panel className="space-y-5 p-5 sm:p-6" label="Your syllabus">
-          <div>
-            <label htmlFor={`${ids}-title`} className="block text-[0.875rem] font-semibold">
-              Roadmap name
-            </label>
-            <input
-              id={`${ids}-title`}
-              value={title}
-              maxLength={CUSTOM_LIMITS.title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="For example: Full Stack Lab, semester 5"
-              className="mt-1.5 h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem]"
-            />
-          </div>
-          <div>
-            <span className="block text-[0.875rem] font-semibold">Syllabus file</span>
-            <label className="mt-1.5 flex cursor-pointer flex-wrap items-center gap-3 rounded-xl border border-dashed border-line-strong p-4 hover:border-signal focus-within:outline-2 focus-within:outline-signal">
-              <input
-                type="file"
-                accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
-                onChange={(event) => void onFile(event)}
-                className="sr-only"
-              />
-              <span className="inline-flex h-10 items-center rounded-lg bg-ink px-4 text-[0.875rem] font-semibold text-canvas">
-                {status === "reading" ? "Reading…" : "Choose a file"}
-              </span>
-              <span className="text-[0.875rem] text-muted">PDF or text, up to 8 MB</span>
-            </label>
-          </div>
-          <div>
-            <label htmlFor={`${ids}-text`} className="block text-[0.875rem] font-semibold">
-              Or paste the syllabus
-            </label>
-            <textarea
-              id={`${ids}-text`}
-              value={text}
-              maxLength={MAX_SYLLABUS_LENGTH}
-              onChange={(event) => setText(event.target.value)}
-              rows={10}
-              placeholder={
-                "Unit 1: HTML5, semantic tags, forms; CSS box model, flexbox\nUnit 2: JavaScript loops, functions, DOM, events\nExperiment 3: REST API with Express and MongoDB"
-              }
-              className="mt-1.5 w-full rounded-lg border border-line-strong bg-canvas p-3 font-mono text-[0.8125rem] leading-relaxed"
-            />
-            <p className="mt-1 text-[0.8125rem] text-muted">
-              {text.length.toLocaleString("en-IN")} of {MAX_SYLLABUS_LENGTH.toLocaleString("en-IN")}{" "}
-              characters
-            </p>
-          </div>
-          {error && (
-            <p role="alert" className="text-[0.875rem] text-[#b91c1c] dark:text-[#f87171]">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={analyse}
-            disabled={status !== "idle"}
-            className="inline-flex h-11 items-center rounded-xl bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal disabled:opacity-60"
-          >
-            Read my syllabus
-          </button>
-        </Panel>
-      )}
-
       {draft && (
         <>
-          {reading && (
-            <Panel className="p-5 sm:p-6" label="What Witness found">
-              <p className="text-[1.0625rem] font-semibold">
-                <Words
-                  text={`${reading.matched} of ${reading.topics} topics matched in ${draft.steps.length} units`}
-                />
-              </p>
-              <p className="mt-1 text-[0.875rem] text-muted">
-                Check each step below: remove a module that doesn't fit or add one that's missing.
-                Unmatched topics stay on your roadmap so you know to study them elsewhere.
-              </p>
-              <div className="mt-3">
-                <Bar
-                  share={reading.topics ? reading.matched / reading.topics : 0}
-                  label="Topics Witness teaches"
-                  tone="success"
-                />
-              </div>
-            </Panel>
-          )}
-
           <Panel className="p-5 sm:p-6" as="div">
             <label htmlFor={`${ids}-name`} className="block text-[0.875rem] font-semibold">
               Roadmap name
@@ -694,18 +705,6 @@ export function RoadmapBuilder({
             >
               {status === "saving" ? "Saving…" : "Save my roadmap"}
             </button>
-            {mode === "syllabus" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDraft(null);
-                  setReading(null);
-                }}
-                className="h-11 px-3 text-[0.875rem] font-medium text-muted hover:text-ink"
-              >
-                Change the syllabus
-              </button>
-            )}
           </div>
         </>
       )}

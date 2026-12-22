@@ -19,8 +19,10 @@ import { InterviewCards, InterviewPage } from "./InterviewTab";
 import { JourneyMap } from "./JourneyMap";
 import { themeFor } from "./roadmap-theme";
 import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
+import { RoadmapWizard } from "./RoadmapWizard";
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
 import type { CustomRoadmap } from "@witness/shared";
+import type { CustomizeRequest } from "@/features/workspace/source";
 
 type Props = {
   data: DashboardData;
@@ -30,6 +32,9 @@ type Props = {
   onNavigate: (route: Route) => void;
   onEnrol: (courseIds: string[]) => Promise<void>;
   onSaveMine: (roadmap: CustomRoadmap) => Promise<void>;
+  onCustomizeMine: (
+    request: CustomizeRequest,
+  ) => Promise<{ roadmap: CustomRoadmap; polished: boolean }>;
   onDeleteMine: () => Promise<void>;
 };
 
@@ -70,6 +75,7 @@ export function RoadmapsTab({
   onNavigate,
   onEnrol,
   onSaveMine,
+  onCustomizeMine,
   onDeleteMine,
 }: Props) {
   if (interview) return <InterviewPage data={data} listId={interview} onNavigate={onNavigate} />;
@@ -82,17 +88,13 @@ export function RoadmapsTab({
         onDelete={onDeleteMine}
       />
     );
-  if (roadmap === BUILD_SYLLABUS || roadmap === BUILD_MANUAL || roadmap === EDIT_MINE)
+  if (roadmap === BUILD_SYLLABUS)
+    return <RoadmapWizard data={data} onNavigate={onNavigate} onCustomize={onCustomizeMine} />;
+  if (roadmap === BUILD_MANUAL || roadmap === EDIT_MINE)
     return (
       <RoadmapBuilder
         data={data}
-        mode={
-          roadmap === BUILD_SYLLABUS
-            ? "syllabus"
-            : roadmap === EDIT_MINE && data.myRoadmap
-              ? "edit"
-              : "manual"
-        }
+        mode={roadmap === EDIT_MINE && data.myRoadmap ? "edit" : "manual"}
         onNavigate={onNavigate}
         onSave={onSaveMine}
       />

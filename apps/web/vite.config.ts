@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
@@ -20,12 +21,74 @@ function themeBoot(): Plugin {
   };
 }
 
+/**
+ * The files that read text from a screenshot (Tesseract, in a worker), served from the site at
+ * fixed paths under /ocr so nothing is fetched from another host. Loaded only when a student
+ * adds a screenshot of their syllabus.
+ */
+const OCR_FILES: Record<string, () => string> = {
+  "worker.min.js": () => require.resolve("tesseract.js/dist/worker.min.js"),
+  "eng.traineddata.gz": () =>
+    join(
+      dirname(require.resolve("@tesseract.js-data/eng/package.json")),
+      "4.0.0_best_int",
+      "eng.traineddata.gz",
+    ),
+  ...Object.fromEntries(
+    [
+      "tesseract-core-lstm.wasm.js",
+      "tesseract-core-simd-lstm.wasm.js",
+      "tesseract-core-relaxedsimd-lstm.wasm.js",
+    ].map((name) => [name, () => coreFile(name)]),
+  ),
+};
+
+function coreFile(name: string): string {
+  // tesseract.js-core sits beside tesseract.js in node_modules; find it through tesseract.js.
+  const fromPkg = createRequire(require.resolve("tesseract.js/package.json"));
+  return join(dirname(fromPkg.resolve("tesseract.js-core/package.json")), name);
+}
+
+function ocrAssets(): Plugin {
+  const pathOf = (name: string) => {
+    const find = OCR_FILES[name];
+    if (!find) throw new Error(`Unknown OCR file: ${name}`);
+    return find();
+  };
+  return {
+    name: "witness:ocr-assets",
+    // The server render (for prerendering) has no use for them.
+    apply: (_config, env) => !env.isSsrBuild,
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const match = /\/ocr\/([\w.-]+)$/.exec(req.url?.split("?")[0] ?? "");
+        const name = match?.[1];
+        if (!name || !(name in OCR_FILES)) return next();
+        res.setHeader(
+          "Content-Type",
+          name.endsWith(".js") ? "text/javascript" : "application/gzip",
+        );
+        res.end(readFileSync(pathOf(name)));
+      });
+    },
+    generateBundle() {
+      for (const name of Object.keys(OCR_FILES)) {
+        this.emitFile({
+          type: "asset",
+          fileName: `ocr/${name}`,
+          source: readFileSync(pathOf(name)),
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Where the site is served from. "/" for a real domain. Previews that serve it from a sub-path
   // build with VITE_BASE=./ so every page, stylesheet and lazily loaded chunk is found relative to
   // the page, not the server's root.
   base: process.env.VITE_BASE || "/",
-  plugins: [react(), tailwindcss(), themeBoot()],
+  plugins: [react(), tailwindcss(), themeBoot(), ocrAssets()],
   // Set once per build and baked into both the prerendered HTML and the browser bundle, so the
   // two always agree (a year read in the browser would mismatch the HTML after New Year).
   define: { __BUILD_YEAR__: JSON.stringify(new Date().getFullYear()) },

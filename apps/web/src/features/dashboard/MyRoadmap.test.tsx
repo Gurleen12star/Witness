@@ -1,11 +1,13 @@
-import { COURSES, outlineOf } from "@witness/content";
-import type { CustomRoadmap } from "@witness/shared";
+import { analyseSyllabus, COURSES, outlineOf } from "@witness/content";
+import { customizeRoadmap, type CustomRoadmap } from "@witness/shared";
+import type { CustomizeRequest } from "@/features/workspace/source";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DashboardData } from "./DashboardPage";
 import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
 import { MINE } from "./own-routes";
+import { RoadmapWizard } from "./RoadmapWizard";
 
 function data(myRoadmap: CustomRoadmap | null = null, lessons: string[] = []): DashboardData {
   return {
@@ -27,7 +29,7 @@ describe("own roadmap", () => {
   it("offers both ways to make one on the Roadmaps tab", async () => {
     const onNavigate = vi.fn();
     render(<MyRoadmapCard data={data()} onNavigate={onNavigate} />);
-    await userEvent.click(screen.getByRole("button", { name: /From my syllabus/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Create your roadmap/ }));
     expect(onNavigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ tab: "roadmaps", roadmap: "build-syllabus" }),
     );
@@ -37,37 +39,68 @@ describe("own roadmap", () => {
     );
   });
 
-  it("reads a pasted syllabus, lets the student adjust it, and saves it", async () => {
+  it("reads a pasted syllabus, asks Witty's questions, and customises it for real", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onNavigate = vi.fn();
+      const onCustomize = vi.fn(async (request: CustomizeRequest) => ({
+        roadmap: customizeRoadmap(
+          analyseSyllabus(request.text).roadmap,
+          request.prefs,
+          new Date("2026-12-22T00:00:00Z"),
+        ),
+        polished: false,
+      }));
+      render(<RoadmapWizard data={data()} onNavigate={onNavigate} onCustomize={onCustomize} />);
+
+      await user.click(screen.getByRole("button", { name: /Next: a few questions/ }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Add your syllabus first");
+
+      await user.click(screen.getByLabelText(/Your syllabus/));
+      await user.paste(SYLLABUS);
+      await user.click(screen.getByRole("button", { name: /Next: a few questions/ }));
+
+      expect(screen.getByText(/I found 3 units/)).toBeInTheDocument();
+      // No date picked yet: Witty asks for one.
+      await user.click(screen.getByRole("button", { name: /Customize my roadmap/ }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Pick your exam date");
+
+      await user.click(screen.getByLabelText("No fixed date"));
+      await user.click(screen.getByRole("radio", { name: /Be placement-ready/ }));
+      const hard = screen.getByRole("list", { name: "Hard units" });
+      const second = within(hard).getAllByRole("button")[1];
+      if (!second) throw new Error("Expected a second unit");
+      await user.click(second);
+      await user.click(screen.getByRole("button", { name: /Customize my roadmap/ }));
+
+      expect(screen.getByRole("region", { name: /customising your roadmap/ })).toBeInTheDocument();
+      expect(onCustomize).toHaveBeenCalledTimes(1);
+      expect(onCustomize.mock.calls[0]?.[0].prefs).toMatchObject({
+        examDate: null,
+        goal: "placement",
+        focus: [1],
+      });
+      expect(onNavigate).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(onNavigate).toHaveBeenLastCalledWith(expect.objectContaining({ roadmap: MINE }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes back to the questions with the reason when customising fails", async () => {
     const user = userEvent.setup();
-    const onSave = vi.fn(() => Promise.resolve());
-    const onNavigate = vi.fn();
-    render(
-      <RoadmapBuilder data={data()} mode="syllabus" onNavigate={onNavigate} onSave={onSave} />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Read my syllabus" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Add your syllabus first");
-
-    await user.type(screen.getByLabelText("Roadmap name"), "Web lab");
-    await user.click(screen.getByLabelText("Or paste the syllabus"));
+    const onCustomize = vi.fn(() => Promise.reject(new Error("Too many tries. Wait an hour.")));
+    render(<RoadmapWizard data={data()} onNavigate={vi.fn()} onCustomize={onCustomize} />);
+    await user.click(screen.getByLabelText(/Your syllabus/));
     await user.paste(SYLLABUS);
-    await user.click(screen.getByRole("button", { name: "Read my syllabus" }));
-
-    const [unit1, , unit3, extra] = screen.getAllByRole("article");
-    expect(extra).toBeUndefined();
-    if (!unit1 || !unit3) throw new Error("Expected three steps");
-    expect(within(unit1).getByText(/CSS: Flexbox/)).toBeInTheDocument();
-    expect(within(unit3).getByText(/Kubernetes basics/)).toBeInTheDocument();
-
-    // Remove a module, then save.
-    await user.click(within(unit1).getByRole("button", { name: "Remove Flexbox" }));
-    await user.click(screen.getByRole("button", { name: "Save my roadmap" }));
-    const saved = (onSave.mock.calls[0] as unknown as [CustomRoadmap])[0];
-    expect(saved.title).toBe("Web lab");
-    expect(saved.source).toBe("syllabus");
-    expect(saved.steps[0]?.moduleIds).not.toContain("css-5");
-    expect(saved.steps[2]?.missing).toContain("Kubernetes basics");
-    expect(onNavigate).toHaveBeenLastCalledWith(expect.objectContaining({ roadmap: MINE }));
+    await user.click(screen.getByRole("button", { name: /Next: a few questions/ }));
+    await user.click(screen.getByLabelText("No fixed date"));
+    await user.click(screen.getByRole("button", { name: /Customize my roadmap/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many tries");
+    expect(screen.getByRole("button", { name: /Customize my roadmap/ })).toBeInTheDocument();
   });
 
   it("builds a roadmap by hand: steps, modules, order", async () => {
@@ -117,5 +150,23 @@ describe("own roadmap", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Web lab" })).toBeInTheDocument();
     expect(screen.getByText("Kubernetes")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("shows Witty's plan, weeks, badges and tips on a customised roadmap", () => {
+    const base = analyseSyllabus(SYLLABUS).roadmap;
+    const mine = customizeRoadmap(
+      base,
+      { examDate: "2027-03-01", hoursPerWeek: 4, goal: "top", focus: [0], done: [1], notes: "" },
+      new Date("2026-12-22T00:00:00Z"),
+    );
+    render(
+      <MyRoadmapPage data={data(mine)} onNavigate={vi.fn()} onEnrol={vi.fn()} onDelete={vi.fn()} />,
+    );
+    expect(screen.getByRole("heading", { name: "Witty's plan for you" })).toBeInTheDocument();
+    expect(screen.getByText(mine.summary?.text ?? "missing")).toBeInTheDocument();
+    expect(screen.getByText("Hard for you: extra time")).toBeInTheDocument();
+    expect(screen.getByText("Done in class: revise")).toBeInTheDocument();
+    expect(screen.getByText(mine.steps[0]?.plan?.tip ?? "missing")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Customise again" })).toBeInTheDocument();
   });
 });

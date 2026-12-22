@@ -40,6 +40,7 @@ import type {
   RunLanguage,
   Stack,
   CustomRoadmap,
+  RoadmapPrefs,
 } from "@witness/shared";
 import { endpoint, readError, type AuthConfig } from "@/features/auth/auth";
 
@@ -109,6 +110,13 @@ export interface LearnSource {
     /** The roadmap the student made from their syllabus or by hand, if any. */
     myRoadmap(): Promise<CustomRoadmap | null>;
     saveMyRoadmap(roadmap: CustomRoadmap): Promise<CustomRoadmap>;
+    /**
+     * Witty reads the syllabus, plans it from the student's answers and saves it. `polished` says
+     * whether the language model wrote the tips.
+     */
+    customizeMyRoadmap(
+      request: CustomizeRequest,
+    ): Promise<{ roadmap: CustomRoadmap; polished: boolean }>;
     deleteMyRoadmap(): Promise<void>;
   };
   /** The data science and AI/ML tracks: questionnaire, plan and progress. */
@@ -137,6 +145,9 @@ export interface LearnSource {
     interviewReport(input: InterviewReportRequest): Promise<InterviewReport>;
   };
 }
+
+/** What Witty needs to customise a roadmap: the syllabus text and the student's answers. */
+export type CustomizeRequest = { text: string; title?: string; prefs: RoadmapPrefs };
 
 export type WatchRequest = {
   refId: string;
@@ -319,6 +330,12 @@ export function remoteSource(config: AuthConfig): LearnSource {
             body: JSON.stringify(roadmap),
           })
         ).roadmap,
+      customizeMyRoadmap: (request) =>
+        call<{ roadmap: CustomRoadmap; polished: boolean }>(
+          config,
+          "learn/my-roadmap/customize",
+          post(request),
+        ),
       deleteMyRoadmap: async () => {
         await call(config, "learn/my-roadmap", { method: "DELETE" });
       },

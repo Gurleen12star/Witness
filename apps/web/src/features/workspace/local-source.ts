@@ -1,5 +1,6 @@
 import {
   ALL_COURSES,
+  analyseSyllabus,
   AI_COURSES,
   type AiTrackState,
   findTest,
@@ -64,6 +65,9 @@ import {
   MAX_FILES,
   readFiles,
   readCustomRoadmap,
+  readPrefs,
+  customizeRoadmap,
+  CUSTOM_LIMITS,
   readFlowchart,
   MAX_TASK_SECONDS,
   scoreTask,
@@ -829,6 +833,31 @@ export function localSource(): LearnSource {
         if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
         writeJson(MY_ROADMAP_KEY, read.roadmap);
         return Promise.resolve(read.roadmap);
+      },
+      customizeMyRoadmap({ text, title, prefs }) {
+        // The same reading and rules the API uses; the preview has no language model.
+        const reading = analyseSyllabus(text, stack(), title?.trim() || undefined);
+        if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
+          return Promise.reject(
+            new LearnError(
+              "failed",
+              "No topics were found in that text. Add the units and topics of your syllabus.",
+            ),
+          );
+        }
+        const base = {
+          ...reading.roadmap,
+          steps: reading.roadmap.steps.slice(0, CUSTOM_LIMITS.steps),
+        };
+        const read = readPrefs(prefs, base.steps.length);
+        if (!read) {
+          return Promise.reject(new LearnError("failed", "Some of your answers couldn't be read."));
+        }
+        const roadmap = customizeRoadmap(base, read, new Date());
+        const checked = readCustomRoadmap(roadmap, isModuleId);
+        if (!checked.ok) return Promise.reject(new LearnError("failed", checked.message));
+        writeJson(MY_ROADMAP_KEY, checked.roadmap);
+        return Promise.resolve({ roadmap: checked.roadmap, polished: false });
       },
       deleteMyRoadmap() {
         try {
