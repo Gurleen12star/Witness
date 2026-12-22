@@ -39,7 +39,7 @@ export function findLayoutProblems(page: Page, scope = "body"): Promise<LayoutPr
     const shown = (element: Element) => {
       if (element.closest(".sr-only, [hidden], svg, noscript, template")) return false;
       // The code editor and the flowchart canvas draw, scroll and zoom their own contents.
-      if (element.closest(".monaco-editor, .react-flow")) return false;
+      if (element.closest(".monaco-editor, .react-flow, [data-editor=plain]")) return false;
       // A closed disclosure's answer isn't drawn; its question (the summary) is.
       const closed = element.closest("details:not([open])");
       if (closed && !element.closest("summary")) return false;

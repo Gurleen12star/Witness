@@ -361,18 +361,24 @@ for (const id of ["html-1-easy", "go-1-easy", "fastapi-1-easy"]) {
   });
 }
 
-test("an own roadmap from a syllabus is kept on the account", async ({ page }) => {
+test("an own roadmap from a syllabus is customised on the server and kept on the account", async ({
+  page,
+}) => {
   const problems = await signIn(page);
   await page.goto("/dashboard/?tab=roadmaps&map=build-syllabus");
+  await page.getByLabel(/Roadmap name/).fill("Semester 5 lab");
   await page
-    .getByLabel("Or paste the syllabus")
+    .getByLabel(/Your syllabus/)
     .fill(
       "Unit 1: HTML forms and tables, CSS flexbox\nUnit 2: JavaScript loops, DOM events\nUnit 3: Docker basics, Kubernetes",
     );
-  await page.getByRole("button", { name: "Read my syllabus" }).click();
-  await page.getByRole("textbox", { name: "Roadmap name" }).fill("Semester 5 lab");
-  await page.getByRole("button", { name: "Save my roadmap" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Semester 5 lab" })).toBeVisible();
+  await page.getByRole("button", { name: /Next: a few questions/ }).click();
+  await page.getByLabel("No fixed date").check();
+  await page.getByRole("button", { name: /Customize my roadmap/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Semester 5 lab" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("heading", { name: "Witty's plan for you" })).toBeVisible();
   // It's the account's: a new page load reads it from the server.
   await page.goto("/dashboard/?tab=roadmaps");
   await expect(page.getByRole("button", { name: /Semester 5 lab/ })).toBeVisible();

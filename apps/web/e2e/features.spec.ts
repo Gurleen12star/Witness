@@ -49,24 +49,36 @@ Unit 1: HTML5 semantic tags, forms and tables; CSS box model, flexbox
 Unit 2: JavaScript loops, functions, DOM manipulation, events
 Experiment 3: Kubernetes basics, microservices`;
 
-test("a syllabus becomes a roadmap the student can edit, open and delete", async ({ page }) => {
+test("a syllabus becomes a roadmap Witty customises, that opens, reloads and deletes", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
   const problems = collectProblems(page);
   await page.goto("/dashboard/?tab=roadmaps");
-  await page.getByRole("button", { name: /From my syllabus/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roadmap from your syllabus");
-  await expectAccessible(page, "syllabus builder");
-  await page.getByLabel("Roadmap name").fill("FSD lab");
-  await page.getByLabel("Or paste the syllabus").fill(SYLLABUS);
-  await page.getByRole("button", { name: "Read my syllabus" }).click();
-  await expect(page.getByText(/topics matched in 3 units/)).toBeVisible();
-  const steps = page.getByRole("article");
-  await expect(steps).toHaveCount(3);
-  await expect(steps.nth(0).getByText("CSS: Flexbox")).toBeVisible();
-  await expect(steps.nth(2).getByText(/Kubernetes basics/)).toBeVisible();
-  await expectNoSpill(page, "syllabus preview");
-  await page.getByRole("button", { name: "Save my roadmap" }).click();
+  await page.getByRole("button", { name: /^Create your roadmap/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your roadmap");
+  await expectAccessible(page, "create your roadmap");
+  await page.getByLabel(/Roadmap name/).fill("FSD lab");
+  await page.getByLabel(/Your syllabus/).fill(SYLLABUS);
+  await page.getByRole("button", { name: /Next: a few questions/ }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "FSD lab" })).toBeVisible();
+  // Witty's questions, from what it read.
+  await expect(page.getByText(/I found 3 units/)).toBeVisible();
+  await page.getByLabel("No fixed date").check();
+  await page.getByRole("button", { name: "10 a week" }).click();
+  await page.getByRole("radio", { name: /Be placement-ready/ }).click();
+  await page.getByRole("list", { name: "Hard units" }).getByRole("button").nth(1).click();
+  await expectAccessible(page, "witty's questions");
+  await expectNoSpill(page, "witty's questions");
+  await page.getByRole("button", { name: /Customize my roadmap/ }).click();
+
+  // The customising screen, then the roadmap it made.
+  await expect(page.getByRole("region", { name: /customising your roadmap/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "FSD lab" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("heading", { name: "Witty's plan for you" })).toBeVisible();
+  await expect(page.getByText("Hard for you: extra time")).toBeVisible();
   await expect(
     page.getByText("Not on Witness yet: study these from your college notes"),
   ).toBeVisible();
@@ -77,10 +89,11 @@ test("a syllabus becomes a roadmap the student can edit, open and delete", async
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "FSD lab" })).toBeVisible();
   await page.getByRole("button", { name: "All roadmaps" }).click();
+  await expect(page.getByText("Customised by Witty")).toBeVisible();
   await page.getByRole("button", { name: /Open my roadmap/ }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Delete roadmap" }).click();
-  await expect(page.getByRole("heading", { name: "Create your own roadmap" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your roadmap" })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -255,7 +268,7 @@ test("the round browser searches and filters every generated round", async ({ pa
 
 test("beside a task: plan with Witty, syntax cards, and a locked step-by-step solution", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto("/learn/?task=js-2-medium");
   const helpers = page.getByRole("tablist", { name: "Ways to get unstuck" });
   await expect(helpers).toBeVisible();
@@ -272,9 +285,10 @@ test("beside a task: plan with Witty, syntax cards, and a locked step-by-step so
   // The plan becomes the flowchart, from the student's own words.
   await page.getByRole("button", { name: "Draw it as my flowchart" }).click();
   await expect(page.getByRole("complementary", { name: "Flowchart" })).toBeVisible();
-  if (testInfo.project.name.startsWith("mobile")) {
-    // On a phone the drawing opens in the code pane; go back to the task for the helpers.
-    await page.getByRole("button", { name: "Task", exact: true }).click();
+  const taskPane = page.getByRole("button", { name: "Task", exact: true });
+  if (await taskPane.isVisible()) {
+    // On a phone or a portrait tablet the drawing opens in the code pane; go back to the task.
+    await taskPane.click();
   } else {
     await expect(page.getByText(/Drawn from your steps/)).toBeVisible();
   }

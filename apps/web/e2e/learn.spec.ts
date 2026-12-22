@@ -254,7 +254,10 @@ test.describe("writing and running code", () => {
       timeout: 15_000,
     });
     await page.getByRole("tab", { name: /Console/ }).click();
-    await expect(page.getByText(/ran for too long/)).toBeVisible();
+    // Witty may say it too; the console's own line is the one that counts here.
+    await expect(
+      page.getByRole("tabpanel", { name: /Console/ }).getByText(/ran for too long/),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: /^Run/ })).toBeEnabled();
   });
 
