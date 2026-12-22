@@ -1,6 +1,6 @@
 import { readCustomRoadmap } from "@witness/shared";
 import { describe, expect, it } from "vitest";
-import { analyseSyllabus, coursesIn, isModuleId, splitSyllabus } from "./syllabus.js";
+import { analyseSyllabus, coursesIn, headingOf, isModuleId, splitSyllabus } from "./syllabus.js";
 
 const LAB = `Full Stack Development Lab
 Unit 1: Introduction to HTML5, semantic tags, forms and tables; CSS3 box model, flexbox, media queries
@@ -70,5 +70,16 @@ describe("syllabus reading", () => {
       readCustomRoadmap({ source: "manual", title: "t", steps: [{ title: "a", moduleIds: [] }] })
         .ok,
     ).toBe(false);
+  });
+});
+
+describe("headingOf", () => {
+  it("takes the first line as the name when it reads like a title", () => {
+    expect(headingOf("Web Technologies (CS-501)\nUnit 1: HTML forms")).toBe(
+      "Web Technologies (CS-501)",
+    );
+    expect(headingOf("Unit 1: HTML forms\nUnit 2: CSS")).toBeNull();
+    expect(headingOf("html, css, js, react\nUnit 1: x")).toBeNull();
+    expect(headingOf("\n\n  Full Stack Lab:  \nUnit 1")).toBe("Full Stack Lab");
   });
 });

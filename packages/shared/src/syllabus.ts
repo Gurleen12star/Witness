@@ -26,6 +26,48 @@ export type CustomStep = {
   covered: string[];
   /** Syllabus topics Witness doesn't teach yet, so the student knows to study them elsewhere. */
   missing: string[];
+  /** Set when Witty customised the roadmap: where this step sits and how to take it. */
+  plan?: StepPlan;
+};
+
+/** How a customised step is taken: its weeks, hours and one line of advice. */
+export type StepPlan = {
+  fromWeek: number;
+  toWeek: number;
+  hours: number;
+  /** The student finds it hard: more practice. */
+  focus: boolean;
+  /** Already finished in class: a short revision. */
+  done: boolean;
+  tip: string;
+};
+
+export type RoadmapGoal = "pass" | "top" | "placement";
+
+/** What the student told Witty before it customised the roadmap. */
+export type RoadmapPrefs = {
+  /** The exam or end of semester, as YYYY-MM-DD, or null. */
+  examDate: string | null;
+  hoursPerWeek: number;
+  goal: RoadmapGoal;
+  /** Steps (by index) the student finds hard. */
+  focus: number[];
+  /** Steps (by index) already finished in class. */
+  done: number[];
+  /** Anything else for Witty, kept short. */
+  notes: string;
+};
+
+/** What Witty worked out: shown at the top of the roadmap. */
+export type RoadmapSummary = {
+  text: string;
+  totalHours: number;
+  weeks: number;
+  /** Weeks until the exam, or null without one. */
+  weeksLeft: number | null;
+  /** Hours a week the exam needs, when the student's hours aren't enough; else null. */
+  hoursNeeded: number | null;
+  customizedAt: string;
 };
 
 export type CustomRoadmap = {
@@ -33,7 +75,110 @@ export type CustomRoadmap = {
   source: "syllabus" | "manual";
   title: string;
   steps: CustomStep[];
+  /** Present once Witty customised the roadmap. */
+  prefs?: RoadmapPrefs;
+  summary?: RoadmapSummary;
 };
+
+export const PREF_LIMITS = { minHours: 1, maxHours: 60, notes: 300 } as const;
+const GOALS: readonly RoadmapGoal[] = ["pass", "top", "placement"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Checks what the student told Witty; null if it isn't well-formed. */
+export function readPrefs(input: unknown, steps: number): RoadmapPrefs | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const value = input as Record<string, unknown>;
+  const examDate =
+    value.examDate === null || value.examDate === undefined || value.examDate === ""
+      ? null
+      : typeof value.examDate === "string" &&
+          DATE.test(value.examDate) &&
+          !Number.isNaN(Date.parse(`${value.examDate}T00:00:00Z`))
+        ? value.examDate
+        : undefined;
+  if (examDate === undefined) return null;
+  const hours = value.hoursPerWeek;
+  if (
+    typeof hours !== "number" ||
+    !Number.isInteger(hours) ||
+    hours < PREF_LIMITS.minHours ||
+    hours > PREF_LIMITS.maxHours
+  ) {
+    return null;
+  }
+  if (!GOALS.includes(value.goal as RoadmapGoal)) return null;
+  const indexes = (list: unknown): number[] | null => {
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || list.length > steps) return null;
+    const out = new Set<number>();
+    for (const item of list) {
+      if (typeof item !== "number" || !Number.isInteger(item) || item < 0 || item >= steps) {
+        return null;
+      }
+      out.add(item);
+    }
+    return [...out].sort((a, b) => a - b);
+  };
+  const focus = indexes(value.focus);
+  const done = indexes(value.done);
+  if (!focus || !done) return null;
+  const notes =
+    value.notes === undefined || value.notes === ""
+      ? ""
+      : typeof value.notes === "string"
+        ? (cleanText(value.notes, PREF_LIMITS.notes) ?? null)
+        : null;
+  if (notes === null) return null;
+  return { examDate, hoursPerWeek: hours, goal: value.goal as RoadmapGoal, focus, done, notes };
+}
+
+function readStepPlan(input: unknown): StepPlan | null | undefined {
+  if (input === undefined) return undefined;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const v = input as Record<string, unknown>;
+  const whole = (n: unknown, max: number) =>
+    typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
+  if (!whole(v.fromWeek, 520) || !whole(v.toWeek, 520) || !whole(v.hours, 2000)) return null;
+  if ((v.toWeek as number) < (v.fromWeek as number)) return null;
+  if (typeof v.focus !== "boolean" || typeof v.done !== "boolean") return null;
+  const tip = cleanText(v.tip, 240);
+  if (!tip) return null;
+  return {
+    fromWeek: v.fromWeek as number,
+    toWeek: v.toWeek as number,
+    hours: v.hours as number,
+    focus: v.focus,
+    done: v.done,
+    tip,
+  };
+}
+
+function readSummary(input: unknown): RoadmapSummary | null | undefined {
+  if (input === undefined) return undefined;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const v = input as Record<string, unknown>;
+  const text = cleanText(v.text, 400);
+  const num = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n < 1e5;
+  const orNull = (n: unknown) => n === null || num(n);
+  if (
+    !text ||
+    !num(v.totalHours) ||
+    !num(v.weeks) ||
+    !orNull(v.weeksLeft) ||
+    !orNull(v.hoursNeeded)
+  ) {
+    return null;
+  }
+  if (typeof v.customizedAt !== "string" || Number.isNaN(Date.parse(v.customizedAt))) return null;
+  return {
+    text,
+    totalHours: v.totalHours as number,
+    weeks: v.weeks as number,
+    weeksLeft: v.weeksLeft as number | null,
+    hoursNeeded: v.hoursNeeded as number | null,
+    customizedAt: v.customizedAt,
+  };
+}
 
 const MODULE_ID = /^[a-z]{2,12}-\d{1,3}$/;
 
@@ -98,10 +243,23 @@ export function readCustomRoadmap(
     if (moduleIds.length === 0 && missing.length === 0) {
       return { ok: false, message: "Every step needs a module or a topic." };
     }
-    steps.push({ title: stepTitle, moduleIds, covered, missing });
+    const plan = readStepPlan(step.plan);
+    if (plan === null) return { ok: false, message: "A step's plan isn't well-formed." };
+    steps.push({ title: stepTitle, moduleIds, covered, missing, ...(plan ? { plan } : {}) });
   }
-  return {
-    ok: true,
-    roadmap: { version: CUSTOM_ROADMAP_VERSION, source: value.source, title, steps },
+  const roadmap: CustomRoadmap = {
+    version: CUSTOM_ROADMAP_VERSION,
+    source: value.source,
+    title,
+    steps,
   };
+  if (value.prefs !== undefined) {
+    const prefs = readPrefs(value.prefs, steps.length);
+    if (!prefs) return { ok: false, message: "What you told Witty isn't well-formed." };
+    roadmap.prefs = prefs;
+  }
+  const summary = readSummary(value.summary);
+  if (summary === null) return { ok: false, message: "The roadmap's summary isn't well-formed." };
+  if (summary) roadmap.summary = summary;
+  return { ok: true, roadmap };
 }

@@ -291,6 +291,25 @@ export type SyllabusReading = {
  * A roadmap from a syllabus. Courses come from what the syllabus mentions; if it names none of
  * Witness's, the student's own stack (and HTML, CSS and JavaScript) are searched.
  */
+/**
+ * The syllabus's own name: its first line, when that line comes before any unit and reads like
+ * a title (short, with letters, not a list of topics).
+ */
+export function headingOf(text: string): string | null {
+  const first = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean);
+  if (!first || UNIT.test(first)) return null;
+  const clean = first
+    .replace(/\s+/g, " ")
+    .replace(/[:\-–]+$/, "")
+    .trim();
+  if (clean.length < 3 || clean.length > CUSTOM_LIMITS.title || !/[a-z]/i.test(clean)) return null;
+  if ((clean.match(/[,;]/g) ?? []).length >= 2) return null;
+  return clean;
+}
+
 export function analyseSyllabus(text: string, stack?: Stack, title?: string): SyllabusReading {
   const units = splitSyllabus(text);
   let courses = coursesIn(text, stack);
@@ -328,7 +347,10 @@ export function analyseSyllabus(text: string, stack?: Stack, title?: string): Sy
     roadmap: {
       version: 1,
       source: "syllabus",
-      title: (title?.trim() || "My syllabus roadmap").slice(0, CUSTOM_LIMITS.title),
+      title: (title?.trim() || headingOf(text) || "My syllabus roadmap").slice(
+        0,
+        CUSTOM_LIMITS.title,
+      ),
       steps,
     },
     courses,
