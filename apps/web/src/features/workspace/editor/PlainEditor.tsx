@@ -53,6 +53,7 @@ export function PlainEditor({
   return (
     <div
       className="flex h-full min-h-0 font-mono"
+      data-editor="plain"
       style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
     >
       <div

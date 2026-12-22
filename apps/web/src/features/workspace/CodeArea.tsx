@@ -523,7 +523,8 @@ export function CodeArea({
 
   /** Opens an earlier run: its code, read-only, run again to replay it step by step. */
   const openRun = useCallback(
-    async (id: string) => {
+    /** `studio` opens the replay studio too: when the student picked the run themselves. */
+    async (id: string, studio = false) => {
       try {
         const saved = await source.run(id);
         setViewing({
@@ -537,7 +538,7 @@ export function CodeArea({
         const outcome = await execute(saved.files, false);
         setReplayed({ ...outcome, results: saved.results });
         setTab("replay");
-        setStudio({ atMistake: false });
+        if (studio) setStudio({ atMistake: false });
       } catch {
         // The list refreshes; an old run that's gone simply doesn't open.
         refreshHistory();
@@ -1026,7 +1027,7 @@ export function CodeArea({
                 result={replayed}
                 history={history}
                 onOpen={(atMistake) => setStudio({ atMistake })}
-                onOpenRun={(id) => void openRun(id)}
+                onOpenRun={(id) => void openRun(id, true)}
                 viewing={viewing ? { label: viewing.label, onBack: closeRun } : null}
               />
             }

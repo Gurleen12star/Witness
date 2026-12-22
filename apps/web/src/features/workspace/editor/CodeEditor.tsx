@@ -61,7 +61,12 @@ const BURST_CHARACTERS = 150;
 
 let loading: Promise<Monaco> | null = null;
 /** Monaco loads once, on first use; until then (or if it can't) the plain editor stands in. */
-const loadMonaco = () => (loading ??= import("./monaco-setup"));
+const loadMonaco = () =>
+  (loading ??= import("./monaco-setup").then(async (loaded) => {
+    // The plain editor stays until every language's bracket rules are in (see languagesReady).
+    await loaded.languagesReady;
+    return loaded;
+  }));
 
 const getServerTheme = () => "light" as const;
 

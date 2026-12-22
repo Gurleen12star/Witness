@@ -142,7 +142,7 @@ export function PlanPanel({ plan }: { plan: Plan }) {
           {view === "flow" ? (
             <ol
               className="plan-flow grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-              aria-label="Your steps"
+              aria-label="Your milestones"
             >
               {steps.map((step, index) => {
                 const tag = PACE_TAG[step.pace];
@@ -332,7 +332,11 @@ function Stat({
 /** Six practice days and a rest day. */
 function WeekRhythm() {
   return (
-    <span className="flex items-center gap-1" aria-label="Six practice days, one rest day">
+    <span
+      className="flex items-center gap-1"
+      role="img"
+      aria-label="Six practice days, one rest day"
+    >
       {Array.from({ length: 7 }, (_, day) => (
         <span
           key={day}

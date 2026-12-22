@@ -162,4 +162,34 @@ javascriptDefaults.setCompilerOptions({
   jsx: 1,
 });
 
+/**
+ * Each language's brackets, auto-closing and indentation rules. Monaco loads them lazily, the
+ * first time a file of that language opens, so a student typing at once could get a few lines
+ * without auto-closing brackets. Loading them up front, before the editor shows, removes the race.
+ */
+const LANGUAGE_RULES: Record<
+  string,
+  () => Promise<{ conf: MonacoMain.languages.LanguageConfiguration }>
+> = {
+  javascript: () => import("monaco-editor/esm/vs/basic-languages/javascript/javascript.js"),
+  html: () => import("monaco-editor/esm/vs/basic-languages/html/html.js"),
+  css: () => import("monaco-editor/esm/vs/basic-languages/css/css.js"),
+  python: () => import("monaco-editor/esm/vs/basic-languages/python/python.js"),
+  java: () => import("monaco-editor/esm/vs/basic-languages/java/java.js"),
+  go: () => import("monaco-editor/esm/vs/basic-languages/go/go.js"),
+  csharp: () => import("monaco-editor/esm/vs/basic-languages/csharp/csharp.js"),
+  sql: () => import("monaco-editor/esm/vs/basic-languages/sql/sql.js"),
+};
+
+export const languagesReady: Promise<void> = Promise.all(
+  Object.entries(LANGUAGE_RULES).map(async ([id, load]) => {
+    try {
+      const { conf } = await load();
+      monaco.languages.setLanguageConfiguration(id, conf);
+    } catch {
+      // A language that can't load still opens; it only misses its bracket rules.
+    }
+  }),
+).then(() => undefined);
+
 export { monaco };
