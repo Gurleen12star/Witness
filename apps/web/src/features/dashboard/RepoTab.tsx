@@ -1,6 +1,7 @@
 import { getRepoRound, REPO_ROUNDS, type RepoKind, type RepoRound } from "@witness/content";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import type { Difficulty } from "@witness/shared";
+import { RepoHowItWorks } from "./RepoHowItWorks";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
@@ -35,7 +36,7 @@ export function RepoTab({ data, round, onNavigate }: Props) {
 
       <section
         aria-labelledby="repo-how"
-        className="dash-rise fx-aurora grid gap-6 overflow-hidden rounded-2xl border border-line bg-canvas p-6 sm:p-8 lg:grid-cols-[1.2fr_1fr] lg:items-center"
+        className="dash-rise fx-aurora grid gap-6 overflow-hidden rounded-2xl border border-line bg-canvas p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
       >
         <div className="min-w-0">
           <h2 id="repo-how" className="text-[1.375rem] font-semibold tracking-[-0.015em]">
@@ -64,45 +65,27 @@ export function RepoTab({ data, round, onNavigate }: Props) {
             ))}
           </ol>
         </div>
-        <div className="min-w-0 space-y-3">
-          <div
-            aria-hidden="true"
-            className="overflow-hidden rounded-xl border border-[#2a2f3a] bg-[#0f1219] font-mono text-[0.75rem] leading-relaxed text-[#cbd5e1] shadow-xl"
-          >
-            <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
-              <span className="size-2.5 rounded-full bg-[#ef4444]" />
-              <span className="size-2.5 rounded-full bg-[#f59e0b]" />
-              <span className="size-2.5 rounded-full bg-[#22c55e]" />
-              <span className="ml-2 text-[0.6875rem] text-white/50">shelfwise-api — ticket</span>
-            </div>
-            <div className="space-y-1 p-3">
-              {[
-                ["$", "git checkout -b ticket/sorting", "text-[#93c5fd]"],
-                ["$", "npm test", "text-[#93c5fd]"],
-                ["✗", "3 failing: sorted by pages, low to high", "text-[#fca5a5]"],
-                ["witty", "Plan: sort a copy, never the data itself…", "text-[#fdba74]"],
-                ["$", "npm test", "text-[#93c5fd]"],
-                ["✓", "12 passing", "text-[#86efac]"],
-              ].map(([lead, text, tone], index) => (
-                <p
-                  key={index}
-                  className="fx-fade flex gap-2"
-                  style={{ "--fx-draw-delay": `${300 + index * 450}ms` } as CSSProperties}
-                >
-                  <span className={`shrink-0 ${tone}`}>{lead}</span>
-                  <span className="min-w-0 truncate">{text}</span>
-                </p>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <WittyOrb mood="idle" size={48} />
-            <p className="text-[0.875rem]">
-              <span className="font-mono text-[1.5rem] leading-none tabular-nums">{solved}</span>
-              <span className="text-muted"> of {REPO_ROUNDS.length} rounds solved</span>
-            </p>
-          </div>
+        <div className="flex items-center gap-3 lg:justify-end">
+          <WittyOrb mood="idle" size={48} />
+          <p className="text-[0.875rem]">
+            <span className="font-mono text-[1.5rem] leading-none tabular-nums">{solved}</span>
+            <span className="text-muted"> of {REPO_ROUNDS.length} rounds solved</span>
+          </p>
         </div>
+      </section>
+
+      <section
+        aria-labelledby="repo-walk"
+        className="dash-rise rounded-2xl border border-line bg-canvas p-5 sm:p-7"
+        style={{ "--dash-delay": "120ms" } as CSSProperties}
+      >
+        <h2 id="repo-walk" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+          How a repo round works
+        </h2>
+        <p className="mt-1 mb-5 max-w-[62ch] text-[0.875rem] text-muted">
+          One round from start to finish, scene by scene. Click any step to see it.
+        </p>
+        <RepoHowItWorks />
       </section>
 
       <RoundBrowser data={data} onNavigate={onNavigate} />

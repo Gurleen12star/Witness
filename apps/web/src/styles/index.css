@@ -3025,3 +3025,176 @@ body.is-resizing iframe {
     animation: none;
   }
 }
+
+/* ---------- Practice sheets: accent glow, difficulty mix and section dots fill in once ---------- */
+.sheet-glow {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sheet-accent) 12%, transparent),
+    transparent
+  );
+  opacity: 0.8;
+  transition: opacity 220ms ease;
+}
+.sheet-card:hover .sheet-glow {
+  opacity: 1;
+}
+.sheet-mix {
+  transform-origin: left;
+  animation: dash-fill 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--dash-delay, 0ms) + 200ms);
+}
+.sheet-dot {
+  animation: plan-day 260ms ease-out both;
+  animation-delay: calc(var(--sheet-i, 0) * 18ms + var(--dash-delay, 0ms) + 260ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .sheet-mix,
+    .sheet-dot {
+      animation: none;
+    }
+  }
+}
+:where(:root[data-motion="off"]) {
+  .sheet-mix,
+  .sheet-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Hiring: round stops pop in along the line ---------- */
+.hire-stop {
+  animation: plan-day 300ms cubic-bezier(0.2, 0.8, 0.2, 1.3) both;
+  animation-delay: calc(var(--hire-i, 0) * 60ms + var(--dash-delay, 0ms) + 200ms);
+}
+.hire-link {
+  transform-origin: left;
+  animation: plan-link-x 300ms ease-out both;
+  animation-delay: calc(var(--hire-i, 0) * 60ms + var(--dash-delay, 0ms) + 260ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .hire-stop,
+    .hire-link {
+      animation: none;
+    }
+  }
+}
+:where(:root[data-motion="off"]) {
+  .hire-stop,
+  .hire-link {
+    animation: none;
+  }
+}
+
+/* ---------- Repo round walkthrough: each scene builds itself line by line ---------- */
+.how-scene {
+  animation: fade-in 260ms ease-out both;
+}
+.how-in {
+  animation: how-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--how-delay, 0ms);
+}
+@keyframes how-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.how-pop {
+  animation-name: how-pop;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1.3);
+}
+@keyframes how-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+.how-type {
+  animation: how-type 1100ms steps(46, end) both;
+  animation-delay: var(--how-delay, 0ms);
+}
+@keyframes how-type {
+  from {
+    max-width: 0;
+  }
+  to {
+    max-width: 100%;
+  }
+}
+.how-box {
+  animation: how-box 600ms ease-out both;
+  animation-delay: var(--how-delay, 0ms);
+}
+@keyframes how-box {
+  50% {
+    border-color: #f97316;
+    box-shadow: 0 0 0 3px rgb(249 115 22 / 0.25);
+  }
+}
+.how-packet {
+  top: 3.2rem;
+  opacity: 0;
+  animation: how-packet 1200ms ease-in-out 1200ms both;
+}
+@keyframes how-packet {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(9.5rem);
+  }
+}
+.how-tick {
+  animation: setup-tick-pop 360ms cubic-bezier(0.2, 0.8, 0.2, 1.4) both;
+  animation-delay: var(--how-delay, 0ms);
+}
+.how-progress {
+  width: 0;
+  animation: how-progress var(--how-ms, 4000ms) linear forwards;
+}
+@keyframes how-progress {
+  to {
+    width: 100%;
+  }
+}
+.how-text {
+  animation: fade-in 300ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) {
+    .how-scene,
+    .how-in,
+    .how-type,
+    .how-box,
+    .how-tick,
+    .how-progress,
+    .how-text {
+      animation: none;
+    }
+    .how-packet {
+      display: none;
+    }
+  }
+}
+:where(:root[data-motion="off"]) {
+  .how-scene,
+  .how-in,
+  .how-type,
+  .how-box,
+  .how-tick,
+  .how-progress,
+  .how-text {
+    animation: none;
+  }
+  .how-packet {
+    display: none;
+  }
+}
