@@ -55,6 +55,14 @@ Cost stays low because the free parts (Run, hints, explanations, the logic coach
 3. **Partition or archive `runs`** past about 20 million rows (roughly 400 runs a student).
 4. **Load test** with k6 at 300 req/s mixed traffic before the first big college onboarding.
 5. Set **`PROJECT_SEED`** (16+ characters) so AI project test labels aren't the development seed.
+6. **Bundle budgets**: the workspace (288 KB gzipped against a 134 KB budget), dashboard and preview
+   content chunks are over the budgets in `scripts/check-bundle-size.mjs`. Split Monaco's language
+   services and the preview content per course before launch, or set new budgets with reasons.
+7. **Screenshot reading** (Create your roadmap) serves Tesseract from `/ocr` (about 15 MB, fetched
+   only when a student adds a screenshot). Cache `/ocr/*` for a year at the CDN, and keep
+   `Content-Type: application/gzip` for `eng.traineddata.gz` without `Content-Encoding`.
+8. **Customising roadmaps** (`POST /learn/my-roadmap/customize`) is limited to 12 an hour per student
+   and 160 KB a request; the model only rewrites tips, never weeks or hours.
 
 ## Where AI is needed, and where it isn't
 
@@ -72,6 +80,7 @@ so turning it on is configuration, not a rewrite.
 | Live mentor in the editor      | Built-in checker: renamed functions, stray brackets, run errors, failing tests, a student who stopped | **Built**: `/coach/watch` judges the code written so far, even one line, and speaks only when it helps                                                                         | On with the same setting                      |
 | Project deep dive              | Questions from the project's files, packages and structure                                            | Reads the code itself and asks about specific functions                                                                                                                        | High                                          |
 | Repo rounds (Ask, Plan, Agent) | Scripted help per round                                                                               | A real coding assistant over the repository                                                                                                                                    | High                                          |
+| Create your roadmap            | Reads the syllabus (text, PDF or screenshot), plans weeks, hours and tips from the student's answers  | **Built**: rewrites each step's tip and the summary in Witty's voice; numbers stay the rules'                                                                                  | On with the same setting                      |
 | Video mock interview           | Placeholder                                                                                           | Avatar and real-time voice (Azure GPT Realtime)                                                                                                                                | Later                                         |
 
 **Spending guard**: give each student a daily model budget (for example 30 coach turns and two
@@ -82,7 +91,8 @@ rubric.
 ## Checks run for this release
 
 - Type checks and lint across every package: clean.
-- Unit tests: web 407, shared 181, content 1,384 (every Python solution and starter run under
-  CPython), API targeted suites including the new assessment and housekeeping tests.
-- End-to-end (Playwright) on desktop, tablet and phone, with axe accessibility checks in light
-  and dark: learn, features, dashboard, AI, hiring, layout and start.
+- Unit tests: web 457+, shared 217, content (every solution run), API 4,138 across 31 files
+  (one SQL check timed out only while a C# build shared the two CPUs; it passes on its own).
+- End-to-end (Playwright) with axe checks in light and dark on desktop, tablet and phone for the
+  dashboard, roadmaps, hiring, features, learn, account (non-preview build) and responsive pages.
+- See `docs/quality-scorecard.md` for the 30-point scorecard of this release.
