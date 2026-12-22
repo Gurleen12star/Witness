@@ -1041,6 +1041,12 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                       task={content.task}
                       progress={content.progress}
                       onWalkthrough={openWalkthrough}
+                      onFlowchart={(chart) => {
+                        changeEditor({ ...editor, flowchart: chart });
+                        changeLayout({ flow: true });
+                        // On phones the code is its own pane: show the new flowchart there.
+                        setPane("code");
+                      }}
                     />
                     {submission && (
                       <SubmissionCard
@@ -1241,7 +1247,7 @@ function SaveState({ state }: { state: "idle" | "saving" | "saved" | "offline" }
   return (
     <span
       aria-live="polite"
-      className={`hidden shrink-0 px-1 text-[0.75rem] sm:inline ${state === "offline" ? "text-signal" : "text-muted"}`}
+      className={`shrink-0 px-1 text-[0.75rem] ${state === "offline" ? "inline text-signal" : "hidden text-muted @[46rem]/code:inline"}`}
     >
       {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Not saved: offline"}
     </span>

@@ -200,18 +200,31 @@ test("the round browser searches and filters every generated round", async ({ pa
   await expectAccessible(page, "generated round");
 });
 
-test("beside a task: build the logic, syntax cards, and a locked step-by-step solution", async ({
+test("beside a task: plan with Witty, syntax cards, and a locked step-by-step solution", async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto("/learn/?task=js-2-medium");
   const helpers = page.getByRole("tablist", { name: "Ways to get unstuck" });
   await expect(helpers).toBeVisible();
-  await helpers.getByRole("tab", { name: "Build the logic" }).click();
-  await page.getByLabel("Step 1").fill("Read the marks");
-  await page.getByLabel("Step 1").press("Enter");
-  await page.getByLabel("Step 2").fill("If the marks are missing, say invalid");
-  await page.getByRole("button", { name: "Check my logic" }).click();
-  await expect(page.getByText("Says what goes in")).toBeVisible();
+  await helpers.getByRole("tab", { name: "Plan with Witty" }).click();
+  const plan = page.getByLabel("Your plan, in plain words");
+  await plan.fill("Read the marks then return the grade");
+  await page.getByRole("button", { name: "Review my plan" }).click();
+  // Witty splits the plan into steps, names each kind, and asks about what's missing.
+  await expect(page.getByText("Your steps, as Witty reads them")).toBeVisible();
+  await expect(page.getByText("Read the marks", { exact: true })).toBeVisible();
+  await expect(page.getByText("Witty asks")).toBeVisible();
+  await expect(page.getByText(/Plan readiness: \d+%/)).toBeVisible();
+  await expectAccessible(page, "logic coach");
+  // The plan becomes the flowchart, from the student's own words.
+  await page.getByRole("button", { name: "Draw it as my flowchart" }).click();
+  await expect(page.getByRole("complementary", { name: "Flowchart" })).toBeVisible();
+  if (testInfo.project.name.startsWith("mobile")) {
+    // On a phone the drawing opens in the code pane; go back to the task for the helpers.
+    await page.getByRole("button", { name: "Task", exact: true }).click();
+  } else {
+    await expect(page.getByText(/Drawn from your steps/)).toBeVisible();
+  }
 
   await helpers.getByRole("tab", { name: "Syntax" }).click();
   await page.getByText("If and else", { exact: true }).click();
@@ -223,8 +236,10 @@ test("beside a task: build the logic, syntax cards, and a locked step-by-step so
   ).toBeVisible();
   await expectAccessible(page, "task helpers");
 
-  // The steps are kept on this device.
+  // The plan is kept on this device.
   await page.reload();
-  await page.getByRole("tab", { name: "Build the logic" }).click();
-  await expect(page.getByLabel("Step 1")).toHaveValue("Read the marks");
+  await page.getByRole("tab", { name: "Plan with Witty" }).click();
+  await expect(page.getByLabel("Your plan, in plain words")).toHaveValue(
+    "Read the marks then return the grade",
+  );
 });

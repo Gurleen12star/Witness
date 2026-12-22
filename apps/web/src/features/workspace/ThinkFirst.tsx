@@ -1,12 +1,14 @@
+import { LOGIC_STEPS, syntaxFor, type PublicTask, type TaskProgress } from "@witness/content";
 import {
-  checkLogic,
-  LOGIC_STEPS,
-  syntaxFor,
-  type PublicTask,
-  type TaskProgress,
-} from "@witness/content";
-import type { CodeLanguage } from "@witness/shared";
-import { useId, useMemo, useState } from "react";
+  planToFlowchart,
+  reviewLogic,
+  type CodeLanguage,
+  type Flowchart,
+  type LogicReview,
+  type StepKind,
+} from "@witness/shared";
+import { useId, useMemo, useState, type CSSProperties } from "react";
+import { canListen, listenOnce } from "./coach/voice";
 import { CodeBlock } from "./blocks/CodeBlock";
 import { LearnError, WALKTHROUGH_AFTER, type Walkthrough } from "./source";
 
@@ -16,7 +18,7 @@ const TAB_KEY = "witness-think-tab";
 const STEPS_KEY = "witness-logic-steps";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "logic", label: "Build the logic" },
+  { id: "logic", label: "Plan with Witty" },
   { id: "syntax", label: "Syntax" },
   { id: "steps", label: "Step-by-step solution" },
 ];
@@ -39,16 +41,6 @@ function readSteps(taskId: string): string[] {
       : [""];
   } catch {
     return [""];
-  }
-}
-
-function writeSteps(taskId: string, steps: string[]) {
-  try {
-    const all: unknown = JSON.parse(localStorage.getItem(STEPS_KEY) ?? "{}");
-    const next = { ...(all && typeof all === "object" ? all : {}), [taskId]: steps.slice(0, 20) };
-    localStorage.setItem(STEPS_KEY, JSON.stringify(next));
-  } catch {
-    // Storage may be off; the steps stay on screen for now.
   }
 }
 
@@ -82,10 +74,13 @@ export function ThinkFirst({
   task,
   progress,
   onWalkthrough,
+  onFlowchart,
 }: {
   task: PublicTask;
   progress: TaskProgress;
   onWalkthrough: () => Promise<Walkthrough>;
+  /** Puts a flowchart drawn from the student's plan into the editor. */
+  onFlowchart?: ((chart: Flowchart) => void) | undefined;
 }) {
   const ids = useId();
   const [tab, setTab] = useState<Tab>(readTab);
@@ -125,7 +120,7 @@ export function ThinkFirst({
         ))}
       </div>
       <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-${tab}`} className="p-4">
-        {tab === "logic" && <LogicTab task={task} />}
+        {tab === "logic" && <LogicTab key={task.id} task={task} onFlowchart={onFlowchart} />}
         {tab === "syntax" && <SyntaxTab task={task} />}
         {tab === "steps" && (
           <StepsTab key={task.id} progress={progress} onWalkthrough={onWalkthrough} />
@@ -135,19 +130,278 @@ export function ThinkFirst({
   );
 }
 
-function LogicTab({ task }: { task: PublicTask }) {
+const PLAN_KEY = "witness-logic-plan";
+
+function readPlan(taskId: string): string {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}");
+    const plan = all && typeof all === "object" ? (all as Record<string, unknown>)[taskId] : null;
+    if (typeof plan === "string") return plan;
+  } catch {
+    // Fall through to the older list of steps.
+  }
+  return readSteps(taskId)
+    .filter((step) => step.trim())
+    .join("\n");
+}
+
+function writePlan(taskId: string, plan: string) {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}");
+    const next = { ...(all && typeof all === "object" ? all : {}), [taskId]: plan.slice(0, 2000) };
+    localStorage.setItem(PLAN_KEY, JSON.stringify(next));
+  } catch {
+    // Storage may be off; the plan stays on screen for now.
+  }
+}
+
+const KIND_INFO: Record<StepKind, { label: string; className: string }> = {
+  input: { label: "In", className: "bg-[color-mix(in_srgb,var(--code-type)_16%,transparent)]" },
+  loop: { label: "Loop", className: "bg-[color-mix(in_srgb,var(--code-keyword)_16%,transparent)]" },
+  decision: {
+    label: "If",
+    className: "bg-[color-mix(in_srgb,var(--code-number)_18%,transparent)]",
+  },
+  process: { label: "Do", className: "bg-surface-strong" },
+  output: { label: "Out", className: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)]" },
+};
+
+const VERDICT: Record<LogicReview["verdict"], string> = {
+  ready: "Ready to code. Turn each step into a line or two.",
+  almost: "Nearly there. Answer Witty's questions, then review again.",
+  start: "A start. Answer Witty's questions to fill in the plan.",
+};
+
+/**
+ * Witty's logic coach: the student types or says their plan in plain words; Witty splits it into
+ * steps, names each kind, scores how ready it is, and asks questions about what's missing. It can
+ * draw the plan as the flowchart, from the student's own words. It never writes code.
+ */
+function LogicTab({
+  task,
+  onFlowchart,
+}: {
+  task: PublicTask;
+  onFlowchart?: ((chart: Flowchart) => void) | undefined;
+}) {
   const ids = useId();
-  const [steps, setSteps] = useState<string[]>(() => readSteps(task.id));
-  const [checked, setChecked] = useState(false);
+  const [plan, setPlan] = useState(() => readPlan(task.id));
+  const [review, setReview] = useState<LogicReview | null>(null);
+  const [listening, setListening] = useState<{ stop: () => void } | null>(null);
+  const [heard, setHeard] = useState("");
+  const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState(false);
   const statement = useMemo(() => textOf(task), [task]);
-  const checks = checkLogic(steps, statement);
-  const update = (next: string[]) => {
-    setSteps(next);
-    setChecked(false);
-    writeSteps(task.id, next);
+  const update = (next: string) => {
+    setPlan(next);
+    setDrawn(false);
+    writePlan(task.id, next);
   };
+  const check = (text = plan) => setReview(reviewLogic(text, statement, task.examples.length));
+
+  function listen() {
+    if (listening) {
+      listening.stop();
+      return;
+    }
+    setVoiceProblem(null);
+    setHeard("");
+    const session = listenOnce("en-IN", setHeard);
+    setListening({ stop: session.stop });
+    session.done
+      .then((words) => {
+        if (!words) return;
+        const next = plan.trim() ? `${plan.trim()}\n${words}` : words;
+        update(next);
+        check(next);
+      })
+      .catch((problem: unknown) =>
+        setVoiceProblem(problem instanceof Error ? problem.message : "Voice didn't work."),
+      )
+      .finally(() => {
+        setListening(null);
+        setHeard("");
+      });
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-[0.8125rem] font-bold text-canvas"
+        >
+          W
+        </span>
+        <div className="min-w-0">
+          <p className="text-[0.9375rem] font-semibold text-ink">Tell Witty your plan</p>
+          <p className="text-[0.8125rem] text-muted">
+            Type it or say it, in plain words: what goes in, what you do, what comes out. Witty
+            splits it into steps and asks about anything missing. No code yet.
+          </p>
+        </div>
+      </div>
+
+      <div className="relative">
+        <label htmlFor={`${ids}-plan`} className="sr-only">
+          Your plan, in plain words
+        </label>
+        <textarea
+          id={`${ids}-plan`}
+          value={plan}
+          maxLength={2000}
+          rows={4}
+          placeholder="For example: read the list of marks, set total to zero, go through each mark and add it, then return the total."
+          onChange={(event) => update(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              check();
+            }
+          }}
+          className="block w-full resize-y rounded-xl border border-line-strong bg-canvas px-3 py-2.5 text-[0.875rem] leading-relaxed"
+        />
+        {listening && (
+          <p role="status" className="mt-1.5 flex items-center gap-2 text-[0.8125rem] text-ink">
+            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-signal" />
+            Listening{heard ? `: ${heard}` : "…"}
+          </p>
+        )}
+        {voiceProblem && (
+          <p role="alert" className="mt-1.5 text-[0.8125rem] text-signal">
+            {voiceProblem} You can type the plan instead.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => check()}
+          disabled={!plan.trim()}
+          className="inline-flex h-9 items-center rounded-lg bg-ink px-3 text-[0.8125rem] font-semibold text-canvas disabled:opacity-45"
+        >
+          Review my plan
+        </button>
+        {canListen() && (
+          <button
+            type="button"
+            onClick={listen}
+            aria-pressed={listening !== null}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink aria-pressed:border-signal aria-pressed:text-signal"
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+              <path d="M8 1.5a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0V4A2.5 2.5 0 0 0 8 1.5Z" />
+              <path
+                d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+            {listening ? "Stop" : "Say it"}
+          </button>
+        )}
+      </div>
+
+      {review && (
+        <div aria-live="polite" className="space-y-4">
+          <div className="flex items-center gap-3 rounded-xl border border-line bg-surface/60 p-3">
+            <span
+              className="relative grid size-12 shrink-0 place-items-center rounded-full font-mono text-[0.8125rem] font-semibold"
+              style={{
+                background: `conic-gradient(${review.verdict === "ready" ? "var(--success)" : "var(--signal)"} ${review.score * 3.6}deg, var(--surface-strong) 0deg)`,
+              }}
+            >
+              <span className="grid size-9 place-items-center rounded-full bg-canvas">
+                {review.score}
+              </span>
+            </span>
+            <p className="min-w-0 text-[0.8125rem]">
+              <span className="block font-semibold text-ink">Plan readiness: {review.score}%</span>
+              <span className="text-muted">{VERDICT[review.verdict]}</span>
+            </p>
+          </div>
+
+          {review.steps.length > 0 && (
+            <div>
+              <p className="text-[0.8125rem] font-semibold text-ink">
+                Your steps, as Witty reads them
+              </p>
+              <ol className="logic-steps mt-2 grid gap-1.5">
+                {review.steps.map((step, index) => (
+                  <li
+                    key={`${index}-${step.text}`}
+                    className="flex min-w-0 items-start gap-2 text-[0.8125rem]"
+                    style={{ "--i": index } as CSSProperties}
+                  >
+                    <span
+                      className={`mt-px w-11 shrink-0 rounded-md py-0.5 text-center text-[0.6875rem] font-semibold text-ink ${KIND_INFO[step.kind].className}`}
+                    >
+                      {KIND_INFO[step.kind].label}
+                    </span>
+                    <span className="min-w-0 break-words text-ink/90">{step.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {review.questions.length > 0 && (
+            <div>
+              <p className="text-[0.8125rem] font-semibold text-ink">Witty asks</p>
+              <ul className="mt-1.5 grid gap-1.5">
+                {review.questions.map((question) => (
+                  <li
+                    key={question}
+                    className="rounded-lg rounded-tl-sm border border-line bg-canvas px-3 py-2 text-[0.8125rem] text-ink/90"
+                  >
+                    {question}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {review.strengths.length > 0 && (
+            <div>
+              <p className="text-[0.8125rem] font-semibold text-ink">Already good</p>
+              <ul className="mt-1 grid gap-1 text-[0.8125rem] text-ink/85">
+                {review.strengths.map((line) => (
+                  <li key={line} className="flex gap-2">
+                    <span aria-hidden="true" className="text-success">
+                      ✓
+                    </span>
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {onFlowchart && review.steps.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onFlowchart(planToFlowchart(review.steps));
+                  setDrawn(true);
+                }}
+                className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3 text-[0.8125rem] font-semibold hover:border-ink"
+              >
+                Draw it as my flowchart
+              </button>
+              {drawn && (
+                <p role="status" className="text-[0.8125rem] text-muted">
+                  Drawn from your steps. Open Flowchart beside the code to adjust it.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <details className="group rounded-lg bg-surface p-3">
         <summary className="cursor-pointer text-[0.875rem] font-semibold text-ink">
           How to build logic, in five steps
@@ -164,98 +418,6 @@ function LogicTab({ task }: { task: PublicTask }) {
           ))}
         </ol>
       </details>
-
-      <div>
-        <p className="text-[0.875rem] font-semibold text-ink">Your steps, in plain words</p>
-        <p className="text-[0.75rem] text-muted">
-          Write them before the code. Kept on this device
-          {task.flowchartRequired ? "; draw them as your flowchart too" : ""}.
-        </p>
-        <ol className="mt-2 grid gap-1.5">
-          {steps.map((step, index) => (
-            <li key={index} className="flex min-w-0 items-center gap-2">
-              <span className="w-5 shrink-0 text-right font-mono text-[0.75rem] text-muted">
-                {index + 1}
-              </span>
-              <label htmlFor={`${ids}-${index}`} className="sr-only">
-                Step {index + 1}
-              </label>
-              <input
-                id={`${ids}-${index}`}
-                value={step}
-                maxLength={200}
-                placeholder={
-                  index === 0 ? "For example: Read the list of marks" : "The next action…"
-                }
-                onChange={(event) =>
-                  update(steps.map((entry, at) => (at === index ? event.target.value : entry)))
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && steps.length < 20) {
-                    event.preventDefault();
-                    update([...steps.slice(0, index + 1), "", ...steps.slice(index + 1)]);
-                    window.requestAnimationFrame(() =>
-                      document.getElementById(`${ids}-${index + 1}`)?.focus(),
-                    );
-                  }
-                }}
-                className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2.5 text-[0.875rem]"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  update(steps.length > 1 ? steps.filter((_, at) => at !== index) : [""])
-                }
-                className="grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink"
-              >
-                <span className="sr-only">Remove step {index + 1}</span>
-                <span aria-hidden="true">✕</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={steps.length >= 20}
-            onClick={() => update([...steps, ""])}
-            className="inline-flex h-8 items-center rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium hover:border-ink disabled:opacity-50"
-          >
-            Add a step
-          </button>
-          <button
-            type="button"
-            onClick={() => setChecked(true)}
-            className="inline-flex h-8 items-center rounded-md bg-ink px-2.5 text-[0.8125rem] font-semibold text-canvas"
-          >
-            Check my logic
-          </button>
-        </div>
-      </div>
-
-      {checked && (
-        <ul aria-live="polite" className="grid gap-1 text-[0.8125rem]">
-          {checks.map((check) => (
-            <li key={check.label} className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`grid size-4 place-items-center rounded-full text-[0.625rem] ${check.ok ? "bg-success text-on-success" : "bg-surface-strong text-muted"}`}
-              >
-                {check.ok ? "✓" : "·"}
-              </span>
-              <span className={check.ok ? "text-ink" : "text-muted"}>
-                {check.label}
-                <span className="sr-only">{check.ok ? ": yes" : ": not yet"}</span>
-              </span>
-            </li>
-          ))}
-          <li className="mt-1 text-muted">
-            {checks.every((check) => check.ok)
-              ? "Good steps. Dry run them on the first example, then turn each into code."
-              : "A checklist, not a grade: add what's missing, then dry run your steps on an example."}
-          </li>
-        </ul>
-      )}
     </div>
   );
 }
