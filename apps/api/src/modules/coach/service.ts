@@ -22,7 +22,7 @@ import { newId } from "../../lib/ids.js";
 import { jsonb, lessonFor, moduleTaskFor, requireLearner } from "../learn/service.js";
 import type { ChatMessage, CoachAi, RealtimeSession } from "./azure.js";
 
-const runSchema = z.object({
+export const runSchema = z.object({
   errors: z
     .array(
       z.object({
@@ -63,7 +63,7 @@ export type AskInput = z.infer<typeof askSchema>;
 export const MEMORY_SIZE = 12;
 
 /** Where the student is, and what Witty may do there. Test time switches Witty off. */
-async function situation(db: Db, userId: string, refId: string, now: Date) {
+export async function situation(db: Db, userId: string, refId: string, now: Date) {
   await requireLearner(db, userId);
   const testRunning = await db
     .selectFrom("test_sessions")
@@ -203,7 +203,7 @@ const modelReply = z.object({
   note: z.string().max(200).nullable().optional(),
 });
 
-const numbered = (code: string) =>
+export const numbered = (code: string) =>
   code
     .split("\n")
     .map((line, index) => `${String(index + 1).padStart(3)} | ${line}`)

@@ -3,11 +3,16 @@ import { z } from "zod";
 import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
 import { WORK_BODY_LIMIT } from "../learn/routes.js";
+import { interviewReport, interviewTurn, watch } from "./mentor.js";
 import { ask, forget, history, readMemory, startVoice } from "./service.js";
 
 /** Questions cost a model call each: plenty for learning, not for flooding. */
 export const COACH_LIMIT = { max: 60, windowSeconds: 15 * 60 };
 const VOICE_LIMIT = { max: 20, windowSeconds: 60 * 60 };
+/** Witty looks at the code at most every few seconds; the browser asks far less often. */
+export const WATCH_LIMIT = { max: 90, windowSeconds: 15 * 60 };
+/** An interview turn each answer, and a report each round. */
+export const INTERVIEW_LIMIT = { max: 120, windowSeconds: 60 * 60 };
 
 /** Witty, under /coach. */
 export function coachRoutes(app: FastifyInstance) {
@@ -25,6 +30,32 @@ export function coachRoutes(app: FastifyInstance) {
       const { user } = signedIn(request);
       await limit(deps.db, `coach:user:${user.id}`, COACH_LIMIT, deps.clock.now());
       return { reply: await ask(deps.db, deps.ai, user.id, request.body, deps.clock.now()) };
+    },
+  );
+
+  app.post("/watch", { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT }, async (request) => {
+    const { user } = signedIn(request);
+    await limit(deps.db, `watch:user:${user.id}`, WATCH_LIMIT, deps.clock.now());
+    return { watch: await watch(deps.db, deps.ai, user.id, request.body, deps.clock.now()) };
+  });
+
+  app.post(
+    "/interview/turn",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `interview:user:${user.id}`, INTERVIEW_LIMIT, deps.clock.now());
+      return { turn: await interviewTurn(deps.ai, request.body) };
+    },
+  );
+
+  app.post(
+    "/interview/report",
+    { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT },
+    async (request) => {
+      const { user } = signedIn(request);
+      await limit(deps.db, `interview:user:${user.id}`, INTERVIEW_LIMIT, deps.clock.now());
+      return { report: await interviewReport(deps.ai, request.body) };
     },
   );
 

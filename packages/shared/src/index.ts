@@ -26,3 +26,5 @@ export * from "./runtime/stack.js";
 export * from "./syllabus.js";
 export * from "./projects.js";
 export * from "./logic.js";
+export * from "./interviewer.js";
+export * from "./mentor.js";

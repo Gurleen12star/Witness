@@ -8,7 +8,62 @@
 export type InterviewKind =
   "technical" | "machine-coding" | "system-design" | "behavioural" | "depth" | "hr" | "project";
 
-export type Turn = { question: string; answer: string; followUp?: boolean };
+/** Whether an answer is right, as the interviewer judged it; null when it couldn't tell. */
+export type Verdict = "right" | "partly" | "wrong" | null;
+
+export type Turn = {
+  question: string;
+  answer: string;
+  followUp?: boolean;
+  /** Code written for the answer, in a coding round. */
+  code?: string;
+  verdict?: Verdict;
+  /** The interviewer's one-line reason for the verdict. */
+  why?: string;
+};
+
+/** What the browser noticed during an interview, as counts. */
+export type InterviewIntegrity = {
+  pasteBlocked: number;
+  tabHidden: number;
+  windowBlur: number;
+  fullscreenExit: number;
+  /** A big block of text appeared at once without pasting (an extension, autofill, a script). */
+  burst: number;
+  /** Answers typed faster than a person types, sustained. */
+  tooFast: number;
+};
+
+export const emptyInterviewIntegrity = (): InterviewIntegrity => ({
+  pasteBlocked: 0,
+  tabHidden: 0,
+  windowBlur: 0,
+  fullscreenExit: 0,
+  burst: 0,
+  tooFast: 0,
+});
+
+/** How much the signals weigh, and the words a student sees for each. */
+export const INTERVIEW_SIGNALS: Record<
+  keyof InterviewIntegrity,
+  { label: string; weight: number }
+> = {
+  pasteBlocked: { label: "Pasting into an answer was tried", weight: 3 },
+  tabHidden: { label: "Left the interview tab", weight: 2 },
+  windowBlur: { label: "Switched to another window", weight: 1 },
+  fullscreenExit: { label: "Left full screen", weight: 2 },
+  burst: { label: "A long answer appeared all at once", weight: 3 },
+  tooFast: { label: "An answer was typed faster than people type", weight: 2 },
+};
+
+/** Clean, worth a look, or flagged: the sum of the weighted signals. */
+export function integrityLevel(signals: InterviewIntegrity): "clean" | "review" | "flagged" {
+  const score = (Object.keys(signals) as (keyof InterviewIntegrity)[]).reduce(
+    (sum, key) => sum + signals[key] * INTERVIEW_SIGNALS[key].weight,
+    0,
+  );
+  return score === 0 ? "clean" : score < 5 ? "review" : "flagged";
+}
 
 export type RubricLine = {
   name: "Problem solving" | "Communication" | "Depth" | "Judgment";
@@ -26,6 +81,10 @@ export type InterviewReport = {
   rubric: RubricLine[];
   /** Words spoken or typed, across every answer. */
   words: number;
+  /** How many answers were judged right, partly right and wrong, when there was a judge. */
+  correctness?: { right: number; partly: number; wrong: number };
+  /** One paragraph of overall feedback, when a language model wrote the report. */
+  summary?: string;
 };
 
 const wordsOf = (text: string) => text.trim().split(/\s+/).filter(Boolean);
@@ -168,11 +227,21 @@ export function scoreInterview(kind: InterviewKind, turns: Turn[]): InterviewRep
   const total = rubric.reduce((sum, line) => sum + line.score, 0);
   const coverage = turns.length ? answered.length / turns.length : 0;
   const overall = Math.round(((total - 4) / 16) * 100 * (0.5 + coverage / 2));
+  const judged = answered.filter((turn) => turn.verdict);
   return {
     overall,
     verdict: overall >= 70 ? "Strong" : overall >= 45 ? "Promising" : "Keep practising",
     rubric,
     words,
+    ...(judged.length
+      ? {
+          correctness: {
+            right: judged.filter((turn) => turn.verdict === "right").length,
+            partly: judged.filter((turn) => turn.verdict === "partly").length,
+            wrong: judged.filter((turn) => turn.verdict === "wrong").length,
+          },
+        }
+      : {}),
   };
 }
 

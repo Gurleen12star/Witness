@@ -275,3 +275,142 @@ describe("Witty in a repo round", () => {
     expect(response.statusCode).toBe(400);
   });
 });
+
+describe("Witty watching the code", () => {
+  const watchBody = (code: string, extra: Record<string, unknown> = {}) => ({
+    refId: "js-2-medium",
+    files: { "script.js": code },
+    activeFile: "script.js",
+    cursorLine: 2,
+    run: null,
+    signal: "idle",
+    idleSeconds: 60,
+    ...extra,
+  });
+
+  it("judges a single line with the model, and never hands over code before submitting", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      speak: true,
+      verdict: "on-track",
+      line: 2,
+      text: "Line 2 is right: best starts as a. Next, compare b with best.",
+    });
+    const res = await c.post(
+      "/coach/watch",
+      watchBody("function largest(a, b, c) {\n  let best = a;\n}"),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json().watch).toMatchObject({ speak: true, verdict: "on-track", line: 2 });
+    // The model saw the code, with line numbers, and the built-in checker's finding.
+    const prompt = JSON.stringify(model.calls[0]);
+    expect(prompt).toContain("2 |   let best = a;");
+    expect(prompt).toContain("built-in checker");
+
+    // A reply that quotes code is cut back to a hint.
+    model.answer = JSON.stringify({
+      speak: true,
+      verdict: "mistake",
+      line: 2,
+      text: "```js\nreturn Math.max(a, b, c);\n```",
+    });
+    const guarded = (
+      await c.post("/coach/watch", watchBody("function largest(a, b, c) {\n  x\n}"))
+    ).json().watch;
+    expect(guarded.text).not.toContain("Math.max");
+  });
+
+  it("falls back to the built-in checker when the model fails", async () => {
+    const c = await student();
+    model.answer = "not json";
+    const res = await c.post(
+      "/coach/watch",
+      watchBody("function biggest(a, b, c) {\n  return a;\n}", { signal: "check" }),
+    );
+    expect(res.json().watch).toMatchObject({ speak: true, verdict: "mistake" });
+    expect(res.json().watch.text).toContain("largest");
+  });
+
+  it("is off during a test", async () => {
+    const c = await student();
+    await c.post("/learn/tests/oa-microsoft-sde/start");
+    const res = await c.post("/coach/watch", watchBody("x"));
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe("Witty interviewing", () => {
+  const turn = (extra: Record<string, unknown> = {}) => ({
+    kind: "technical",
+    round: "Microsoft: Coding interview 1",
+    question: "How would you find two numbers that add up to a target?",
+    answer: "Sort the array and use two pointers, which is O(n log n).",
+    followUp: false,
+    history: [],
+    ...extra,
+  });
+
+  it("judges the answer and adapts its follow-up to what was said", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      verdict: "partly",
+      why: "Two pointers work, but sorting loses the original positions the question asks for.",
+      followUp: "You sorted the array. How do you return the original indices?",
+      coach: "Check the output format before choosing an approach.",
+    });
+    const res = await c.post("/coach/interview/turn", turn({ code: "function twoSum(n, t) {}" }));
+    expect(res.json().turn).toMatchObject({
+      verdict: "partly",
+      followUp: expect.stringMatching(/original indices/),
+    });
+    expect(JSON.stringify(model.calls[0])).toContain("function twoSum");
+  });
+
+  it("asks no further follow-up after a follow-up, and works without a model's help", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      verdict: "right",
+      why: "Yes.",
+      followUp: "And then?",
+      coach: "Good.",
+    });
+    expect(
+      (await c.post("/coach/interview/turn", turn({ followUp: true }))).json().turn.followUp,
+    ).toBeNull();
+    model.answer = "{}";
+    const fallback = (await c.post("/coach/interview/turn", turn({ answer: "loop" }))).json().turn;
+    expect(fallback).toMatchObject({ verdict: null, followUp: expect.stringMatching(/say more/) });
+  });
+
+  it("writes the report on the fixed rubric, with the model's scores and evidence", async () => {
+    const c = await student();
+    model.answer = JSON.stringify({
+      rubric: [
+        { name: "Problem solving", score: 4, evidence: "use a hash map", tip: "Name edge cases." },
+        { name: "Communication", score: 3, evidence: null, tip: "Lead with the point." },
+        { name: "Depth", score: 4, evidence: "O(n)", tip: "Mention memory." },
+        { name: "Judgment", score: 2, evidence: null, tip: "Say what each choice costs." },
+      ],
+      summary: "Strong start; weigh trade-offs next.",
+    });
+    const report = (
+      await c.post("/coach/interview/report", {
+        kind: "technical",
+        round: "Microsoft: Coding interview 1",
+        turns: [
+          { question: "q", answer: "I'd use a hash map for O(n).", verdict: "right" },
+          { question: "q2", answer: "Then check empty input.", verdict: "partly" },
+        ],
+      })
+    ).json().report;
+    expect(report.rubric.map((line: { score: number }) => line.score)).toEqual([4, 3, 4, 2]);
+    expect(report.summary).toMatch(/trade-offs/);
+    expect(report.correctness).toEqual({ right: 1, partly: 1, wrong: 0 });
+    expect(report.overall).toBe(Math.round(((13 - 4) / 16) * 100));
+  });
+
+  it("needs a signed-in student", async () => {
+    const res = await client(h).post("/coach/interview/turn", turn());
+    expect(res.statusCode).toBe(401);
+  });
+});
