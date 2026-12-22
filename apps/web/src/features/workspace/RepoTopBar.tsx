@@ -74,12 +74,12 @@ export function RepoTopBar({
             >
               <path d="M2 2.75A1.75 1.75 0 0 1 3.75 1h8.5c.41 0 .75.34.75.75v10.5a.75.75 0 0 1-.75.75H4.5a.5.5 0 0 0 0 1h7.75a.75.75 0 0 1 0 1.5H4.5A2 2 0 0 1 2.5 13.5zM4.5 11.5h7V2.5H3.75a.25.25 0 0 0-.25.25v8.84c.32-.06.66-.09 1-.09z" />
             </svg>
-            <span className="truncate font-mono text-[0.8125rem] font-semibold text-ink">
+            <span className="min-w-0 truncate font-mono text-[0.8125rem] font-semibold text-ink">
               {repo}
             </span>
             {round && (
               <span
-                className={`ml-1 shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${round === "test" ? "bg-signal text-on-signal" : "bg-surface-strong text-ink"}`}
+                className={`ml-1 shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${round === "test" ? "bg-signal text-on-signal" : "hidden bg-surface-strong text-ink sm:inline"}`}
               >
                 {round === "test" ? "Test" : "Practice"}
               </span>

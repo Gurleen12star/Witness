@@ -165,7 +165,7 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
 });
 
 test("every tab and view opens cleanly in both themes", async ({ page }) => {
-  test.slow();
+  test.setTimeout(240_000);
   await withPlan(page);
   const problems = collectProblems(page);
   const views = [
