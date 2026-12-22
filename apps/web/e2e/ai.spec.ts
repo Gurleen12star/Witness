@@ -89,12 +89,20 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
     .click();
   await expect(next).toBeDisabled();
   await page.getByRole("checkbox", { name: "Swiggy" }).click();
+  // The desk beside the questions fills in: the whiteboard shows the track, the sticky note
+  // the company.
+  const desk = page.getByRole("img", { name: "Your desk, set up from your answers so far" });
+  await expect(desk).toBeVisible();
+  await expect(desk).toContainText("AI & ML");
+  await expect(desk).toContainText("Swiggy");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ai-desk.png` });
   await next.click();
   await page
     .locator("label")
     .filter({ hasText: /AI engineer/ })
     .first()
     .click();
+  await expect(desk).toContainText("AI engineer");
   await next.click();
   // Nothing ticked is a fine answer; the overall level is still needed.
   await expect(next).toBeDisabled();

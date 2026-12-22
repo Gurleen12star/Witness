@@ -7,7 +7,7 @@
  * question; the plan beside it does the same for keyboards and screen readers.
  */
 
-import type { OnboardingDraft } from "@witness/shared";
+import type { AiDraft, OnboardingDraft } from "@witness/shared";
 import { useEffect, useRef, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
 import { stackOnDesk } from "./reactions";
@@ -842,6 +842,390 @@ export function DeskScene({
                   {name}
                 </Label>
               </g>
+            </g>
+          );
+        })}
+        {stickers.length === 0 && (
+          <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+            <rect x="184" y="212" width="56" height="20" rx="10" />
+          </g>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+/** One line on the AI desk's whiteboard: a question's short name and the answer given. */
+export type BoardLine = { key: string; label: string; value: string };
+
+const HOURS_SHARE: Record<string, number> = { h3: 0.15, h6: 0.3, h10: 0.5, h15: 0.75, h25: 1 };
+const HOURS_LABEL: Record<string, string> = {
+  h3: "3h/wk",
+  h6: "6h/wk",
+  h10: "10h/wk",
+  h15: "15h/wk",
+  h25: "25h+",
+};
+const AI_DEADLINE_LABEL: Record<string, string> = {
+  m1: "1 mo",
+  m3: "3 mo",
+  m6: "6 mo",
+  m12: "1 yr",
+  none: "∞",
+};
+const FRAMEWORK_STICKER: Record<string, string> = {
+  pytorch: "PyTorch",
+  tensorflow: "TensorFlow",
+  either: "PyTorch/TF",
+};
+const COMPUTE_STICKER: Record<string, string> = { laptop: "Laptop", colab: "Colab", gpu: "GPU" };
+
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+/**
+ * The data and AI questionnaire's desk: the same student as the full-stack one, in front of a
+ * whiteboard where each answer is written up as it's given. The calendar shows the deadline, the
+ * clock the hours a week, sticky notes the target companies, the books how far along they are,
+ * the monitor the track (a network for AI/ML, a chart for data science) and the laptop's
+ * stickers the framework and what they'll run on.
+ */
+export function AiDeskScene({
+  answers,
+  board,
+  companies,
+  hop,
+  title,
+}: {
+  answers: AiDraft;
+  board: BoardLine[];
+  /** Company names, already looked up. */
+  companies: string[];
+  hop: number;
+  title: string;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const eyes = useRef<SVGGElement>(null);
+  const student = useRef<SVGGElement>(null);
+  useEyesFollowPointer(svg, eyes);
+  const firstHop = useRef(hop);
+  useEffect(() => {
+    if (hop === firstHop.current || prefersReducedMotion()) return;
+    student.current?.animate?.(
+      [
+        { translate: "0 0" },
+        { translate: "0 -9px", offset: 0.35 },
+        { translate: "0 2px", offset: 0.65 },
+        { translate: "0 0" },
+      ],
+      { duration: 480, easing: "ease-out" },
+    );
+  }, [hop]);
+
+  const share = answers.hours ? (HOURS_SHARE[answers.hours] ?? 0) : 0;
+  const [handX, handY] = around(372, 66, 20, share === 1 ? 0 : share);
+  const books =
+    answers.level === "strong" ? 3 : answers.level === "some" ? 2 : answers.level ? 1 : 0;
+  const stickers = [
+    answers.framework ? FRAMEWORK_STICKER[answers.framework] : undefined,
+    answers.compute ? COMPUTE_STICKER[answers.compute] : undefined,
+    answers.track ? "Python" : undefined,
+  ].filter((name): name is string => Boolean(name));
+  const face =
+    answers.level === "strong" ? "built" : answers.level === "new" ? "copied" : undefined;
+  const lines = board.slice(0, 6);
+
+  return (
+    <svg
+      ref={svg}
+      viewBox="0 0 560 320"
+      role="img"
+      aria-label={title}
+      className="desk-scene block h-auto w-full text-ink select-none"
+      fill="none"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      stroke="currentColor"
+    >
+      {/* The whiteboard: every answer so far, written up. */}
+      <rect x="16" y="12" width="300" height="86" rx="8" className={paper} />
+      <Label x={28} y={31} size={11} anchor="start">
+        My AI plan
+      </Label>
+      <path d="M28 37h66" className={accent} strokeWidth="2" />
+      {lines.length === 0 && (
+        <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+          <path d="M30 56h200M30 74h160" />
+        </g>
+      )}
+      {lines.map((line, index) => {
+        const column = index % 3;
+        const row = Math.floor(index / 3);
+        const x = 28 + column * 96;
+        const y = 54 + row * 24;
+        return (
+          <g key={`${line.key}:${line.value}`} className="scene-pop">
+            <Label x={x} y={y} size={8} anchor="start" className="fill-current opacity-60">
+              {line.label}
+            </Label>
+            <Label x={x} y={y + 11} size={9.5} anchor="start">
+              {clip(line.value, 15)}
+            </Label>
+          </g>
+        );
+      })}
+
+      {/* The clock: hours a week. */}
+      {answers.hours ? (
+        <g key={answers.hours} className="scene-pop">
+          <circle cx="372" cy="66" r="30" className={paper} />
+          {Array.from({ length: 12 }, (_, index) => {
+            const [x1, y1] = around(372, 66, 26, index / 12);
+            const [x2, y2] = around(372, 66, 23, index / 12);
+            return <path key={index} d={`M${x1} ${y1}L${x2} ${y2}`} strokeWidth="1.5" />;
+          })}
+          {share >= 1 ? (
+            <circle
+              cx="372"
+              cy="66"
+              r="17"
+              className={`${accent} scene-draw`}
+              strokeWidth="5"
+              opacity="0.8"
+              pathLength={1}
+            />
+          ) : (
+            <path
+              d={`M372 49A17 17 0 ${share > 0.5 ? 1 : 0} 1 ${around(372, 66, 17, share).join(" ")}`}
+              className={`${accent} scene-draw`}
+              strokeWidth="5"
+              opacity="0.8"
+              pathLength={1}
+            />
+          )}
+          <path d={`M372 66L${handX} ${handY}`} strokeWidth="2.5" />
+          <circle cx="372" cy="66" r="2.5" className="fill-current" stroke="none" />
+          <Label x={372} y={112} size={10}>
+            {HOURS_LABEL[answers.hours] ?? ""}
+          </Label>
+        </g>
+      ) : (
+        <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+          <circle cx="372" cy="66" r="30" />
+        </g>
+      )}
+
+      {/* The calendar. */}
+      {answers.deadline ? (
+        <g key={answers.deadline} className="scene-pop">
+          <rect x="414" y="28" width="60" height="72" rx="6" className={paper} />
+          <path d="M414 46h60" />
+          <path d="M428 22v12M460 22v12" />
+          <Label x={444} y={80} size={answers.deadline === "none" ? 26 : 15}>
+            {AI_DEADLINE_LABEL[answers.deadline] ?? ""}
+          </Label>
+          <ellipse
+            cx="444"
+            cy="74"
+            rx="24"
+            ry="16"
+            className={`${accent} scene-draw`}
+            strokeWidth="2.2"
+            pathLength={1}
+          />
+        </g>
+      ) : (
+        <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+          <rect x="414" y="28" width="60" height="72" rx="6" />
+        </g>
+      )}
+
+      {/* Sticky notes: the companies they're aiming at. */}
+      {[0, 1, 2].map((slot) => {
+        const name = companies[slot];
+        const x = 488;
+        const y = 18 + slot * 34;
+        const tilt = slot % 2 ? 4 : -3;
+        return name ? (
+          <g
+            key={`${slot}-${name}`}
+            transform={`rotate(${tilt} ${x + 30} ${y + 14})`}
+            className="scene-pop"
+          >
+            <rect
+              x={x}
+              y={y}
+              width="60"
+              height="28"
+              rx="2"
+              className={slot === 0 ? "fill-signal" : paper}
+              strokeWidth="1.8"
+            />
+            <Label
+              x={x + 30}
+              y={y + 18}
+              size={9}
+              className={slot === 0 ? "fill-on-signal" : "fill-current"}
+            >
+              {clip(name, 10)}
+            </Label>
+          </g>
+        ) : slot === 0 ? (
+          <g key={slot} className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+            <rect x={x} y={y} width="60" height="28" rx="2" />
+          </g>
+        ) : null;
+      })}
+
+      {/* Desk and floor. */}
+      <path d="M16 248h528" strokeWidth="3" />
+      <path d="M40 248v64M520 248v64" />
+      <path d="M8 312h544" strokeWidth="1.5" opacity="0.35" />
+
+      {/* Books: one, two or three, for how far along they are. */}
+      {books === 0 ? (
+        <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+          <rect x="44" y="210" width="84" height="38" rx="3" />
+        </g>
+      ) : (
+        <g key={books} className="scene-pop">
+          <rect x="44" y="232" width="86" height="16" rx="2" className={paper} />
+          {books >= 2 && <rect x="52" y="218" width="74" height="14" rx="2" className={paper} />}
+          {books >= 3 && (
+            <rect
+              x="46"
+              y="206"
+              width="78"
+              height="12"
+              rx="2"
+              className="fill-signal"
+              stroke="currentColor"
+            />
+          )}
+          <path d="M58 240h40" strokeWidth="1.5" opacity="0.5" />
+        </g>
+      )}
+
+      {/* The monitor: a network for AI/ML, a chart for data science. */}
+      {answers.track ? (
+        <g key={answers.track} className="scene-pop">
+          <rect x="318" y="140" width="176" height="96" rx="8" className={paper} />
+          <path d="M406 236v8M384 248h44" strokeWidth="3" />
+          {answers.track === "ai_ml" ? (
+            <g strokeWidth="1.6">
+              {[0, 1, 2].map((i) =>
+                [0, 1, 2, 3].map((j) => (
+                  <path
+                    key={`a${i}${j}`}
+                    d={`M352 ${162 + i * 24}L406 ${156 + j * 18}`}
+                    opacity="0.45"
+                  />
+                )),
+              )}
+              {[0, 1, 2, 3].map((j) => (
+                <path key={`b${j}`} d={`M406 ${156 + j * 18}L460 188`} opacity="0.45" />
+              ))}
+              {[0, 1, 2].map((i) => (
+                <circle key={`i${i}`} cx="352" cy={162 + i * 24} r="6" className={paper} />
+              ))}
+              {[0, 1, 2, 3].map((j) => (
+                <circle
+                  key={`h${j}`}
+                  cx="406"
+                  cy={156 + j * 18}
+                  r="6"
+                  className={j === 1 ? "fill-signal ts-pulse" : paper}
+                />
+              ))}
+              <circle cx="460" cy="188" r="7" className="fill-signal" />
+            </g>
+          ) : (
+            <g>
+              <path d="M340 220h136M340 220v-64" strokeWidth="1.6" />
+              {[22, 36, 28, 48, 56].map((height, index) => (
+                <rect
+                  key={index}
+                  x={350 + index * 24}
+                  y={220 - height}
+                  width="14"
+                  height={height}
+                  rx="2"
+                  className={index === 4 ? "fill-signal" : paper}
+                  strokeWidth="1.6"
+                />
+              ))}
+              <path
+                d="M357 196L381 182L405 190L429 170L453 160"
+                className={`${accent} scene-draw`}
+                strokeWidth="2"
+                pathLength={1}
+              />
+            </g>
+          )}
+        </g>
+      ) : (
+        <g className="scene-ghost" strokeDasharray="4 5" strokeWidth="1.5">
+          <rect x="318" y="140" width="176" height="96" rx="8" />
+        </g>
+      )}
+
+      {/* The student, who hops at each answer. */}
+      <g ref={student}>
+        <circle cx="178" cy="148" r="7" className={paper} />
+        <circle cx="246" cy="148" r="7" className={paper} />
+        <rect x="201" y="176" width="22" height="14" className={paper} />
+        <path d="M150 248c0-46 28-62 62-64 34 2 62 18 62 64" className={paper} />
+        <circle cx="212" cy="142" r="34" className={paper} />
+        <path
+          d="M178 140c-3-34 22-46 46-40 22 6 30 24 24 42l-8-16-7 9-9-14-8 11-10-12-9 12-9-9-6 14Z"
+          className="fill-current"
+        />
+        <circle cx="198" cy="147" r="10" className={paper} />
+        <circle cx="226" cy="147" r="10" className={paper} />
+        <path d="M208 146q4-3 8 0" />
+        <g ref={eyes}>
+          <g className="scene-blink">
+            <circle cx="198" cy="148" r="3.2" className="fill-current" stroke="none" />
+            <circle cx="226" cy="148" r="3.2" className="fill-current" stroke="none" />
+          </g>
+        </g>
+        <g key={answers.level ?? "none-yet"} className="scene-pop">
+          <Face experience={face} />
+        </g>
+        <path d="M162 248l10-52h80l10 52Z" className={paper} />
+        <path d="M144 248h136" strokeWidth="4" />
+        {stickers.map((name, index) => {
+          const spots = [
+            [176, 204, -7],
+            [208, 214, 6],
+            [182, 229, -2],
+          ] as const;
+          const [x, y, rotate] = spots[index] ?? spots[0];
+          const width = Math.max(32, name.length * 6.2 + 12);
+          return (
+            <g
+              key={`${index}-${name}`}
+              transform={`rotate(${rotate} ${x + width / 2} ${y + 7})`}
+              className="scene-pop"
+            >
+              <rect
+                x={x}
+                y={y}
+                width={width}
+                height={14}
+                rx={7}
+                className={index === 0 ? "fill-signal" : paper}
+                strokeWidth="1.5"
+              />
+              <Label
+                x={x + width / 2}
+                y={y + 10.5}
+                size={9}
+                className={index === 0 ? "fill-on-signal" : "fill-current"}
+              >
+                {name}
+              </Label>
             </g>
           );
         })}
