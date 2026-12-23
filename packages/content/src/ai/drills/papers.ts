@@ -1,7 +1,8 @@
 import { INTERVIEW_TOPICS } from "../interview.js";
 import { BUG_DRILLS } from "./bugs.js";
-import { CONCEPT_DRILLS, GRAPH_DRILLS } from "./graphs.js";
-import { HAND_DRILLS } from "./hand.js";
+import { CONCEPT_DRILLS, GRAPH_DRILLS as FIRST_GRAPHS } from "./graphs.js";
+import { HAND_DRILLS as FIRST_HAND } from "./hand.js";
+import { MORE_GRAPHS, MORE_HAND } from "./more.js";
 import {
   rngOf,
   type ConceptDrill,
@@ -11,6 +12,9 @@ import {
   type HandQuestion,
   type Rng,
 } from "./kit.js";
+
+export const HAND_DRILLS = [...FIRST_HAND, ...MORE_HAND];
+export const GRAPH_DRILLS = [...FIRST_GRAPHS, ...MORE_GRAPHS];
 
 /**
  * Papers: a timed mix of drills in the style of a kind of test. A paper is drawn from the bank by

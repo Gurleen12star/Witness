@@ -12,9 +12,9 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 | Graded tasks              | 3 for each module                    | 195: every written module has easy, medium and hard, each checked by hidden tests                      |
 | Simulation rounds         | 150                                  | **36**: three for each of 12 roles, in a repository with a manager, a clock, hidden tests and a report |
 | Lab                       | About 60 modules                     | 66, plus "What's New in the Field"                                                                     |
-| Practice, by hand         | 40                                   | 29, with new numbers each time                                                                         |
+| Practice, by hand         | 40                                   | 40, with new numbers each time                                                                         |
 | Practice, fix the model   | 30                                   | 34                                                                                                     |
-| Practice, read the graph  | 40                                   | 19                                                                                                     |
+| Practice, read the graph  | 40                                   | 40                                                                                                     |
 | Practice, quick questions | Not planned                          | 28                                                                                                     |
 | Practice, train a model   | 24                                   | None as a set. Some module tasks train models                                                          |
 | Code problems             | 300                                  | 195                                                                                                    |
