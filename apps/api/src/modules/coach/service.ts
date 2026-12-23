@@ -382,7 +382,10 @@ const WRITE_TOOL: RealtimeSession["tools"][number] = {
   },
 };
 
-/** A voice session with Azure GPT Realtime, with Witty's rules for this place fixed in it. */
+/**
+ * A voice session with a realtime model, with Witty's rules for this place fixed in it. Where
+ * the model can't be reached or today's share is used up, the browser's own voice takes over.
+ */
 export async function startVoice(db: Db, ai: CoachAi, userId: string, input: unknown, now: Date) {
   const { refId } = sessionSchema.parse(input);
   const where = await situation(db, userId, refId, now);
@@ -401,10 +404,9 @@ export async function startVoice(db: Db, ai: CoachAi, userId: string, input: unk
   ]
     .filter(Boolean)
     .join("\n\n");
-  const session = await ai.realtime({
-    instructions,
-    tools: allowed ? [WRITE_TOOL] : [],
-    voice: "marin",
-  });
+  const session = await ai
+    .realtime({ instructions, tools: allowed ? [WRITE_TOOL] : [], voice: "marin" })
+    .catch(() => null);
+  if (!session) return { available: false as const };
   return { available: true as const, ...session, mayWrite: allowed };
 }

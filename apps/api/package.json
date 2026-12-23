@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "start": "node dist/server.js",
     "migrate": "tsx --env-file-if-exists=.env src/db/migrate-cli.ts",
+    "check:ai": "tsx --env-file-if-exists=.env src/modules/coach/check-ai-cli.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

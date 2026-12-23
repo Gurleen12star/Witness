@@ -6,7 +6,7 @@ import { scheduleSweep } from "./lib/housekeeping.js";
 import { createPasswordHasher } from "./lib/passwords.js";
 import { createBreachCheck, noBreachCheck } from "./lib/pwned.js";
 import { createMailer } from "./mail/create.js";
-import { createAzureAi } from "./modules/coach/azure.js";
+import { createCoachAi } from "./modules/coach/openai.js";
 import { githubClient } from "./modules/github/client.js";
 import { GITHUB_CALLBACK_PATH } from "./modules/github/routes.js";
 import { createWorkerGrader } from "./modules/grading/pool.js";
@@ -31,7 +31,7 @@ const app = await buildApp(
     breachCheck: config.BREACH_CHECK ? createBreachCheck() : noBreachCheck,
     providers: createProviders(config, systemClock),
     grader,
-    ai: createAzureAi(config),
+    ai: createCoachAi(config),
     github:
       config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET && config.GITHUB_TOKEN_KEY
         ? {
@@ -53,7 +53,9 @@ app.deps.mailer = createMailer(config, app.log);
 const stopSweep = scheduleSweep(
   db,
   () => systemClock.now(),
-  (error) => { app.log.error({ err: error }, "housekeeping sweep failed"); },
+  (error) => {
+    app.log.error({ err: error }, "housekeeping sweep failed");
+  },
 );
 
 /*

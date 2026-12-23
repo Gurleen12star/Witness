@@ -166,6 +166,33 @@ describe("Witty", () => {
     expect(task).toMatchObject({ available: true, secret: "ek_test_0", mayWrite: false });
   });
 
+  it("goes on with its built-in brain when a student has used the day's share", async () => {
+    const c = await student();
+    const { config } = h.app.deps;
+    const before = { calls: config.AI_DAILY_CALLS, voice: config.AI_DAILY_VOICE };
+    Object.assign(config, { AI_DAILY_CALLS: 1, AI_DAILY_VOICE: 1 });
+    try {
+      model.answer = '{"text":"From the model."}';
+      const question = ask("html-1-1", "What is a tag?", { "index.html": "" });
+      const first = (await c.post("/coach/messages", question)).json().reply;
+      const second = await c.post("/coach/messages", question);
+      expect(first.text).toContain("From the model.");
+      expect(second.statusCode).toBe(200);
+      expect(second.json().reply.text).not.toContain("From the model.");
+      expect(model.calls).toHaveLength(1);
+
+      const voice = async () => (await c.post("/coach/voice", { refId: "html-1-1" })).json().voice;
+      expect(await voice()).toMatchObject({ available: true });
+      expect(await voice()).toEqual({ available: false });
+
+      h.clock.advance(24 * 60 * 60 + 1);
+      const tomorrow = await c.post("/coach/messages", question);
+      expect(tomorrow.json().reply.text).toContain("From the model.");
+    } finally {
+      Object.assign(config, { AI_DAILY_CALLS: before.calls, AI_DAILY_VOICE: before.voice });
+    }
+  });
+
   it("refuses unknown places and bad input", async () => {
     const c = await student();
     expect(

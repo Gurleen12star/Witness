@@ -60,6 +60,17 @@ const schema = z
     AZURE_OPENAI_CHAT_DEPLOYMENT: z.string().min(1).optional(),
     /** A GPT Realtime deployment (for example gpt-realtime) for voice, over WebRTC. */
     AZURE_OPENAI_REALTIME_DEPLOYMENT: z.string().min(1).optional(),
+    /*
+     * Or OpenAI itself, with your own key. Used only when Azure isn't set up. Both models are
+     * chosen here and never in code, so changing one needs no release.
+     */
+    OPENAI_API_KEY: z.string().min(1).optional(),
+    OPENAI_CHAT_MODEL: z.string().min(1).optional(),
+    OPENAI_REALTIME_MODEL: z.string().min(1).optional(),
+    /** The most model calls one student may cause in a day; then Witty's built-in brain answers. */
+    AI_DAILY_CALLS: z.coerce.number().int().min(1).max(10_000).default(150),
+    /** The most voice sessions (up to ten minutes each) one student may start in a day. */
+    AI_DAILY_VOICE: z.coerce.number().int().min(1).max(100).default(4),
     /** Worker threads that grade submissions. Unset: the cores less one, between 1 and 4. */
     GRADER_WORKERS: z.coerce.number().int().min(1).max(32).optional(),
     /** A submission that grades for longer than this is stopped. */
@@ -69,6 +80,13 @@ const schema = z
       .default("info"),
   })
   .superRefine((config, context) => {
+    if (config.OPENAI_API_KEY && !config.OPENAI_CHAT_MODEL && !config.OPENAI_REALTIME_MODEL) {
+      context.addIssue({
+        code: "custom",
+        path: ["OPENAI_CHAT_MODEL"],
+        message: "name a model, or the key is never used",
+      });
+    }
     if (config.NODE_ENV !== "production") return;
     // In production every origin must be https, or cookies marked Secure would never be sent.
     for (const key of ["APP_ORIGIN", "API_ORIGIN"] as const) {

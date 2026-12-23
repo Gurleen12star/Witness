@@ -1,3 +1,4 @@
+import { aiFor } from "../coach/budget.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { AppError, forbidden } from "../../lib/errors.js";
@@ -221,7 +222,13 @@ export function learnRoutes(app: FastifyInstance) {
     async (request) => {
       const { user } = signedIn(request);
       await limit(deps.db, `roadmap:user:${user.id}`, CUSTOMIZE_LIMIT, deps.clock.now());
-      return customizeMyRoadmap(deps.db, deps.ai, user.id, request.body, deps.clock.now());
+      return customizeMyRoadmap(
+        deps.db,
+        aiFor(deps, user.id, request.log),
+        user.id,
+        request.body,
+        deps.clock.now(),
+      );
     },
   );
 

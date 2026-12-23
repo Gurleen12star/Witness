@@ -88,6 +88,23 @@ mock interviews), fall back to the rule-based answer when it's used, and never l
 block grading. Model replies are never trusted for scores: scores come from tests and the fixed
 rubric.
 
+## Turning on the model
+
+Witty, the interviewer's follow-ups and the roadmap tips all work without a model. To add one, put
+your own key in `apps/api/.env` (or Key Vault) and restart the API. No code changes.
+
+| Setting                 | What it does                                                             |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `OPENAI_API_KEY`        | Your key. It stays on the server and is never logged                     |
+| `OPENAI_CHAT_MODEL`     | The model for typed answers, interviews and simulations' reviews         |
+| `OPENAI_REALTIME_MODEL` | The model for voice. Leave it out and the browser's own voice is used    |
+| `AI_DAILY_CALLS`        | Calls one student may cause in a day (150). Then the built-in brain runs |
+| `AI_DAILY_VOICE`        | Voice sessions one student may start in a day (4, ten minutes each)      |
+
+`pnpm --filter @witness/api check:ai` tries each model once and says what works. For voice, also
+build the site with `VITE_REALTIME_ORIGIN=https://api.openai.com`, or its security policy blocks
+the call. If `AZURE_OPENAI_*` is set too, Azure is used.
+
 ## Checks run for this release
 
 - Type checks and lint across every package: clean.

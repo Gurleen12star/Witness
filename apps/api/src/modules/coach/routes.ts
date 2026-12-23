@@ -3,6 +3,7 @@ import { z } from "zod";
 import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
 import { WORK_BODY_LIMIT } from "../learn/routes.js";
+import { aiFor } from "./budget.js";
 import { interviewReport, interviewTurn, watch } from "./mentor.js";
 import { ask, forget, history, readMemory, startVoice } from "./service.js";
 
@@ -29,14 +30,30 @@ export function coachRoutes(app: FastifyInstance) {
     async (request) => {
       const { user } = signedIn(request);
       await limit(deps.db, `coach:user:${user.id}`, COACH_LIMIT, deps.clock.now());
-      return { reply: await ask(deps.db, deps.ai, user.id, request.body, deps.clock.now()) };
+      return {
+        reply: await ask(
+          deps.db,
+          aiFor(deps, user.id, request.log),
+          user.id,
+          request.body,
+          deps.clock.now(),
+        ),
+      };
     },
   );
 
   app.post("/watch", { preHandler: authenticate, bodyLimit: WORK_BODY_LIMIT }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `watch:user:${user.id}`, WATCH_LIMIT, deps.clock.now());
-    return { watch: await watch(deps.db, deps.ai, user.id, request.body, deps.clock.now()) };
+    return {
+      watch: await watch(
+        deps.db,
+        aiFor(deps, user.id, request.log),
+        user.id,
+        request.body,
+        deps.clock.now(),
+      ),
+    };
   });
 
   app.post(
@@ -45,7 +62,7 @@ export function coachRoutes(app: FastifyInstance) {
     async (request) => {
       const { user } = signedIn(request);
       await limit(deps.db, `interview:user:${user.id}`, INTERVIEW_LIMIT, deps.clock.now());
-      return { turn: await interviewTurn(deps.ai, request.body) };
+      return { turn: await interviewTurn(aiFor(deps, user.id, request.log), request.body) };
     },
   );
 
@@ -55,7 +72,7 @@ export function coachRoutes(app: FastifyInstance) {
     async (request) => {
       const { user } = signedIn(request);
       await limit(deps.db, `interview:user:${user.id}`, INTERVIEW_LIMIT, deps.clock.now());
-      return { report: await interviewReport(deps.ai, request.body) };
+      return { report: await interviewReport(aiFor(deps, user.id, request.log), request.body) };
     },
   );
 
@@ -78,6 +95,14 @@ export function coachRoutes(app: FastifyInstance) {
   app.post("/voice", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `voice:user:${user.id}`, VOICE_LIMIT, deps.clock.now());
-    return { voice: await startVoice(deps.db, deps.ai, user.id, request.body, deps.clock.now()) };
+    return {
+      voice: await startVoice(
+        deps.db,
+        aiFor(deps, user.id, request.log),
+        user.id,
+        request.body,
+        deps.clock.now(),
+      ),
+    };
   });
 }
