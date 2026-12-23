@@ -115,13 +115,7 @@ function CourseGrid({
               summary={info.blurb}
               index={i}
               pill={pill}
-              left={
-                p.ready === modules
-                  ? `${modules} modules`
-                  : p.ready
-                    ? `${p.ready} of ${modules} modules open`
-                    : "Being written"
-              }
+              left={`${modules} modules`}
               right={p.total ? `${p.finished}/${p.total} done` : undefined}
               meta={`About ${info.hours} hours`}
               share={p.share}

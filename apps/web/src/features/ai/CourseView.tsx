@@ -1,4 +1,4 @@
-import { LAB_CARDS, MEANWHILE, SIM_CARDS } from "@witness/content";
+import { ALONGSIDE, LAB_CARDS, SIM_CARDS } from "@witness/content";
 import { AI_COURSES_INFO, prerequisitesOf, type AiCourseId, type Course } from "@witness/shared";
 import { useId, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
@@ -97,9 +97,7 @@ export function CourseView({
           </StepLink>
         )}
         <p className="text-[0.875rem] text-muted tabular-nums">
-          {p.total > 0
-            ? `${p.finished} of ${p.total} steps done, about ${info.hours} hours`
-            : "These lessons are being written. Until then, the Lab modules and rounds below teach much of it."}
+          {p.finished} of {p.total} steps done, about {info.hours} hours
         </p>
         {needs.length > 0 && (
           <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
@@ -215,7 +213,6 @@ function ModuleRow({
                 <span className="min-w-0 text-[1.0625rem] leading-snug font-semibold break-words">
                   {module.title}
                 </span>
-                {!module.ready && <Tag>Being written</Tag>}
                 {here && <Tag tone="signal">You&apos;re here</Tag>}
               </span>
               <span className="mt-1 block text-[0.875rem] font-normal text-pretty text-muted">
@@ -239,7 +236,6 @@ function ModuleRow({
             )}
           </button>
         </h3>
-        {!module.ready && <Meanwhile id={module.id} onNavigate={onNavigate} />}
         {module.ready && (
           <div id={list} className="module-steps" data-open={open} inert={!open}>
             <ul className="min-h-0 overflow-hidden">
@@ -284,6 +280,11 @@ function ModuleRow({
                   </li>
                 );
               })}
+              {ALONGSIDE[module.id] && (
+                <li>
+                  <Alongside id={module.id} onNavigate={onNavigate} />
+                </li>
+              )}
             </ul>
           </div>
         )}
@@ -292,9 +293,9 @@ function ModuleRow({
   );
 }
 
-/** What already teaches part of a module that isn't written yet. */
-function Meanwhile({ id, onNavigate }: { id: string; onNavigate: (route: AiRoute) => void }) {
-  const found = MEANWHILE[id];
+/** Labs and rounds that go with a module. */
+function Alongside({ id, onNavigate }: { id: string; onNavigate: (route: AiRoute) => void }) {
+  const found = ALONGSIDE[id];
   if (!found) return null;
   const links = [
     ...found.labs.flatMap((lab) => {
@@ -309,8 +310,8 @@ function Meanwhile({ id, onNavigate }: { id: string; onNavigate: (route: AiRoute
     }),
   ];
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pb-5">
-      <span className="text-[0.8125rem] text-muted">Learn it here meanwhile:</span>
+    <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3.5 sm:px-5">
+      <span className="text-[0.8125rem] text-muted">Goes well with it:</span>
       {links.map((link) => (
         <a
           key={link.title}

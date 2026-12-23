@@ -14,6 +14,7 @@ import {
   type PyAnswer,
   type PyCheck,
 } from "@witness/shared";
+import { BANK_CARDS } from "./bank/cards.js";
 import { AI_COURSES, AI_LESSONS, AI_TASKS } from "./index.js";
 import { AI_SECRETS, AI_TASKS_FROM_SOURCE } from "./tasks.private.js";
 
@@ -54,12 +55,19 @@ describe("the generated public tasks", () => {
 });
 
 describe("the AI courses", () => {
+  it("are complete: every module has lessons", () => {
+    const modules = AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules));
+    expect(modules.filter((module) => !module.ready).map((module) => module.id)).toEqual([]);
+    expect(modules.length).toBeGreaterThanOrEqual(280);
+    expect(AI_TASKS.length + BANK_CARDS.length).toBeGreaterThanOrEqual(350);
+  });
+
   const lessonIds = new Set(AI_LESSONS.map((lesson) => lesson.id));
-  const taskIds = new Set(AI_TASKS.map((task) => task.id));
+  const taskIds = new Set([...AI_TASKS, ...BANK_CARDS].map((task) => task.id));
 
   it("has unique lesson and task ids", () => {
     expect(lessonIds.size).toBe(AI_LESSONS.length);
-    expect(taskIds.size).toBe(AI_TASKS.length);
+    expect(taskIds.size).toBe(AI_TASKS.length + BANK_CARDS.length);
   });
 
   it("points every ready module at lessons and tasks that exist, and only ready ones at any", () => {

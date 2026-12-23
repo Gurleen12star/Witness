@@ -1,14 +1,13 @@
 /**
- * Modules whose lessons aren't written yet, and what already teaches part of them: Lab modules
- * and simulation rounds. The course page shows these under "Being written", so no student meets
- * a dead end.
+ * What goes well with a module: labs to play with its idea, and rounds in the simulation room that
+ * need it. Shown under the module's steps.
  */
 const at = (labs: string[], rounds: string[] = []) => ({
   labs: labs.map((id) => `lab-${id}`),
   rounds: rounds.map((id) => `sim-${id}`),
 });
 
-export const MEANWHILE: Record<string, { labs: string[]; rounds: string[] }> = {
+export const ALONGSIDE: Record<string, { labs: string[]; rounds: string[] }> = {
   "ai-ts-2": at(["backtest"], ["festival-forecast"]),
   "ai-ts-3": at(["backtest", "data-leakage"], ["festival-forecast"]),
   "ai-ts-8": at(["drift"], ["late-events"]),

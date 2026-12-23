@@ -154,13 +154,7 @@ export function RolePathView({
                               {course.title}
                             </span>
                             <span className="mt-1.5 block">
-                              {progress.total > 0 ? (
-                                <Meter share={progress.share} label={`${course.title} done`} />
-                              ) : (
-                                <span className="text-[0.8125rem] text-muted">
-                                  Being written. Use the Lab modules here meanwhile.
-                                </span>
-                              )}
+                              <Meter share={progress.share} label={`${course.title} done`} />
                             </span>
                           </span>
                         </Go>

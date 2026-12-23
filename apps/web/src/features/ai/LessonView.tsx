@@ -44,9 +44,9 @@ export function LessonView({
     return (
       <div className="grid gap-3 py-10 text-center">
         <h1 tabIndex={-1} data-view-heading className="text-[1.5rem] font-semibold outline-none">
-          This lesson isn&apos;t open yet
+          There&apos;s no such lesson
         </h1>
-        <p className="text-muted">It may still be being written.</p>
+        <p className="text-muted">The address may be old or mistyped.</p>
         <div>
           <button
             type="button"

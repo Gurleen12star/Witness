@@ -86,7 +86,7 @@ export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
 export * from "./ai/role-paths.js";
-export { MEANWHILE } from "./ai/meanwhile.js";
+export { ALONGSIDE } from "./ai/alongside.js";
 export * from "./ai/company-check.js";
 export {
   isLabModuleId,

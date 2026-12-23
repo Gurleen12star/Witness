@@ -1,3 +1,4 @@
+import { NOTE_LESSONS } from "./ai/notes/index.js";
 import { BANK_CARDS } from "./ai/bank/cards.js";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
@@ -93,7 +94,10 @@ describe("lessons", () => {
       lesson.blocks.flatMap((block) => (block.type === "check" ? [block.id] : [])),
     );
     expect(new Set(checkIds).size).toBe(checkIds.length);
+    // The text of a course's notes is loaded with the course: notes.test.ts reads it.
+    const later = new Set(NOTE_LESSONS.map((lesson) => lesson.id));
     for (const lesson of LESSONS) {
+      if (later.has(lesson.id)) continue;
       expect(lesson.blocks.length, lesson.id).toBeGreaterThan(2);
       expect(lesson.minutes).toBeGreaterThan(0);
       for (const block of lesson.blocks) {

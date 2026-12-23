@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkCompany, companyPlan, PLAN_DAYS, SKILLS } from "./company-check.js";
 import { INTERVIEW_TOPICS } from "./interview.js";
 import { labCard } from "./labs/index.js";
-import { MEANWHILE } from "./meanwhile.js";
+import { ALONGSIDE } from "./alongside.js";
 import { AI_COURSES } from "./index.js";
 import { LAB_CARDS, LAB_NEWER } from "./labs/index.js";
 import { ROLE_PATHS } from "./role-paths.js";
@@ -100,14 +100,13 @@ describe("the company check", () => {
   });
 });
 
-describe("what stands in for unwritten modules", () => {
+describe("what goes with a module", () => {
   const modules = new Map(
     AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.map((m) => [m.id, m] as const))),
   );
-  it("names real modules, labs and rounds, and never a module that's ready", () => {
-    for (const [id, found] of Object.entries(MEANWHILE)) {
+  it("names real modules, labs and rounds", () => {
+    for (const [id, found] of Object.entries(ALONGSIDE)) {
       expect(modules.get(id), id).toBeDefined();
-      expect(modules.get(id)?.ready, `${id} is written: take it off the list`).toBe(false);
       expect(found.labs.length + found.rounds.length, id).toBeGreaterThan(0);
       for (const lab of found.labs) expect(labCard(lab), lab).toBeDefined();
       for (const round of found.rounds)
