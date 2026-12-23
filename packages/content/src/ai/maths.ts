@@ -234,6 +234,7 @@ export const MATHS_OUTLINE: Outline = {
     [
       "Optimisation and gradient descent",
       "Walking downhill on a loss surface; learning rates and momentum.",
+      ["ai-mth-8-l1", "ai-mth-8-l2", "ai-mth-8-l3", "ai-mth-8-l4", "ai-mth-8-l5", "ai-mth-8-check"],
     ],
     ["Matrix calculus for ML", "Gradients of losses over weight matrices, done once properly."],
   ],

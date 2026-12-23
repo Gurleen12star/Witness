@@ -13,6 +13,8 @@ import { titleCase } from "./title-case.js";
 import { DATA_OUTLINE, dataLessons } from "./data.js";
 import { ML_OUTLINE, mlLessons } from "./ml.js";
 import { DL_OUTLINE, dlLessons } from "./dl.js";
+import { descentLessons } from "./descent.js";
+import { ZERO_OUTLINE, zeroLessons } from "./zero.js";
 import { MATHS_OUTLINE, mathsLessons } from "./maths.js";
 import { PYTHON_OUTLINE, pythonLessons } from "./python.js";
 import { STATS_OUTLINE, statsLessons } from "./stats.js";
@@ -61,6 +63,7 @@ export const AI_PREFIX: Record<AiCourseId, string> = {
 };
 
 const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
+  python_zero: ZERO_OUTLINE,
   python_ml: PYTHON_OUTLINE,
   maths_ml: MATHS_OUTLINE,
   stats_ml: STATS_OUTLINE,
@@ -89,8 +92,10 @@ export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) => {
 });
 
 export const AI_LESSONS: Lesson[] = [
+  ...zeroLessons,
   ...pythonLessons,
   ...mathsLessons,
+  ...descentLessons,
   ...statsLessons,
   ...dataLessons,
   ...mlLessons,

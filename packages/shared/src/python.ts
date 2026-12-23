@@ -111,7 +111,7 @@ export function pyResults(checks: readonly PyCheck[], answer: PyAnswer | null): 
  * student did, and never lets a check see another check's changes to the namespace.
  */
 export const PY_HARNESS = String.raw`
-import ast, base64, io, json, math, os, random, sys, time, traceback
+import ast, base64, builtins, io, json, math, os, random, sys, time, traceback
 
 MARKER = "\u0001WITNESS-PY\u0001"
 LIMIT = ${PY_PRINT_LIMIT}
@@ -276,6 +276,26 @@ def figures():
     return out
 
 
+def typed_answers():
+    """input() without a keyboard: each call takes the next line of input.txt, if there is one."""
+    try:
+        with open("input.txt", encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        lines = None
+
+    def typed(prompt=""):
+        if lines is None:
+            raise EOFError("input() has nobody to ask here. Put the answers into a file called input.txt, one on each line")
+        if not lines:
+            raise EOFError("input() asked again, but input.txt has no more lines")
+        answer = lines.pop(0)
+        print(f"{prompt}{answer}")
+        return answer
+
+    return typed
+
+
 def main(job):
     entry = job.get("entry") or "main.py"
     with open(entry, encoding="utf-8") as handle:
@@ -288,6 +308,7 @@ def main(job):
         except Exception:
             pass
     namespace = {"__name__": "__main__", "__file__": entry}
+    builtins.input = typed_answers()
     out = Capped()
     real = sys.stdout
     error = None

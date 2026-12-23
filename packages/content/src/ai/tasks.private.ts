@@ -1,6 +1,8 @@
 import type { Task, TaskPrivate } from "@witness/shared";
 import { collect, type Built } from "./kit.js";
 import { dataBuilt } from "./data.tasks.private.js";
+import { descentBuilt } from "./descent.tasks.private.js";
+import { zeroBuilt } from "./zero.tasks.private.js";
 import { dlBuilt } from "./dl.tasks.private.js";
 import { mathsBuilt } from "./maths.tasks.private.js";
 import { mlBuilt } from "./ml.tasks.private.js";
@@ -20,8 +22,10 @@ import { mlopsBuilt } from "./mlops.tasks.private.js";
  * website's bundle; a test fails if the generated file falls behind.
  */
 export const AI_BUILT: Built[] = [
+  ...zeroBuilt,
   ...pythonBuilt,
   ...mathsBuilt,
+  ...descentBuilt,
   ...statsBuilt,
   ...dataBuilt,
   ...mlBuilt,

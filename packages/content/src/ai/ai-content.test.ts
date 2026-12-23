@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   LAB_IDS,
+  markWritten,
   PY_HARNESS,
   pyJob,
   readPyAnswer,
@@ -132,4 +133,48 @@ describe("every runnable cell in the AI lessons", () => {
         expect(answer.error, `${lesson.id}#${index}`).toBeNull();
       }, 90_000);
     });
+});
+
+describe("the full modules", () => {
+  it("mark their own model answers in full", () => {
+    for (const lesson of AI_LESSONS)
+      for (const block of lesson.blocks)
+        if (block.type === "written")
+          expect(
+            markWritten(block.model, block.points).points.filter((point) => !point.found),
+            block.id,
+          ).toEqual([]);
+  });
+
+  it("have one id for each question, and answers that exist", () => {
+    const ids: string[] = [];
+    for (const lesson of AI_LESSONS)
+      for (const block of lesson.blocks) {
+        if (block.type === "written") ids.push(block.id);
+        if (block.type !== "check") continue;
+        ids.push(block.id);
+        expect(block.options[block.answer], block.id).toBeDefined();
+        expect(new Set(block.options).size, block.id).toBe(block.options.length);
+      }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("end with one English and one Hindi video, each a real address", () => {
+    for (const lesson of AI_LESSONS.filter((entry) => entry.id.endsWith("-check"))) {
+      const videos = lesson.blocks.flatMap((block) => (block.type === "videos" ? block.items : []));
+      expect(
+        videos.map((video) => video.language),
+        lesson.id,
+      ).toEqual(["English", "Hindi"]);
+      for (const video of videos) expect(new URL(video.url).protocol).toBe("https:");
+    }
+  });
+});
+
+describe("the starting file of an editor lesson", () => {
+  for (const lesson of AI_LESSONS.filter((entry) => entry.practice))
+    it(`${lesson.id} runs as it's handed over`, () => {
+      const answer = runHarness(lesson.practice!.files, []);
+      expect(answer.error, lesson.id).toBeNull();
+    }, 90_000);
 });
