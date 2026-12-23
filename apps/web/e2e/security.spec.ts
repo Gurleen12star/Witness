@@ -88,8 +88,17 @@ test("students' code runs under the production policies, apart from Witness", as
     .frameLocator('iframe[title="Your page"]')
     .frameLocator('iframe[title="Your page"]');
   // The practice file has only a comment; Witty's list gives the page something to show.
+  // On a tablet, the lesson, the code and Witty are three tabs at the bottom.
+  const tabs = testInfo.project.name.startsWith("tablet");
+  if (tabs) await page.getByRole("button", { name: "Witty", exact: true }).click();
   await page.getByLabel("Ask Witty").fill("add a numbered list");
   await page.keyboard.press("Enter");
+  if (tabs) {
+    await expect(
+      page.getByRole("list", { name: "Conversation with Witty" }).getByRole("listitem"),
+    ).not.toHaveCount(1);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+  }
   await expect(frame.getByText("First step")).toBeVisible({ timeout: 20_000 });
   // The page can't reach Witness: it has an origin of its own.
   const reach = await page
