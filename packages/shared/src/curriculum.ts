@@ -108,10 +108,12 @@ const DIR = String.raw`(?:(?:[a-z0-9\[][a-z0-9_\[\]-]{0,31}|\[\.\.\.[a-z0-9_-]{1
 
 /** A name that starts lower-case (camelCase is fine) and ends in a known extension. */
 const FILE_PATH = new RegExp(
-  `^${DIR}[a-z0-9][A-Za-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json|md)$`,
+  `^${DIR}[a-z0-9][A-Za-z0-9_.-]{0,47}\\.(?:html|css|js|jsx|ts|sql|py|go|txt|json|md|csv|yml|yaml|toml)$`,
 );
 /** A repository's README, the one capitalised name every codebase has. */
 const README_PATH = new RegExp(`^${DIR}README\\.md$`);
+/** A container's recipe has no extension, and its name is always spelled this way. */
+const DOCKERFILE_PATH = new RegExp(`^${DIR}Dockerfile$`);
 /** Components are the exception: a capital letter first, as in `components/Card.jsx` or `Card.vue`. */
 const COMPONENT_PATH = new RegExp(`^${DIR}[A-Z][A-Za-z0-9]{0,47}\\.(?:jsx|tsx|vue)$`);
 
@@ -123,7 +125,8 @@ export function isFilePath(path: string): boolean {
     (FILE_PATH.test(path) ||
       COMPONENT_PATH.test(path) ||
       CLASS_PATH.test(path) ||
-      README_PATH.test(path)) &&
+      README_PATH.test(path) ||
+      DOCKERFILE_PATH.test(path)) &&
     // ".." climbs out of the project; a Next.js catch-all folder `[...slug]` is the one exception.
     !path.replace(/\[\.\.\.[a-z0-9_-]+\]/g, "x").includes("..") &&
     !path.replace(/\[\.\.\.[a-z0-9_-]+\]/g, "x").includes("./")

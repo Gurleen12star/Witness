@@ -1,0 +1,545 @@
+/* The data and AI tracks: the course road, the Lab's cards and the simulation room. */
+
+/* A module's steps open like a drawer: the row grows from nothing to its own height. */
+.module-steps {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.module-steps[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.module-road-line {
+  transition: background-color 500ms ease;
+}
+
+/* ---------------------------------------------------------------------- Lab cards */
+.lab-tile-art {
+  background:
+    radial-gradient(
+      120% 130% at 85% 0%,
+      color-mix(in srgb, var(--shelf) 20%, transparent),
+      transparent 62%
+    ),
+    var(--surface);
+}
+.lab-art {
+  --art-cool: color-mix(in srgb, var(--shelf, var(--ink)) 66%, var(--ink));
+}
+.lab-art .art-line {
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.lab-art .art-faint {
+  stroke: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.lab-art .art-hot {
+  stroke: var(--signal);
+}
+.lab-art .art-warm,
+.lab-art .art-dot {
+  fill: var(--signal);
+}
+.lab-art .art-cool {
+  fill: var(--art-cool);
+}
+.lab-art .art-box {
+  fill: var(--canvas);
+  stroke: color-mix(in srgb, var(--art-cool) 80%, transparent);
+  stroke-width: 2;
+}
+.lab-art .art-wall {
+  fill: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+.lab-art .art-wash {
+  fill: color-mix(in srgb, var(--shelf) 12%, transparent);
+}
+.lab-art .art-wash-cool {
+  fill: color-mix(in srgb, var(--shelf) 20%, transparent);
+}
+.lab-art .art-roll {
+  offset-distance: 8%;
+}
+.lab-art .art-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
+@keyframes art-roll {
+  0% {
+    offset-distance: 2%;
+  }
+  45% {
+    offset-distance: 58%;
+  }
+  65% {
+    offset-distance: 44%;
+  }
+  85%,
+  100% {
+    offset-distance: 50%;
+  }
+}
+@keyframes art-sway {
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+@keyframes art-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes art-bar {
+  50% {
+    transform: scaleY(0.55);
+  }
+}
+@keyframes art-blink {
+  50% {
+    filter: brightness(1.35);
+    opacity: 0.25;
+  }
+}
+@keyframes art-turn {
+  50% {
+    transform: rotate(16deg);
+  }
+}
+@keyframes art-orbit {
+  to {
+    stroke-dashoffset: -239;
+  }
+}
+@keyframes art-march {
+  from {
+    stroke-dashoffset: 200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes art-slide {
+  50% {
+    transform: translateX(-30px);
+  }
+}
+@keyframes art-chip {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes art-pulse {
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+:is(.lab-tile:hover, .lab-tile:focus-visible) {
+  .art-roll {
+    animation: art-roll 2.4s cubic-bezier(0.45, 0.05, 0.4, 1) both;
+  }
+  .art-sway {
+    animation: art-sway 1.8s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .art-draw {
+    stroke-dasharray: 1;
+    animation: art-draw 1.3s ease both;
+  }
+  .art-bar {
+    animation: art-bar 1.2s ease-in-out infinite;
+  }
+  .art-blink {
+    animation: art-blink 1.4s ease-in-out infinite;
+  }
+  .art-turn {
+    animation: art-turn 1.9s ease-in-out infinite;
+  }
+  .art-orbit {
+    animation: art-orbit 1.8s linear infinite;
+  }
+  .art-march {
+    animation: art-march 1.4s linear infinite;
+  }
+  .art-slide {
+    animation: art-slide 2.2s ease-in-out infinite;
+  }
+  .art-chip {
+    animation: art-chip 0.9s ease-in-out infinite;
+  }
+  .art-pulse {
+    animation: art-pulse 1.5s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) :is(.lab-art *, .module-steps, .module-road-line) {
+    animation: none !important;
+    transition: none;
+  }
+}
+:root[data-motion="off"] :is(.lab-art *, .module-steps, .module-road-line) {
+  animation: none !important;
+  transition: none;
+}
+
+/* -------------------------------------------------------------- Simulation: cards */
+.sim-card-scene {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--signal) 7%, transparent), transparent 70%),
+    var(--surface);
+}
+.role-scene {
+  --rs-cool: #3b6ea8;
+}
+.dark .role-scene {
+  --rs-cool: #7fb0e6;
+}
+.role-scene .rs-line {
+  stroke: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+.role-scene .rs-faint {
+  stroke: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.role-scene .rs-text {
+  stroke: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.role-scene .rs-hot {
+  stroke: var(--signal);
+}
+.role-scene .rs-cool {
+  stroke: var(--rs-cool);
+}
+.role-scene .rs-box {
+  fill: var(--canvas);
+  stroke: color-mix(in srgb, var(--ink) 42%, transparent);
+  stroke-width: 1.75;
+}
+.role-scene .rs-soft {
+  fill: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.role-scene .rs-ink {
+  fill: var(--ink);
+}
+.role-scene .rs-eye {
+  fill: var(--signal);
+}
+.role-scene :is(.rs-warm, .rs-dot) {
+  fill: var(--signal);
+}
+.role-scene .rs-cell,
+.role-scene .rs-cooldot {
+  fill: var(--rs-cool);
+}
+.role-scene .rs-good {
+  fill: var(--success);
+}
+.role-scene .rs-tick,
+.role-scene .rs-onwarm {
+  stroke: var(--canvas);
+}
+.role-scene .rs-travel {
+  offset-distance: 4%;
+}
+.role-scene .rs-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes rs-march {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@keyframes rs-orbit {
+  to {
+    stroke-dashoffset: -252;
+  }
+}
+@keyframes rs-lift {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes rs-travel {
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes rs-scan {
+  50% {
+    transform: translate(-96px, 6px);
+  }
+}
+:is(.sim-card:hover, .sim-card:focus-visible) {
+  .rs-march {
+    stroke-dasharray: 7 7;
+    animation: rs-march 0.9s linear infinite;
+  }
+  .rs-orbit {
+    animation: rs-orbit 2.1s linear infinite;
+  }
+  .rs-draw {
+    stroke-dasharray: 1;
+    animation: art-draw 1.4s ease both;
+  }
+  .rs-lift {
+    animation: rs-lift 1.5s ease-in-out infinite;
+  }
+  .rs-travel {
+    animation: rs-travel 2.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  }
+  .rs-blink {
+    animation: art-blink 1.3s ease-in-out infinite;
+  }
+  .rs-bar {
+    animation: art-bar 1.4s ease-in-out infinite;
+  }
+  .rs-scan {
+    animation: rs-scan 2.6s ease-in-out infinite;
+  }
+}
+
+/* The two dials beside Practice and Timed: one sweeps once, the other only breathes. */
+.sim-dial-arc {
+  stroke-dasharray: 0.72 1;
+}
+.sim-dial-free .sim-dial-arc {
+  stroke-dasharray: 0.001 1;
+}
+.sim-dial-hand {
+  transform-origin: 24px 26px;
+  transform: rotate(259deg);
+}
+.sim-dial-free .sim-dial-hand {
+  transform: none;
+}
+@keyframes sim-dial-arc {
+  from {
+    stroke-dasharray: 0.001 1;
+  }
+}
+@keyframes sim-dial-hand {
+  from {
+    transform: rotate(0deg);
+  }
+}
+.sim-dial:not(.sim-dial-free) .sim-dial-arc {
+  animation: sim-dial-arc 1.5s 300ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+.sim-dial:not(.sim-dial-free) .sim-dial-hand {
+  animation: sim-dial-hand 1.5s 300ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+
+/* --------------------------------------------------------------- Simulation: room */
+@keyframes sim-screen {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.sim-screen {
+  animation: sim-screen 260ms ease-out;
+}
+@keyframes sim-say {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+.sim-say {
+  animation: sim-say 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.sim-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.sim-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+  animation: sim-dot 1s ease-in-out infinite;
+}
+.sim-dots i:nth-child(2) {
+  animation-delay: 140ms;
+}
+.sim-dots i:nth-child(3) {
+  animation-delay: 280ms;
+}
+@keyframes sim-dot {
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.sim-trace:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  bottom: -0.25rem;
+  left: calc(0.75rem - 1px);
+  width: 2px;
+  background: var(--line-strong);
+}
+.sim-trace {
+  animation: sim-say 260ms ease-out;
+}
+.sim-diff [data-kind="add"] {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+}
+.sim-diff [data-kind="remove"] {
+  background: color-mix(in srgb, var(--signal) 15%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--signal) 55%, transparent);
+}
+.sim-palette::backdrop {
+  background: rgb(0 0 0 / 0.42);
+}
+@keyframes sim-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.sim-palette[open] {
+  animation: sim-pop 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes sim-low {
+  50% {
+    opacity: 0.72;
+  }
+}
+.sim-low {
+  animation: sim-low 1.6s ease-in-out infinite;
+}
+@keyframes sim-bar {
+  from {
+    width: 0;
+  }
+}
+.sim-bar {
+  animation: sim-bar 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes sim-ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.sim-ring {
+  animation: sim-ring 1.2s 150ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* ---------------------------------------------------------------------- Whiteboard */
+.board-part {
+  --part: var(--line-strong);
+  width: 172px;
+  padding: 0.55rem 0.7rem;
+  border: 1.5px solid var(--part);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--part) 9%, var(--canvas));
+  color: var(--ink);
+  transition: box-shadow 160ms ease;
+}
+.board-part[data-selected] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--part) 35%, transparent);
+}
+:is(.board-part, .board-add)[data-kind="user"] {
+  --part: #2563eb;
+}
+:is(.board-part, .board-add)[data-kind="app"] {
+  --part: var(--ink);
+}
+:is(.board-part, .board-add)[data-kind="model"] {
+  --part: var(--signal);
+}
+:is(.board-part, .board-add)[data-kind="tool"] {
+  --part: #7c3aed;
+}
+:is(.board-part, .board-add)[data-kind="memory"] {
+  --part: #0e7490;
+}
+:is(.board-part, .board-add)[data-kind="data"] {
+  --part: #0f766e;
+}
+:is(.board-part, .board-add)[data-kind="check"] {
+  --part: #b45309;
+}
+:is(.board-part, .board-add)[data-kind="human"] {
+  --part: #be185d;
+}
+.board-part[data-kind="note"] {
+  border-style: dashed;
+}
+.board-add svg {
+  color: var(--part, var(--muted));
+}
+.dark :is(.board-part, .board-add)[data-kind="user"] {
+  --part: #7fb0ff;
+}
+.dark :is(.board-part, .board-add)[data-kind="tool"] {
+  --part: #b79bff;
+}
+.dark :is(.board-part, .board-add)[data-kind="memory"] {
+  --part: #5cc8de;
+}
+.dark :is(.board-part, .board-add)[data-kind="data"] {
+  --part: #4fc7b4;
+}
+.dark :is(.board-part, .board-add)[data-kind="check"] {
+  --part: #f3a54a;
+}
+.dark :is(.board-part, .board-add)[data-kind="human"] {
+  --part: #f58abb;
+}
+[data-board] .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--canvas);
+  background: var(--line-strong);
+}
+[data-board] .react-flow__handle:hover {
+  background: var(--signal);
+}
+[data-board] .react-flow {
+  background: var(--canvas);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"])
+    :is(
+      .role-scene *,
+      .sim-dial *,
+      .sim-screen,
+      .sim-say,
+      .sim-dots i,
+      .sim-trace,
+      .sim-palette,
+      .sim-low,
+      .sim-bar,
+      .sim-ring
+    ) {
+    animation: none !important;
+  }
+}
+:root[data-motion="off"]
+  :is(
+    .role-scene *,
+    .sim-dial *,
+    .sim-screen,
+    .sim-say,
+    .sim-dots i,
+    .sim-trace,
+    .sim-palette,
+    .sim-low,
+    .sim-bar,
+    .sim-ring
+  ) {
+  animation: none !important;
+}

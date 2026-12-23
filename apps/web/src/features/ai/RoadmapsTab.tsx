@@ -129,7 +129,7 @@ function RoadmapView({
                 <button
                   key={id}
                   type="button"
-                  onClick={() => onNavigate({ tab: "interview", topic: id })}
+                  onClick={() => onNavigate({ tab: "hiring", topic: id })}
                   className="h-8 rounded-full border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink"
                 >
                   {topicById(id)?.title ?? id}

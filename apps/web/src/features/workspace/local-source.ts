@@ -31,6 +31,7 @@ import {
   COURSES,
   dayOf,
   isCourseId,
+  isLabModuleId,
   isModuleId,
   REPO_MODULE,
   repoRoundOfTask,
@@ -89,6 +90,7 @@ import {
   rememberDemoStack,
 } from "@/features/auth/demo";
 import type * as PracticeBank from "@witness/content/practice";
+import { loadSim } from "@witness/content/sims";
 import { judgeStatic } from "./run/compose";
 import {
   LearnError,
@@ -424,6 +426,8 @@ const loadPracticeBank = () => (practiceBank ??= import("@witness/content/practi
 /** A task the student may open: one of a ready module, or a practice problem. */
 async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
+  // A simulation's round is downloaded with its role, only when one is opened.
+  if (id.startsWith("sim-")) return (await loadSim(id))?.task ?? undefined;
   const task = getTask(id);
   if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;
@@ -456,7 +460,7 @@ function aiState(): AiTrackState {
   const progress = load();
   const tasks: AiTrackState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
-    if (AI_TASK_IDS.has(id) || id.startsWith("aip-"))
+    if (AI_TASK_IDS.has(id) || id.startsWith("aip-") || id.startsWith("sim-"))
       tasks[id] = { points: entry.points, solved: entry.solved };
   }
   return {
@@ -466,6 +470,7 @@ function aiState(): AiTrackState {
     plan: complete?.ok ? buildAiPlan(complete.answers) : null,
     progress: {
       lessons: progress.lessons.filter((id) => AI_LESSON_IDS.has(id)).sort(),
+      labs: progress.lessons.filter(isLabModuleId).sort(),
       tasks,
     },
   };

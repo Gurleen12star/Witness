@@ -83,6 +83,16 @@ export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outli
 export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
+export {
+  isLabModuleId,
+  LAB_CARDS,
+  LAB_SHELVES,
+  labCard,
+  type LabCard,
+  type LabShelfId,
+} from "./ai/labs/cards.js";
+export { SIM_CARDS } from "./sim/generated/cards.js";
+export { SIM_MODULE } from "./sim/kit.js";
 export { PRACTICE_COURSES, PRACTICE_SECTIONS, type PracticeCourse } from "./practice/build.js";
 export {
   getInterviewList,
@@ -316,6 +326,8 @@ export type AiTrackState = {
   plan: import("@witness/shared").AiPlan | null;
   progress: {
     lessons: string[];
+    /** Lab modules finished, by id. */
+    labs: string[];
     tasks: Record<string, { points: number; solved: boolean }>;
   };
 };

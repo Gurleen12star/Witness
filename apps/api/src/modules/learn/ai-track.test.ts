@@ -1,3 +1,4 @@
+import { getSimPrivate, getSimTask } from "@witness/content/sims/private";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { client, signUpAndVerify } from "../../test/client.js";
 import { createHarness, type Harness } from "../../test/harness.js";
@@ -105,5 +106,57 @@ describe("the AI tracks", () => {
     const b = client(h);
     await signUpAndVerify(h, b, { email: "b@college.edu" });
     expect((await b.get("/learn/ai")).json().plan).toBeNull();
+  });
+
+  it("opens the workspace for a student whose only plan is an AI one", async () => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { email: "only-ai@college.edu" });
+    expect((await c.get("/learn/workspace")).statusCode).toBe(409);
+    await c.post("/learn/ai/complete", answers);
+    const workspace = await c.get("/learn/workspace");
+    expect(workspace.statusCode).toBe(200);
+    expect(workspace.json().workspace.courses.map((course: { id: string }) => course.id)).toContain(
+      "ml",
+    );
+  });
+
+  it("keeps finished Lab modules, and refuses ones that don't exist", async () => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { email: "lab@college.edu" });
+    await c.post("/learn/ai/complete", answers);
+    expect((await c.post("/learn/lessons/lab-tokenizer/complete")).statusCode).toBe(200);
+    expect((await c.post("/learn/lessons/lab-nothing/complete")).statusCode).toBe(404);
+    const { progress } = (await c.get("/learn/ai")).json();
+    expect(progress.labs).toEqual(["lab-tokenizer"]);
+    expect(progress.lessons).toEqual([]);
+  });
+
+  it("grades a simulation on the server, with the given files as they were given", async () => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { email: "sim@college.edu" });
+    await c.post("/learn/ai/complete", answers);
+    const id = "sim-refund-agent";
+    const secret = getSimPrivate(id);
+    const starter = getSimTask(id)?.starter;
+    if (!secret || !starter) throw new Error("the sample round is missing");
+    const opened = await c.get(`/learn/tasks/${id}`);
+    expect(opened.statusCode).toBe(200);
+    expect(opened.body).not.toContain("handed over: refund of");
+
+    const good = await c.post(`/learn/tasks/${id}/submit`, {
+      files: { ...starter, ...secret.solution },
+      flowchart: null,
+    });
+    expect(good.json().submission).toMatchObject({ passed: true });
+    expect(good.json().submission.results.length).toBeGreaterThan(8);
+
+    // A practice model rewritten to please the tests changes nothing.
+    const cheat = await c.post(`/learn/tasks/${id}/submit`, {
+      files: { ...starter, "llm.py": "raise SystemExit" },
+      flowchart: null,
+    });
+    expect(cheat.json().submission.passed).toBe(false);
+    expect(cheat.json().submission.results[0].got ?? "").not.toContain("SystemExit");
+    expect((await c.get("/learn/ai")).json().progress.tasks[id]).toMatchObject({ solved: true });
   });
 });

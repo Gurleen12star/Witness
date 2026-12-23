@@ -37,8 +37,26 @@
           }, ms);
         }
 
+        // Python keeps every module it has imported, so without this a second run would still use
+        // the first run's helper files. Each run starts with an empty folder and no old modules.
+        var FRESH = [
+          "import importlib, os, shutil, sys",
+          "_root = '/home/pyodide/work'",
+          "for _name, _module in list(sys.modules.items()):",
+          "    if str(getattr(_module, '__file__', None) or '').startswith(_root + '/'):",
+          "        del sys.modules[_name]",
+          "os.chdir('/home/pyodide')",
+          "shutil.rmtree(_root, ignore_errors=True)",
+          "os.makedirs(_root)",
+          "if _root not in sys.path:",
+          "    sys.path.insert(0, _root)",
+          "sys.dont_write_bytecode = True",
+          "importlib.invalidate_caches()",
+        ].join("\n");
+
         var WORKER = [
           "var PYODIDE = " + JSON.stringify(PYODIDE) + ";",
+          "var FRESH = " + JSON.stringify(FRESH) + ";",
           "var pyodide = null; var out = [];",
           "async function boot() {",
           "  importScripts(PYODIDE + 'pyodide.js');",
@@ -60,7 +78,7 @@
           "      data.job.checks.map(function (c) { return c.test; }).join('\\n');",
           "    await pyodide.loadPackagesFromImports(code + (data.job.figures ? '\\nimport matplotlib' : ''));",
           "    var root = '/home/pyodide/work';",
-          "    try { pyodide.FS.mkdirTree(root); } catch (e) {}",
+          "    pyodide.runPython(FRESH);",
           "    pyodide.FS.chdir(root);",
           "    Object.keys(data.files).forEach(function (name) {",
           "      var parts = name.split('/'); parts.pop();",

@@ -7,7 +7,7 @@ import type { LearnSource } from "@/features/workspace/source";
 import { ProjectCards } from "./ProjectView";
 import { ShelfCard } from "./cards";
 import { AI_COURSES_INFO, isAiCourseId } from "@witness/shared";
-import { coursesForTrack, placeOf, tasksById, type AiRoute } from "./model";
+import { coursesForTrack, placeOf, taskHref, tasksById, type AiRoute } from "./model";
 import { DoneMark, ViewHead } from "./parts";
 import { DIFFICULTY_TONE } from "./styles";
 import type { AiTrackId } from "@witness/shared";
@@ -232,12 +232,7 @@ export function PracticeTab({
                   </td>
                   <td className="min-w-0 px-3 py-2.5">
                     <a
-                      href={`?tab=practice&task=${r.id}`}
-                      onClick={(e) => {
-                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-                        e.preventDefault();
-                        onNavigate({ tab: "practice", task: r.id });
-                      }}
+                      href={taskHref(r.id)}
                       className="block truncate font-medium hover:text-signal"
                     >
                       {r.title}

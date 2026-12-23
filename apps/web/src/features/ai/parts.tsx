@@ -141,3 +141,21 @@ export function CourseMark({ id, title }: { id: string; title: string }) {
     </span>
   );
 }
+
+/** The small arrow that nudges forward when its button or link is pointed at. */
+export function Arrow({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className={`${className} transition-transform group-hover:translate-x-0.5`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
+    </svg>
+  );
+}

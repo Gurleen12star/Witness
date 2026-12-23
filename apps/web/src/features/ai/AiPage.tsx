@@ -1,4 +1,4 @@
-import type { AiTrackState } from "@witness/content";
+import { attendanceFrom, dayOf, type AiTrackState, type Attendance } from "@witness/content";
 import { isAiTrack, readAiAnswers, type AiDraft, type AiTrackId } from "@witness/shared";
 import {
   lazy,
@@ -18,31 +18,49 @@ import { LearnError, sourceFor, type LearnSource } from "@/features/workspace/so
 import { Stopped } from "@/features/workspace/Stopped";
 import { AiShell } from "./AiShell";
 import { HomeTab } from "./HomeTab";
-import { routeFromSearch, searchFor, storeTrack, storedTrack, type AiRoute } from "./model";
+import {
+  nextUp,
+  opensInEditor,
+  placeForStep,
+  routeFromSearch,
+  searchFor,
+  storeTrack,
+  storedTrack,
+  taskHref,
+  type AiRoute,
+} from "./model";
 import { Onboarding } from "./Onboarding";
 import { RoadmapReveal } from "./RoadmapReveal";
 
 const LearnTab = lazy(() => import("./LearnTab").then((m) => ({ default: m.LearnTab })));
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
-const ProblemRoom = lazy(() => import("./ProblemRoom").then((m) => ({ default: m.ProblemRoom })));
+const LabTab = lazy(() => import("./LabTab").then((m) => ({ default: m.LabTab })));
+const LabModuleView = lazy(() =>
+  import("./LabModuleView").then((m) => ({ default: m.LabModuleView })),
+);
+const SimulationTab = lazy(() =>
+  import("../sim/SimulationTab").then((m) => ({ default: m.SimulationTab })),
+);
+const SimRoom = lazy(() => import("../sim/SimRoom").then((m) => ({ default: m.SimRoom })));
 const PracticeTab = lazy(() => import("./PracticeTab").then((m) => ({ default: m.PracticeTab })));
 const RoadmapsTab = lazy(() => import("./RoadmapsTab").then((m) => ({ default: m.RoadmapsTab })));
 const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
 const ProgressTab = lazy(() => import("./ProgressTab").then((m) => ({ default: m.ProgressTab })));
 const ProfileTab = lazy(() => import("./ProfileTab").then((m) => ({ default: m.ProfileTab })));
-const InterviewTab = lazy(() =>
-  import("./InterviewTab").then((m) => ({ default: m.InterviewTab })),
-);
+const HiringTab = lazy(() => import("./HiringTab").then((m) => ({ default: m.HiringTab })));
 
 /** Fetches every view's code once the page is idle, so switching never waits on the network. */
 function preload() {
   const load = () => {
     void import("./LearnTab");
     void import("./LessonView");
-    void import("./ProblemRoom");
+    void import("./CourseView");
+    void import("./LabTab");
+    void import("./LabModuleView");
+    void import("../sim/SimulationTab");
     void import("./PracticeTab");
     void import("./RoadmapsTab");
-    void import("./InterviewTab");
+    void import("./HiringTab");
     void import("./ProjectView");
     void import("../labs/Lab");
   };
@@ -53,7 +71,13 @@ function preload() {
 
 type State =
   | { name: "loading" }
-  | { name: "ready"; source: LearnSource; ai: AiTrackState }
+  | {
+      name: "ready";
+      source: LearnSource;
+      ai: AiTrackState;
+      attendance: Attendance;
+      student: string;
+    }
   | { name: "stopped"; error: LearnError };
 
 /**
@@ -79,8 +103,16 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   useEffect(() => {
     let live = true;
     sourceFor(config)
-      .then(async (source) => ({ source, ai: await source.ai.state() }))
-      .then(({ source, ai }) => live && setState({ name: "ready", source, ai }))
+      .then(async (source) => {
+        // The streak and the name are extras: without them the page still opens.
+        const [ai, attendance, profile] = await Promise.all([
+          source.ai.state(),
+          source.dashboard.attendance().catch(() => attendanceFrom([], dayOf(new Date()))),
+          source.dashboard.profile().catch(() => null),
+        ]);
+        return { source, ai, attendance, student: profile?.name ?? "" };
+      })
+      .then((loaded) => live && setState({ name: "ready", ...loaded }))
       .catch((error: unknown) => {
         if (!live) return;
         setState({
@@ -118,7 +150,12 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, []);
 
   // A new view's heading takes focus, so screen readers announce where they are.
-  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.setup ? 1 : 0}`;
+  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.role ?? ""}-${route.round ?? ""}-${route.mode ?? ""}-${route.lab ?? ""}-${route.view ?? ""}-${route.setup ? 1 : 0}`;
+  // An old link to a problem opens it where problems live now.
+  const oldTask = ready && route.task ? route.task : null;
+  useEffect(() => {
+    if (oldTask) window.location.replace(taskHref(oldTask));
+  }, [oldTask]);
   const firstView = useRef(true);
   useLayoutEffect(() => {
     if (firstView.current) {
@@ -133,8 +170,15 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
 
   const refresh = useCallback(async () => {
     if (state.name !== "ready") return;
-    const ai = await state.source.ai.state();
-    setState((current) => (current.name === "ready" ? { ...current, ai } : current));
+    const [ai, attendance] = await Promise.all([
+      state.source.ai.state(),
+      state.source.dashboard.attendance().catch(() => null),
+    ]);
+    setState((current) =>
+      current.name === "ready"
+        ? { ...current, ai, attendance: attendance ?? current.attendance }
+        : current,
+    );
   }, [state]);
 
   const pickTrack = useCallback((track: AiTrackId) => {
@@ -185,7 +229,8 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     );
   }
 
-  const { source, ai } = state;
+  const { source, ai, attendance, student } = state;
+  const setAi = (next: AiTrackState) => setState({ ...state, ai: next });
   const track: AiTrackId = view ?? ai.plan?.track ?? ai.answers.track ?? "ai_ml";
 
   if (revealing && ai.plan) {
@@ -236,7 +281,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               const read = readAiAnswers(draft);
               if (!read.ok) throw new Error(read.message);
               const next = await source.ai.complete(read.answers);
-              setState({ name: "ready", source, ai: next });
+              setAi(next);
               pickTrack(read.answers.track);
               setPreset(null);
               setRevealing(true);
@@ -248,8 +293,42 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     );
   }
 
+  // A simulation is a room of its own: the whole screen, with nothing around it.
+  if (route.round)
+    return (
+      <Suspense
+        fallback={
+          <main id="ai-main" className="grid min-h-dvh place-items-center bg-canvas text-ink">
+            <div className="flex flex-col items-center gap-4" aria-live="polite">
+              <WittyOrb mood="thinking" size={112} />
+              <p className="text-[0.9375rem] text-muted">Preparing the room…</p>
+            </div>
+          </main>
+        }
+      >
+        <SimRoom
+          key={`${route.round}-${route.mode ?? ""}`}
+          id={route.round}
+          mode={route.mode}
+          source={source}
+          student={student}
+          onNavigate={navigate}
+          onFinished={() => void refresh()}
+        />
+      </Suspense>
+    );
+
+  const upNext = nextUp(ai);
+  const writeNext =
+    upNext && (upNext.kind === "task" || opensInEditor(upNext.id))
+      ? placeForStep(upNext).href
+      : pageHref("learn", { from: "ai" });
+
   return (
     <AiShell
+      state={ai}
+      name={student}
+      codeHref={writeNext}
       route={route}
       track={track}
       onTrack={pickTrack}
@@ -272,15 +351,14 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
             />
           ) : route.project ? (
             <ProjectView id={route.project} source={source} onNavigate={navigate} />
-          ) : route.task ? (
-            <ProblemRoom
-              id={route.task}
-              source={source}
-              onSolved={() => void refresh()}
+          ) : route.tab === "home" ? (
+            <HomeTab
+              state={ai}
+              track={track}
+              name={student}
+              attendance={attendance}
               onNavigate={navigate}
             />
-          ) : route.tab === "home" ? (
-            <HomeTab state={ai} track={track} onNavigate={navigate} />
           ) : route.tab === "learn" ? (
             <LearnTab state={ai} track={track} course={route.course} onNavigate={navigate} />
           ) : route.tab === "practice" ? (
@@ -288,12 +366,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           ) : route.tab === "progress" ? (
             <ProgressTab state={ai} source={source} onNavigate={navigate} />
           ) : route.tab === "profile" ? (
-            <ProfileTab
-              state={ai}
-              source={source}
-              onNavigate={navigate}
-              onReset={(next) => setState({ name: "ready", source, ai: next })}
-            />
+            <ProfileTab state={ai} source={source} onNavigate={navigate} onReset={setAi} />
           ) : route.tab === "roadmaps" ? (
             <RoadmapsTab
               state={ai}
@@ -304,13 +377,26 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
                 navigate({ tab: "home", setup: true });
               }}
             />
+          ) : route.tab === "simulation" ? (
+            <SimulationTab state={ai} role={route.role} onNavigate={navigate} />
+          ) : route.tab === "lab" ? (
+            route.lab ? (
+              <LabModuleView
+                key={route.lab}
+                id={route.lab}
+                source={source}
+                done={ai.progress.labs}
+                onDone={async (id) => {
+                  await source.completeLesson(id);
+                  await refresh();
+                }}
+                onNavigate={navigate}
+              />
+            ) : (
+              <LabTab state={ai} onNavigate={navigate} />
+            )
           ) : (
-            <InterviewTab
-              company={route.company}
-              topic={route.topic}
-              mine={ai.answers.companies ?? []}
-              onNavigate={navigate}
-            />
+            <HiringTab state={ai} route={route} onNavigate={navigate} />
           )}
         </Suspense>
       </div>

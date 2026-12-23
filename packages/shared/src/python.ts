@@ -9,8 +9,11 @@ import type { Check, CheckResult } from "./curriculum.js";
  * after a marker, so nothing the student prints can be mistaken for it.
  */
 
-/** The line the harness's answer starts with. */
-export const PY_MARKER = "\u0000WITNESS-PY\u0000";
+/**
+ * The line the harness's answer starts with. Not a NUL character: the browser's Python drops those
+ * from what it prints, and then the answer is never found.
+ */
+export const PY_MARKER = "\u0001WITNESS-PY\u0001";
 
 /** The most text a run may print before it is cut, in characters. */
 export const PY_PRINT_LIMIT = 32_000;
@@ -110,7 +113,7 @@ export function pyResults(checks: readonly PyCheck[], answer: PyAnswer | null): 
 export const PY_HARNESS = String.raw`
 import ast, base64, io, json, math, os, random, sys, time, traceback
 
-MARKER = "\u0000WITNESS-PY\u0000"
+MARKER = "\u0001WITNESS-PY\u0001"
 LIMIT = ${PY_PRINT_LIMIT}
 FIGURES = ${PY_FIGURE_LIMIT}
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -238,11 +241,26 @@ def imported_modules(text):
 
 
 def student_error(error, entry):
-    """The error, with only the student's own lines of the traceback."""
-    frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == entry]
-    lines = [f"line {f.lineno}: {f.line}" for f in frames[-3:] if f.line]
+    """The error, with only the student's own lines of the traceback: main.py and the files beside it."""
+    home = os.getcwd() + os.sep
+
+    def own(name):
+        if name == entry:
+            return entry
+        full = os.path.abspath(name)
+        inside = full.startswith(home) and "site-packages" not in full and "python3" not in full[len(home):]
+        return full[len(home):] if inside and os.path.exists(full) else None
+
+    lines = []
+    for frame in traceback.extract_tb(error.__traceback__):
+        name = own(frame.filename)
+        if name and frame.line and "harness" not in name:
+            where = f"line {frame.lineno}" if name == entry else f"{name}, line {frame.lineno}"
+            lines.append(f"{where}: {frame.line}")
+    if isinstance(error, SyntaxError) and error.filename and error.filename != entry and own(error.filename):
+        lines.append(f"{own(error.filename)}, line {error.lineno}: {(error.text or '').strip()}")
     head = f"{type(error).__name__}: {error}"
-    return "\n".join([head] + lines)
+    return "\n".join([head] + lines[-4:])
 
 
 def figures():
@@ -335,6 +353,8 @@ def main(job):
     real.flush()
 
 
-if __name__ == "__main__":
+# In the browser this text runs with the job already set and main() is called after it. Without the
+# second test, the student's program would run twice there: once for nothing, then for real.
+if __name__ == "__main__" and "_witness_job" not in globals():
     main(json.loads(sys.stdin.read() or "{}"))
 `;

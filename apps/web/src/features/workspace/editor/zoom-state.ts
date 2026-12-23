@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
-const KEY = "witness-editor-size";
-export const SIZES = { min: 11, max: 24, default: 14 };
+const KEY = "witness-editor-size-2";
+export const SIZES = { min: 11, max: 24, default: 15 };
 
 const clamp = (size: number) => Math.min(SIZES.max, Math.max(SIZES.min, Math.round(size)));
 

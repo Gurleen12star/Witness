@@ -1,0 +1,33 @@
+import type { SimCard, SimRoleId, SimRound, Task, TaskPrivate } from "@witness/shared";
+import { agentRounds } from "./agents.private.js";
+import type { BuiltRound } from "./kit.js";
+
+/** Server only: every simulation with its hidden tests and solution. */
+export const SIM_BUILT: BuiltRound[] = [...agentRounds];
+
+const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));
+
+export const SIM_TASKS: Task[] = SIM_BUILT.flatMap((built) => (built.task ? [built.task] : []));
+export const getSimTask = (id: string): Task | undefined => byId.get(id)?.task ?? undefined;
+export const getSimPrivate = (id: string): TaskPrivate | undefined =>
+  byId.get(id)?.secret ?? undefined;
+export const getSimRound = (id: string): SimRound | undefined => byId.get(id)?.round;
+
+export const cardOf = ({ round, task }: BuiltRound): SimCard => ({
+  id: round.id,
+  role: round.role,
+  difficulty: round.difficulty,
+  minutes: round.minutes,
+  title: round.title,
+  company: round.company,
+  hook: round.hook,
+  skills: round.skills,
+  code: task !== null,
+});
+
+/** The public half of a role's rounds, as the website downloads it. */
+export const publicRole = (role: SimRoleId) =>
+  SIM_BUILT.filter((built) => built.round.role === role).map(({ round, task }) => ({
+    round,
+    task,
+  }));

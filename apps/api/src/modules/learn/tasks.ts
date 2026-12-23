@@ -1,6 +1,7 @@
 import { type ExecResult, type HintResult, type SubmitResult } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
 import { getPracticePrivate } from "@witness/content/practice/private";
+import { getSimPrivate, getSimRound } from "@witness/content/sims/private";
 import {
   flowchartProblems,
   hideDetails,
@@ -144,7 +145,7 @@ export async function openWalkthrough(
   taskId: string,
 ): Promise<Walkthrough> {
   const task = await openTask(db, userId, taskId);
-  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId);
+  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId) ?? getSimPrivate(taskId);
   if (!secret) throw notFound("That task doesn't exist.");
   const progress = await db
     .selectFrom("task_progress")
@@ -176,6 +177,20 @@ export async function openWalkthrough(
 }
 
 /**
+ * A simulation hands over a repo, and the student writes some of its files. The others are graded
+ * as they were given, whatever the browser sent, so changing the practice model or the data can't
+ * pass a test.
+ */
+export function withGivenFiles(taskId: string, starter: Files, files: Files): Files {
+  const round = getSimRound(taskId);
+  if (!round) return files;
+  const given = Object.entries(starter).filter(
+    ([path]) => !round.write.includes(path) && path !== "main.py",
+  );
+  return { ...files, ...Object.fromEntries(given) };
+}
+
+/**
  * Grades a submission on the server against the visible and hidden tests, scores it, and keeps it
  * for replay. The student's progress is read and written in one transaction, locked, so two
  * submissions at once can't both count as the free attempt or lose a failure.
@@ -189,17 +204,21 @@ export async function submitTask(
   now: Date,
 ): Promise<SubmitResult> {
   const task = await openTask(db, userId, taskId);
-  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId);
+  const secret = getTaskPrivate(taskId) ?? getPracticePrivate(taskId) ?? getSimPrivate(taskId);
   if (!secret) throw new Error(`No private data for ${taskId}`);
   const { files, flowchart } = readWork(input);
 
   const graded = await grader.grade(
-    files,
+    withGivenFiles(taskId, task.starter, files),
     [...task.visibleChecks, ...secret.hiddenChecks],
     task.language,
   );
   const visible = graded.slice(0, task.visibleChecks.length);
-  const hidden = graded.slice(task.visibleChecks.length).map(hideDetails);
+  // A simulation's report names what each hidden test tried, so there's something to learn from.
+  const named = getSimRound(taskId) !== undefined;
+  const hidden = graded
+    .slice(task.visibleChecks.length)
+    .map((result) => ({ ...hideDetails(result), ...(named ? { label: result.label } : {}) }));
   const results = [...visible, ...hidden];
   const passed = results.every((result) => result.passed);
   const problems =

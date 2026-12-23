@@ -2,6 +2,7 @@ import { getTask, WITTY_PERSONA } from "@witness/content";
 import { getTaskPrivate } from "@witness/content/private";
 import { getPracticeTask } from "@witness/content/practice";
 import { getPracticePrivate } from "@witness/content/practice/private";
+import { getSimPrivate, getSimTask } from "@witness/content/sims/private";
 import {
   followUpFor,
   isFilePath,
@@ -42,7 +43,7 @@ const watchReply = z.object({
   text: z.string().max(600),
 });
 
-const secretOf = (id: string) => getTaskPrivate(id) ?? getPracticePrivate(id);
+const secretOf = (id: string) => getTaskPrivate(id) ?? getPracticePrivate(id) ?? getSimPrivate(id);
 
 /**
  * Witty looks at the work so far and decides whether to say something: a mistake in a line, a
@@ -61,7 +62,7 @@ export async function watch(
   const files = readFiles(body.files);
   if (!files) throw badRequest("invalid_files", "Those files can't be read.");
   const where = await situation(db, userId, body.refId, now);
-  const task = getTask(body.refId) ?? getPracticeTask(body.refId);
+  const task = getTask(body.refId) ?? getPracticeTask(body.refId) ?? getSimTask(body.refId);
   const offline = watchCode({
     signal: body.signal,
     mode: where.mode,

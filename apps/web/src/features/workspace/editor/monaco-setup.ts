@@ -20,6 +20,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import HtmlWorker from "monaco-editor/esm/vs/language/html/html.worker.js?worker";
 import CssWorker from "monaco-editor/esm/vs/language/css/css.worker.js?worker";
 import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker.js?worker";
+import { PYTHON_TOKENS } from "./python-tokens";
 import { ghostFor, ghostLanguage } from "./ghost";
 import type * as MonacoMain from "monaco-editor";
 
@@ -65,6 +66,24 @@ export function applyTheme(dark: boolean) {
         token: "attribute.value",
         foreground: css("--code-string", dark ? "#86efac" : "#166534").slice(1),
       },
+      ...(
+        [
+          ["function", "--code-function", dark ? "#93c5fd" : "#1d4ed8", ""],
+          ["type", "--code-type", dark ? "#67e8f9" : "#0e7490", ""],
+          ["type.identifier", "--code-type", dark ? "#67e8f9" : "#0e7490", ""],
+          ["constant", "--code-number", dark ? "#fdba74" : "#c2410c", ""],
+          ["variable.language", "--code-keyword", dark ? "#c4b5fd" : "#7c3aed", "italic"],
+          ["variable.parameter", "--code-parameter", dark ? "#f0abfc" : "#a21caf", ""],
+          ["decorator", "--code-type", dark ? "#67e8f9" : "#0e7490", "italic"],
+          ["string.escape", "--code-number", dark ? "#fdba74" : "#c2410c", ""],
+          ["delimiter", "--code-operator", dark ? "#d4d4d4" : "#57534e", ""],
+          ["operator", "--code-operator", dark ? "#d4d4d4" : "#57534e", ""],
+        ] as const
+      ).map(([token, name, fallback, fontStyle]) => ({
+        token,
+        foreground: css(name, fallback).slice(1),
+        fontStyle,
+      })),
       {
         token: "comment",
         foreground: css("--muted", dark ? "#a1a1a1" : "#5c5c5a").slice(1),
@@ -190,6 +209,9 @@ export const languagesReady: Promise<void> = Promise.all(
       // A language that can't load still opens; it only misses its bracket rules.
     }
   }),
-).then(() => undefined);
+).then(() => {
+  // After Monaco's own Python rules, so these are the ones that stay.
+  monaco.languages.setMonarchTokensProvider("python", PYTHON_TOKENS);
+});
 
 export { monaco };

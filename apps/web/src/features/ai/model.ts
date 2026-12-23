@@ -7,26 +7,38 @@ import {
 } from "@witness/content";
 import {
   AI_COURSES_INFO,
+  AI_STAGES,
   isAiCourseId,
   isAiTrack,
+  isSimRole,
   type AiCourseId,
+  type AiPlan,
   type AiTrackId,
   type Course,
   type Module,
+  type SimMode,
+  type SimRoleId,
   type Task,
 } from "@witness/shared";
+import type { MouseEvent } from "react";
+import { pageHref } from "@/config/site";
 
 export const AI_TABS = [
-  { id: "home", label: "Home" },
+  { id: "home", label: "Dashboard" },
   { id: "learn", label: "Learn" },
-  { id: "roadmaps", label: "Roadmaps" },
   { id: "practice", label: "Practice" },
-  { id: "interview", label: "Interview" },
+  { id: "roadmaps", label: "Roadmaps" },
+  { id: "simulation", label: "Simulation" },
+  { id: "lab", label: "Lab" },
+  { id: "hiring", label: "Hiring" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },
 ] as const;
 export type AiTab = (typeof AI_TABS)[number]["id"];
 const isTab = (value: string | null): value is AiTab => AI_TABS.some((tab) => tab.id === value);
+/** Interview prep lives inside Hiring now; links from before still work. */
+const tabOf = (value: string | null): AiTab =>
+  value === "interview" ? "hiring" : isTab(value) ? value : "home";
 
 /** Where the student is on the AI page; every part of it is in the address. */
 export type AiRoute = {
@@ -39,6 +51,15 @@ export type AiRoute = {
   roadmap?: string | undefined;
   /** An off-platform project: train anywhere, upload predictions. */
   project?: string | undefined;
+  /** A role: its simulations, or its path in Hiring. */
+  role?: SimRoleId | undefined;
+  /** An open simulation, and how it's being taken. */
+  round?: string | undefined;
+  mode?: SimMode | undefined;
+  /** An open Lab module. */
+  lab?: string | undefined;
+  /** The part of Hiring that's open. */
+  view?: string | undefined;
   /** The questionnaire, to start or change the plan. */
   setup?: boolean | undefined;
 };
@@ -53,8 +74,9 @@ export function routeFromSearch(search: string): AiRoute {
     return value && ID.test(value) ? value : undefined;
   };
   const course = params.get("course");
+  const role = params.get("role");
   return {
-    tab: isTab(tab) ? tab : "home",
+    tab: tabOf(tab),
     course: isAiCourseId(course) ? course : undefined,
     lesson: pick("lesson"),
     task: pick("task"),
@@ -62,6 +84,11 @@ export function routeFromSearch(search: string): AiRoute {
     topic: pick("topic") as InterviewTopicId | undefined,
     roadmap: pick("roadmap"),
     project: pick("project"),
+    role: isSimRole(role) ? role : undefined,
+    round: pick("round"),
+    mode: params.get("mode") === "timed" ? "timed" : undefined,
+    lab: pick("lab"),
+    view: pick("view"),
     setup: params.get("setup") === "1" || undefined,
   };
 }
@@ -77,6 +104,11 @@ export function searchFor(route: AiRoute): string {
     "topic",
     "roadmap",
     "project",
+    "role",
+    "round",
+    "mode",
+    "lab",
+    "view",
   ] as const) {
     const value = route[key];
     if (value) params.set(key, value);
@@ -84,6 +116,28 @@ export function searchFor(route: AiRoute): string {
   if (route.setup) params.set("setup", "1");
   const text = params.toString();
   return text ? `?${text}` : "./";
+}
+
+/* ------------------------------------------------------------------------------ Workspace */
+
+/** The coding workspace, which is its own page: the same one the full stack track uses. */
+export const taskHref = (id: string) =>
+  pageHref("learn", { from: "ai", query: `?task=${encodeURIComponent(id)}` });
+export const lessonHref = (id: string) =>
+  pageHref("learn", { from: "ai", query: `?lesson=${encodeURIComponent(id)}` });
+
+/** A lesson with something to write opens in the editor; reading opens here, with room to read. */
+export const opensInEditor = (id: string) => Boolean(lessonsById.get(id)?.practice);
+
+/** Where a step of a course opens: a view of this page, or the workspace. */
+export function placeForStep(step: { kind: "lesson" | "task"; id: string }): {
+  href: string;
+  route: AiRoute | null;
+} {
+  if (step.kind === "task") return { href: taskHref(step.id), route: null };
+  if (opensInEditor(step.id)) return { href: lessonHref(step.id), route: null };
+  const route: AiRoute = { tab: "learn", lesson: step.id };
+  return { href: searchFor(route), route };
 }
 
 /* ----------------------------------------------------------------------- Course lookups */
@@ -223,4 +277,28 @@ export function doneSets(state: AiTrackState) {
         .map(([id]) => id),
     ),
   };
+}
+
+/** The stages of a track that hold at least one of its courses, with those courses. */
+export function stagesForTrack(track: AiTrackId) {
+  const mine = new Set(coursesForTrack(track).map((course) => course.id));
+  return AI_STAGES.map((stage) => ({
+    ...stage,
+    courses: stage.courses.filter((id) => mine.has(id)),
+  })).filter((stage) => stage.courses.length > 0);
+}
+
+/** A plain click moves within the page; a click with a modifier opens a new tab. */
+export const plainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/** The plan's courses on a calendar: which weeks each one takes at the student's pace. */
+export function planWeeks(plan: AiPlan) {
+  let spent = 0;
+  return plan.courses.map((course) => {
+    const from = Math.floor(spent / plan.hoursPerWeek) + 1;
+    spent += course.hours;
+    const to = Math.max(from, Math.ceil(spent / plan.hoursPerWeek));
+    return { ...course, from, to };
+  });
 }

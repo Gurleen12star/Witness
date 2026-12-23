@@ -116,7 +116,7 @@ export function TokenizerLab() {
       }
       readouts={
         <>
-          <Readout label="Tokens" value={`${tokens} (was ${letters})`} tone="a" />
+          <Readout label="Tokens" value={`${letters} → ${tokens}`} tone="a" />
           <Readout label="Different tokens" value={String(vocab)} tone="b" />
         </>
       }

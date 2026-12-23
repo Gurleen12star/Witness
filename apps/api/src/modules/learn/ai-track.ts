@@ -1,4 +1,4 @@
-import { AI_COURSES, type AiTrackState } from "@witness/content";
+import { AI_COURSES, getCourse, isLabModuleId, type AiTrackState } from "@witness/content";
 import {
   AI_ONBOARDING_VERSION,
   buildAiPlan,
@@ -27,7 +27,8 @@ const AI_LESSON_IDS = new Set(
 const AI_TASK_IDS = new Set(
   AI_COURSES.flatMap((course) => course.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds))),
 );
-const isAiPractice = (id: string) => id.startsWith("aip-");
+/** Work that belongs to the AI tracks but to no course: practice projects and simulations. */
+const isAiPractice = (id: string) => id.startsWith("aip-") || id.startsWith("sim-");
 
 const SOON = "The questionnaire for your role is coming soon.";
 
@@ -69,6 +70,10 @@ export async function readAiTrack(db: Db, userId: string): Promise<AiTrackState>
       lessons: lessonRows
         .map((r) => r.lesson_id)
         .filter((id) => AI_LESSON_IDS.has(id))
+        .sort(),
+      labs: lessonRows
+        .map((r) => r.lesson_id)
+        .filter(isLabModuleId)
         .sort(),
       tasks,
     },
@@ -127,4 +132,20 @@ export async function hasAiPlan(db: Db, userId: string): Promise<boolean> {
     .where("user_id", "=", userId)
     .executeTakeFirst();
   return row?.version === AI_ONBOARDING_VERSION && row.completed_at !== null;
+}
+
+/** The courses of a student's AI plan, for the workspace of someone who has only that plan. */
+export async function aiPlanCourses(db: Db, userId: string) {
+  const row = await db
+    .selectFrom("ai_onboarding")
+    .select(["version", "answers", "completed_at"])
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  if (row?.version !== AI_ONBOARDING_VERSION || row.completed_at === null) return null;
+  const answers = readAiAnswers(row.answers);
+  if (!answers.ok) return null;
+  return buildAiPlan(answers.answers).courses.flatMap((planned) => {
+    const course = getCourse(planned.id);
+    return course ? [course] : [];
+  });
 }

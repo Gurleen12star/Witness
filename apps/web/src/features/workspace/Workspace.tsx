@@ -23,13 +23,14 @@ import {
 } from "react";
 import { pageHref } from "@/config/site";
 import { ActivityBar } from "./ActivityBar";
+import { forView, isAiId, readingHref } from "./ai-mode";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
 import type { Pop } from "@/components/witty/WittyPop";
 import { PracticeBar, type PracticeSet } from "./PracticeNav";
 import { referenceLines } from "./editor/ghost";
-import { ZoomButtons } from "./editor/zoom";
+import { FontPicker, ZoomButtons } from "./editor/zoom";
 import { useEditorSize } from "./editor/zoom-state";
 import { WittyPanel } from "./coach/WittyPanel";
 import { useMentor } from "./coach/useMentor";
@@ -108,7 +109,7 @@ const EMPTY: EditorState = { files: { "index.html": "" }, flowchart: null, given
 
 /** The workspace: course map, lesson or task on the left, the editor in the middle, Witty on the right. */
 export function Workspace({ source, initial }: { source: LearnSource; initial: WorkspaceData }) {
-  const [data, setData] = useState(initial);
+  const [data, setData] = useState(() => forView(initial, viewFromSearch(window.location.search)));
   const [view, setView] = useState<View | null>(
     () => viewFromSearch(window.location.search) ?? initial.next,
   );
@@ -160,6 +161,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const heading = useRef<HTMLDivElement>(null);
   const focusOnLoad = useRef(false);
 
+  /** True for the data and AI tracks, whose dashboard and courses are their own. */
+  const ai = isAiId(view?.id);
+  const dashboard = pageHref(ai ? "ai" : "dashboard", { from: "learn" });
   const place = view ? locate(data.courses, view) : undefined;
   const near = useMemo(
     () => (view ? neighbours(data.courses, view) : { previous: undefined, next: undefined }),
@@ -196,7 +200,15 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         setContent(loaded);
         setSubmission(null);
         editing.current = false;
-        setEditor(editorFor(loaded));
+        const work = editorFor(loaded);
+        setEditor(work);
+        // Witty and the flowchart start on a file that exists, whatever the language.
+        const names = Object.keys(work.files);
+        const first =
+          ["main.py", "index.html"].find((name) => names.includes(name)) ??
+          names[0] ??
+          (isAiId(view.id) ? "main.py" : "index.html");
+        setCursor({ file: first, line: 1 });
         if (focusOnLoad.current) {
           focusOnLoad.current = false;
           requestAnimationFrame(() =>
@@ -217,6 +229,11 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   }, [source, view]);
 
   const open = useCallback((next: View) => {
+    const reading = readingHref(next);
+    if (reading) {
+      window.location.assign(reading);
+      return;
+    }
     focusOnLoad.current = true;
     setContent({ kind: "loading" });
     setView(next);
@@ -231,10 +248,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
 
   /** Reads the workspace again: after a placement or a "start from the beginning". */
   const refresh = useCallback(async () => {
-    const fresh = await source.workspace();
+    const fresh = forView(await source.workspace(), view);
     setData(fresh);
     return fresh;
-  }, [source]);
+  }, [source, view]);
 
   const completeLesson = useCallback(async () => {
     if (view?.kind !== "lesson") return;
@@ -678,6 +695,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
                 onSubmissions={() => setSubmissionsOpen(true)}
               />
             )}
+            <FontPicker className="hidden @[62rem]/code:inline-flex" />
             <ZoomButtons size={fontSize} onSize={setFontSize} />
           </>
         )
@@ -797,7 +815,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
           trail={trail}
           share={share}
           home={pageHref("home", { from: "learn" })}
-          dashboard={pageHref("dashboard", { from: "learn" })}
+          dashboard={dashboard}
           quiet={quiet}
           onQuiet={() => setQuiet((value) => !value)}
           onTour={() => setTour(true)}
@@ -1029,7 +1047,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
             problemLabel={practice ? "Problem" : content.kind === "task" ? "Task" : "Lesson"}
             hasFlow={hasFlow}
             onShortcuts={() => setShortcuts(true)}
-            dashboard={pageHref("dashboard", { from: "learn" })}
+            dashboard={dashboard}
           />
           <main
             id="work"

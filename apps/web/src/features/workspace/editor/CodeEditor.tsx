@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type * as MonacoSetup from "./monaco-setup";
 import { explainAt, explainWord } from "@witness/content";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
+import { codeFont, familyOf, loadCodeFont, useCodeFont } from "./font-state";
 import { PlainEditor } from "./PlainEditor";
 
 type Monaco = typeof MonacoSetup;
@@ -59,14 +60,20 @@ export type HoverExplain =
 /** One change that adds more than this many characters isn't typing. */
 const BURST_CHARACTERS = 150;
 
+/** Editors on the page now. A split view has two. */
+let openEditors = 0;
+
 let loading: Promise<Monaco> | null = null;
 /** Monaco loads once, on first use; until then (or if it can't) the plain editor stands in. */
 const loadMonaco = () =>
   (loading ??= import("./monaco-setup").then(async (loaded) => {
     // The plain editor stays until every language's bracket rules are in (see languagesReady).
-    await loaded.languagesReady;
+    await Promise.all([loaded.languagesReady, loadCodeFont(codeFont())]);
     return loaded;
   }));
+
+/** Python, Java and C# indent by four; the languages of the web by two. */
+const indentOf = (file: FilePath) => (/\.(py|java|cs|go)$/i.test(file) ? 4 : 2);
 
 const getServerTheme = () => "light" as const;
 
@@ -94,6 +101,7 @@ export function CodeEditor(props: Props) {
         label={`${props.file} editor`}
         readOnly={props.readOnly}
         fontSize={props.fontSize}
+        indent={indentOf(props.file)}
         onPasteBlocked={props.onPasteBlocked}
         onBurst={props.onBurst}
       />
@@ -149,22 +157,25 @@ function MonacoEditor({
     };
   });
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
+  const font = useCodeFont();
   const { monaco } = api;
 
   // One editor for the column; each file is its own model, so undo history stays per file.
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    openEditors += 1;
     const instance = monaco.editor.create(element, {
       automaticLayout: true,
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
-      fontFamily: "'IBM Plex Mono', ui-monospace, Menlo, monospace",
       fontLigatures: false,
+      letterSpacing: 0.2,
       tabSize: 2,
       wordWrap: "off",
       renderLineHighlight: "line",
       smoothScrolling: true,
+      lineDecorationsWidth: 16,
       padding: { top: 12, bottom: 12 },
       fixedOverflowWidgets: true,
       ariaLabel: "Code editor. Press Escape, then Tab, to leave it.",
@@ -309,7 +320,9 @@ function MonacoEditor({
       scrolls.dispose();
       types.dispose();
       stopHover();
-      for (const model of monaco.editor.getModels()) model.dispose();
+      openEditors -= 1;
+      // Two editors side by side share each file's model: the last one to close clears them.
+      if (openEditors === 0) for (const model of monaco.editor.getModels()) model.dispose();
       instance.dispose();
       editor.current = null;
     };
@@ -322,7 +335,10 @@ function MonacoEditor({
     const uri = monaco.Uri.parse(`file:///${file}`);
     const model =
       monaco.editor.getModel(uri) ?? monaco.editor.createModel(value, languageOf(file), uri);
-    if (instance.getModel() !== model) instance.setModel(model);
+    if (instance.getModel() !== model) {
+      model.updateOptions({ tabSize: indentOf(file), insertSpaces: !/\.go$/i.test(file) });
+      instance.setModel(model);
+    }
     // Changes from outside (a new lesson, Witty's edit) replace the text as one undoable step.
     if (model.getValue() !== value && !echoes.current.includes(value)) {
       echoes.current = [];
@@ -355,11 +371,22 @@ function MonacoEditor({
     editor.current?.updateOptions({
       readOnly,
       fontSize,
+      lineHeight: Math.round(fontSize * 1.65),
       contextmenu: !onPasteBlocked,
       dropIntoEditor: { enabled: !onPasteBlocked },
       pasteAs: { enabled: !onPasteBlocked },
     });
   }, [readOnly, fontSize, onPasteBlocked]);
+
+  // Monaco measures letters once; a font that arrives later needs a second look.
+  useEffect(() => {
+    editor.current?.updateOptions({ fontFamily: familyOf(font) });
+    let live = true;
+    void loadCodeFont(font).then(() => live && monaco.editor.remeasureFonts());
+    return () => {
+      live = false;
+    };
+  }, [monaco, font]);
 
   useEffect(() => {
     api.applyTheme(theme === "dark");

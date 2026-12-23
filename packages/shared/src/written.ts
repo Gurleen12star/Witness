@@ -25,7 +25,7 @@ const tidy = (text: string) =>
     .normalize("NFKD")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[^a-z0-9%'.+*/=<>-]+/g, " ")
-    .replace(/([a-z])[.']+(?=\s|$)/g, "$1")
+    .replace(/([a-z0-9%])[.']+(?=\s|$)/g, "$1")
     .trim()} `;
 
 /**

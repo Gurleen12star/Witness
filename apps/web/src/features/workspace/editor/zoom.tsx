@@ -1,7 +1,40 @@
+import { CODE_FONTS, setCodeFont, useCodeFont } from "./font-state";
 import { SIZES } from "./zoom-state";
 
 const button =
   "inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-ink disabled:opacity-40";
+
+/** The three coding fonts, as a small menu. */
+export function FontPicker({ className = "" }: { className?: string }) {
+  const font = useCodeFont();
+  return (
+    <label className={`relative inline-flex items-center ${className}`}>
+      <span className="sr-only">Code font</span>
+      <select
+        value={font}
+        onChange={(event) => {
+          const next = CODE_FONTS.find((entry) => entry.id === event.currentTarget.value);
+          if (next) setCodeFont(next.id);
+        }}
+        className="h-8 max-w-[9.5rem] cursor-pointer appearance-none truncate rounded-md bg-transparent pr-6 pl-2 text-[0.8125rem] text-muted hover:bg-canvas hover:text-ink"
+      >
+        {CODE_FONTS.map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 20 20"
+        className="pointer-events-none absolute right-1.5 size-3.5 text-muted"
+        fill="currentColor"
+      >
+        <path d="M5.5 8 10 12.5 14.5 8Z" />
+      </svg>
+    </label>
+  );
+}
 
 /** Smaller and bigger code. */
 export function ZoomButtons({ size, onSize }: { size: number; onSize: (size: number) => void }) {

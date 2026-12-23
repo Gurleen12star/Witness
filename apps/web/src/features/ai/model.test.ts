@@ -13,7 +13,7 @@ import { ROADMAPS, planOf } from "./roadmaps";
 describe("AI routes", () => {
   it("round-trips every part of the address", () => {
     const route = {
-      tab: "interview" as const,
+      tab: "hiring" as const,
       company: "flipkart",
       topic: "ml_basics" as const,
       setup: true,
@@ -79,7 +79,7 @@ describe("course steps", () => {
       answers: {},
       completedAt: "2026-12-01T00:00:00Z",
       plan,
-      progress: { lessons: [], tasks: {} },
+      progress: { lessons: [], labs: [], tasks: {} },
     };
     const next = nextUp(state);
     expect(next).not.toBeNull();

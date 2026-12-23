@@ -83,6 +83,8 @@ function suggestionsFor(
     return ["Walk me through this repo", "Where does a request go?", "What does this file do?"];
   }
   if (mode === "task") return ["Give me a nudge", "I'm feeling stuck", "Why is a test failing?"];
+  if (refId?.startsWith("ai-"))
+    return ["Explain this line to me", "What shape is my array?", "Why this step?"];
   if (refId?.startsWith("css-"))
     return ["Why doesn't my style show?", "I'm confused", "Make a centred column"];
   if (refId?.startsWith("git-"))

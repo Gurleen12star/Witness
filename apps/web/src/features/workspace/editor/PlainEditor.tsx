@@ -6,6 +6,8 @@ type Props = {
   label: string;
   readOnly?: boolean;
   fontSize: number;
+  /** Spaces that Tab puts in. */
+  indent?: number;
   /** Called instead of pasting, where pasting is off (tasks and tests). */
   onPasteBlocked?: ((kind: "paste" | "drop") => void) | undefined;
   /** A large block of text appeared at once, which typing doesn't do. */
@@ -23,6 +25,7 @@ export function PlainEditor({
   label,
   readOnly = false,
   fontSize,
+  indent = 2,
   onPasteBlocked,
   onBurst,
 }: Props) {
@@ -38,9 +41,9 @@ export function PlainEditor({
     event.preventDefault();
     const area = event.currentTarget;
     const { selectionStart, selectionEnd } = area;
-    onChange(`${value.slice(0, selectionStart)}  ${value.slice(selectionEnd)}`);
+    onChange(`${value.slice(0, selectionStart)}${" ".repeat(indent)}${value.slice(selectionEnd)}`);
     requestAnimationFrame(() => {
-      area.selectionStart = area.selectionEnd = selectionStart + 2;
+      area.selectionStart = area.selectionEnd = selectionStart + indent;
     });
   }
 
@@ -52,9 +55,9 @@ export function PlainEditor({
 
   return (
     <div
-      className="flex h-full min-h-0 font-mono"
+      className="flex h-full min-h-0 [font-family:var(--font-code)]"
       data-editor="plain"
-      style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
+      style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
     >
       <div
         ref={gutter}

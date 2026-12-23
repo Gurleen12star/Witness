@@ -30,3 +30,5 @@ export * from "./interviewer.js";
 export * from "./mentor.js";
 export * from "./roadmap-custom.js";
 export * from "./written.js";
+export * from "./sim.js";
+export * from "./sim-change.js";

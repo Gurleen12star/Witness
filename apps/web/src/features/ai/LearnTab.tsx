@@ -1,31 +1,15 @@
 import type { AiTrackState } from "@witness/content";
-import {
-  AI_COURSES_INFO,
-  TRACKS,
-  isAiCourseId,
-  prerequisitesOf,
-  type AiCourseId,
-  type AiTrackId,
-  type Course,
-} from "@witness/shared";
-import { useMemo } from "react";
-import {
-  courseById,
-  courseProgress,
-  coursesForTrack,
-  doneSets,
-  lessonsById,
-  tasksById,
-  type AiRoute,
-} from "./model";
-import { DoneMark, Meter, Tag, ViewHead } from "./parts";
-import { DIFFICULTY_TONE } from "./styles";
+import { AI_COURSES_INFO, isAiCourseId, type AiCourseId, type AiTrackId } from "@witness/shared";
+import { useMemo, useState } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
-import { Monogram, ShelfCard } from "./cards";
+import { ShelfCard } from "./cards";
+import { CourseView } from "./CourseView";
+import { courseById, courseProgress, doneSets, stagesForTrack, type AiRoute } from "./model";
+import { ViewHead } from "./parts";
 
 type Done = { lessons: ReadonlySet<string>; tasks: ReadonlySet<string> };
 
-/** The Learn tab: the track's courses, or one course's modules. */
+/** The Learn tab: the track's courses in the order they're learned, or one course as a road. */
 export function LearnTab({
   state,
   track,
@@ -38,235 +22,115 @@ export function LearnTab({
   onNavigate: (route: AiRoute) => void;
 }) {
   const done = useMemo(() => doneSets(state), [state]);
+  const [mine, setMine] = useState(false);
   const open = course ? courseById(course) : undefined;
   if (open && isAiCourseId(open.id))
     return <CourseView course={open} id={open.id} done={done} onNavigate={onNavigate} />;
-  const courses = coursesForTrack(track);
   const inPlan = new Set(state.plan?.courses.map((c) => c.id) ?? []);
-  const core = courses.filter((c) => isAiCourseId(c.id) && !AI_COURSES_INFO[c.id].elective);
-  const electives = courses.filter((c) => isAiCourseId(c.id) && AI_COURSES_INFO[c.id].elective);
+  const stages = stagesForTrack(track)
+    .map((stage) => ({
+      ...stage,
+      courses: mine ? stage.courses.filter((id) => inPlan.has(id)) : stage.courses,
+    }))
+    .filter((stage) => stage.courses.length > 0);
   return (
-    <div className="grid min-w-0 gap-8">
+    <div className="grid min-w-0 gap-10">
       <ViewHead
-        title={`${TRACKS[track].label} courses`}
-        lead="Each course is its own path: three levels, a test at the end of each. Orange marks the courses in your plan."
-      />
-      <CourseGrid title="Core" courses={core} done={done} inPlan={inPlan} onNavigate={onNavigate} />
-      {electives.length > 0 && (
-        <CourseGrid
-          title="Electives"
-          courses={electives}
-          done={done}
-          inPlan={inPlan}
-          onNavigate={onNavigate}
-        />
-      )}
-    </div>
-  );
-}
-
-function CourseGrid({
-  title,
-  courses,
-  done,
-  inPlan,
-  onNavigate,
-}: {
-  title: string;
-  courses: Course[];
-  done: Done;
-  inPlan: ReadonlySet<string>;
-  onNavigate: (route: AiRoute) => void;
-}) {
-  return (
-    <section aria-label={title} className="grid min-w-0 gap-4">
-      <HoverHeading className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-        {title}
-      </HoverHeading>
-      <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {courses.map((course, i) => {
-          if (!isAiCourseId(course.id)) return null;
-          const id = course.id;
-          const info = AI_COURSES_INFO[id];
-          const p = courseProgress(course, done);
-          const planned = inPlan.has(id);
-          const pill =
-            p.total && p.finished === p.total
-              ? { label: "Finished", tone: "success" as const }
-              : planned
-                ? { label: "In your plan", tone: "signal" as const }
-                : p.ready
-                  ? undefined
-                  : { label: "Coming soon", tone: "muted" as const };
-          return (
-            <li key={id} className="min-w-0">
-              <ShelfCard
-                id={id}
-                title={course.title}
-                summary={info.blurb}
-                index={i}
-                pill={pill}
-                left={p.total ? `${p.ready} modules, ${p.total} steps` : "Outline ready"}
-                right={p.total ? `${p.finished}/${p.total} done` : undefined}
-                meta={`About ${info.hours} hours${info.elective ? ", elective" : ""}`}
-                share={p.share}
-                href={`?tab=learn&course=${id}`}
-                onOpen={() => onNavigate({ tab: "learn", course: id })}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-function CourseView({
-  course,
-  id,
-  done,
-  onNavigate,
-}: {
-  course: Course;
-  id: AiCourseId;
-  done: Done;
-  onNavigate: (route: AiRoute) => void;
-}) {
-  const info = AI_COURSES_INFO[id];
-  const p = courseProgress(course, done);
-  const needs = prerequisitesOf(id);
-  return (
-    <div className="grid min-w-0 gap-8">
-      <ViewHead
-        eyebrow={
-          <button
-            type="button"
-            onClick={() => onNavigate({ tab: "learn" })}
-            className="font-medium hover:text-ink"
-          >
-            ← All courses
-          </button>
-        }
-        title={course.title}
-        lead={info.blurb}
+        title={track === "ai_ml" ? "AI and Machine Learning Courses" : "Data Science Courses"}
+        lead="From your first line of code to a job. Take a stage at a time, or jump to the course you need."
         action={
-          <div className="flex items-end gap-4">
-            <Monogram id={id} size="lg" />
-            <div className="grid w-52 gap-1.5 text-[0.78rem] text-muted">
-              <Meter
-                share={p.share}
-                label={`${Math.round(p.share * 100)}% of ${course.title} done`}
-              />
-              <span className="tabular-nums">
-                {p.finished} of {p.total} steps, about {info.hours} hours
-              </span>
-            </div>
+          <div role="group" aria-label="Which courses" className="flex rounded-lg bg-surface p-1">
+            {[
+              { label: "All courses", on: !mine, set: false },
+              { label: "In my plan", on: mine, set: true },
+            ].map((choice) => (
+              <button
+                key={choice.label}
+                type="button"
+                aria-pressed={choice.on}
+                onClick={() => setMine(choice.set)}
+                className="h-9 rounded-md px-3.5 text-[0.875rem] font-medium text-muted transition-colors hover:text-ink aria-pressed:bg-canvas aria-pressed:text-ink aria-pressed:shadow-sm"
+              >
+                {choice.label}
+              </button>
+            ))}
           </div>
         }
       />
-      {needs.length > 0 && (
-        <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
-          Builds on
-          {needs.map((need) => (
-            <button
-              key={need}
-              type="button"
-              onClick={() => onNavigate({ tab: "learn", course: need })}
-              className="rounded-full border border-line-strong px-2.5 py-0.5 font-medium text-ink hover:border-ink"
-            >
-              {courseById(need)?.title ?? need}
-            </button>
-          ))}
-        </p>
-      )}
-      {course.levels.map((level) => (
-        <section key={level.id} aria-label={level.title} className="grid min-w-0 gap-3">
-          <HoverHeading className="text-[1.125rem] font-semibold">{level.title}</HoverHeading>
-          <ol className="grid min-w-0 gap-3">
-            {level.modules.map((module, i) => (
-              <li
-                key={module.id}
-                style={{ "--i": i } as React.CSSProperties}
-                className="ai-rise min-w-0 rounded-2xl border border-line"
-              >
-                <div className="flex min-w-0 items-start gap-3 p-4">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface font-mono text-[0.8125rem] font-semibold">
-                    {module.number}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h3 className="min-w-0 font-semibold break-words">{module.title}</h3>
-                      {!module.ready && <Tag>Being written</Tag>}
-                    </div>
-                    <p className="mt-0.5 text-[0.8125rem] text-muted">{module.summary}</p>
-                  </div>
-                </div>
-                {module.ready && (
-                  <ul className="grid min-w-0 border-t border-line">
-                    {module.lessonIds.map((lessonId) => {
-                      const lesson = lessonsById.get(lessonId);
-                      return (
-                        <Row
-                          key={lessonId}
-                          done={done.lessons.has(lessonId)}
-                          title={lesson?.title ?? "Lesson"}
-                          meta={`Lesson, ${lesson?.minutes ?? 10} min`}
-                          onOpen={() => onNavigate({ tab: "learn", lesson: lessonId })}
-                        />
-                      );
-                    })}
-                    {module.taskIds.map((taskId) => {
-                      const task = tasksById.get(taskId);
-                      return (
-                        <Row
-                          key={taskId}
-                          done={done.tasks.has(taskId)}
-                          title={task?.title ?? "Problem"}
-                          meta={
-                            task
-                              ? task.difficulty[0]?.toUpperCase() + task.difficulty.slice(1)
-                              : "Problem"
-                          }
-                          metaClass={task ? DIFFICULTY_TONE[task.difficulty] : ""}
-                          onOpen={() => onNavigate({ tab: "practice", task: taskId })}
-                        />
-                      );
-                    })}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
+      {stages.map((stage, index) => (
+        <section
+          key={stage.id}
+          aria-label={stage.title}
+          className="stage-lane relative grid min-w-0 gap-5 md:pl-14"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute top-0 left-0 hidden size-9 place-items-center rounded-full border border-line-strong bg-canvas font-mono text-[0.875rem] font-semibold md:grid"
+          >
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <HoverHeading className="text-[1.375rem] font-semibold tracking-[-0.01em]">
+              {stage.title}
+            </HoverHeading>
+            <p className="mt-1 text-[0.9375rem] text-muted">{stage.lead}</p>
+          </div>
+          <CourseGrid ids={stage.courses} done={done} inPlan={inPlan} onNavigate={onNavigate} />
         </section>
       ))}
     </div>
   );
 }
 
-function Row({
+function CourseGrid({
+  ids,
   done,
-  title,
-  meta,
-  metaClass = "text-muted",
-  onOpen,
+  inPlan,
+  onNavigate,
 }: {
-  done: boolean;
-  title: string;
-  meta: string;
-  metaClass?: string;
-  onOpen: () => void;
+  ids: AiCourseId[];
+  done: Done;
+  inPlan: ReadonlySet<string>;
+  onNavigate: (route: AiRoute) => void;
 }) {
   return (
-    <li className="min-w-0 border-b border-line last:border-b-0">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface"
-      >
-        <DoneMark done={done} label={done ? "Done" : "Not done yet"} />
-        <span className="min-w-0 flex-1 truncate text-[0.9rem]">{title}</span>
-        <span className={`shrink-0 text-[0.78rem] font-medium ${metaClass}`}>{meta}</span>
-      </button>
-    </li>
+    <ul className="grid min-w-0 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {ids.map((id, i) => {
+        const course = courseById(id);
+        if (!course) return null;
+        const info = AI_COURSES_INFO[id];
+        const p = courseProgress(course, done);
+        const modules = course.levels.reduce((sum, level) => sum + level.modules.length, 0);
+        const pill =
+          p.total && p.finished === p.total
+            ? { label: "Finished", tone: "success" as const }
+            : inPlan.has(id)
+              ? { label: "In your plan", tone: "signal" as const }
+              : undefined;
+        return (
+          <li key={id} className="min-w-0">
+            <ShelfCard
+              id={id}
+              title={course.title}
+              summary={info.blurb}
+              index={i}
+              pill={pill}
+              left={
+                p.ready === modules
+                  ? `${modules} modules`
+                  : p.ready
+                    ? `${p.ready} of ${modules} modules open`
+                    : "Being written"
+              }
+              right={p.total ? `${p.finished}/${p.total} done` : undefined}
+              meta={`About ${info.hours} hours`}
+              share={p.share}
+              href={`?tab=learn&course=${id}`}
+              onOpen={() => onNavigate({ tab: "learn", course: id })}
+            />
+          </li>
+        );
+      })}
+    </ul>
   );
 }

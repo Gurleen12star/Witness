@@ -20,6 +20,18 @@
     "./practice/private": {
       "types": "./dist/practice/private.d.ts",
       "default": "./dist/practice/private.js"
+    },
+    "./sims": {
+      "types": "./dist/sim/index.d.ts",
+      "default": "./dist/sim/index.js"
+    },
+    "./sims/private": {
+      "types": "./dist/sim/private.d.ts",
+      "default": "./dist/sim/private.js"
+    },
+    "./labs": {
+      "types": "./dist/ai/labs/index.d.ts",
+      "default": "./dist/ai/labs/index.js"
     }
   },
   "files": [
@@ -30,7 +42,8 @@
     "prepare": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "gen:ai": "tsx scripts/gen-ai-tasks.ts"
+    "gen:ai": "tsx scripts/gen-ai-tasks.ts",
+    "gen:sims": "tsx scripts/gen-sims.ts"
   },
   "dependencies": {
     "@witness/shared": "workspace:*"

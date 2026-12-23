@@ -47,14 +47,18 @@ export function Monogram({
   look: given,
 }: {
   id: string;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   look?: Look | undefined;
 }) {
   const look = given ?? lookOf(id);
   return (
     <span
       aria-hidden="true"
-      className={`practice-tile relative z-10 grid shrink-0 place-items-center rounded-2xl border-4 border-canvas font-mono font-bold shadow-[0_8px_20px_-12px_rgb(0_0_0/0.6)] ${size === "lg" ? "size-20 text-[1.25rem]" : "size-16 text-[1rem]"}`}
+      className={`relative grid shrink-0 place-items-center font-mono font-bold ${
+        size === "sm"
+          ? "size-9 rounded-lg text-[0.6875rem]"
+          : `practice-tile z-10 rounded-2xl border-4 border-canvas shadow-[0_8px_20px_-12px_rgb(0_0_0/0.6)] ${size === "lg" ? "size-20 text-[1.25rem]" : "size-16 text-[1rem]"}`
+      }`}
       style={{ backgroundColor: look.colour, color: look.ink === "dark" ? "#1a1a1a" : "#ffffff" }}
     >
       {look.monogram}

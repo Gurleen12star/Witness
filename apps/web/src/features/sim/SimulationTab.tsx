@@ -1,0 +1,276 @@
+import { SIM_CARDS, type AiTrackState } from "@witness/content";
+import { SIM_DECISIONS, SIM_ROLES, type SimCard, type SimRoleId } from "@witness/shared";
+import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
+import { HoverHeading } from "@/components/effects/HoverHeading";
+import { plainClick, searchFor, type AiRoute } from "../ai/model";
+import { Arrow, ViewHead } from "../ai/parts";
+import { DIFFICULTY_TONE } from "../ai/styles";
+import { RoleScene } from "./RoleScene";
+import { simResults, type SimResult } from "./scores";
+
+const ORDER = { easy: 0, medium: 1, hard: 2 } as const;
+
+/** Every simulation, by role: real interview rounds to practise or to take against the clock. */
+export function SimulationTab({
+  state,
+  role,
+  onNavigate,
+}: {
+  state: AiTrackState;
+  role: SimRoleId | undefined;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const [difficulty, setDifficulty] = useState<SimCard["difficulty"] | "all">("all");
+  const [query, setQuery] = useState("");
+  const search = useDeferredValue(query.trim().toLowerCase());
+  const [results] = useState(simResults);
+  const roles = SIM_ROLES.filter((entry) => !role || entry.id === role)
+    .map((entry) => ({
+      ...entry,
+      cards: SIM_CARDS.filter(
+        (card) =>
+          card.role === entry.id &&
+          (difficulty === "all" || card.difficulty === difficulty) &&
+          (!search ||
+            [card.title, card.company, card.hook, ...card.skills]
+              .join(" ")
+              .toLowerCase()
+              .includes(search)),
+      ).sort((a, b) => ORDER[a.difficulty] - ORDER[b.difficulty]),
+    }))
+    .filter((entry) => entry.cards.length > 0);
+  const total = roles.reduce((sum, entry) => sum + entry.cards.length, 0);
+
+  return (
+    <div className="grid min-w-0 gap-8">
+      <ViewHead
+        title="Simulation"
+        lead="The rounds companies run now, start to finish: question a client, read the data, try prompts, draw the design, build it beside an AI assistant, test it and defend it."
+      />
+
+      <section
+        aria-label="Two ways to take a round"
+        className="grid min-w-0 gap-4 md:grid-cols-2 lg:gap-5"
+      >
+        <ModeNote
+          title="Practice"
+          text="No clock. Hints, a checked design and the assistant's plan are all open. It never counts towards your readiness, so make every mistake here."
+          tone="plain"
+        />
+        <ModeNote
+          title="Timed"
+          text="The real length, without pauses or hints. You get a score out of 100, a hiring decision, a full report and a replay. This is the one that counts."
+          tone="signal"
+        />
+      </section>
+
+      <div className="grid min-w-0 gap-4">
+        <div
+          role="group"
+          aria-label="Role"
+          className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap"
+        >
+          <Chip on={!role} onClick={() => onNavigate({ tab: "simulation" })}>
+            All roles
+          </Chip>
+          {SIM_ROLES.map((entry) => (
+            <Chip
+              key={entry.id}
+              on={role === entry.id}
+              onClick={() => onNavigate({ tab: "simulation", role: entry.id })}
+            >
+              {entry.title}
+            </Chip>
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <label className="relative min-w-0 flex-1 basis-60 sm:max-w-sm">
+            <span className="sr-only">Search simulations</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Refund, RAG, drift, forecasting…"
+              className="h-11 w-full rounded-lg border border-line-strong bg-canvas px-3.5 text-[0.9375rem] placeholder:text-muted focus:border-ink"
+            />
+          </label>
+          <div role="group" aria-label="Difficulty" className="flex rounded-lg bg-surface p-1">
+            {(["all", "easy", "medium", "hard"] as const).map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={difficulty === level}
+                onClick={() => setDifficulty(level)}
+                className="h-9 rounded-md px-3 text-[0.875rem] font-medium text-muted capitalize transition-colors hover:text-ink aria-pressed:bg-canvas aria-pressed:text-ink aria-pressed:shadow-sm"
+              >
+                {level}
+              </button>
+            ))}
+          </div>
+          <p role="status" className="text-[0.875rem] text-muted tabular-nums">
+            {total} {total === 1 ? "round" : "rounds"}
+          </p>
+        </div>
+      </div>
+
+      {total === 0 && (
+        <p className="rounded-xl border border-dashed border-line-strong px-5 py-10 text-center text-muted">
+          No round matches that. Try another word, or show every difficulty.
+        </p>
+      )}
+      {roles.map((entry) => (
+        <section key={entry.id} aria-label={entry.title} className="grid min-w-0 gap-4">
+          <div className="min-w-0">
+            <HoverHeading className="text-[1.375rem] font-semibold tracking-[-0.01em]">
+              {entry.title}
+            </HoverHeading>
+            <p className="mt-1 text-[0.9375rem] text-muted">{entry.line}</p>
+          </div>
+          <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {entry.cards.map((card, i) => (
+              <li key={card.id} className="min-w-0">
+                <RoundCard
+                  card={card}
+                  index={i}
+                  result={results[card.id]}
+                  solved={Boolean(state.progress.tasks[card.id]?.solved)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function ModeNote({
+  title,
+  text,
+  tone,
+}: {
+  title: string;
+  text: string;
+  tone: "plain" | "signal";
+}) {
+  const reduce = useMemo(() => (tone === "signal" ? "sim-dial" : "sim-dial sim-dial-free"), [tone]);
+  return (
+    <div
+      className={`dash-rise flex min-w-0 items-start gap-4 rounded-2xl border p-5 ${tone === "signal" ? "border-signal/50 bg-signal-soft" : "border-line bg-canvas"}`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 48 48"
+        className={`size-12 shrink-0 ${reduce}`}
+        fill="none"
+      >
+        <circle cx="24" cy="26" r="17" stroke="var(--line-strong)" strokeWidth="3" />
+        <circle
+          className="sim-dial-arc"
+          cx="24"
+          cy="26"
+          r="17"
+          stroke="var(--signal)"
+          strokeWidth="3"
+          strokeLinecap="round"
+          pathLength={1}
+          transform="rotate(-90 24 26)"
+        />
+        <path d="M20 5h8M24 5v4" stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" />
+        <path
+          className="sim-dial-hand"
+          d="M24 26V15"
+          stroke="var(--ink)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="min-w-0">
+        <h2 className="text-[1.125rem] font-semibold">{title}</h2>
+        <p className="mt-1 text-[0.9375rem] text-pretty text-muted">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className="h-9 shrink-0 rounded-full border border-line-strong px-3.5 text-[0.875rem] font-medium whitespace-nowrap text-muted transition-colors hover:border-ink hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas"
+    >
+      {children}
+    </button>
+  );
+}
+
+function RoundCard({
+  card,
+  index,
+  result,
+  solved,
+  onNavigate,
+}: {
+  card: SimCard;
+  index: number;
+  result: SimResult | undefined;
+  solved: boolean;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const route: AiRoute = { tab: "simulation", round: card.id };
+  return (
+    <a
+      href={searchFor(route)}
+      onClick={(event) => {
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        onNavigate(route);
+      }}
+      className="dash-rise dash-lift sim-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
+      style={{ "--dash-delay": `${Math.min(index + 1, 9) * 55}ms` } as CSSProperties}
+    >
+      <span className="sim-card-scene relative block border-b border-line">
+        <RoleScene role={card.role} seed={card.id} />
+        {result && result.best >= 0 && (
+          <span className="absolute top-3 right-3 rounded-md border border-line bg-canvas/95 px-2 py-1 text-[0.75rem] font-semibold tabular-nums">
+            {result.best}/100, {SIM_DECISIONS[result.decision].label.toLowerCase()}
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col p-5">
+        <span className="text-[0.8125rem] text-muted">{card.company}</span>
+        <span className="mt-1 text-[1.1875rem] leading-snug font-semibold text-balance break-words">
+          {card.title}
+        </span>
+        <span className="mt-2 text-[0.9375rem] leading-snug text-pretty text-muted">
+          {card.hook}
+        </span>
+        <span className="mt-4 flex flex-wrap gap-1.5">
+          {card.skills.slice(0, 4).map((skill) => (
+            <span
+              key={skill}
+              className="rounded-full border border-line px-2.5 py-1 text-[0.75rem] leading-tight"
+            >
+              {skill}
+            </span>
+          ))}
+        </span>
+        <span className="mt-auto flex items-center justify-between gap-3 pt-5 text-[0.875rem]">
+          <span className="text-muted">
+            <span className={`font-medium capitalize ${DIFFICULTY_TONE[card.difficulty]}`}>
+              {card.difficulty}
+            </span>
+            , {card.minutes} min{card.code ? "" : ", written"}
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-signal">
+            {solved ? "Take it again" : "Open"}
+            <Arrow />
+          </span>
+        </span>
+      </span>
+    </a>
+  );
+}

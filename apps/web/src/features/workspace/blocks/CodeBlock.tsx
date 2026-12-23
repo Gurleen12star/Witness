@@ -35,7 +35,7 @@ export function CodeBlock({
         {action}
       </div>
       <pre
-        className="overflow-x-auto py-2.5 font-mono text-[0.8125rem] leading-[1.65]"
+        className="overflow-x-auto py-2.5 text-[0.875rem] leading-[1.7] [font-family:var(--font-code)]"
         // Long lines scroll sideways, so keyboard users need to reach it to scroll it.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}

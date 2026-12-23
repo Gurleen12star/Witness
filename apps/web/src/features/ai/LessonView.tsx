@@ -2,8 +2,9 @@ import type { Lesson } from "@witness/shared";
 import { useEffect, useState } from "react";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
 import type { LearnSource } from "@/features/workspace/source";
-import { lessonsById, nextStep, placeOf, tasksById, type AiRoute } from "./model";
+import { lessonsById, nextStep, placeForStep, placeOf, tasksById, type AiRoute } from "./model";
 import { DoneMark } from "./parts";
+import { StepLink } from "./StepLink";
 import { primaryButton, quietButton } from "./styles";
 
 /** One lesson of the data and AI tracks, with its module's steps beside it. */
@@ -63,12 +64,9 @@ export function LessonView({
     setSaving(true);
     try {
       await onDone(id);
-      if (next)
-        onNavigate(
-          next.kind === "lesson"
-            ? { tab: "learn", lesson: next.id }
-            : { tab: "practice", task: next.id },
-        );
+      const to = next ? placeForStep(next) : null;
+      if (to?.route) onNavigate(to.route);
+      else if (to) window.location.assign(to.href);
       else onNavigate({ tab: "learn", course: place.course.id as AiRoute["course"] });
     } finally {
       setSaving(false);
@@ -108,7 +106,7 @@ export function LessonView({
             <p className="mt-1.5 mb-6 text-[0.8125rem] text-muted">
               About {lesson.minutes} minutes
             </p>
-            <div className="max-w-[46rem]">
+            <div className="max-w-[48rem]">
               <LessonBlocks
                 blocks={lesson.blocks}
                 answered={answered}
@@ -151,22 +149,20 @@ export function LessonView({
           <p className="px-2 pb-1 text-[0.78rem] font-medium text-muted">
             Module {place.module.number}
           </p>
-          {place.module.lessonIds.map((lessonId) => (
+          {[
+            ...place.module.lessonIds.map((step) => ({ kind: "lesson" as const, id: step })),
+            ...place.module.taskIds.map((step) => ({ kind: "task" as const, id: step })),
+          ].map((step) => (
             <Step
-              key={lessonId}
-              active={lessonId === id}
-              done={doneLessons.has(lessonId)}
-              title={lessonsById.get(lessonId)?.title ?? "Lesson"}
-              onOpen={() => onNavigate({ tab: "learn", lesson: lessonId })}
-            />
-          ))}
-          {place.module.taskIds.map((taskId) => (
-            <Step
-              key={taskId}
-              active={false}
-              done={solvedTasks.has(taskId)}
-              title={tasksById.get(taskId)?.title ?? "Problem"}
-              onOpen={() => onNavigate({ tab: "practice", task: taskId })}
+              key={step.id}
+              step={step}
+              active={step.id === id}
+              done={(step.kind === "lesson" ? doneLessons : solvedTasks).has(step.id)}
+              title={
+                (step.kind === "lesson" ? lessonsById.get(step.id) : tasksById.get(step.id))
+                  ?.title ?? "Step"
+              }
+              onNavigate={onNavigate}
             />
           ))}
         </div>
@@ -176,27 +172,28 @@ export function LessonView({
 }
 
 function Step({
+  step,
   active,
   done,
   title,
-  onOpen,
+  onNavigate,
 }: {
+  step: { kind: "lesson" | "task"; id: string };
   active: boolean;
   done: boolean;
   title: string;
-  onOpen: () => void;
+  onNavigate: (route: AiRoute) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-current={active ? "step" : undefined}
-      className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.8125rem] transition-colors ${
+    <StepLink
+      step={step}
+      onNavigate={onNavigate}
+      className={`flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-[0.875rem] leading-snug transition-colors ${
         active ? "bg-surface font-semibold text-ink" : "text-muted hover:bg-surface hover:text-ink"
       }`}
     >
-      <DoneMark done={done} label={done ? "Done" : "Not done"} />
-      <span className="min-w-0 truncate">{title}</span>
-    </button>
+      <DoneMark done={done} label={done ? "Done" : "Not done yet"} />
+      <span className="min-w-0 break-words">{title}</span>
+    </StepLink>
   );
 }

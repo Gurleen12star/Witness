@@ -94,7 +94,7 @@ function Overview({
             <li key={t.id} style={{ "--i": i } as React.CSSProperties} className="ai-rise min-w-0">
               <button
                 type="button"
-                onClick={() => onNavigate({ tab: "interview", topic: t.id })}
+                onClick={() => onNavigate({ tab: "hiring", topic: t.id })}
                 className="ai-lift grid h-full w-full gap-0.5 rounded-xl border border-line px-3 py-2.5 text-left hover:border-line-strong"
               >
                 <span className="text-[0.875rem] font-semibold break-words">{t.title}</span>
@@ -149,7 +149,7 @@ function Overview({
             >
               <button
                 type="button"
-                onClick={() => onNavigate({ tab: "interview", company: c.id })}
+                onClick={() => onNavigate({ tab: "hiring", company: c.id })}
                 className="grid h-full w-full gap-2 rounded-2xl p-4 text-left sm:p-5"
               >
                 <span className="flex min-w-0 items-center justify-between gap-2">
@@ -190,7 +190,7 @@ function CompanyView({
           <button
             type="button"
             className="font-medium hover:text-ink"
-            onClick={() => onNavigate({ tab: "interview" })}
+            onClick={() => onNavigate({ tab: "hiring" })}
           >
             ← Interview prep
           </button>
@@ -246,7 +246,7 @@ function CompanyView({
               <button
                 key={id}
                 type="button"
-                onClick={() => onNavigate({ tab: "interview", topic: id })}
+                onClick={() => onNavigate({ tab: "hiring", topic: id })}
                 className={`${card} flex items-center justify-between gap-3 text-left`}
               >
                 <span className="min-w-0">
@@ -284,7 +284,7 @@ function TopicView({
           <button
             type="button"
             className="font-medium hover:text-ink"
-            onClick={() => onNavigate({ tab: "interview" })}
+            onClick={() => onNavigate({ tab: "hiring" })}
           >
             ← Interview prep
           </button>

@@ -5,6 +5,7 @@ import {
   getCourse,
   getLesson,
   getTask,
+  isLabModuleId,
   nextStep,
   outlineOf,
   REPO_MODULE,
@@ -13,6 +14,7 @@ import {
   type Workspace,
 } from "@witness/content";
 import { getPracticeTask } from "@witness/content/practice";
+import { getSimTask } from "@witness/content/sims/private";
 import {
   MAX_TASK_SECONDS,
   readFiles,
@@ -30,7 +32,7 @@ import { badRequest, conflict, notFound } from "../../lib/errors.js";
 import { isUuid, newId } from "../../lib/ids.js";
 import { readOnboarding } from "../onboarding/service.js";
 import { readPlacements, skippedModules } from "./placement.js";
-import { hasAiPlan } from "./ai-track.js";
+import { aiPlanCourses, hasAiPlan } from "./ai-track.js";
 
 /** A value stored as JSON. Arrays need this: the driver would otherwise send a Postgres array. */
 export const jsonb = <T>(value: T) => sql<T>`${JSON.stringify(value)}::jsonb`;
@@ -57,9 +59,7 @@ export async function requireLearner(db: Db, userId: string): Promise<void> {
 
 export async function readWorkspace(db: Db, userId: string, now = new Date()): Promise<Workspace> {
   const onboarding = await readOnboarding(db, userId);
-  if (!onboarding.plan) {
-    throw conflict("onboarding_required", "Finish setting up your plan first.");
-  }
+  if (!onboarding.plan) return aiWorkspace(db, userId);
   const stack = onboarding.plan.stack;
   const webLevel = onboarding.answers.webLevel ?? null;
   const [lessonRows, taskRows, skipped, placements] = await Promise.all([
@@ -87,6 +87,36 @@ export async function readWorkspace(db: Db, userId: string, now = new Date()): P
   const progress = { lessons: [...lessons].sort(), tasks, skipped: [...skipped].sort() };
   const setup = setupFromPlan(onboarding.plan, onboarding.answers.target ?? "not_sure");
   return { stack, courses, progress, placements, setup, next: nextStep(courses, progress, setup) };
+}
+
+/**
+ * The workspace of a student whose only plan is on the data and AI tracks: their AI courses and
+ * progress, with nothing from the full stack track suggested.
+ */
+async function aiWorkspace(db: Db, userId: string): Promise<Workspace> {
+  const courses = await aiPlanCourses(db, userId);
+  if (!courses) throw conflict("onboarding_required", "Finish setting up your plan first.");
+  const [lessonRows, taskRows] = await Promise.all([
+    db.selectFrom("lesson_progress").select("lesson_id").where("user_id", "=", userId).execute(),
+    db
+      .selectFrom("task_progress")
+      .select(["task_id", "best_points", "solved_at"])
+      .where("user_id", "=", userId)
+      .execute(),
+  ]);
+  const tasks: Workspace["progress"]["tasks"] = {};
+  for (const row of taskRows)
+    tasks[row.task_id] = { points: row.best_points, solved: row.solved_at !== null };
+  const progress = { lessons: lessonRows.map((row) => row.lesson_id).sort(), tasks, skipped: [] };
+  const outlines = courses.map(outlineOf);
+  return {
+    stack: { frontend: "react", backend: "node_express", database: "postgresql" },
+    courses: outlines,
+    progress,
+    placements: [],
+    setup: { level: "foundation", target: "not_sure", dailyMinutes: 60, paces: {} },
+    next: nextStep(outlines, progress),
+  };
 }
 
 /** A lesson of a module that's ready. Anything else is not found, never a hint of what exists. */
@@ -119,6 +149,8 @@ export function moduleTaskFor(taskId: string): Task {
   const practice = getPracticeTask(taskId);
   if (practice) return practice;
   const task = getTask(taskId);
+  const sim = getSimTask(taskId);
+  if (sim) return sim;
   // Repo rounds belong to no course: any signed-in student may take them.
   if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;
@@ -129,7 +161,8 @@ export function moduleTaskFor(taskId: string): Task {
 }
 
 export async function completeLesson(db: Db, userId: string, lessonId: string, now: Date) {
-  lessonFor(lessonId);
+  // A Lab module is finished the same way a lesson is; its text lives in the website.
+  if (!isLabModuleId(lessonId)) lessonFor(lessonId);
   await requireLearner(db, userId);
   const row = await db
     .insertInto("lesson_progress")
