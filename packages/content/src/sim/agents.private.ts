@@ -711,6 +711,7 @@ check(first["steps"] is not second["steps"], "each run needs its own list of ste
       },
       {
         id: "guard",
+        after: "loop",
         title: "Add the refund limit",
         file: "agent.py",
         code: `
@@ -723,6 +724,7 @@ check(first["steps"] is not second["steps"], "each run needs its own list of ste
       },
       {
         id: "errors",
+        after: "loop",
         title: "Handle tool errors",
         file: "agent.py",
         replaces: [

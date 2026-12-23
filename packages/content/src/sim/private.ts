@@ -1,9 +1,21 @@
 import type { SimCard, SimRoleId, SimRound, Task, TaskPrivate } from "@witness/shared";
 import { agentRounds } from "./agents.private.js";
+import { moreAgentRounds } from "./agents-more.private.js";
+import { mlEngineerRounds } from "./ml-engineer.private.js";
+import { mlopsRounds } from "./mlops.private.js";
+import { dlEngineerRounds } from "./dl-engineer.private.js";
+import { aiEngineerRounds } from "./ai-engineer.private.js";
 import type { BuiltRound } from "./kit.js";
 
 /** Server only: every simulation with its hidden tests and solution. */
-export const SIM_BUILT: BuiltRound[] = [...agentRounds];
+export const SIM_BUILT: BuiltRound[] = [
+  ...aiEngineerRounds,
+  ...agentRounds,
+  ...moreAgentRounds,
+  ...mlEngineerRounds,
+  ...mlopsRounds,
+  ...dlEngineerRounds,
+];
 
 const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));
 

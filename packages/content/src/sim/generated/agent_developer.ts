@@ -639,6 +639,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "id": "guard",
+      "after": "loop",
       "title": "Add the refund limit",
       "file": "agent.py",
       "code": "\n        result = tools[reply.tool](**reply.args)\n        if reply.tool == \"issue_refund\" and reply.args[\"amount\"] > HUMAN_ABOVE:\n            return {\"status\": \"needs_human\", \"answer\": \"Passed to a person.\", \"steps\": steps}\n",
@@ -647,6 +648,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "id": "errors",
+      "after": "loop",
       "title": "Handle tool errors",
       "file": "agent.py",
       "replaces": [
@@ -886,6 +888,1248 @@ export const SIMS: PublicSim[] = [
     "tool calling",
     "human approval",
     "step limits"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-safe-tool-box",
+   "role": "agent_developer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "A Tool the Model Can't Misuse",
+   "company": "Ghar Fix",
+   "hook": "Build the box that sits between an AI and its tools: it describes each tool, checks every input and never crashes.",
+   "skills": [
+    "tool calling",
+    "input checks",
+    "helpful errors",
+    "permissions"
+   ],
+   "question": {
+    "story": [
+     "**Ghar Fix** sends plumbers and electricians to homes. Its assistant books visits by calling tools such as `book_visit(service, day, floor)`.",
+     "In the first week it booked a “plumbr”, a visit on day 45, and one on floor `\"three\"`. Twice it deleted a booking nobody asked it to delete. Each time, the whole chat crashed.",
+     "You write `toolbox.py`: a small box that holds the tools, tells the model how to use them, and checks every call **before** it runs."
+    ],
+    "goals": [
+     "A bad call becomes a message the model can learn from.",
+     "Dangerous tools run only after a person says yes.",
+     "Adding a new tool takes one line."
+    ],
+    "must": [
+     "`ToolBox().add(name, func, about, inputs, needs_yes=False)` registers a tool. `inputs` maps each input's name to a rule: `{\"type\": \"text\" | \"number\" | \"yes_no\", \"choices\": [...], \"min\": n, \"max\": n, \"optional\": True}`. Only `type` is always there.",
+     "`describe()` returns a list of `{\"name\", \"about\", \"inputs\"}` in the order the tools were added: exactly what the model is shown.",
+     "`call(name, args, approved=False)` returns `{\"ok\": True, \"result\": ...}` or `{\"ok\": False, \"error\": \"...\"}`. It never raises.",
+     "It refuses unknown tools, missing inputs, inputs nobody asked for, wrong types, values outside `choices` or `min` and `max`. **Every** problem is named in one error.",
+     "A tool with `needs_yes` isn't run unless `approved` is True."
+    ],
+    "nice": [
+     "An unknown tool's error lists the tools that exist."
+    ],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who is in charge?"
+     },
+     {
+      "type": "p",
+      "text": "The model writes a **request**: a tool's name and some inputs. Nothing happens until your code decides to run it. That moment, between asking and doing, is where safety lives."
+     },
+     {
+      "type": "h",
+      "text": "Errors are teaching"
+     },
+     {
+      "type": "p",
+      "text": "“Error 400” tells the model nothing, so it tries the same thing again. “`day` must be from 1 to 31, not 45” is fixed on the next try. Name every problem at once, or it will take five turns to fix five inputs."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "{\"ok\": False, \"error\": \"service must be one of electrician, plumber, not 'plumbr'; day must be at most 31, not 45\"}",
+      "caption": "One message, both problems"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Checking inputs isn't the same as checking permission. A perfectly formed `cancel_visit(id=7)` can still be something nobody asked for."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Dangerous actions",
+      "any": [
+       "delete",
+       "cancel",
+       "dangerous",
+       "approve",
+       "permission",
+       "yes"
+      ],
+      "answer": "Cancelling a visit needs a person's yes. It lost us two customers in one day."
+     },
+     {
+      "topic": "What a wrong booking costs",
+      "any": [
+       "wrong",
+       "cost",
+       "booking",
+       "mistake",
+       "problem"
+      ],
+      "answer": "A plumber who drives to a floor that doesn't exist costs us 400 rupees and a bad review."
+     },
+     {
+      "topic": "New tools",
+      "any": [
+       "new",
+       "add",
+       "tools",
+       "more",
+       "later"
+      ],
+      "answer": "We add a tool every month. It shouldn't need a new programmer each time."
+     },
+     {
+      "topic": "When a tool breaks",
+      "any": [
+       "break",
+       "crash",
+       "fail",
+       "down",
+       "error"
+      ],
+      "answer": "Our booking system goes down on Mondays. The chat must say something sensible, not disappear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/calls.json",
+      "about": "Six calls the model really made in the first week.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool it asked for."
+       },
+       {
+        "name": "args",
+        "means": "The inputs it wrote."
+       }
+      ],
+      "preview": [
+       [
+        "tool",
+        "args"
+       ],
+       [
+        "book_visit",
+        "service: plumber, day: 12, floor: 3"
+       ],
+       [
+        "book_visit",
+        "service: plumbr, day: 45"
+       ],
+       [
+        "cancel_visit",
+        "id: 7"
+       ],
+       [
+        "send_rocket",
+        "(none)"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Calls with more than one thing wrong. All of it should be reported together."
+    ],
+    "ignore": [
+     "The order of the inputs. They're named."
+    ],
+    "traps": [
+     "`True` counts as a number in Python.",
+     "A tool can raise an error of its own, and that must not crash the chat."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "call(\"book_visit\", {\"service\": \"plumber\", \"day\": 12})",
+      "output": "{\"ok\": True, \"result\": \"Booked plumber on day 12\"}",
+      "why": "`floor` is optional, so leaving it out is fine."
+     },
+     {
+      "input": "call(\"cancel_visit\", {\"id\": 7})",
+      "output": "{\"ok\": False, \"error\": \"cancel_visit needs a person's yes first\"}",
+      "why": "The inputs are perfect. Permission is missing."
+     }
+    ],
+    "bad": {
+     "output": "{\"ok\": False, \"error\": \"Invalid input\"}",
+     "why": "The model can't tell which input was wrong, so it guesses, and you pay for each guess."
+    },
+    "tools": [
+     {
+      "name": "book_visit(service, day, floor=0)",
+      "does": "Books a visit.",
+      "returns": "a sentence"
+     },
+     {
+      "name": "cancel_visit(id)",
+      "does": "Cancels one. Can't be undone.",
+      "returns": "a sentence"
+     }
+    ]
+   },
+   "playground": [
+    {
+     "id": "a-vague-error",
+     "label": "A vague error",
+     "prompt": "Tool result: error, invalid input",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "book_visit(service='plumbr', day=45)",
+       "tokens": 120,
+       "ms": 600,
+       "bad": true
+      },
+      {
+       "title": "Model",
+       "text": "book_visit(service='plumbr', day=45)",
+       "tokens": 150,
+       "ms": 610,
+       "bad": true
+      }
+     ],
+     "lesson": "It learned nothing, so it did the same again."
+    },
+    {
+     "id": "an-error-that-teaches",
+     "label": "An error that teaches",
+     "prompt": "Tool result: service must be one of electrician, plumber, not 'plumbr'; day must be at most 31, not 45",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "book_visit(service='plumber', day=15)",
+       "tokens": 162,
+       "ms": 640
+      }
+     ],
+     "lesson": "Both problems were fixed in a single turn."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model that asks",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It only makes requests."
+     },
+     {
+      "label": "The toolbox in between",
+      "kinds": [
+       "app"
+      ],
+      "any": [],
+      "why": "Your code decides."
+     },
+     {
+      "label": "A check on the inputs",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "input",
+       "check",
+       "valid"
+      ],
+      "why": "Before anything runs."
+     },
+     {
+      "label": "A person's yes for dangerous tools",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Permission is separate from correct inputs."
+     },
+     {
+      "label": "The tools themselves",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "What finally runs."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Language model",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "ToolBox.call",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Check every input",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "book_visit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "human",
+       "text": "Person says yes",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "tool",
+       "text": "cancel_visit",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n02",
+       "to": "n10"
+      },
+      {
+       "id": "x1",
+       "from": "n02",
+       "to": "n00",
+       "label": "error that teaches"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "type",
+       "number",
+       "bool",
+       "true"
+      ],
+      "answer": "Python says `isinstance(True, int)` is True. Rule bool out for numbers."
+     },
+     {
+      "any": [
+       "missing",
+       "optional"
+      ],
+      "answer": "Loop over the rules: an input that isn't in `args` and isn't optional is missing."
+     },
+     {
+      "any": [
+       "error",
+       "message",
+       "problems"
+      ],
+      "answer": "Collect every problem in a list, then join them with a semicolon."
+     },
+     {
+      "any": [
+       "yes",
+       "approve",
+       "permission"
+      ],
+      "answer": "Check `needs_yes` after the inputs are known to be good, and just before running."
+     },
+     {
+      "any": [
+       "crash",
+       "raise",
+       "exception",
+       "try"
+      ],
+      "answer": "Wrap only the tool's own call in `try`, so mistakes in your code still show."
+     }
+    ],
+    "plan": [
+     "Write `describe` from the stored tools.",
+     "Collect all input problems in one list.",
+     "In `call`: unknown tool, problems, permission, then run.",
+     "Catch whatever the tool raises and pass the reason on."
+    ],
+    "changes": [
+     {
+      "id": "describe-the-tools",
+      "file": "toolbox.py",
+      "title": "Describe the tools",
+      "code": "\n        return [\n            {\"name\": name, \"about\": tool[\"about\"], \"inputs\": tool[\"inputs\"]}\n            for name, tool in self._tools.items()\n        ]\n",
+      "replaces": [
+       "# Your turn: what the model is shown.",
+       "return []"
+      ],
+      "within": "describe",
+      "note": "Lists each tool with its description and inputs, in the order they were added."
+     },
+     {
+      "id": "check-inputs-before-running",
+      "file": "toolbox.py",
+      "title": "Check inputs before running",
+      "code": "\n        tool = self._tools[name]\n        for key, rule in tool[\"inputs\"].items():\n            if key not in args:\n                return {\"ok\": False, \"error\": f\"{key} is missing\"}\n        return {\"ok\": True, \"result\": tool[\"func\"](**args)}\n",
+      "replaces": [
+       "return self._tools[name][\"func\"](**args)"
+      ],
+      "note": "Refuses calls with a missing input.",
+      "flaw": "It stops at the first problem, treats optional inputs as required, never checks types or limits, and still crashes on an unknown tool. It also forgets the person's yes."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why report every problem at once instead of the first?",
+     "points": [
+      {
+       "label": "The model can fix them in one turn",
+       "any": [
+        "one turn",
+        "one go",
+        "all at once",
+        "single turn",
+        "one try",
+        "once"
+       ]
+      },
+      {
+       "label": "Fewer calls: cheaper and faster",
+       "any": [
+        "cheap*",
+        "cost*",
+        "fewer calls",
+        "faster",
+        "tokens",
+        "money"
+       ]
+      }
+     ],
+     "model": "The model can fix everything in one turn. If it hears about one problem at a time, five mistakes take five calls, and each one costs money and time."
+    },
+    {
+     "question": "Where should the rule “cancelling needs a yes” live, and why not in the prompt?",
+     "points": [
+      {
+       "label": "In code, in the toolbox",
+       "any": [
+        "code",
+        "toolbox",
+        "call"
+       ]
+      },
+      {
+       "label": "A prompt can be ignored or talked round",
+       "any": [
+        "ignore*",
+        "talked",
+        "trick*",
+        "not guarantee*",
+        "only a request",
+        "forget*"
+       ]
+      }
+     ],
+     "model": "In code, inside the toolbox, just before the tool runs. A prompt is only a request: the model can ignore it or be talked round, and a cancelled visit can't be undone."
+    },
+    {
+     "question": "A new tool sends a text message to a customer. What rules would you give it?",
+     "points": [
+      {
+       "label": "Limit who, how often or how long",
+       "any": [
+        "limit*",
+        "how often",
+        "length",
+        "only to",
+        "number",
+        "once",
+        "per day",
+        "max*"
+       ]
+      },
+      {
+       "label": "A person's yes or a log",
+       "any": [
+        "yes",
+        "approv*",
+        "log*",
+        "record",
+        "person",
+        "review"
+       ]
+      }
+     ],
+     "model": "I'd allow it to write only to the customer in this chat, limit the length and allow one message per visit. I'd keep a log of every message, and ask for a person's yes until we trust it."
+    }
+   ],
+   "write": [
+    "toolbox.py"
+   ]
+  },
+  "task": {
+   "id": "sim-safe-tool-box",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "A Tool the Model Can't Misuse",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Ghar Fix** sends plumbers and electricians to homes. Its assistant books visits by calling tools such as `book_visit(service, day, floor)`."
+    },
+    {
+     "type": "p",
+     "text": "In the first week it booked a “plumbr”, a visit on day 45, and one on floor `\"three\"`. Twice it deleted a booking nobody asked it to delete. Each time, the whole chat crashed."
+    },
+    {
+     "type": "p",
+     "text": "You write `toolbox.py`: a small box that holds the tools, tells the model how to use them, and checks every call **before** it runs."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`ToolBox().add(name, func, about, inputs, needs_yes=False)` registers a tool. `inputs` maps each input's name to a rule: `{\"type\": \"text\" | \"number\" | \"yes_no\", \"choices\": [...], \"min\": n, \"max\": n, \"optional\": True}`. Only `type` is always there.",
+      "`describe()` returns a list of `{\"name\", \"about\", \"inputs\"}` in the order the tools were added: exactly what the model is shown.",
+      "`call(name, args, approved=False)` returns `{\"ok\": True, \"result\": ...}` or `{\"ok\": False, \"error\": \"...\"}`. It never raises.",
+      "It refuses unknown tools, missing inputs, inputs nobody asked for, wrong types, values outside `choices` or `min` and `max`. **Every** problem is named in one error.",
+      "A tool with `needs_yes` isn't run unless `approved` is True."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "call(\"book_visit\", {\"service\": \"plumber\", \"day\": 12})",
+     "output": "{\"ok\": True, \"result\": \"Booked plumber on day 12\"}",
+     "explanation": "`floor` is optional, so leaving it out is fine."
+    },
+    {
+     "input": "call(\"cancel_visit\", {\"id\": 7})",
+     "output": "{\"ok\": False, \"error\": \"cancel_visit needs a person's yes first\"}",
+     "explanation": "The inputs are perfect. Permission is missing."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Replays the first week's calls through the toolbox. Press Run.\"\"\"\nimport json\n\nfrom toolbox import ToolBox\n\n\ndef book_visit(service, day, floor=0):\n    return f\"Booked {service} on day {day}\"\n\n\ndef cancel_visit(id):\n    return f\"Cancelled {id}\"\n\n\ndef make_box():\n    box = ToolBox()\n    box.add(\"book_visit\", book_visit, \"Books a home visit.\", {\n        \"service\": {\"type\": \"text\", \"choices\": [\"electrician\", \"plumber\"]},\n        \"day\": {\"type\": \"number\", \"min\": 1, \"max\": 31},\n        \"floor\": {\"type\": \"number\", \"min\": 0, \"optional\": True},\n    })\n    box.add(\"cancel_visit\", cancel_visit, \"Cancels a visit for good.\", {\"id\": {\"type\": \"number\"}}, needs_yes=True)\n    return box\n\n\nif __name__ == \"__main__\":\n    box = make_box()\n    with open(\"data/calls.json\", encoding=\"utf-8\") as handle:\n        for item in json.load(handle):\n            print(item[\"tool\"], item[\"args\"], \"->\", box.call(item[\"tool\"], item[\"args\"]))\n",
+    "toolbox.py": "\"\"\"The box between the model and its tools.\"\"\"\n\n\nclass ToolBox:\n    def __init__(self):\n        self._tools = {}\n\n    def add(self, name, func, about, inputs, needs_yes=False):\n        self._tools[name] = {\"func\": func, \"about\": about, \"inputs\": inputs, \"needs_yes\": needs_yes}\n\n    def describe(self):\n        # Your turn: what the model is shown.\n        return []\n\n    def call(self, name, args, approved=False):\n        return self._tools[name][\"func\"](**args)\n",
+    "data/calls.json": "[\n  {\"tool\": \"book_visit\", \"args\": {\"service\": \"plumber\", \"day\": 12, \"floor\": 3}},\n  {\"tool\": \"book_visit\", \"args\": {\"service\": \"plumbr\", \"day\": 45}},\n  {\"tool\": \"book_visit\", \"args\": {\"service\": \"electrician\", \"day\": 3, \"floor\": \"three\"}},\n  {\"tool\": \"book_visit\", \"args\": {\"day\": 9, \"urgent\": true}},\n  {\"tool\": \"cancel_visit\", \"args\": {\"id\": 7}},\n  {\"tool\": \"send_rocket\", \"args\": {}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A good call runs",
+     "test": "expect_equal(make_box().call(\"book_visit\", {\"service\": \"plumber\", \"day\": 12}), {\"ok\": True, \"result\": \"Booked plumber on day 12\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Two problems are reported together",
+     "test": "out = make_box().call(\"book_visit\", {\"service\": \"plumbr\", \"day\": 45})\nexpect_equal(out[\"ok\"], False)\ncheck(\"service\" in out[\"error\"] and \"day\" in out[\"error\"], \"name both problems\", \"service and day\", out[\"error\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "A dangerous tool waits for a yes",
+     "test": "box = make_box()\nexpect_equal(box.call(\"cancel_visit\", {\"id\": 7})[\"ok\"], False)\nexpect_equal(box.call(\"cancel_visit\", {\"id\": 7}, approved=True), {\"ok\": True, \"result\": \"Cancelled 7\"})\n"
+    }
+   ],
+   "hints": [
+    "Collect problems in a list and join them at the end. Don't return at the first one.",
+    "Go through the rules to find what's missing, then through the inputs to find what's wrong or extra.",
+    "Order matters: known tool, good inputs, permission, then run inside `try`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool calling",
+    "input checks",
+    "helpful errors",
+    "permissions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-trip-planner",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "The Trip Planner That Keeps Its Word",
+   "company": "Safar Saathi",
+   "hook": "Give an agent a memory and a budget, so on message 40 it still remembers the wheelchair and the ₹9,000 limit.",
+   "skills": [
+    "agent memory",
+    "budgets",
+    "checking a plan",
+    "replanning"
+   ],
+   "question": {
+    "story": [
+     "**Safar Saathi** plans trips over chat. Families talk for days: “my mother uses a wheelchair”, “nothing above ₹9,000”, “we're vegetarian”.",
+     "The agent sees only the last few messages. On day three it proposed a fort with 300 steps for ₹14,000. The mother cancelled, and told 40 relatives.",
+     "You write `planner.py`: remember what matters, build the message list that the model sees, and **check every plan in code** before the family sees it."
+    ],
+    "goals": [
+     "A promise made on day one still holds on day three.",
+     "No plan that breaks a rule ever reaches the family.",
+     "When no plan fits, the agent says exactly which rule is in the way."
+    ],
+    "must": [
+     "`Memory.note(key, value)` keeps the newest value for a key. `Memory.lines()` returns `[\"key: value\", ...]` sorted by key.",
+     "`context(memory, history, limit)` returns the messages for the model: first one system message that holds every remembered line, then the newest messages that fit. `limit` is the most messages in all, the system one included.",
+     "`broken(plan, rules)` returns every broken rule as a sentence. `rules` may hold `max_cost` (all stops together), `needs` (tags every stop must have) and `avoid` (tags no stop may have).",
+     "`plan_trip(request, memory, rules, llm, history, tries=3)` asks for a plan, checks it, and asks again with the broken rules until one passes. It returns `{\"plan\", \"tries\", \"broken\"}`; `plan` is None when none passed.",
+     "A failed try is never shown as a plan, and `history` is left as it was."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The window slides"
+     },
+     {
+      "type": "p",
+      "text": "A model remembers nothing between calls. Your app sends the conversation again each time, and when it gets long, the oldest part is dropped. “My mother uses a wheelchair” was message 2."
+     },
+     {
+      "type": "p",
+      "text": "So pull the important facts out and keep them **outside** the conversation. Put them at the top of every request, where they can't slide away."
+     },
+     {
+      "type": "h",
+      "text": "Plan, check, plan again"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The model is creative: good at proposing.",
+       "Code is strict: good at checking.",
+       "Let each do what it's good at. Tell the model exactly what broke, and let it try again."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "Limit the tries. If three plans all break the same rule, the rules may not fit together, and the family should hear that."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What families say once and expect forever",
+      "any": [
+       "remember",
+       "wheelchair",
+       "once",
+       "forget",
+       "important",
+       "health"
+      ],
+      "answer": "Health needs and food. They say it once. If we forget, they never come back."
+     },
+     {
+      "topic": "When people change their mind",
+      "any": [
+       "change",
+       "mind",
+       "new budget",
+       "update",
+       "correct"
+      ],
+      "answer": "All the time! “Actually, make it 12,000.” The newest answer is the right one."
+     },
+     {
+      "topic": "Money",
+      "any": [
+       "money",
+       "budget",
+       "cost",
+       "price",
+       "rupees"
+      ],
+      "answer": "The limit is for the whole trip, not for each stop."
+     },
+     {
+      "topic": "When nothing fits",
+      "any": [
+       "nothing",
+       "impossible",
+       "no plan",
+       "can't",
+       "fail"
+      ],
+      "answer": "Say which wish is in the way. People will happily bend one if you tell them which."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/places.json",
+      "about": "Places the model may propose, with their price and tags.",
+      "columns": [
+       {
+        "name": "cost",
+        "means": "Rupees for the whole family."
+       },
+       {
+        "name": "tags",
+        "means": "What's true of the place: step_free, veg, crowded, outdoors."
+       }
+      ],
+      "preview": [
+       [
+        "name",
+        "cost",
+        "tags"
+       ],
+       [
+        "Lake boat ride",
+        "2400",
+        "step_free, veg, outdoors"
+       ],
+       [
+        "Hill fort",
+        "1500",
+        "outdoors, crowded"
+       ],
+       [
+        "Palace museum",
+        "3200",
+        "step_free, veg"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`tags`: the rules are checked on these.",
+     "Costs add up over the whole plan."
+    ],
+    "ignore": [
+     "The order of places in the file."
+    ],
+    "traps": [
+     "A limit of 1 leaves room for the memory only.",
+     "The same rule can be broken by two stops, and both should be named."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Rules: max_cost 9000, needs step_free. Plan: Hill fort (1500)",
+      "output": "[\"Hill fort isn't step_free\"]",
+      "why": "The cost is fine. One missing tag is enough to refuse."
+     },
+     {
+      "input": "First plan breaks the budget, second doesn't",
+      "output": "tries: 2, the second plan",
+      "why": "The second request told the model what broke."
+     }
+    ],
+    "bad": {
+     "output": "“Here's a lovely plan! Please check that it suits your mother.”",
+     "why": "It passes the checking to the family. They told us the rule so that they wouldn't have to."
+    },
+    "tools": [
+     {
+      "name": "llm.propose(messages)",
+      "does": "Asks the practice model for a plan.",
+      "returns": "a list of stops: name, cost, tags"
+     }
+    ]
+   },
+   "playground": [
+    {
+     "id": "only-the-last-three-messages",
+     "label": "Only the last three messages",
+     "prompt": "(3 newest messages)\nPlan our Sunday.",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Hill fort, then a street food walk",
+       "tokens": 210,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "The wheelchair was in message 2, and the model never saw it."
+    },
+    {
+     "id": "with-a-memory-on-top",
+     "label": "With a memory on top",
+     "prompt": "Known: food: vegetarian; mobility: wheelchair\n(3 newest messages)\nPlan our Sunday.",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Lake boat ride, then the palace museum",
+       "tokens": 246,
+       "ms": 930
+      }
+     ],
+     "lesson": "36 more tokens and the right trip."
+    },
+    {
+     "id": "checked-in-code-as-well",
+     "label": "Checked in code as well",
+     "prompt": "…\nYour last plan broke: total is 14000, above 9000",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Three hotels, 14000",
+       "tokens": 260,
+       "ms": 940,
+       "bad": true
+      },
+      {
+       "title": "Check",
+       "text": "total is 14000, above 9000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Lake boat ride, palace museum: 5600",
+       "tokens": 301,
+       "ms": 950
+      }
+     ],
+     "lesson": "Even with a memory, a model can add up wrongly. Code caught it before the family did."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The family",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Who tells us the rules."
+     },
+     {
+      "label": "A memory outside the chat",
+      "kinds": [
+       "memory"
+      ],
+      "any": [],
+      "why": "So nothing slides away."
+     },
+     {
+      "label": "The model that proposes",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It has the ideas."
+     },
+     {
+      "label": "A check in code",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "check",
+       "rule",
+       "broken"
+      ],
+      "why": "It has the last word."
+     },
+     {
+      "label": "A loop back with what broke",
+      "kinds": [
+       "app"
+      ],
+      "any": [],
+      "why": "So the next plan is better."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Family",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Facts kept for good",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Build the messages",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Proposes a plan",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Check every rule",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "x0",
+       "from": "n04",
+       "to": "n02",
+       "label": "what broke"
+      },
+      {
+       "id": "x1",
+       "from": "n04",
+       "to": "n00",
+       "label": "only good plans"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "memory",
+       "note",
+       "lines",
+       "facts"
+      ],
+      "answer": "A dictionary in `self` is enough. `lines` sorts the keys so the text is the same each time."
+     },
+     {
+      "any": [
+       "context",
+       "limit",
+       "window",
+       "slice"
+      ],
+      "answer": "The system message uses one place, so `limit - 1` remain. Watch out for `[-0:]`."
+     },
+     {
+      "any": [
+       "broken",
+       "rules",
+       "check",
+       "tags"
+      ],
+      "answer": "Add up all costs for `max_cost`. For tags, look at every stop and name it."
+     },
+     {
+      "any": [
+       "tries",
+       "again",
+       "loop",
+       "plan"
+      ],
+      "answer": "Ask, check, and if something broke, add a message with the reasons and ask again."
+     },
+     {
+      "any": [
+       "history",
+       "changed",
+       "copy"
+      ],
+      "answer": "Build a new list with `[*history, ...]` so the caller's stays as it was."
+     }
+    ],
+    "plan": [
+     "Keep facts in a dictionary, newest wins.",
+     "Put the facts in one system message and fit the newest messages after it.",
+     "Check cost, needed tags and forbidden tags, naming every stop.",
+     "Loop: propose, check, explain, try again.",
+     "Return no plan, with reasons, when the tries run out."
+    ],
+    "changes": [
+     {
+      "id": "fit-the-newest-messages",
+      "file": "planner.py",
+      "title": "Fit the newest messages",
+      "code": "\n    known = \"; \".join(memory.lines()) or \"nothing yet\"\n    system = {\"role\": \"system\", \"content\": f\"You plan trips. Known about this family: {known}\"}\n    return [system, *history[-(limit - 1):]]\n",
+      "replaces": [
+       "return list(history)"
+      ],
+      "note": "Puts the memory first, then the newest messages.",
+      "flaw": "When `limit` is 1, `history[-0:]` is the whole history, so everything is sent instead of nothing."
+     },
+     {
+      "id": "keep-the-facts",
+      "file": "planner.py",
+      "title": "Keep the facts",
+      "code": "\n        self.facts[key] = value\n",
+      "replaces": [
+       "# Your turn: keep the newest value.",
+       "pass"
+      ],
+      "note": "The newest value for a key replaces the older one."
+     },
+     {
+      "id": "check-the-rules",
+      "file": "planner.py",
+      "title": "Check the rules",
+      "code": "\n    found = []\n    total = sum(stop[\"cost\"] for stop in plan)\n    if \"max_cost\" in rules and total > rules[\"max_cost\"]:\n        found.append(f\"the total is {total}, above {rules['max_cost']}\")\n    for stop in plan:\n        found += [f\"{stop['name']} isn't {tag}\" for tag in rules.get(\"needs\", []) if tag not in stop[\"tags\"]]\n        found += [f\"{stop['name']} is {tag}\" for tag in rules.get(\"avoid\", []) if tag in stop[\"tags\"]]\n    return found\n",
+      "note": "Checks the total cost and each stop's tags.",
+      "replaces": [
+       "return []"
+      ],
+      "within": "broken"
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "You gave the model the rules in the prompt. Why check the plan in code too?",
+     "points": [
+      {
+       "label": "The model can ignore or forget a rule",
+       "any": [
+        "ignore*",
+        "forget*",
+        "not guarantee*",
+        "miss*",
+        "mistake*",
+        "make* mistakes"
+       ]
+      },
+      {
+       "label": "Adding up and strict rules are what code is good at",
+       "any": [
+        "add* up",
+        "arithmetic",
+        "sum*",
+        "strict",
+        "exact",
+        "always",
+        "same every time"
+       ]
+      }
+     ],
+     "model": "The model can miss a rule or add up wrongly, and here a mistake hurts a real person. Code checks the same way every time, so a bad plan never reaches the family."
+    },
+    {
+     "question": "What would you store in the memory, and what wouldn't you?",
+     "points": [
+      {
+       "label": "Lasting needs: health, food, budget, dates",
+       "any": [
+        "health",
+        "food",
+        "budget",
+        "wheelchair",
+        "allerg*",
+        "needs",
+        "date*"
+       ]
+      },
+      {
+       "label": "Not small talk, and nothing private that isn't needed",
+       "any": [
+        "small talk",
+        "private",
+        "sensitive",
+        "card",
+        "password*",
+        "not needed",
+        "greeting*",
+        "everything"
+       ]
+      }
+     ],
+     "model": "I'd store what stays true and changes the plan: health needs, food, budget and dates. I wouldn't store small talk, or anything private such as card numbers, and the family should be able to see and delete it."
+    },
+    {
+     "question": "Three tries failed on the same rule. What should the family see?",
+     "points": [
+      {
+       "label": "Which rule is in the way",
+       "any": [
+        "which rule",
+        "budget",
+        "reason",
+        "in the way",
+        "why",
+        "exactly"
+       ]
+      },
+      {
+       "label": "A choice or a suggestion",
+       "any": [
+        "choice",
+        "option*",
+        "suggest*",
+        "bend",
+        "raise",
+        "relax",
+        "would you",
+        "change one"
+       ]
+      }
+     ],
+     "model": "They should hear exactly which rule is in the way, such as “nothing step-free fits under ₹3,000”, with two options: raise the budget a little, or choose one stop instead of two."
+    }
+   ],
+   "write": [
+    "planner.py"
+   ]
+  },
+  "task": {
+   "id": "sim-trip-planner",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "The Trip Planner That Keeps Its Word",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Safar Saathi** plans trips over chat. Families talk for days: “my mother uses a wheelchair”, “nothing above ₹9,000”, “we're vegetarian”."
+    },
+    {
+     "type": "p",
+     "text": "The agent sees only the last few messages. On day three it proposed a fort with 300 steps for ₹14,000. The mother cancelled, and told 40 relatives."
+    },
+    {
+     "type": "p",
+     "text": "You write `planner.py`: remember what matters, build the message list that the model sees, and **check every plan in code** before the family sees it."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Memory.note(key, value)` keeps the newest value for a key. `Memory.lines()` returns `[\"key: value\", ...]` sorted by key.",
+      "`context(memory, history, limit)` returns the messages for the model: first one system message that holds every remembered line, then the newest messages that fit. `limit` is the most messages in all, the system one included.",
+      "`broken(plan, rules)` returns every broken rule as a sentence. `rules` may hold `max_cost` (all stops together), `needs` (tags every stop must have) and `avoid` (tags no stop may have).",
+      "`plan_trip(request, memory, rules, llm, history, tries=3)` asks for a plan, checks it, and asks again with the broken rules until one passes. It returns `{\"plan\", \"tries\", \"broken\"}`; `plan` is None when none passed.",
+      "A failed try is never shown as a plan, and `history` is left as it was."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Rules: max_cost 9000, needs step_free. Plan: Hill fort (1500)",
+     "output": "[\"Hill fort isn't step_free\"]",
+     "explanation": "The cost is fine. One missing tag is enough to refuse."
+    },
+    {
+     "input": "First plan breaks the budget, second doesn't",
+     "output": "tries: 2, the second plan",
+     "explanation": "The second request told the model what broke."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Plans a Sunday for a family with two rules. Press Run.\"\"\"\nimport json\n\nfrom llm import PracticeModel\nfrom planner import Memory, broken, context, plan_trip\n\nwith open(\"data/places.json\", encoding=\"utf-8\") as handle:\n    PLACES = {place[\"name\"]: place for place in json.load(handle)}\n\nmemory = Memory()\nmemory.note(\"mobility\", \"wheelchair\")\nmemory.note(\"budget\", \"9000 rupees in all\")\nrules = {\"max_cost\": 9000, \"needs\": [\"step_free\"], \"avoid\": []}\nllm = PracticeModel([[PLACES[\"Hill fort\"]], [PLACES[\"Lake boat ride\"], PLACES[\"Palace museum\"]]])\nprint(plan_trip(\"Plan our Sunday\", memory, rules, llm, history=[]))\n",
+    "planner.py": "\"\"\"An agent with a memory, and a check that has the last word.\"\"\"\n\n\nclass Memory:\n    def __init__(self):\n        self.facts = {}\n\n    def note(self, key, value):\n        # Your turn: keep the newest value.\n        pass\n\n    def lines(self):\n        return []\n\n\ndef context(memory, history, limit):\n    return list(history)\n\n\ndef broken(plan, rules):\n    return []\n\n\ndef plan_trip(request, memory, rules, llm, history, tries=3):\n    return {\"plan\": llm.propose(history), \"tries\": 1, \"broken\": []}\n",
+    "llm.py": "\"\"\"The practice model: proposes the plans of a script, and remembers what it was shown.\"\"\"\n\n\nclass PracticeModel:\n    def __init__(self, plans):\n        self.plans = list(plans)\n        self.seen = []\n\n    def propose(self, messages):\n        self.seen.append([dict(message) for message in messages])\n        return self.plans[min(len(self.seen), len(self.plans)) - 1]\n",
+    "data/places.json": "[\n  {\"name\": \"Lake boat ride\", \"cost\": 2400, \"tags\": [\"step_free\", \"veg\", \"outdoors\"]},\n  {\"name\": \"Hill fort\", \"cost\": 1500, \"tags\": [\"outdoors\", \"crowded\"]},\n  {\"name\": \"Palace museum\", \"cost\": 3200, \"tags\": [\"step_free\", \"veg\"]},\n  {\"name\": \"Night market\", \"cost\": 900, \"tags\": [\"crowded\", \"outdoors\"]},\n  {\"name\": \"Garden lunch\", \"cost\": 2800, \"tags\": [\"step_free\", \"veg\", \"outdoors\"]},\n  {\"name\": \"Lake palace stay\", \"cost\": 11000, \"tags\": [\"step_free\", \"veg\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The memory keeps the newest answer",
+     "test": "m = Memory()\nm.note(\"budget\", 9000); m.note(\"food\", \"vegetarian\"); m.note(\"budget\", 12000)\nexpect_equal(m.lines(), [\"budget: 12000\", \"food: vegetarian\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The memory is on top, however old it is",
+     "test": "m = Memory(); m.note(\"mobility\", \"wheelchair\")\nmessages = context(m, [{\"role\": \"user\", \"content\": str(i)} for i in range(40)], limit=4)\nexpect_equal(len(messages), 4)\ncheck(\"wheelchair\" in messages[0][\"content\"] and messages[0][\"role\"] == \"system\", \"facts go first\")\nexpect_equal([x[\"content\"] for x in messages[1:]], [\"37\", \"38\", \"39\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "A plan that breaks a rule is asked for again",
+     "test": "llm = PracticeModel([[PLACES[\"Hill fort\"]], [PLACES[\"Lake boat ride\"]]])\nout = plan_trip(\"Sunday?\", Memory(), {\"needs\": [\"step_free\"]}, llm, [])\nexpect_equal((out[\"tries\"], out[\"plan\"][0][\"name\"]), (2, \"Lake boat ride\"))\ncheck(\"Hill fort\" in str(llm.seen[1]), \"say what broke\")\n"
+    }
+   ],
+   "hints": [
+    "A dictionary already keeps the newest value for a key.",
+    "`history[-n:]` gives the newest n, except when n is 0: then it gives everything.",
+    "Copy the history before you add to it. After a bad plan, add a message that says what broke and ask again."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "agent memory",
+    "budgets",
+    "checking a plan",
+    "replanning"
    ]
   }
  }

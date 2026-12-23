@@ -2,4 +2,1901 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-help-desk-answers",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "Answer Only From the Page",
+   "company": "Vidya Setu",
+   "hook": "Build the part of a college help desk that finds the right page, quotes it, and admits when it doesn't know.",
+   "skills": [
+    "RAG",
+    "retrieval",
+    "grounding",
+    "saying no"
+   ],
+   "question": {
+    "story": [
+     "**Vidya Setu** runs the help desk for 40 colleges. Students ask about fees, hostels and exams, and the answers are all in the handbook. Nobody reads the handbook.",
+     "Last month a chatbot told a student the fee deadline was the 20th. It was the 10th, and she paid a late fine. The college nearly cancelled the contract.",
+     "They want a bot that answers **only from the handbook**, says which page it used, and says “I don't know” when the handbook doesn't say. You write `helpdesk.py`."
+    ],
+    "goals": [
+     "A student gets the right rule, with the page it came from.",
+     "A question the handbook can't answer gets an honest no and a person to contact."
+    ],
+    "must": [
+     "`find(question, pages, k=2)` returns the `k` best pages, best first. A page's score is the number of different question words it contains, ignoring the `STOP` words. Pages that share no word are never returned.",
+     "Equal scores keep the handbook's order.",
+     "`build_prompt(question, found)` holds every found page's text with its id in square brackets, such as `[fees-2]`, and the question.",
+     "`answer(question, pages, llm)` returns `{\"text\": ..., \"sources\": [...]}`. The sources are the ids the model quoted, and only ids it was really given.",
+     "When no page is found, the model isn't called. The answer is `NOT_FOUND` with no sources."
+    ],
+    "nice": [
+     "An answer that quotes no page is treated as not found: it may be made up."
+    ],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why not just ask the model?"
+     },
+     {
+      "type": "p",
+      "text": "A language model has read a lot, but not your college's handbook. Asked about it, it writes something that **sounds** right. The cure is to look the page up first and put it in front of the model. That's retrieval-augmented generation, or RAG."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Find** the pages that may hold the answer.",
+       "**Give** them to the model with the question.",
+       "**Answer** using only those pages, and name them."
+      ],
+      "ordered": true
+     },
+     {
+      "type": "h",
+      "text": "The simplest search that works"
+     },
+     {
+      "type": "p",
+      "text": "Count how many of the question's words appear on each page. Words like “the” and “is” are on every page, so they say nothing: skip them. Real systems add search by meaning, but they still get tested against this."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "words = set(question.lower().split()) - {'the', 'is'}\nscore = len(words & set(page_text.lower().split()))",
+      "caption": "Counting shared words"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“What is the fee deadline?” ends in a question mark. If you split on spaces, `deadline?` and `deadline` are different words."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Wrong answers",
+      "any": [
+       "wrong",
+       "mistake",
+       "worst",
+       "incorrect",
+       "happened",
+       "risk"
+      ],
+      "answer": "A wrong date costs a student money and costs us the college. No answer is much better than a wrong one."
+     },
+     {
+      "topic": "Who takes over",
+      "any": [
+       "person",
+       "human",
+       "contact",
+       "don't know",
+       "unknown",
+       "escalate"
+      ],
+      "answer": "If the bot doesn't know, it should send them to the help desk window. That sentence is already written: NOT_FOUND."
+     },
+     {
+      "topic": "How students write",
+      "any": [
+       "students",
+       "language",
+       "write",
+       "type",
+       "spelling",
+       "hindi"
+      ],
+      "answer": "Short messages, no capitals, lots of question marks. “hostel gate time??”"
+     },
+     {
+      "topic": "How often pages change",
+      "any": [
+       "change",
+       "update",
+       "new",
+       "often",
+       "version"
+      ],
+      "answer": "Fees change every year. That's why the page id matters: we can check what the bot read."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.json",
+      "about": "Six short pages from the student handbook.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The page's name. The answer must quote it in square brackets."
+       },
+       {
+        "name": "text",
+        "means": "What the page says."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "fees-1",
+        "Tuition fees are paid each semester through the student portal."
+       ],
+       [
+        "fees-2",
+        "The deadline for semester fees is the 10th of August. A late fine of 500 rupees applies after it."
+       ],
+       [
+        "hostel-1",
+        "The hostel gate closes at 9:30 pm. Late entry needs the warden's permission."
+       ],
+       [
+        "exam-1",
+        "Hall tickets are given only after semester fees are paid."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`id`: it goes into the prompt and comes back in the answer.",
+     "Words that appear on only one page, such as “warden” or “deadline”. They decide the search."
+    ],
+    "ignore": [
+     "The order of the pages, except to break ties.",
+     "Capital letters and punctuation."
+    ],
+    "traps": [
+     "“fees” is on three pages. Counting repeated words would push the wrong one up.",
+     "The model may quote a page it was never given, such as `[fees-9]`."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "What is the deadline for semester fees?",
+      "output": "“Pay by the 10th of August [fees-2].”  sources: fees-2",
+      "why": "The page that holds “deadline”, “semester” and “fees” wins, and the answer names it."
+     },
+     {
+      "input": "Can I park my car on campus?",
+      "output": "NOT_FOUND, no sources, and the model was never called",
+      "why": "No page shares a useful word. Calling the model would only invite a guess."
+     }
+    ],
+    "bad": {
+     "output": "“The deadline is usually the 20th of the month.”",
+     "why": "It sounds sure and names no page. “Usually” means it came from the model's general reading, not from this handbook."
+    },
+    "tools": [
+     {
+      "name": "llm.reply(prompt)",
+      "does": "Sends one prompt to the practice model.",
+      "returns": "its answer as text"
+     }
+    ]
+   },
+   "playground": [
+    {
+     "id": "the-question-alone",
+     "label": "The question alone",
+     "prompt": "What is the deadline for semester fees?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "The deadline is usually the 20th of each month.",
+       "tokens": 38,
+       "ms": 520,
+       "bad": true
+      }
+     ],
+     "lesson": "It had nothing to read, so it wrote what such answers usually look like. This is the answer that cost a student 500 rupees."
+    },
+    {
+     "id": "with-pages-and-one-rule",
+     "label": "With pages and one rule",
+     "prompt": "Answer only from these pages. Quote the page id in square brackets.\n[fees-2] The deadline for semester fees is the 10th of August…\n\nQuestion: What is the deadline for semester fees?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Pay by the 10th of August [fees-2].",
+       "tokens": 96,
+       "ms": 610
+      }
+     ],
+     "lesson": "Same model, right answer. The difference is what it was given to read."
+    },
+    {
+     "id": "the-wrong-page",
+     "label": "The wrong page",
+     "prompt": "Answer only from these pages…\n[exam-1] Hall tickets are given only after semester fees are paid.\n\nQuestion: What is the deadline for semester fees?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "You must pay before you get your hall ticket [exam-1].",
+       "tokens": 88,
+       "ms": 590,
+       "bad": true
+      }
+     ],
+     "lesson": "It followed the rule and still misled the student, because the search brought the wrong page. Most RAG mistakes are search mistakes."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The student who asks",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Show who starts."
+     },
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The answers live in the pages, not in the model."
+     },
+     {
+      "label": "A search step before the model",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "find",
+       "search",
+       "retriev"
+      ],
+      "why": "Without it the model answers from memory."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It writes the sentence."
+     },
+     {
+      "label": "What happens when nothing is found",
+      "kinds": [
+       "check",
+       "human"
+      ],
+      "any": [],
+      "why": "The honest no is half of this product."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Student",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "find the pages",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Language model",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Sources must be real",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Handbook",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "check",
+       "text": "Nothing found?",
+       "x": 260,
+       "y": 170
+      },
+      {
+       "id": "n12",
+       "kind": "human",
+       "text": "Help desk window",
+       "x": 480,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "e11",
+       "from": "n11",
+       "to": "n12"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      },
+      {
+       "id": "x1",
+       "from": "n01",
+       "to": "n11"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "words",
+       "stop",
+       "punctuation"
+      ],
+      "answer": "`words(text)` should return a set of useful words. Lower-case first, take only letters and digits, then remove STOP."
+     },
+     {
+      "any": [
+       "find",
+       "score",
+       "sort",
+       "tie"
+      ],
+      "answer": "Score each page by the size of the overlap between two sets. `sorted` with a key of minus the score keeps equal pages in their first order."
+     },
+     {
+      "any": [
+       "prompt",
+       "build"
+      ],
+      "answer": "The prompt needs three things: the rule, the pages with their ids, and the question."
+     },
+     {
+      "any": [
+       "llm",
+       "reply",
+       "model"
+      ],
+      "answer": "`llm.reply(prompt)` returns text. The practice model keeps what it was asked in `llm.prompts`."
+     },
+     {
+      "any": [
+       "source",
+       "id",
+       "quote"
+      ],
+      "answer": "A source counts only if it was in the pages you gave and appears in the answer in square brackets."
+     }
+    ],
+    "plan": [
+     "Make `words` clean and test it on “Fees??”.",
+     "Write `find` with sets, dropping pages that share nothing.",
+     "Build the prompt with the rule, the pages and the question.",
+     "In `answer`, return NOT_FOUND before the model is called if nothing was found.",
+     "Check the quoted ids against the ones you gave."
+    ],
+    "changes": [
+     {
+      "id": "clean-the-words",
+      "file": "helpdesk.py",
+      "title": "Clean the words",
+      "code": "\n    return set(re.findall(r\"[a-z0-9]+\", text.lower())) - STOP\n",
+      "replaces": [
+       "# Your turn: lower case, no punctuation, no STOP words.",
+       "return set()"
+      ],
+      "note": "Lower-cases, keeps letters and digits, and removes the common words."
+     },
+     {
+      "id": "search-by-counting-words",
+      "file": "helpdesk.py",
+      "title": "Search by counting words",
+      "code": "\n    wanted = words(question)\n    scored = sorted(pages, key=lambda page: -sum(page[\"text\"].lower().count(w) for w in wanted))\n    return scored[:k]\n",
+      "replaces": [
+       "return []"
+      ],
+      "within": "find",
+      "note": "Counts the question's words on each page and returns the best pages.",
+      "flaw": "It counts repeats, so a page that says “fees” four times beats the right one, and it always returns k pages, even when none of them share a word."
+     },
+     {
+      "id": "build-the-prompt",
+      "file": "helpdesk.py",
+      "title": "Build the prompt",
+      "code": "\n    pages = \"\\n\".join(f\"[{page['id']}] {page['text']}\" for page in found)\n    return f\"Answer only from these pages and quote the page id.\\n{pages}\\n\\nQuestion: {question}\"\n",
+      "replaces": [
+       "return question"
+      ],
+      "note": "Puts the rule, the pages with their ids and the question together."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why does your code refuse to call the model when no page is found? The model might know the answer.",
+     "points": [
+      {
+       "label": "Without pages the model guesses",
+       "any": [
+        "guess*",
+        "make* up",
+        "made up",
+        "invent*",
+        "hallucinat*",
+        "from memory"
+       ]
+      },
+      {
+       "label": "A wrong answer costs more than no answer",
+       "any": [
+        "wrong answer",
+        "cost*",
+        "fine",
+        "worse",
+        "trust",
+        "honest"
+       ]
+      }
+     ],
+     "model": "Without a page the model would guess from memory, and it would sound just as sure. A wrong date cost a student a fine, so an honest no is better than a confident mistake."
+    },
+    {
+     "question": "Search by shared words misses “When must I pay?”, because the page says “deadline”. What would you add?",
+     "points": [
+      {
+       "label": "Search by meaning with embeddings",
+       "any": [
+        "embedding*",
+        "meaning",
+        "vector*",
+        "semantic"
+       ]
+      },
+      {
+       "label": "Keep word search too, or measure both",
+       "any": [
+        "both",
+        "hybrid",
+        "combine",
+        "as well",
+        "test*",
+        "measure*",
+        "synonym*"
+       ]
+      }
+     ],
+     "model": "I'd add search by meaning with embeddings, so “pay” finds “fees” and “deadline”. I'd keep the word search as well and combine both, then measure on real questions which finds the right page more often."
+    },
+    {
+     "question": "How would you prove to the college that this is safe to launch?",
+     "points": [
+      {
+       "label": "A set of real questions with known answers",
+       "any": [
+        "real question*",
+        "test set",
+        "known answer*",
+        "examples",
+        "past question*"
+       ]
+      },
+      {
+       "label": "Check that it says no when it should",
+       "any": [
+        "say* no",
+        "said no",
+        "don't know",
+        "not in the handbook",
+        "refus*",
+        "unanswerable",
+        "not found"
+       ]
+      }
+     ],
+     "model": "I'd collect a hundred real questions with known answers, and include some the handbook can't answer. I'd report how often the right page was found, how often the answer was right, and how often it said no when it should."
+    }
+   ],
+   "write": [
+    "helpdesk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-help-desk-answers",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Answer Only From the Page",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Vidya Setu** runs the help desk for 40 colleges. Students ask about fees, hostels and exams, and the answers are all in the handbook. Nobody reads the handbook."
+    },
+    {
+     "type": "p",
+     "text": "Last month a chatbot told a student the fee deadline was the 20th. It was the 10th, and she paid a late fine. The college nearly cancelled the contract."
+    },
+    {
+     "type": "p",
+     "text": "They want a bot that answers **only from the handbook**, says which page it used, and says “I don't know” when the handbook doesn't say. You write `helpdesk.py`."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(question, pages, k=2)` returns the `k` best pages, best first. A page's score is the number of different question words it contains, ignoring the `STOP` words. Pages that share no word are never returned.",
+      "Equal scores keep the handbook's order.",
+      "`build_prompt(question, found)` holds every found page's text with its id in square brackets, such as `[fees-2]`, and the question.",
+      "`answer(question, pages, llm)` returns `{\"text\": ..., \"sources\": [...]}`. The sources are the ids the model quoted, and only ids it was really given.",
+      "When no page is found, the model isn't called. The answer is `NOT_FOUND` with no sources."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "What is the deadline for semester fees?",
+     "output": "“Pay by the 10th of August [fees-2].”  sources: fees-2",
+     "explanation": "The page that holds “deadline”, “semester” and “fees” wins, and the answer names it."
+    },
+    {
+     "input": "Can I park my car on campus?",
+     "output": "NOT_FOUND, no sources, and the model was never called",
+     "explanation": "No page shares a useful word. Calling the model would only invite a guess."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Asks the help desk two questions. Press Run.\"\"\"\nimport json\n\nfrom helpdesk import NOT_FOUND, answer, build_prompt, find\nfrom llm import PracticeModel\n\nwith open(\"data/handbook.json\", encoding=\"utf-8\") as handle:\n    PAGES = json.load(handle)\n\nllm = PracticeModel([\"Pay by the 10th of August [fees-2].\"])\nfor question in (\"What is the deadline for semester fees?\", \"Can I park my car on campus?\"):\n    print(\"Q:\", question)\n    print(\"A:\", answer(question, PAGES, llm))\n",
+    "helpdesk.py": "\"\"\"The help desk: find the right pages, let the model answer from them, check its sources.\"\"\"\nimport re\n\nSTOP = {\"a\", \"an\", \"and\", \"are\", \"can\", \"do\", \"does\", \"for\", \"how\", \"i\", \"in\", \"is\", \"it\", \"me\",\n        \"my\", \"of\", \"on\", \"or\", \"the\", \"to\", \"what\", \"when\", \"where\", \"which\", \"with\", \"you\"}\nNOT_FOUND = \"The handbook doesn't say. Please ask at the help desk window.\"\n\n\ndef words(text):\n    \"\"\"The different useful words of a text.\"\"\"\n    # Your turn: lower case, no punctuation, no STOP words.\n    return set()\n\n\ndef find(question, pages, k=2):\n    return []\n\n\ndef build_prompt(question, found):\n    return question\n\n\ndef answer(question, pages, llm):\n    return {\"text\": \"\", \"sources\": []}\n",
+    "llm.py": "\"\"\"The practice model: it gives the next answer of a script and remembers what it was asked.\"\"\"\n\n\nclass PracticeModel:\n    def __init__(self, answers):\n        self.answers = list(answers)\n        self.prompts = []\n\n    def reply(self, prompt):\n        self.prompts.append(prompt)\n        return self.answers[min(len(self.prompts), len(self.answers)) - 1]\n",
+    "data/handbook.json": "[\n  {\"id\": \"fees-1\", \"text\": \"Tuition fees are paid each semester through the student portal. Fees cover lectures and the library.\"},\n  {\"id\": \"fees-2\", \"text\": \"The deadline for semester fees is the 10th of August. A late fine of 500 rupees applies after it.\"},\n  {\"id\": \"hostel-1\", \"text\": \"The hostel gate closes at 9:30 pm. Late entry needs the warden's permission.\"},\n  {\"id\": \"hostel-2\", \"text\": \"Hostel rooms are given by lottery in July. Apply through the portal.\"},\n  {\"id\": \"exam-1\", \"text\": \"Hall tickets are given only after semester fees are paid.\"},\n  {\"id\": \"exam-2\", \"text\": \"Ask for a recheck of an exam paper within 7 days of the result.\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The page with the most shared words comes first",
+     "test": "expect_equal([p[\"id\"] for p in find(\"What is the deadline for semester fees?\", PAGES)][0], \"fees-2\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "The prompt holds the page, its id and the question",
+     "test": "prompt = build_prompt(\"When does the gate close?\", [PAGES[2]])\ncheck(\"[hostel-1]\" in prompt and \"9:30 pm\" in prompt and \"gate close\" in prompt, \"something is missing from the prompt\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "An answer names its page",
+     "test": "out = answer(\"What is the deadline for semester fees?\", PAGES, PracticeModel([\"By the 10th of August [fees-2].\"]))\nexpect_equal(out, {\"text\": \"By the 10th of August [fees-2].\", \"sources\": [\"fees-2\"]})\n"
+    }
+   ],
+   "hints": [
+    "Start with `words`. `re.findall(r\"[a-z0-9]+\", text.lower())` gives clean words; turn them into a set and take away STOP.",
+    "In `find`, keep pairs of score and page, drop the zeros, and sort by the score only. Python's sort keeps equals in order.",
+    "In `answer`, check for an empty list before you call the model. After it answers, keep only the given ids that appear in its text."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "RAG",
+    "retrieval",
+    "grounding",
+    "saying no"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-searches",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 75,
+   "title": "Two Searches Are Better Than One",
+   "company": "Kitab Ghar",
+   "hook": "Join keyword search and search by meaning, so “ISBN 9781” and “a sad story about a train” both find their book.",
+   "skills": [
+    "hybrid search",
+    "BM25",
+    "rank fusion",
+    "evaluation"
+   ],
+   "question": {
+    "story": [
+     "**Kitab Ghar** sells 2 million second-hand books online. Its search matches words, so “stories that make you cry” finds nothing.",
+     "An engineer added search by meaning. Now moods work, but a customer who types an exact ISBN gets a pile of vaguely similar books. Sales of textbooks fell by a third.",
+     "Your job is to run both searches and join the lists fairly, and then to **measure** whether it's really better. You write `search.py`."
+    ],
+    "goals": [
+     "Exact things (codes, names) still come first.",
+     "Moods and descriptions work too.",
+     "The team can see one number that says if a change helped."
+    ],
+    "must": [
+     "`keyword(query, books)` ranks ids with **BM25**, best first, leaving out books that score 0.",
+     "`meaning(query_vector, books)` ranks every id by cosine similarity, best first.",
+     "`fuse(rankings, k=60)` joins ranked lists with reciprocal rank fusion: each list gives an id `1 / (k + position)`, with the first position being 1. Best first; ties go by id.",
+     "`recall_at(k, results, wanted)` is the share of wanted ids found in the first `k` results, and 0.0 when nothing is wanted."
+    ],
+    "nice": [
+     "Every function copes with an empty list."
+    ],
+    "theory": [
+     {
+      "type": "h",
+      "text": "BM25: word search, done well"
+     },
+     {
+      "type": "p",
+      "text": "Plain counting has two problems. A word like “story” is in half the books, so matching it means little. And a book that repeats “train” forty times isn't forty times better. BM25 fixes both."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "idf = log(1 + (N - n + 0.5) / (n + 0.5))      # rare words count more\ntf  = f * (k1 + 1) / (f + k1 * (1 - b + b * length / average))   # repeats fade\nscore = sum(idf * tf for each query word)",
+      "caption": "N books, n of them with the word, f times in this one. Use k1 = 1.5, b = 0.75"
+     },
+     {
+      "type": "h",
+      "text": "Joining two lists"
+     },
+     {
+      "type": "p",
+      "text": "BM25 gives 14.2; cosine gives 0.81. You can't add those. **Reciprocal rank fusion** ignores the scores and uses positions: first place in either list is worth a lot, tenth place a little. A book that both lists like rises."
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "k = 60 comes from the paper that introduced it. A smaller k makes first places count for more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people type",
+      "any": [
+       "type",
+       "search",
+       "query",
+       "customers",
+       "people",
+       "write"
+      ],
+      "answer": "Half of them type a title or an ISBN. The other half describe a feeling. We never know which."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "isbn",
+       "fell",
+       "sales",
+       "textbook",
+       "problem"
+      ],
+      "answer": "Since the new search, an ISBN brings similar books and not the book. Students left. Exact matches must win."
+     },
+     {
+      "topic": "Speed",
+      "any": [
+       "fast",
+       "slow",
+       "speed",
+       "seconds",
+       "wait"
+      ],
+      "answer": "Under half a second, or people think it's broken."
+     },
+     {
+      "topic": "How you'll judge it",
+      "any": [
+       "measure",
+       "judge",
+       "better",
+       "success",
+       "number",
+       "test"
+      ],
+      "answer": "Show me one number on real searches, before and after. We've been burnt by “it feels better”."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/books.json",
+      "about": "Eight books with their text and a small meaning vector (feeling, travel, study).",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The book's id."
+       },
+       {
+        "name": "text",
+        "means": "Title, ISBN and blurb."
+       },
+       {
+        "name": "vector",
+        "means": "Three numbers from the embedding model. Real ones have hundreds."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "vector"
+       ],
+       [
+        "b1",
+        "The Last Train Home. A father and son part at a station.",
+        "0.9, 0.7, 0.0"
+       ],
+       [
+        "b4",
+        "Physics Part 1. ISBN 9781234567890. Mechanics and waves.",
+        "0.0, 0.0, 1.0"
+       ],
+       [
+        "b5",
+        "Physics Part 2. ISBN 9781234567891. Light and atoms.",
+        "0.0, 0.1, 1.0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`text` for words and codes, `vector` for meaning.",
+     "b4 and b5: their meanings are nearly identical, and only the ISBN tells them apart."
+    ],
+    "ignore": [
+     "The vectors' lengths. Cosine compares direction only."
+    ],
+    "traps": [
+     "“ISBN” is in several books, so it must count for little. The number is what matters.",
+     "Adding a BM25 score to a cosine lets one of them always win."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "9781234567891",
+      "output": "keyword finds b5 alone, so b5 is first after joining",
+      "why": "Meaning can't tell the two physics books apart. One exact word can."
+     },
+     {
+      "input": "a sad story about parting (feeling 0.9, travel 0.6)",
+      "output": "keyword is weak; meaning puts b1 first",
+      "why": "No useful word matches, yet the right book comes first."
+     }
+    ],
+    "bad": {
+     "output": "score = bm25 + cosine",
+     "why": "BM25 runs to 14 and cosine only to 1, so meaning would hardly ever change the order. It looks joined and isn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "words-only",
+     "label": "Words only",
+     "prompt": "a story that makes you cry",
+     "trace": [
+      {
+       "title": "Keyword search",
+       "text": "0 books",
+       "tokens": 0,
+       "ms": 40,
+       "bad": true
+      }
+     ],
+     "lesson": "No book says “cry”. The customer leaves."
+    },
+    {
+     "id": "meaning-only",
+     "label": "Meaning only",
+     "prompt": "9781234567891",
+     "trace": [
+      {
+       "title": "Vector search",
+       "text": "b4 (0.99), b5 (0.99), b6 (0.71)",
+       "tokens": 0,
+       "ms": 60,
+       "bad": true
+      }
+     ],
+     "lesson": "The two physics books are equally close, and the wrong one is first. An embedding is a poor place to keep an exact number."
+    },
+    {
+     "id": "both-joined-by-rank",
+     "label": "Both, joined by rank",
+     "prompt": "9781234567891",
+     "trace": [
+      {
+       "title": "Keyword search",
+       "text": "b5",
+       "tokens": 0,
+       "ms": 40
+      },
+      {
+       "title": "Vector search",
+       "text": "b4, b5, b6",
+       "tokens": 0,
+       "ms": 60
+      },
+      {
+       "title": "Fusion",
+       "text": "b5, b4, b6",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "b5 is on both lists, so it rises to the top."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The search box",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Where the query comes from."
+     },
+     {
+      "label": "Keyword search",
+      "kinds": [],
+      "any": [
+       "keyword",
+       "bm25",
+       "word"
+      ],
+      "why": "Exact codes need it."
+     },
+     {
+      "label": "Search by meaning",
+      "kinds": [],
+      "any": [
+       "vector",
+       "meaning",
+       "embedding"
+      ],
+      "why": "Descriptions need it."
+     },
+     {
+      "label": "A step that joins them",
+      "kinds": [],
+      "any": [
+       "fuse",
+       "fusion",
+       "join",
+       "merge"
+      ],
+      "why": "Two lists must become one."
+     },
+     {
+      "label": "A way to measure it",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "Without a number you can't tell if it helped."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Customer",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "tool",
+       "text": "Keyword search (BM25)",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fuse by rank",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Recall on 200 real searches",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "model",
+       "text": "Embedding model",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "tool",
+       "text": "Vector search",
+       "x": 260,
+       "y": 170
+      },
+      {
+       "id": "n20",
+       "kind": "data",
+       "text": "Books",
+       "x": 40,
+       "y": 300
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n00",
+       "to": "n10"
+      },
+      {
+       "id": "x1",
+       "from": "n11",
+       "to": "n02"
+      },
+      {
+       "id": "x2",
+       "from": "n20",
+       "to": "n11"
+      },
+      {
+       "id": "x3",
+       "from": "n20",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bm25",
+       "idf",
+       "keyword"
+      ],
+      "answer": "Go word by word. `idf` depends on how many books hold the word; the second part depends on how often it's in this book and how long the book is."
+     },
+     {
+      "any": [
+       "cosine",
+       "meaning",
+       "vector"
+      ],
+      "answer": "Cosine is the dot product divided by both lengths. Two zero vectors would divide by zero, so check first."
+     },
+     {
+      "any": [
+       "fuse",
+       "rrf",
+       "position",
+       "60"
+      ],
+      "answer": "Each list gives `1 / (k + position)`, positions starting at 1. Add them up per id."
+     },
+     {
+      "any": [
+       "recall"
+      ],
+      "answer": "Recall at k is: of the ids we wanted, what share is in the first k results?"
+     }
+    ],
+    "plan": [
+     "Write BM25 word by word and check that an ISBN finds one book.",
+     "Write cosine with a guard for zero vectors.",
+     "Fuse by position, starting at 1, with a clear tie rule.",
+     "Write recall_at and try all three searches with it."
+    ],
+    "changes": [
+     {
+      "id": "add-meaning-search",
+      "file": "search.py",
+      "title": "Add meaning search",
+      "code": "\n    def cosine(a, b):\n        size = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(x * x for x in b))\n        return sum(x * y for x, y in zip(a, b)) / size if size else 0.0\n    return [b[\"id\"] for b in sorted(books, key=lambda b: (-cosine(vector, b[\"vector\"]), b[\"id\"]))]\n",
+      "note": "Ranks every book by cosine similarity.",
+      "replaces": [
+       "return []"
+      ],
+      "within": "meaning"
+     },
+     {
+      "id": "join-the-lists-by-score",
+      "file": "search.py",
+      "title": "Join the lists by score",
+      "code": "\n    scores = {}\n    for ranking in rankings:\n        for position, book_id in enumerate(ranking):\n            scores[book_id] = scores.get(book_id, 0) + 1 / (k + position)\n    return sorted(scores, key=scores.get)\n",
+      "note": "Adds up one over the position for each list.",
+      "replaces": [
+       "return []"
+      ],
+      "within": "fuse",
+      "flaw": "Positions start at 0, and the list is sorted from worst to best. It also has no rule for ties, so equal books can swap places between runs."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why join by rank and not by adding the two scores?",
+     "points": [
+      {
+       "label": "The scores are on different scales",
+       "any": [
+        "different scale*",
+        "scale*",
+        "14",
+        "0 to 1",
+        "can't be compared",
+        "not comparable",
+        "range*"
+       ]
+      },
+      {
+       "label": "Rank needs no tuning",
+       "any": [
+        "position*",
+        "rank*",
+        "no tuning",
+        "no weight*",
+        "simple*"
+       ]
+      }
+     ],
+     "model": "The scores are on different scales: BM25 can reach 14 while cosine stops at 1, so adding them lets one side win every time. Positions mean the same thing in both lists and need no tuning."
+    },
+    {
+     "question": "Recall@10 went from 0.71 to 0.84, but the shop's sales didn't move. What do you look at?",
+     "points": [
+      {
+       "label": "Whether the right book is near the top",
+       "any": [
+        "top",
+        "first",
+        "order",
+        "position",
+        "near the top",
+        "ndcg",
+        "mrr",
+        "third"
+       ]
+      },
+      {
+       "label": "Whether the test searches match real ones",
+       "any": [
+        "real search*",
+        "test set",
+        "same as real",
+        "sample",
+        "logs",
+        "represent*"
+       ]
+      }
+     ],
+     "model": "Recall@10 doesn't care if the right book is first or tenth, and people click the top three, so I'd measure the position as well. I'd also check that our test set looks like real searches from the logs."
+    },
+    {
+     "question": "How would you keep this under half a second for 2 million books?",
+     "points": [
+      {
+       "label": "Use an index instead of comparing every book",
+       "any": [
+        "index",
+        "inverted",
+        "approximate",
+        "ann",
+        "hnsw",
+        "not every book"
+       ]
+      },
+      {
+       "label": "Run both searches at the same time, or prepare vectors beforehand",
+       "any": [
+        "same time",
+        "parallel",
+        "beforehand",
+        "precompute*",
+        "cache*",
+        "in advance"
+       ]
+      }
+     ],
+     "model": "An inverted index for words and an approximate vector index mean neither search looks at every book. The book vectors are made beforehand, and the two searches run at the same time."
+    }
+   ],
+   "write": [
+    "search.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-searches",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Searches Are Better Than One",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Kitab Ghar** sells 2 million second-hand books online. Its search matches words, so “stories that make you cry” finds nothing."
+    },
+    {
+     "type": "p",
+     "text": "An engineer added search by meaning. Now moods work, but a customer who types an exact ISBN gets a pile of vaguely similar books. Sales of textbooks fell by a third."
+    },
+    {
+     "type": "p",
+     "text": "Your job is to run both searches and join the lists fairly, and then to **measure** whether it's really better. You write `search.py`."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`keyword(query, books)` ranks ids with **BM25**, best first, leaving out books that score 0.",
+      "`meaning(query_vector, books)` ranks every id by cosine similarity, best first.",
+      "`fuse(rankings, k=60)` joins ranked lists with reciprocal rank fusion: each list gives an id `1 / (k + position)`, with the first position being 1. Best first; ties go by id.",
+      "`recall_at(k, results, wanted)` is the share of wanted ids found in the first `k` results, and 0.0 when nothing is wanted."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "9781234567891",
+     "output": "keyword finds b5 alone, so b5 is first after joining",
+     "explanation": "Meaning can't tell the two physics books apart. One exact word can."
+    },
+    {
+     "input": "a sad story about parting (feeling 0.9, travel 0.6)",
+     "output": "keyword is weak; meaning puts b1 first",
+     "explanation": "No useful word matches, yet the right book comes first."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Runs three searches and shows what each way finds. Press Run.\"\"\"\nimport json\n\nfrom search import fuse, keyword, meaning, recall_at\n\nwith open(\"data/books.json\", encoding=\"utf-8\") as handle:\n    BOOKS = json.load(handle)\n\nfor query, vector in ((\"9781234567891\", [0, 0.05, 1]), (\"a sad goodbye on a journey\", [0.9, 0.6, 0])):\n    words, close = keyword(query, BOOKS), meaning(vector, BOOKS)\n    print(query, \"\\n  words  \", words[:3], \"\\n  meaning\", close[:3], \"\\n  joined \", fuse([words, close])[:3])\n",
+    "search.py": "\"\"\"Two searches and a fair way to join them.\"\"\"\nimport math\nimport re\n\nK1, B = 1.5, 0.75\n\n\ndef tokens(text):\n    return re.findall(r\"[a-z0-9]+\", text.lower())\n\n\ndef keyword(query, books):\n    # Your turn: rank ids with BM25, best first, without the books that score 0.\n    return []\n\n\ndef meaning(vector, books):\n    return []\n\n\ndef fuse(rankings, k=60):\n    return []\n\n\ndef recall_at(k, results, wanted):\n    return None\n",
+    "data/books.json": "[\n  {\"id\": \"b1\", \"text\": \"The Last Train Home. A father and son part at a small station.\", \"vector\": [0.9, 0.7, 0.0]},\n  {\"id\": \"b2\", \"text\": \"Monsoon Letters. A love story told in letters that arrive too late.\", \"vector\": [0.95, 0.1, 0.0]},\n  {\"id\": \"b3\", \"text\": \"By Train Through the Ghats. Routes, tunnels and train times.\", \"vector\": [0.1, 1.0, 0.1]},\n  {\"id\": \"b4\", \"text\": \"Physics Part 1. ISBN 9781234567890. Mechanics and waves.\", \"vector\": [0.0, 0.0, 1.0]},\n  {\"id\": \"b5\", \"text\": \"Physics Part 2. ISBN 9781234567891. Light and atoms.\", \"vector\": [0.0, 0.1, 1.0]},\n  {\"id\": \"b6\", \"text\": \"Organic Chemistry. ISBN 9789999999999. Notes and past papers.\", \"vector\": [0.1, 0.0, 0.9]},\n  {\"id\": \"b7\", \"text\": \"The Joke Book. A funny story for every day.\", \"vector\": [0.3, 0.1, 0.1]},\n  {\"id\": \"b8\", \"text\": \"Cooking for One. Quick meals for students.\", \"vector\": [0.1, 0.1, 0.3]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "An exact code finds its book, and only its book",
+     "test": "expect_equal(keyword(\"9781234567891\", BOOKS), [\"b5\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Meaning ranks by direction",
+     "test": "expect_equal(meaning([0.9, 0.6, 0], BOOKS)[0], \"b1\")\nexpect_equal(len(meaning([1, 0, 0], BOOKS)), len(BOOKS))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A book on both lists rises",
+     "test": "expect_equal(fuse([[\"b5\"], [\"b4\", \"b5\", \"b6\"]]), [\"b5\", \"b4\", \"b6\"])\n"
+    }
+   ],
+   "hints": [
+    "Work out `average` length and, for each query word, `n`: how many books hold it. The formula in the brief then goes word by word.",
+    "For cosine, guard against a length of 0 before you divide.",
+    "In `fuse`, `enumerate(ranking, start=1)` gives positions from 1. Add up `1 / (k + position)` in a dictionary."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "hybrid search",
+    "BM25",
+    "rank fusion",
+    "evaluation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-claim-reader",
+   "role": "ai_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "Answers That Code Can Trust",
+   "company": "Bima Saral",
+   "hook": "Turn messy insurance claims into clean records, when the model sometimes returns broken JSON and always costs money.",
+   "skills": [
+    "structured output",
+    "validation",
+    "retries",
+    "cost control"
+   ],
+   "question": {
+    "story": [
+     "**Bima Saral** gets 9,000 hospital claims a day as typed letters. Clerks copy the patient, the date and the amount into a form. It takes four minutes each.",
+     "A language model can read the letters. But about one answer in twenty is broken: JSON cut off halfway, an amount like “₹12,500”, a date like “last Tuesday”. One bad amount already paid ₹1,25,000 instead of ₹12,500.",
+     "You write `reader.py`: ask, **check everything**, ask again with the exact problem, and give up safely when the money or the tries run out."
+    ],
+    "goals": [
+     "Clean claims go straight through.",
+     "A claim the model can't read reaches a clerk, with the reasons.",
+     "Nobody is surprised by the bill."
+    ],
+    "must": [
+     "`parse(text)` finds the JSON object inside a reply, even with words or a code fence around it, and raises `ValueError` when there's none.",
+     "`problems(record)` returns a list of plain sentences, empty when the record is good. `patient` is a non-empty string; `date` is a real date as `YYYY-MM-DD`; `amount` is a whole number of rupees from 1 to 500000. Text, decimals and `True` aren't amounts.",
+     "`read_claim(letter, llm, budget)` tries at most **3** times. After a bad reply, the next prompt contains the reasons it was refused.",
+     "Every call costs `llm.price(prompt)`. A call that would take the total above `budget` is never made.",
+     "It returns `{\"status\": \"ok\" or \"needs_clerk\", \"record\": ..., \"reasons\": [...], \"spent\": ..., \"tries\": ...}`."
+    ],
+    "nice": [
+     "Keys nobody asked for are dropped from the record."
+    ],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Never trust, always check"
+     },
+     {
+      "type": "p",
+      "text": "Asking for JSON makes JSON likely, not certain. And valid JSON can still hold nonsense: `{\"amount\": -5}` parses perfectly. So there are two separate gates: **can I read it?** and **does it make sense?**"
+     },
+     {
+      "type": "h",
+      "text": "Asking again, properly"
+     },
+     {
+      "type": "p",
+      "text": "Sending the same prompt twice often gives the same mistake. Tell the model what was wrong: “amount must be a whole number, you gave '₹12,500'”. Most second answers are then right."
+     },
+     {
+      "type": "list",
+      "items": [
+       "Limit the tries. Three is common.",
+       "Limit the money. Check **before** each call, because afterwards it's spent.",
+       "When you stop, say why, so a person can finish quickly."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "In Python, `True` is an `int`: `isinstance(True, int)` is `True`. A checker that forgets this accepts `amount: true`."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The expensive mistake",
+      "any": [
+       "mistake",
+       "wrong",
+       "worst",
+       "paid",
+       "happened",
+       "expensive"
+      ],
+      "answer": "Someone read “12,500” as 125,000. A clerk must see anything odd. I'd rather pay for a clerk than for that again."
+     },
+     {
+      "topic": "Limits on amounts",
+      "any": [
+       "limit",
+       "maximum",
+       "largest",
+       "amount",
+       "how much",
+       "range"
+      ],
+      "answer": "Our largest policy covers 5 lakh. Anything above that is a mistake or a fraud."
+     },
+     {
+      "topic": "What clerks need",
+      "any": [
+       "clerk",
+       "person",
+       "handover",
+       "reason",
+       "human"
+      ],
+      "answer": "Tell them what was wrong. “Date is missing” saves them reading the whole letter."
+     },
+     {
+      "topic": "Money for the AI",
+      "any": [
+       "budget",
+       "cost",
+       "price",
+       "bill",
+       "spend"
+      ],
+      "answer": "We agreed a limit for each claim. It must never go over, not even by one call."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/letters.json",
+      "about": "Three letters from hospitals, as they arrive.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The claim's number."
+       },
+       {
+        "name": "letter",
+        "means": "What the hospital wrote."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "letter"
+       ],
+       [
+        "C-1",
+        "Patient Asha Rao was admitted on 4 March 2026. Total bill Rs. 12,500."
+       ],
+       [
+        "C-2",
+        "Re: Imran Khan. Treated last Tuesday. Bill 8400/-"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Amounts written with commas, signs and “/-”.",
+     "Dates in words. Some can't be known from the letter at all."
+    ],
+    "ignore": [
+     "Greetings, addresses and signatures."
+    ],
+    "traps": [
+     "`2026-02-30` has the right shape and isn't a real date.",
+     "A reply with a correct answer and a friendly sentence around it is still usable."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Here you go: ```json {\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": 12500} ```",
+      "output": "status ok, 1 try",
+      "why": "The words around it are ignored; the object inside is checked."
+     },
+     {
+      "input": "{\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": \"12,500\"} and then a corrected one",
+      "output": "status ok, 2 tries",
+      "why": "The second prompt said that amount must be a whole number."
+     }
+    ],
+    "bad": {
+     "output": "amount = int(re.sub(r\"\\D\", \"\", text))",
+     "why": "“12,500.00” becomes 1250000. Quietly repairing money is how the ₹1,25,000 was paid. Ask again instead."
+    },
+    "tools": [
+     {
+      "name": "llm.ask(prompt)",
+      "does": "One call to the practice model.",
+      "returns": "its reply as text"
+     },
+     {
+      "name": "llm.price(prompt)",
+      "does": "What that call will cost.",
+      "returns": "a number of paise"
+     }
+    ]
+   },
+   "playground": [
+    {
+     "id": "just-ask",
+     "label": "Just ask",
+     "prompt": "Read this claim and give me the details.",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "The patient is Asha Rao, admitted 4 March, bill Rs. 12,500.",
+       "tokens": 74,
+       "ms": 690,
+       "bad": true
+      }
+     ],
+     "lesson": "A person can read this. Your code can't."
+    },
+    {
+     "id": "ask-for-json",
+     "label": "Ask for JSON",
+     "prompt": "Return only JSON with patient, date (YYYY-MM-DD) and amount (whole rupees, digits only).",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "{\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": 12500}",
+       "tokens": 92,
+       "ms": 720
+      }
+     ],
+     "lesson": "Right this time. At 9,000 claims a day, one in twenty still goes wrong 450 times."
+    },
+    {
+     "id": "ask-again-with-the-reason",
+     "label": "Ask again with the reason",
+     "prompt": "…\nYour last answer was refused: amount must be a whole number, not '12,500'.",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "{… \"amount\": \"12,500\"}",
+       "tokens": 95,
+       "ms": 710,
+       "bad": true
+      },
+      {
+       "title": "Model",
+       "text": "{… \"amount\": 12500}",
+       "tokens": 131,
+       "ms": 730
+      }
+     ],
+     "lesson": "Naming the exact problem fixed it in one more call."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The letter coming in",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "Where the text starts."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads the letter."
+     },
+     {
+      "label": "A check on every field",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "check",
+       "valid",
+       "problem"
+      ],
+      "why": "Valid JSON can still be nonsense."
+     },
+     {
+      "label": "A limit on tries or money",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "budget",
+       "limit",
+       "tries",
+       "max"
+      ],
+      "why": "Retries need a brake."
+     },
+     {
+      "label": "A clerk for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Something must happen when it can't be read."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Hospital letter",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "read_claim",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Language model",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Check every field",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "3 tries and a budget",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Clerk with the reasons",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n03",
+       "to": "n01",
+       "label": "ask again"
+      },
+      {
+       "id": "x1",
+       "from": "n01",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "parse",
+       "json",
+       "fence",
+       "brace"
+      ],
+      "answer": "Look for the first `{` and try to decode from there. If it fails, move to the next one. `raw_decode` doesn't mind text after the object."
+     },
+     {
+      "any": [
+       "date"
+      ],
+      "answer": "`date.fromisoformat(value)` raises ValueError for the 30th of February. Check that it's a 10-character string first."
+     },
+     {
+      "any": [
+       "amount",
+       "bool",
+       "true"
+      ],
+      "answer": "`True` is an int in Python. Rule out `bool` first, then check for `int` and the range."
+     },
+     {
+      "any": [
+       "budget",
+       "price",
+       "spent",
+       "cost"
+      ],
+      "answer": "Ask `llm.price(prompt)` before you call. If `spent + price` is above the budget, stop."
+     },
+     {
+      "any": [
+       "retry",
+       "again",
+       "tries",
+       "reason"
+      ],
+      "answer": "Keep the list of problems. Add it to the next prompt so the model knows what to fix."
+     }
+    ],
+    "plan": [
+     "Write `parse` and try it on messy replies.",
+     "Write `problems`, one field at a time, with a clear sentence each.",
+     "Loop up to 3 times: price, budget check, call, parse, check.",
+     "Put the reasons into the next prompt.",
+     "Return the clerk's record with every reason."
+    ],
+    "changes": [
+     {
+      "id": "check-each-field",
+      "file": "reader.py",
+      "title": "Check each field",
+      "code": "\n    found = []\n    if not record.get(\"patient\"):\n        found.append(\"patient is missing\")\n    if not isinstance(record.get(\"amount\"), int) or record[\"amount\"] < 1:\n        found.append(\"amount must be a whole number\")\n    return found\n",
+      "replaces": [
+       "return [\"not checked yet\"]"
+      ],
+      "note": "Checks the patient and the amount.",
+      "flaw": "It lets `true` through as an amount, has no upper limit, and never looks at the date."
+     },
+     {
+      "id": "find-the-json",
+      "file": "reader.py",
+      "title": "Find the JSON",
+      "code": "\n    decoder = json.JSONDecoder()\n    start = text.find(\"{\")\n    while start >= 0:\n        try:\n            found, _ = decoder.raw_decode(text, start)\n            if isinstance(found, dict):\n                return found\n        except json.JSONDecodeError:\n            pass\n        start = text.find(\"{\", start + 1)\n    raise ValueError(\"no JSON object in the reply\")\n",
+      "replaces": [
+       "# Your turn: find the JSON object, whatever is written around it.",
+       "raise ValueError(\"no JSON object in the reply\")"
+      ],
+      "note": "Tries to decode from each opening brace and ignores the words around it."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The model offers a mode that always returns valid JSON. Do you still need `problems`?",
+     "points": [
+      {
+       "label": "Valid JSON can still hold wrong values",
+       "any": [
+        "valid json",
+        "still wrong",
+        "wrong value*",
+        "nonsense",
+        "shape",
+        "format"
+       ]
+      },
+      {
+       "label": "Rules such as limits and real dates belong to us",
+       "any": [
+        "limit*",
+        "range",
+        "real date*",
+        "business",
+        "500000",
+        "5 lakh",
+        "rule*"
+       ]
+      }
+     ],
+     "model": "Yes. Valid JSON can still hold wrong values: a negative amount, or the 30th of February. The limits come from the business, so our own code has to check them."
+    },
+    {
+     "question": "Why check the budget before the call and not after?",
+     "points": [
+      {
+       "label": "After the call the money is already spent",
+       "any": [
+        "already spent",
+        "too late",
+        "spent",
+        "after"
+       ]
+      },
+      {
+       "label": "Then the limit is a real promise",
+       "any": [
+        "promise",
+        "never",
+        "guarantee*",
+        "go over",
+        "exceed",
+        "limit"
+       ]
+      }
+     ],
+     "model": "After the call the money is already spent, so a check there only tells you that you went over. Checking first means the limit is never crossed."
+    },
+    {
+     "question": "Once it's live, how will you know if the model is getting worse?",
+     "points": [
+      {
+       "label": "Watch the share that needs a clerk or a second try",
+       "any": [
+        "share",
+        "rate",
+        "clerk",
+        "second try",
+        "retries",
+        "how many"
+       ]
+      },
+      {
+       "label": "Have people check a sample of the accepted ones",
+       "any": [
+        "sample",
+        "random",
+        "check some",
+        "by hand",
+        "audit",
+        "compare*"
+       ]
+      }
+     ],
+     "model": "I'd watch the share of claims that need a clerk and the number of retries each day. Both only show mistakes we catch, so people should also check a random sample of accepted claims against the letters."
+    }
+   ],
+   "write": [
+    "reader.py"
+   ]
+  },
+  "task": {
+   "id": "sim-claim-reader",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Answers That Code Can Trust",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Bima Saral** gets 9,000 hospital claims a day as typed letters. Clerks copy the patient, the date and the amount into a form. It takes four minutes each."
+    },
+    {
+     "type": "p",
+     "text": "A language model can read the letters. But about one answer in twenty is broken: JSON cut off halfway, an amount like “₹12,500”, a date like “last Tuesday”. One bad amount already paid ₹1,25,000 instead of ₹12,500."
+    },
+    {
+     "type": "p",
+     "text": "You write `reader.py`: ask, **check everything**, ask again with the exact problem, and give up safely when the money or the tries run out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`parse(text)` finds the JSON object inside a reply, even with words or a code fence around it, and raises `ValueError` when there's none.",
+      "`problems(record)` returns a list of plain sentences, empty when the record is good. `patient` is a non-empty string; `date` is a real date as `YYYY-MM-DD`; `amount` is a whole number of rupees from 1 to 500000. Text, decimals and `True` aren't amounts.",
+      "`read_claim(letter, llm, budget)` tries at most **3** times. After a bad reply, the next prompt contains the reasons it was refused.",
+      "Every call costs `llm.price(prompt)`. A call that would take the total above `budget` is never made.",
+      "It returns `{\"status\": \"ok\" or \"needs_clerk\", \"record\": ..., \"reasons\": [...], \"spent\": ..., \"tries\": ...}`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Here you go: ```json {\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": 12500} ```",
+     "output": "status ok, 1 try",
+     "explanation": "The words around it are ignored; the object inside is checked."
+    },
+    {
+     "input": "{\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": \"12,500\"} and then a corrected one",
+     "output": "status ok, 2 tries",
+     "explanation": "The second prompt said that amount must be a whole number."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Reads one claim whose first answer is broken. Press Run.\"\"\"\nfrom llm import PracticeModel\nfrom reader import parse, problems, read_claim\n\nllm = PracticeModel([\n    '{\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": \"12,500\"}',\n    '{\"patient\": \"Asha Rao\", \"date\": \"2026-03-04\", \"amount\": 12500}',\n])\nresult = read_claim(\"Patient Asha Rao, admitted 4 March 2026. Total bill Rs. 12,500.\", llm, budget=100)\nfor key, value in (result or {}).items():\n    print(f\"{key}: {value}\")\n",
+    "reader.py": "\"\"\"Reads a claim letter into a record that code can trust.\"\"\"\nimport json\nfrom datetime import date\n\nFIELDS = (\"patient\", \"date\", \"amount\")\nMAX_TRIES = 3\nMAX_AMOUNT = 500_000\n\nASK = \"\"\"Read this claim letter. Return only a JSON object with:\npatient (text), date (YYYY-MM-DD), amount (whole rupees, digits only).\n\nLetter: {letter}\"\"\"\n\n\ndef parse(text):\n    # Your turn: find the JSON object, whatever is written around it.\n    raise ValueError(\"no JSON object in the reply\")\n\n\ndef problems(record):\n    return [\"not checked yet\"]\n\n\ndef read_claim(letter, llm, budget):\n    return None\n",
+    "llm.py": "\"\"\"The practice model: gives the next reply of a script. Each call has a price.\"\"\"\n\n\nclass PracticeModel:\n    def __init__(self, replies, price=10):\n        self.replies = list(replies)\n        self.prompts = []\n        self._price = price\n\n    def price(self, prompt):\n        return self._price\n\n    def ask(self, prompt):\n        self.prompts.append(prompt)\n        return self.replies[min(len(self.prompts), len(self.replies)) - 1]\n",
+    "data/letters.json": "[\n  {\"id\": \"C-1\", \"letter\": \"Patient Asha Rao was admitted on 4 March 2026. Total bill Rs. 12,500.\"},\n  {\"id\": \"C-2\", \"letter\": \"Re: Imran Khan. Treated last Tuesday. Bill 8400/-\"},\n  {\"id\": \"C-3\", \"letter\": \"Discharge note, Meena S., 2026-05-19, amount payable INR 61000\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "JSON is found inside other words",
+     "test": "expect_equal(parse('Sure! {\"amount\": 5} Hope that helps.'), {\"amount\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "A good record has no problems, and a bad amount has one",
+     "test": "good = {\"patient\": \"Asha\", \"date\": \"2026-03-04\", \"amount\": 12500}\nexpect_equal(problems(good), [])\nexpect_equal(len(problems({**good, \"amount\": \"12,500\"})), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The second try is told what was wrong",
+     "test": "llm = PracticeModel(['{\"patient\": \"A\", \"date\": \"2026-03-04\", \"amount\": \"x\"}', '{\"patient\": \"A\", \"date\": \"2026-03-04\", \"amount\": 9}'])\nout = read_claim(\"letter\", llm, 100)\nexpect_equal((out[\"status\"], out[\"tries\"], out[\"spent\"]), (\"ok\", 2, 20))\ncheck(\"amount\" in llm.prompts[1].split(\"refused\")[-1], \"say what was wrong with the first answer\")\n"
+    }
+   ],
+   "hints": [
+    "`json.JSONDecoder().raw_decode(text, start)` reads one object from a position and ignores what follows. Try it from each `{`.",
+    "Check for `bool` before `int`. For dates, `date.fromisoformat` raises ValueError when the day doesn't exist.",
+    "Inside the loop, the order is: build the prompt, ask its price, stop if it's too much, then call. Only then does the money count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "structured output",
+    "validation",
+    "retries",
+    "cost control"
+   ]
+  }
+ }
+];

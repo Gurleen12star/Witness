@@ -135,6 +135,10 @@ export type AssistantChange = {
   code: string;
   /** Lines already in the file that this change takes the place of. */
   replaces?: string[];
+  /** The function it belongs in, when the same line is in several. */
+  within?: string;
+  /** Another change's id that this one builds on, offered first. */
+  after?: string;
   note: string;
   /** Set when the change is wrong: what's wrong with it, shown in the report. */
   flaw?: string;

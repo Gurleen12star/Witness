@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   isFilePath,
   markWritten,
+  placeChange,
   PY_HARNESS,
   pyJob,
   readFiles,
@@ -117,6 +118,28 @@ describe("every simulation", () => {
         expect(round.assistant.changes.some((c) => !c.flaw)).toBe(true);
         for (const change of round.assistant.changes) expect(round.write).toContain(change.file);
         expect(secret.hiddenChecks.length).toBeGreaterThanOrEqual(3);
+      });
+      it("has assistant changes that fit the file as it's handed over", () => {
+        const { changes } = round.assistant;
+        for (const change of changes) {
+          const before = changes.find((entry) => entry.id === change.after);
+          expect(Boolean(change.after), change.title).toBe(Boolean(before));
+          let after: string = task.starter[change.file as keyof Files] ?? "";
+          for (const step of before ? [before, change] : [change]) {
+            const placed = placeChange(after, step);
+            expect(["replaced", "started"], `${step.title} has no place`).toContain(placed.how);
+            after = placed.after;
+          }
+          const parsed = spawnSync(
+            "python3",
+            ["-c", "import ast,sys; ast.parse(sys.stdin.read())"],
+            {
+              input: after,
+              encoding: "utf8",
+            },
+          );
+          expect(parsed.stderr, `${change.title}\n${after}`).toBe("");
+        }
       });
       it("is solved by its solution, main.py included", () => {
         const answer = runHarness({ ...task.starter, ...secret.solution }, [

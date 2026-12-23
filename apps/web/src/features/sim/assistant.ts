@@ -8,7 +8,10 @@ export function pickChange(
   changes: readonly AssistantChange[],
   decided: ReadonlySet<string>,
 ): AssistantChange | undefined {
-  const open = changes.filter((change) => !decided.has(change.id));
+  const waiting = changes.filter((change) => !decided.has(change.id));
+  // A change that builds on another waits for it.
+  const ready = waiting.filter((change) => !change.after || decided.has(change.after));
+  const open = ready.length ? ready : waiting;
   const asked = wordsOf(request);
   const scored = open.map((change) => ({
     change,

@@ -2,4 +2,1949 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-drift-alarm",
+   "role": "mlops_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "The Alarm That Cried Wolf",
+   "company": "Doodh Daily",
+   "hook": "A demand model gets worse without a single error. Build an alarm that rings when it should and stays quiet when it shouldn't.",
+   "skills": [
+    "data drift",
+    "PSI",
+    "alerting",
+    "monitoring"
+   ],
+   "question": {
+    "story": [
+     "**Doodh Daily** delivers milk to 80,000 homes. A model guesses tomorrow's demand. In May it slowly went wrong, because schools had closed, and 9,000 litres were poured away before anyone noticed.",
+     "Someone added an alarm on every feature. It rang 40 times in a week, mostly for tiny samples and one-day blips. By Thursday the team had muted it.",
+     "You write `drift.py`: a fair measure of change, a rule for when to ring, and a message that tells the person on call what to look at."
+    ],
+    "goals": [
+     "Real change is noticed within days.",
+     "The alarm is quiet enough that people still trust it.",
+     "The message says what changed and which way."
+    ],
+    "must": [
+     "`edges(reference, bins=5)` returns the inner cut points that split the reference values into equal shares, using `statistics.quantiles` with `method=\"inclusive\"`, without repeats.",
+     "`shares(values, cuts)` returns the share of values in each of the `len(cuts) + 1` bins. A value equal to a cut goes into the **lower** bin.",
+     "`psi(reference, current, bins=5)` adds up `(now − then) × ln(now / then)` over the bins, with shares below 0.001 raised to 0.001.",
+     "`status(score)` is `\"steady\"` below 0.1, `\"look\"` from 0.1 up to 0.25, and `\"act\"` from 0.25.",
+     "`alarm(history, days=3)` is True only when the last `days` entries are all `\"act\"`.",
+     "`report(reference, today, min_rows=100)` compares every feature of the reference. It returns `{feature: {\"psi\", \"status\", \"moved\"}}`. `moved` is `\"up\"`, `\"down\"` or `\"flat\"` by the medians. With fewer than `min_rows` values today, `psi` is None and the status is `\"too_few\"`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Quiet failure"
+     },
+     {
+      "type": "p",
+      "text": "When code breaks, it shouts. When the **world** changes, a model keeps answering, only worse. This is drift, and you find it by comparing today's inputs with those the model learned from."
+     },
+     {
+      "type": "h",
+      "text": "PSI, the population stability index"
+     },
+     {
+      "type": "p",
+      "text": "Cut the old values into five groups of equal size. Put today's values into the same five groups. If nothing changed, each still holds about 20%."
+     },
+     {
+      "type": "formula",
+      "text": "PSI = Σ (now − then) × ln(now / then)"
+     },
+     {
+      "type": "list",
+      "items": [
+       "Below 0.1: steady.",
+       "0.1 to 0.25: look when you have time.",
+       "0.25 and above: something real."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Alarms are for people"
+     },
+     {
+      "type": "p",
+      "text": "An alarm that rings for nothing gets muted, and then it's worse than none. Ask for enough rows, and for the change to last a few days."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What went wrong in May",
+      "any": [
+       "may",
+       "school",
+       "wrong",
+       "happened",
+       "waste",
+       "poured"
+      ],
+      "answer": "Schools closed and families travelled. Demand fell for three weeks and nobody looked."
+     },
+     {
+      "topic": "Why the alarm was muted",
+      "any": [
+       "mute",
+       "forty",
+       "too many",
+       "quiet",
+       "trust",
+       "noise"
+      ],
+      "answer": "It rang on Sunday for a village with 12 orders. Then again on Monday. Who can work like that?"
+     },
+     {
+      "topic": "What the person on call needs",
+      "any": [
+       "on call",
+       "person",
+       "message",
+       "need",
+       "night"
+      ],
+      "answer": "Which number moved, and up or down. At 2 a.m. nobody wants to open a notebook."
+     },
+     {
+      "topic": "How fast you must know",
+      "any": [
+       "fast",
+       "days",
+       "soon",
+       "delay",
+       "late"
+      ],
+      "answer": "Three days is fine. One strange day is normal here: festivals, rain, a strike."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/reference.json",
+      "about": "120 homes from the training month.",
+      "columns": [
+       {
+        "name": "litres",
+        "means": "Milk ordered per day."
+       },
+       {
+        "name": "days_ordered",
+        "means": "Days with an order that month."
+       }
+      ],
+      "preview": [
+       [
+        "feature",
+        "typical",
+        "range"
+       ],
+       [
+        "litres",
+        "1.5",
+        "0.5 to 3.0"
+       ],
+       [
+        "days_ordered",
+        "26",
+        "15 to 30"
+       ]
+      ]
+     },
+     {
+      "path": "data/may.json",
+      "about": "120 homes from the second week of May.",
+      "columns": [
+       {
+        "name": "litres",
+        "means": "The same feature, now."
+       },
+       {
+        "name": "days_ordered",
+        "means": "Now."
+       }
+      ],
+      "preview": [
+       [
+        "feature",
+        "typical",
+        "range"
+       ],
+       [
+        "litres",
+        "1.5",
+        "0.5 to 3.0"
+       ],
+       [
+        "days_ordered",
+        "14",
+        "4 to 24"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`days_ordered`: people didn't drink less, they were away."
+    ],
+    "ignore": [
+     "The order of the homes."
+    ],
+    "traps": [
+     "An empty bin makes `ln(0)`, which is why shares have a floor.",
+     "Values that repeat a lot can give the same cut point twice."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "litres, May against the reference",
+      "output": "psi about 0.0, steady, flat",
+      "why": "The amount per order hardly moved."
+     },
+     {
+      "input": "days_ordered, May against the reference",
+      "output": "psi far above 0.25, act, down",
+      "why": "This is the one that poured 9,000 litres away."
+     }
+    ],
+    "bad": {
+     "output": "if abs(mean_now - mean_then) > 1: ring()",
+     "why": "“1” means something different for litres and for days, and two very different shapes can share a mean."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Ring when the mean moves by more than 1",
+     "trace": [
+      {
+       "title": "litres",
+       "text": "0.02, quiet",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Village with 12 homes",
+       "text": "1.4, RING",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twelve homes can average anything. The alarm rang for luck."
+    },
+    {
+     "id": "psi-every-day",
+     "label": "PSI, every day",
+     "prompt": "Ring when PSI is 0.25 or more",
+     "trace": [
+      {
+       "title": "Festival Sunday",
+       "text": "0.31, RING",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Monday",
+       "text": "0.04, quiet",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A real change that lasted one day. Nobody needed to wake up."
+    },
+    {
+     "id": "psi-three-days-running",
+     "label": "PSI, three days running",
+     "prompt": "Ring when it lasts",
+     "trace": [
+      {
+       "title": "12 May",
+       "text": "0.9",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "13 May",
+       "text": "1.1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "14 May",
+       "text": "1.2, RING",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two days later than possible, and people still trust it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training data to compare with",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Change is measured against something."
+     },
+     {
+      "label": "The live model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "What you're protecting."
+     },
+     {
+      "label": "A measure of change",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "psi",
+       "drift",
+       "compare"
+      ],
+      "why": "One number for each feature."
+     },
+     {
+      "label": "A rule for when to ring",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "3 days",
+       "days",
+       "rows",
+       "ring"
+      ],
+      "why": "Not for every wobble."
+     },
+     {
+      "label": "A person on call",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Somebody has to act."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training month",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "PSI for each feature",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "3 days and 100 rows",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Person on call",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Today's orders",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "model",
+       "text": "Demand model",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "quantiles",
+       "edges",
+       "cut"
+      ],
+      "answer": "`statistics.quantiles` returns the inner points only. Remove repeats and sort."
+     },
+     {
+      "any": [
+       "share",
+       "bin",
+       "bisect"
+      ],
+      "answer": "Find each value's bin with `bisect_left`, count, and divide by how many values there are."
+     },
+     {
+      "any": [
+       "psi",
+       "log",
+       "floor",
+       "zero"
+      ],
+      "answer": "Raise both shares to at least 0.001 before dividing or taking the logarithm."
+     },
+     {
+      "any": [
+       "alarm",
+       "days",
+       "history"
+      ],
+      "answer": "Take the last `days` entries. All of them must be “act”, and there must be enough."
+     },
+     {
+      "any": [
+       "report",
+       "few",
+       "min"
+      ],
+      "answer": "Check the number of rows first. With too few, don't compute a score at all."
+     }
+    ],
+    "plan": [
+     "Cut the reference into equal shares.",
+     "Count shares with those same cuts, for both months.",
+     "Add up the PSI with a floor under each share.",
+     "Turn scores into words, and words into an alarm that waits.",
+     "Report each feature with its direction, and refuse tiny samples."
+    ],
+    "changes": [
+     {
+      "id": "measure-the-change",
+      "file": "drift.py",
+      "title": "Measure the change",
+      "within": "psi",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cuts = edges(reference, bins)\n    now_cuts = edges(current, bins)\n    total = 0.0\n    for then, now in zip(shares(reference, cuts), shares(current, now_cuts)):\n        then, now = max(then, FLOOR), max(now, FLOOR)\n        total += (now - then) * math.log(now / then)\n    return total\n",
+      "note": "Adds up the PSI over the bins.",
+      "flaw": "It cuts today's data at today's own cut points, so both sides always have equal shares and the score is always about 0. The alarm would never ring."
+     },
+     {
+      "id": "ring-only-when-it-lasts",
+      "file": "drift.py",
+      "title": "Ring only when it lasts",
+      "within": "alarm",
+      "replaces": [
+       "return False"
+      ],
+      "code": "\n    recent = history[-days:]\n    return len(recent) == days and all(entry == \"act\" for entry in recent)\n",
+      "note": "Needs enough days, all of them at “act”."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why wait three days? Isn't that three days of bad guesses?",
+     "points": [
+      {
+       "label": "One odd day is normal",
+       "any": [
+        "one day",
+        "odd day",
+        "festival*",
+        "rain",
+        "normal",
+        "blip*",
+        "noise"
+       ]
+      },
+      {
+       "label": "False alarms get muted, which costs more",
+       "any": [
+        "mute*",
+        "ignore*",
+        "false alarm*",
+        "trust",
+        "stop listening",
+        "tired"
+       ]
+      }
+     ],
+     "model": "One odd day is normal here: a festival or rain. If we ring for each, people mute the alarm, as they did before, and then nobody hears the real one. Three days is a small price for being believed."
+    },
+    {
+     "question": "PSI is 0.02 for every feature, but the model's errors doubled. How is that possible?",
+     "points": [
+      {
+       "label": "The meaning changed, not the inputs (concept drift)",
+       "any": [
+        "concept",
+        "meaning",
+        "relationship",
+        "same inputs",
+        "behav*",
+        "react*"
+       ]
+      },
+      {
+       "label": "Watch real results as well",
+       "any": [
+        "real result*",
+        "errors",
+        "labels",
+        "outcome*",
+        "actual",
+        "accuracy"
+       ]
+      }
+     ],
+     "model": "The inputs look the same, but what they lead to has changed: the same family now buys from a new shop. That's concept drift, and PSI can't see it, so we must also track the errors against actual orders."
+    },
+    {
+     "question": "The alarm rings. What are your first three steps?",
+     "points": [
+      {
+       "label": "Check the data isn't simply broken",
+       "any": [
+        "broken",
+        "pipeline",
+        "sensor",
+        "units",
+        "missing",
+        "bug",
+        "data is right",
+        "source"
+       ]
+      },
+      {
+       "label": "Find out what changed in the world",
+       "any": [
+        "what changed",
+        "why",
+        "world",
+        "ask",
+        "school",
+        "season",
+        "holiday*"
+       ]
+      },
+      {
+       "label": "Then retrain, adjust or wait",
+       "any": [
+        "retrain*",
+        "adjust*",
+        "fall back",
+        "wait",
+        "baseline",
+        "roll back"
+       ]
+      }
+     ],
+     "model": "First I'd check that the data isn't broken, for example a changed unit. Then I'd ask what changed in the world: holidays, prices. Only then would I retrain on recent weeks, or fall back to last week's demand until it settles."
+    }
+   ],
+   "write": [
+    "drift.py"
+   ]
+  },
+  "task": {
+   "id": "sim-drift-alarm",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Alarm That Cried Wolf",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Doodh Daily** delivers milk to 80,000 homes. A model guesses tomorrow's demand. In May it slowly went wrong, because schools had closed, and 9,000 litres were poured away before anyone noticed."
+    },
+    {
+     "type": "p",
+     "text": "Someone added an alarm on every feature. It rang 40 times in a week, mostly for tiny samples and one-day blips. By Thursday the team had muted it."
+    },
+    {
+     "type": "p",
+     "text": "You write `drift.py`: a fair measure of change, a rule for when to ring, and a message that tells the person on call what to look at."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`edges(reference, bins=5)` returns the inner cut points that split the reference values into equal shares, using `statistics.quantiles` with `method=\"inclusive\"`, without repeats.",
+      "`shares(values, cuts)` returns the share of values in each of the `len(cuts) + 1` bins. A value equal to a cut goes into the **lower** bin.",
+      "`psi(reference, current, bins=5)` adds up `(now − then) × ln(now / then)` over the bins, with shares below 0.001 raised to 0.001.",
+      "`status(score)` is `\"steady\"` below 0.1, `\"look\"` from 0.1 up to 0.25, and `\"act\"` from 0.25.",
+      "`alarm(history, days=3)` is True only when the last `days` entries are all `\"act\"`.",
+      "`report(reference, today, min_rows=100)` compares every feature of the reference. It returns `{feature: {\"psi\", \"status\", \"moved\"}}`. `moved` is `\"up\"`, `\"down\"` or `\"flat\"` by the medians. With fewer than `min_rows` values today, `psi` is None and the status is `\"too_few\"`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "litres, May against the reference",
+     "output": "psi about 0.0, steady, flat",
+     "explanation": "The amount per order hardly moved."
+    },
+    {
+     "input": "days_ordered, May against the reference",
+     "output": "psi far above 0.25, act, down",
+     "explanation": "This is the one that poured 9,000 litres away."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares May with the training month. Press Run.\"\"\"\nimport json\n\nfrom drift import alarm, edges, psi, report, shares, status\n\n\ndef load(name):\n    with open(f\"data/{name}.json\", encoding=\"utf-8\") as handle:\n        return json.load(handle)\n\n\nREFERENCE, MAY = load(\"reference\"), load(\"may\")\nfor feature, row in report(REFERENCE, MAY).items():\n    print(feature, row)\nprint(\"ring?\", alarm([\"look\", \"act\", \"act\", \"act\"]))\n",
+    "drift.py": "\"\"\"Notices when the world has moved away from the training data.\"\"\"\nimport math\nfrom statistics import median, quantiles\n\nFLOOR = 0.001\n\n\ndef edges(reference, bins=5):\n    # Your turn: inner cut points, equal shares, no repeats.\n    return []\n\n\ndef shares(values, cuts):\n    return [1.0]\n\n\ndef psi(reference, current, bins=5):\n    return 0.0\n\n\ndef status(score):\n    return \"steady\"\n\n\ndef alarm(history, days=3):\n    return False\n\n\ndef report(reference, today, min_rows=100):\n    return {}\n",
+    "data/reference.json": "{\"litres\":[0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5,1.5,0.5,2.25,1.25,3,2,1,2.75,1.75,0.75,2.5],\"days_ordered\":[15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18,23,28,17,22,27,16,21,26,15,20,25,30,19,24,29,18]}",
+    "data/may.json": "{\"litres\":[0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75,2.5,0.5,1.25,2,2.75,0.75,1.5,2.25,3,1,1.75],\"days_ordered\":[4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18,4,11,18]}"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Equal shares of the reference",
+     "test": "cuts = edges(list(range(1, 101)))\nexpect_equal(len(cuts), 4)\nexpect_close(shares(list(range(1, 101)), cuts), [0.2] * 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "No change gives 0, and May's absence is caught",
+     "test": "expect_close(psi(REFERENCE[\"litres\"], REFERENCE[\"litres\"]), 0.0)\nout = report(REFERENCE, MAY)[\"days_ordered\"]\nexpect_equal((out[\"status\"], out[\"moved\"]), (\"act\", \"down\"))\n"
+    },
+    {
+     "kind": "py",
+     "label": "It rings only when it lasts",
+     "test": "expect_equal([alarm([\"act\", \"act\", \"act\"]), alarm([\"act\", \"look\", \"act\", \"act\"]), alarm([\"act\", \"act\"])], [True, False, False])\n"
+    }
+   ],
+   "hints": [
+    "`quantiles(data, n=5, method=\"inclusive\")` gives four cut points. A set removes repeats.",
+    "`bisect_left(cuts, value)` gives the bin's number and puts a value on a cut into the lower bin.",
+    "`history[-days:]` may be shorter than `days`. Check its length before you ring."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data drift",
+    "PSI",
+    "alerting",
+    "monitoring"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-canary-pilot",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 75,
+   "title": "Release It to One Percent",
+   "company": "Rozgar Reels",
+   "hook": "Write the pilot that raises a new model from 1% to 100% of users, and pulls it back before anyone important notices.",
+   "skills": [
+    "canary release",
+    "rollback",
+    "stable splitting",
+    "guardrails"
+   ],
+   "question": {
+    "story": [
+     "**Rozgar Reels** shows short videos about jobs to 6 million people. A new ranking model went to everyone at once on a Friday. It crashed on old phones, and 40,000 people uninstalled the app that weekend.",
+     "Now every release must be gradual. But people do it by hand, at different speeds, and once somebody moved to 100% with 11 users in the sample.",
+     "You write `pilot.py`: who sees the new model, when to go on, when to wait and when to go back."
+    ],
+    "goals": [
+     "A bad model is stopped at a few percent.",
+     "The same person always sees the same version during a release.",
+     "Every decision can be explained the next morning."
+    ],
+    "must": [
+     "`bucket(user_id, salt)` gives a whole number from 0 to 9999, always the same for the same pair, spread evenly. Use SHA-256, not Python's `hash`.",
+     "`in_canary(user_id, salt, share)` is True for about `share` of users (0 to 1). Raising the share **never** removes someone who was in.",
+     "`judge(old, new, rules)` compares two dictionaries of `{\"requests\", \"errors\", \"p95_ms\"}` and returns `(decision, reason)`. The decision is `\"wait\"` when the new one has fewer than `rules[\"min_requests\"]`, `\"back\"` when a limit is broken, or `\"go\"`.",
+     "Limits: the new error rate may be at most the old one plus `max_extra_errors`, and the new `p95_ms` at most `max_slowdown` times the old. If a limit is broken so badly that there are more than `stop_errors` errors, go back **even with too few requests**.",
+     "`Release(stages)` starts at the first stage. `.step(decision)` moves it: `go` to the next stage (or `\"done\"` after the last), `wait` stays, `back` sets the share to 0 and the state to `\"rolled_back\"`, for good. It keeps `.log`, a list of `(share, decision)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why not a random number?"
+     },
+     {
+      "type": "p",
+      "text": "If each request flips a coin, one person sees both versions, and their app seems to change its mind. Turn the **user's id** into a number instead: the same id always gives the same number. Everyone below 100 of 10,000 is the first 1%."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "int(hashlib.sha256(f\"{salt}:{user_id}\".encode()).hexdigest(), 16) % 10_000",
+      "caption": "A new salt for each release, so it isn't always the same people who go first"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Python's `hash(\"asha\")` changes every time the program starts. Your 1% would be different people on every server."
+     },
+     {
+      "type": "h",
+      "text": "Going, waiting and going back"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Too little data:** wait. Eleven good requests prove nothing.",
+       "**Worse than the old one:** go back. Compare with the old model **now**, not with last month.",
+       "**On fire:** go back at once, however little data there is."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "What happened on Friday",
+      "any": [
+       "friday",
+       "happened",
+       "crash",
+       "uninstall",
+       "wrong"
+      ],
+      "answer": "Old phones crashed. Our tests used new ones. By Monday 40,000 people were gone."
+     },
+     {
+      "topic": "How much worse is acceptable",
+      "any": [
+       "worse",
+       "acceptable",
+       "limit",
+       "errors",
+       "slow"
+      ],
+      "answer": "Half a percent more errors, at most. And not more than 20% slower: people swipe away."
+     },
+     {
+      "topic": "Who should see it first",
+      "any": [
+       "first",
+       "who",
+       "users",
+       "staff",
+       "same people"
+      ],
+      "answer": "Real people, not only us. But not always the same ones: they get tired of being our testers."
+     },
+     {
+      "topic": "After a rollback",
+      "any": [
+       "after",
+       "rollback",
+       "again",
+       "back",
+       "next"
+      ],
+      "answer": "Then it's finished. A new try needs a new release, with a fix."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hours.json",
+      "about": "Three hours of numbers from a real release.",
+      "columns": [
+       {
+        "name": "requests",
+        "means": "Answered in that hour."
+       },
+       {
+        "name": "errors",
+        "means": "How many failed."
+       },
+       {
+        "name": "p95_ms",
+        "means": "95% of answers were faster than this."
+       }
+      ],
+      "preview": [
+       [
+        "hour",
+        "old errors",
+        "new errors",
+        "new p95"
+       ],
+       [
+        "1",
+        "40 of 10,000",
+        "1 of 90",
+        "180"
+       ],
+       [
+        "2",
+        "41 of 10,000",
+        "5 of 1,000",
+        "190"
+       ],
+       [
+        "3",
+        "39 of 10,000",
+        "61 of 1,000",
+        "210"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Error **rates**. The new model has far fewer requests, so its counts are always smaller."
+    ],
+    "ignore": [
+     "The hour itself."
+    ],
+    "traps": [
+     "61 errors look small beside 10,000 requests. They're 6% of the new model's.",
+     "The old model can have 0 requests at night."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "old 40/10000, new 5/1000, limit +0.5%",
+      "output": "go: 0.50% against 0.40%",
+      "why": "Worse, but inside the agreed limit."
+     },
+     {
+      "input": "new: 60 errors in 90 requests, stop_errors 25",
+      "output": "back, although there are too few requests",
+      "why": "Nobody waits for 500 requests when two in three fail."
+     }
+    ],
+    "bad": {
+     "output": "if new[\"errors\"] > old[\"errors\"]: roll_back()",
+     "why": "61 is less than 39? No: 61 of 1,000 against 39 of 10,000. Counts can't be compared when the groups differ in size."
+    }
+   },
+   "playground": [
+    {
+     "id": "all-at-once",
+     "label": "All at once",
+     "prompt": "Release to 100%",
+     "trace": [
+      {
+       "title": "Friday 18:00",
+       "text": "6,000,000 users",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Friday 18:20",
+       "text": "crash rate 9% on old phones",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone met the bug together."
+    },
+    {
+     "id": "by-hand",
+     "label": "By hand",
+     "prompt": "Raise it when it looks fine",
+     "trace": [
+      {
+       "title": "09:00",
+       "text": "1%, 11 requests, no errors",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "09:05",
+       "text": "“Looks good”, 100%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Eleven requests can't show a problem that hits one phone in ten."
+    },
+    {
+     "id": "with-the-pilot",
+     "label": "With the pilot",
+     "prompt": "1%, 5%, 25%, 100%, with rules",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "wait: 90 requests",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Hour 2",
+       "text": "go to 5%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Hour 3",
+       "text": "back: 6.1% errors against 0.4%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The bug met 60 people, not 6 million."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Users",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Who is split."
+     },
+     {
+      "label": "A stable split",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "split",
+       "bucket",
+       "hash"
+      ],
+      "why": "The same person, the same version."
+     },
+     {
+      "label": "The old and the new model",
+      "kinds": [
+       "model"
+      ],
+      "any": [
+       "new"
+      ],
+      "why": "Both run at once."
+     },
+     {
+      "label": "Rules to go, wait or go back",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "Agreed before the release."
+     },
+     {
+      "label": "The numbers they're judged on",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Errors and speed for both."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "6 million people",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Split by hashed id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Old model",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Go, wait or go back",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "data",
+       "text": "Errors and speed",
+       "x": 260,
+       "y": 170
+      },
+      {
+       "id": "n12",
+       "kind": "model",
+       "text": "New model",
+       "x": 480,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "e11",
+       "from": "n11",
+       "to": "n12"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n12"
+      },
+      {
+       "id": "x1",
+       "from": "n10",
+       "to": "n01"
+      },
+      {
+       "id": "x2",
+       "from": "n02",
+       "to": "n11"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bucket",
+       "hash",
+       "sha",
+       "salt"
+      ],
+      "answer": "`hashlib.sha256(f\"{salt}:{user_id}\".encode()).hexdigest()` is the same everywhere. Turn it into an int with base 16."
+     },
+     {
+      "any": [
+       "share",
+       "canary",
+       "in"
+      ],
+      "answer": "Someone is in when their bucket is below `share * 10000`. That way a larger share keeps everyone."
+     },
+     {
+      "any": [
+       "judge",
+       "wait",
+       "back",
+       "order"
+      ],
+      "answer": "Check the emergency first, then too few requests, then the normal limits."
+     },
+     {
+      "any": [
+       "rate",
+       "errors",
+       "zero"
+      ],
+      "answer": "Rate is errors divided by requests, and 0 when there are no requests."
+     },
+     {
+      "any": [
+       "step",
+       "stage",
+       "release",
+       "done"
+      ],
+      "answer": "Find the current share in the stages and move one on. After the last stage, the state is done."
+     }
+    ],
+    "plan": [
+     "Turn an id into a stable number with SHA-256.",
+     "Let in everyone below the line.",
+     "Compare error rates and speed with the old model.",
+     "Order the decisions: on fire, too few, broken, fine.",
+     "Move through the stages, and make a rollback final."
+    ],
+    "changes": [
+     {
+      "id": "give-each-person-a-number",
+      "file": "pilot.py",
+      "title": "Give each person a number",
+      "within": "bucket",
+      "replaces": [
+       "# Your turn: the same number every time, on every server.",
+       "return 0"
+      ],
+      "code": "\n    return hash(f\"{salt}:{user_id}\") % BUCKETS\n",
+      "note": "Turns the id and the salt into a number from 0 to 9999.",
+      "flaw": "Python's `hash` of a text is different each time the program starts, so each server puts the same person in a different group."
+     },
+     {
+      "id": "move-through-the-stages",
+      "file": "pilot.py",
+      "title": "Move through the stages",
+      "within": "step",
+      "replaces": [
+       "pass"
+      ],
+      "code": "\n        if self.state != \"running\":\n            return\n        self.log.append((self.share, decision))\n        if decision == \"back\":\n            self.share, self.state = 0, \"rolled_back\"\n        elif decision == \"go\":\n            place = self.stages.index(self.share)\n            if place + 1 < len(self.stages):\n                self.share = self.stages[place + 1]\n            else:\n                self.state = \"done\"\n",
+      "note": "Goes to the next stage, finishes, or rolls back for good."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why compare with the old model right now, and not with a fixed limit such as 1% errors?",
+     "points": [
+      {
+       "label": "Conditions change for both at once",
+       "any": [
+        "both",
+        "same conditions",
+        "at the same time",
+        "network",
+        "traffic",
+        "evening",
+        "outage"
+       ]
+      },
+      {
+       "label": "Only the difference is the new model's fault",
+       "any": [
+        "difference",
+        "fault",
+        "caused by",
+        "because of the new",
+        "fair"
+       ]
+      }
+     ],
+     "model": "If the network is bad this evening, both models have more errors, and a fixed limit would blame the new one. Comparing them at the same time leaves only the difference, which is the new model's fault."
+    },
+    {
+     "question": "At 1% everything looks good. What could still go wrong at 100%?",
+     "points": [
+      {
+       "label": "Load: far more traffic",
+       "any": [
+        "load",
+        "traffic",
+        "capacity",
+        "memory",
+        "slow*",
+        "scale"
+       ]
+      },
+      {
+       "label": "Rare users or phones not seen yet",
+       "any": [
+        "rare",
+        "old phones",
+        "not seen",
+        "small group*",
+        "other users",
+        "different"
+       ]
+      }
+     ],
+     "model": "Load, first: servers that manage 1% may fall over at 100%. And 1% may hold few people with rare phones, so a problem for a small group shows only later. That's why there are stages in between."
+    },
+    {
+     "question": "The product manager wants to skip from 5% to 100% because of a launch event. What do you say?",
+     "points": [
+      {
+       "label": "What the risk is, in numbers",
+       "any": [
+        "risk",
+        "40,000",
+        "million",
+        "how many",
+        "uninstall*"
+       ]
+      },
+      {
+       "label": "An alternative",
+       "any": [
+        "25%",
+        "shorter",
+        "faster",
+        "faster stage*",
+        "switch",
+        "instead",
+        "smaller step*",
+        "tomorrow",
+        "keep the old"
+       ]
+      }
+     ],
+     "model": "I'd show the risk: a fault at 100% meets six million people, and last time 40,000 left. Then I'd offer an alternative: an hour at 25% with the rollback ready, so we can still reach everyone before the event."
+    }
+   ],
+   "write": [
+    "pilot.py"
+   ]
+  },
+  "task": {
+   "id": "sim-canary-pilot",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Release It to One Percent",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Rozgar Reels** shows short videos about jobs to 6 million people. A new ranking model went to everyone at once on a Friday. It crashed on old phones, and 40,000 people uninstalled the app that weekend."
+    },
+    {
+     "type": "p",
+     "text": "Now every release must be gradual. But people do it by hand, at different speeds, and once somebody moved to 100% with 11 users in the sample."
+    },
+    {
+     "type": "p",
+     "text": "You write `pilot.py`: who sees the new model, when to go on, when to wait and when to go back."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`bucket(user_id, salt)` gives a whole number from 0 to 9999, always the same for the same pair, spread evenly. Use SHA-256, not Python's `hash`.",
+      "`in_canary(user_id, salt, share)` is True for about `share` of users (0 to 1). Raising the share **never** removes someone who was in.",
+      "`judge(old, new, rules)` compares two dictionaries of `{\"requests\", \"errors\", \"p95_ms\"}` and returns `(decision, reason)`. The decision is `\"wait\"` when the new one has fewer than `rules[\"min_requests\"]`, `\"back\"` when a limit is broken, or `\"go\"`.",
+      "Limits: the new error rate may be at most the old one plus `max_extra_errors`, and the new `p95_ms` at most `max_slowdown` times the old. If a limit is broken so badly that there are more than `stop_errors` errors, go back **even with too few requests**.",
+      "`Release(stages)` starts at the first stage. `.step(decision)` moves it: `go` to the next stage (or `\"done\"` after the last), `wait` stays, `back` sets the share to 0 and the state to `\"rolled_back\"`, for good. It keeps `.log`, a list of `(share, decision)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "old 40/10000, new 5/1000, limit +0.5%",
+     "output": "go: 0.50% against 0.40%",
+     "explanation": "Worse, but inside the agreed limit."
+    },
+    {
+     "input": "new: 60 errors in 90 requests, stop_errors 25",
+     "output": "back, although there are too few requests",
+     "explanation": "Nobody waits for 500 requests when two in three fail."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Replays a real release, hour by hour. Press Run.\"\"\"\nimport json\n\nfrom pilot import Release, bucket, in_canary, judge\n\nRULES = {\"min_requests\": 500, \"max_extra_errors\": 0.005, \"max_slowdown\": 1.2, \"stop_errors\": 25}\n\nif __name__ == \"__main__\":\n    with open(\"data/hours.json\", encoding=\"utf-8\") as handle:\n        hours = json.load(handle)\n    release = Release([0.01, 0.05, 0.25, 1.0])\n    for hour in hours:\n        decision, reason = judge(hour[\"old\"], hour[\"new\"], RULES)\n        release.step(decision)\n        print(f\"{decision}: {reason}. Now {release.share:.0%}, {release.state}\")\n",
+    "pilot.py": "\"\"\"Takes a new model from a few users to everyone, or back to nobody.\"\"\"\nimport hashlib\n\nBUCKETS = 10_000\n\n\ndef bucket(user_id, salt):\n    # Your turn: the same number every time, on every server.\n    return 0\n\n\ndef in_canary(user_id, salt, share):\n    return False\n\n\ndef judge(old, new, rules):\n    return \"go\", \"not checked\"\n\n\nclass Release:\n    def __init__(self, stages):\n        self.stages = list(stages)\n        self.share = self.stages[0]\n        self.state = \"running\"\n        self.log = []\n\n    def step(self, decision):\n        pass\n",
+    "data/hours.json": "[\n  {\"old\": {\"requests\": 10000, \"errors\": 40, \"p95_ms\": 175}, \"new\": {\"requests\": 90, \"errors\": 1, \"p95_ms\": 180}},\n  {\"old\": {\"requests\": 10000, \"errors\": 41, \"p95_ms\": 178}, \"new\": {\"requests\": 1000, \"errors\": 5, \"p95_ms\": 190}},\n  {\"old\": {\"requests\": 10000, \"errors\": 39, \"p95_ms\": 176}, \"new\": {\"requests\": 1000, \"errors\": 61, \"p95_ms\": 210}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same person always lands in the same place",
+     "test": "expect_equal(bucket(\"asha\", \"r1\"), bucket(\"asha\", \"r1\"))\ncheck(len({bucket(f\"u{i}\", \"r1\") for i in range(500)}) > 450, \"ids should spread out\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "About the right share gets in",
+     "test": "inside = sum(in_canary(f\"user-{i}\", \"r1\", 0.05) for i in range(20000)) / 20000\ncheck(abs(inside - 0.05) < 0.01, \"about 5%\", 0.05, inside)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The three hours go as they should",
+     "test": "def j(new, old=None):\n    return judge(old or {\"requests\": 10000, \"errors\": 40, \"p95_ms\": 175}, new, RULES)[0]\nexpect_equal([j({\"requests\": 90, \"errors\": 1, \"p95_ms\": 180}), j({\"requests\": 1000, \"errors\": 5, \"p95_ms\": 190}), j({\"requests\": 1000, \"errors\": 61, \"p95_ms\": 200})], [\"wait\", \"go\", \"back\"])\n"
+    }
+   ],
+   "hints": [
+    "Hash the text `salt:user_id`, turn the hex digest into a number and take it modulo 10,000.",
+    "Work out both error rates first. Decide whether a limit is broken, then think about the order: on fire, too few, broken, fine.",
+    "A finished release ignores every further step."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "canary release",
+    "rollback",
+    "stable splitting",
+    "guardrails"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-model-registry",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "Which Model Is Live?",
+   "company": "Sehat Kosh",
+   "hook": "Six people train models, nobody knows which one is answering patients. Build the registry that knows, and can go back in one line.",
+   "skills": [
+    "model registry",
+    "quality gates",
+    "lineage",
+    "audit"
+   ],
+   "question": {
+    "story": [
+     "**Sehat Kosh** sorts health questions for rural clinics: urgent, soon, or routine. Models live in a shared folder: `final.pkl`, `final2.pkl`, `final_really.pkl`.",
+     "In March someone copied the wrong file. For four days urgent questions from Marathi speakers were marked routine. When the clinics complained, nobody could say which model was running or what data it had learned from.",
+     "You write `registry.py`: every model gets a number and a birth certificate, none goes live without passing the gate **for every language**, and going back takes one call."
+    ],
+    "goals": [
+     "At any moment, one answer to “what's live?”.",
+     "A model that's worse for a small group can't slip through on a good average.",
+     "Every change of the live model has a name and a reason."
+    ],
+    "must": [
+     "`register(name, metrics, data, code)` returns a version: 1, 2, 3… for each name. `metrics` maps each group to a score, and must hold `\"all\"`. `data` is a list of rows; the registry keeps only its **fingerprint**: the same rows in any order give the same one.",
+     "Registering changes nothing about what's live. A saved version can never be changed, even through the dictionary that was passed in.",
+     "`gate(name, version, min_gain=0.0, max_drop=0.02)` returns a list of reasons to refuse; empty means it may go live. Against the live version, `all` must gain at least `min_gain`, and no group may fall by more than `max_drop`. A group the live version has and the new one lacks is a reason too. With nothing live, only the presence of `all` matters.",
+     "`promote(name, version, by, reason, force=False)` makes it live if the gate allows it, or raises `GateError` with the reasons. `force` skips the gate and is written into the log.",
+     "`rollback(name, by, reason)` returns to the version that was live before, and can be repeated further back. With nothing to go back to, it raises `RegistryError`.",
+     "`live(name)` is the version number or None. `log(name)` returns the changes in order: `{\"action\", \"version\", \"by\", \"reason\", \"forced\"}`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A birth certificate for each model"
+     },
+     {
+      "type": "p",
+      "text": "When something goes wrong, you need four answers: which model, trained on what, with which code, and who put it there. If any of them lives in someone's head, it's gone when they're on leave."
+     },
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "From 0.90 to 0.91 overall looks like progress. If 95% of questions are in Hindi, Marathi can fall from 0.88 to 0.60 and the average still rises. So the gate looks at **every group**."
+     },
+     {
+      "type": "h",
+      "text": "A fingerprint"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows = sorted(json.dumps(row, sort_keys=True) for row in data)\nhashlib.sha256(\"\\n\".join(rows).encode()).hexdigest()[:12]",
+      "caption": "Same rows, same fingerprint, in any order"
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "Going back needs a history, not one “previous” field. Two bad releases in a row happen."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What happened in March",
+      "any": [
+       "march",
+       "happened",
+       "wrong",
+       "marathi",
+       "four days",
+       "mistake"
+      ],
+      "answer": "A copied file. Four days. One child with a high fever waited until evening. That can't happen again."
+     },
+     {
+      "topic": "Small languages",
+      "any": [
+       "language",
+       "group",
+       "marathi",
+       "small",
+       "average"
+      ],
+      "answer": "Marathi and Gondi are small in numbers. They're also where the nearest doctor is furthest away."
+     },
+     {
+      "topic": "Emergencies",
+      "any": [
+       "emergency",
+       "force",
+       "skip",
+       "urgent",
+       "night"
+      ],
+      "answer": "Sometimes you must act at night, and I accept that. But then it must be written down who did it and why."
+     },
+     {
+      "topic": "The auditor",
+      "any": [
+       "audit",
+       "prove",
+       "record",
+       "log",
+       "law",
+       "who"
+      ],
+      "answer": "She asks two things: what was live on the 14th, and what was it trained on."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Three trained models with their scores.",
+      "columns": [
+       {
+        "name": "metrics",
+        "means": "Accuracy for everyone and for each language."
+       },
+       {
+        "name": "code",
+        "means": "The commit it was trained with."
+       }
+      ],
+      "preview": [
+       [
+        "run",
+        "all",
+        "hindi",
+        "marathi"
+       ],
+       [
+        "A",
+        "0.90",
+        "0.91",
+        "0.88"
+       ],
+       [
+        "B",
+        "0.91",
+        "0.94",
+        "0.60"
+       ],
+       [
+        "C",
+        "0.92",
+        "0.93",
+        "0.89"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The columns for each language, not only `all`."
+    ],
+    "ignore": [
+     "The file names in the old folder."
+    ],
+    "traps": [
+     "Run B has a better average and is the model from March.",
+     "A caller may change their dictionary after registering.",
+     "0.90 − 0.02 isn't exactly 0.88 in floating point."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "promote B after A",
+      "output": "GateError: marathi fell from 0.88 to 0.6",
+      "why": "The average went up, and the gate still says no."
+     },
+     {
+      "input": "promote A, C, then roll back twice",
+      "output": "A, then RegistryError",
+      "why": "Back to A works. There's nothing before A."
+     }
+    ],
+    "bad": {
+     "output": "shutil.copy(\"final_really.pkl\", \"live.pkl\")",
+     "why": "One line, no check, no name, no way back. This is what happened in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "look-at-the-average",
+     "label": "Look at the average",
+     "prompt": "Is `all` higher than before?",
+     "trace": [
+      {
+       "title": "B",
+       "text": "0.91 > 0.90, release",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Marathi clinics",
+       "text": "28% more urgent cases missed",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The average went up because the largest group did."
+    },
+    {
+     "id": "look-at-every-group",
+     "label": "Look at every group",
+     "prompt": "And no group may fall by more than 0.02",
+     "trace": [
+      {
+       "title": "B",
+       "text": "marathi 0.88 → 0.60, refused",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "C",
+       "text": "marathi 0.88 → 0.89, released",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One extra rule, and March doesn't happen."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Training runs",
+      "kinds": [
+       "app",
+       "data"
+      ],
+      "any": [
+       "train",
+       "run"
+      ],
+      "why": "Where models come from."
+     },
+     {
+      "label": "The registry",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "registry"
+      ],
+      "why": "Every version, for good."
+     },
+     {
+      "label": "A gate for every group",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "group",
+       "language"
+      ],
+      "why": "Averages hide people."
+     },
+     {
+      "label": "The live model",
+      "kinds": [
+       "model"
+      ],
+      "any": [
+       "live"
+      ],
+      "why": "Exactly one."
+     },
+     {
+      "label": "A log and a way back",
+      "kinds": [
+       "memory",
+       "check",
+       "human"
+      ],
+      "any": [
+       "log",
+       "back",
+       "audit"
+      ],
+      "why": "For the auditor, and for 2 a.m."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Training runs",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Registry of versions",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Gate for every language",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Live model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "human",
+       "text": "Auditor reads the log",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10"
+      },
+      {
+       "id": "x1",
+       "from": "n03",
+       "to": "n01",
+       "label": "roll back"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "stack",
+       "live",
+       "rollback",
+       "back"
+      ],
+      "answer": "A list of live versions works well: promote appends, rollback pops, live is the last."
+     },
+     {
+      "any": [
+       "gate",
+       "group",
+       "drop",
+       "marathi"
+      ],
+      "answer": "Go through the groups of the **live** version. Each must be in the new one and not fall too far."
+     },
+     {
+      "any": [
+       "fingerprint",
+       "data",
+       "order"
+      ],
+      "answer": "Turn each row into JSON with sorted keys, sort the rows, then hash them all."
+     },
+     {
+      "any": [
+       "copy",
+       "change",
+       "outside"
+      ],
+      "answer": "Dictionaries are shared, not copied. Use `copy.deepcopy` when storing and returning."
+     },
+     {
+      "any": [
+       "force",
+       "log",
+       "gate error"
+      ],
+      "answer": "Run the gate always. If there are reasons and no force, raise. Otherwise push, then write the log."
+     }
+    ],
+    "plan": [
+     "Fingerprint the data in a way that ignores order.",
+     "Store a deep copy of each version and return its number.",
+     "Write the gate over the live version's groups.",
+     "Promote through the gate, or by force with a note.",
+     "Keep a stack so going back works repeatedly, and log everything."
+    ],
+    "changes": [
+     {
+      "id": "fingerprint-the-data",
+      "file": "registry.py",
+      "title": "Fingerprint the data",
+      "within": "fingerprint",
+      "replaces": [
+       "# Your turn: the same rows in any order give the same text.",
+       "return \"\""
+      ],
+      "code": "\n    rows = sorted(json.dumps(row, sort_keys=True) for row in data)\n    return hashlib.sha256(\"\\n\".join(rows).encode()).hexdigest()[:12]\n",
+      "note": "Sorts the keys and the rows, so order doesn't matter."
+     },
+     {
+      "id": "add-the-gate",
+      "file": "registry.py",
+      "title": "Add the gate",
+      "within": "gate",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n        new = self._models[name][\"versions\"][version - 1][\"metrics\"]\n        old = self._models[name][\"versions\"][self.live(name) - 1][\"metrics\"]\n        return [f\"{group} fell\" for group in new if new[group] < old[group] - max_drop]\n",
+      "note": "Compares every group of the new version with the live one.",
+      "flaw": "It crashes when nothing is live, because `None - 1` is an error. It also walks the new version's groups, so a language that was never measured isn't noticed."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "You allow `force`. Isn't that a hole in the fence?",
+     "points": [
+      {
+       "label": "Emergencies happen, and people would go around it",
+       "any": [
+        "emergenc*",
+        "night",
+        "around",
+        "bypass",
+        "copy the file",
+        "outage"
+       ]
+      },
+      {
+       "label": "It's recorded, so it can be reviewed",
+       "any": [
+        "log*",
+        "record*",
+        "written",
+        "review*",
+        "who",
+        "name"
+       ]
+      }
+     ],
+     "model": "In an emergency people would go around the registry and copy a file, which is how March began. With force, it stays inside: the log shows who did it and why, and we can review it in the morning."
+    },
+    {
+     "question": "Gondi has only 40 test questions. Its score jumps by 0.05 from luck alone. What do you do with your 0.02 rule?",
+     "points": [
+      {
+       "label": "Small samples are noisy",
+       "any": [
+        "noise",
+        "noisy",
+        "luck",
+        "small sample*",
+        "40",
+        "chance",
+        "few"
+       ]
+      },
+      {
+       "label": "Collect more, or widen the rule with a warning",
+       "any": [
+        "collect",
+        "more question*",
+        "more data",
+        "wider",
+        "human",
+        "review",
+        "interval",
+        "looser"
+       ]
+      }
+     ],
+     "model": "With 40 questions a change of 0.05 can be pure luck, so the rule would refuse good models. I'd collect more Gondi questions first. Until then I'd use a wider limit for it and have a person read the cases that changed."
+    },
+    {
+     "question": "The auditor asks what was live on the 14th. Does your registry answer that?",
+     "points": [
+      {
+       "label": "Not yet: the log needs the time",
+       "any": [
+        "time",
+        "date",
+        "timestamp",
+        "when",
+        "not yet"
+       ]
+      },
+      {
+       "label": "And it must survive a restart: a database",
+       "any": [
+        "database",
+        "file",
+        "restart",
+        "saved",
+        "disk",
+        "permanent"
+       ]
+      }
+     ],
+     "model": "Not yet. The log has the order but no time, so I'd add a timestamp to each entry. And it lives in memory, so I'd keep it in a database where entries can be added but never changed."
+    }
+   ],
+   "write": [
+    "registry.py"
+   ]
+  },
+  "task": {
+   "id": "sim-model-registry",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Which Model Is Live?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sehat Kosh** sorts health questions for rural clinics: urgent, soon, or routine. Models live in a shared folder: `final.pkl`, `final2.pkl`, `final_really.pkl`."
+    },
+    {
+     "type": "p",
+     "text": "In March someone copied the wrong file. For four days urgent questions from Marathi speakers were marked routine. When the clinics complained, nobody could say which model was running or what data it had learned from."
+    },
+    {
+     "type": "p",
+     "text": "You write `registry.py`: every model gets a number and a birth certificate, none goes live without passing the gate **for every language**, and going back takes one call."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`register(name, metrics, data, code)` returns a version: 1, 2, 3… for each name. `metrics` maps each group to a score, and must hold `\"all\"`. `data` is a list of rows; the registry keeps only its **fingerprint**: the same rows in any order give the same one.",
+      "Registering changes nothing about what's live. A saved version can never be changed, even through the dictionary that was passed in.",
+      "`gate(name, version, min_gain=0.0, max_drop=0.02)` returns a list of reasons to refuse; empty means it may go live. Against the live version, `all` must gain at least `min_gain`, and no group may fall by more than `max_drop`. A group the live version has and the new one lacks is a reason too. With nothing live, only the presence of `all` matters.",
+      "`promote(name, version, by, reason, force=False)` makes it live if the gate allows it, or raises `GateError` with the reasons. `force` skips the gate and is written into the log.",
+      "`rollback(name, by, reason)` returns to the version that was live before, and can be repeated further back. With nothing to go back to, it raises `RegistryError`.",
+      "`live(name)` is the version number or None. `log(name)` returns the changes in order: `{\"action\", \"version\", \"by\", \"reason\", \"forced\"}`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "promote B after A",
+     "output": "GateError: marathi fell from 0.88 to 0.6",
+     "explanation": "The average went up, and the gate still says no."
+    },
+    {
+     "input": "promote A, C, then roll back twice",
+     "output": "A, then RegistryError",
+     "explanation": "Back to A works. There's nothing before A."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Registers three models and tries to release them. Press Run.\"\"\"\nimport json\n\nfrom registry import GateError, Registry, RegistryError\n\nwith open(\"data/runs.json\", encoding=\"utf-8\") as handle:\n    RUNS = json.load(handle)\n\nif __name__ == \"__main__\":\n    registry = Registry()\n    for run in RUNS:\n        version = registry.register(\"triage\", run[\"metrics\"], run[\"data\"], run[\"code\"])\n        try:\n            registry.promote(\"triage\", version, by=\"meera\", reason=f\"run {run['run']}\")\n            print(\"version\", version, \"is live\")\n        except GateError as error:\n            print(\"version\", version, \"refused:\", error)\n    registry.rollback(\"triage\", by=\"arjun\", reason=\"clinic complaint\")\n    print(\"live now:\", registry.live(\"triage\"))\n    for entry in registry.log(\"triage\"):\n        print(\"  \", entry)\n",
+    "registry.py": "\"\"\"Knows every model, which one is live, and how to go back.\"\"\"\nimport copy\nimport hashlib\nimport json\n\n\nclass RegistryError(Exception):\n    \"\"\"Something asked of the registry that it can't do.\"\"\"\n\n\nclass GateError(RegistryError):\n    \"\"\"A model that may not go live. The message says why.\"\"\"\n\n\ndef fingerprint(data):\n    # Your turn: the same rows in any order give the same text.\n    return \"\"\n\n\nclass Registry:\n    def __init__(self):\n        self._models = {}\n\n    def register(self, name, metrics, data, code):\n        return 1\n\n    def gate(self, name, version, min_gain=0.0, max_drop=0.02):\n        return []\n\n    def promote(self, name, version, by, reason, force=False):\n        pass\n\n    def rollback(self, name, by, reason):\n        pass\n\n    def live(self, name):\n        return None\n\n    def log(self, name):\n        return []\n",
+    "data/runs.json": "[\n  {\"run\": \"A\", \"code\": \"9f1c\", \"metrics\": {\"all\": 0.90, \"hindi\": 0.91, \"marathi\": 0.88}, \"data\": [{\"id\": 1}, {\"id\": 2}]},\n  {\"run\": \"B\", \"code\": \"b771\", \"metrics\": {\"all\": 0.91, \"hindi\": 0.94, \"marathi\": 0.60}, \"data\": [{\"id\": 2}, {\"id\": 1}]},\n  {\"run\": \"C\", \"code\": \"c020\", \"metrics\": {\"all\": 0.92, \"hindi\": 0.93, \"marathi\": 0.89}, \"data\": [{\"id\": 1}, {\"id\": 2}, {\"id\": 3}]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Versions count up for each name, and nothing goes live by itself",
+     "test": "r = Registry()\nexpect_equal([r.register(\"a\", {\"all\": 0.5}, [], \"x\"), r.register(\"a\", {\"all\": 0.6}, [], \"y\"), r.register(\"b\", {\"all\": 0.5}, [], \"z\")], [1, 2, 1])\nexpect_equal(r.live(\"a\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A better average can't hide a worse group",
+     "test": "r = Registry()\nfor run in RUNS: r.register(\"t\", run[\"metrics\"], run[\"data\"], run[\"code\"])\nr.promote(\"t\", 1, \"meera\", \"first\")\ncheck(any(\"marathi\" in reason for reason in r.gate(\"t\", 2)), \"name the group that fell\")\nexpect_equal(r.gate(\"t\", 3), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Going back returns the version before",
+     "test": "r = Registry()\nfor run in RUNS: r.register(\"t\", run[\"metrics\"], run[\"data\"], run[\"code\"])\nr.promote(\"t\", 1, \"m\", \"a\"); r.promote(\"t\", 3, \"m\", \"b\"); r.rollback(\"t\", \"m\", \"complaint\")\nexpect_equal(r.live(\"t\"), 1)\nexpect_equal([e[\"action\"] for e in r.log(\"t\")], [\"promote\", \"promote\", \"rollback\"])\n"
+    }
+   ],
+   "hints": [
+    "Keep a stack of live versions for each name. Promoting pushes, going back pops, the top is live.",
+    "Copy the metrics with `copy.deepcopy` when they come in **and** when they go out.",
+    "Compare with a tiny tolerance: `0.90 - 0.02` is 0.88 plus dust."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "model registry",
+    "quality gates",
+    "lineage",
+    "audit"
+   ]
+  }
+ }
+];

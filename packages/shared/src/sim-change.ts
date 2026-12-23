@@ -13,6 +13,17 @@ export type DiffLine = { kind: "same" | "add" | "remove"; text: string };
 const trimEnd = (text: string) => text.replace(/\s+$/, "");
 const body = (code: string) => trimEnd(code.replace(/^\n+/, "")).split("\n");
 
+/** The lines of one function: from its `def` to the next line that isn't inside it. */
+function spanOf(lines: string[], name: string): [number, number] {
+  const start = lines.findIndex((line) => new RegExp(`^\\s*def ${name}\\b`).test(line));
+  if (start < 0) return [0, lines.length];
+  const depth = /^\s*/.exec(lines[start] ?? "")?.[0].length ?? 0;
+  const stop = lines.findIndex(
+    (line, i) => i > start && line.trim() !== "" && (/^\s*/.exec(line)?.[0].length ?? 0) <= depth,
+  );
+  return [start, stop < 0 ? lines.length : stop];
+}
+
 /** Whether a line means enough to anchor on: a lone bracket or `else:` is in every file. */
 const telling = (line: string) => line.trim().length > 6 && !/^\s*(#|return$|else:$)/.test(line);
 
@@ -22,16 +33,19 @@ const telling = (line: string) => line.trim().length > 6 && !/^\s*(#|return$|els
  */
 export function placeChange(
   text: string,
-  change: Pick<AssistantChange, "code" | "replaces">,
+  change: Pick<AssistantChange, "code" | "replaces" | "within">,
 ): { after: string; how: "replaced" | "started" | "added" | "already" } {
   const lines = text.split("\n");
+  const [first, end] = change.within ? spanOf(lines, change.within) : [0, lines.length];
   const added = body(change.code);
   if (added.every((line) => !line.trim() || lines.some((have) => trimEnd(have) === trimEnd(line))))
     return { after: text, how: "already" };
   const wanted = new Set(
     (change.replaces ?? added.filter(telling)).map((line) => line.trim()).filter(Boolean),
   );
-  const hits = lines.flatMap((line, i) => (wanted.has(line.trim()) ? [i] : []));
+  const hits = lines.flatMap((line, i) =>
+    i >= first && i < end && wanted.has(line.trim()) ? [i] : [],
+  );
   const from = hits[0];
   const to = hits.at(-1);
   // Lines that match far apart aren't one block; replacing everything between would eat work.
@@ -40,12 +54,12 @@ export function placeChange(
       after: [...lines.slice(0, from), ...added, ...lines.slice(to + 1)].join("\n"),
       how: "replaced",
     };
-  const marker = lines.findIndex((line) => YOUR_TURN.test(line));
+  const marker = lines.findIndex((line, i) => i >= first && i < end && YOUR_TURN.test(line));
   if (marker >= 0) {
-    let end = marker + 1;
-    while (end < lines.length && /^\s*#/.test(lines[end] ?? "")) end++;
+    let after = marker + 1;
+    while (after < lines.length && /^\s*#/.test(lines[after] ?? "")) after++;
     return {
-      after: [...lines.slice(0, marker), ...added, ...lines.slice(end)].join("\n"),
+      after: [...lines.slice(0, marker), ...added, ...lines.slice(after)].join("\n"),
       how: "started",
     };
   }

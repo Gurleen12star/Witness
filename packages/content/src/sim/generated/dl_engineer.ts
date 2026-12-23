@@ -2,4 +2,1879 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-stuck-training",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "The Network That Won't Learn",
+   "company": "Patta Doctor",
+   "hook": "A leaf-disease network has sat at 50% for two weeks. Five things are wrong in its training loop. Find all five.",
+   "skills": [
+    "debugging training",
+    "gradients",
+    "early stopping",
+    "numpy"
+   ],
+   "question": {
+    "story": [
+     "**Patta Doctor** tells farmers what's wrong with a leaf. A new network was meant to double the number of diseases it knows. After two weeks of training, it still guesses.",
+     "The engineer who wrote it has left. The code runs, no error appears, and the loss is a flat line. “It just doesn't learn,” says the team.",
+     "The network here is tiny, so that you can see everything. Its loop has **five faults**. You repair `train.py`."
+    ],
+    "goals": [
+     "The loss falls, and the network gets new examples right.",
+     "The next person can tell from the output if training is healthy."
+    ],
+    "must": [
+     "`scale(X, stats=None)` returns `(scaled, stats)`. Without stats it learns the mean and spread of each column; with stats it only applies them. A spread of 0 counts as 1.",
+     "`batches(n, size, rng)` returns lists of indices that together hold every number from 0 to n−1 exactly once, in a **new** order each time. The last batch may be smaller.",
+     "`train(net, X, y, epochs, size, rate, seed)` returns the average loss of each epoch. For each batch: clear old gradients, go forward, go backward, then step.",
+     "`net.step(rate)` moves the weights **against** the gradient. The backward pass gives sums, so the step uses the batch's **average**: `train` divides the rate by the number of examples in the batch.",
+     "`stop_at(losses, patience)` returns the index of the best loss once `patience` later epochs failed to beat it, or None while it's too early to stop."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four steps, always in this order"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Clear** the gradients. They add up otherwise.",
+       "**Forward:** guess and measure the loss.",
+       "**Backward:** find each weight's share of the blame.",
+       "**Step:** move each weight a little, against its slope."
+      ],
+      "ordered": true
+     },
+     {
+      "type": "h",
+      "text": "Signs of each illness"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Loss climbs steadily:** stepping uphill, a sign the wrong way round.",
+       "**Loss falls and then goes wild:** gradients never cleared.",
+       "**Flat from the start:** inputs huge, so the units are stuck at their limits.",
+       "**Falls in training, useless in the test:** the examples always come in the same order, or the test was scaled differently."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "Before anything else, try to overfit four examples. A healthy network can learn four by heart. If it can't, the loop is broken, not the data."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What was tried",
+      "any": [
+       "tried",
+       "already",
+       "changed",
+       "attempt",
+       "two weeks"
+      ],
+      "answer": "More layers, more data, a bigger machine. Three weeks of rent for that machine, too."
+     },
+     {
+      "topic": "What the inputs are",
+      "any": [
+       "input",
+       "data",
+       "feature",
+       "numbers",
+       "pixel"
+      ],
+      "answer": "Leaf area in square millimetres, so thousands, and a colour value from 0 to 1."
+     },
+     {
+      "topic": "When to stop",
+      "any": [
+       "stop",
+       "long",
+       "epochs",
+       "enough",
+       "overnight"
+      ],
+      "answer": "It runs overnight and we pay by the hour. If it isn't getting better, I'd like it to stop by itself."
+     },
+     {
+      "topic": "Who runs it next",
+      "any": [
+       "next",
+       "who",
+       "maintain",
+       "team",
+       "person"
+      ],
+      "answer": "An intern in January. She should be able to see if it's healthy."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/leaves.json",
+      "about": "40 leaves with two measurements.",
+      "columns": [
+       {
+        "name": "area",
+        "means": "Square mm, from 800 to 4,000."
+       },
+       {
+        "name": "yellow",
+        "means": "Share of yellow, 0 to 1."
+       },
+       {
+        "name": "sick",
+        "means": "1 if the leaf was diseased."
+       }
+      ],
+      "preview": [
+       [
+        "area",
+        "yellow",
+        "sick"
+       ],
+       [
+        "1200",
+        "0.72",
+        "1"
+       ],
+       [
+        "3100",
+        "0.10",
+        "0"
+       ],
+       [
+        "2050",
+        "0.55",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The sizes of the two columns. One is thousands of times larger."
+    ],
+    "ignore": [
+     "How the network is written. `net.py` is correct."
+    ],
+    "traps": [
+     "A test set scaled with its own mean and spread.",
+     "The rows are sorted by illness, so batches without shuffling hold only one kind."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Healthy training",
+      "output": "0.69, 0.55, 0.41, 0.30, 0.22 …",
+      "why": "It starts near 0.69, which is a coin toss, and falls."
+     },
+     {
+      "input": "stop_at([5, 4, 3, 3.5, 3.6], patience=2)",
+      "output": "2",
+      "why": "Two epochs failed to beat 3, so stop and keep epoch 2."
+     }
+    ],
+    "bad": {
+     "output": "“Let's add two more layers.”",
+     "why": "The loop can't train even four examples. A bigger network has the same broken loop and a bigger bill."
+    },
+    "tools": [
+     {
+      "name": "net.forward(X, y)",
+      "does": "Guesses and remembers what backward needs.",
+      "returns": "the average loss"
+     },
+     {
+      "name": "net.backward()",
+      "does": "Adds this batch's gradient sums to net.grads.",
+      "returns": "nothing"
+     },
+     {
+      "name": "net.clear()",
+      "does": "Sets net.grads to zero.",
+      "returns": "nothing"
+     }
+    ]
+   },
+   "playground": [
+    {
+     "id": "as-it-was-left",
+     "label": "As it was left",
+     "prompt": "The loop you inherited",
+     "trace": [
+      {
+       "title": "Epoch 1",
+       "text": "loss 0.69",
+       "tokens": 0,
+       "ms": 30
+      },
+      {
+       "title": "Epoch 10",
+       "text": "loss 7.4",
+       "tokens": 0,
+       "ms": 30,
+       "bad": true
+      },
+      {
+       "title": "Epoch 20",
+       "text": "loss nan",
+       "tokens": 0,
+       "ms": 30,
+       "bad": true
+      }
+     ],
+     "lesson": "The loss goes up. A network that's only badly designed gets stuck; it doesn't get worse."
+    },
+    {
+     "id": "only-the-sign-repaired",
+     "label": "Only the sign repaired",
+     "prompt": "Step against the gradient",
+     "trace": [
+      {
+       "title": "Epoch 1",
+       "text": "loss 0.69",
+       "tokens": 0,
+       "ms": 30
+      },
+      {
+       "title": "Epoch 20",
+       "text": "loss 0.68",
+       "tokens": 0,
+       "ms": 30,
+       "bad": true
+      }
+     ],
+     "lesson": "It no longer explodes, and it doesn't learn: an area of 3,000 pushes every unit to its limit."
+    },
+    {
+     "id": "everything-repaired",
+     "label": "Everything repaired",
+     "prompt": "Scaled, shuffled, cleared, averaged, downhill",
+     "trace": [
+      {
+       "title": "Epoch 1",
+       "text": "loss 0.66",
+       "tokens": 0,
+       "ms": 30
+      },
+      {
+       "title": "Epoch 20",
+       "text": "loss 0.21",
+       "tokens": 0,
+       "ms": 30
+      },
+      {
+       "title": "Epoch 60",
+       "text": "loss 0.09",
+       "tokens": 0,
+       "ms": 30
+      }
+     ],
+     "lesson": "The same small network, the same data."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training data",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "What it learns from."
+     },
+     {
+      "label": "Scaling that's learned once",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "scal"
+      ],
+      "why": "And reused for the test."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Forward and backward."
+     },
+     {
+      "label": "The four steps in order",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "clear",
+       "forward",
+       "step"
+      ],
+      "why": "Clear, forward, backward, step."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "Stop when it no longer improves."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Leaves",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Scale once",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Clear, forward, backward, step",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Small network",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Stop after 5 bad epochs",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n02",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "mean",
+       "stats",
+       "axis"
+      ],
+      "answer": "`X.mean(axis=0)` gives one mean for each column. If stats are given, use them and learn nothing."
+     },
+     {
+      "any": [
+       "batch",
+       "shuffle",
+       "order"
+      ],
+      "answer": "`rng.permutation(n)` gives a new order. Step through it from 0 to n, not n - size."
+     },
+     {
+      "any": [
+       "sign",
+       "step",
+       "uphill",
+       "rate"
+      ],
+      "answer": "`net.step(rate)` already subtracts. Passing `-rate` makes it climb."
+     },
+     {
+      "any": [
+       "clear",
+       "gradient",
+       "add"
+      ],
+      "answer": "`backward` adds to the gradients on purpose. Call `net.clear()` at the start of every batch."
+     },
+     {
+      "any": [
+       "sum",
+       "average",
+       "divide"
+      ],
+      "answer": "The gradients are sums over the batch, so divide the rate by how many examples it has."
+     }
+    ],
+    "plan": [
+     "Overfit four leaves first, to prove the loop is what's broken.",
+     "Repair scaling: each column, learned once.",
+     "Repair the batches: shuffled and complete.",
+     "Put the four steps in order: clear, forward, backward, step.",
+     "Average the step and the reported loss, then add early stopping."
+    ],
+    "changes": [
+     {
+      "id": "turn-the-step-around",
+      "file": "train.py",
+      "title": "Turn the step around",
+      "within": "train",
+      "replaces": [
+       "net.step(-rate)"
+      ],
+      "code": "\n            net.step(rate / len(index))\n",
+      "note": "Steps against the gradient, averaged over the batch."
+     },
+     {
+      "id": "shuffle-the-batches",
+      "file": "train.py",
+      "title": "Shuffle the batches",
+      "within": "batches",
+      "replaces": [
+       "order = np.arange(n)",
+       "return [list(order[i:i + size]) for i in range(0, n - size, size)]"
+      ],
+      "code": "\n    order = np.random.default_rng(0).permutation(n)\n    return [list(order[i:i + size]) for i in range(0, n, size)]\n",
+      "note": "Uses a shuffled order and keeps the last leaves.",
+      "flaw": "It makes a new generator with the same seed on every call, so every epoch has exactly the same order. Use the `rng` that's passed in."
+     },
+     {
+      "id": "scale-each-column-once",
+      "file": "train.py",
+      "title": "Scale each column once",
+      "within": "scale",
+      "replaces": [
+       "stats = (X.mean(), X.std())",
+       "return (X - stats[0]) / stats[1], stats"
+      ],
+      "code": "\n    if stats is None:\n        spread = X.std(axis=0)\n        stats = (X.mean(axis=0), np.where(spread == 0, 1.0, spread))\n    return (X - stats[0]) / stats[1], stats\n",
+      "note": "One mean and spread for each column, learned from training data only."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How did you know the loop was broken and not the network's design?",
+     "points": [
+      {
+       "label": "It couldn't learn even a few examples",
+       "any": [
+        "few examples",
+        "four",
+        "overfit",
+        "by heart",
+        "memori*",
+        "small set"
+       ]
+      },
+      {
+       "label": "The loss went up or stayed exactly flat",
+       "any": [
+        "went up",
+        "climb*",
+        "flat",
+        "nan",
+        "explod*",
+        "rises"
+       ]
+      }
+     ],
+     "model": "I tried to make it learn four leaves by heart, and it couldn't. Any healthy network can do that. The loss was also climbing, which a bad design doesn't cause: a wrong sign does."
+    },
+    {
+     "question": "Why must the test use the training mean and spread?",
+     "points": [
+      {
+       "label": "In use there may be only one leaf",
+       "any": [
+        "one leaf",
+        "single",
+        "one at a time",
+        "in use",
+        "production",
+        "real use"
+       ]
+      },
+      {
+       "label": "The network learned with those numbers",
+       "any": [
+        "learned with",
+        "same scale",
+        "same numbers",
+        "consistent",
+        "trained",
+        "means something different"
+       ]
+      }
+     ],
+     "model": "The network learned what a value of 1.2 means on the training scale, so new leaves need the same scale. And in real use there's one leaf at a time, which has no spread of its own."
+    },
+    {
+     "question": "What would you print so the intern can see that training is healthy?",
+     "points": [
+      {
+       "label": "Training and validation loss",
+       "any": [
+        "validation",
+        "both losses",
+        "training loss",
+        "loss"
+       ]
+      },
+      {
+       "label": "Gradient sizes, or accuracy on a few examples",
+       "any": [
+        "gradient*",
+        "accuracy",
+        "norm",
+        "examples",
+        "weights",
+        "speed"
+       ]
+      }
+     ],
+     "model": "Training and validation loss side by side for each epoch, plus the size of the gradients. If the first starts near 0.69 and both fall, it's healthy. If the gradients are 0 or enormous, something's broken."
+    }
+   ],
+   "write": [
+    "train.py"
+   ]
+  },
+  "task": {
+   "id": "sim-stuck-training",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Network That Won't Learn",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Patta Doctor** tells farmers what's wrong with a leaf. A new network was meant to double the number of diseases it knows. After two weeks of training, it still guesses."
+    },
+    {
+     "type": "p",
+     "text": "The engineer who wrote it has left. The code runs, no error appears, and the loss is a flat line. “It just doesn't learn,” says the team."
+    },
+    {
+     "type": "p",
+     "text": "The network here is tiny, so that you can see everything. Its loop has **five faults**. You repair `train.py`."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`scale(X, stats=None)` returns `(scaled, stats)`. Without stats it learns the mean and spread of each column; with stats it only applies them. A spread of 0 counts as 1.",
+      "`batches(n, size, rng)` returns lists of indices that together hold every number from 0 to n−1 exactly once, in a **new** order each time. The last batch may be smaller.",
+      "`train(net, X, y, epochs, size, rate, seed)` returns the average loss of each epoch. For each batch: clear old gradients, go forward, go backward, then step.",
+      "`net.step(rate)` moves the weights **against** the gradient. The backward pass gives sums, so the step uses the batch's **average**: `train` divides the rate by the number of examples in the batch.",
+      "`stop_at(losses, patience)` returns the index of the best loss once `patience` later epochs failed to beat it, or None while it's too early to stop."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Healthy training",
+     "output": "0.69, 0.55, 0.41, 0.30, 0.22 …",
+     "explanation": "It starts near 0.69, which is a coin toss, and falls."
+    },
+    {
+     "input": "stop_at([5, 4, 3, 3.5, 3.6], patience=2)",
+     "output": "2",
+     "explanation": "Two epochs failed to beat 3, so stop and keep epoch 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Trains on 30 leaves and tests on 10. Press Run.\"\"\"\nimport json\n\nimport numpy as np\n\nfrom net import Net\nfrom train import batches, scale, stop_at, train\n\nwith open(\"data/leaves.json\", encoding=\"utf-8\") as handle:\n    LEAVES = json.load(handle)\nX = np.array([[leaf[\"area\"], leaf[\"yellow\"]] for leaf in LEAVES], dtype=float)\nY = np.array([leaf[\"sick\"] for leaf in LEAVES], dtype=float)\nTEST = np.arange(len(Y)) % 4 == 0\n\nif __name__ == \"__main__\":\n    scaled, stats = scale(X[~TEST])\n    net = Net(2, 6, seed=1)\n    losses = train(net, scaled, Y[~TEST], epochs=60, size=8, rate=0.8, seed=0)\n    print(\"losses:\", [round(float(v), 2) for v in losses[::10]])\n    right = np.mean((net.predict(scale(X[TEST], stats)[0]) > 0.5) == Y[TEST])\n    print(\"right on new leaves:\", right)\n",
+    "net.py": "\"\"\"A tiny network, written out so nothing is hidden. This file is correct.\"\"\"\nimport numpy as np\n\n\nclass Net:\n    def __init__(self, inputs, hidden, seed=0):\n        rng = np.random.default_rng(seed)\n        self.weights = {\n            \"W1\": rng.normal(0, 1 / np.sqrt(inputs), (inputs, hidden)), \"b1\": np.zeros(hidden),\n            \"W2\": rng.normal(0, 1 / np.sqrt(hidden), hidden), \"b2\": np.zeros(()),\n        }\n        self.clear()\n\n    def clear(self):\n        self.grads = {name: np.zeros_like(w) for name, w in self.weights.items()}\n\n    def predict(self, X):\n        w = self.weights\n        self.X, self.h = X, np.tanh(X @ w[\"W1\"] + w[\"b1\"])\n        self.p = 1 / (1 + np.exp(-np.clip(self.h @ w[\"W2\"] + w[\"b2\"], -60, 60)))\n        return self.p\n\n    def forward(self, X, y):\n        p = np.clip(self.predict(X), 1e-9, 1 - 1e-9)\n        self.y = y\n        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))\n\n    def backward(self):\n        dz = self.p - self.y                                   # one number per example\n        dh = np.outer(dz, self.weights[\"W2\"]) * (1 - self.h ** 2)\n        self.grads[\"W2\"] = self.grads[\"W2\"] + self.h.T @ dz    # sums over the batch\n        self.grads[\"b2\"] = self.grads[\"b2\"] + dz.sum()\n        self.grads[\"W1\"] = self.grads[\"W1\"] + self.X.T @ dh\n        self.grads[\"b1\"] = self.grads[\"b1\"] + dh.sum(axis=0)\n\n    def step(self, rate):\n        for name in self.weights:\n            self.weights[name] = self.weights[name] - rate * self.grads[name]\n",
+    "train.py": "\"\"\"The training loop you inherited. Five things are wrong in this file.\"\"\"\nimport numpy as np\n\n\ndef scale(X, stats=None):\n    stats = (X.mean(), X.std())\n    return (X - stats[0]) / stats[1], stats\n\n\ndef batches(n, size, rng):\n    order = np.arange(n)\n    return [list(order[i:i + size]) for i in range(0, n - size, size)]\n\n\ndef train(net, X, y, epochs, size, rate, seed):\n    rng = np.random.default_rng(seed)\n    losses = []\n    for _ in range(epochs):\n        total = 0.0\n        for index in batches(len(y), size, rng):\n            total += net.forward(X[index], y[index])\n            net.backward()\n            net.step(-rate)\n        losses.append(total)\n    return losses\n\n\ndef stop_at(losses, patience):\n    return None\n",
+    "data/leaves.json": "[{\"area\":800,\"yellow\":0.5,\"sick\":1},{\"area\":1531,\"yellow\":0.87,\"sick\":1},{\"area\":2262,\"yellow\":0.79,\"sick\":1},{\"area\":2993,\"yellow\":0.71,\"sick\":1},{\"area\":3724,\"yellow\":0.63,\"sick\":1},{\"area\":1255,\"yellow\":0.55,\"sick\":1},{\"area\":1986,\"yellow\":0.92,\"sick\":1},{\"area\":2717,\"yellow\":0.84,\"sick\":1},{\"area\":3448,\"yellow\":0.76,\"sick\":1},{\"area\":979,\"yellow\":0.68,\"sick\":1},{\"area\":1710,\"yellow\":0.6,\"sick\":1},{\"area\":2441,\"yellow\":0.52,\"sick\":1},{\"area\":3172,\"yellow\":0.89,\"sick\":1},{\"area\":3903,\"yellow\":0.81,\"sick\":1},{\"area\":1434,\"yellow\":0.73,\"sick\":1},{\"area\":2165,\"yellow\":0.65,\"sick\":1},{\"area\":2896,\"yellow\":0.57,\"sick\":1},{\"area\":3627,\"yellow\":0.94,\"sick\":1},{\"area\":1158,\"yellow\":0.86,\"sick\":1},{\"area\":1889,\"yellow\":0.78,\"sick\":1},{\"area\":2620,\"yellow\":0.15,\"sick\":0},{\"area\":3351,\"yellow\":0.06,\"sick\":0},{\"area\":882,\"yellow\":0.35,\"sick\":0},{\"area\":1613,\"yellow\":0.26,\"sick\":0},{\"area\":2344,\"yellow\":0.17,\"sick\":0},{\"area\":3075,\"yellow\":0.08,\"sick\":0},{\"area\":3806,\"yellow\":0.37,\"sick\":0},{\"area\":1337,\"yellow\":0.28,\"sick\":0},{\"area\":2068,\"yellow\":0.19,\"sick\":0},{\"area\":2799,\"yellow\":0.1,\"sick\":0},{\"area\":3530,\"yellow\":0.39,\"sick\":0},{\"area\":1061,\"yellow\":0.3,\"sick\":0},{\"area\":1792,\"yellow\":0.21,\"sick\":0},{\"area\":2523,\"yellow\":0.12,\"sick\":0},{\"area\":3254,\"yellow\":0.41,\"sick\":0},{\"area\":3985,\"yellow\":0.32,\"sick\":0},{\"area\":1516,\"yellow\":0.23,\"sick\":0},{\"area\":2247,\"yellow\":0.14,\"sick\":0},{\"area\":2978,\"yellow\":0.05,\"sick\":0},{\"area\":3709,\"yellow\":0.34,\"sick\":0}]"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Each column gets its own scale",
+     "test": "scaled, _ = scale(X)\nexpect_close(scaled.mean(axis=0), [0, 0], tol=1e-9)\nexpect_close(scaled.std(axis=0), [1, 1], tol=1e-9)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The loss falls",
+     "test": "losses = train(Net(2, 6, seed=1), scale(X)[0], Y, epochs=40, size=8, rate=0.8, seed=0)\ncheck(losses[-1] < losses[0] / 2, \"the loss should at least halve\", None, [round(float(v), 3) for v in losses[::8]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every leaf is used once in each epoch",
+     "test": "got = batches(10, 4, np.random.default_rng(0))\nexpect_equal(sorted(i for batch in got for i in batch), list(range(10)))\nexpect_equal([len(batch) for batch in got], [4, 4, 2])\n"
+    }
+   ],
+   "hints": [
+    "Read `scale` first: `X.mean()` without an axis mixes millimetres with shares, and `stats` is overwritten even when it's given.",
+    "`rng.permutation(n)` shuffles. Check the range too: `n - size` drops the last leaves.",
+    "In the loop: where are old gradients cleared, which way does `-rate` go, and is it a sum or an average?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "debugging training",
+    "gradients",
+    "early stopping",
+    "numpy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-window-shopping",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 75,
+   "title": "Shapes, Strides and Silent Errors",
+   "company": "Rangoli AI",
+   "hook": "Write the convolution and pooling layers of a pattern finder, and a checker that catches shape mistakes before training starts.",
+   "skills": [
+    "convolution",
+    "output shapes",
+    "parameter counts",
+    "vectorised numpy"
+   ],
+   "question": {
+    "story": [
+     "**Rangoli AI** recognises regional textile patterns for a museum. The network trains for nine hours, and twice it crashed at the last layer with “mat1 and mat2 shapes cannot be multiplied”.",
+     "Someone “fixed” it by resizing everything to 224 pixels. Now it runs, and the fine Ikat patterns are gone. A silent error is worse than a loud one.",
+     "You write `layers.py`: the two layers themselves, and a planner that says every shape and every weight count **before** a single hour is spent."
+    ],
+    "goals": [
+     "Shape mistakes are found in a second, with the layer's name.",
+     "The layers give exactly what the formula says, for any stride and padding."
+    ],
+    "must": [
+     "`out_size(n, kernel, stride=1, padding=0)` returns the output length. It raises `ValueError` when the window doesn't fit or the stride is below 1.",
+     "`conv2d(images, kernels, bias, stride=1, padding=0)`: images are `(batch, channels, height, width)`, kernels `(filters, channels, k, k)`, bias `(filters,)`. The result is `(batch, filters, h, w)`. Kernels aren't flipped.",
+     "`max_pool(images, k)` takes the largest value of each `k × k` block, with stride `k`; leftover edges are dropped.",
+     "`plan(input_shape, layers)` takes `(channels, height, width)` and returns one row for each layer: `{\"name\", \"shape\", \"weights\"}`. Layers are `(\"conv\", filters, k, stride, padding)`, `(\"pool\", k)`, `(\"flat\",)` and `(\"dense\", units)`. Biases count as weights.",
+     "A mistake in the plan raises `ValueError` whose message holds the layer's number and kind, such as `layer 3 (pool)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How big is the result?"
+     },
+     {
+      "type": "formula",
+      "text": "out = ⌊(n + 2·padding − kernel) / stride⌋ + 1"
+     },
+     {
+      "type": "p",
+      "text": "A 28-pixel row with a window of 5: the window can start in 24 places. With padding 2 it's 28 again."
+     },
+     {
+      "type": "h",
+      "text": "One filter, all channels"
+     },
+     {
+      "type": "p",
+      "text": "A colour image has 3 channels, so a 3×3 filter really has 3×3×3 = 27 weights and one bias. It adds up all three channels into **one** new map. 16 filters make 16 maps and 16 × 28 = 448 weights."
+     },
+     {
+      "type": "h",
+      "text": "Fast without tricks"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "windows = np.lib.stride_tricks.sliding_window_view(x, (k, k), axis=(2, 3))",
+      "caption": "All windows at once, without copying: (batch, channels, h, w, k, k)"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Libraries call this convolution, but they don't flip the kernel as mathematicians do. If yours is flipped, every edge detector points the wrong way."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the crash cost",
+      "any": [
+       "crash",
+       "cost",
+       "nine hours",
+       "money",
+       "lost"
+      ],
+      "answer": "Nine hours of rented GPU, twice. And a weekend."
+     },
+     {
+      "topic": "Why resizing hurt",
+      "any": [
+       "resize",
+       "224",
+       "ikat",
+       "fine",
+       "detail",
+       "pattern"
+      ],
+      "answer": "Ikat threads are two pixels wide in our photos. Shrink the photo and they disappear."
+     },
+     {
+      "topic": "Image sizes",
+      "any": [
+       "size",
+       "height",
+       "width",
+       "square",
+       "shape"
+      ],
+      "answer": "Saris are long. Many photos are 96 by 240, so please don't assume squares."
+     },
+     {
+      "topic": "What you want before training",
+      "any": [
+       "before",
+       "check",
+       "plan",
+       "table",
+       "know"
+      ],
+      "answer": "A table: each layer, what comes out, how many weights. Then I can argue with it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/network.json",
+      "about": "The network that crashed.",
+      "columns": [
+       {
+        "name": "layers",
+        "means": "In order, with their settings."
+       },
+       {
+        "name": "input",
+        "means": "Channels, height, width."
+       }
+      ],
+      "preview": [
+       [
+        "layer",
+        "settings",
+        "comes out as"
+       ],
+       [
+        "conv",
+        "16 filters, 3×3, stride 1, padding 1",
+        "16 × 96 × 240"
+       ],
+       [
+        "pool",
+        "2",
+        "16 × 48 × 120"
+       ],
+       [
+        "flat",
+        "",
+        "92160"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Height and width separately.",
+     "What the last pooling layer leaves for the dense one."
+    ],
+    "ignore": [
+     "The number of images in a batch: it changes no weight."
+    ],
+    "traps": [
+     "`out_size` rounds down, and `int()` of a negative number rounds towards zero.",
+     "A dense layer straight after a picture, without `flat`."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "out_size(28, 5)",
+      "output": "24",
+      "why": "(28 − 5) / 1 + 1."
+     },
+     {
+      "input": "plan((3, 32, 32), [(\"conv\", 8, 3, 1, 1), (\"pool\", 2)])",
+      "output": "conv: (8, 32, 32), 224 weights. pool: (8, 16, 16), 0 weights",
+      "why": "8 × (3×3×3 + 1) = 224. Pooling learns nothing."
+     }
+    ],
+    "bad": {
+     "output": "Resize until it runs",
+     "why": "The error went away and so did the pattern. The network now learns from pictures without the thing it's looking for."
+    }
+   },
+   "playground": [
+    {
+     "id": "find-out-by-training",
+     "label": "Find out by training",
+     "prompt": "Start the nine-hour job",
+     "trace": [
+      {
+       "title": "Hour 0",
+       "text": "epoch 1 running",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Hour 9",
+       "text": "shapes cannot be multiplied (32x5760 and 4096x10)",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The mistake was there in the first second."
+    },
+    {
+     "id": "plan-first",
+     "label": "Plan first",
+     "prompt": "plan(input, layers)",
+     "trace": [
+      {
+       "title": "0.001 s",
+       "text": "layer 5 (dense): expected a flat input",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same mistake, found before the kettle boiled."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The photo that goes in",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "With its true height and width."
+     },
+     {
+      "label": "Convolution layers",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "conv"
+      ],
+      "why": "They find patterns."
+     },
+     {
+      "label": "Pooling",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "pool"
+      ],
+      "why": "It shrinks the maps."
+     },
+     {
+      "label": "A plan of shapes and weights first",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "plan",
+       "shape"
+      ],
+      "why": "Before any hour is spent."
+     },
+     {
+      "label": "The final decision layer",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "dense",
+       "class",
+       "decision"
+      ],
+      "why": "Which textile is it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sari photo 96×240",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Plan every shape",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "conv, 16 filters",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "pool 2×2",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "dense, 10 classes",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "size",
+       "formula",
+       "stride",
+       "padding"
+      ],
+      "answer": "`(n + 2*padding - kernel) // stride + 1`, and refuse when the first part is negative."
+     },
+     {
+      "any": [
+       "channel",
+       "filter",
+       "kernel",
+       "einsum"
+      ],
+      "answer": "Each filter has one k×k slice for every channel, and the results are added into one map."
+     },
+     {
+      "any": [
+       "pool",
+       "max",
+       "reshape"
+      ],
+      "answer": "Cut off the leftover edge, reshape into blocks and take the max over the two block axes."
+     },
+     {
+      "any": [
+       "weights",
+       "count",
+       "bias"
+      ],
+      "answer": "A conv layer has `filters * (channels * k * k + 1)` weights, a dense one `units * (inputs + 1)`."
+     },
+     {
+      "any": [
+       "error",
+       "layer",
+       "name"
+      ],
+      "answer": "Catch ValueError for each layer and raise it again with the number and kind in front."
+     }
+    ],
+    "plan": [
+     "Write `out_size` with its refusals and use it everywhere.",
+     "Write `conv2d` with windows and einsum, and check it against one window by hand.",
+     "Write `max_pool` with a reshape.",
+     "Write `plan`, carrying the shape along and counting weights.",
+     "Put the layer's number and kind into every error."
+    ],
+    "changes": [
+     {
+      "id": "write-the-size-formula",
+      "file": "layers.py",
+      "title": "Write the size formula",
+      "within": "out_size",
+      "replaces": [
+       "# Your turn: the formula, and a ValueError when the window doesn't fit.",
+       "return n"
+      ],
+      "code": "\n    room = n + 2 * padding - kernel\n    if kernel < 1 or stride < 1 or padding < 0 or room < 0:\n        raise ValueError(f\"a window of {kernel} (stride {stride}, padding {padding}) doesn't fit {n}\")\n    return room // stride + 1\n",
+      "note": "Uses the formula and refuses a window that doesn't fit."
+     },
+     {
+      "id": "add-max-pooling",
+      "file": "layers.py",
+      "title": "Add max pooling",
+      "within": "max_pool",
+      "replaces": [
+       "return images"
+      ],
+      "code": "\n    b, c, n, _ = images.shape\n    size = n // k\n    return images[:, :, :size * k, :size * k].reshape(b, c, size, k, size, k).max(axis=(3, 5))\n",
+      "note": "Cuts the picture into blocks and keeps the largest value of each.",
+      "flaw": "It takes the height for the width as well, so a 96 × 240 sari loses more than half of its picture, without any error."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The museum's photos are 96 by 240. Someone suggests resizing to 224 by 224. What do you say?",
+     "points": [
+      {
+       "label": "It would squash or blur the threads",
+       "any": [
+        "threads",
+        "blur*",
+        "squash*",
+        "distort*",
+        "detail*",
+        "stretch*",
+        "ikat"
+       ]
+      },
+      {
+       "label": "Another way: crops, padding or pooling that takes any size",
+       "any": [
+        "crop*",
+        "pad*",
+        "global average",
+        "any size",
+        "patches",
+        "tiles",
+        "adaptive"
+       ]
+      }
+     ],
+     "model": "Resizing squashes the long photo and blurs threads that are two pixels wide, which are the very thing we look for. I'd take several square crops at full detail, or end with global average pooling, which accepts any size."
+    },
+    {
+     "question": "Almost all of the network's weights are in the last layer. Is that a problem?",
+     "points": [
+      {
+       "label": "It overfits and uses memory",
+       "any": [
+        "overfit*",
+        "memory",
+        "memori*",
+        "large",
+        "slow",
+        "many weights",
+        "460"
+       ]
+      },
+      {
+       "label": "Replace it with global average pooling or pool more",
+       "any": [
+        "global average",
+        "pool*",
+        "average pooling",
+        "fewer",
+        "smaller"
+       ]
+      }
+     ],
+     "model": "Yes: 460,000 of about 466,000 weights sit there, so it will memorise the training photos. I'd replace the flat layer with global average pooling, which leaves 32 numbers instead of 46,080."
+    },
+    {
+     "question": "How would you prove your conv2d is right without trusting it?",
+     "points": [
+      {
+       "label": "Compare with a slow, simple loop or a library",
+       "any": [
+        "loop*",
+        "library",
+        "pytorch",
+        "compare",
+        "slow version",
+        "simple version"
+       ]
+      },
+      {
+       "label": "Try cases you can work out by hand",
+       "any": [
+        "by hand",
+        "small",
+        "edge filter",
+        "identity",
+        "known answer",
+        "ones"
+       ]
+      }
+     ],
+     "model": "I'd compare it with a slow version made of plain loops on random inputs, for several strides and paddings, and with PyTorch. I'd also try a tiny edge image whose answer I can work out by hand."
+    }
+   ],
+   "write": [
+    "layers.py"
+   ]
+  },
+  "task": {
+   "id": "sim-window-shopping",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Shapes, Strides and Silent Errors",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Rangoli AI** recognises regional textile patterns for a museum. The network trains for nine hours, and twice it crashed at the last layer with “mat1 and mat2 shapes cannot be multiplied”."
+    },
+    {
+     "type": "p",
+     "text": "Someone “fixed” it by resizing everything to 224 pixels. Now it runs, and the fine Ikat patterns are gone. A silent error is worse than a loud one."
+    },
+    {
+     "type": "p",
+     "text": "You write `layers.py`: the two layers themselves, and a planner that says every shape and every weight count **before** a single hour is spent."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`out_size(n, kernel, stride=1, padding=0)` returns the output length. It raises `ValueError` when the window doesn't fit or the stride is below 1.",
+      "`conv2d(images, kernels, bias, stride=1, padding=0)`: images are `(batch, channels, height, width)`, kernels `(filters, channels, k, k)`, bias `(filters,)`. The result is `(batch, filters, h, w)`. Kernels aren't flipped.",
+      "`max_pool(images, k)` takes the largest value of each `k × k` block, with stride `k`; leftover edges are dropped.",
+      "`plan(input_shape, layers)` takes `(channels, height, width)` and returns one row for each layer: `{\"name\", \"shape\", \"weights\"}`. Layers are `(\"conv\", filters, k, stride, padding)`, `(\"pool\", k)`, `(\"flat\",)` and `(\"dense\", units)`. Biases count as weights.",
+      "A mistake in the plan raises `ValueError` whose message holds the layer's number and kind, such as `layer 3 (pool)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "out_size(28, 5)",
+     "output": "24",
+     "explanation": "(28 − 5) / 1 + 1."
+    },
+    {
+     "input": "plan((3, 32, 32), [(\"conv\", 8, 3, 1, 1), (\"pool\", 2)])",
+     "output": "conv: (8, 32, 32), 224 weights. pool: (8, 16, 16), 0 weights",
+     "explanation": "8 × (3×3×3 + 1) = 224. Pooling learns nothing."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Plans the museum's network, then runs one edge filter. Press Run.\"\"\"\nimport json\n\nimport numpy as np\n\nfrom layers import conv2d, max_pool, out_size, plan\n\nwith open(\"data/network.json\", encoding=\"utf-8\") as handle:\n    NETWORK = json.load(handle)\n\nif __name__ == \"__main__\":\n    for row in plan(tuple(NETWORK[\"input\"]), [tuple(layer) for layer in NETWORK[\"layers\"]]):\n        print(f\"{row['name']:<6} {row['shape']!s:<16} {row['weights']:>10,} weights\")\n    stripes = np.zeros((1, 1, 5, 6))\n    stripes[..., 3:] = 1\n    edge = np.array([[[[-1, 0, 1]] * 3]], dtype=float).reshape(1, 1, 3, 3)\n    print(conv2d(stripes, edge, np.zeros(1))[0, 0])\n",
+    "layers.py": "\"\"\"Convolution, pooling, and a plan of every shape before training.\"\"\"\nimport numpy as np\n\n\ndef out_size(n, kernel, stride=1, padding=0):\n    # Your turn: the formula, and a ValueError when the window doesn't fit.\n    return n\n\n\ndef conv2d(images, kernels, bias, stride=1, padding=0):\n    return images\n\n\ndef max_pool(images, k):\n    return images\n\n\ndef plan(input_shape, layers):\n    return []\n",
+    "data/network.json": "{\n  \"input\": [3, 96, 240],\n  \"layers\": [[\"conv\", 16, 3, 1, 1], [\"pool\", 2], [\"conv\", 32, 3, 1, 1], [\"pool\", 2], [\"flat\"], [\"dense\", 10]]\n}\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The size formula",
+     "test": "expect_equal([out_size(28, 5), out_size(28, 5, padding=2), out_size(7, 3, stride=2), out_size(8, 3, stride=2)], [24, 28, 3, 3])\n"
+    },
+    {
+     "kind": "py",
+     "label": "An edge filter lights up on the edge",
+     "test": "image = np.zeros((1, 1, 4, 5)); image[..., 2:] = 1\nkernel = np.array([[-1, 0, 1]] * 3, dtype=float).reshape(1, 1, 3, 3)\nexpect_close(conv2d(image, kernel, np.zeros(1))[0, 0], [[3, 3, 0], [3, 3, 0]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "A small plan with its weights",
+     "test": "rows = plan((3, 32, 32), [(\"conv\", 8, 3, 1, 1), (\"pool\", 2)])\nexpect_equal([(r[\"shape\"], r[\"weights\"]) for r in rows], [((8, 32, 32), 224), ((8, 16, 16), 0)])\n"
+    }
+   ],
+   "hints": [
+    "Work out the room first: `n + 2*padding - kernel`. If it's negative, the window doesn't fit.",
+    "`sliding_window_view` gives every window; `[::stride]` keeps some. Then `einsum` multiplies and adds up over channels and the window.",
+    "In `plan`, carry the shape along, and wrap each layer in `try` so the error can say which one it was."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "convolution",
+    "output shapes",
+    "parameter counts",
+    "vectorised numpy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-blame-by-hand",
+   "role": "dl_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "Build the Engine Behind .backward()",
+   "company": "Ganit Labs",
+   "hook": "Write a tiny automatic differentiation engine: numbers that remember where they came from, and can say who's to blame.",
+   "skills": [
+    "autograd",
+    "chain rule",
+    "topological order",
+    "gradient checking"
+   ],
+   "question": {
+    "story": [
+     "**Ganit Labs** builds teaching tools. Its students call `.backward()` and gradients appear. Asked how, most of them say “PyTorch does it”.",
+     "The company wants a tiny engine in plain Python, small enough to read in one evening, and exactly right. An earlier attempt gave wrong answers whenever a number was used **twice**, and nobody noticed for a month.",
+     "You write `engine.py`: a `Value` that does arithmetic, remembers its parents, and sends blame back through all of them."
+    ],
+    "goals": [
+     "A student can read it from top to bottom.",
+     "Its gradients match a numerical check, always.",
+     "It can train a small network."
+    ],
+    "must": [
+     "`Value(data)` supports `+`, `*`, `-`, `/`, unary minus and `**` with a plain number as the power. Plain numbers work on **either** side: `2 * v`, `1 - v`, `3 / v`.",
+     "`.tanh()`, `.exp()` and `.relu()` exist. The slope of relu at exactly 0 is 0.",
+     "`.backward()` sets the output's `grad` to 1 and fills `grad` for every value that led to it. A value used several times gets the **sum** of its blame.",
+     "Calling `.backward()` twice on the same output adds up, as in PyTorch. `zero_grad(values)` sets `grad` to 0.",
+     "A chain of 5,000 steps works: no recursion error.",
+     "`check_gradient(f, xs, h=1e-6)` returns the largest difference between your gradients and `(f(x+h) − f(x−h)) / 2h`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A number with a memory"
+     },
+     {
+      "type": "p",
+      "text": "When you write `c = a * b`, a normal number keeps only the result. Ours also keeps who made it (a and b) and how to share the blame: if c is blamed by g, then a gets `g × b` and b gets `g × a`."
+     },
+     {
+      "type": "h",
+      "text": "The order matters"
+     },
+     {
+      "type": "p",
+      "text": "A value may pass blame on only when it has received **all** of its own. If `a` feeds both `b` and `c`, it must wait for both. So list the values with parents before children, then walk the list backwards. That's a topological order."
+     },
+     {
+      "type": "h",
+      "text": "Add, don't replace"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "a = Value(3)\nb = a + a     # a is used twice\nb.backward()\na.grad        # must be 2, not 1",
+      "caption": "The bug that nobody noticed for a month"
+     },
+     {
+      "type": "formula",
+      "text": "d(xⁿ)/dx = n·xⁿ⁻¹      d(tanh x)/dx = 1 − tanh²x      d(eˣ)/dx = eˣ"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Division needs no new rule: `a / b` is `a * b**-1`. Fewer rules, fewer mistakes."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The old bug",
+      "any": [
+       "bug",
+       "wrong",
+       "month",
+       "twice",
+       "old",
+       "before"
+      ],
+      "answer": "Anything used twice was wrong. `a + a` gave 1. We need a test for that, please, a loud one."
+     },
+     {
+      "topic": "Who reads it",
+      "any": [
+       "read",
+       "students",
+       "who",
+       "simple",
+       "code"
+      ],
+      "answer": "Second-year students. If a line needs a comment to be believed, write the comment."
+     },
+     {
+      "topic": "How large it gets",
+      "any": [
+       "large",
+       "long",
+       "deep",
+       "size",
+       "slow",
+       "recursion"
+      ],
+      "answer": "Someone will feed it a loop of thousands of steps. Python gives up at about a thousand nested calls."
+     },
+     {
+      "topic": "How you'll prove it",
+      "any": [
+       "prove",
+       "right",
+       "check",
+       "trust",
+       "test"
+      ],
+      "answer": "Nudge each number and see what happens. If the two answers agree, I believe you."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.json",
+      "about": "Expressions with their true gradients, worked out by hand.",
+      "columns": [
+       {
+        "name": "expr",
+        "means": "What's computed."
+       },
+       {
+        "name": "grads",
+        "means": "The slope for each input."
+       }
+      ],
+      "preview": [
+       [
+        "expr",
+        "a",
+        "b",
+        "grad a",
+        "grad b"
+       ],
+       [
+        "a*b + a",
+        "2",
+        "3",
+        "4",
+        "2"
+       ],
+       [
+        "a + a",
+        "3",
+        "",
+        "2",
+        ""
+       ],
+       [
+        "(a-b)**2",
+        "5",
+        "2",
+        "6",
+        "-6"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Inputs that appear twice in an expression."
+    ],
+    "ignore": [
+     "Speed. Being right and readable comes first."
+    ],
+    "traps": [
+     "`2 * v` calls `v.__rmul__`, not `__mul__`.",
+     "`1 - v` isn't `v - 1`.",
+     "A diamond: a feeds b and c, and both feed d."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "a = 2, b = 3, a*b + a",
+      "output": "output 8, a.grad 4, b.grad 2",
+      "why": "a is blamed through both paths: 3 from the product and 1 from the sum."
+     },
+     {
+      "input": "(a - b)**2 with 5 and 2",
+      "output": "9, 6, −6",
+      "why": "Twice the difference, with opposite signs."
+     }
+    ],
+    "bad": {
+     "output": "self.grad = other.data * out.grad",
+     "why": "`=` instead of `+=`. Right for every expression where each input appears once, so simple tests pass. Weight sharing breaks it."
+    }
+   },
+   "playground": [
+    {
+     "id": "blame-replaced",
+     "label": "Blame replaced",
+     "prompt": "grad = …",
+     "trace": [
+      {
+       "title": "a + a",
+       "text": "a.grad = 1",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "a * b",
+       "text": "a.grad = b",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Half of the tests pass. That's what makes it dangerous."
+    },
+    {
+     "id": "blame-added-wrong-order",
+     "label": "Blame added, wrong order",
+     "prompt": "+=, but children before all blame arrived",
+     "trace": [
+      {
+       "title": "Diamond a→b,c→d",
+       "text": "a.grad = 7, should be 12",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "b passed its blame on before all of it had come in."
+    },
+    {
+     "id": "added-in-the-right-order",
+     "label": "Added, in the right order",
+     "prompt": "+=, in reversed topological order",
+     "trace": [
+      {
+       "title": "Diamond",
+       "text": "a.grad = 12",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Nudge check",
+       "text": "difference 1e-9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Both rules together are the whole secret of autograd."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "A value that remembers its parents",
+      "kinds": [
+       "app",
+       "memory",
+       "data"
+      ],
+      "any": [
+       "parent",
+       "remember",
+       "value"
+      ],
+      "why": "The graph is made as you compute."
+     },
+     {
+      "label": "A rule for each operation",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "rule",
+       "slope",
+       "operation"
+      ],
+      "why": "How to share the blame."
+     },
+     {
+      "label": "The right order",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "order",
+       "topolog"
+      ],
+      "why": "Nobody passes blame on too early."
+     },
+     {
+      "label": "A check by nudging",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "nudge",
+       "check",
+       "numer"
+      ],
+      "why": "Proof that doesn't trust the code."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Input values",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Values remember their parents",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "A rule for each operation",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Reversed topological order",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Nudge check",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "sum",
+       "blame",
+       "grad"
+      ],
+      "answer": "Each use of a value brings its own share. Add them with `+=`."
+     },
+     {
+      "any": [
+       "order",
+       "topological",
+       "diamond"
+      ],
+      "answer": "List parents before children, then walk backwards. A value then has all of its blame before it passes any on."
+     },
+     {
+      "any": [
+       "recursion",
+       "deep",
+       "stack"
+      ],
+      "answer": "Keep your own list as a stack. Python's own limit is about 1,000 nested calls."
+     },
+     {
+      "any": [
+       "rsub",
+       "left",
+       "number",
+       "plain"
+      ],
+      "answer": "`1 - v` calls `v.__rsub__(1)`, which should be `Value(1) - v`."
+     },
+     {
+      "any": [
+       "second pass",
+       "backward twice"
+      ],
+      "answer": "If you share from `grad`, the second pass includes the first. Use a separate number for each pass."
+     }
+    ],
+    "plan": [
+     "Turn plain numbers into values, and write `+` and `*` with their sharing.",
+     "Add a helper for functions of one value: power, tanh, exp, relu.",
+     "Build minus and division from what exists.",
+     "Order the graph with a stack, then share blame backwards.",
+     "Write the nudge check and try it on an expression that uses everything."
+    ],
+    "changes": [
+     {
+      "id": "teach-it-to-add-and-multiply",
+      "file": "engine.py",
+      "title": "Teach it to add and multiply",
+      "within": "__add__",
+      "replaces": [
+       "# Your turn: compute, remember the parents, and say how blame is shared.",
+       "return Value(self.data + other.data)"
+      ],
+      "code": "\n        other = other if isinstance(other, Value) else Value(other)\n        out = Value(self.data + other.data, (self, other))\n\n        def share():\n            self.grad = out.grad\n            other.grad = out.grad\n\n        out._share = share\n        return out\n",
+      "note": "Adds two values, remembers both parents and passes the blame to each.",
+      "flaw": "It replaces the blame instead of adding to it, so `a + a` gives a gradient of 1. This is the very bug the client lost a month to."
+     },
+     {
+      "id": "check-by-nudging",
+      "file": "engine.py",
+      "title": "Check by nudging",
+      "within": "check_gradient",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    inputs = [Value(x) for x in xs]\n    f(*inputs).backward()\n    worst = 0.0\n    for i, value in enumerate(inputs):\n        up, down = ([Value(x + (d if j == i else 0)) for j, x in enumerate(xs)] for d in (h, -h))\n        slope = (f(*up).data - f(*down).data) / (2 * h)\n        worst = max(worst, abs(slope - value.grad))\n    return worst\n",
+      "note": "Moves each input a little both ways and compares the slope with ours."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why go backwards from the loss? You could also work out slopes going forwards.",
+     "points": [
+      {
+       "label": "One backward pass gives every weight's gradient",
+       "any": [
+        "one pass",
+        "single pass",
+        "all weights",
+        "every weight",
+        "all at once",
+        "every gradient"
+       ]
+      },
+      {
+       "label": "Forwards needs one pass for each input",
+       "any": [
+        "one pass for each",
+        "each input",
+        "each weight",
+        "millions",
+        "per weight",
+        "every input"
+       ]
+      }
+     ],
+     "model": "A network has millions of weights and one loss. One backward pass gives every weight's gradient at once. Going forwards needs one pass for each weight, which would be millions of passes."
+    },
+    {
+     "question": "Why nudge both ways, x+h and x−h, instead of only one?",
+     "points": [
+      {
+       "label": "It's far more accurate",
+       "any": [
+        "accurate",
+        "error",
+        "closer",
+        "h squared",
+        "h²",
+        "precise",
+        "cancel*"
+       ]
+      },
+      {
+       "label": "The curve's bend cancels out",
+       "any": [
+        "bend",
+        "cancel*",
+        "symmetric",
+        "both sides",
+        "curve",
+        "second"
+       ]
+      }
+     ],
+     "model": "With one side, the curve's bend adds an error about the size of h. With both sides, that error cancels and what's left is about h squared, so it's far more accurate."
+    },
+    {
+     "question": "What would you change to make this fast enough for real training?",
+     "points": [
+      {
+       "label": "Whole arrays, not single numbers",
+       "any": [
+        "array*",
+        "matrix",
+        "matrices",
+        "tensor*",
+        "numpy",
+        "vector*"
+       ]
+      },
+      {
+       "label": "A GPU, or freeing memory after the pass",
+       "any": [
+        "gpu",
+        "free",
+        "memory",
+        "c++",
+        "compiled",
+        "batch*"
+       ]
+      }
+     ],
+     "model": "I'd let each value hold a whole array instead of one number, so one rule handles thousands of weights and numpy or a GPU does the work. I'd also free the graph after each pass, because it keeps everything in memory."
+    }
+   ],
+   "write": [
+    "engine.py"
+   ]
+  },
+  "task": {
+   "id": "sim-blame-by-hand",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Build the Engine Behind .backward()",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Ganit Labs** builds teaching tools. Its students call `.backward()` and gradients appear. Asked how, most of them say “PyTorch does it”."
+    },
+    {
+     "type": "p",
+     "text": "The company wants a tiny engine in plain Python, small enough to read in one evening, and exactly right. An earlier attempt gave wrong answers whenever a number was used **twice**, and nobody noticed for a month."
+    },
+    {
+     "type": "p",
+     "text": "You write `engine.py`: a `Value` that does arithmetic, remembers its parents, and sends blame back through all of them."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Value(data)` supports `+`, `*`, `-`, `/`, unary minus and `**` with a plain number as the power. Plain numbers work on **either** side: `2 * v`, `1 - v`, `3 / v`.",
+      "`.tanh()`, `.exp()` and `.relu()` exist. The slope of relu at exactly 0 is 0.",
+      "`.backward()` sets the output's `grad` to 1 and fills `grad` for every value that led to it. A value used several times gets the **sum** of its blame.",
+      "Calling `.backward()` twice on the same output adds up, as in PyTorch. `zero_grad(values)` sets `grad` to 0.",
+      "A chain of 5,000 steps works: no recursion error.",
+      "`check_gradient(f, xs, h=1e-6)` returns the largest difference between your gradients and `(f(x+h) − f(x−h)) / 2h`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "a = 2, b = 3, a*b + a",
+     "output": "output 8, a.grad 4, b.grad 2",
+     "explanation": "a is blamed through both paths: 3 from the product and 1 from the sum."
+    },
+    {
+     "input": "(a - b)**2 with 5 and 2",
+     "output": "9, 6, −6",
+     "explanation": "Twice the difference, with opposite signs."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Works out two gradients and trains one neuron. Press Run.\"\"\"\nfrom engine import Value, check_gradient, zero_grad\n\na, b = Value(2.0), Value(3.0)\nout = a * b + a\nout.backward()\nprint(\"a*b + a =\", out.data, \" grads:\", a.grad, b.grad, \" (should be 4 and 2)\")\n\nw, bias = Value(0.1), Value(0.0)\nfor step in range(60):\n    zero_grad([w, bias])\n    loss = sum(((w * x + bias).tanh() - y) ** 2 for x, y in ((1.0, 0.8), (-1.0, -0.8), (0.5, 0.5)))\n    loss.backward()\n    for v in (w, bias):\n        v.data -= 0.2 * v.grad\nprint(\"loss after 60 steps:\", round(loss.data, 5))\n",
+    "engine.py": "\"\"\"Numbers that remember where they came from, and can say who's to blame.\"\"\"\nimport math\n\n\nclass Value:\n    def __init__(self, data, parents=()):\n        self.data = float(data)\n        self.grad = 0.0\n        self._parents = parents\n        self._share = lambda: None      # passes this value's blame to its parents\n\n    def __repr__(self):\n        return f\"Value({self.data:.4g}, grad={self.grad:.4g})\"\n\n    def __add__(self, other):\n        # Your turn: compute, remember the parents, and say how blame is shared.\n        return Value(self.data + other.data)\n\n    def backward(self):\n        self.grad = 1.0\n\n\ndef zero_grad(values):\n    pass\n\n\ndef check_gradient(f, xs, h=1e-6):\n    return 0.0\n",
+    "data/cases.json": "[\n  {\"expr\": \"a*b + a\", \"a\": 2, \"b\": 3, \"grads\": [4, 2]},\n  {\"expr\": \"a + a\", \"a\": 3, \"b\": 0, \"grads\": [2, 0]},\n  {\"expr\": \"(a-b)**2\", \"a\": 5, \"b\": 2, \"grads\": [6, -6]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A product and a sum",
+     "test": "a, b = Value(2.0), Value(3.0)\nout = a * b + a\nout.backward()\nexpect_close([out.data, a.grad, b.grad, out.grad], [8, 4, 2, 1])\n"
+    },
+    {
+     "kind": "py",
+     "label": "A value used twice gets both shares",
+     "test": "a = Value(3.0)\n(a + a).backward()\nexpect_close(a.grad, 2.0)\nb = Value(3.0); (b * b).backward()\nexpect_close(b.grad, 6.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Plain numbers work on both sides",
+     "test": "v = Value(4.0)\nexpect_close([(2 * v).data, (v * 2).data, (1 - v).data, (v - 1).data, (8 / v).data, (v / 8).data, (3 + v).data, (-v).data], [8, 8, -3, 3, 2, 0.5, 7, -4])\n"
+    }
+   ],
+   "hints": [
+    "Start with `+` and `*` only. Turn plain numbers into `Value` first, then `__radd__ = __add__` covers `2 + v`.",
+    "For the order, use your own stack instead of recursion: push a value, push its parents, and add it to the list when you meet it the second time.",
+    "For two passes to add up correctly, keep each pass's blame apart and add it to `grad` at the end."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "autograd",
+    "chain rule",
+    "topological order",
+    "gradient checking"
+   ]
+  }
+ }
+];

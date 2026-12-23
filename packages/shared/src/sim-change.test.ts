@@ -40,6 +40,17 @@ describe("placing a change", () => {
     expect(placeChange(done.after, { code: "\nprint(total_of_all)\n" }).how).toBe("already");
   });
 
+  it("stays inside the function it names", () => {
+    const two =
+      "def a():\n    return []\n\n\ndef b():\n    return []\n\n\ndef c():\n    return []\n";
+    const { after } = placeChange(two, {
+      code: "\n    return [1]\n",
+      replaces: ["return []"],
+      within: "b",
+    });
+    expect(after).toBe(two.replace("def b():\n    return []", "def b():\n    return [1]"));
+  });
+
   it("never swallows work between two lines that are far apart", () => {
     const far = `alpha_one = 1\n${"other = 2\n".repeat(40)}beta_two = 2\n`;
     const { after } = placeChange(far, { code: "\nalpha_one = 1\nmiddle_new = 3\nbeta_two = 2\n" });

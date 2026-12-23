@@ -4,6 +4,54 @@ import type { SimCard } from "@witness/shared";
 
 export const SIM_CARDS: SimCard[] = [
   {
+    "id": "sim-help-desk-answers",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "Answer Only From the Page",
+    "company": "Vidya Setu",
+    "hook": "Build the part of a college help desk that finds the right page, quotes it, and admits when it doesn't know.",
+    "skills": [
+      "RAG",
+      "retrieval",
+      "grounding",
+      "saying no"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-searches",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "Two Searches Are Better Than One",
+    "company": "Kitab Ghar",
+    "hook": "Join keyword search and search by meaning, so “ISBN 9781” and “a sad story about a train” both find their book.",
+    "skills": [
+      "hybrid search",
+      "BM25",
+      "rank fusion",
+      "evaluation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-claim-reader",
+    "role": "ai_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "Answers That Code Can Trust",
+    "company": "Bima Saral",
+    "hook": "Turn messy insurance claims into clean records, when the model sometimes returns broken JSON and always costs money.",
+    "skills": [
+      "structured output",
+      "validation",
+      "retries",
+      "cost control"
+    ],
+    "code": true
+  },
+  {
     "id": "sim-refund-agent",
     "role": "agent_developer",
     "difficulty": "medium",
@@ -16,6 +64,182 @@ export const SIM_CARDS: SimCard[] = [
       "tool calling",
       "human approval",
       "step limits"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-safe-tool-box",
+    "role": "agent_developer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "A Tool the Model Can't Misuse",
+    "company": "Ghar Fix",
+    "hook": "Build the box that sits between an AI and its tools: it describes each tool, checks every input and never crashes.",
+    "skills": [
+      "tool calling",
+      "input checks",
+      "helpful errors",
+      "permissions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-trip-planner",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Trip Planner That Keeps Its Word",
+    "company": "Safar Saathi",
+    "hook": "Give an agent a memory and a budget, so on message 40 it still remembers the wheelchair and the ₹9,000 limit.",
+    "skills": [
+      "agent memory",
+      "budgets",
+      "checking a plan",
+      "replanning"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-to-call",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "Who Should We Call?",
+    "company": "Tarang Broadband",
+    "hook": "A churn model gives chances. Turn them into a list the call team can afford, and prove it saves money.",
+    "skills": [
+      "thresholds",
+      "precision and recall",
+      "cost",
+      "calibration"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-honest-folds",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "The Score That Was Too Good",
+    "company": "Agri Loan Mitra",
+    "hook": "A loan model scored 0.97 in the notebook and 0.71 in the villages. Find the leak and build a test that can't be fooled.",
+    "skills": [
+      "cross-validation",
+      "target encoding",
+      "data leakage",
+      "groups"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-pipeline-that-survives",
+    "role": "ml_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "A Pipeline That Survives Monday",
+    "company": "Ola Bazaar",
+    "hook": "The model works on clean data. Make it work on Monday's data: missing ages, a new city, text in a number, a column that vanished.",
+    "skills": [
+      "fit and transform",
+      "missing values",
+      "saving a model",
+      "graceful failure"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-drift-alarm",
+    "role": "mlops_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "The Alarm That Cried Wolf",
+    "company": "Doodh Daily",
+    "hook": "A demand model gets worse without a single error. Build an alarm that rings when it should and stays quiet when it shouldn't.",
+    "skills": [
+      "data drift",
+      "PSI",
+      "alerting",
+      "monitoring"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-canary-pilot",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "Release It to One Percent",
+    "company": "Rozgar Reels",
+    "hook": "Write the pilot that raises a new model from 1% to 100% of users, and pulls it back before anyone important notices.",
+    "skills": [
+      "canary release",
+      "rollback",
+      "stable splitting",
+      "guardrails"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-model-registry",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "Which Model Is Live?",
+    "company": "Sehat Kosh",
+    "hook": "Six people train models, nobody knows which one is answering patients. Build the registry that knows, and can go back in one line.",
+    "skills": [
+      "model registry",
+      "quality gates",
+      "lineage",
+      "audit"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-stuck-training",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "The Network That Won't Learn",
+    "company": "Patta Doctor",
+    "hook": "A leaf-disease network has sat at 50% for two weeks. Five things are wrong in its training loop. Find all five.",
+    "skills": [
+      "debugging training",
+      "gradients",
+      "early stopping",
+      "numpy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-window-shopping",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "Shapes, Strides and Silent Errors",
+    "company": "Rangoli AI",
+    "hook": "Write the convolution and pooling layers of a pattern finder, and a checker that catches shape mistakes before training starts.",
+    "skills": [
+      "convolution",
+      "output shapes",
+      "parameter counts",
+      "vectorised numpy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-blame-by-hand",
+    "role": "dl_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "Build the Engine Behind .backward()",
+    "company": "Ganit Labs",
+    "hook": "Write a tiny automatic differentiation engine: numbers that remember where they came from, and can say who's to blame.",
+    "skills": [
+      "autograd",
+      "chain rule",
+      "topological order",
+      "gradient checking"
     ],
     "code": true
   }
