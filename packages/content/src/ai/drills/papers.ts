@@ -1,4 +1,5 @@
 import { INTERVIEW_TOPICS } from "../interview.js";
+import { BUG_DRILLS } from "./bugs.js";
 import { CONCEPT_DRILLS, GRAPH_DRILLS } from "./graphs.js";
 import { HAND_DRILLS } from "./hand.js";
 import {
@@ -129,5 +130,5 @@ export function paper(styleId: PaperStyleId, number: number): Paper | null {
   };
 }
 
-export const DRILLS: Drill[] = [...HAND_DRILLS, ...GRAPH_DRILLS, ...CONCEPT_DRILLS];
+export const DRILLS: Drill[] = [...HAND_DRILLS, ...BUG_DRILLS, ...GRAPH_DRILLS, ...CONCEPT_DRILLS];
 export const drillById = (id: string) => DRILLS.find((drill) => drill.id === id);

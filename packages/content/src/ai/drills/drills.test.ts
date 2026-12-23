@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BUG_DRILLS,
   CONCEPT_DRILLS,
   DRILLS,
   DRILL_TOPICS,
@@ -17,18 +18,27 @@ describe("the drills", () => {
     for (const drill of DRILLS) expect(DRILL_TOPICS[drill.topic]).toBeDefined();
   });
   it("offer different options, an answer among them, and a reason", () => {
-    for (const drill of [...GRAPH_DRILLS, ...CONCEPT_DRILLS]) {
+    for (const drill of [...GRAPH_DRILLS, ...CONCEPT_DRILLS, ...BUG_DRILLS]) {
       expect(new Set(drill.options).size, drill.id).toBe(drill.options.length);
       expect(drill.options[drill.answer], drill.id).toBeDefined();
       expect(drill.why.length, drill.id).toBeGreaterThan(40);
     }
   });
   it("don't give the answer away by its place", () => {
-    const places = [...GRAPH_DRILLS, ...CONCEPT_DRILLS].map((d) => d.answer);
+    const places = [...GRAPH_DRILLS, ...CONCEPT_DRILLS, ...BUG_DRILLS].map((d) => d.answer);
     for (const place of [0, 1, 2, 3]) {
       const share = places.filter((p) => p === place).length / places.length;
       expect(share).toBeGreaterThan(0.1);
       expect(share).toBeLessThan(0.45);
+    }
+  });
+  it("point at a real line of short programs, not at a comment", () => {
+    expect(BUG_DRILLS.length).toBeGreaterThanOrEqual(30);
+    for (const { id, code, line } of BUG_DRILLS) {
+      const lines = code.split("\n");
+      expect(lines.length, id).toBeLessThanOrEqual(12);
+      expect(lines[line - 1]?.trim(), id).toMatch(/^[^#\s]/);
+      for (const text of lines) expect(text.length, `${id}: ${text}`).toBeLessThanOrEqual(76);
     }
   });
   it("draw charts from finite numbers, with a description", () => {

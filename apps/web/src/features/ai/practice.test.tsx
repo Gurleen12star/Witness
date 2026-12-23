@@ -1,7 +1,7 @@
 import { drillById, paper } from "@witness/content/drills";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChoiceCard } from "./DrillParts";
+import { BugCard, ChoiceCard } from "./DrillParts";
 import { loadDrills, noteDrill, notePaper, readDrills } from "./drills-store";
 import { DrillsView } from "./DrillsView";
 import { PapersView } from "./PapersView";
@@ -33,6 +33,33 @@ describe("what drills keep", () => {
       drills: { x: { right: 1, tries: 2 } },
       papers: { "placement-1": { best: 12, of: 20, tries: 2 } },
     });
+  });
+});
+
+describe("fix the model", () => {
+  const drill = drillById("bug-zero-grad");
+  if (drill?.kind !== "bug") throw new Error("the drill is gone");
+  const right = drill.options[drill.answer]?.replaceAll("`", "") ?? "";
+
+  it("asks for the line first, then for the repair", () => {
+    const onMark = vi.fn();
+    render(<BugCard drill={drill} onMark={onMark} />);
+    expect(screen.queryByRole("group", { name: "What repairs it?" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Line 5:/ }));
+    expect(screen.getByRole("status")).toHaveTextContent("Yes, line 5. Now the repair.");
+    fireEvent.click(screen.getByRole("button", { name: right }));
+    expect(onMark).toHaveBeenCalledExactlyOnceWith(true);
+    expect(screen.getByText(drill.why.replaceAll("`", ""))).toBeInTheDocument();
+  });
+  it("doesn't count a line that was found at the second try", () => {
+    const onMark = vi.fn();
+    render(<BugCard drill={drill} onMark={onMark} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Line 2:/ }));
+    expect(screen.getByRole("status")).toHaveTextContent("Not line 2.");
+    expect(onMark).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /^Line 5:/ }));
+    fireEvent.click(screen.getByRole("button", { name: right }));
+    expect(onMark).toHaveBeenCalledExactlyOnceWith(false);
   });
 });
 

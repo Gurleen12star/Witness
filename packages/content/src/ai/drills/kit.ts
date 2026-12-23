@@ -88,7 +88,21 @@ export type ConceptDrill = {
   answer: number;
   why: string;
 };
-export type Drill = HandDrill | GraphDrill | ConceptDrill;
+/** A short program that runs and is wrong: find the line, then choose the repair. */
+export type BugDrill = {
+  kind: "bug";
+  id: string;
+  topic: DrillTopic;
+  title: string;
+  symptom: string;
+  code: string;
+  /** The wrong line, counted from 1. */
+  line: number;
+  options: string[];
+  answer: number;
+  why: string;
+};
+export type Drill = HandDrill | GraphDrill | ConceptDrill | BugDrill;
 
 export const round = (value: number, digits: number) => {
   const by = 10 ** digits;

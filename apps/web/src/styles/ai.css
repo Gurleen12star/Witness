@@ -637,3 +637,65 @@
     animation: none;
   }
 }
+
+/* Fix the Model: each line of the program is a button. */
+.bug-code {
+  font-family: var(--font-code);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.bug-line {
+  width: max-content;
+  min-width: 100%;
+}
+.bug-row {
+  display: flex;
+  width: 100%;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.125rem 1rem 0.125rem 0.5rem;
+  text-align: left;
+  white-space: pre;
+  transition: background-color 160ms;
+}
+.bug-number {
+  width: 1.75rem;
+  flex: none;
+  text-align: right;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+button.bug-row:not([aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+button.bug-row:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.bug-line[data-state="found"] .bug-row {
+  background: var(--color-signal-soft);
+  box-shadow: inset 3px 0 0 var(--color-signal);
+}
+.bug-line[data-state="missed"] .bug-row {
+  color: var(--color-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.bug-line[data-state="found"] code {
+  animation: bug-found 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes bug-found {
+  from {
+    transform: translateX(-6px);
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) .bug-line code {
+    animation: none;
+  }
+}
+:root[data-motion="off"] .bug-line code {
+  animation: none;
+}

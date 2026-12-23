@@ -7,7 +7,7 @@ import {
   type DrillTopic,
 } from "@witness/content/drills";
 import { useMemo, useState, type CSSProperties } from "react";
-import { ChoiceCard, HandCard } from "./DrillParts";
+import { BugCard, ChoiceCard, HandCard } from "./DrillParts";
 import { loadDrills, noteDrill } from "./drills-store";
 import type { AiRoute } from "./model";
 import { Arrow, DoneMark, ViewHead } from "./parts";
@@ -18,6 +18,10 @@ const KINDS = {
   hand: {
     title: "By Hand",
     line: "New numbers each time. Paper and pencil, then type the answer.",
+  },
+  bug: {
+    title: "Fix the Model",
+    line: "It runs, and it's wrong. Find the line, then choose the repair.",
   },
   graph: { title: "Read the Graph", line: "One picture, one decision, as in a real meeting." },
   concept: { title: "Quick Questions", line: "The ideas interviewers check in one sentence." },
@@ -158,6 +162,8 @@ function OneDrill({
             onMark={onMark}
             again={() => setSeed(Math.floor(Math.random() * 1e9))}
           />
+        ) : drill.kind === "bug" ? (
+          <BugCard drill={drill} onMark={onMark} />
         ) : drill.kind !== "hand" ? (
           <ChoiceCard drill={drill} onMark={onMark} />
         ) : null}
