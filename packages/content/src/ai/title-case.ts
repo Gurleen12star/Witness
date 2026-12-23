@@ -1,6 +1,6 @@
 /** Small words stay small inside a title, as in "Linear Regression From Scratch in NumPy". */
 const SMALL = new Set(
-  "a an the and or but nor of in on to for with by at as vs via per is it its than".split(" "),
+  "a an the and or but nor of in on to for with by at as vs via per than".split(" "),
 );
 
 /**

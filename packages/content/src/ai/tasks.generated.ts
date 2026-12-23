@@ -54,7 +54,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-zero-1-medium",
     "moduleId": "ai-zero-1",
     "difficulty": "medium",
-    "title": "Task 3: Let Python Work it Out",
+    "title": "Task 3: Let Python Work It Out",
     "language": "python",
     "statement": [
       {
@@ -624,7 +624,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-zero-5-hard",
     "moduleId": "ai-zero-5",
     "difficulty": "hard",
-    "title": "Task 4: Is it a Palindrome?",
+    "title": "Task 4: Is It a Palindrome?",
     "language": "python",
     "statement": [
       {
@@ -6353,7 +6353,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-llm-1-hard",
     "moduleId": "ai-llm-1",
     "difficulty": "hard",
-    "title": "Task 4: Train it with Gradient Descent",
+    "title": "Task 4: Train It with Gradient Descent",
     "language": "python",
     "statement": [
       {
@@ -7428,7 +7428,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-eval-1-medium",
     "moduleId": "ai-eval-1",
     "difficulty": "medium",
-    "title": "Task 3: A Number with its Doubt",
+    "title": "Task 3: A Number with Its Doubt",
     "language": "python",
     "statement": [
       {
@@ -7618,7 +7618,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-dsn-1-hard",
     "moduleId": "ai-dsn-1",
     "difficulty": "hard",
-    "title": "Task 4: Will it Hold at Eight in the Evening?",
+    "title": "Task 4: Will It Hold at Eight in the Evening?",
     "language": "python",
     "statement": [
       {
@@ -7701,7 +7701,7 @@ export const AI_TASKS: Task[] = [
     "id": "ai-safe-1-medium",
     "moduleId": "ai-safe-1",
     "difficulty": "medium",
-    "title": "Task 3: Who Does it Fail?",
+    "title": "Task 3: Who Does It Fail?",
     "language": "python",
     "statement": [
       {
