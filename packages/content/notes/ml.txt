@@ -57,6 +57,60 @@ Whatever you choose, always put it beside a baseline: the most frequent class, y
 - R²
 = What lies below place 100 is never looked at.
 
+## 14 | Worked Through: Choosing a Threshold with Money
+Let's take one case from the scores to a decision. A payment firm scores ten payments. Three turned out to be fraud. A missed fraud costs 2,000 rupees on average, and a false alarm costs 150: a call, and an annoyed customer.
+
+Sort the payments by score, the highest first. Now go down the list, and at each place ask: what if the line were drawn here? Everything above it is stopped, everything below goes through.
+
+: Line above all | Nothing is stopped. Three frauds missed: 6,000 rupees.
+: Line after the first | One fraud found, two missed: 4,000.
+: Line after the third | Say it's two frauds and one honest payment: 2,000 + 150 = 2,150.
+: Line below all | No fraud missed, and seven honest people called: 1,050.
+
+You've just worked out the cost of every threshold with nothing but counting. The program does the same for all ten places.
+
+```run Make a false alarm cost 1,500. Where does the best line move, and why?
+scores = [0.96, 0.91, 0.84, 0.70, 0.66, 0.52, 0.41, 0.33, 0.20, 0.08]
+fraud = [1, 0, 1, 0, 0, 1, 0, 0, 0, 0]
+MISS, ALARM = 2000, 150
+
+best = None
+for stop in range(len(scores) + 1):              # the first "stop" payments are held back
+    missed = sum(fraud[stop:])
+    alarms = stop - sum(fraud[:stop])
+    cost = missed * MISS + alarms * ALARM
+    if best is None or cost < best[0]:
+        best = (cost, stop)
+    print(f"stop {stop:2}: {missed} missed, {alarms} false alarms, {cost:5} rupees")
+print("best:", best[1], "payments held back, down to a score of", scores[best[1] - 1])
+```
+
+The best line holds back six payments, although three of them are honest. Precision is only 50% there, and it's still right, because a miss costs so much more. Nobody could have read that from the accuracy, the F1 or the AUC.
+
+### A shortcut, and when it holds
+If the scores are **honest chances**, you needn't try all the lines. Stop a payment as soon as the expected loss of letting it through is larger than the cost of an alarm: chance × 2,000 > (1 − chance) × 150. That gives a chance above 150 ÷ 2,150, about 7%.
+
+Here the scores aren't honest chances, so the shortcut would hold back all ten. With scores you can't trust as chances, count on real cases, as the program did.
+
+### Three mistakes you'll see at work
+- **The threshold was chosen on the test set.** Then the cost you report is too good. Choose it on validation rows.
+- **The costs were never asked for.** “We used 0.5” means someone decided that both mistakes cost the same, without knowing it.
+- **It was chosen once and forgotten.** When fraud doubles before a festival, the best line moves.
+
+? A false alarm gets ten times as expensive. Where does the best threshold go?
+* Up: hold back fewer payments
+- Down: hold back more
+- It stays
+- To 0.5
+= Each payment held back now has to be surer to be worth a possible alarm.
+
+? The scores aren't true chances. How do you find the best line?
+* Count the cost at each line on cases with known answers
+- Use 150 ÷ 2,150 all the same
+- Take 0.5
+- Take the line with the best AUC
+= The shortcut needs honest chances. Counting doesn't. And the AUC belongs to the whole order, not to one line.
+
 # 5
 tasks: pb-ridge-1d
 ## 13 | Learning by heart
@@ -118,6 +172,60 @@ The strength isn't learned; you find it by cross-validation. And scale the colum
 - No penalty
 - A higher degree
 = L1 sets the others to 0. L2 would keep all 500, only smaller.
+
+## 14 | Worked Through: Reading a Learning Curve
+Your model is wrong for 12% of new cases. Should you collect more rows, or change the model? Both cost weeks. A **learning curve** answers it in an hour: train on 50 rows, 100, 200 and so on, and write down two errors each time, on the training rows and on new ones.
+
+Think first what must happen. With few rows, a model can learn them by heart: the training error is low and the error on new rows high. With more rows, learning by heart gets harder, so the training error **rises**, and what's learned holds more widely, so the other error **falls**. The two lines run towards each other. What matters is how they end.
+
+: They meet, far too high | The model is too simple. More rows won't help: both lines are flat.
+: A gap stays, and still shrinks | More rows help. So do a simpler model and more regularisation.
+: They meet, low | You're done. What's left is noise.
+
+```run Change the depth to 2, then to None. Which one would gain from more rows?
+import numpy as np
+from sklearn.tree import DecisionTreeRegressor
+
+rng = np.random.default_rng(3)
+
+def rows(n):
+    x = rng.uniform(0, 6, (n, 1))
+    return x, np.sin(2 * x[:, 0]) + rng.normal(0, 0.3, n)
+
+new_x, new_y = rows(4000)
+for n in (30, 100, 300, 1000, 3000):
+    seen, new = [], []
+    for _ in range(10):                            # ten draws, so luck evens out
+        x, y = rows(n)
+        model = DecisionTreeRegressor(max_depth=5).fit(x, y)
+        seen.append(((model.predict(x) - y) ** 2).mean())
+        new.append(((model.predict(new_x) - new_y) ** 2).mean())
+    print(f"{n:5} rows   seen {np.mean(seen):.3f}   new {np.mean(new):.3f}")
+```
+
+The noise here has a spread of 0.3, so its square, 0.09, is the floor: no model in the world gets below it on new rows. Watch how close the second line comes. With depth 2, both lines end far above the floor, and 3,000 rows don't change that. Without a limit, the first line stays at 0 and the second falls slowly, never near the floor.
+
+### From the picture to a plan
+1. Draw the curve with the model you have.
+2. Large gap? First regularise, since that costs nothing. Then ask what 1,000 more rows cost.
+3. No gap, and too high? Better columns, or a freer model.
+4. Look at the floor. If two people who label the same case disagree in 8% of cases, an error of 9% is nearly perfect.
+
+! Move only one thing at a time. If you add rows, change the depth and drop columns all at once, you'll never know which of them helped.
+
+? Both errors lie at 20% and have been flat since 500 rows. What do you do?
+* Give the model better columns or more freedom
+- Collect ten times as many rows
+- Regularise more
+- Train again with another seed
+= The lines have met: the model can't express the pattern. More of the same rows changes nothing.
+
+? Why does the training error rise when you add rows?
+* It gets harder to learn them all by heart
+- The model gets worse
+- The new rows are wrong
+- The learning rate is too high
+= Three points always fit on a curve. Three thousand noisy ones don't.
 
 # 6
 tasks: pb-gini-split pb-boost-stumps pb-bag-vote
@@ -182,6 +290,76 @@ for model in (DecisionTreeClassifier(random_state=0), RandomForestClassifier(100
 - It turns into boosting
 = The average of more votes only gets steadier.
 
+## 14 | Worked Through: Boosting by Hand
+Boosting sounds like magic until you've done two rounds with pen and paper. Four flats, one column, the size; we want the rent.
+
+```text four flats
+size   30   40   60   80
+rent   10   12   20   22
+```
+
+**Round 0.** Without knowing anything, the best guess is the mean: 16. What's left over, the **residuals**, are −6, −4, 4 and 6.
+
+**Round 1.** A tiny tree with one question learns those leftovers, not the rents. The best cut is at 50: on the left the mean is −5, on the right 5. We don't add all of it, only a part, the **learning rate**, here 0.5. New guesses: 13.5, 13.5, 18.5, 18.5.
+
+**Round 2.** What's left over now? −3.5, −1.5, 1.5, 3.5. The next small tree learns those. And so on.
+
+So each tree corrects what all the trees before it still get wrong. The final answer is the mean plus half of each tree's opinion.
+
+```run Set rate to 1.0, then to 0.1 with 60 rounds. What happens to the leftovers?
+size = [30, 40, 60, 80]
+rent = [10, 12, 20, 22]
+rate, rounds = 0.5, 6
+
+mean = lambda xs: sum(xs) / len(xs)
+
+def stump(xs, ys):
+    """The best single question: where to cut, and what to say on each side."""
+    best = None
+    for cut in [(a + b) / 2 for a, b in zip(xs, xs[1:])]:
+        left = mean([y for x, y in zip(xs, ys) if x <= cut])
+        right = mean([y for x, y in zip(xs, ys) if x > cut])
+        error = sum((y - (left if x <= cut else right)) ** 2 for x, y in zip(xs, ys))
+        if best is None or error < best[0]:
+            best = (error, cut, left, right)
+    return best[1:]
+
+guess = [mean(rent)] * 4
+for n in range(1, rounds + 1):
+    left_over = [y - g for y, g in zip(rent, guess)]
+    cut, left, right = stump(size, left_over)
+    guess = [g + rate * (left if x <= cut else right) for x, g in zip(size, guess)]
+    print(f"round {n}: cut at {cut:.0f}, guesses", [round(g, 2) for g in guess])
+```
+
+That's gradient boosting, complete. XGBoost and LightGBM do this with deeper trees, penalties and clever tricks for speed. The idea is these twenty lines.
+
+### Why take only half a step?
+A whole step trusts each tree fully, its noise included. Small steps let the next trees disagree. In practice: a rate of 0.03 to 0.1, up to a few thousand trees, and a set of rows on the side that says when to stop.
+
+### Which settings to touch, in which order
+1. **How many trees**: let early stopping decide.
+2. **Depth or leaves**: 4 to 8 levels. Deeper trees find rarer combinations, and more noise.
+3. **Rows per leaf**: raise it if you have few or noisy rows.
+4. **Share of rows and columns for each tree**: 0.7 to 0.9 makes the trees differ.
+5. **Rate**: at the end, halve it and allow twice the trees.
+
+> A leftover is only the simplest case. For yes-or-no targets, each tree learns “truth minus chance” in place of it. It's always the direction in which the loss falls the fastest, hence **gradient** boosting.
+
+? What does the third tree learn from?
+* What the mean and the first two trees still get wrong
+- The original rents
+- Random rows
+- The first tree's cuts
+= Each round works out new leftovers and learns only those.
+
+? You halve the learning rate. What else should change?
+* About twice as many trees
+- Half as many trees
+- Deeper trees
+- Nothing
+= Smaller steps need more of them to get as far.
+
 # 7
 tasks: pb-knn-vote
 ## 12 | Ask the neighbours
@@ -240,6 +418,66 @@ Two settings matter: `C`, how much a point on the wrong side costs, and `gamma`,
 - The means of both groups
 - The first ones
 = Everything further away could be left out without changing the border.
+
+## 13 | Worked Through: Five Neighbours and a Price
+What's a fair rent for a flat of 55 m², 4 km from the centre? Let's ask the neighbours, step by step, with six flats we know.
+
+```text six flats
+size m²    40   50   60   55   90   30
+km          2    5    4   12    3    4
+rent       14   16   19   11   30   10
+```
+
+**Step 1: make the columns comparable.** Size runs from 30 to 90, distance from 2 to 12. A difference of 10 m² and one of 10 km aren't the same thing! Subtract each column's mean and divide by its spread, so that “one unit” means “one usual difference”.
+
+**Step 2: measure.** The distance between two flats is the root of the squared differences added up: Pythagoras.
+
+**Step 3: take the nearest k and average.** Nearer ones may count more, for example with the weight 1 ÷ distance.
+
+```run Print the prices for k = 1, 3 and 6. What does k = 6 always give without weights?
+import numpy as np
+
+flats = np.array([[40, 2], [50, 5], [60, 4], [55, 12], [90, 3], [30, 4]], float)
+rent = np.array([14, 16, 19, 11, 30, 10], float)
+new = np.array([55, 4], float)
+k = 3
+
+mean, spread = flats.mean(axis=0), flats.std(axis=0)
+distance = np.linalg.norm((flats - mean) / spread - (new - mean) / spread, axis=1)
+near = distance.argsort()[:k]
+for i in near:
+    print(flats[i], "rent", rent[i], "distance", distance[i].round(2))
+weight = 1 / distance[near]
+print("plain mean:", rent[near].mean().round(1), " nearer counts more:", ((weight * rent[near]).sum() / weight.sum()).round(1))
+```
+
+The flat with exactly the right size, 55 m², isn't among them: it's 12 km out. That's right. Without step 1, those 8 km would have counted as much as 8 m², and it would have been one of the three.
+
+### When neighbours are the right idea
+- **You have to show examples.** “We ask 17, because these three flats cost 16, 19 and 14” convinces people better than any formula.
+- **New data comes all the time.** There's nothing to train again: add the row, and it counts from now on.
+- **The pattern is odd in places.** Neighbours follow any shape, as long as there are enough of them.
+
+### And when it isn't
+- **Many columns.** With 50 columns, most of them noise, the nearest flat is hardly nearer than the furthest.
+- **Beyond the edge.** A flat of 200 m² gets the price of the 90 m² one. Neighbours can't go further than what they know. Nor can trees.
+- **Speed.** Each answer looks at all rows. From about 100,000 rows on, you need an index.
+
+An SVM and kNN stand at opposite ends: one keeps only the few points at the edge, the other keeps them all.
+
+? Why scale with the mean and spread of the known flats and not with those of the new one?
+* One new flat has no spread, and the model may only use what it knew before
+- It's quicker
+- The new one is wrong
+- It makes no difference which
+= Everything learned from data, also a mean, comes from the training rows.
+
+? k equals the number of all rows, without weights. What does kNN say?
+* Always the mean of all
+- The nearest one's value
+- Nothing
+- The largest value
+= Then everyone is a neighbour of everyone.
 
 # 8
 tasks: pb-kmeans-step
@@ -302,6 +540,62 @@ Strange isn't bad. The largest order of the year is an anomaly too, and a good o
 - There are exactly two groups
 = t-SNE keeps the near neighbours and gives up the large distances.
 
+## 14 | Worked Through: From Clusters to Something Useful
+A shop has 600 customers and two numbers for each: orders a year, and rupees per order. “Find our customer groups,” says the boss. Here's the whole way, with the doubts that belong to it.
+
+: Prepare | Money and counts are lopsided: a few very large values. Take logs, then scale.
+: Try several k | Two to seven groups, each from ten starts.
+: Choose | Look at two numbers: how tight the groups are, and how stable.
+: Describe | Turn the centres back into orders and rupees.
+: Name | A group nobody can name is of no use to anybody.
+
+How do you know if four is better than three? The **silhouette** asks each point: how far are you from your own group, and how far from the next one? It's near 1 if the groups are clear, and near 0 if the point lies in between.
+
+```run Take away np.log. What do the groups look like now, and why?
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+rng = np.random.default_rng(4)
+orders = np.concatenate([rng.lognormal(np.log(m), 0.25, 200) for m in (2, 14, 5)])
+money = np.concatenate([rng.lognormal(np.log(m), 0.25, 200) for m in (400, 500, 4000)])
+raw = np.column_stack([orders, money])
+logs = np.log(raw)
+X = (logs - logs.mean(axis=0)) / logs.std(axis=0)
+
+for k in range(2, 7):
+    print(k, "groups, silhouette", round(silhouette_score(X, KMeans(k, n_init=10, random_state=0).fit_predict(X)), 2))
+group = KMeans(3, n_init=10, random_state=0).fit_predict(X)
+for g in range(3):
+    typical = np.median(raw[group == g], axis=0)
+    print(f"group {g}: {(group == g).sum()} people, {typical[0]:.0f} orders a year, {typical[1]:.0f} rupees each")
+```
+
+Three groups come out, and each has a name at once: people who **come rarely and buy little**, **regulars with small baskets**, and **few but large orders**. Now somebody can decide something. The first group gets a reason to come back; the third gets a phone number and no discount, since they'd have bought anyway.
+
+### Are they real?
+Three tests, each worth ten minutes.
+
+1. **Other halves.** Cluster two random halves of the customers separately. Do you find the same centres?
+2. **Another method.** Does a different algorithm see roughly the same groups?
+3. **Another month.** Do most people stay in their group? If half of them move each month, the groups describe the weather.
+
+! Real customers rarely fall into clear groups. If the silhouette says 0.2 for each k, then there's a smooth cloud and no groups. You may still cut it into parts for daily work, but then say so: “we drew these lines” and not “we discovered three kinds of people”.
+
+? The silhouette is about 0.2 for every k. What do you report?
+* There are no clear groups; any split is a choice of ours
+- Take the k with 0.21, it's the best
+- The algorithm is broken
+- We need a larger k
+= A tiny lead between low values is luck. Saying it plainly prevents a year of campaigns on invented groups.
+
+? Why take the logs of the order values first?
+* Else a few very large orders decide everything
+- k-means only takes logs
+- To hide the prices
+- To get whole numbers
+= Distances are squared: one order of 90,000 weighs more than hundreds of small ones.
+
 # 9
 tasks: pb-kfold pb-split-data
 ## 13 | One object from raw to answer
@@ -361,6 +655,71 @@ The best score of a search is a little too good: it's the luckiest of many. Only
 - Choose the largest model
 - Drop the baseline
 = A missing column can't be tuned away.
+
+## 14 | Worked Through: A Table with Every Kind of Mess
+Real tables have numbers with gaps, words, and numbers that are really words. One pipeline takes them all, and it's worth writing one by hand once, from top to bottom.
+
+: Numbers | Fill gaps with the median, then scale.
+: Words | Fill gaps with “unknown”, then one column for each word.
+: The rest | Dropped, on purpose: names and ids.
+
+`ColumnTransformer` sends each column down its own road and puts the results side by side. Around it, `Pipeline` adds the model. From outside, the whole thing is one object with `fit` and `predict`.
+
+```run Add "id" to the numbers. The score goes up! Would it also do so next month?
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+rng = np.random.default_rng(0)
+n = 600
+df = pd.DataFrame({"age": rng.integers(18, 70, n).astype(float), "visits": rng.poisson(4, n).astype(float),
+                   "city": rng.choice(["Pune", "Delhi", "Surat"], n)})
+chance = 1 / (1 + np.exp(-(0.5 * df.visits - 2 + (df.city == "Pune"))))
+df["buys"] = (rng.random(n) < chance).astype(int)
+df = df.sort_values("buys").assign(id=range(n)).sample(frac=1, random_state=0)   # ids given in a bad order
+df.loc[df.sample(60, random_state=1).index, "age"] = np.nan
+
+numbers, words = ["age", "visits"], ["city"]
+model = make_pipeline(
+    ColumnTransformer([
+        ("numbers", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numbers),
+        ("words", OneHotEncoder(handle_unknown="ignore"), words),
+    ]),
+    LogisticRegression(),
+)
+print("right in:", cross_val_score(model, df, df.buys, cv=5).mean().round(3))
+model.fit(df, df.buys)
+print("a city it never saw:", model.predict_proba(pd.DataFrame({"age": [None], "visits": [9], "city": ["Goa"], "id": [1]}).astype({"age": float}))[0, 1].round(2))
+```
+
+Look at the last line: a missing age and a city nobody had seen, and it still answers. That's `handle_unknown="ignore"`. Without it, the first customer from Goa would bring the service down at two in the morning.
+
+### The id that knew too much
+With the id among the numbers, the score is nearly perfect. In this table, buyers got the higher ids, because someone sorted before numbering. In a real one it's subtler: files named by hospital, tickets numbered by team, a time that's only filled in after the sale. If one column is suspiciously good, ask **when** it was written, and by whom.
+
+### What you hand over
+- **The whole pipeline**, saved as one file, not only the model: else someone has to rebuild the scaling by hand.
+- **The list of columns** with their types, and what may be missing.
+- **Twenty rows with the expected answers**: a test that anybody can run after moving it.
+
+? A service crashes for customers from a new city. What was missing?
+* An encoder that accepts unknown words
+- More training data
+- A larger server
+- A scaler
+= New words always come. Decide before launch what happens then.
+
+? One column alone gives 99%. What's your first thought?
+* It knows the answer from somewhere: when was it filled in?
+- Great, launch it
+- The model is overfitting
+- More columns are needed
+= A leak is by far the most likely reason, and the cheapest one to check.
 
 # 10
 tasks: pb-naive-bayes
@@ -431,6 +790,63 @@ If a miss costs 100 and a false alarm 1, act as soon as the chance is above 1 ÷
 - AUC says everything
 = AUC only knows the order. 0.51 and 0.99 for all cases may give the same AUC as honest numbers.
 
+## 13 | Worked Through: From 2% Fraud to an Honest Chance
+Balancing the classes changes the chances. Here's exactly how much, and how to undo it.
+
+You have 20 frauds and 980 honest payments. You keep the 20 and draw only 20 of the honest ones, so the model learns on half and half. It now looks at a payment and says **70%**. How likely is fraud really?
+
+Think in people, not in formulas. In the balanced world, 70% means: of 100 payments that look like this, 70 are fraud and 30 honest. But for each honest one you kept, you threw 48 away (980 ÷ 20 = 49 for each one kept). Put them back: 70 frauds stand beside 30 × 49 = 1,470 honest ones. So the true chance is 70 ÷ 1,540, about **4.5%**.
+
+$ true = p ÷ (p + (1 − p) ÷ kept) | “kept” is the share of the honest rows you kept, here 1 ÷ 49
+
+```run Keep 10% of the honest rows in place of 2%. How far off is the raw chance now?
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+
+rng = np.random.default_rng(0)
+n = 200_000
+fraud = rng.random(n) < 0.02
+x = rng.normal(fraud * 1.5, 1)[:, None]                  # one hint: higher for fraud
+train, new = slice(0, n // 2), slice(n // 2, n)
+
+kept = 0.0204
+keep = fraud[train] | (rng.random(n // 2) < kept)
+model = LogisticRegression().fit(x[train][keep], fraud[train][keep])
+p = model.predict_proba(x[new])[:, 1]
+fixed = p / (p + (1 - p) / kept)
+for low, high in ((0.3, 0.5), (0.5, 0.7), (0.7, 0.9)):
+    box = (p >= low) & (p < high)
+    print(f"says {p[box].mean():.0%}, corrected {fixed[box].mean():.1%}, really {fraud[new][box].mean():.1%}")
+```
+
+The corrected chance fits what really happens, although the model never saw the true mixture. So you can train on a small, balanced table, which is quick, and still speak honestly about chances.
+
+### Does balancing help at all?
+Less than people think. The **order** of the cases hardly changes, and with a chosen threshold you get the same decisions. It helps in two cases: when the full table is too large to train on, and with models that stop splitting when a group gets too small.
+
+### A plan for rare events
+1. Leave the validation and test rows as they are in life: 2% stays 2%.
+2. Train once on everything, without tricks. That's your baseline.
+3. Choose the threshold by cost, on validation rows.
+4. Only then try weights or fewer honest rows, and compare in rupees.
+5. If you show a chance to anybody, correct it, and check it as above.
+
+! Measuring precision on a balanced test set is the classic mistake. With half and half, a precision of 90% may be 15% in real life: the false alarms come from the many honest payments you left out.
+
+? A model trained on half and half says 50%. In life, 1 of 100 is a case. What's true?
+* About 1%
+- 50%
+- About 25%
+- 99%
+= 50% in the balanced world means “tells me nothing”. Then only the usual rate remains.
+
+? Which rows may you balance?
+* Only the training rows
+- All rows, before the split
+- Only the test rows
+- None, it's forbidden
+= Validation and test have to look like the world in which the model will work.
+
 # 11
 tasks: pb-permutation-importance
 ## 12 | Which columns does it lean on?
@@ -497,6 +913,66 @@ What people can **use** is another form: “With 10,000 less debt, the answer wo
 - 100%
 = They share out exactly what makes this case different.
 
+## 13 | Worked Through: Explaining One “No”
+Asha asked for a loan and was refused. You have ten minutes to prepare an answer she can use. Let's do it with a model that has three columns, by hand and then in code.
+
+The score starts at 0 and adds points: 2 for each 1,000 of income, −3 for each late payment, 4 for each year in the job. From 80 points on, the answer is yes. Asha has an income of 30, 2 late payments and 1 year in the job: 60 − 6 + 4 = 58.
+
+**First question: compared with whom?** An explanation always needs somebody to compare with. The average of those who got a yes is fair: income 45, no late payment, 4 years. Their score: 90 + 16 = 106.
+
+**Second: where does the difference come from?** 106 − 58 = 48 points.
+
+: Income | (30 − 45) × 2 = −30
+: Late payments | (2 − 0) × −3 = −6
+: Years in the job | (1 − 4) × 4 = −12
+
+They add up to −48, as they must. For a plain sum like this one, that's exactly what SHAP gives.
+
+**Third: what can she do?** That's another question! Income weighs the most, but “earn as much as the others” isn't advice. Look for the smallest change within reach.
+
+```run Allow income to change by up to 25. Which plan would you show her first?
+from itertools import product
+
+points = {"income": 2, "late": -3, "years": 4}
+asha = {"income": 30, "late": 2, "years": 1}
+score = lambda person: sum(points[name] * person[name] for name in points)
+print("now:", score(asha), "of 80")
+
+effort = {"income": 1.0, "late": 0.5, "years": 3.0}          # how hard is one step?
+plans = []
+for more, fewer, years in product(range(0, 21, 5), range(0, 3), range(0, 5)):
+    person = {"income": asha["income"] + more, "late": asha["late"] - fewer, "years": asha["years"] + years}
+    if score(person) >= 80:
+        plans.append((more * effort["income"] + fewer * effort["late"] + years * effort["years"], more, fewer, years))
+for hard, more, fewer, years in sorted(plans)[:3]:
+    print(f"effort {hard:4}: income +{more}, {fewer} fewer late payments, {years} more years")
+print(len(plans), "plans reach a yes")
+```
+
+Now you can say something useful: “The largest reason was income compared with others who got the loan. The nearest way to a yes: clear one late payment, and come back when your income has gone up by 10,000.” And you can say what wouldn't be enough.
+
+### The rules of a good reason
+- **True**: it comes from the model that decided, and not from a nicer one built for the letter.
+- **About this person**: “income is important” is true for everybody and helps nobody.
+- **Something to act on**, wherever there is such a thing.
+- **Complete about what's forbidden**: if the reason turns out to be the pin code standing in for religion or caste, don't polish the sentence. Stop the model.
+
+Many countries give people a right to such reasons for loans. Look up the rules where you work, and keep the values with which the decision was made: a year later, the columns will have changed.
+
+? Which column has the largest effect for Asha?
+* The one with the largest points × difference: income
+- The one with the largest points: years in the job
+- Late payments, they're negative
+- All the same
+= Four points a year sounds like much. But she's only 3 years apart from the others, and 15 in income.
+
+? “Be older” comes out as the nearest way to a yes. What do you do?
+* Leave out what nobody can change, and ask if age may be used at all
+- Send it, it's true
+- Round it
+- Hide the explanation
+= A counterfactual should help, and this one also points at a possible unfairness.
+
 # 12 | Probabilities and Naive Bayes | Models that count: quick, small and still useful.
 tasks: pb-bell-bayes
 ## 12 | Counting words
@@ -561,6 +1037,65 @@ Large language models are generative too: they learn how text looks, one word af
 - None
 = A border has a side for each point, however absurd the point is.
 
+## 13 | Worked Through: One Message, Word by Word
+“free lunch at two”: spam or not? Let's do all of naive Bayes by hand, once. You have eight messages, four of each kind.
+
+```text how often each word came
+            free  lunch  at  two  win    all words
+spam           3      0   1    0    4           20
+good           1      3   4    2    0           30
+```
+
+There are 50 different words in all. We add 1 to each count, so nothing is ever 0, and therefore 50 to each total.
+
+: free | spam 4 ÷ 70 = 0.057, good 2 ÷ 80 = 0.025
+: lunch | spam 1 ÷ 70 = 0.014, good 4 ÷ 80 = 0.05
+: at | spam 2 ÷ 70 = 0.029, good 5 ÷ 80 = 0.063
+: two | spam 1 ÷ 70 = 0.014, good 3 ÷ 80 = 0.038
+
+Half of all messages are spam, so both sides begin equal. “free” speaks for spam, about 2.3 to 1. The other three speak against it: 3.5, 2.2 and 2.6 to 1. Together 20 to 1 against, minus the 2.3: about **9 to 1 for a good message**. That's the whole model.
+
+```run Add the word "free" again and again. How many does it take to tip over?
+from math import exp, log
+
+spam = {"free": 3, "at": 1, "win": 4}
+good = {"free": 1, "lunch": 3, "at": 4, "two": 2}
+SPAM, GOOD, WORDS = 20, 30, 50
+
+message = "free lunch at two"
+total = log(4 / 4)                                        # equally many messages of each kind
+for word in message.split():
+    hint = log((spam.get(word, 0) + 1) / (SPAM + WORDS)) - log((good.get(word, 0) + 1) / (GOOD + WORDS))
+    total += hint
+    print(f"{word:6} {hint:+.2f}  speaks for", "spam" if hint > 0 else "good")
+print("together", round(total, 2), "-> chance of spam", round(1 / (1 + exp(-total)), 2))
+```
+
+Each word gives a **hint**, a plus or a minus, and you add them up. Notice what that is: a sum of weights, pressed through a sigmoid. Naive Bayes has the same shape as logistic regression. Only the weights come from counting and not from training.
+
+### Where it goes wrong, and how to see it
+- **Hints that repeat each other.** “credit card number” counts as three separate hints, though it's one. So the chance is far too sure: 0.999 where 0.9 would be right. The winner is often still correct.
+- **Long texts.** With 500 words, tiny hints add up to certainty. Don't show the number to anybody without calibration.
+- **Spammers read as well.** They write “fr33” or hide a poem below the text, full of good words. Watch for the share of unknown words.
+- **The world moves.** Counts are easy to bring up to date: add today's messages, take away last year's. No other model learns so cheaply.
+
+### When to reach for it
+Few examples, many classes, a tiny machine, or a first baseline by lunchtime. If a large language model then only wins by a point, you know what that point costs for each message.
+
+? A word never came in either kind. What does its hint do?
+* Almost nothing: 1 of 70 against 1 of 80
+- It decides for spam
+- The chance becomes 0
+- The program must stop
+= The +1 gives both a small chance. The little that's left comes from the different totals.
+
+? Why is the chance so often close to 0 or 1?
+* Words that belong together are counted as separate hints
+- The +1 is too large
+- There are too few words
+- Logs are inexact
+= Three hints that say the same thing are really one. That's the price of “naive”.
+
 # 13 | From Problem to Plan | Turning a wish into a model somebody uses.
 tasks: pb-mae-rmse pb-r2 pb-baseline
 ## 12 | What exactly do we predict?
@@ -615,3 +1150,62 @@ The rule brings most of it. The model adds a little more, and has to be built, w
 - Train a larger one at once
 - Hide the comparison
 = One point rarely pays for a model that has to be looked after for years.
+
+## 13 | Worked Through: The Page Before the Code
+A chain of 40 bakeries throws away a fifth of its bread. “Can AI fix that?” Here's how one page gets written, with the thinking beside it.
+
+**The decision.** Every evening at 8, each shop orders tomorrow's loaves. So the answer has to be there at 7:30, for each shop and each kind of bread: a **number**, and a person can change it.
+
+**The target.** “Loaves sold”? Careful: when the shelf was empty at 4 p.m., the sales say 60, but 80 people wanted one. If you learn from sales, the model learns to run out. So take only days on which something was left, or estimate what was missed.
+
+**What a mistake costs.** One loaf too many costs 12 rupees of flour and work. One too few loses 25 of profit, and perhaps a customer. So don't order the **middle** of what's likely, but more: the point that isn't passed in 25 ÷ (25 + 12), about 68% of all days.
+
+**The baseline.** The same weekday last week. It's what the shops do today in their heads.
+
+```run Let a missed loaf cost only 5. Which rule wins now, and why?
+import numpy as np
+
+rng = np.random.default_rng(1)
+weeks, base = 60, np.array([60, 55, 58, 62, 75, 110, 95])      # Monday to Sunday
+wanted = rng.poisson(np.tile(base, weeks)).reshape(weeks, 7)
+TOO_MANY, TOO_FEW = 12, 25
+
+def cost(order, need):
+    return (np.maximum(order - need, 0) * TOO_MANY + np.maximum(need - order, 0) * TOO_FEW).mean()
+
+test = wanted[8:]
+last_week = wanted[7:-1]
+mean = np.stack([wanted[w - 8 : w].mean(axis=0) for w in range(8, weeks)])
+share = TOO_FEW / (TOO_FEW + TOO_MANY)
+careful = np.stack([np.quantile(wanted[w - 8 : w], share, axis=0) for w in range(8, weeks)])
+for name, order in [("same day last week", last_week), ("mean of 8 weeks", mean), (f"{share:.0%} point of 8 weeks", careful)]:
+    print(f"{name:22} {cost(order.round(), test):6.0f} rupees a day for each kind of bread")
+```
+
+No machine learning yet, and already a good deal cheaper. Eight weeks in place of one did most of it, since one odd day no longer decides. A better **question** did the rest, for free: from “what will be sold?” to “how many should we bake?”.
+
+### The page
+: Decision | Loaves for each shop and kind, every evening at 7:30
+: Target | What people wanted, not what was sold
+: Baseline | Same weekday last week, then the 68% point of 8 weeks
+: Measure | Rupees a day: 12 for each loaf left, 25 for each one missing
+: Test | 10 shops for four weeks; 10 similar ones go on as before
+: What can go wrong | Festivals, a strike, a manager who always adds 20
+: Stop if | It isn't 5% cheaper than the rule after four weeks
+: Owner | The person in operations who gets the call at 7:35
+
+Look at what isn't on it: no name of a model. It comes last, when everything else is agreed. Whether it's boosted trees or a simple average, the page stays the same.
+
+? Why shouldn't you learn from sales alone?
+* On days when the bread ran out, sales are lower than the wish
+- Sales are secret
+- Sales are always too high
+- There are too few of them
+= The empty shelf hides demand. A model that learns from it orders too little, and the shelf is empty again.
+
+? A missing loaf gets more expensive than before. What should the order do?
+* Go up: cover a larger share of days
+- Go down
+- Stay at the middle
+- Follow last week
+= The share is “too few” over both costs. As the first grows, so does the share.

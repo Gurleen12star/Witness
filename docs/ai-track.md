@@ -4,21 +4,22 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 
 ## Planned against built
 
-| Part                      | Asked for                            | Built                                                                                                                  |
-| ------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Courses                   | 27                                   | 27                                                                                                                     |
-| Modules                   | 280                                  | **281, all open**                                                                                                      |
-| Modules in the full shape | 3 theory, 2 labs, a check with links | **10** (all of Python from the First Line, and gradient descent)                                                       |
-| The other modules         |                                      | 271 in a shorter shape: mostly 2 lessons of about 170 words each, with a program to run and a question: 5 to 8 minutes |
-| Graded problems           | 350                                  | **456**: 195 made for their module, 261 in the problem bank. Every module has at least one                             |
-| Simulation rounds         | About 200                            | **204**: 36 written one by one, and 24 kinds with 7 companies each                                                     |
-| Lab modules               | 90 to 100                            | **94**                                                                                                                 |
-| Papers                    | More                                 | **240** (was 120): five kinds of test, and five single subjects                                                        |
-| Drills                    |                                      | 56 by hand with new numbers each time, 40 graphs, 34 broken models, 99 quick questions                                 |
-| Repo rounds, full stack   | In the simulation room               | 343, each with a client, a board, a clock, tests and questions at the end                                              |
-| Videos                    | One English and one Hindi each       | Only in the 10 full modules, where a link could be checked                                                             |
-| GATE DA                   | Questions come from the founder      | A roadmap only                                                                                                         |
-| OpenAI key                | Last                                 | Built and tested against a stand-in. Not yet tried with a real key                                                     |
+| Part                      | Asked for                            | Built                                                                                                                                     |
+| ------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Courses                   | 27                                   | 27                                                                                                                                        |
+| Modules                   | 280                                  | **281, all open**                                                                                                                         |
+| Modules in the full shape | 3 theory, 2 labs, a check with links | **10** (all of Python from the First Line, and gradient descent)                                                                          |
+| Modules in a middle shape |                                      | **20** (Machine Learning and Deep Learning, modules 4 to 13): 3 lessons, the third a long worked example with a program and two questions |
+| The other modules         |                                      | 251 in a shorter shape: mostly 2 lessons of about 170 words each, with a program to run and a question: 5 to 8 minutes                    |
+| Graded problems           | 350                                  | **456**: 195 made for their module, 261 in the problem bank. Every module has at least one                                                |
+| Simulation rounds         | About 200                            | **204**: 36 written one by one, and 24 kinds with 7 companies each                                                                        |
+| Lab modules               | 90 to 100                            | **94**                                                                                                                                    |
+| Papers                    | More                                 | **240** (was 120): five kinds of test, and five single subjects                                                                           |
+| Drills                    |                                      | 56 by hand with new numbers each time, 40 graphs, 34 broken models, 99 quick questions                                                    |
+| Repo rounds, full stack   | In the simulation room               | 343, each with a client, a board, a clock, tests and questions at the end                                                                 |
+| Videos                    | One English and one Hindi each       | Only in the 10 full modules, where a link could be checked                                                                                |
+| GATE DA                   | Questions come from the founder      | A roadmap only                                                                                                                            |
+| OpenAI key                | Last                                 | Built and tested against a stand-in. Not yet tried with a real key                                                                        |
 
 ## Rules the content follows
 

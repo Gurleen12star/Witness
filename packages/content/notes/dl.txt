@@ -55,6 +55,65 @@ One row at a time is a nervous walk, all rows at once a slow one. In between lie
 - It would be too fast
 = Randomness breaks the tie, so that neurons can specialise.
 
+## 13 | Worked Through: Three Ways Down the Same Valley
+Most losses look like a long, narrow valley: steep from side to side, nearly flat along the bottom. Let's walk down one with numbers small enough for paper.
+
+$ loss = ½ · (x² + 20 · y²) | we start at x = 10, y = 1
+
+The slopes are x and 20·y. At the start that's 10 and 20.
+
+**Plain descent, rate 0.05.** New x = 10 − 0.05 · 10 = 9.5. New y = 1 − 0.05 · 20 = 0. The steep direction is done in one step; the flat one has hardly begun. Then x shrinks by 5% each step.
+
+**A higher rate, 0.11?** y becomes 1 − 2.2 = −1.2, then 1.44, then −1.73. It jumps from wall to wall, higher each time. The steepest direction decides how fast you may go at all: here below 2 ÷ 20 = 0.1. All the others have to wait for it.
+
+**Momentum** keeps 0.9 of its last push. From side to side the pushes change sign and cancel. Along the valley they all point the same way and add up, to about ten times the size.
+
+**Adam** divides each push by the usual size of that slope. In the first step, both x and y move by exactly the rate, though one slope is twice the other. Steep or flat no longer matters much.
+
+```run Set the rate of plain descent to 0.11. Then give Adam 0.05: how far does it get now?
+def valley(x, y):
+    return 0.5 * (x * x + 20 * y * y)
+
+def walk(kind, rate, steps=60):
+    at, push, size = [10.0, 1.0], [0.0, 0.0], [0.0, 0.0]
+    for t in range(1, steps + 1):
+        slope = [at[0], 20 * at[1]]
+        for i, g in enumerate(slope):
+            if kind == "plain":
+                at[i] -= rate * g
+            elif kind == "momentum":
+                push[i] = 0.9 * push[i] + g
+                at[i] -= rate * push[i]
+            else:
+                push[i] = 0.9 * push[i] + 0.1 * g
+                size[i] = 0.999 * size[i] + 0.001 * g * g
+                at[i] -= rate * (push[i] / (1 - 0.9**t)) / ((size[i] / (1 - 0.999**t)) ** 0.5 + 1e-8)
+    return valley(*at)
+
+for kind, rate in [("plain", 0.05), ("momentum", 0.02), ("adam", 0.5)]:
+    print(f"{kind:9} rate {rate}: loss {valley(10, 1):.0f} -> {walk(kind, rate):.4f}")
+```
+
+### What that means for your work
+- **A rate belongs to its optimiser.** 0.1 may be right for plain descent and far too much for Adam. Never carry one over.
+- **Adam forgives a poor scale.** That's why it's the first choice for transformers, whose layers have slopes of very different sizes.
+- **Plain descent with momentum** is still strong for vision networks, if you have time to tune it.
+- **Scaling your inputs** makes the valley rounder before you begin. It's the cheapest speed-up there is.
+
+? Along the valley floor, momentum moves about how much faster with 0.9?
+* Ten times
+- 0.9 times
+- Twice
+- Ninety times
+= 1 + 0.9 + 0.81 + … adds up to 1 ÷ (1 − 0.9) = 10.
+
+? What limits the rate of plain descent?
+* The steepest direction
+- The flattest direction
+- The number of rows
+- The first weight
+= Above 2 ÷ steepness, the steps there get larger and larger, however flat all the rest is.
+
 # 5
 tasks: pb-tiny-autograd pb-dense-forward
 ## 13 | Tensors and their memory
@@ -142,6 +201,69 @@ Four mistakes cover most first evenings: no `zero_grad`; `train()` and `eval()` 
 - One-hot predictions
 = Softmax twice still trains, only badly. It's a silent mistake.
 
+## 13 | Worked Through: One Step Backwards, by Hand
+Every framework does what you're about to do on paper. After this, `loss.backward()` holds no secrets.
+
+Our network has two weights and one ReLU. The input is 2, the right answer is 1.
+
+```text forwards
+x = 2
+h   = relu(w1 · x) = relu(0.5 · 2) = 1
+out = w2 · h       = 3 · 1         = 3
+loss = (out − 1)²  = 2²            = 4
+```
+
+Now backwards. At each place ask one question: **if this number grew a little, how much would the loss grow?**
+
+: out | The slope of (out − 1)² is 2 · (3 − 1) = 4.
+: w2 | It's multiplied by h = 1. So 4 · 1 = 4.
+: h | It's multiplied by w2 = 3. So 4 · 3 = 12.
+: before the ReLU | It was positive, so it passes: 12 · 1 = 12.
+: w1 | It's multiplied by x = 2. So 12 · 2 = 24.
+
+You multiplied from right to left, and used each number you met twice: once for the weight, once to go further back. That's all backpropagation is. Going forwards for each weight alone would need one pass per weight; backwards, one pass gives them all.
+
+Check it with the plainest test there is: move a weight by a hair and see how the loss moves.
+
+```run Set w1 to -0.5. What's its slope now, and what does that mean for training?
+def forward(w1, w2, x=2.0, want=1.0):
+    h = max(0.0, w1 * x)
+    out = w2 * h
+    return h, out, (out - want) ** 2
+
+w1, w2, x, want = 0.5, 3.0, 2.0, 1.0
+h, out, loss = forward(w1, w2)
+d_out = 2 * (out - want)
+d_w2 = d_out * h
+d_h = d_out * w2
+d_w1 = d_h * (1 if w1 * x > 0 else 0) * x
+print("by hand:", d_w1, d_w2)
+
+tiny = 1e-6
+print("by nudging:", round((forward(w1 + tiny, w2)[2] - loss) / tiny, 3), round((forward(w1, w2 + tiny)[2] - loss) / tiny, 3))
+new = forward(w1 - 0.01 * d_w1, w2 - 0.01 * d_w2)
+print("loss before", loss, "after one step", round(new[2], 3))
+```
+
+### Three things you can now see
+- **The dead ReLU.** With w1 = −0.5 the neuron gives 0, and the slope that comes back is 0 as well. The weight never moves again. A high rate can kill many neurons this way; leaky ReLU and GELU leave a small slope.
+- **Vanishing slopes.** Each layer multiplies once more. With ten factors of 0.25, the most a sigmoid can give, about a millionth is left.
+- **Memory.** Going back needed h and x from the way forward. So training has to keep them all, and prediction doesn't. That's what `torch.no_grad()` saves.
+
+? Why does training need more memory than prediction?
+* The way back uses the numbers from the way forward, so they're kept
+- The weights are larger
+- The loss is large
+- It uses more rows
+= To find the slope of w1 you needed x, and for w2 you needed h.
+
+? The input of a ReLU is −3 for every row. What happens to the weights before it?
+* They get no slope and stay as they are
+- They grow
+- They fall to 0
+- They're trained faster
+= The slope of the flat side is 0, and 0 times anything stays 0.
+
 # 6
 tasks: pb-dropout-mask pb-batchnorm pb-clip-norm
 ## 12 | Teaching a network to be modest
@@ -199,6 +321,81 @@ print(norm(batch, axis=0))
 - The softmax
 - Shuffling
 = In training mode, batch norm uses the mean of whoever is in the batch.
+
+## 13 | Worked Through: Four Brakes on One Network
+You have 60 rows with 20 columns, of which only two mean anything, and a network with 100 neurons. It will learn the noise by heart, no doubt. Which brake helps, and how much? Let's not believe anybody and measure.
+
+The task: tell apart two groups that overlap, so about one point in ten lies on the wrong side. No honest model gets much above 90% on new points. If yours shows 100% on the training rows, it has learned the strays.
+
+: No brake | The comparison for all the others
+: Weight decay | Each step pulls the weights a little towards 0
+: Dropout | Half of the neurons rest in each step
+: Early stopping | Keep the weights from the best moment on other rows
+
+```run Raise decay from 0.02 to 0.3. When is it too much of a good thing?
+import numpy as np
+
+def rows(n, rng):
+    y = rng.integers(0, 2, n)
+    X = rng.normal(0, 1, (n, 20))
+    X[:, :2] += np.where(y[:, None] == 1, 0.9, -0.9)       # the other 18 say nothing
+    return X, y
+
+def train(decay=0.0, drop=0.0, steps=3000, rate=0.5, seed=0):
+    rng = np.random.default_rng(seed)
+    X, y = rows(60, rng)
+    V, v = rows(200, rng)                                  # to choose the moment
+    N, m = rows(5000, rng)                                 # to judge at the end
+    W, b, w = rng.normal(0, 0.3, (20, 100)), rng.normal(0, 0.3, 100), np.zeros(100)
+    run = lambda A: np.maximum(0, A @ W + b) @ w / 10
+    best = (9.0, None)
+    for step in range(steps):
+        keep = (rng.random(100) >= drop) / (1 - drop)
+        h = np.maximum(0, X @ W + b) * keep
+        p = 1 / (1 + np.exp(-np.clip(h @ w / 10, -30, 30)))
+        miss = (p - y)[:, None] / 60
+        back = (miss * w / 10) * (h > 0) * keep
+        w -= rate * ((h * miss).sum(0) / 10 + decay * w)
+        W -= rate * (X.T @ back + decay * W)
+        b -= rate * back.sum(0)
+        if step % 50 == 0:
+            q = np.clip(1 / (1 + np.exp(-np.clip(run(V), -30, 30))), 1e-6, 1 - 1e-6)
+            loss = -(v * np.log(q) + (1 - v) * np.log(1 - q)).mean()
+            if loss < best[0]:
+                best = (loss, ((run(N) > 0) == m).mean())
+    return ((run(X) > 0) == y).mean(), ((run(N) > 0) == m).mean(), best[1]
+
+for name, setting in [("no brake", {}), ("weight decay", {"decay": 0.02}), ("dropout", {"drop": 0.5})]:
+    seen, new, stopped = np.mean([train(**setting, seed=s) for s in range(4)], axis=0)
+    print(f"{name:13} seen {seen:.1%}  new {new:.1%}  stopped early {stopped:.1%}")
+```
+
+Read the table from left to right. A high first number with a low second one is learning by heart. The third column shows what early stopping alone would have given: it costs nothing, since you only look at the validation rows now and then.
+
+Now be honest about the size of it: the brakes win back about a point. With 600 rows in place of 60, the same network gains three, with no brake at all. Rows beat tricks.
+
+### How to choose in real life
+1. **More and more varied data** comes first, always. A brake only limits the damage.
+2. **Early stopping** is free. Have it on every time.
+3. **Weight decay** next, 0.01 to 0.1 with AdamW.
+4. **Dropout** of 0.1 to 0.3, if the gap is still there. Rarely on the convolutions of a vision network.
+5. Judge each change over **several seeds**. With 60 rows, two seeds can differ by more than two methods do.
+
+> The size of the network isn't the enemy. Large ones with a good brake usually beat small ones without.
+
+? “Seen” 100%, “new” 86%, and one point in ten lies on the wrong side anyway. What's going on?
+* It has learned the strays by heart
+- It's perfect
+- It's too small
+- The rate is too low
+= Nobody can know the strays by the pattern. 100% means they were memorised.
+
+? Method B is 0.4 points better than A with one seed. What do you do?
+* Repeat both with several seeds before you believe it
+- Take B
+- Take A, it's older
+- Add both numbers up
+= The luck of the start can be larger than that. Compare averages.
 
 # 7
 tasks: pb-layer-shapes
@@ -258,6 +455,60 @@ Hardly anyone trains a vision network from zero. You take one that has seen a mi
 - Which rows to skip
 - Its own learning rate
 = Learning “change nothing” is then easy, and gradients have a direct way back.
+
+## 13 | Worked Through: The Sizes of a Whole Network
+Design a small network for pictures of 32 × 32 in colour and ten classes. Before you type a line, work out every size on paper. That finds most errors in advance, and shows where the weights are.
+
+: Picture | 32 × 32 × 3
+: Convolution, 16 filters of 3 × 3, padding 1 | 32 × 32 × 16. Weights: 3·3·3·16 + 16 = 448
+: Pooling 2 × 2 | 16 × 16 × 16. No weights
+: Convolution, 32 filters of 3 × 3, padding 1 | 16 × 16 × 32. Weights: 3·3·16·32 + 32 = 4,640
+: Pooling 2 × 2 | 8 × 8 × 32 = 2,048 numbers
+: Linear to 10 classes | 2,048 · 10 + 10 = 20,490
+
+In all 25,578 weights, and four fifths of them sit in the last, plainest layer! Yet the **work** is somewhere else: a filter of the second convolution is used at 16 × 16 places, a weight of the last layer once.
+
+A third number is worth knowing: how much of the picture does one number see? That's the **receptive field**. After the first convolution 3 pixels, after the pooling 4, after the second convolution 8, after the second pooling 10. So this network never sees anything larger than 10 × 10 as one thing. A cat that fills the picture is only visible to the last layer, as a set of parts.
+
+```run Add ("conv", 64) and ("pool", 2) at the end. What happens to the weights of the last layer?
+layers = [("conv", 16), ("pool", 2), ("conv", 32), ("pool", 2)]
+side, channels, sees, jump = 32, 3, 1, 1
+total = work = 0
+for kind, value in layers:
+    if kind == "conv":                                     # 3 x 3 with padding 1 keeps the side
+        weights = 3 * 3 * channels * value + value
+        uses = 3 * 3 * channels * value * side * side
+        channels, sees = value, sees + 2 * jump
+    else:
+        weights = uses = 0
+        side, sees, jump = side // value, sees + (value - 1) * jump, jump * value
+    total, work = total + weights, work + uses
+    print(f"{kind} {value:3}: {side} x {side} x {channels:3}  weights {weights:6,}  multiplications {uses:9,}  sees {sees}")
+last = side * side * channels * 10 + 10
+print(f"linear : 10             weights {last:6,}")
+print(f"together {total + last:,} weights")
+```
+
+### Three designs that follow from the numbers
+- **Average each channel** over all places before the last layer. 32 numbers in place of 2,048, so 330 weights in place of 20,490. All modern networks do that.
+- **Two 3 × 3 layers in place of one 5 × 5** see just as far, with fewer weights and one more bend.
+- **Halve the side, double the channels.** Then each stage has about the same amount of work.
+
+! If the last layer complains about sizes, don't try numbers until it runs. Print the shape after each layer: the first one that differs from your paper is the culprit.
+
+? Where are most of the weights here, and where is most of the work?
+* Weights in the last layer, work in the convolutions
+- Both in the last layer
+- Both in the first layer
+- Weights in the pooling, work in the last layer
+= A filter has few weights and uses them at every place.
+
+? The picture is twice as wide and high. What happens to the weights of the convolutions?
+* Nothing
+- They double
+- They grow fourfold
+- They halve
+= The filter stays 3 × 3. It only visits more places, so the work grows fourfold.
 
 # 8
 tasks: pb-rnn-step pb-pad-batch
@@ -319,6 +570,67 @@ Training with **teacher forcing**: give the writer the right last word and not i
 - Missing data
 - Wrong grammar
 = Now the writer may look at any word again when it needs it.
+
+## 13 | Worked Through: A Memory with Three Doors
+“The film was **not**, whatever my sister and all her friends may tell you, good.” To judge the last word you have to carry one small fact through ten others. Let's build a cell that can, by hand.
+
+A plain recurrent cell mixes everything into its one note at every word. An LSTM keeps a separate **memory** and guards it with doors, each a number between 0 and 1:
+
+: Forget door | How much of the old memory stays?
+: Input door | How much of the new word goes in?
+: Output door | How much is shown to the outside right now?
+
+$ memory = forget · old memory + input · new
+
+For our sentence: when “not” comes, open the input door and write a 1. At all other words, keep the input shut (0) and the forget door open (1): the 1 stays, untouched. At “good”, open the output door and look: a 1 means turn the meaning round.
+
+```run Set forget to 0.8, as a cell might after little training. How much of "not" is left at the end?
+sentence = "the film was not whatever my sister and all her friends may tell you good".split()
+
+def lstm_like(words, forget=1.0):
+    memory = 0.0
+    for word in words:
+        write = 1.0 if word == "not" else 0.0
+        memory = forget * memory + write
+    return memory
+
+def plain(words, keep=0.5):
+    note = 0.0
+    for word in words:
+        note = keep * note + (1.0 if word == "not" else 0.0)
+    return note
+
+print("with doors:", lstm_like(sentence))
+print("plain cell:", round(plain(sentence), 5))
+for forget in (0.5, 0.9, 0.99, 1.0):
+    print(f"slope after 50 words with forget {forget}: {forget**50:.1e}")
+```
+
+In a real LSTM nobody writes “if the word is not”. Each door is a tiny layer of its own, with a sigmoid at the end, looking at the word and the last note. Training finds out what's worth keeping.
+
+### Why this also saves the training
+Going backwards, the slope through the memory is multiplied by the forget door, and by nothing else. If it's near 1, a mistake at the end reaches the word that caused it, 50 places earlier. The last lines of the program show what a difference 0.9 and 0.99 make.
+
+- **Start the forget door open**: give its bias a 1 at the beginning. Else a fresh LSTM forgets by habit and never finds out that remembering helps.
+- **GRU** joins the forget and input doors into one: what's written replaces what's lost. Fewer weights, usually as good.
+- Look at the family likeness: a memory you *add* to, a residual block, a ResNet. It's the same trick each time: leave a road on which nothing is multiplied.
+
+### Where it still loses
+The memory has a fixed size. A whole book must fit into a few hundred numbers, and words are read strictly one after the other, so a GPU mostly waits. Attention gives up the small memory, keeps every note, and looks up what it needs.
+
+? The forget door stands at 1 and the input door at 0. What happens to the memory?
+* It stays exactly as it was
+- It's cleared
+- It doubles
+- It takes in the word
+= Keep everything, add nothing.
+
+? Why is a bias of 1 for the forget door a good start?
+* The door begins mostly open, so slopes reach far back from the first day
+- It saves weights
+- It clears the memory
+- It makes the numbers whole
+= sigmoid(1) is about 0.73, and not 0.5. Over ten words that's 0.04 against 0.001.
 
 # 9
 tasks: pb-attention
@@ -390,6 +702,75 @@ print(f"{parameters(768, 12, 50257, 1024):,}")
 - By the order in which it reads
 = Without positions, both are the same three words.
 
+## 14 | Worked Through: Attention with Numbers You Can Check
+Three words, two numbers for each vector. We follow one word, “sleeps”, as it looks for who is sleeping.
+
+```text what each word brings
+word      key        value
+the       [0, 1]     [ 0,  0]
+cat       [2, 0]     [10,  0]
+sleeps    [1, 1]     [ 0, 10]
+
+query of "sleeps": [2, 0]
+```
+
+**1. Scores.** Query times each key: 2·0 + 0·1 = 0 for “the”, 2·2 = 4 for “cat”, 2·1 = 2 for “sleeps”.
+
+**2. Divide by √d.** The vectors have 2 numbers, √2 ≈ 1.41: 0, 2.83 and 1.41.
+
+**3. Softmax.** e⁰ = 1, e^2.83 = 16.9, e^1.41 = 4.1. They add up to 22. So the shares are 0.05, 0.77 and 0.19.
+
+**4. Mix the values.** 0.05 · [0, 0] + 0.77 · [10, 0] + 0.19 · [0, 10] = [7.7, 1.9].
+
+“sleeps” now carries mostly what “cat” passed on. That's the whole trick: a word leaves the layer with news from those that matter to it.
+
+```run Multiply the query by 10. What do the shares look like, and why is that bad for learning?
+import numpy as np
+
+words = ["the", "cat", "sleeps"]
+key = np.array([[0, 1], [2, 0], [1, 1]], float)
+value = np.array([[0, 0], [10, 0], [0, 10]], float)
+query = np.array([2, 0], float)
+
+score = key @ query / np.sqrt(2)
+share = np.exp(score - score.max())
+share /= share.sum()
+for word, s, p in zip(words, score, share):
+    print(f"{word:7} score {s:5.2f}  share {p:.2f}")
+print("sleeps takes away:", (share @ value).round(1))
+
+rng = np.random.default_rng(0)                             # why divide by the root?
+for d in (4, 64, 1024):
+    raw = (rng.normal(size=(2000, d)) * rng.normal(size=(2000, d))).sum(axis=1)
+    print(f"d = {d:4}: spread of raw scores {raw.std():5.1f}, after dividing {(raw / np.sqrt(d)).std():.1f}")
+```
+
+The second half shows why the root is there. The longer the vectors, the wilder the raw scores. With a spread of 32, softmax gives everything to one word, its slope is nearly 0, and nothing is learned. After dividing, the spread is 1 for every size.
+
+### Reading shapes like an engineer
+For a batch of B texts with T words and H heads, each head having d numbers:
+
+: Q, K, V | B × H × T × d
+: Scores | B × H × T × T: each word against each. That's the part that grows with the square
+: Mask | T × T, the same for all texts, with −∞ above the diagonal
+: Out | B × H × T × d, then the heads are laid side by side again
+
+Two things go wrong again and again. The softmax must run over the **last** axis, the words you look *at*: check that each row adds up to 1. And the padding needs a mask as well, or your short texts pay attention to empty places.
+
+? The shares of one word are 0.98, 0.01 and 0.01. What does that say about learning?
+* Hardly any slope is left for the choice of words
+- It learns fastest now
+- The values are wrong
+- There are too many heads
+= At its ends, softmax is flat. A small change of the scores changes almost nothing.
+
+? A text gets twice as long. How does the table of scores grow?
+* Fourfold
+- Twofold
+- It stays
+- Eightfold
+= Each of twice as many words looks at twice as many.
+
 # 10
 tasks: pb-noise-left
 ## 13 | Making something new
@@ -451,6 +832,59 @@ One jump makes any amount of noise, so training needs only a picture, a random s
 - Whether a picture is real
 = Know the noise, and you can take it off, a little at each step.
 
+## 13 | Worked Through: A Whole Diffusion Model on One Line
+Pictures have millions of numbers, and that hides the idea. So let our “pictures” be single numbers. In our data there are only two of them: −2 and 2. A good model should draw one or the other, half and half, and never a 0.
+
+**Making noise.** Keep a part of the number and add snow: noisy = √keep · x + √(1 − keep) · noise. With keep = 0.99 you still see which it was. With keep = 0.001, it's pure chance.
+
+**The way back.** Someone gives you a noisy 1.3. What was it before? Probably the 2, but not surely. The best answer to such a question, by squared error, is the **average** of what's possible, weighted by how likely each is. A trained network learns exactly that average. For our two numbers you can write it down, so we need no training.
+
+**Drawing.** Start from snow. Guess the clean number, work out which noise that would mean, and go back to a *slightly* less noisy version. Repeat. Each time the picture gets clearer, and the guess gets better.
+
+```run Set steps to 1. What does the model draw now? You've just found out why it needs many steps.
+import numpy as np
+
+def guess_clean(noisy, keep):
+    """The average of -2 and 2, weighted by how well each explains what we see."""
+    return 2 * np.tanh(2 * np.sqrt(keep) * noisy / (1 - keep))
+
+rng = np.random.default_rng(0)
+steps = 20
+keeps = np.linspace(0.001, 0.999, steps + 1)               # from snow to clean
+x = rng.normal(size=2000)
+for now, later in zip(keeps, keeps[1:]):
+    clean = guess_clean(x, now)
+    noise = (x - np.sqrt(now) * clean) / np.sqrt(1 - now)
+    x = np.sqrt(later) * clean + np.sqrt(1 - later) * noise
+
+print("near -2:", (np.abs(x + 2) < 0.3).mean(), " near 2:", (np.abs(x - 2) < 0.3).mean(), " in between:", (np.abs(x) < 1.5).mean())
+print("five draws:", x[:5].round(2))
+```
+
+With 20 steps, all draws are near −2 or 2. With a single step, they land near **0**: a number that never occurs in the data! The best single guess from pure snow is the average of everything. For photos, that average is a brown blur. Many small steps let the model decide bit by bit: first left or right, then the details.
+
+### The same thing with real pictures
+- In place of `guess_clean` stands a large network. It gets the noisy picture, the step, and the words of the wish.
+- Training is one line: take a picture, a random step and some noise; let the network guess the noise; squared error.
+- **Guidance**: guess once with the words and once without, and go further in the direction of the difference. The picture fits the words better, and all pictures look more alike.
+- Methods with 1 to 4 steps **distil** the long way: a student learns to jump where the teacher walked.
+
+> If somebody shows you pretty pictures, ask for a hundred, not for three. Then look for what never appears. A model may draw beautifully and leave out half of the world.
+
+? Why does one single step from pure noise give a blur?
+* The best guess without any hint is the average of all pictures
+- The network is too small
+- There's too little noise
+- The words are missing
+= With no information, squared error is smallest at the mean, and the mean of faces is no face.
+
+? What does the network see in each training step?
+* A picture with a random amount of noise, and the number of the step
+- All the steps of one picture, in order
+- Only pure snow
+- Two pictures to compare
+= Any amount of noise can be made in one jump, so there's no need to walk through the steps.
+
 # 11
 tasks: pb-count-params pb-grad-accumulate
 ## 12 | Where do the time and memory go?
@@ -507,6 +941,65 @@ print("soft: ", soft(scores, 3))
 - To remove noise from the labels
 - To make the teacher smaller
 = These small chances hold what the teacher knows about likeness.
+
+## 13 | Worked Through: From 32 Bits to 8
+A model of 7 billion weights needs 28 GB with 32 bits each. With 8 bits it's 7 GB, and fits on a normal card. How do you squeeze a number into 8 bits, and what gets lost?
+
+8 bits give 256 values; we take −127 to 127. Now one number for the whole group, the **scale**: the largest weight divided by 127.
+
+```text by hand
+weights      0.90   -0.30    0.05   -1.27
+scale        1.27 / 127 = 0.01
+stored         90     -30       5    -127
+back         0.90   -0.30    0.05   -1.27
+```
+
+Perfect, by luck. Now a single stray weight of 12.7 joins the group. The scale becomes 0.1, and the others turn into 9, −3, 0 and −13. The 0.05 is gone, and −1.27 has become −1.3. **One stray spoils all the others**, since everybody has to use the same steps.
+
+The cure is to make smaller groups: a scale for each row, or for each block of 32 weights. A stray then spoils only its own neighbours. The extra scales cost next to nothing.
+
+```run Use 4 bits: levels = 7. How large does the error get with one scale, and with one for each row?
+import numpy as np
+
+rng = np.random.default_rng(0)
+W = rng.normal(size=(64, 256)) * rng.uniform(0.02, 1.0, (64, 1))   # rows of very different size
+W[3, 7] = 12.7                                             # one stray
+x = rng.normal(size=256)
+levels = 127
+
+def squeeze(W, scale):
+    return np.clip(np.round(W / scale), -levels, levels) * scale
+
+one = np.abs(W).max() / levels
+each = np.abs(W).max(axis=1, keepdims=True) / levels
+right = W @ x
+for name, scale in [("one scale", one), ("one for each row", each)]:
+    off = np.abs(squeeze(W, scale) @ x - right) / np.abs(right).mean()
+    print(f"{name:17} mean error {off.mean():.2%} of the usual output")
+print(f"size: {W.size * 4 / 1024:.0f} KB -> {W.size / 1024:.0f} KB")
+```
+
+### From here to practice
+- **Weights only, or the numbers in between as well?** The first is easy and saves memory. The second also saves time, but you need a few hundred typical inputs to find out how large those numbers get.
+- **After training, or during it?** Squeezing afterwards takes minutes. If it costs too much quality, train a little further while the network feels the rounding.
+- **Leave the delicate parts alone**: the first and the last layer, and everything with norms in it. They're small anyway.
+- **Test on what you care about.** The average hardly moves. Look at the rare class, at long texts, at Hindi. That's where the last bits were needed.
+
+! “4 bits: only 1% worse” was measured on somebody else's test. Run yours, before and after, on the same rows.
+
+? Why does one scale for each row work better than one for all?
+* A stray weight then spoils only its own row
+- It needs fewer bits
+- Rows are shorter
+- It avoids rounding
+= Everybody in a group shares the same step size, and the largest one sets it.
+
+? Which numbers do you compare after squeezing a model?
+* The results on your own test, rare cases apart from the rest
+- The file size alone
+- The accuracy in the paper
+- The training loss
+= Losses hide in small groups, which an average doesn't show.
 
 # 12 | Debugging a Network | What to check, and in which order, when it doesn't learn.
 tasks: pb-gradient-check
@@ -565,6 +1058,86 @@ Look also at the size of the gradients in each layer. Nothing in the first layer
 - At the number of layers
 - At the batch size
 = The network learned your data well. Real pictures are darker, or prepared in another way.
+
+## 14 | Worked Through: Catching Three Bugs with Three Checks
+Here's one small network in four versions. One is fine. In the others someone has hidden a bug, and none of them crashes. Can three cheap checks find them all?
+
+: Check 1, the first loss | Three classes, random weights: it should be near ln 3 ≈ 1.10.
+: Check 2, twenty rows by heart | The loss on them must go to about 0.
+: Check 3, better than nothing | On new rows, clearly above the third you'd get by guessing.
+
+Before you run it, think: which check will catch which bug?
+
+- **A**: the start weights are a hundred times too large.
+- **B**: the first layer is never updated.
+- **C**: the labels were shuffled, the pictures weren't.
+
+```run Make a bug of your own: change the minus to a plus in the update of W. Which check catches it?
+import numpy as np
+
+rng = np.random.default_rng(1)
+centres = np.array([[2.0, 0], [-1, 1.7], [-1, -1.7]])
+
+def rows(n):
+    y = rng.integers(0, 3, n)
+    return centres[y] + rng.normal(0, 0.8, (n, 2)), y
+
+def train(X, y, start=1.0, skip_first=False, steps=1500, rate=0.2):
+    W, w = rng.normal(0, start, (2, 6)), rng.normal(0, 0.05 * start, (6, 3))
+    b, c, first = np.zeros(6), np.zeros(3), None
+    for _ in range(steps):
+        h = np.tanh(X @ W + b)
+        s = h @ w + c
+        p = np.exp(s - s.max(axis=1, keepdims=True))
+        p /= p.sum(axis=1, keepdims=True)
+        loss = -np.log(p[range(len(y)), y] + 1e-12).mean()
+        first = loss if first is None else first
+        miss = (p - np.eye(3)[y]) / len(y)
+        back = miss @ w.T * (1 - h * h)
+        w -= rate * h.T @ miss
+        c -= rate * miss.sum(axis=0)
+        if not skip_first:
+            W -= rate * X.T @ back
+            b -= rate * back.sum(axis=0)
+    return first, loss, lambda A: (np.tanh(A @ W + b) @ w + c).argmax(axis=1)
+
+X, y = rows(300)
+new, truth = rows(2000)
+bugs = {"fine": {}, "A start": {"start": 100.0}, "B frozen": {"skip_first": True}, "C labels": {}}
+for name, bug in bugs.items():
+    labels = rng.permutation(y) if name[0] == "C" else y
+    first, _, model = train(X, labels, **bug)
+    _, heart, _ = train(X[:20], labels[:20], **bug)
+    print(f"{name:9} first loss {first:5.2f}  20 rows {heart:.3f}  new rows {(model(new) == truth).mean():.0%}")
+```
+
+Look at the row of version B: it passes nearly everything! With an easy task, a frozen first layer costs hardly any quality. The random layer happens to be good enough. No number on the screen gives it away. You only find it by asking directly: **did every weight move?**
+
+So take a fourth check along, one line long: copy all the weights, do ten steps, and print for each layer how much has changed. In PyTorch, a layer that stays at exactly 0 was usually put into a plain Python list and never registered, or it was left out of the optimiser.
+
+And version C? Twenty rows can be learned by heart even with wrong labels, at least in part. That's why check 2 alone isn't enough. Only the comparison with guessing on new rows shows that there's nothing to learn.
+
+### Take the four checks along
+1. The first loss fits the number of classes.
+2. Twenty rows go to about 0.
+3. New rows beat a silly guess.
+4. Every weight has moved after ten steps.
+
+They take ten minutes. Put them in a test file, and run it after each change of the model or the data.
+
+? The first loss is 9, with three classes. Where do you look?
+* At the size of the start weights, or a missing scale on the inputs
+- At the number of epochs
+- At the validation rows
+- At dropout
+= The network is very sure of itself and wrong, before it has learned a thing.
+
+? All curves look fine, but a layer never changes. What finds it?
+* Comparing each layer's weights before and after a few steps
+- A longer training
+- The first loss
+- A larger batch
+= The other layers cover up for it. Only a direct look at the weights shows it.
 
 # 13 | Graphs and Embeddings | Networks for people, molecules and things that are linked.
 tasks: pb-relu-net-grad pb-backprop-neuron
@@ -632,3 +1205,72 @@ And before you build one: put “number of blocked neighbours” as a column int
 - Its direct neighbours
 - Three nodes
 = Each layer passes the news on by one link.
+
+## 13 | Worked Through: Whom Do Your Links Give Away?
+Five accounts at a payment firm. B and C were blocked for fraud. A, D and E look clean. The links mean “used the same phone”.
+
+```text who is linked with whom
+A - B     A - C     A - D     D - E
+blocked: B = 1, C = 1, the others 0
+```
+
+One round of a graph network: each takes the average of itself and its neighbours.
+
+: A | itself 0, B 1, C 1, D 0: 2 ÷ 4 = **0.50**
+: D | itself 0, A 0, E 0: **0**
+: E | itself 0, D 0: **0**
+
+Second round, with the new numbers. D now sees A's 0.50 and gets 0.50 ÷ 3 ≈ **0.17**. E still sees nothing but zeros. Only in the third round does the news reach E. Each round carries it one link further, and makes it weaker. That fits what we believe: a friend of a friend of a fraudster is hardly suspicious.
+
+Now the finer point. **How** should a node put its neighbours together?
+
+- **Average**: what are my neighbours like?
+- **Sum**: how many such neighbours do I have?
+- **Largest**: is there even one?
+
+An account with 2 fraudsters among 2 neighbours and one with 50 among 50 have nearly the same average. The sum tells them apart. But then a shop with 10,000 customers looks dangerous by its size alone.
+
+```run Link E with B as well: add ("E", "B"). How do the three columns change for E?
+links = [("A", "B"), ("A", "C"), ("A", "D"), ("D", "E")]
+names = "ABCDE"
+near = {n: [n] for n in names}                             # everybody counts themselves
+for a, b in links:
+    near[a].append(b)
+    near[b].append(a)
+
+ways = {"average": lambda v: sum(v) / len(v), "sum": sum, "largest": max}
+rounds = 2
+print("node   " + "  ".join(f"{way:>8}" for way in ways))
+columns = {}
+for way, join in ways.items():
+    x = {n: 1.0 if n in "BC" else 0.0 for n in names}
+    for _ in range(rounds):
+        x = {n: join([x[m] for m in near[n]]) for n in names}
+    columns[way] = x
+for n in names:
+    print(f"{n:6} " + "  ".join(f"{columns[way][n]:8.2f}" for way in ways))
+```
+
+In a real network, each round also has weights: the numbers of the neighbours go through a small layer before and after they're put together. So it learns which news matters. Some versions add attention: listen more to a neighbour with 300 shared payments than to one with a single one.
+
+### Three traps with linked data
+- **A random split leaks.** If A is in training and D in the test, A's label reaches D by the link. Split by time, or by whole groups that have no links between them.
+- **A label isn't there yet.** B was blocked in May. For a payment in March, B's 1 mustn't be known. Build the graph as it was on that day.
+- **Guilt by contact.** Someone shares a phone with a brother who cheats. A score may send the case to a person. It should never close an account by itself.
+
+### First the simple version
+Before any graph network, add three columns to your table: how many neighbours, how many of them blocked, how many blocked within two links. Then train boosted trees. If the network later beats that clearly, it has earned its place.
+
+? After two rounds, E still has 0. How many rounds does news from B need to reach E?
+* Three
+- One
+- Two
+- Five
+= The way is B – A – D – E: three links, so three rounds.
+
+? Why is a random split of accounts dangerous here?
+* Labels from training reach the test accounts by the links
+- It's slow
+- The classes get equal
+- Links get lost
+= Linked accounts aren't independent. The test then measures how well news travels, and not how well you'd do on new fraud.

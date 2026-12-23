@@ -151,14 +151,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Machine Learning",
     blurb:
       "Regression to ensembles, built from scratch first, then with scikit-learn, judged on held-out data.",
-    hours: 17,
+    hours: 18,
     needs: ["maths_ml", "stats_ml", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },
   dl: {
     title: "Deep Learning",
     blurb: "Neural networks and backprop in NumPy, then PyTorch: CNNs, sequences and attention.",
-    hours: 18,
+    hours: 19,
     needs: ["ml"],
     tracks: ["ai_ml"],
   },
