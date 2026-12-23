@@ -302,3 +302,6 @@ export function planWeeks(plan: AiPlan) {
     return { ...course, from, to };
   });
 }
+
+/** A course's title from its id, for text that names it. */
+export const courseTitle = (id: string) => (isAiCourseId(id) ? AI_COURSES_INFO[id].title : id);

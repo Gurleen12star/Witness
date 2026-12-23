@@ -1195,7 +1195,7 @@ for answer in answers:
         ["Show each year", '`print(f"year {year}: {money:,.0f}")`'],
         ["Play", "What if you add ₹3,000? What if the rate is 0?"],
       ),
-      p("You should reach it in year 13. Without interest it would take 20 years."),
+      p("You should reach it in year 11. Without interest it would take 20 years."),
       quiz(
         "ai-zero-4-l4-q1",
         "Which line makes sure that the loop ends?",

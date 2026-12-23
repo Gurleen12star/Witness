@@ -83,6 +83,8 @@ export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outli
 export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
+export * from "./ai/role-paths.js";
+export * from "./ai/company-check.js";
 export {
   isLabModuleId,
   LAB_CARDS,
