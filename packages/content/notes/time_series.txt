@@ -190,6 +190,7 @@ The values hang closely on yesterday. The steps are pure noise: after one differ
 = “Integrated”: the forecast of steps is added up again at the end.
 
 # 5
+tasks: pb-lag-table
 ## 13 | A table out of time
 Boosted trees know nothing about time. So turn time into **columns**: one row for each day, and beside it what you know on that day. Then it's a normal table.
 
@@ -421,6 +422,7 @@ How do you know that it's any good? Collect the last 20 real incidents. How many
 = They nearly always have one common cause, such as a power cut.
 
 # 9
+tasks: pb-pinball
 ## 13 | A range in place of a number
 How many breads should the baker bake? “84 are expected” isn't enough. If too few cost much more than too many, she wants a number that's enough on 9 days out of 10: the **90% quantile**.
 
@@ -480,6 +482,7 @@ It assumes that tomorrow is like the days you kept aside. After a change it's to
 = People who plan with it will be surprised four times as often as promised.
 
 # 10 | Forecasting for a Real Shop | From a table of sales to an order, and what goes wrong between.
+tasks: pb-order-up-to
 ## 12 | Sales aren't demand
 Your table says that 40 umbrellas were sold on the day of the storm. There **were** only 40. How many would people have bought? Perhaps 200. A model trained on sales learns to order 40 again.
 

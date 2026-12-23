@@ -1,4 +1,5 @@
 # 2
+tasks: pb-version-fits
 ## 12 | One Room for Each Project
 Project A needs pandas 1, project B pandas 2. Installed into one Python, the second destroys the first. A **virtual environment** is a folder with its own Python and its own packages: one room for each project.
 
@@ -573,7 +574,6 @@ An assistant writes 200 lines in ten seconds, and they look good. They're strang
 = Most strange lines repair something that once really happened.
 
 # 10 | Your Own Small Web Service | Put a function behind an address, and let others call it.
-tasks: pb-parse-env
 ## 12 | A Function with an Address
 You've written a function that guesses a price. How can the app of a colleague use it? Give it an address: a small web service.
 

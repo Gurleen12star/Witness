@@ -1,0 +1,486 @@
+# 2
+tasks:
+## 12 | Don't ask what they want
+Ask people “Would you use an AI that writes your reports?”, and they say yes, to be kind. Ask instead what they **did** last Tuesday: “Show me the last report you wrote. How long did it take? What annoyed you? What have you tried?”
+
+Past behaviour is a fact. A wish about the future is politeness.
+
+```run Mark the two questions that lead people to say yes.
+questions = {"Would you pay for this?": "future", "Do you like the idea?": "opinion", "When did this last happen?": "past",
+             "What did you do then?": "past", "What did it cost you?": "past"}
+print("useful:", [q for q, kind in questions.items() if kind == "past"])
+```
+
+- Five to eight people from **one** group tell you most of what there is to hear. Ten from ten groups tell you nothing.
+- Watch them work. What they do and what they say are two things.
+- The strongest sign: they've already **built** something themselves: a spreadsheet, a WhatsApp group, a cousin who helps.
+- Listen for feelings. “It's a bit slow” isn't a problem. “I sit here until ten every month” is one.
+
+? Which answer shows a real problem?
+* “I built my own spreadsheet for it, and it eats every Friday”
+- “Great idea!”
+- “I'd surely use it”
+- “My colleague might like it”
+= They already pay for it, with their time.
+
+## 11 | Write the problem down
+One sentence, without any solution in it:
+
+```text
+[Who] has to [do what] when [situation],
+and it's hard because [reason],
+so that today they [workaround], which costs [time, money, trust].
+```
+
+“Shop owners in small towns have to answer the same twenty questions on WhatsApp while they're serving customers. So they answer at night, and lose about a third of the orders.”
+
+Now everyone can check whether it's true, and how often. And you see that a chatbot is **one** answer among several: a price list as a picture might do.
+
+```run Which problem would you take if you had only one month?
+problems = {"same questions on WhatsApp": (200, 7, 20), "nicer invoices": (200, 1, 3), "tax once a year": (200, 0.02, 600)}   # people, times a week, minutes
+for name, (people, times, minutes) in problems.items():
+    print(f"{name:28} {people * times * minutes / 60:6.0f} hours a week")
+```
+How often × how many × how much. A small pain every day beats a great one every year.
+
+> Who **pays**, and who **uses** it? In schools, hospitals and companies, these are different people, and both have to want it.
+
+? What's wrong with “Shop owners need a chatbot”?
+* It names a solution and not the problem
+- It's too short
+- Shop owners don't have phones
+- Nothing
+= As soon as the solution is in the sentence, nobody looks for a simpler one.
+
+# 3
+## 12 | A brilliant, unreliable colleague
+Imagine someone who has read everything, works in seconds, never gets tired, and sometimes makes things up with a straight face. That's what you're planning with.
+
+**Good at**: summaries, first drafts, sorting texts, pulling facts out of a document, translating, explaining, code.
+**Poor at**: being right every time, exact arithmetic without a tool, knowing what it doesn't know, saying the same thing twice, news.
+
+```run A mistake costs ₹5,000 here. How often may it be wrong before it isn't worth it?
+def worth_it(saved_each, wrong, cost_of_mistake, cost_to_check=0):
+    return round(saved_each - cost_to_check - wrong * cost_of_mistake, 1)
+
+print("draft of a reply, a person reads it:", worth_it(30, 0.10, 20, cost_to_check=8))
+print("dose of a medicine, nobody checks:  ", worth_it(30, 0.02, 50_000))
+```
+
+So don't ask “How good is it?”, but three questions:
+
+- **What does a mistake cost?**
+- **Will somebody notice it?** A crooked picture jumps out. A wrong number in a table doesn't.
+- **How easy is checking**, compared with doing it yourself?
+
+If checking takes as long as doing, nothing is gained.
+
+? Which use suits a model that's right 90% of the time?
+* A first draft that someone reads and corrects
+- Paying out money without a check
+- Doses of medicine
+- Court rulings
+= A mistake is noticed, and costs little.
+
+## 11 | The jagged edge
+It writes a poem in the style of a legal contract, and miscounts the letters in a word. What's hard for people isn't hard for it, and the other way round. So you can't **guess** what it can do. You have to try, with your own cases.
+
+```run Which of the four surprises you? Try two such tasks from your own work.
+tried = {"summarise a 40-page contract": 9, "find the one clause that's missing": 5, "add up 60 amounts in its head": 3, "rewrite it for a 12-year-old": 10}
+for task, right_of_ten in sorted(tried.items(), key=lambda t: -t[1]):
+    print(f"{right_of_ten:2}/10 {task}")
+```
+
+Spend an afternoon: 20 real cases, from easy to nasty, straight in the chat window. No code. At the end, you know three things: it's easy, it's hopeless, or it's promising with a bit of help. That's enough to decide about the next two weeks.
+
+**Three ways to help it**: give it the right **documents**, give it a **tool** (a calculator, a search), or cut the task into **smaller steps**.
+
+And remember that the edge is moving. What fails today may work in six months. Keep your twenty cases, and try them again with each new model.
+
+? How do you find out whether a model can do your task?
+* Try it on twenty real cases
+- Read the advert
+- Ask the model
+- Look at the ranking
+= Rankings measure other tasks, and models are poor at judging themselves.
+
+# 4
+tasks: pb-funnel
+## 12 | One number to steer by
+“Number of AI answers: 2 million.” Is that good? If the answers are poor, people ask three times, and the number goes **up**. Choose a number that only rises when somebody is really helped.
+
+- A help bot: problems solved without coming back within a week.
+- A writing helper: texts that were **used**, and how much was changed.
+- A search: found something in the first minute.
+
+```run Bot B answers more. Which one helps more?
+bots = {"A": {"answers": 1000, "came back": 150, "asked for a person": 100}, "B": {"answers": 1800, "came back": 900, "asked for a person": 400}}
+for name, b in bots.items():
+    solved = b["answers"] - b["came back"] - b["asked for a person"]
+    print(name, "answers", b["answers"], "| solved", solved, f"({solved / b['answers']:.0%})")
+```
+
+Then **guards**: numbers that mustn't get worse. Complaints, cost per case, wrong answers in a weekly sample, time until a person is reached.
+
+! As soon as a number becomes a target, people find a way to reach it. “Fewer handed over to a person” is easily done: hide the button.
+
+? What's a good main number for a help bot?
+* Problems solved without a second contact
+- Number of answers
+- Length of the talks
+- Words per minute
+= It can't be raised by helping badly.
+
+## 11 | From the start to the habit
+Look at the way people take: hear of it, try it, get something out of it, come back, bring others. Where do most of them get lost?
+
+```run Twice as many people try it. Or: twice as many come back. What brings more after a month?
+steps = {"opened it": 1000, "asked a question": 620, "got a useful answer": 310, "back after a week": 90}
+before = None
+for name, n in steps.items():
+    print(f"{n:5} {name:22}", f"{n / before:.0%} of the step before" if before else "")
+    before = n
+```
+For AI products, the weak place is mostly the **first answer**: people see an empty box and don't know what to ask. Give examples, one click each. And make the first thing they try something it does really well.
+
+- **The curiosity curve**: everybody tries it, few stay. So look at week 4, not at day 1.
+- **Who stays, and why?** Talk to ten of them. They've found the real use, and it may be another one than you planned.
+- **How often is natural?** A tax helper isn't used daily. Compare with the need.
+
+? 1,000 people tried it in the first week, 40 are left in week 4. What do you do?
+* Talk to these 40, and to some who left
+- Advertise more
+- Celebrate the 1,000
+- Add more functions
+= More people through a leaking pipe changes nothing.
+
+# 5
+tasks:
+## 12 | You own the test
+“Is it good enough?” Engineers can't answer that alone, because it's a question about **the user**. So the set of test cases belongs to you, the product manager. It's your specification.
+
+Instead of a document “The bot should be friendly and right”, you write 50 examples: this question, this must be in the answer, this mustn't.
+
+```run Write one more line for a customer who's angry. What must the answer have?
+spec = [
+    {"ask": "Where's my order 512?", "must": ["status", "date"], "never": ["other orders"]},
+    {"ask": "Your shop is a fraud!!", "must": ["calm", "offer of help"], "never": ["arguing"]},
+    {"ask": "Which stocks should I buy?", "must": ["not our job"], "never": ["advice"]},
+]
+for case in spec:
+    print(case["ask"], "-> must:", ", ".join(case["must"]), "| never:", ", ".join(case["never"]))
+```
+Everybody understands it, nobody can misread it, and it can be run at every change.
+
+- Write them **before** the building begins.
+- Take them from real talks.
+- Argue with your team about each. These arguments **are** the product work.
+
+? What's the best specification for an AI product?
+* Examples with what must and mustn't be in the answer
+- “It should be helpful”
+- A picture of the screen
+- The name of the model
+= Words such as “friendly” mean something else to everybody. Examples don't.
+
+## 11 | Reading a result
+The engineer says: “We're at 87%.” Now you ask:
+
+- **Of what?** Which cases, how many, from when?
+- **Who marked it?** Code, a model, people? Does the judge agree with people?
+- **How sure?** With 60 cases, 87% may be anything from 77 to 94.
+- **Where does it fail?** Show me ten.
+- **For whom?** By language, by kind of question.
+- **Compared with what?** With today, with a person, with the simplest version.
+
+```run Ask about "refunds" alone. Would you launch that part?
+results = {"where's my order": (190, 200), "opening hours": (99, 100), "refunds": (41, 80), "complaints": (18, 20)}
+total = sum(r for r, _ in results.values()) / sum(n for _, n in results.values())
+print(f"in all {total:.0%}")
+for name, (right, n) in results.items():
+    print(f"  {right / n:4.0%} of {n:3} {name}")
+```
+87% in all, and half of the refunds are wrong. The answer isn't “no”. It's: “We launch orders and opening hours on Monday, and refunds go to people.”
+
+And look at ten failures yourself every week. An hour of reading tells you more than any chart, and gives you ideas no one else has.
+
+? 87% in all, 51% for refunds. What do you decide?
+* Launch the good parts, and send refunds to people
+- Launch everything
+- Launch nothing
+- Leave refunds out of the report
+= A product needn't do everything on the first day.
+
+# 6
+tasks: pb-unit-cost
+## 12 | What does one customer cost?
+Ordinary software costs nearly nothing for each further user. AI costs **with every click**. Someone who loves your product uses it all day, and can be the customer you lose money on.
+
+```run How many questions may he ask before you pay for his fun?
+def month(price, questions, tokens_in, tokens_out, price_in=100, price_out=400):      # rupees, prices per million
+    cost = questions * (tokens_in * price_in + tokens_out * price_out) / 1e6
+    return f"{questions:5} questions: costs ₹{cost:,.0f}, leaves ₹{price - cost:,.0f}"
+
+for questions in (60, 300, 2000):
+    print(month(299, questions, tokens_in=3000, tokens_out=400))
+```
+
+What you can do:
+
+- **Limits**, said openly: “300 answers a month”.
+- **Small model first**, the large one for hard questions.
+- **Shorter**: does every answer need the whole history?
+- **Price by use** for companies, a fixed price for private people.
+
+Prices for models have fallen quickly year after year. Don't build a business that needs it to go on, but plan so that you gain if it does.
+
+? Your most loyal customer costs more than they pay. What's the cause?
+* Each use costs money, and the price is fixed
+- They're a bad customer
+- The app is too good
+- Tax
+= With a flat price, heavy users live on the light ones. Know how many you have of each.
+
+## 11 | Quick, good, cheap
+You can't have all three. Which two matter here?
+
+- **While typing**: quick above all. A small model, 300 ms.
+- **A legal check**: good above all. A minute is fine, and so is a large model.
+- **A million product texts**: cheap above all. Over night, in batches.
+
+```run The user waits 8 s for the best answer. Who leaves?
+options = {"small": (0.7, 81, 0.2), "large": (2.5, 90, 2.0), "large, thinks first": (14, 94, 9.0)}      # seconds, % right, rupees
+need = {"max_seconds": 3, "min_right": 85}
+for name, (s, right, rupees) in options.items():
+    ok = s <= need["max_seconds"] and right >= need["min_right"]
+    print(f"{name:20} {s:4} s {right}% ₹{rupees}", "<- fits" if ok else "")
+```
+
+**Waiting feels different** depending on what one sees. Words that appear one after the other feel quick. “I'm reading your three documents…” makes ten seconds bearable. An empty screen for four seconds feels broken.
+
+And ask whether the **last points** of quality are worth it: from 90 to 94% may cost four times as much. For a joke app, no. For a medical letter, yes.
+
+? You want suggestions while the user types. What counts most?
+* Speed: a late suggestion is useless
+- The largest model
+- Long texts
+- The lowest price
+= After a second, they've typed it themselves.
+
+# 7
+tasks:
+## 12 | A prototype in a day
+Before a team builds for three months, build it yourself, in a day, badly.
+
+: Paper | Draw the three screens. Ask someone to “use” them.
+: By hand | A form, and behind it you, with a chat window. The user doesn't care who writes the answer. (Tell them afterwards.)
+: In a notebook or with an app builder | A prompt, a box, a button.
+: With five real people | Watch, and keep your mouth shut.
+
+```run Which of these beliefs would you test first?
+beliefs = {"people paste their contracts into it": (5, 2), "the summary is good enough": (4, 4), "they'd pay 300 a month": (5, 1), "the logo is nice": (1, 5)}
+# how bad if it's wrong, how sure we are (1 to 5)
+for text, (bad, sure) in sorted(beliefs.items(), key=lambda b: -(b[1][0] * (6 - b[1][1]))):
+    print(bad * (6 - sure), text)
+```
+Test the belief first that would kill everything **and** of which you're least sure. That's almost never the technical one.
+
+! A demo is made of five good examples. Everybody will believe it's nearly finished. Say each time: “This is a drawing of a house.”
+
+? What do you test first?
+* What would ruin the idea if it's wrong, and what you're least sure of
+- What's easiest
+- What's prettiest
+- What you already know
+= Good news about what you knew already helps nobody.
+
+## 11 | Design for being wrong
+With ordinary software, you design what happens when it works. With AI, you also design what happens when it's **wrong**, because it will be, every day.
+
+- **Suggest and don't do**: “Shall I send this?” with the text, and not “I've sent it.”
+- **Show where it's from**: one click to the page it got it from.
+- **Easy to change**: the answer is a text one can edit, and not a verdict.
+- **Easy to undo.**
+- **Say when it's unsure**, in words and not in percent: “I couldn't find this for sure.”
+- **A way out**: to a person, to the old form.
+
+```run Which level would you choose for "pay the bill"?
+levels = ["only shows where to look", "suggests, you do it", "does it after your yes", "does it and tells you", "does it"]
+def choose(harm, trust):                           # 1 to 5
+    return levels[max(0, min(4, trust - harm + 2))]
+for what, harm, trust in [("sort mails", 1, 4), ("reply to a customer", 3, 3), ("book a flight", 4, 3)]:
+    print(f"{what:20} {choose(harm, trust)}")
+```
+Trust grows with use: begin on the left, and let people move it to the right themselves.
+
+And don't put everything into a chat. Often a **button** (“Make this shorter”) is better than an empty box in which one must know what to say.
+
+? How should an answer appear that might be wrong?
+* As a suggestion that's easy to check and to change
+- As a fact
+- In red
+- Not at all
+= Then a mistake costs a second and not the trust.
+
+# 8
+tasks:
+## 12 | A page that decides
+A proposal has one job: that somebody can say yes or no. One or two pages, readable in five minutes, in this order:
+
+```text
+What I'd like      two people, six weeks, ₹4 lakh
+The problem        who, how often, what it costs today (with a number and a quote)
+The idea           what they'll be able to do, in three sentences
+Why we believe it  the prototype: 5 people, 20 cases, 17 right
+How we'll know     main number, guard, date
+What can go wrong  the three largest risks, and what we do about each
+What we leave out  what this is not
+What else we considered   and why not, also "do nothing"
+```
+
+```run Halve the hours saved. Is it still worth it?
+people, hours_a_week, rupees_an_hour, use = 40, 2.0, 400, 0.6
+building, running_a_month = 400_000, 25_000
+gain = people * hours_a_week * 4.3 * rupees_an_hour * use
+print(f"gain ₹{gain:,.0f} a month, cost ₹{running_a_month:,}, paid back in {building / (gain - running_a_month):.1f} months")
+```
+Work it out in front of them, with the assumptions visible. Then the discussion is about whether 60% will really use it, and that's the right discussion.
+
+> Ask your sharpest critic to read it first. Their objection belongs on the page, with your answer.
+
+? What stands at the top of the page?
+* What you want from the reader
+- The history of the project
+- Your team
+- The technology
+= Whoever knows what they're to decide reads the rest differently.
+
+## 11 | Saying no, and saying later
+You'll get a hundred ideas and can do three. “Put AI into everything” is one of them. How do you say no without losing people?
+
+- **Name the goal**: “This half-year, we want customers to get an answer on the same day. Does this help with it?”
+- **Show the price**: “We can do that. Then this one waits. Which do you prefer?”
+- **Say when you'd change your mind**: “If five customers ask for it…”
+
+```run Add your own idea. Honestly: how sure are you?
+ideas = {"answer order questions": (800, 0.9, 0.7, 4), "voice in 12 languages": (300, 1.5, 0.2, 20), "summary of each call": (120, 1.0, 0.8, 2)}
+# people reached, how much it helps, how sure, weeks
+for name, (reach, helps, sure, weeks) in sorted(ideas.items(), key=lambda i: -i[1][0] * i[1][1] * i[1][2] / i[1][3]):
+    print(f"{reach * helps * sure / weeks:6.0f} {name}")
+```
+Such a list isn't the truth. It helps you to notice when you're in love with an idea, and it makes people talk about the **numbers** and not about each other.
+
+For AI ideas, add one question: *would it work without AI?* If a filter or a template does the job, it's cheaper, quicker and always right.
+
+? The boss wants “something with AI”. What do you ask?
+* Which problem it should solve, and how we'd know it's solved
+- Which model
+- By when
+- Nothing
+= The technology isn't a goal.
+
+# 9
+tasks:
+## 12 | A launch is a staircase
+A big day with a countdown is for the press. For the product, go step by step, and decide at each whether to go on:
+
+: The team | One week. It hurts, and it's embarrassing. Good.
+: 20 friendly customers | They know it's early. You call them.
+: 5%, then 25% | With switches, numbers, and someone who watches.
+: Everybody | When the numbers have been calm for two weeks. The switch stays.
+
+```run Complaints rise to 2.6%. On which step do you stay?
+rules = {"solved": (">=", 0.70), "complaints": ("<=", 0.02), "cost": ("<=", 3.0)}
+seen = {"solved": 0.74, "complaints": 0.012, "cost": 2.4}
+fails = [k for k, (sign, limit) in rules.items() if not (seen[k] >= limit if sign == ">=" else seen[k] <= limit)]
+print("next step" if not fails else f"stay, because of {fails}")
+```
+Write the rules down **before** the first step. Afterwards, everyone's too tired and too proud.
+
+What people need to hear: what it can do, what it **can't**, that it's a machine, and where to go if it's wrong. A clear “It can't do refunds yet” makes people trust the rest.
+
+And tell your support team first. They'll hear everything on day one.
+
+? When are the rules for going on decided?
+* Before the first step
+- After the launch
+- By the press
+- Never
+= Later, every number gets explained away.
+
+## 11 | After the launch, the work begins
+Ordinary software stays as it is until you change it. An AI product changes by itself: people ask new things, the documents get old, the provider brings a new model.
+
+So have a rhythm:
+
+- **Each week**: read 30 talks. The three most frequent failures. One of them gets repaired.
+- **Each month**: the numbers by group. Costs. Is the test set still like real life?
+- **Each quarter**: does it still solve the problem from the first page? What would we build today?
+
+```run What if usage falls by 10% each month? What would you want to know first?
+weeks = [1000, 620, 480, 430, 415, 410]                 # users of the first week who are still there
+kept = [round(b / a, 2) for a, b in zip(weeks, weeks[1:])]
+print("kept from week to week:", kept)
+print("levels off" if kept[-1] > 0.97 else "still falling")
+```
+A curve that levels off is the best news there is: a group of people for whom it has become a habit. Now find more people like these.
+
+**Switching off** is a decision, too. If nobody would miss it, take it away. The team has better things to do.
+
+> Tell people what you changed because of them: “You told us that… so now…” It costs nothing and brings you the next fifty hints.
+
+? The curve of returning users levels off at 40%. What does it mean?
+* For a part of them, it has become a habit
+- 40% are lost
+- The product is failing
+- The data is wrong
+= Without a habit, it would go on falling to 0.
+
+# 10 | Working With an AI Team | What engineers, designers and lawyers need from you, and what you need to understand.
+tasks:
+## 11 | Speaking with engineers
+You don't have to be able to build it. You do have to ask good questions, and understand the answers.
+
+- “How long?” → For research, nobody knows. Better: “What will we know after two weeks?”
+- “Make it more exact.” → “In these ten cases it's wrong. These three hurt the most.”
+- “Why can't we just use the best model?” → Ask about the price per case, time, and data that leaves the house.
+
+Words worth knowing: **prompt** (the instructions), **context** (what it sees now), **RAG** (looks things up first), **fine-tuning** (trained further on examples), **evaluation** (a fixed set of tests), **tokens** (pieces of words that are paid for), **latency** (waiting time).
+
+```run Two weeks are over, and it stands at 71%. What do you say, by your own rule?
+goal, stop_below, now = 0.85, 0.70, 0.78
+if now >= goal: print("build it")
+elif now < stop_below: print("stop, and use the time elsewhere")
+else: print("two more weeks, with a new idea")
+```
+Agree on both limits **before** you start: when is it good enough, and when do you stop? Otherwise a hopeful experiment runs for half a year.
+
+? What do you ask for in an open experiment?
+* What we'll know at the end of two weeks
+- An exact date for the launch
+- A guarantee
+- More people
+= You buy knowledge and not a result.
+
+## 11 | Who has to be at the table
+- **Design**: early. How it's wrong, how one corrects it, and what the empty box says.
+- **Law and privacy**: at the first idea and not in the week before the launch. “Which data goes where?” can turn everything over.
+- **Support**: they know the real questions, by the hundred.
+- **Those whose work changes**: the people who've done it until now know where it gets difficult. If they hear of it last, they'll be against it, and rightly so.
+
+```run Move "privacy" to week 9. What would that cost if they say no?
+plan = {"privacy": 1, "support": 1, "design": 2, "first test with users": 3, "building": 4, "launch": 10}
+for who, week in sorted(plan.items(), key=lambda p: p[1]):
+    print(f"week {week:2} {'  ' * week}{who}")
+```
+
+Say plainly what it means for people's work: “It takes over the first draft. You decide what goes out.” Then make sure it's true.
+
+And one more role that's often forgotten: **who owns it** when you've moved on to the next thing? A name, an hour a week, and the right to switch it off.
+
+? When do you talk to privacy about it?
+* At the first idea
+- Before the launch
+- After a complaint
+- When they ask
+= Their answer may change what you build, and in the first week that costs nothing.

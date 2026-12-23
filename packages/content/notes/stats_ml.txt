@@ -369,7 +369,6 @@ You have 200 schools, some with 8 students. The best and the worst are always sm
 = Look at the worst five: they're small as well.
 
 # 10 | Causes Without an Experiment | What to do when you can't let chance decide.
-tasks: pb-cost-threshold
 ## 12 | Before and After Isn't Enough
 A city makes buses free in June, and rides rise by 20%. Because of the price? Perhaps they rise every June. Look at a neighbouring city that changed nothing: its rides rose by 12%. The effect is what's left: 8 points. That's **difference in differences**.
 

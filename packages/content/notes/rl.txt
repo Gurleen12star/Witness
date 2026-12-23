@@ -319,6 +319,7 @@ It still needs millions of steps, and two runs with other random seeds can end q
 = Out of ten equal ones, the luckiest guess wins.
 
 # 7
+tasks: pb-ppo-clip
 ## 13 | Learn the behaviour directly
 Q-learning learns what things are worth, and derives what to do. **Policy gradients** skip that: a network gives a chance for each action, plays, and then makes whatever went well more likely.
 
@@ -381,6 +382,7 @@ It's simple, robust, and became the standard: for robots, for games, and in teac
 = The experience was made by the old behaviour, and says little about a very different one.
 
 # 8
+tasks: pb-gae
 ## 12 | An actor and a critic
 Policy gradients wait until the game is over: “We won, so all moves were good.” Rough. Q-learning learns at each step, but has no smooth actions. Put them together:
 

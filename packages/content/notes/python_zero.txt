@@ -1,0 +1,78 @@
+# 10 | Reading and Writing Files | Keep things when the program ends: text files, lists in files, and a small diary.
+tasks: pb-password-check pb-shopping-total pb-count-vowels
+## 12 | Things that stay
+When a program ends, all its variables are gone. To keep something, write it into a **file**.
+
+```run Add a third line. What does "\n" do? Try it without.
+with open("notes.txt", "w") as file:
+    file.write("Buy milk\n")
+    file.write("Call Asha\n")
+
+with open("notes.txt") as file:
+    for line in file:
+        print("-", line.strip())
+```
+
+- `"w"` means **write**. Careful: it empties the file first.
+- `"a"` means **append**: it adds at the end.
+- Nothing, or `"r"`, means **read**.
+- `with` closes the file when you're done, by itself.
+- `"\n"` is a new line. `strip()` takes it off again when you read.
+
+```run Run it twice. Does the list grow? Change "a" to "w" and try again.
+with open("diary.txt", "a") as file:
+    file.write("Learned about files today\n")
+
+with open("diary.txt") as file:
+    print(len(file.readlines()), "lines so far")
+```
+
+! If the file isn't there, reading it stops your program with `FileNotFoundError`. That's no reason to panic: it's Python's way of saying “I looked, and there's nothing with this name here”.
+
+? You open a file with `"w"` and write one line. What happened to the old lines?
+* They're gone
+- They're still above it
+- They're below it
+- Python asks you first
+= `"w"` starts with an empty file. Use `"a"` to add.
+
+## 14 | A shopping list that remembers
+Now a small program that's really useful. A list of things with their prices, kept in a file. Each line holds a name and a price, with a comma between them.
+
+```run Add a function `remove(name)`. Read all, leave one out, write the rest.
+def add(name, price):
+    with open("list.txt", "a") as file:
+        file.write(f"{name},{price}\n")
+
+def read_all():
+    things = {}
+    try:
+        with open("list.txt") as file:
+            for line in file:
+                name, price = line.strip().split(",")
+                things[name] = int(price)
+    except FileNotFoundError:
+        pass                      # the first time, there's no list yet
+    return things
+
+add("milk", 60)
+add("bread", 45)
+things = read_all()
+print(things)
+print("Total:", sum(things.values()))
+```
+
+Go through it slowly:
+
+1. `split(",")` cuts `"milk,60"` into two texts: `"milk"` and `"60"`.
+2. `int("60")` makes a number of the text. In a file, **everything is text**.
+3. `try` and `except`: try to read, and if there's no file yet, go on with an empty list.
+
+You've used nearly everything from this course in twenty lines: functions, a loop, a dictionary, an f-string, and dealing with an error. That's what programs are made of. Larger ones only have more of it.
+
+? Why is there an `int(…)` around the price?
+* What's read from a file is text, and you can't add up texts as numbers
+- To make it shorter
+- Files hold only whole numbers
+- It rounds the price
+= `"60" + "45"` gives `"6045"`. `60 + 45` gives 105.

@@ -257,6 +257,7 @@ Dice can be used as a **loss** as well, mostly together with cross-entropy: one 
 = The class you care about hardly shows up in it.
 
 # 8
+tasks: pb-patches
 ## 13 | Pictures as sentences
 Can a transformer see? Cut the picture into patches of 16 × 16 pixels, make a vector of each, and treat them as words. A picture of 224 × 224 is a sentence of 196 words. That's a **vision transformer**.
 

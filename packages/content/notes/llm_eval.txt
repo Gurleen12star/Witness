@@ -53,6 +53,7 @@ How many do you need? With 100 cases, one run is unsure by about 8 points either
 = Three more out of a hundred happens easily by luck.
 
 # 3
+tasks: pb-made-up-numbers
 ## 12 | Let code do what code can
 Before you ask a model to judge a model, ask: can five lines of code check it? They're free, take a millisecond, and give the same answer each time.
 
@@ -243,7 +244,7 @@ And always include questions **without** an answer in the texts. A system that n
 = A search for the text costs nothing and catches invented quotes.
 
 # 6
-tasks:
+tasks: pb-pass-every-time
 ## 13 | Look at what it did
 An agent says “I've booked your ticket.” Did it? Don't mark the sentence, mark the **world**: is there a booking, for the right day, exactly one?
 
@@ -369,7 +370,7 @@ Note only the **first** thing that went wrong in each case. What comes after is 
 = The first mistake caused the others.
 
 # 8
-tasks:
+tasks: pb-best-buys
 ## 12 | A budget for time
 How long may an answer take? For someone who types: the first words within a second. For a voice: half of that. For a report over night: hours. Decide it first, and then share it out among the steps.
 

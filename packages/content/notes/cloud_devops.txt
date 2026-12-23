@@ -1,0 +1,577 @@
+# 2
+## 12 | An image is a stack of layers
+A Dockerfile is a recipe, and each line of it makes a layer. The layers lie on top of each other, are stored once, and are shared: ten images with the same base hold it only once on the disk.
+
+```text Dockerfile, in two stages
+FROM python:3.12 AS build
+WORKDIR /src
+COPY requirements.txt .
+RUN pip install --prefix=/out -r requirements.txt
+
+FROM python:3.12-slim
+COPY --from=build /out /usr/local
+COPY app/ /app
+USER 1000
+CMD ["python", "-m", "app"]
+```
+The first stage has compilers and everything heavy. The second takes only the result. What you leave behind can't be attacked, and needn't be downloaded.
+
+```run Take the compilers out in a later layer. Does the image shrink?
+layers = [("base", 120), ("compilers", 900), ("packages", 300), ("delete the compilers", 0), ("code", 5)]
+print("one stage: ", sum(mb for _, mb in layers), "MB")
+two = [("slim base", 120), ("packages from stage one", 300), ("code", 5)]
+print("two stages:", sum(mb for _, mb in two), "MB")
+```
+Deleting in a later layer frees nothing: the earlier layer is still there, only covered up.
+
+? You delete a 900 MB folder in a later line of the Dockerfile. How much smaller is the image?
+* Not at all
+- 900 MB
+- Half
+- It depends on the size of the code
+= Layers are never changed, only covered.
+
+## 11 | Working with containers
+```text The commands of every day
+docker build -t shop:1.4 .
+docker run -p 8000:8000 --env-file .env shop:1.4
+docker ps                       # what's running?
+docker logs -f <id>             # what does it say?
+docker exec -it <id> sh         # look inside
+docker system df                # who ate my disk?
+```
+
+- `-p 8000:8000` links a door of your machine with a door of the container. Without it, nobody gets in.
+- Inside, the program must listen on `0.0.0.0`. On `127.0.0.1` it hears only itself: the most common first problem.
+- What it writes inside is **gone** when it's removed. For data, use a volume: `-v data:/var/lib/data`.
+
+```run What happens to a note that was written into the container itself?
+volume = {}
+class Container:
+    def __init__(self, volume): self.inside, self.volume = {}, volume
+one = Container(volume)
+one.inside["note"], one.volume["order"] = "remember me", 512
+two = Container(volume)                       # the first was removed, a new one started
+print("inside:", two.inside, " in the volume:", two.volume)
+```
+
+**Tags** can be moved: `shop:latest` is something else tomorrow. In production, use a fixed number or the fingerprint (`@sha256:…`).
+
+> A container is cattle and not a pet. If one is ill, don't repair it by hand. Repair the image and start a new one.
+
+? The app runs in the container, but the browser can't reach it. What do you check?
+* The port mapping, and that it listens on 0.0.0.0
+- The size of the image
+- The Python version
+- The logs of another container
+= Those two are the reason nearly every time.
+
+# 3
+tasks: pb-parse-env
+## 12 | Several at once
+Your service needs a database and a cache. Starting three containers by hand, in the right order, with the right settings: nobody does that twice. **Compose** writes it down.
+
+```text compose.yaml
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment: { DATABASE_URL: "postgres://app:${DB_PASSWORD}@db/shop" }
+    depends_on: { db: { condition: service_healthy } }
+  db:
+    image: postgres:17
+    environment: { POSTGRES_USER: app, POSTGRES_DB: shop, POSTGRES_PASSWORD: "${DB_PASSWORD}" }
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "app"], interval: 3s, retries: 10 }
+volumes: { data: {} }
+```
+`docker compose up`, and everybody on the team has the same small world. Inside it, containers find each other **by name**: the database is called `db`, and not localhost.
+
+```run Remove the health check: healthy_after = 0. What can happen on a slow laptop?
+db_ready_at, healthy_after = 6, True
+api_starts = db_ready_at if healthy_after else 1
+print("api starts at second", api_starts, "->", "connects" if api_starts >= db_ready_at else "crashes: the database isn't ready")
+```
+“Started” isn't “ready”. Databases need a few seconds. And in real life, a program should also be able to wait and try again by itself.
+
+? How does the api container reach the database in Compose?
+* By the name of the service: `db`
+- With localhost
+- With the address of the laptop
+- Through the browser
+= Each container has its own localhost. Names lead to the others.
+
+## 11 | Settings, secrets, and one program per box
+One image, three places: laptop, test, live. What differs comes **from outside**: addresses, keys, limits. If you have to build another image for each, something is wrong.
+
+```run Start without DB_PASSWORD. When do you want to find out?
+import os
+
+def settings(env):
+    missing = [k for k in ("DATABASE_URL", "API_KEY") if not env.get(k)]
+    if missing:
+        raise SystemExit(f"Can't start. Missing: {', '.join(missing)}")
+    return {"url": env["DATABASE_URL"], "workers": int(env.get("WORKERS", 2))}
+
+print(settings({"DATABASE_URL": "postgres://db/shop", "API_KEY": "x"}))
+try:
+    settings({"DATABASE_URL": "postgres://db/shop"})
+except SystemExit as stop:
+    print(stop)
+```
+Fail **at the start**, with a clear sentence, and not after three hours at the first payment.
+
+- `.env` stays out of Git. Put an `.env.example` in, with the names and without the values.
+- In the cloud, secrets live in a vault, such as AWS Secrets Manager, and come in at the start.
+- **One program in each container.** API, worker and database are three boxes, so each can be restarted and scaled by itself.
+- Write logs to the screen (stdout), and let the platform collect them.
+
+And react to `SIGTERM`: “finish what you're doing, take nothing new, go”. Otherwise people lose their requests at every update.
+
+? A setting is missing. What should the program do?
+* Refuse to start, and name what's missing
+- Start and hope
+- Use an empty value
+- Ask the user
+= A mistake at the start is found in a minute. One at midnight isn't.
+
+# 4
+tasks: pb-reconcile
+## 13 | A captain for containers
+Ten machines, eighty containers. Who decides what runs where, and who starts it again when a machine dies at night? **Kubernetes**. You don't tell it what to do, you tell it **what should be true**: “three copies of shop:1.4”. It looks, again and again, and moves the world towards that.
+
+```run A machine dies, and with it two copies. How many rounds until all is well?
+wanted, running = 3, ["a", "b", "c"]
+def look(running):
+    if len(running) < wanted: return running + [f"new{len(running)}"], "start one"
+    if len(running) > wanted: return running[:-1], "stop one"
+    return running, "all is well"
+
+running.remove("b")
+for _ in range(3):
+    running, did = look(running)
+    print(did, running)
+```
+This loop is the heart of it all. Three words you need:
+
+- **Pod**: one or more containers that belong together. It lives and dies.
+- **Deployment**: “keep this many pods of that version alive”.
+- **Service**: a fixed name in front of pods that come and go.
+
+```text
+kubectl get pods
+kubectl logs shop-7d9f -f
+kubectl describe pod shop-7d9f     # why doesn't it start? Read the last lines
+```
+
+? What does a Deployment take care of?
+* That the wanted number of pods of a version is running
+- The database
+- The name in the browser
+- The code
+= It compares what is with what should be, all the time.
+
+## 12 | Alive, ready, and how large?
+Kubernetes asks each pod two questions, and mixing them up is a famous way to break things:
+
+- **Alive?** (liveness) If not: kill it and start it again.
+- **Ready?** (readiness) If not: leave it alone, but send it no traffic.
+
+A model that takes 90 seconds to load is alive and not ready. Put the wrong check there, and it's killed after 30 seconds, again and again, forever.
+
+```run Set the first look to 120 seconds. Does it get through?
+load_time, first_look, every, tries = 90, 10, 10, 3
+killed_at = first_look + every * (tries - 1)
+print("ready after", load_time, "s; killed after", killed_at, "s ->", "runs" if killed_at > load_time else "endless restarts")
+```
+(There's also a `startupProbe` made for exactly this.)
+
+**Requests and limits**: a *request* is what's reserved for you, a *limit* what you may take at most. Go over the memory limit, and the pod is killed (`OOMKilled`). Go over the CPU limit, and it only gets slower.
+
+- No request: too many pods on one machine, all of them slow.
+- Requests far too high: half-empty machines that you pay for.
+- For GPUs, you reserve whole ones, and they're the expensive part.
+
+? A pod shows `OOMKilled`. What happened?
+* It used more memory than its limit
+- The disk was full
+- The network failed
+- Somebody deleted it
+= Raise the limit if it's right to need that much, or find the leak.
+
+# 5
+tasks: pb-scale-out
+## 12 | Growing and shrinking by itself
+In the evening, ten times as many people come as in the morning. An **autoscaler** looks at a number and changes the count of copies:
+
+$ wanted = now × load ÷ target | rounded up
+
+```run Set the load to 12%. Why shouldn't it shrink at once?
+from math import ceil
+
+def wanted(now, load, target=60, least=2, most=20):
+    if abs(load / target - 1) < 0.1:
+        return now
+    return max(least, min(most, ceil(now * load / target)))
+
+for load in (55, 90, 180):
+    print(f"4 copies at {load}% -> {wanted(4, load)}")
+```
+
+~ autoscaling | Make starting slower and watch people wait | Load and copies
+
+- **Up quickly, down slowly**: a short pause mustn't tear everything down.
+- **CPU is the wrong number for models** on a GPU. Take the length of the queue, or requests for each copy.
+- **Cold starts**: loading 10 GB takes minutes. Keep a reserve, or put the model on the machines beforehand.
+- **Down to zero** saves most, and the first guest waits a minute. Fine for an internal tool at night.
+
+? Which number suits a GPU service with a queue?
+* How many requests are waiting for each copy
+- The CPU load
+- The size of the disk
+- The time of day only
+= The GPU does the work, so the CPU stays idle while the queue grows.
+
+## 11 | New version, and nobody notices
+A **rolling update** replaces pods one by one: start a new one, wait until it's ready, stop an old one. If the new one never gets ready, everything stays as it was.
+
+```run Make the new version never ready. How many old ones are still working?
+old, new, ready = 3, 0, True
+log = []
+while old and ready:
+    new += 1
+    log.append((old, new))
+    old -= 1
+    log.append((old, new))
+print(log if ready else f"stopped: {old} old ones keep working")
+```
+At no moment are there fewer than three. But for a while, **both versions run at once**. So new code has to get along with the old one: with its data, its messages, and its database.
+
+Changing a column safely takes three steps:
+
+1. Add the new column. Old code doesn't care.
+2. New code writes both and reads the new one. Fill in the old rows.
+3. Days later, remove the old column.
+
+```text
+kubectl rollout status deployment/shop
+kubectl rollout undo deployment/shop        # back
+```
+
+? You rename a column in the same step as the new code. What happens during the rollout?
+* The old pods, still running, fail
+- Nothing
+- It gets faster
+- The database refuses
+= For some minutes both versions work on the same table.
+
+# 6
+tasks:
+## 12 | From push to live
+Every push starts the same row of steps, on a fresh machine that knows nothing about yours. GitHub Actions reads them from a file.
+
+```text .github/workflows/ship.yml
+on: { push: { branches: [main] } }
+permissions: { contents: read, packages: write }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt && pytest -q
+  ship:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ghcr.io/me/shop:${{ github.sha }} .
+      - run: docker push ghcr.io/me/shop:${{ github.sha }}
+```
+The image carries the id of the commit: for everything that's running, you know which code it is.
+
+```run Run the two slow ones side by side. How long does it take now?
+steps = {"install": 40, "types": 30, "tests": 120, "build": 90}
+print("one after the other:", sum(steps.values()), "s")
+print("types and tests side by side:", steps["install"] + max(steps["types"], steps["tests"]) + steps["build"], "s")
+```
+
+~ ci-pipeline | Break the tests and see what still gets out | From push to live
+
+? Why tag the image with the commit's id?
+* You always know which code is running, and can go back to it
+- It's shorter
+- Docker needs it
+- For the search engine
+= `latest` doesn't tell you anything at three in the morning.
+
+## 11 | Trust in the pipeline
+The pipeline has the keys to everything: it can publish, and reach the servers. So it's a favourite door for attackers.
+
+- **Fixed versions** of foreign actions, best by their full id. A tag can be moved to something nasty overnight.
+- **Few rights**: `permissions: contents: read`, and more only where it's needed.
+- **No long-lived keys**: let the cloud trust the pipeline itself for a few minutes (OIDC).
+- Requests from strangers must never see secrets.
+
+```run Is "0.1%" of flaky tests harmless? Take 400 tests.
+tests, flaky = 800, 0.001
+print(f"a run is red without a reason in {1 - (1 - flaky) ** tests:.0%} of cases")
+```
+More than half of all runs would be red for nothing. Then people press “again” without looking, and one day the red light was right. Repair a flaky test or take it out, today.
+
+### What belongs to ML
+Train for one minute on 500 rows; load the last model with the new code; compare predictions on ten fixed rows; build the image and ask it one question. That finds what unit tests miss: a missing package, a changed column, a model that can't be read any more.
+
+? Why pin foreign actions to a full id and not to a tag?
+* The tag can be moved to other code later
+- It's quicker
+- Tags cost money
+- Ids are easier to read
+= Then somebody else's code runs with your keys.
+
+# 7
+tasks: pb-infra-plan
+## 12 | Servers in a text file
+You click a database together in the browser. It works. Half a year later you need a second one, just the same. Which boxes did you tick? **Infrastructure as code** writes it down: Terraform (or OpenTofu) reads files and creates what's in them.
+
+```text main.tf
+resource "aws_s3_bucket" "models" {
+  bucket = "asha-models"
+}
+resource "aws_db_instance" "shop" {
+  engine              = "postgres"
+  instance_class      = "db.t4g.small"
+  allocated_storage   = 50
+  deletion_protection = true
+}
+```
+`terraform plan` shows what **would** change. Read it, word by word. `terraform apply` does it.
+
+```run Someone changed the size by hand to 100. What does the plan want to do?
+wanted = {"bucket": {"name": "asha-models"}, "db": {"size": 50, "engine": "postgres"}}
+real = {"bucket": {"name": "asha-models"}, "db": {"size": 20, "engine": "postgres"}, "old_vm": {}}
+for name in sorted(wanted | real):
+    if name not in real: print("+ create", name)
+    elif name not in wanted: print("- DESTROY", name)
+    elif wanted[name] != real[name]: print("~ change", name, real[name], "->", wanted[name])
+```
+
+! Some changes can only be made by destroying and building anew. In the plan it says “must be replaced”. For a database, that means: the data is gone.
+
+? What do you do between `plan` and `apply`?
+* Read carefully what will be destroyed or replaced
+- Nothing
+- Restart
+- Delete the state
+= The plan is your last chance to notice that it's about to replace the database.
+
+## 11 | The state, and the team
+Terraform remembers what it built in a **state** file. It's as precious as the servers: lose it, and Terraform no longer knows that they're its own. So keep it in a shared store with a lock, never in Git, since it holds passwords in plain text.
+
+```run Both start at the same time without a lock. What gets lost?
+state = {"servers": 2}
+asha, dev = dict(state), dict(state)             # both read the same state
+asha["servers"] += 1
+dev["servers"] += 2
+state = asha
+state = dev                                      # the last one wins
+print(state, "though 5 were built")
+```
+
+- **Small pieces**: network, database and app apart. A mistake in the app then can't take the database along.
+- **The same modules** for test and live, with other values. So the test really tests something.
+- **No more clicking**: whatever is changed by hand gets undone by the next `apply`, or is a surprise in the worst moment. Run a plan each night, and see whether something **drifted**.
+- **Through a pull request**: the plan stands in the comment, somebody looks, then the pipeline applies it.
+
+And the best proof: can you build everything anew in an empty account? Try it once a year. It's also your plan for the day on which a whole region fails.
+
+? Where does the state file belong?
+* In a shared, locked store with restricted access
+- In Git
+- On your laptop
+- In a mail to the team
+= It holds secrets, and two people mustn't write it at the same time.
+
+# 8
+tasks: pb-log-errors
+## 12 | Numbers over time
+“It's slow today.” Since when? How slow? Everywhere? **Prometheus** asks each of your services every 15 seconds for its numbers and keeps them. **Grafana** draws them.
+
+Four numbers for every service: **how many** requests, **how many fail**, **how long** they take, **how full** it is.
+
+```run Take the average of p95 of both servers. Why is that wrong?
+import numpy as np
+
+rng = np.random.default_rng(0)
+a, b = rng.gamma(2, 20, 9000), rng.gamma(2, 200, 1000)          # b is slow and gets little traffic
+together = np.concatenate([a, b])
+print("p95 a:", round(np.percentile(a, 95)), " b:", round(np.percentile(b, 95)), " all:", round(np.percentile(together, 95)))
+print("average of the two p95:", round((np.percentile(a, 95) + np.percentile(b, 95)) / 2))
+```
+Percentiles can't be averaged. That's why services count in **boxes** (“up to 50 ms, up to 100 ms…”), which can be added up, and the percentile is worked out at the end.
+
+```text PromQL, share of failed requests in the last 5 minutes
+sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))
+```
+
+! Never put a user's id into a label. Each new value makes a new series, and a million of them kill the system.
+
+? Why no user id as a label?
+* Each user would become a time series of its own, far too many
+- It's not allowed
+- Ids are too short
+- Grafana can't show numbers
+= Labels are for a few values: status, path, region. Single cases belong in the logs.
+
+## 12 | An alarm worth getting up for
+Not “CPU above 80%”. Who cares, if everyone's happy? Ring when **users feel it**.
+
+Promise something, such as “99.9% of requests succeed in 30 days”. Then you have an **error budget** of 0.1%: 43 minutes of total failure a month. And you ring when it's being used up too fast.
+
+```run Let 0.5% fail. How long does the budget last, and must someone get up?
+def lasts(failing, promise=0.999, days=30):
+    speed = failing / (1 - promise)
+    return speed, days / speed
+
+for failing in (0.001, 0.02, 0.2):
+    speed, days = lasts(failing)
+    print(f"{failing:.1%} fail: {speed:4.0f} times too fast, budget gone in {days:.1f} days ->",
+          "ring now" if speed >= 14 else "ticket" if speed > 1 else "fine")
+```
+
+~ error-budget | Spend the month's minutes on one bad evening | How much may fail
+
+The budget settles an old quarrel. Is some left? Then ship new things. Is it used up? Then repair first. No need to argue.
+
+**Logs, numbers, traces**: numbers tell you *that* something's wrong, traces *where*, logs *why*. Give every request an id that appears in all three.
+
+? The CPU is at 95%, all requests are quick and right. Ring at night?
+* No: nobody feels it
+- Yes
+- Yes, twice
+- Turn off the server
+= Look at it tomorrow. An alarm at night is for harm that's happening now.
+
+# 9
+tasks:
+## 12 | What does the cloud really sell?
+Hundreds of names, and behind them five things: **computing** (EC2, Compute Engine, VMs), **storage** (S3, GCS, Blob), **databases**, **network and access rights**, and **ready-made services**, also for AI.
+
+The most important one is the dullest: **who may do what?** (IAM). Give each service its own identity, with exactly the rights it needs. Nearly every large leak began with a key that could do everything.
+
+```run Give the training job the right to delete the models. Which check complains?
+rights = {"training": {"read:data", "write:models"}, "api": {"read:models"}, "report": {"read:data", "write:models", "delete:data", "admin"}}
+needs = {"training": {"read:data", "write:models"}, "api": {"read:models"}, "report": {"read:data"}}
+for who in rights:
+    too_much = rights[who] - needs[who]
+    print(f"{who:9}", sorted(too_much) or "just right")
+```
+
+- **Region**: near your users, and where the law wants it. Mumbai for India.
+- **Buckets are private.** Check it again. Public ones make the news every month.
+- **Managed or your own?** A managed database costs more money and saves nights. For small teams, nearly always worth it.
+- An alarm on the bill on the **first** day, before anything else.
+
+? What's the first thing to set up in a new cloud account?
+* Two-factor login and an alarm on the bill
+- A GPU
+- A cluster
+- A logo
+= A stolen account mines coins at your expense, for lakhs in a weekend.
+
+## 12 | Reading the bill
+The bill has a thousand lines, and mostly four causes: machines that run for nobody, GPUs waiting for data, storage nobody deletes, and data **leaving** the cloud.
+
+```run Turn the GPU off at night: 10 hours a day. What does the month cost?
+hours = 24 * 30
+bill = {"GPU machine": 180 * hours, "2 small servers": 2 * 6 * hours, "forgotten test database": 9 * hours, "traffic out": 9 * 4000}
+total = sum(bill.values())
+for what, rupees in sorted(bill.items(), key=lambda b: -b[1]):
+    print(f"₹{rupees:>9,.0f} {rupees / total:4.0%} {what}")
+print("GPU busy 25% of the time -> wasted:", f"₹{bill['GPU machine'] * 0.75:,.0f}")
+```
+
+In this order:
+
+: Off | What nobody uses, and at night what only the team uses.
+: Smaller | Most machines are twice as large as they need to be.
+: Spot | A third of the price for work that may be interrupted: training with checkpoints, batches.
+: Promise | For what runs all year, a commitment gives 30 to 60% off.
+: Tidy | Old models and logs go to cold storage by a rule, and then away.
+
+**Tags** on everything: team, project, environment. A bill that nobody can assign is a bill that nobody lowers.
+
+> Costs per customer or per answer say more than the total. A growing total can be good news.
+
+? Which work suits spot machines?
+* Training with regular checkpoints
+- The database
+- The login page
+- The only server
+= It may stop at any moment and simply goes on later.
+
+# 10 | Networks and Security for Builders | Names, doors, certificates, and what attackers try first.
+tasks:
+## 12 | What happens when you type an address
+You type `shop.in`, and 200 ms later a page appears. In between, five things can go wrong, and knowing them saves hours:
+
+: DNS | Who is shop.in? An address book turns the name into a number.
+: TCP | Is anybody there? A greeting, back and forth.
+: TLS | Are you really shop.in? A certificate, and from here on everything is encrypted.
+: HTTP | The question.
+: Your server | A balancer in front, your app behind it.
+
+```run The certificate ran out yesterday. Which step fails, and what does the user see?
+checks = [("DNS", True, "name not found"), ("TCP", True, "timed out or refused"), ("TLS", False, "the certificate isn't valid"), ("HTTP", True, "status 5xx")]
+for name, fine, message in checks:
+    if not fine:
+        print("stops at", name, "->", message)
+        break
+    print(name, "ok")
+```
+
+```text Look for yourself
+dig shop.in
+curl -v https://shop.in/health
+```
+**Timed out** mostly means a firewall swallowed it. **Refused** means the machine is there, but nothing listens at that door. **502** means the balancer is fine and your app isn't.
+
+? You get “connection refused”. What does that say?
+* The machine is reachable, and nothing listens on this port
+- The name is unknown
+- The certificate has expired
+- The app is slow
+= Look whether your program runs, and on which port.
+
+## 12 | What attackers try first
+They rarely break anything. They walk through open doors, found by robots within minutes.
+
+- **Keys in code** and in public repositories
+- **Databases on the open internet**, without a password
+- **Old software** with known holes
+- **An address in the URL**: change `/orders/512` to `/orders/513`, and you see a stranger's order
+- **The server fetches a URL** that a user typed in, and is sent to an inner address
+
+```run Ask as "dev" for order 512. Then remove the check on the owner.
+orders = {512: {"owner": "asha", "total": 250}, 513: {"owner": "dev", "total": 900}}
+
+def get_order(user, order):
+    found = orders.get(order)
+    if not found or found["owner"] != user:       # who's asking? Checked for each object
+        return 404
+    return found["total"]
+
+print(get_order("asha", 512), get_order("asha", 513))
+```
+Being logged in isn't enough. Each request has to ask: is **this** thing **yours**? That's the most common serious hole of all.
+
+What helps most, for little: two-factor login, updates by a robot, databases only in the inner network, a limit on login attempts, backups that somebody has **restored** once, and logs of who did what.
+
+? A logged-in user changes the number in the address and sees a stranger's bill. What was forgotten?
+* To check whether the bill belongs to this user
+- Encryption
+- The password
+- A cache
+= Logged in says who you are. It doesn't say what's yours.

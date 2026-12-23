@@ -67,6 +67,7 @@ The hard part is the reshaping. (6, 8) → (6, 2, 4) → (2, 6, 4): first cut ea
 = If an earlier output moves, information is leaking from the future.
 
 # 5
+tasks: pb-rotary
 ## 13 | One block, two thoughts
 Attention lets words **talk**. Then each word needs a moment to **think** about what it heard: a small network of two layers, the same for every word.
 
@@ -336,6 +337,7 @@ print(f"{sum(learn)} of {len(tokens)} tokens count")
 = It was never rewarded for writing `<end>`.
 
 # 9
+tasks: pb-dpo-loss
 ## 13 | Which of the two is better?
 It's hard to write a perfect answer, and easy to say which of two is better. Learning from such pairs is what makes assistants pleasant.
 

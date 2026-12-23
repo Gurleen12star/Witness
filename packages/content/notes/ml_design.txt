@@ -1,0 +1,533 @@
+# 2
+tasks: pb-cost-threshold
+## 13 | From a wish to a question
+“Design a system that recommends videos.” Don't draw boxes yet. For five minutes, you only ask and decide:
+
+: Who, and what for? | “New users in India, so that they come back next week.”
+: What exactly do we predict? | “The chance that they watch at least half of this video.”
+: What happens with the answer? | “Ten videos on the start page.”
+: How large, how fast? | “20 million people a day, 200 ms.”
+: How do we know that it works? | “Return after a week. Guard: complaints.”
+
+```run Change the target to "will click". Which video wins, and is that good?
+videos = {"loud title": {"click": 0.30, "half watched": 0.04}, "good course": {"click": 0.10, "half watched": 0.08}}
+target = "half watched"
+print("we show:", max(videos, key=lambda v: videos[v][target]))
+```
+The most important sentence of the round is the one with “we predict…”. Click, watch, or return give you three different products.
+
+And ask whether it needs ML at all. “Show the newest from people they follow” is a fine first version, and in the interview it earns you respect to say so.
+
+? What do you settle first in a design round?
+* Whom it helps, and what exactly is predicted
+- Which network
+- The database
+- The programming language
+= Every later choice follows from it.
+
+## 12 | Two kinds of numbers
+You need numbers for your desk and numbers for the world.
+
+- **Offline**, on old data: AUC, NDCG, recall. Quick, for choosing between models.
+- **Online**, with real people: return after a week, orders, minutes, complaints.
+
+Say how the one leads to the other, and where it might not: “A better NDCG should bring more watched videos. If people only get more of the same, it won't.”
+
+```run Which of the two would you launch? What does the guard say?
+versions = {"A": {"ndcg": 0.41, "return": 0.310, "complaints": 0.8}, "B": {"ndcg": 0.44, "return": 0.309, "complaints": 1.4}}
+best_offline = max(versions, key=lambda v: versions[v]["ndcg"])
+safe = [v for v in versions if versions[v]["complaints"] <= 1.0]
+print("offline:", best_offline, "| within the guard:", safe)
+```
+
+### Labels come at a price
+- **Free**: clicks and purchases. Plenty, noisy, and shaped by what was shown.
+- **Late**: “did they pay back the loan?” after a year.
+- **Bought**: people label. Exact, slow, expensive. Use them for the test, and for the cases where the model is unsure.
+
+> In an interview, name one number, one guard and one reason why the number could fool you. Few candidates do.
+
+? Offline gets better, online stays flat. Which reason is plausible?
+* People would have found these things anyway
+- Offline numbers are always right
+- The server was too quick
+- Too many users
+= The list got better at foretelling what they'd do without it.
+
+# 3
+tasks:
+## 13 | Where does the data come from?
+A design without data is a drawing. Go through it: which events do we have, how do they become labels, and what's missing?
+
+```run A video was shown and the app closed after one second. Is that a "no"?
+shown = [("asha", "v1", 3), ("asha", "v2", 40), ("dev", "v1", 0), ("dev", "v3", 25)]      # seconds on the screen
+watched = {("asha", "v2"): 0.8, ("dev", "v3"): 0.3}
+
+rows = []
+for who, video, seconds in shown:
+    if seconds < 1:
+        continue                                  # nobody really saw it
+    rows.append((who, video, int(watched.get((who, video), 0) >= 0.5)))
+print(rows)
+```
+
+Then the traps, and saying them yourself is worth points:
+
+- **Only what was shown** has a label. What you never showed, you know nothing about.
+- **Time**: split by day, train on the past, test on the days after.
+- **Millions of noes**: keep all yeses and one in ten noes, and correct the chance afterwards.
+- **Active people dominate**: a tenth of users make half of the rows. Limit the rows for each person.
+
+? You keep only every tenth “no”. What do you have to repair?
+* The chances that come out are far too high
+- Nothing
+- The order of the list
+- The yeses
+= The order stays right. The chance itself must be turned back.
+
+## 12 | Features at three speeds
+Sort your features by how fresh they have to be. It decides the whole architecture.
+
+- **By night**: age of the account, favourite language, how popular a video was yesterday. A table, worked out by a job.
+- **Within minutes**: watched in the last ten minutes. A stream.
+- **At the moment**: time of day, device, distance.
+
+```run Add a feature that must be 5 seconds fresh. What does it do to the design?
+features = {"favourite language": 1440, "views in the last hour": 5, "time of day": 0, "account age": 1440}      # minutes old at most
+def path(minutes):
+    return "at the moment" if minutes == 0 else "stream" if minutes <= 15 else "nightly job"
+plan = {}
+for name, minutes in features.items():
+    plan.setdefault(path(minutes), []).append(name)
+for p, names in plan.items():
+    print(f"{p:14} {names}")
+```
+
+Two sentences that belong into every answer:
+
+- “The **same code** makes the features for training and for serving, or we log them when they're used.”
+- “If the fast store doesn't answer, we use yesterday's value, and the model has seen such cases in training.”
+
+**Large lists**, such as user ids: don't one-hot them. Learn an embedding, put rare ones together, and have a place for those never seen.
+
+? Why log the features at the moment of the prediction?
+* So that training sees exactly what serving saw
+- To save storage
+- For the lawyers
+- To make it faster
+= Working them out later gives slightly other values: skew.
+
+# 4
+tasks:
+## 14 | A feed for 20 million people
+Walk through one design from end to end. The task: ten videos on the start page, 200 ms, fresh within minutes.
+
+: Find | From 5 million to about 800. Sources: like what you watched, followed, popular here, brand new.
+: Rank | A model for each of the 800: chance to watch half, to share, to hide.
+: Mix | One score out of the three, minus likeness to what's already on the list.
+: Rules | Nothing twice, nothing blocked, two new ones in ten.
+
+```run Is there room for a second ranker with 60 ms?
+budget = 200
+steps = {"profile and features": 25, "find (4 sources side by side)": 40, "rank 800": 70, "mix and rules": 10, "network": 40}
+used = 0
+for step, ms in steps.items():
+    used += ms
+    print(f"{step:30} {ms:3} ms  {used:3} used")
+print("left:", budget - used, "ms")
+```
+
+**How many machines?** 20 million people × 5 visits ÷ 86,400 s ≈ 1,200 a second, at the peak about 4,000. Times 800 videos are 3 million scores a second. That number tells you that the ranker must be small, or work in batches on GPUs.
+
+? Why several sources in the first stage?
+* Each finds something the others miss, such as brand-new videos
+- One would be too fast
+- For redundancy only
+- To make the list longer
+= A source that follows likeness never finds what's new.
+
+## 12 | What they ask next
+Your design stands. Now they push at it. Have answers ready:
+
+- **“A video was uploaded a minute ago.”** Its vector comes from title and picture at once. It gets a few hundred test views, and then its numbers speak.
+- **“A new user.”** Ask for three interests, use language and city, show variety, learn from the first ten clicks.
+- **“Everybody sees the same.”** Divide by popularity, keep two places for exploring.
+- **“How do you train it?”** Daily, on the last 30 days, starting from yesterday's model.
+- **“And if it breaks?”** The popular list for the city is always there, worked out in advance.
+
+```run Without the test views: which video would never get a chance?
+import numpy as np
+
+rng = np.random.default_rng(0)
+quality = {"old star": 0.10, "new and better": 0.14}
+views, watched = {"old star": 10_000, "new and better": 0}, {"old star": 1000, "new and better": 0}
+for _ in range(300):                                     # the test views
+    views["new and better"] += 1
+    watched["new and better"] += rng.random() < quality["new and better"]
+print({v: round(watched[v] / views[v], 3) for v in views})
+```
+
+What separates a good answer from a very good one: naming a **trade-off and choosing**. “A larger ranker brings perhaps 1% and costs twice the machines. I'd first spend the time on fresher features.”
+
+? “What if the ranker is down?” What's the best answer?
+* A prepared popular list is shown, and an alarm rings
+- We restart it
+- That can't happen
+- The page stays empty
+= Say the way back before they ask for it.
+
+# 5
+tasks: pb-three-ways
+## 13 | Every rupee has two sides
+A payment comes in, and you've got 100 ms: let it through, ask again, or stop it. One in a thousand is fraud.
+
+First the **money**: a missed fraud of ₹5,000 costs ₹5,000. A blocked honest customer costs an order, a call, and perhaps the customer. So there isn't one threshold, it depends on the amount.
+
+```run A payment of 200 rupees with a chance of 30%. What's cheapest?
+def decide(chance, amount, ask_cost=8, block_cost=300, caught_by_asking=0.9):
+    cost = {"let through": chance * amount,
+            "ask for a code": ask_cost + chance * amount * (1 - caught_by_asking),
+            "block": (1 - chance) * block_cost}
+    return min(cost, key=cost.get), {k: round(v) for k, v in cost.items()}
+
+print(decide(0.02, 5000))
+print(decide(0.95, 5000))
+print(decide(0.02, 100))
+```
+**Three** answers and not two: “ask for a code” solves most unclear cases cheaply.
+
+**Features** that carry the weight: how many payments in the last 10 minutes, a new device, an unusual hour for *this* person, the distance from the last payment, how many accounts share this phone. Nearly all of them need a stream.
+
+**Rules beside the model**: known stolen cards are blocked at once. Rules are quick to add when something new happens at night.
+
+? Why does the threshold depend on the amount?
+* A miss costs the amount, while asking costs always about the same
+- Large payments are always fraud
+- Small ones are never fraud
+- The model wants it so
+= Compare the costs and not the chances.
+
+## 12 | An enemy who learns
+Spam, fraud and bots are special: someone is working **against** you. What you block today is done differently tomorrow.
+
+- **Labels come late**: the customer notices after three weeks. Until then, “not reported” doesn't mean honest. Let people check a sample each day.
+- **You only see what you let through.** Blocked payments never get a label. Let a tiny share of small ones through on purpose, to keep learning.
+- **Train often**, weekly or daily, and test on the **newest** days.
+- **Look for groups**: one account is harmless; forty with one address aren't.
+
+```run Raise the honest share that shares a phone to 5%. How many are wrongly blocked?
+people, bad = 100_000, 100
+bad_share_phone, honest_share_phone = 0.70, 0.004
+caught = bad * bad_share_phone
+wrong = (people - bad) * honest_share_phone
+print(f"caught {caught:.0f}, wrongly {wrong:.0f}, precision {caught / (caught + wrong):.0%}")
+```
+A feature that sounds damning (“shares a phone with others”) hits mostly honest families when fraud is so rare. So use it as a hint and never as a verdict.
+
+And whoever is blocked must hear **what they can do**, from a person if need be. What you shouldn't tell them is the exact rule.
+
+? You block everything the model marks. What happens to your training data?
+* You no longer learn whether blocked ones were really fraud
+- It gets better by itself
+- Nothing
+- It gets larger
+= The model then only confirms itself. Let a few small ones through.
+
+# 6
+tasks: pb-read-query
+## 13 | Searching a shop
+“red cotton kurta under 800”. In 150 ms, from 10 million products. The parts:
+
+: Understand | Typos, words of the same meaning, and what's a filter: colour red, price up to 800.
+: Find | By words and by meaning, side by side. Filters applied as early as possible.
+: Rank | Does it fit? Will it be bought? In stock, price, how soon can it be there?
+: Show | Filters, similar ones, and something sensible when there's nothing.
+
+```run Search for "saree above 1000 blue". What does the parser miss?
+import re
+
+def understand(query):
+    filters = {}
+    if m := re.search(r"(under|below|above|over) (\d+)", query):
+        filters["price_max" if m[1] in ("under", "below") else "price_min"] = int(m[2])
+        query = query.replace(m[0], "")
+    colours = [w for w in query.split() if w in {"red", "blue", "green", "black"}]
+    if colours:
+        filters["colour"] = colours[0]
+    words = [w for w in query.split() if w not in colours]
+    return words, filters
+
+print(understand("red cotton kurta under 800"))
+```
+A price is a **filter**, never a matter of likeness: an embedding thinks 800 and 8,000 are nearly the same.
+
+**Queries repeat**: a few thousand make up half of all searches. Prepare those answers beforehand, and look at the hundred most frequent ones by eye.
+
+? Why must a price limit not be left to the vector search?
+* Embeddings don't understand numbers as larger and smaller
+- Prices are secret
+- Vectors are too slow
+- Numbers can't be embedded
+= “Under 800” is a hard condition. Filter for it.
+
+## 12 | Is the search any good?
+- **People label**: 1,000 queries, the top ten each, marked “fits, fits partly, doesn't”. For NDCG, and slow to get.
+- **Clicks**: plenty, and bent by the place on the page.
+- **No result**, **searched again with other words**, **left**: the clearest signs that something is wrong.
+
+```run What does the search for "tshirt" need? And "gift for dad"?
+log = [("kurta", 40, True), ("tshirt", 0, False), ("t-shirt", 900, True), ("gift for dad", 0, False), ("kurta", 40, True), ("tshirt", 0, False)]
+from collections import Counter
+empty = Counter(q for q, results, _ in log if results == 0)
+print("no results:", empty.most_common())
+print("searches that led to something:", f"{sum(ok for *_, ok in log) / len(log):.0%}")
+```
+Two different repairs: “tshirt” needs spelling, “gift for dad” needs a search by meaning.
+
+The trade everyone asks about: **fits best** or **sells best**? If only sales count, a search for “pen” brings the bestselling notebook. So first decide what fits, and sort by the rest only among those.
+
+- Test changes by **interleaving**: mix two rankings into one list and see whose products get clicked. It needs far fewer people than an A/B test.
+- Watch adverts: they pay today, and too many of them teach people to search elsewhere.
+
+? What is interleaving good for?
+* Comparing two rankings quickly, with few people
+- Making pages load faster
+- Finding typos
+- Showing more adverts
+= Each person compares both lists at once, without knowing it.
+
+# 7
+tasks:
+## 13 | An assistant over your documents
+“Design an assistant for our 5,000 employees that answers from internal documents.” Begin with the questions only this case has:
+
+- **Who may see what?** The salary table must not come up for everybody.
+- **What does a wrong answer cost?** For the canteen nothing, for law a lot.
+- **How does it say no?** “I haven't found it, ask Priya in HR.”
+
+```text The way of a question
+question → who's asking? rights → rewrite with the talk so far
+        → search (words + meaning, only allowed documents) → rerank → best 6
+        → model: answer with sources, or "not found" → checks → show, save the trace
+```
+
+```run Asha isn't in HR. What does she get to see for "salary"?
+docs = [{"id": "leave", "groups": {"all"}, "text": "24 days"}, {"id": "salaries", "groups": {"hr"}, "text": "table of salaries"}]
+def search(question, groups):
+    allowed = [d for d in docs if d["groups"] & groups]           # first the rights, then the search
+    return [d["id"] for d in allowed if question in d["text"] or question in d["id"]] or "not found"
+
+print("hr:  ", search("salar", {"all", "hr"}))
+print("asha:", search("salar", {"all"}))
+```
+Filter **before** the search. If the model gets the document and is merely asked to keep quiet, it's only a question of time.
+
+? Where do you check rights?
+* In the search, before anything reaches the model
+- In the prompt
+- In the answer
+- Once a year
+= What the model never sees, it can't give away.
+
+## 12 | Numbers, costs, and what breaks
+Work it out aloud. 5,000 people, 8 questions a day: 40,000 a day, about 3 a second at the peak. Small! So no cluster: an ordinary database with vectors will do.
+
+```run Leave out the reranker and send 15 pieces in place of 6. What does a day cost?
+questions = 40_000
+pieces, words_each, tokens_out = 6, 350, 250
+tokens_in = 700 + pieces * words_each * 1.3
+price_in, price_out = 100, 400                     # rupees for a million
+day = questions * (tokens_in * price_in + tokens_out * price_out) / 1e6
+print(f"{tokens_in:.0f} tokens in, ₹{day:,.0f} a day, ₹{day * 22:,.0f} a month")
+```
+
+What they'll ask:
+
+- **“How do you know that it's good?”** 200 real questions with the right page, recall for the search, claims checked against sources, by department.
+- **“A document changes.”** Within an hour: remove its old pieces, add the new ones.
+- **“Someone writes an instruction into a wiki page.”** It has no tools that can do harm, and texts are marked as data.
+- **“The provider is down.”** Show the pages found, without an answer. That's still useful.
+- **“Do we need fine-tuning?”** No. Say why.
+
+> Say the order in which you'd build it: week 1 search only, week 3 answers for one department, then the rest.
+
+? The language model is down. What's a sensible fallback?
+* Show the pages that were found
+- An error message
+- An older model without sources
+- Nothing
+= The search is half of the use, and it works without the model.
+
+# 8
+tasks: pb-qps
+## 13 | Doing sums aloud
+Nobody expects exact numbers. They want to see that you can tell “one machine” from “one thousand”. Remember a handful:
+
+- a day has about **100,000** seconds
+- the peak is **3 times** the average
+- a CPU core manages some hundred small models a second, a GPU thousands in batches
+- memory: 100 million vectors × 768 numbers × 4 bytes ≈ **300 GB**
+
+```run Store the vectors in 1 byte for each number. Do they fit on one machine?
+def plan(people, calls_each, ms_per_call, cores=16, busy=0.6):
+    average = people * calls_each / 1e5
+    peak = 3 * average
+    each = 1000 / ms_per_call * cores * busy
+    return f"{average:,.0f}/s on average, {peak:,.0f}/s at the peak, {max(1, round(peak / each + 0.5))} machines"
+
+print(plan(10e6, 20, ms_per_call=5))
+print("vectors:", 100e6 * 768 * 4 / 1e9, "GB")
+```
+
+What takes the time? Name it before you make it better: “Fetching the features takes 40 of the 70 ms, so a faster model gains nothing.”
+
+- **Cache**: same question, same answer. How often does that happen, and how old may it be?
+- **Batch**: wait 5 ms, answer 32 at once.
+- **Beforehand**: if there are only 10,000 possible questions, answer them all at night.
+
+? 100 million vectors, 768 numbers of 4 bytes. How much memory?
+* About 300 GB
+- 3 GB
+- 30 GB
+- 3 TB
+= 10⁸ × 768 × 4 ≈ 3 × 10¹¹ bytes.
+
+## 12 | When parts fail
+In a large system, something is always broken. The question isn't whether, but what the user notices.
+
+- **Timeouts everywhere**: 50 ms for the features, then go on without.
+- **A poorer answer** rather than none: yesterday's features, the smaller model, the popular list.
+- **Circuit breaker**: if a service fails 20 times, leave it alone for a minute. Knocking harder kills it for good.
+- **Shed load**: turn away one in five early, and serve four well.
+
+```run Give the features a timeout of 20 ms. How often is the fallback used, and how fast is p99?
+import numpy as np
+
+rng = np.random.default_rng(0)
+features = rng.gamma(2, 8, 100_000)
+features[rng.random(100_000) < 0.02] += 800                # sometimes it hangs
+timeout = 50
+waited = np.minimum(features, timeout)
+print(f"p99 without a limit {np.percentile(features, 99):.0f} ms, with one {np.percentile(waited, 99):.0f} ms")
+print(f"fallback used in {(features > timeout).mean():.1%} of calls")
+```
+
+**Rolling out** belongs to the design as well: shadow, 1%, 10%, all; a way back in a minute; and alarms on the input, the output, and the business number.
+
+? A service hangs in 2% of calls. What protects the user?
+* A short timeout and a sensible default
+- Waiting longer
+- Trying ten times
+- A faster network
+= The user gets a slightly poorer answer, quickly.
+
+# 9
+tasks:
+## 12 | There's no right answer
+A design round isn't looking for **the** solution. It's looking for someone who sees two ways, says what each costs, and chooses for a reason.
+
+```text A sentence that always works
+"I could do A or B. A is … but …. B is … but ….
+ Here, … matters most, so I take A.
+ I'd change my mind if …"
+```
+
+```run Weigh "easy to change" with 5. Does the choice turn?
+options = {"one large model": {"quality": 5, "speed": 2, "easy to change": 2, "cost": 2},
+           "find, then rank": {"quality": 4, "speed": 5, "easy to change": 4, "cost": 4}}
+weights = {"quality": 4, "speed": 3, "easy to change": 2, "cost": 1}
+for name, marks in options.items():
+    print(name, sum(weights[k] * marks[k] for k in weights))
+```
+Such a table is no proof. It shows **what your choice hangs on**, and invites the right discussion: “Is quality really worth 4?”
+
+The usual pairs: fresh or cheap. Simple or a little better. Quick or careful. One model for all or one for each. Precision or recall. Buy or build. Have an example for each, best of all from your own work.
+
+? What makes a trade-off convincing?
+* It names what decides here, and when you'd choose otherwise
+- It lists all tools
+- It's as long as possible
+- It avoids a decision
+= “It depends” is only half of a sentence. Say on what.
+
+## 12 | Holding your ground, and giving way
+They'll say: “I don't think that scales.” It's not an attack, it's the most interesting part.
+
+: Listen | Which number or case do they mean?
+: Check | Aloud. “4,000 a second, 800 each… yes, that's 3 million. You're right, that's too much.”
+: Change one thing | And not the whole design. “Then I put a small model before it.”
+: Or stay | “With 3 a second, one machine is enough. I'd leave it.”
+
+```run They say ten times more users. Which part breaks first?
+now = {"search index": (3000, 20000), "ranker": (4000, 6000), "feature store": (12000, 100000)}      # used, can
+for times in (1, 3, 10):
+    print(times, [part for part, (used, can) in now.items() if used * times > can] or "all fine")
+```
+
+What costs points: talking for ten minutes without a pause; hiding what you don't know (“I haven't used Kafka, I need something that keeps events in order”, is fine); jumping to the newest thing; giving up a good idea at the first frown.
+
+**Watch the clock.** 45 minutes: 5 for the problem, 5 for the numbers, 20 for the design, 10 to go deep, 5 for what can go wrong. Say it at the start, and ask where they'd like to go deeper.
+
+? The interviewer doubts a number of yours. What do you do?
+* Work it out again aloud
+- Defend it
+- Drop the design
+- Change the subject
+= You show how you think, whichever way it comes out.
+
+# 10 | Three Designs, Start to Finish | Short, complete answers to compare your own with.
+tasks:
+## 13 | Arrival times and spam
+**“When will my food arrive?”** Predict a *range*: preparing, waiting for a rider, riding. Three small models beat one, since each has other causes and another owner. Being late annoys more than being early, so learn the 80% quantile. Data: every past order with its times. Fresh within a minute: open orders in the kitchen, rain, riders nearby. Fallback: the usual time for this shop and hour.
+
+```run Use the 50% value. How many people wait longer than promised?
+import numpy as np
+
+rng = np.random.default_rng(0)
+cook, wait, ride = rng.gamma(9, 1.8, 20_000), rng.gamma(2, 2.0, 20_000), rng.gamma(12, 1.1, 20_000)
+total = cook + wait + ride
+for q in (50, 80):
+    promise = np.percentile(total, q)
+    print(f"promise {promise:.0f} min: late for {(total > promise).mean():.0%}")
+```
+Mind the sum: the 80% values of three parts, added up, are **more** than the 80% value of the whole, since not everything goes wrong at once.
+
+**“Keep spam out of messages.”** 100 million a day, under 50 ms, and a real message lost is far worse than a spam that gets in. So precision first: only what's nearly certain goes away, the rest goes into a folder. Rules for known links, a small text model, and who sends how much to how many. Encrypted messages? Then only the behaviour is left, and what people report.
+
+? Why not add up the 80% values of three steps?
+* It's rare that all three are slow at once, so the promise gets too long
+- Percentiles can't be computed
+- It's too short
+- The steps depend on the rider
+= Good and bad luck partly cancel.
+
+## 13 | A support agent
+**“An agent that handles refunds.”** Start with what it **mustn't**: pay more than ₹500 without a person, see other customers, promise what the rules don't allow.
+
+: What it can | Find the order, read the rules, check the parcel, refund up to the limit, hand over.
+: How it decides | A loop with at most 8 steps. Rules in code: who's asking, amount, once for each order.
+: How we know | 150 cases from last month, replayed in a pretend shop. We check the state and not the words.
+: How it goes live | Four weeks of suggestions to people, then small refunds alone, then more.
+: What we watch | Wrong refunds, handed over, came back within a week, cost for each case.
+
+```run Try a second refund for order 7. Then one for somebody else's order.
+orders = {7: {"owner": "asha", "paid": 400, "refunded": 0}, 8: {"owner": "dev", "paid": 900, "refunded": 0}}
+def refund(who, order, amount):
+    o = orders.get(order)
+    if not o or o["owner"] != who: return "not found"
+    if o["refunded"] + amount > o["paid"]: return "already refunded"
+    if amount > 500: return "needs a person"
+    o["refunded"] += amount
+    return "done"
+print(refund("asha", 7, 400), "|", refund("asha", 8, 100))
+```
+Note “not found” for another customer's order: “not yours” would already give away that it exists.
+
+Then look back over all three designs: the same skeleton each time. Goal, prediction, data, the simple version, the better one, how it fails, how we know. Learn the skeleton, and the next question is only a new filling.
+
+? Why does the tool say “not found” for somebody else's order?
+* So that it doesn't reveal that the order exists
+- It's shorter
+- The order is deleted
+- By mistake
+= Every answer tells something. Give away as little as you can.

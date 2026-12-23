@@ -186,7 +186,7 @@ You can clean the same mistake every night for years. Or you talk to the team wh
 = The report is right without them, and somebody gets to know.
 
 # 5
-tasks:
+tasks: pb-run-rounds
 ## 12 | What must run first?
 Load orders, load customers, join, report. Some can run side by side, others must wait. An **orchestrator** such as Airflow, Dagster or Prefect knows the order, starts each step, tries again, and tells you when something fails.
 
@@ -340,6 +340,7 @@ print("ids that come twice:", db.execute("SELECT id FROM orders GROUP BY id HAVI
 = No rows back means the test passes.
 
 # 7
+tasks: pb-combine-sums
 ## 12 | When one machine isn't enough
 A table of 3 TB doesn't fit into any laptop. **Spark** cuts it into pieces, gives each to another machine, and puts the results together. You write what looks like pandas or SQL.
 
@@ -521,7 +522,7 @@ for name, models in used_by.items():
 = The models learned the old meaning. A quiet change makes them wrong at once.
 
 # 10 | Pipelines for AI Documents | Feeding a RAG system: getting, cutting and refreshing texts at scale.
-tasks:
+tasks: pb-doc-changes
 ## 12 | Texts are data too
 A company has 80,000 documents: PDFs, wiki pages, mails, scans. An assistant should answer from them. That's a pipeline like any other, with its own traps.
 

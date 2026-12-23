@@ -119,6 +119,7 @@ Add a number for each person (generous or strict) and one for each film (loved o
 = Nobody tells the model what they should be.
 
 # 4
+tasks: pb-dot-angle
 ## 12 | A tower for people, a tower for things
 Matrix factorisation only knows a number for each person. What about their age, language, the last ten clicks? Use a small network: one **tower** turns everything about the person into a vector, the other does it for the thing. The match is the dot product.
 
@@ -237,6 +238,7 @@ for name, m in items.items():
 = The guard says you're using up trust.
 
 # 6
+tasks: pb-factor-step
 ## 12 | Silence isn't a no
 Star ratings are rare. What you do have are clicks, plays, purchases: **implicit** feedback. It only ever says “yes, a little”. Someone who didn't click on a song may hate it, or may never have seen it.
 

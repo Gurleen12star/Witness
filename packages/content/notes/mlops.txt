@@ -78,6 +78,7 @@ Is it urgent at all? If answers may take until tomorrow, a job at night in one l
 = Close to full, every small burst makes a long queue.
 
 # 5
+tasks: pb-docker-cache
 ## 12 | The whole kitchen in a box
 “It works on my machine” ends when you ship the machine. A **container** holds your code, your packages and the parts of the system they need. It runs the same on your laptop and in the cloud.
 

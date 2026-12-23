@@ -184,6 +184,7 @@ Before you send it, try to break it. Is it still true without the largest custom
 = Among 40, one or two look special by luck alone.
 
 # 7
+tasks: pb-one-hot
 ## 12 | Give the Model a Hint
 A model sees numbers and no meaning. “Built 1998, sold 2020” holds the age of a house, but a linear model can't subtract by itself. **Feature engineering** writes your knowledge into columns.
 

@@ -251,7 +251,6 @@ For pictures and voices that you make, say so. Never copy somebody's voice or fa
 = As soon as something can be heard, they wait patiently.
 
 # 8
-tasks: pb-injection-fence
 ## 12 | Why it does what you ask
 A freshly pretrained model goes on writing: ask it a question, and it may answer with five more questions. Two steps make it an assistant. First examples of good answers. Then **preferences**: people compare two answers, and the model learns to give the kind they prefer (RLHF, DPO).
 

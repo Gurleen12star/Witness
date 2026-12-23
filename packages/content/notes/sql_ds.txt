@@ -200,7 +200,6 @@ Read a row across: of 3 who joined in month 1, how many were there 1 and 2 month
 = A leaking bucket under an open tap. Only cohorts show the hole.
 
 # 7
-tasks: pb-funnel
 ## 12 | Where Do They Drop Out?
 Visited, put in the cart, paid. For each step, count the people who got there **after** the step before. Counting each step by itself lets somebody “pay” who never had a cart.
 

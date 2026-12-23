@@ -1,0 +1,520 @@
+# 2
+tasks: pb-gpu-memory
+## 13 | Will it fit?
+“CUDA out of memory.” You can see it coming with a pencil. In **use**, a model needs: weights × bytes, plus a cache for the running texts, plus some reserve. In **training**, much more:
+
+- weights
+- gradients: the same again
+- Adam's two memories: twice again
+- activations: whatever the way back needs, for each row of the batch
+
+```run Work it out for 1.5 billion weights. Does it fit on 24 GB?
+def training_gb(weights, layers, width, tokens, batch, weight_bytes=4, act_bytes=2):
+    gb = 1024**3
+    parts = {"weights": weights * weight_bytes, "gradients": weights * weight_bytes, "Adam": 2 * weights * weight_bytes,
+             "activations": 16 * layers * width * tokens * batch * act_bytes}        # a rough rule for a transformer
+    return {k: round(v / gb, 1) for k, v in parts.items()} | {"all": round(sum(parts.values()) / gb, 1)}
+
+print(training_gb(124e6, 12, 768, 1024, 16))
+```
+For small models, activations dominate. They grow with batch and length. For large ones, it's everything that belongs to the weights.
+
+~ gpu-memory | Raise the batch until it no longer fits | Where the memory goes
+
+? Full training with Adam in 32 bits: how many bytes for each weight, without activations?
+* 16
+- 4
+- 8
+- 32
+= 4 for the weight, 4 for its gradient, 8 for Adam's two memories.
+
+## 12 | Making room
+In this order, from cheap to costly:
+
+: Smaller batch, accumulated | 4 × 8 in place of 32. The same step, less memory, a bit slower.
+: 16 bits | Half of the activations.
+: Checkpointing | Keep only every few layers, and compute the rest again on the way back. Costs about 30% time and saves most of the activations.
+: Train less | LoRA: no gradients and no Adam for the large part.
+: Shorter texts | Do they really all have 2,048 tokens?
+: More cards | Only now.
+
+```run Keep every 6th layer in place of every 4th. Memory and time?
+def checkpointing(layers, every):
+    kept = layers / every
+    return {"kept at once": round(kept + every, 1), "of": layers, "extra forward work": f"{(layers - kept) / layers:.0%}"}
+for every in (1, 4, 24):
+    print(every, checkpointing(24, every) if every > 1 else {"kept at once": 24, "of": 24, "extra forward work": "0%"})
+```
+Best is about the root of the number of layers: √24 ≈ 5.
+
+**Memory that grows and grows** isn't the model, but your loop: `total += loss` keeps the whole history of every step alive. Write `total += loss.item()`.
+
+And **the first step fits, the 300th doesn't**: a batch with one very long text. Sort by length, or limit the number of tokens in a batch and not the number of texts.
+
+? Memory rises a little with each step until it bursts. Where do you look first?
+* A tensor with its history is being kept, such as `total += loss`
+- The learning rate
+- The number of layers
+- The GPU driver
+= `.item()` or `.detach()` cuts the history off.
+
+# 3
+tasks: pb-loss-scaler
+## 12 | Half the bits
+A 32-bit number is far finer than training needs. With 16 bits, you store half as much and compute about twice as fast. There are two kinds:
+
+- **fp16**: 5 bits for the size, 10 for the digits. Fine, but small: nothing above 65,504, and tiny values become 0.
+- **bf16**: 8 bits for the size, as in fp32, and only 7 for the digits. Coarser, but nothing gets lost at the edges.
+
+```run Try 1e-8 and 70000 in float16. What do you get?
+import numpy as np
+
+for x in (0.1, 1e-4, 1e-7, 60000.0):
+    print(f"{x:<10} as fp16: {np.float16(x)}")
+print("1 + 0.0004 in fp16:", np.float16(1) + np.float16(0.0004))
+```
+Look at the last line: a small step is added to 1, and nothing happens. That's why the **master weights** stay in 32 bits: learning means adding tiny steps.
+
+```py
+with torch.autocast("cuda", dtype=torch.bfloat16):
+    loss = model(x, y)
+loss.backward()
+optimizer.step()
+```
+Autocast decides for each operation: matrix products in 16 bits, sums and softmax in 32.
+
+? Why do the weights themselves stay in 32 bits?
+* Small updates would vanish when added in 16 bits
+- 16-bit weights can't be saved
+- GPUs can't store them
+- To save time
+= 1 + 0.0004 is 1 in fp16. The model would stop learning.
+
+## 11 | When numbers fall off the edge
+With fp16, gradients are often so small that they become 0. The trick is **loss scaling**: multiply the loss by 65,536, so all gradients are that much larger, and divide them again before the step.
+
+```run Leave out the scaling: scale = 1. How many gradients survive?
+import numpy as np
+
+rng = np.random.default_rng(0)
+grads = 10 ** rng.uniform(-9, -4, 10_000)
+for scale in (1, 65536):
+    stored = np.float16(grads * scale)
+    print(f"scale {scale:6}: {np.mean(stored > 0):.0%} survive")
+```
+If a number gets too large (inf), the scaler skips that step and scales less. A skipped step now and then is normal. Many in a row mean that something else is broken.
+
+With **bf16** you need none of that. So: if your card can do it, and all newer ones can, take bf16.
+
+### Find the NaN
+- In 32 bits it works? Then it's the precision. Keep the layer that overflows in 32 bits.
+- In 32 bits it's NaN too? Then it's the learning rate, a log of 0, or the data.
+- `torch.autograd.set_detect_anomaly(True)` tells you where. It's slow, so switch it off again.
+
+? Your card supports bf16. What do you no longer need?
+* Loss scaling
+- An optimiser
+- A learning rate
+- Gradient clipping
+= bf16 reaches as far down as fp32, so small gradients don't vanish.
+
+# 4
+## 12 | The hungry GPU
+A card for ₹200 an hour that waits 60% of the time for the next batch is an expensive heater. Look first: `nvidia-smi` shows how busy it is. If that number jumps between 0 and 100, it's waiting.
+
+```run Use 8 workers. Who's the slow one now?
+def step_ms(load_one_ms, batch, workers, gpu_ms):
+    loading = load_one_ms * batch / workers
+    return max(loading, gpu_ms), "the data" if loading > gpu_ms else "the GPU"
+
+for workers in (1, 4):
+    ms, slow = step_ms(load_one_ms=6, batch=64, workers=workers, gpu_ms=80)
+    print(workers, "workers:", ms, "ms for each step, limited by", slow)
+```
+
+```py
+loader = DataLoader(data, batch_size=64, shuffle=True, num_workers=8,
+                    pin_memory=True, persistent_workers=True, prefetch_factor=4)
+```
+
+- **Workers**: several processes prepare batches in advance.
+- **Prepare once**: shrink pictures beforehand and not in each epoch. Cut texts into tokens once, and save the numbers.
+- **A quick test**: train on one and the same batch, again and again. If that's much faster, it's the data.
+
+? The GPU jumps between 0% and 100%. What's likely?
+* It's waiting for data
+- It's too hot
+- The model is too large
+- All is well
+= It works for a moment, then has nothing to do.
+
+## 11 | A million small files
+A million pictures as a million files: for each one, the disk has to search. Over a network, that's deadly. Pack them into a few hundred large files (tar, Parquet, or the format of your library), and read from front to back.
+
+```run Read 1,000 pictures at a time from each shard. How long does it take now?
+pictures, each_mb = 1_000_000, 0.1
+open_ms, speed = 5, 500                          # to find a file over the network, MB a second
+small = pictures * open_ms / 1000 + pictures * each_mb / speed
+shards = pictures / 10_000
+packed = shards * open_ms / 1000 + pictures * each_mb / speed
+print(f"one by one: {small / 60:.0f} minutes, packed: {packed / 60:.0f} minutes")
+```
+
+But then, how do you shuffle? Mix the order of the large files, and keep a buffer of a few thousand samples from which you draw. Not perfect, and good enough.
+
+- **Several cards**: each reads other files, or all learn the same.
+- **Going on after a crash**: remember where you were, or the first files get seen twice as often.
+- **Texts for language models**: one long row of token numbers on the disk, opened with `memmap`. Reading a random piece costs nearly nothing.
+
+? Why does packing help so much over a network?
+* Finding and opening each file costs more than reading it
+- It makes the pictures smaller
+- Networks prefer tar
+- It removes copies
+= A million times 5 ms are over 80 minutes, before a single byte is read.
+
+# 5
+tasks: pb-gpu-schedule
+## 13 | Four cards, one model
+The simplest way: each card has the **whole** model and gets another part of the batch. After the way back, all cards share their gradients, take the average, and make the same step. So they stay equal. That's **data parallel** (DDP).
+
+```run Make sending slower: send_ms = 200. Is it still worth it with 8 cards?
+def speedup(cards, compute_ms=400, send_ms=30):
+    if cards == 1:
+        return 1.0
+    return round(cards * compute_ms / (compute_ms + send_ms), 1)
+print({c: speedup(c) for c in (1, 2, 4, 8)})
+```
+
+```text
+torchrun --nproc_per_node=4 train.py
+```
+
+- The batch is now four times as large. Raise the learning rate with it, and warm up.
+- Each card needs its own part of the data (`DistributedSampler`, with `set_epoch`, or the order is the same each time).
+- Print and save on **one** card only.
+- All wait for the slowest. One slow disk slows down everybody.
+
+? What do the cards exchange in data parallel training?
+* The gradients
+- The pictures
+- The loss only
+- The weights of single layers
+= With equal gradients, all make the same step and stay equal.
+
+## 13 | When it doesn't fit on one
+A model of 70 billion weights fits on no single card, so **it** has to be cut up. Three ways, and large runs use all of them at once:
+
+- **Layer by layer** (pipeline): card 1 has layers 1 to 20, card 2 the next. Some always wait for the others.
+- **Inside each layer** (tensor parallel): each matrix is split. A lot of talking, so only between cards with a very fast link.
+- **Only the memory** (FSDP, ZeRO): each card keeps a part of weights, gradients and Adam, and fetches the rest just when it's needed.
+
+```run How many cards of 80 GB does FSDP need for 70 billion weights?
+def each_card_gb(weights, cards, bytes_each=16, sharded=True):
+    return weights * bytes_each / 1024**3 / (cards if sharded else 1)
+
+for cards in (1, 4, 8):
+    print(cards, "cards:", round(each_card_gb(7e9, cards)), "GB on each for the state of 7 billion weights")
+```
+With plain DDP, every card would need all of it, however many you add. That's the difference: DDP saves **time**, FSDP saves **memory**.
+
+> First ask whether you need it. LoRA on one card brings most teams everything they wanted.
+
+? 8 cards with DDP. How much memory does each save?
+* None: each has the whole model
+- An eighth
+- Half
+- Seven eighths
+= DDP shares the data and not the model.
+
+# 6
+tasks: pb-save-interval
+## 12 | Save, and really go on
+After 30 hours, the machine is gone. What did you save? Only the weights? Then Adam starts from zero, the learning rate jumps back up, and the loss gets a kink.
+
+A full checkpoint holds: weights, **optimiser**, learning-rate plan, step, loss scaler, random states, position in the data, and the settings.
+
+```run Forget Adam's memory: m = v = 0 after the break. Do the two still agree?
+from math import sqrt
+
+def adam(w, m, v, t, steps, target=3.0):
+    for _ in range(steps):
+        t += 1
+        g = 2 * (w - target)
+        m, v = 0.9 * m + 0.1 * g, 0.999 * v + 0.001 * g * g
+        w -= 0.1 * (m / (1 - 0.9**t)) / (sqrt(v / (1 - 0.999**t)) + 1e-8)
+    return w, m, v, t
+
+straight = adam(0.0, 0.0, 0.0, 0, 20)
+half = adam(0.0, 0.0, 0.0, 0, 10)
+again = adam(*half, 10)
+print(round(straight[0], 6), round(again[0], 6), straight == again)
+```
+**Test it before the long run**: train 20 steps in one go, and 10 + 10 with a restart. Do you get the same numbers? If not, find out why now, and not after 30 hours.
+
+? What's missing if you save only the weights?
+* The memory of the optimiser and the place in the plan
+- The code
+- The labels
+- Nothing
+= Training then goes on, but not as if nothing had happened.
+
+## 11 | How often, and how?
+Saving too often costs time, too rarely costs work. There's an old formula: about √(2 × time to save × time between failures).
+
+```run Failures each hour, as on some spot machines. How often do you save then?
+from math import sqrt
+
+def best_minutes(save_min, failure_hours):
+    return sqrt(2 * save_min * failure_hours * 60)
+
+for save, failure in [(1, 24), (1, 4), (5, 24)]:
+    print(f"saving takes {save} min, a failure every {failure} h -> save every {best_minutes(save, failure):.0f} min")
+```
+
+- **Write to a side file, then rename.** Otherwise, a crash while saving destroys the only copy.
+- **Keep several**: the last three, the best one, and one each day. The last may already be ill (NaN).
+- **Off the machine**: a disk that vanishes with the machine is no backup.
+- **Spot machines warn you**, some for only 30 seconds. Catch `SIGTERM`, save, leave.
+
+On thousands of cards, something fails every few hours. Then a robot takes out the bad machine, loads the last checkpoint and goes on, before anybody wakes up. On your single card, a loop in the shell does the same: `until python train.py --resume; do sleep 10; done`.
+
+? Why rename at the end in place of writing over the old file?
+* A crash in the middle would leave you without any good checkpoint
+- It's faster
+- It saves space
+- Names have to be new
+= Renaming happens at once: either the old one is there, or the new one.
+
+# 7
+tasks: pb-quantise
+## 12 | Fewer bits for daily use
+For using a model, 8 or 4 bits for each weight are often enough. How do you get there?
+
+- **After training**: divide by a scale, round, done. For 4 bits, cleverer ways (GPTQ, AWQ) look at a few hundred real texts and move the rounding errors to where they hurt least.
+- **During training**: let it feel the rounding, so it learns to live with it. More work, best result.
+
+```run Go to 3 bits, then 2. Where does the error run away?
+import numpy as np
+
+rng = np.random.default_rng(0)
+W, x = rng.normal(0, 1, (256, 256)), rng.normal(0, 1, (1000, 256))
+right = x @ W
+for bits in (8, 6, 4):
+    levels = 2 ** (bits - 1) - 1
+    scale = np.abs(W).max(axis=0) / levels
+    small = np.round(W / scale) * scale
+    print(bits, "bits: error of the output", f"{np.abs(x @ small - right).mean() / np.abs(right).mean():.1%}")
+```
+
+~ quantization | Take away bits until the picture breaks | Fewer bits for each weight
+
+Not everything the same: the first and last layers, and the odd weight that's far larger than the others, stay finer. And **measure on your task**: an average that falls by 0.3 points can hide that it has lost its Hindi.
+
+? Which model survives 4 bits better?
+* A large one
+- A small one
+- Both the same
+- Neither
+= Large models have more to spare. Small ones need each weight.
+
+## 12 | A student who's quicker than the teacher
+**Distillation**: a small model learns to do what the large one does. Not from the labels alone, but from the teacher's chances: “87% cat, 11% lynx, 0% bus”.
+
+For language models, one mostly takes the simple way: let the large one write 20,000 good answers, throw out the poor ones, and fine-tune the small one on them.
+
+```run Have 5% wrong answers in the teacher's work. Would you still launch?
+large, small = {"right": 0.92, "ms": 900, "paise": 40}, {"right": 0.78, "ms": 90, "paise": 3}
+after = {"right": 0.89, "ms": 90, "paise": 3}
+for name, m in [("teacher", large), ("small", small), ("small, taught", after)]:
+    print(f"{name:14} right {m['right']:.0%}  {m['ms']} ms  {m['paise']} paise")
+```
+On a **narrow** task, the student often gets close to the teacher. On everything else, it stays small. That's fine: you need it for this.
+
+- Check the terms: some providers forbid training on their answers.
+- The student inherits the teacher's mistakes. So look at samples, and compare with **real** labels.
+- **Pruning**: take out whole heads or channels and train a little more. Single zeros in a matrix save nothing on normal hardware.
+
+**The order**: first a smaller model that's good enough, then distil, then fewer bits.
+
+? What does a distilled model do well?
+* The narrow task it was taught
+- Everything the teacher can do
+- Nothing
+- Only arithmetic
+= It gives up breadth for speed.
+
+# 8
+tasks:
+## 12 | Out of the notebook
+PyTorch is made for trying things out. For serving, you want a fixed graph that a quick engine can run, also without Python: on a server, a phone, in the browser.
+
+- **`torch.compile`**: one line, often 1.3 to 2 times as fast, stays in Python.
+- **ONNX**: a common format. ONNX Runtime runs it on nearly everything.
+- **TensorRT**: built for one particular NVIDIA card. Fastest, and least flexible.
+
+```run Change one weight by 0.01. Does the check notice?
+import numpy as np
+
+rng = np.random.default_rng(0)
+W = rng.normal(size=(8, 3)).astype("float32")
+original = lambda x: np.maximum(0, x @ W)
+exported = lambda x: np.maximum(0, x.astype("float32") @ W.round(6))
+for n in (1, 7, 64):                                   # other batch sizes than at export
+    x = rng.normal(size=(n, 8))
+    print(n, "largest gap:", f"{np.abs(original(x) - exported(x)).max():.1e}")
+```
+**Always compare** old and new on real inputs, and with other sizes than the one you exported with. The usual traps: a fixed batch size; an `if` that was frozen during export; preparation steps that stayed behind in Python.
+
+? What do you check right after an export?
+* That old and new give the same answers, also for other batch sizes
+- The size of the file
+- The name
+- The date
+= An export that's quietly wrong is worse than none.
+
+## 12 | Quick for one, or many at once?
+Two goals that pull apart: **latency**, how long one waits, and **throughput**, how many get served.
+
+```run Wait up to 50 ms for a full batch. Who gains, who loses?
+def serve(batch, wait_ms, base_ms=20, each_ms=1.5):
+    ms = base_ms + each_ms * batch
+    return f"batch {batch:2}: {1000 / ms * batch:5.0f} a second, {ms + wait_ms:.0f} ms for the last one"
+for batch, wait in [(1, 0), (8, 5), (32, 10)]:
+    print(serve(batch, wait))
+```
+
+~ batching | Find the batch that still keeps the promise | Speed for one against speed for all
+
+So first the promise (“95% under 100 ms”), and then the largest batch that keeps it.
+
+- **Warm up**: the first question after a start is slow. Ask it a few before you let anybody in.
+- **The whole way counts**: decoding a JPEG and shrinking it often takes longer than the network.
+- **Several copies on one card**: worth it if the model is small.
+- **CPU or GPU?** A small model with a few requests a second runs perfectly well on a CPU, at a tenth of the price.
+
+? Your promise is 100 ms. What decides the size of the batch?
+* The largest one with which the promise still holds
+- Always 1
+- Always as large as possible
+- The size of the picture
+= Beyond that, you'd serve more people, and all of them too late.
+
+# 9
+tasks: pb-continuous-batching
+## 13 | A kitchen for language models
+Texts have different lengths. With fixed batches, all wait for the longest answer, and the card idles. **vLLM** and its relatives do two things better:
+
+- **Continuous batching**: as soon as one text is finished, the next one takes its place, at every word.
+- **Paged cache**: the memory for keys and values comes in small pages, as in an operating system. No more reserving for the longest possible case.
+
+```run Let one answer be 400 words long. How much does the fixed batch waste now?
+lengths = [20, 200, 35, 60, 15, 90, 40, 30]
+seats = 4
+fixed = sum(max(lengths[i:i + seats]) for i in range(0, len(lengths), seats))
+running, waiting, steps = lengths[:seats], lengths[seats:], 0
+while running:
+    running = [r - 1 for r in running if r > 1]
+    steps += 1
+    while waiting and len(running) < seats:
+        running.append(waiting.pop(0))
+print("fixed batches:", fixed, "steps   continuous:", steps, "steps")
+```
+
+```text
+vllm serve Qwen/Qwen3-8B --max-model-len 8192 --gpu-memory-utilization 0.9 --enable-prefix-caching
+```
+It speaks the same language as OpenAI's API, so your program only needs another address.
+
+? What does continuous batching change?
+* A finished text makes room at once, without waiting for the others
+- The model gets smaller
+- Answers get shorter
+- Everything runs on the CPU
+= That's why the card is always full.
+
+## 12 | Tuning the kitchen
+Two numbers tell you how it feels: **TTFT**, the time to the first word, and **TPOT**, the time for each further one. 50 ms per word is already quicker than people read.
+
+- **Same beginning, once only** (prefix caching): with 2,000 tokens of instructions in each call, this is the largest gain.
+- **Length limit**: allow 32,000 tokens, and one single user can take all the memory. Set it as high as you need.
+- **4 or 8 bits**: more room for more chats.
+- **Guess ahead**: a small helper model proposes words. Good with few users; with many, the card is busy anyway.
+
+```run Let the shared beginning be 6,000 tokens. How long does the first word take?
+def first_word_ms(prompt, shared, cached, read_per_s=8000):
+    return round((prompt - (shared if cached else 0)) / read_per_s * 1000)
+print("without:", first_word_ms(3000, 2500, False), "ms   with:", first_word_ms(3000, 2500, True), "ms")
+```
+
+**Test it with real loads**: your own texts, real lengths, and people who come at random and not all at once. Raise the number until the promise breaks. That number, minus a third, is what one machine can do.
+
+! Watch the queue and not only the card. A GPU at 100% may be healthy. A queue that keeps growing never is.
+
+? All prompts begin with the same 2,500 tokens. What brings the most?
+* Prefix caching
+- A higher temperature
+- Longer answers
+- More layers
+= The beginning is read once and then used by everybody.
+
+# 10 | A Training Run From Plan to Report | Budget, first test, long run, and what to write down.
+tasks:
+## 12 | Before you press start
+A long run costs money and days. Half an hour with a pencil decides whether they're wasted.
+
+: The question | “Is it better with the new data?” One question for each run.
+: The budget | Steps × time for each step × price. Plus a third for what goes wrong.
+: The small one | 1% of the size, through to the end: train, save, load, measure.
+: Learn one batch by heart | If it can't, stop.
+: The first 200 steps | Watch them. Loss at the start as expected? Falling? How busy is the card? How long will it take?
+
+```run The price rises to ₹250 and it takes 20% longer. Does it stay within ₹50,000?
+steps, seconds, cards, price = 60_000, 0.9, 4, 180
+hours = steps * seconds / 3600
+cost = hours * cards * price
+print(f"{hours:.0f} hours, ₹{cost:,.0f}, with reserve ₹{cost * 1.33:,.0f}")
+```
+
+~ scaling-law | See what twice the work really brings | Size, data and loss
+
+Several **short** runs with other learning rates tell you more than one long one with a guess. Try them on a small model: what's best there is mostly near the best for the large one.
+
+? What do you run before the long training?
+* The whole way in small, to the end, including saving and loading
+- Nothing, it costs time
+- Only the first step
+- The long run twice
+= Most mistakes sit at the end: saving, measuring, loading.
+
+## 11 | While it runs, and afterwards
+Look twice a day, at five curves: training loss, validation loss, length of the gradient, learning rate, samples a second.
+
+```run Set the last values to normal. Which alarm falls silent?
+loss = [2.1, 1.8, 1.6, 1.5, 1.45, 1.44, 3.9, 3.7]
+norm = [1.0, 0.9, 0.9, 0.8, 0.9, 0.8, 25.0, 6.0]
+for step in range(1, len(loss)):
+    notes = []
+    if loss[step] > 1.3 * min(loss[:step]): notes.append("loss jumped")
+    if norm[step] > 5 * sorted(norm[:step])[step // 2]: notes.append("huge gradient")
+    if notes: print("step", step, notes)
+```
+A jump that heals within a hundred steps is normal. If it doesn't, go back to the checkpoint before it, look at the batches at that spot, and lower the rate.
+
+### Write it down
+```text Run 14, 3 March
+Question    does the cleaned data help?
+Changed     only the data (v7 instead of v6)
+Result      validation 1.41 -> 1.36; Hindi test 61% -> 68%; code unchanged
+Cost        15 h, 4 cards, ₹10,800
+Surprise    loss jumped at step 31k, healed by itself
+Next        same data, twice as long
+```
+**Failed runs belong in there as well.** They're the ones somebody would otherwise repeat in three months.
+
+? The loss jumps up and doesn't come back. What do you do?
+* Load the checkpoint from before, look at the data there, lower the rate
+- Wait three days
+- Double the rate
+- Delete the log
+= The weights are probably thrown far out. Going on only costs money.

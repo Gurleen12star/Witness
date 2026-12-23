@@ -432,7 +432,7 @@ If a miss costs 100 and a false alarm 1, act as soon as the chance is above 1 ÷
 = AUC only knows the order. 0.51 and 0.99 for all cases may give the same AUC as honest numbers.
 
 # 11
-tasks:
+tasks: pb-permutation-importance
 ## 12 | Which columns does it lean on?
 Shuffle one column and see how much worse the model gets. If it doesn't care, the column wasn't used. That's **permutation importance**. It works for every model.
 

@@ -1,0 +1,650 @@
+# 2
+tasks: pb-squeeze-text
+## 12 | Walk through a text once
+Interview questions on strings look different and are mostly the same: go through it once, and **remember** something on the way. What do you have to remember? That's the whole question.
+
+“Compress `aaabcc` to `a3bc2`.” Remember the current letter, and how often you've seen it.
+
+```run Try "" and "aaaaaaaaaaaa". Does the end come out right?
+def squeeze(text):
+    out, i = [], 0
+    while i < len(text):
+        j = i
+        while j < len(text) and text[j] == text[i]:
+            j += 1
+        out.append(text[i] + (str(j - i) if j - i > 1 else ""))
+        i = j
+    return "".join(out)
+
+print(squeeze("aaabcc"))
+```
+Two fingers, `i` and `j`: one at the start of the run, one that goes ahead. Each letter is visited once, so the work grows with the length.
+
+The classic mistake is the **last run**: with a single loop, people forget to write it out after the loop has ended. Test with one letter, with none, and with all the same.
+
+- Joining with `+=` in a loop makes a new text each time. Collect in a list, and `"".join(…)` at the end.
+
+? What's most often forgotten in “compress a text”?
+* Writing out the last run
+- The first letter
+- Capital letters
+- Sorting
+= There's no other letter after it that would trigger it.
+
+## 13 | A stack for brackets, a parser for the rest
+“Are the brackets closed properly?” Whatever was opened last must be closed first. So you need a pile: a **stack**.
+
+```run Try "(]" and "((". Which line catches each?
+def balanced(text):
+    pairs, stack = {")": "(", "]": "[", "}": "{"}, []
+    for c in text:
+        if c in "([{":
+            stack.append(c)
+        elif c in pairs:
+            if not stack or stack.pop() != pairs[c]:
+                return False
+    return not stack
+
+print([balanced(t) for t in ("f(a[1])", "(a]", "((a)", "")])
+```
+
+The same pile can calculate. For AI roles, you'll more likely parse what a **model** wrote: JSON in the middle of chatter, a tool call, a table. Three rules:
+
+1. Use a real parser wherever one exists (`json`, `csv`), and not a regular expression.
+2. Decide what happens with what doesn't fit: skip, repair, or ask again.
+3. Say the odd cases aloud before you write: empty, nested, cut off in the middle, twice.
+
+```run Cut the answer off after "size". What should come back?
+import json
+
+def first_object(text):
+    reader, at = json.JSONDecoder(), text.find("{")
+    while at != -1:
+        try: return reader.raw_decode(text, at)[0]
+        except ValueError: at = text.find("{", at + 1)
+
+print(first_object('Sure! {"tool": "find", "args": {"size": 2}} Anything else?'))
+```
+
+? What does the stack hold while checking brackets?
+* The opened ones that aren't closed yet
+- All letters
+- The closed ones
+- The positions of the commas
+= The top one is what has to be closed next.
+
+# 3
+tasks:
+## 12 | What does this print?
+A favourite in online tests: ten lines of Python, no computer, “what comes out?” Nearly all of them play with four ideas. First: **names and things**.
+
+```run Guess first. Then change `b = a` to `b = a[:]`.
+a = [1, 2]
+b = a
+b.append(3)
+print(a)
+
+def add(x, box=[]):
+    box.append(x)
+    return box
+print(add(1), add(2))
+```
+`b = a` copies nothing: two names for one list. And the default `box=[]` is made **once**, when the function is defined, so it remembers across calls.
+
+```run Why does the inner list change, and the outer one not?
+import copy
+
+rows = [[1], [2]]
+light, deep = rows[:], copy.deepcopy(rows)
+rows[0].append(9)
+rows.append([3])
+print(light, deep)
+
+grid = [[0] * 2] * 2
+grid[0][0] = 1
+print(grid)
+```
+A light copy makes a new outer list with the **same** inner ones. `[[0] * 2] * 2` holds one row twice.
+
+? What does `add(1), add(2)` print?
+* `[1, 2] [1, 2]`
+- `[1] [2]`
+- `[1] [1, 2]`
+- An error
+= Both calls return the same list, and by the time it's printed, both numbers are in it.
+
+## 12 | Late, lazy, and nearly equal
+Second: a function looks up names **when it runs**, and not when it's written. Third: generators work only when asked. Fourth: numbers and truth.
+
+```run Write lambda i=i: i in place of lambda: i. What changes?
+functions = [lambda: i for i in range(3)]
+print([f() for f in functions])
+
+n = 2
+g = (x * n for x in [1, 2, 3])
+n = 10
+print(list(g), list(g))
+```
+All three functions look at the same `i`, and at the end it's 2. The generator reads `n` only when it runs: 10. The second time, it's empty.
+
+```run Predict each line before you run it.
+print(0.1 + 0.2 == 0.3, round(2.5), round(3.5), -7 // 2, -7 % 3)
+print([] or "empty", 0 == False, "1" == 1, bool("False"))
+print({True: "a", 1: "b", 1.0: "c"})
+x = [3, 1, 2]
+print(x.sort(), sorted(x, reverse=True))
+```
+Python rounds halves to the **even** number, floors towards minus infinity, treats `True` and `1` as the same key, and `list.sort()` gives back `None`.
+
+How to go at them in a test: write a small table of names and values, and go line by line. Don't trust the first impression. That's what these questions are made for.
+
+? What does `print(x.sort())` show for a list x?
+* None
+- The sorted list
+- The old list
+- An error
+= `sort` changes the list itself and returns nothing. `sorted` returns a new one.
+
+# 4
+tasks: pb-day-streak
+## 13 | Five moves in pandas
+Data rounds want speed. Nearly every question is made of five moves: filter, group, rank within a group, compare with the row before, join. Practise until your fingers know them.
+
+```run "The second-largest order of each customer." Change one number.
+import pandas as pd
+
+df = pd.DataFrame({"who": ["a", "a", "a", "b", "b"], "day": [1, 2, 3, 1, 5], "rupees": [50, 80, 70, 20, 90]})
+
+top = df.sort_values("rupees", ascending=False).groupby("who").head(1)                 # largest for each
+df["share"] = df["rupees"] / df.groupby("who")["rupees"].transform("sum")              # share of own total
+df["change"] = df.sort_values("day").groupby("who")["rupees"].diff()                   # against the one before
+df["place"] = df.groupby("who")["rupees"].rank(ascending=False, method="dense")
+print(top.to_string(index=False))
+print(df.round(2).to_string(index=False))
+```
+
+Say while you type: “One row is one order. I expect one row for each customer.” Then check: `len(result) == df["who"].nunique()`.
+
+**Ask before you begin**: Can there be ties? Missing values? Several rows on one day? What should come out if a customer has only one order? Each question shows that you've done this for real.
+
+? “For each customer, the largest order, also with ties.” What do you use?
+* `rank(method="dense") == 1` within the group
+- `head(1)` after sorting
+- `max()` of the table
+- `drop_duplicates()`
+= head(1) throws away the second of two equal ones.
+
+## 13 | The same five in SQL
+```run Change it to "days in a row with an order, at least 3". Who qualifies?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE orders(who TEXT, day INT, rupees INT);
+INSERT INTO orders VALUES ('a',1,50),('a',2,80),('a',3,70),('a',7,10),('b',1,20),('b',5,90);
+""")
+for row in db.execute("""
+WITH numbered AS (
+  SELECT who, day, day - ROW_NUMBER() OVER (PARTITION BY who ORDER BY day) AS island
+  FROM (SELECT DISTINCT who, day FROM orders)
+)
+SELECT who, MIN(day) AS first, MAX(day) AS last, COUNT(*) AS days
+FROM numbered GROUP BY who, island ORDER BY days DESC"""):
+    print(row)
+```
+This is the famous **gaps and islands** trick: number the days 1, 2, 3… and take that off the day. As long as days follow each other, the difference stays the same. A new island begins when it jumps.
+
+A short list of what comes up again and again:
+
+- the top n in each group (`ROW_NUMBER`)
+- against the month before (`LAG`)
+- a running total (`SUM … OVER (ORDER BY …)`)
+- in A but not in B (`NOT EXISTS`)
+- how many came back after a month (a self-join)
+- days in a row (the trick above)
+
+Two silent mistakes: `COUNT(column)` leaves out NULL, and a condition on the **right** table in `WHERE` turns a left join into an inner one. Put it into `ON`.
+
+? A left join followed by `WHERE right.status = 'paid'`. What happens?
+* Rows without a match disappear, as in an inner join
+- Nothing special
+- All rows double
+- An error
+= For them, status is NULL, and NULL isn't 'paid'.
+
+# 5
+tasks: pb-logistic-step
+## 14 | Linear and logistic, from memory
+“Write logistic regression with NumPy.” Fifteen minutes, no library. You need three things: the forward step, the slope, the loop. The slope is the same for both: **inputs times misses**.
+
+```run Delete the `np.clip`. Then make X ten times as large. What breaks?
+import numpy as np
+
+class Logistic:
+    def __init__(self, rate=0.5, steps=500, penalty=0.0):
+        self.rate, self.steps, self.penalty = rate, steps, penalty
+
+    def chance(self, X):
+        return 1 / (1 + np.exp(-np.clip(X @ self.w + self.b, -500, 500)))
+
+    def fit(self, X, y):
+        n, d = X.shape
+        self.w, self.b = np.zeros(d), 0.0
+        for _ in range(self.steps):
+            miss = self.chance(X) - y
+            self.w -= self.rate * (X.T @ miss / n + self.penalty * self.w)
+            self.b -= self.rate * miss.mean()
+        return self
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(300, 2))
+y = (X @ [2, -1] + 0.5 > 0).astype(float)
+model = Logistic().fit(X, y)
+print(model.w.round(1), round(model.b, 1), "right:", ((model.chance(X) > 0.5) == y).mean())
+```
+For linear regression, delete the sigmoid, and it's done.
+
+What they're listening for: shapes named at each step, no loop over rows, the bias **without** a penalty, a guard against overflow, and a small test at the end with data for which you know the answer.
+
+? Which part of the model shouldn't get a penalty?
+* The bias
+- The largest weight
+- The first weight
+- None gets one
+= It only moves the level. Pulling it to 0 makes the model wrong on average.
+
+## 14 | k-means, kNN and a tree's question
+Three more that come up all the time. Each is ten lines once you can use **broadcasting**: `X[:, None] - C[None]` gives all differences between all points and all centres.
+
+```run Start with two equal centres. What happens to one of them?
+import numpy as np
+
+def kmeans(X, k, steps=20, seed=0):
+    rng = np.random.default_rng(seed)
+    C = X[rng.choice(len(X), k, replace=False)]
+    for _ in range(steps):
+        group = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+        C = np.array([X[group == g].mean(0) if (group == g).any() else C[g] for g in range(k)])
+    return C, group
+
+def knn(X, y, new, k=3):
+    near = ((new[:, None] - X[None]) ** 2).sum(-1).argsort(1)[:, :k]
+    return np.array([np.bincount(y[row]).argmax() for row in near])
+
+rng = np.random.default_rng(1)
+X = np.vstack([rng.normal(0, 1, (50, 2)), rng.normal(6, 1, (50, 2))])
+y = np.repeat([0, 1], 50)
+print(kmeans(X, 2)[0].round(1))
+print(knn(X, y, np.array([[0.5, 0.5], [5, 6]])))
+```
+
+The follow-up questions, with short answers:
+
+- **An empty group?** Leave the centre, or put it on the farthest point.
+- **A poor start?** Several starts, or k-means++: choose the next centre far away from the others.
+- **How much work?** points × centres × dimensions for each step.
+- **Memory?** The table of all differences can get huge. Work in pieces.
+- **kNN with ten million points?** An index, and nearly the nearest.
+
+? What does `X[:, None] - C[None]` give for 100 points and 3 centres in 2 dimensions?
+* An array of 100 × 3 × 2
+- 100 × 2
+- 3 × 2
+- An error
+= Every point against every centre, in both dimensions.
+
+# 6
+tasks: pb-matmul
+## 14 | A network with its way back
+“A network with one hidden layer, NumPy only, with backprop.” Learn it as **four lines forward, four lines back**.
+
+```run Check one more weight, such as W2[0, 1], against a small nudge.
+import numpy as np
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(size=(32, 4)), rng.integers(0, 3, 32)
+W1, b1 = rng.normal(0, 0.1, (4, 16)), np.zeros(16)
+W2, b2 = rng.normal(0, 0.1, (16, 3)), np.zeros(3)
+
+def forward(W1, W2):
+    h = np.maximum(0, X @ W1 + b1)
+    s = h @ W2 + b2
+    p = np.exp(s - s.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+    return h, p, -np.log(p[np.arange(32), y]).mean()
+
+h, p, loss = forward(W1, W2)
+d = p.copy(); d[np.arange(32), y] -= 1; d /= 32       # softmax and cross-entropy together: p - y
+gW2, gb2 = h.T @ d, d.sum(0)
+dh = (d @ W2.T) * (h > 0)
+gW1, gb1 = X.T @ dh, dh.sum(0)
+
+up, down = W1.copy(), W1.copy(); up[1, 2] += 1e-5; down[1, 2] -= 1e-5
+print(round(loss, 3), round(gW1[1, 2], 6), round((forward(up, W2)[2] - forward(down, W2)[2]) / 2e-5, 6))
+```
+The most useful fact to remember: for softmax with cross-entropy, the first slope is simply **p − y**.
+
+Then say: “I'd check it with a small nudge”, and do it. Few candidates do, and it proves that you know what you're doing.
+
+? What's the slope of softmax with cross-entropy by the scores?
+* p − y
+- y / p
+- p · (1 − p)
+- log p
+= The two complicated parts cancel nicely.
+
+## 13 | The other small pieces
+Attention, layer norm, dropout, Adam, a convolution: any of them may be asked, each as a function of ten lines. Here's a good set to know by heart.
+
+```run Write rms_norm: like layer_norm, without subtracting the mean and without shift.
+import numpy as np
+
+def softmax(s, axis=-1):
+    e = np.exp(s - s.max(axis, keepdims=True))
+    return e / e.sum(axis, keepdims=True)
+
+def attention(q, k, v, causal=True):
+    s = q @ np.swapaxes(k, -1, -2) / np.sqrt(k.shape[-1])
+    if causal:
+        s = np.where(np.tril(np.ones(s.shape[-2:], bool)), s, -np.inf)
+    return softmax(s) @ v
+
+def layer_norm(x, scale=1.0, shift=0.0, eps=1e-5):
+    return scale * (x - x.mean(-1, keepdims=True)) / np.sqrt(x.var(-1, keepdims=True) + eps) + shift
+
+rng = np.random.default_rng(0)
+x = rng.normal(3, 2, (2, 5, 8))
+out = attention(x, x, x)
+changed = x.copy(); changed[:, -1] += 100
+print(out.shape, np.allclose(attention(changed, changed, changed)[:, :-1], out[:, :-1]))
+print(layer_norm(x).mean(-1).round(6).max(), layer_norm(x).std(-1).round(2).min())
+```
+The second print of the first line is a **test**: a change in the last word mustn't move the earlier ones.
+
+What to say aloud: the shapes (batch, words, size); why √d; why −∞ **before** the softmax; that batch norm has two modes and layer norm hasn't.
+
+? How do you prove in one line that your mask works?
+* Change the last word and compare the earlier outputs
+- Print the mask
+- Count the zeros
+- Train it
+= If they stay the same, nothing leaks from the future.
+
+# 7
+tasks:
+## 13 | Eight mistakes in a training loop
+A round that's becoming common: “This training runs, and learns badly. Find out why.” You get 60 lines. Nobody expects you to stare until you see it. Go through a list:
+
+: Data | Does the label belong to the row? Shuffled together? Scaled the same in training and in use?
+: Shapes | Does `(32, 1) - (32,)` quietly become a table of 32 × 32?
+: Loss | Softmax twice? The right axis? Averaged twice?
+: Slopes | Set to zero before each step? Any `detach` too many?
+: Step | Is the learning rate sensible? Does the optimiser know all the weights?
+: Mode | `train()` and `eval()`? `no_grad()` when measuring?
+
+```run Repair the loss with p.ravel(). How different is it?
+import numpy as np
+
+y = np.array([1.0, 2, 3, 4])
+p = np.array([[1.1], [2.1], [2.9], [4.2]])          # shape (4, 1)
+print("shape of the gap:", (p - y).shape)
+print("loss:", ((p - y) ** 2).mean().round(3))
+```
+This one is a classic: no error, and a loss that no longer means anything. The model learns to say the average for everybody.
+
+? Predictions have the shape (32, 1), targets (32,). What happens in `p - y`?
+* It becomes 32 × 32, without an error
+- An error
+- 32 numbers, as wanted
+- One number
+= Every prediction is compared with every target.
+
+## 13 | How to look for it
+Don't change three things at once. Every step of your search should **halve** the space in which the bug can be.
+
+```run Take out the line with "BUG". What does the check say now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(20, 3)); y = X @ [1.0, -2, 3]
+def train(steps, shuffle):
+    w = np.zeros(3)
+    for _ in range(steps):
+        order = rng.permutation(20)
+        xb = X[order] if shuffle else X
+        yb = y                                         # BUG when shuffling: labels keep the old order
+        w -= 0.1 * 2 * xb.T @ (xb @ w - yb) / 20
+    return ((X @ w - y) ** 2).mean()
+
+print("learn 20 rows by heart, no shuffling:", round(train(500, False), 4))
+print("the same with shuffling:             ", round(train(500, True), 4))
+```
+Without shuffling it learns perfectly, with it nothing at all. So the model, the loss and the step are fine, and the bug is in the **shuffling**. One test, and four fifths of the code are cleared.
+
+Say what you think: “The loss starts at 2.3, which is right for 10 classes, so the start is fine. It doesn't fall on one batch, so it's not the data loader…” They're marking your way, and less whether you find it.
+
+At the end, say what would have caught it earlier: a check of shapes, a test that learns one batch by heart.
+
+? A model learns one fixed batch, but not the shuffled data. Where do you look?
+* At how rows and labels are shuffled and loaded
+- At the loss function
+- At the last layer
+- At the GPU
+= Everything that ran in the first test is cleared.
+
+# 8
+tasks: pb-stop-mark pb-bpe-merge
+## 12 | Small tools around a model
+For roles with language models, the coding round is rarely about algorithms. It's about the ordinary code **around** the model: cutting texts, counting tokens, repeating with a pause, checking answers, streaming.
+
+```run Let the wait never exceed 5 seconds. Where does that go?
+def call(ask, tries=4, base=1.0, sleep=lambda s: None, luck=lambda: 0.5):
+    for i in range(tries):
+        try:
+            return ask()
+        except (TimeoutError, ConnectionError):
+            if i == tries - 1:
+                raise
+            sleep(base * 2**i * (0.5 + luck()))        # with a bit of chance, so not all come back at once
+
+waits, answers = [], iter([TimeoutError, ConnectionError, "hello"])
+def ask():
+    a = next(answers)
+    if isinstance(a, type):
+        raise a
+    return a
+print(call(ask, sleep=waits.append), waits)
+```
+Look at what makes it testable: `sleep` and `luck` come in from outside. So the test takes no time and gives the same result each time. That's what interviewers notice.
+
+Good questions to ask first: which errors may be repeated? Is it safe to do it twice? Is there an overall time limit?
+
+? Why pass `sleep` in as an argument?
+* Tests run without waiting, and can see how long it would have waited
+- It's faster in use
+- Python demands it
+- To save memory
+= Everything that depends on time or chance should be replaceable.
+
+## 13 | Working with a stream
+Answers arrive in bits: `"Hel"`, `"lo, "`, `"wor"`. And you're to stop at a certain mark, `"END"`, without ever showing a part of it. The trouble: the mark may be cut in two: `"E"`, `"ND"`.
+
+```run Let the mark never come. Is everything shown at the end?
+def until(stream, stop):
+    held = ""
+    for piece in stream:
+        held += piece
+        at = held.find(stop)
+        if at != -1:
+            yield held[:at]
+            return
+        keep = next((n for n in range(min(len(stop) - 1, len(held)), 0, -1) if held.endswith(stop[:n])), 0)
+        if len(held) > keep:
+            yield held[: len(held) - keep]
+            held = held[len(held) - keep:]
+    if held:
+        yield held
+
+print(list(until(["Hel", "lo E", "ND ignore"], "END")))
+print(list(until(["The E", "nd"], "END")))
+```
+The idea: **hold back** just as much as could be the beginning of the mark, and give out the rest at once.
+
+You'll meet the same in many forms: JSON that arrives in bits, words cut in two, two streams in one. What do they want to see? That you name the odd case yourself, find a small example for it, and write it down as a test before you code.
+
+? Why do you hold back a few letters in the stream?
+* They could be the start of the stop mark
+- To save network traffic
+- To make it look smoother
+- Because tokens are sorted
+= Once shown, you can't take them back.
+
+# 9
+tasks:
+## 14 | An agent in 60 minutes
+“Build a small agent with three tools. Here's a function that plays the model. You have an hour.” A machine coding round. Plan it aloud:
+
+: 5 minutes | Read, ask, write down three examples of how it's used.
+: 20 minutes | The smallest thing that runs from end to end: a loop, one tool.
+: 20 minutes | Errors, limits, the other tools.
+: 10 minutes | Tests for what's difficult.
+: 5 minutes | Tidy up, and say what's missing.
+
+```run Add a tool. How many lines do you have to change?
+from dataclasses import dataclass, field
+
+TOOLS = {}
+def tool(fn):
+    TOOLS[fn.__name__] = fn
+    return fn
+
+@tool
+def add(a: float, b: float) -> float: return a + b
+@tool
+def half(x: float) -> float: return x / 2
+
+@dataclass
+class Agent:
+    model: callable
+    limit: int = 6
+    history: list = field(default_factory=list)
+
+    def use(self, name, args):
+        if name not in TOOLS: return f"error: no tool {name}, there are {sorted(TOOLS)}"
+        try: return TOOLS[name](**args)
+        except Exception as error: return f"error: {error}"
+
+    def ask(self, question):
+        self.history.append(("user", question))
+        for _ in range(self.limit):
+            kind, *rest = self.model(self.history)
+            if kind == "answer": return rest[0]
+            self.history.append(("tool", rest[0], self.use(*rest)))
+        return "I couldn't finish."
+
+plan = iter([("tool", "ad", {"a": 1, "b": 2}), ("tool", "add", {"a": 1, "b": 2}), ("tool", "half", {"x": 3}), ("answer", "1.5")])
+agent = Agent(model=lambda history: next(plan))
+print(agent.ask("Half of 1 + 2?"))
+print(agent.history[1:])
+```
+Note the first tool: a name that doesn't exist comes back as **text**, and the model can repair its mistake.
+
+? What do you build first in a machine coding round?
+* The smallest version that runs from end to end
+- All the tools
+- The nicest class design
+- The tests for everything
+= A small thing that runs can be shown at any moment. A half-finished large one can't.
+
+## 12 | What they look at
+Several people watch, and they agree surprisingly well. This is what they write down:
+
+- **Does it run**, for the examples and for the odd cases?
+- **Can something be added** without touching everything? A new tool, another model.
+- **Does it fail well?** Unknown tool, wrong argument, endless loop, a model that writes nonsense.
+- **Is it readable?** Names, short functions, no global state.
+- **Is it tested**, where it's difficult?
+- **How do they work?** Small steps, runs it often, says what they think, asks.
+
+```run Which three would you still do with ten minutes left?
+left = {"limit for steps": (5, 2), "wrong arguments": (4, 3), "test for the loop": (4, 4), "nicer output": (1, 5), "save to a file": (2, 8), "retry": (3, 6)}
+minutes, chosen = 10, []
+for name, (worth, cost) in sorted(left.items(), key=lambda x: -x[1][0] / x[1][1]):
+    if cost <= minutes:
+        chosen.append(name); minutes -= cost
+print(chosen)
+```
+
+If an assistant is allowed: use it for the dull parts, read every line, and never hand in what you can't explain. You'll be asked about exactly that line.
+
+**Not finished?** That's normal. “The loop and errors work and are tested. Missing: the time limit. I'd do it here, like this.” An honest list is worth more than a hidden hole.
+
+? Ten minutes left, two things missing. What do you do?
+* Finish the more important one and name the other openly
+- Start both
+- Say nothing
+- Tidy up the names only
+= Something finished and an honest word count more than two halves.
+
+# 10 | The Interview Itself | Think aloud, handle being stuck, and learn from each round.
+tasks: pb-number-guess
+## 12 | Think aloud, on purpose
+Silence is the worst that can happen: nobody can help you, and nobody sees how good your thinking is. Practise a fixed way, until you don't have to think about it any more:
+
+: Say it back | “So I get a list of clicks, and want the longest pause. Is it sorted?”
+: Small example | By hand, with an odd case.
+: The simple way | “I could compare all pairs. That's n². It works for a thousand.”
+: Better | “Sorted, I need only neighbours. That's n log n.” Now ask: “Shall I write that?”
+: Write | And say what each part does, briefly.
+: Try it | With your example, line by line, as if you were the computer.
+: Look back | Time, memory, what if there were a billion?
+
+```run Say aloud what this does before you run it. Then try [].
+def longest_pause(times):
+    times = sorted(times)
+    return max((b - a for a, b in zip(times, times[1:])), default=0)
+
+print(longest_pause([5, 1, 14, 3]))
+```
+
+**Stuck?** Say so, and say where: “I know I need the largest of the last k. I don't see how to do without looking at all of them each time.” Mostly, a small hint comes. Taking a hint well isn't a minus. Ignoring it is.
+
+? You're stuck. What helps most?
+* Say exactly which part is missing, and try a small example
+- Keep silent and think
+- Begin to write anything
+- Change the subject
+= Then they can help, and they see that you've understood the rest.
+
+## 11 | Learn from every round
+After each interview, and each mock, take ten minutes while it's fresh:
+
+```text
+Asked       longest pause; explain dropout; a design for spam
+Good        the example by hand found the odd case
+Not good    forgot the empty list; talked too long about batch norm
+To do       "streams" again; explain dropout in 60 seconds
+```
+
+```run Which topic do you work on this week?
+rounds = [("arrays", 1), ("sql", 0), ("dropout", 0), ("sql", 0), ("design", 1), ("sql", 1), ("arrays", 1), ("dropout", 0)]
+from collections import defaultdict
+seen = defaultdict(list)
+for topic, good in rounds:
+    seen[topic].append(good)
+for topic, marks in sorted(seen.items(), key=lambda t: sum(t[1]) / len(t[1])):
+    print(f"{topic:8} {sum(marks)} of {len(marks)}")
+```
+
+- **Little and often**: one problem a day beats ten on Sunday. Do yesterday's mistake again after three days, and after ten.
+- **Aloud, with a clock.** Knowing it and saying it in front of someone are two skills.
+- **A “no” is weak evidence.** Chance, budget and mood play a part. Three times the same criticism, though, is a hint.
+- Sleep. Tired people make mistakes in what they know best.
+
+> You're also choosing **them**. How did they treat you when you were stuck? That's what working there will be like.
+
+? After a rejection without a reason, what's most useful?
+* Write down what was asked and what went badly, and practise that
+- Apply nowhere for a month
+- Learn everything anew
+- Blame yourself
+= One round says little about you, and a lot about what to practise next.
