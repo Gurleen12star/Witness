@@ -34,6 +34,12 @@ export const watch = (english: Video, hindi: Video): Block => {
   return { type: "videos", items: [link("English", english), link("Hindi", hindi)] };
 };
 
+/** Where only the English video could be opened and checked; the lesson says so in words. */
+export const watchEnglish = ([title, by, url]: Video): Block => ({
+  type: "videos",
+  items: [{ language: "English", title, by, url }],
+});
+
 /** A lesson worked through in the editor: a goal, and a file that's half done. */
 export const labLesson = (
   id: string,

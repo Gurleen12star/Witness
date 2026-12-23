@@ -3,6 +3,7 @@ import { collect, type Built } from "./kit.js";
 import { dataBuilt } from "./data.tasks.private.js";
 import { descentBuilt } from "./descent.tasks.private.js";
 import { zeroBuilt } from "./zero.tasks.private.js";
+import { scratchBuilt } from "./scratch.tasks.private.js";
 import { dlBuilt } from "./dl.tasks.private.js";
 import { mathsBuilt } from "./maths.tasks.private.js";
 import { mlBuilt } from "./ml.tasks.private.js";
@@ -37,6 +38,7 @@ export const AI_BUILT: Built[] = [
   ...cvBuilt,
   ...agentsBuilt,
   ...mlopsBuilt,
+  ...scratchBuilt,
 ];
 
 const collected = collect(AI_BUILT);

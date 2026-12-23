@@ -15,6 +15,7 @@ import { ML_OUTLINE, mlLessons } from "./ml.js";
 import { DL_OUTLINE, dlLessons } from "./dl.js";
 import { descentLessons } from "./descent.js";
 import { ZERO_OUTLINE, zeroLessons } from "./zero.js";
+import { SCRATCH_OUTLINE, scratchLessons } from "./scratch.js";
 import { MATHS_OUTLINE, mathsLessons } from "./maths.js";
 import { PYTHON_OUTLINE, pythonLessons } from "./python.js";
 import { STATS_OUTLINE, statsLessons } from "./stats.js";
@@ -64,6 +65,7 @@ export const AI_PREFIX: Record<AiCourseId, string> = {
 
 const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
   python_zero: ZERO_OUTLINE,
+  llm_scratch: SCRATCH_OUTLINE,
   python_ml: PYTHON_OUTLINE,
   maths_ml: MATHS_OUTLINE,
   stats_ml: STATS_OUTLINE,
@@ -107,5 +109,6 @@ export const AI_LESSONS: Lesson[] = [
   ...cvLessons,
   ...agentsLessons,
   ...mlopsLessons,
+  ...scratchLessons,
 ];
 export { AI_TASKS };

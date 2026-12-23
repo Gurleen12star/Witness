@@ -4,5852 +4,6691 @@ import type { Task } from "@witness/shared";
 
 export const AI_TASKS: Task[] = [
   {
-    id: "ai-zero-1-easy",
-    moduleId: "ai-zero-1",
-    difficulty: "easy",
-    title: "Task 2: Three Lines",
-    language: "python",
-    statement: [
+    "id": "ai-zero-1-easy",
+    "moduleId": "ai-zero-1",
+    "difficulty": "easy",
+    "title": "Task 2: Three Lines",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Show exactly these three lines, in this order:",
+        "type": "p",
+        "text": "Show exactly these three lines, in this order:"
       },
       {
-        type: "code",
-        language: "python",
-        code: "Namaste, world!\nI can code.\nDay 1 of many",
+        "type": "code",
+        "language": "python",
+        "code": "Namaste, world!\nI can code.\nDay 1 of many"
       },
       {
-        type: "p",
-        text: "Capitals, commas and spaces count.",
-      },
+        "type": "p",
+        "text": "Capitals, commas and spaces count."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'print("Namaste")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "print(\"Namaste\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The first line",
-        test: 'expect_equal(printed[0] if printed else "", "Namaste, world!")',
+        "kind": "py",
+        "label": "The first line",
+        "test": "expect_equal(printed[0] if printed else \"\", \"Namaste, world!\")"
       },
       {
-        kind: "py",
-        label: "Three lines",
-        test: "expect_equal(len(printed), 3)",
-      },
+        "kind": "py",
+        "label": "Three lines",
+        "test": "expect_equal(len(printed), 3)"
+      }
     ],
-    hints: [
+    "hints": [
       "One `print` for each line.",
       "Everything between the quotes is shown exactly as you write it, so compare the full stop and the capitals.",
-      'The second line of the program is `print("I can code.")`.',
+      "The second line of the program is `print(\"I can code.\")`."
     ],
-    flowchartRequired: false,
-    tags: ["print"],
+    "flowchartRequired": false,
+    "tags": [
+      "print"
+    ]
   },
   {
-    id: "ai-zero-1-medium",
-    moduleId: "ai-zero-1",
-    difficulty: "medium",
-    title: "Task 3: Let Python Work it Out",
-    language: "python",
-    statement: [
+    "id": "ai-zero-1-medium",
+    "moduleId": "ai-zero-1",
+    "difficulty": "medium",
+    "title": "Task 3: Let Python Work it Out",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A school buys 24 boxes with 36 pencils each and shares them among 50 children. Show three lines:",
+        "type": "p",
+        "text": "A school buys 24 boxes with 36 pencils each and shares them among 50 children. Show three lines:"
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`pencils: ` and how many there are",
           "`each: ` and how many whole pencils each child gets",
-          "`left: ` and how many are left over",
-        ],
+          "`left: ` and how many are left over"
+        ]
       },
       {
-        type: "p",
-        text: "Python has to do the sums: write the numbers 24, 36 and 50 into the program, and not the results.",
-      },
+        "type": "p",
+        "text": "Python has to do the sums: write the numbers 24, 36 and 50 into the program, and not the results."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "24 boxes of 36",
-        output: "pencils: 864",
-        explanation: "A comma in print puts a space between.",
-      },
+        "input": "24 boxes of 36",
+        "output": "pencils: 864",
+        "explanation": "A comma in print puts a space between."
+      }
     ],
-    starter: {
-      "main.py": 'print("pencils:", 0)\n',
+    "starter": {
+      "main.py": "print(\"pencils:\", 0)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "How many pencils",
-        test: 'expect_equal(printed[0] if printed else "", "pencils: 864")',
-      },
+        "kind": "py",
+        "label": "How many pencils",
+        "test": "expect_equal(printed[0] if printed else \"\", \"pencils: 864\")"
+      }
     ],
-    hints: [
+    "hints": [
       "The number of pencils is boxes times pencils in a box.",
       "`//` tells you how often 50 fits, and `%` tells you what's left.",
-      '`print("each:", 24 * 36 // 50)`',
+      "`print(\"each:\", 24 * 36 // 50)`"
     ],
-    flowchartRequired: false,
-    tags: ["print", "arithmetic"],
+    "flowchartRequired": false,
+    "tags": [
+      "print",
+      "arithmetic"
+    ]
   },
   {
-    id: "ai-zero-1-hard",
-    moduleId: "ai-zero-1",
-    difficulty: "hard",
-    title: "Task 4: A Train Ticket",
-    language: "python",
-    statement: [
+    "id": "ai-zero-1-hard",
+    "moduleId": "ai-zero-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Train Ticket",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Show this ticket, exactly. The frame has 24 signs in each line.",
+        "type": "p",
+        "text": "Show this ticket, exactly. The frame has 24 signs in each line."
       },
       {
-        type: "code",
-        language: "python",
-        code: "+----------------------+\n| PUNE -> NASHIK       |\n| 3 seats x 145        |\n| Total: 435           |\n+----------------------+",
+        "type": "code",
+        "language": "python",
+        "code": "+----------------------+\n| PUNE -> NASHIK       |\n| 3 seats x 145        |\n| Total: 435           |\n+----------------------+"
       },
       {
-        type: "p",
-        text: "The 435 must be worked out by Python, and the frame lines must use `*` to repeat the minus sign.",
+        "type": "p",
+        "text": "The 435 must be worked out by Python, and the frame lines must use `*` to repeat the minus sign."
       },
       {
-        type: "note",
-        tone: "tip",
-        text: '`print("a", 5, "b", sep="")` puts nothing between the parts.',
-      },
+        "type": "note",
+        "tone": "tip",
+        "text": "`print(\"a\", 5, \"b\", sep=\"\")` puts nothing between the parts."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'print("+" + "-" * 5 + "+")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "print(\"+\" + \"-\" * 5 + \"+\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The frame",
-        test: 'expect_equal(printed[0] if printed else "", "+----------------------+")',
+        "kind": "py",
+        "label": "The frame",
+        "test": "expect_equal(printed[0] if printed else \"\", \"+----------------------+\")"
       },
       {
-        kind: "py",
-        label: "Five lines",
-        test: "expect_equal(len(printed), 5)",
-      },
+        "kind": "py",
+        "label": "Five lines",
+        "test": "expect_equal(len(printed), 5)"
+      }
     ],
-    hints: [
+    "hints": [
       "The frame has 22 minus signs between the two plus signs.",
-      'For the total: text, then the sum, then spaces and the last sign. With `sep=""` you decide about every space yourself.',
-      '`print("| Total: ", 3 * 145, " " * 11, "|", sep="")`',
+      "For the total: text, then the sum, then spaces and the last sign. With `sep=\"\"` you decide about every space yourself.",
+      "`print(\"| Total: \", 3 * 145, \" \" * 11, \"|\", sep=\"\")`"
     ],
-    flowchartRequired: false,
-    tags: ["print", "strings"],
+    "flowchartRequired": false,
+    "tags": [
+      "print",
+      "strings"
+    ]
   },
   {
-    id: "ai-zero-2-easy",
-    moduleId: "ai-zero-2",
-    difficulty: "easy",
-    title: "Task 2: Swap Two Seats",
-    language: "python",
-    statement: [
+    "id": "ai-zero-2-easy",
+    "moduleId": "ai-zero-2",
+    "difficulty": "easy",
+    "title": "Task 2: Swap Two Seats",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Two people sit in the wrong seats. Swap the values of `window` and `aisle`, so that the last line shows them the other way round.",
+        "type": "p",
+        "text": "Two people sit in the wrong seats. Swap the values of `window` and `aisle`, so that the last line shows them the other way round."
       },
       {
-        type: "p",
-        text: "It must work for any two names, so don't write the names a second time.",
-      },
+        "type": "p",
+        "text": "It must work for any two names, so don't write the names a second time."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'window = "Ravi"\naisle = "Asha"\n\n# Your turn: swap them.\n\nprint("window:", window, "aisle:", aisle)\n',
+    "examples": [],
+    "starter": {
+      "main.py": "window = \"Ravi\"\naisle = \"Asha\"\n\n# Your turn: swap them.\n\nprint(\"window:\", window, \"aisle:\", aisle)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "They've changed places",
-        test: 'expect_equal(printed[-1], "window: Asha aisle: Ravi")',
-      },
+        "kind": "py",
+        "label": "They've changed places",
+        "test": "expect_equal(printed[-1], \"window: Asha aisle: Ravi\")"
+      }
     ],
-    hints: [
+    "hints": [
       "After `window = aisle`, the old value of window is gone. So where could you keep it first?",
       "Use a third name, like an empty chair: put Ravi there for a moment.",
-      "`waiting = window`, then `window = aisle`, then `aisle = waiting`.",
+      "`waiting = window`, then `window = aisle`, then `aisle = waiting`."
     ],
-    flowchartRequired: false,
-    tags: ["variables"],
+    "flowchartRequired": false,
+    "tags": [
+      "variables"
+    ]
   },
   {
-    id: "ai-zero-2-medium",
-    moduleId: "ai-zero-2",
-    difficulty: "medium",
-    title: "Task 3: Split the Bill",
-    language: "python",
-    statement: [
+    "id": "ai-zero-2-medium",
+    "moduleId": "ai-zero-2",
+    "difficulty": "medium",
+    "title": "Task 3: Split the Bill",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Friends share a bill and add a tip. Show two lines, with two digits after the point:",
+        "type": "p",
+        "text": "Friends share a bill and add a tip. Show two lines, with two digits after the point:"
       },
       {
-        type: "code",
-        language: "python",
-        code: "Total: Rs 1,320.00\nEach: Rs 330.00",
-        caption: "For a bill of 1200, a tip of 10 percent and 4 people",
+        "type": "code",
+        "language": "python",
+        "code": "Total: Rs 1,320.00\nEach: Rs 330.00",
+        "caption": "For a bill of 1200, a tip of 10 percent and 4 people"
       },
       {
-        type: "p",
-        text: "`bill` arrives as **text**, the way a person would type it.",
-      },
+        "type": "p",
+        "text": "`bill` arrives as **text**, the way a person would type it."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'bill = "1200"\ntip_percent = 10\npeople = 4\n\nprint("Total: Rs", bill)\n',
+    "examples": [],
+    "starter": {
+      "main.py": "bill = \"1200\"\ntip_percent = 10\npeople = 4\n\nprint(\"Total: Rs\", bill)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "1200 with 10% for four",
-        test: 'expect_equal(printed, ["Total: Rs 1,320.00", "Each: Rs 330.00"])',
-      },
+        "kind": "py",
+        "label": "1200 with 10% for four",
+        "test": "expect_equal(printed, [\"Total: Rs 1,320.00\", \"Each: Rs 330.00\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Turn the bill into a number first. It may have a decimal point, so `float` and not `int`.",
       "10 percent more means: times `(1 + tip_percent / 100)`.",
-      'Commas and two digits: `f"Total: Rs {total:,.2f}"`.',
+      "Commas and two digits: `f\"Total: Rs {total:,.2f}\"`."
     ],
-    flowchartRequired: false,
-    tags: ["types", "f-strings"],
+    "flowchartRequired": false,
+    "tags": [
+      "types",
+      "f-strings"
+    ]
   },
   {
-    id: "ai-zero-2-hard",
-    moduleId: "ai-zero-2",
-    difficulty: "hard",
-    title: "Task 4: Change at the Counter",
-    language: "python",
-    statement: [
+    "id": "ai-zero-2-hard",
+    "moduleId": "ai-zero-2",
+    "difficulty": "hard",
+    "title": "Task 4: Change at the Counter",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A cashier gives change with as few notes as possible: 500, 100, 20 and 10. Show one line for each, and then what can't be given in notes:",
+        "type": "p",
+        "text": "A cashier gives change with as few notes as possible: 500, 100, 20 and 10. Show one line for each, and then what can't be given in notes:"
       },
       {
-        type: "code",
-        language: "python",
-        code: "500 x 1\n100 x 3\n20 x 2\n10 x 1\nleft: 7",
-        caption: "For a change of 857",
+        "type": "code",
+        "language": "python",
+        "code": "500 x 1\n100 x 3\n20 x 2\n10 x 1\nleft: 7",
+        "caption": "For a change of 857"
       },
       {
-        type: "p",
-        text: "You only need `//`, `%` and names. No loops, no `if`.",
-      },
+        "type": "p",
+        "text": "You only need `//`, `%` and names. No loops, no `if`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'change = 857\n\nprint("500 x", 0)\n',
+    "examples": [],
+    "starter": {
+      "main.py": "change = 857\n\nprint(\"500 x\", 0)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "857",
-        test: 'expect_equal(printed, ["500 x 1", "100 x 3", "20 x 2", "10 x 1", "left: 7"])',
-      },
+        "kind": "py",
+        "label": "857",
+        "test": "expect_equal(printed, [\"500 x 1\", \"100 x 3\", \"20 x 2\", \"10 x 1\", \"left: 7\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "How many 500s fit into 857? `857 // 500`. And what's left then? `857 % 500`.",
       "Go on with what's left: `left = change % 500`, then `left // 100`, then `left = left % 100`.",
-      "It's the same pair of lines four times: show `left // note`, then `left = left % note`.",
+      "It's the same pair of lines four times: show `left // note`, then `left = left % note`."
     ],
-    flowchartRequired: false,
-    tags: ["arithmetic", "variables"],
+    "flowchartRequired": false,
+    "tags": [
+      "arithmetic",
+      "variables"
+    ]
   },
   {
-    id: "ai-zero-3-easy",
-    moduleId: "ai-zero-3",
-    difficulty: "easy",
-    title: "Task 2: May I Ride?",
-    language: "python",
-    statement: [
+    "id": "ai-zero-3-easy",
+    "moduleId": "ai-zero-3",
+    "difficulty": "easy",
+    "title": "Task 2: May I Ride?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A roller coaster is for people who are at least 120 cm tall **and** at least 8 years old. With an adult, 6 is enough, but the height stays.",
+        "type": "p",
+        "text": "A roller coaster is for people who are at least 120 cm tall **and** at least 8 years old. With an adult, 6 is enough, but the height stays."
       },
       {
-        type: "p",
-        text: "Show `Welcome!` or `Sorry, not yet.`",
-      },
+        "type": "p",
+        "text": "Show `Welcome!` or `Sorry, not yet.`"
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'height = 125\nage = 7\nwith_adult = True\n\nprint("Sorry, not yet.")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "height = 125\nage = 7\nwith_adult = True\n\nprint(\"Sorry, not yet.\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "7 years, 125 cm, with an adult",
-        test: 'expect_equal(printed, ["Welcome!"])',
-      },
+        "kind": "py",
+        "label": "7 years, 125 cm, with an adult",
+        "test": "expect_equal(printed, [\"Welcome!\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "The height is needed in every case. The age depends on the adult.",
       "“At least” includes the number: `>=`.",
-      "`height >= 120 and (age >= 8 or (with_adult and age >= 6))`",
+      "`height >= 120 and (age >= 8 or (with_adult and age >= 6))`"
     ],
-    flowchartRequired: false,
-    tags: ["conditions"],
+    "flowchartRequired": false,
+    "tags": [
+      "conditions"
+    ]
   },
   {
-    id: "ai-zero-3-medium",
-    moduleId: "ai-zero-3",
-    difficulty: "medium",
-    title: "Task 3: Delivery Price",
-    language: "python",
-    statement: [
+    "id": "ai-zero-3-medium",
+    "moduleId": "ai-zero-3",
+    "difficulty": "medium",
+    "title": "Task 3: Delivery Price",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A courier's price in rupees:",
+        "type": "p",
+        "text": "A courier's price in rupees:"
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "up to 1 kg: 40. Up to 5 kg: 70. Up to 20 kg: 150. Heavier: not possible.",
           "Express doubles the price.",
-          "From 100 km there's 30 more, after the doubling.",
-        ],
+          "From 100 km there's 30 more, after the doubling."
+        ]
       },
       {
-        type: "p",
-        text: "Show `Rs 110` or `We can't send that.` A weight of 0 or less can't be sent either.",
-      },
+        "type": "p",
+        "text": "Show `Rs 110` or `We can't send that.` A weight of 0 or less can't be sent either."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "weight 0.8, km 250, express True",
-        output: "Rs 110",
-        explanation: "40 × 2 + 30.",
-      },
+        "input": "weight 0.8, km 250, express True",
+        "output": "Rs 110",
+        "explanation": "40 × 2 + 30."
+      }
     ],
-    starter: {
-      "main.py": 'weight = 0.8\nkm = 250\nexpress = True\n\nprint("Rs", 0)\n',
+    "starter": {
+      "main.py": "weight = 0.8\nkm = 250\nexpress = True\n\nprint(\"Rs\", 0)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "0.8 kg, 250 km, express",
-        test: 'expect_equal(printed, ["Rs 110"])',
-      },
+        "kind": "py",
+        "label": "0.8 kg, 250 km, express",
+        "test": "expect_equal(printed, [\"Rs 110\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Sort out what can't be sent first. Everything else goes into `else`.",
       "Choose the price by weight with `elif`. Then two separate `if`s: express, and the distance.",
-      "Double before you add the 30.",
+      "Double before you add the 30."
     ],
-    flowchartRequired: false,
-    tags: ["conditions", "elif"],
+    "flowchartRequired": false,
+    "tags": [
+      "conditions",
+      "elif"
+    ]
   },
   {
-    id: "ai-zero-3-hard",
-    moduleId: "ai-zero-3",
-    difficulty: "hard",
-    title: "Task 4: Tomorrow's Date",
-    language: "python",
-    statement: [
+    "id": "ai-zero-3-hard",
+    "moduleId": "ai-zero-3",
+    "difficulty": "hard",
+    "title": "Task 4: Tomorrow's Date",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "From `day`, `month` and `year`, show the date of the **next** day as `1.3.2024`. Remember the lengths of the months, leap years, and the end of the year.",
+        "type": "p",
+        "text": "From `day`, `month` and `year`, show the date of the **next** day as `1.3.2024`. Remember the lengths of the months, leap years, and the end of the year."
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "30 days: April, June, September, November. February has 28, or 29 in a leap year.",
-          "Leap year: divisible by 400, or by 4 but not by 100.",
-        ],
-      },
+          "Leap year: divisible by 400, or by 4 but not by 100."
+        ]
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'day = 28\nmonth = 2\nyear = 2023\n\nprint("1.1.2000")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "day = 28\nmonth = 2\nyear = 2023\n\nprint(\"1.1.2000\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "28.2.2023",
-        test: 'expect_equal(printed, ["1.3.2023"])',
-      },
+        "kind": "py",
+        "label": "28.2.2023",
+        "test": "expect_equal(printed, [\"1.3.2023\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "First find out how many days this month has. That's an `if` of its own.",
       "Then: is it the last day? If not, only the day grows.",
-      "On the last day, the day becomes 1 and the month grows. In December the month becomes 1 and the year grows.",
+      "On the last day, the day becomes 1 and the month grows. In December the month becomes 1 and the year grows."
     ],
-    flowchartRequired: false,
-    tags: ["conditions", "dates"],
+    "flowchartRequired": false,
+    "tags": [
+      "conditions",
+      "dates"
+    ]
   },
   {
-    id: "ai-zero-4-easy",
-    moduleId: "ai-zero-4",
-    difficulty: "easy",
-    title: "Task 2: Add Up the Even Ones",
-    language: "python",
-    statement: [
+    "id": "ai-zero-4-easy",
+    "moduleId": "ai-zero-4",
+    "difficulty": "easy",
+    "title": "Task 2: Add Up the Even Ones",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Add up all even numbers from 1 to `n`, n included. Show only the sum.",
-      },
+        "type": "p",
+        "text": "Add up all even numbers from 1 to `n`, n included. Show only the sum."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "n = 10",
-        output: "30",
-        explanation: "2 + 4 + 6 + 8 + 10.",
-      },
+        "input": "n = 10",
+        "output": "30",
+        "explanation": "2 + 4 + 6 + 8 + 10."
+      }
     ],
-    starter: {
-      "main.py": "n = 10\n\ntotal = 0\nprint(total)\n",
+    "starter": {
+      "main.py": "n = 10\n\ntotal = 0\nprint(total)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Up to 10",
-        test: 'expect_equal(printed, ["30"])',
-      },
+        "kind": "py",
+        "label": "Up to 10",
+        "test": "expect_equal(printed, [\"30\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Even means: `number % 2 == 0`.",
       "`range(1, n + 1)` includes n.",
-      "Or go in steps of two: `range(2, n + 1, 2)`.",
+      "Or go in steps of two: `range(2, n + 1, 2)`."
     ],
-    flowchartRequired: false,
-    tags: ["loops", "range"],
+    "flowchartRequired": false,
+    "tags": [
+      "loops",
+      "range"
+    ]
   },
   {
-    id: "ai-zero-4-medium",
-    moduleId: "ai-zero-4",
-    difficulty: "medium",
-    title: "Task 3: FizzBuzz, the Famous One",
-    language: "python",
-    statement: [
+    "id": "ai-zero-4-medium",
+    "moduleId": "ai-zero-4",
+    "difficulty": "medium",
+    "title": "Task 3: FizzBuzz, the Famous One",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Count from 1 to `n`, one number a line. But instead of numbers divisible by 3 show `Fizz`, by 5 `Buzz`, and by both `FizzBuzz`.",
+        "type": "p",
+        "text": "Count from 1 to `n`, one number a line. But instead of numbers divisible by 3 show `Fizz`, by 5 `Buzz`, and by both `FizzBuzz`."
       },
       {
-        type: "p",
-        text: "At the end, show how many numbers were replaced: `replaced: 7`.",
-      },
+        "type": "p",
+        "text": "At the end, show how many numbers were replaced: `replaced: 7`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "n = 15\n\nfor i in range(n):\n    print(i)\n",
+    "examples": [],
+    "starter": {
+      "main.py": "n = 15\n\nfor i in range(n):\n    print(i)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Up to 15",
-        test: 'expect_equal(printed, ["1", "2", "Fizz", "4", "Buzz", "Fizz", "7", "8", "Fizz", "Buzz", "11", "Fizz", "13", "14", "FizzBuzz", "replaced: 7"])',
-      },
+        "kind": "py",
+        "label": "Up to 15",
+        "test": "expect_equal(printed, [\"1\", \"2\", \"Fizz\", \"4\", \"Buzz\", \"Fizz\", \"7\", \"8\", \"Fizz\", \"Buzz\", \"11\", \"Fizz\", \"13\", \"14\", \"FizzBuzz\", \"replaced: 7\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Which question must come first? 15 is divisible by 3, too.",
       "Ask about both first, then 3, then 5, else the number.",
-      "Count with a name that starts at 0 before the loop. It grows in three of the four branches.",
+      "Count with a name that starts at 0 before the loop. It grows in three of the four branches."
     ],
-    flowchartRequired: false,
-    tags: ["loops", "conditions", "interview"],
+    "flowchartRequired": false,
+    "tags": [
+      "loops",
+      "conditions",
+      "interview"
+    ]
   },
   {
-    id: "ai-zero-4-hard",
-    moduleId: "ai-zero-4",
-    difficulty: "hard",
-    title: "Task 4: The Longest Winning Run",
-    language: "python",
-    statement: [
+    "id": "ai-zero-4-hard",
+    "moduleId": "ai-zero-4",
+    "difficulty": "hard",
+    "title": "Task 4: The Longest Winning Run",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A cricket team's season as text: `W` won, `L` lost, `D` draw. Show the length of the longest row of wins, and the number of the match where it began, counted from 1:",
+        "type": "p",
+        "text": "A cricket team's season as text: `W` won, `L` lost, `D` draw. Show the length of the longest row of wins, and the number of the match where it began, counted from 1:"
       },
       {
-        type: "code",
-        language: "python",
-        code: "longest: 3 from match 5",
-        caption: "For WWLDWWWLW",
+        "type": "code",
+        "language": "python",
+        "code": "longest: 3 from match 5",
+        "caption": "For WWLDWWWLW"
       },
       {
-        type: "p",
-        text: "With several equally long ones, take the first. Without any win, show `longest: 0`.",
-      },
+        "type": "p",
+        "text": "With several equally long ones, take the first. Without any win, show `longest: 0`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'season = "WWLDWWWLW"\n\nprint("longest: 0")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "season = \"WWLDWWWLW\"\n\nprint(\"longest: 0\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "WWLDWWWLW",
-        test: 'expect_equal(printed, ["longest: 3 from match 5"])',
-      },
+        "kind": "py",
+        "label": "WWLDWWWLW",
+        "test": "expect_equal(printed, [\"longest: 3 from match 5\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Keep two numbers: how long the present run is, and the longest so far.",
       "A win makes the present run longer. Everything else sets it back to 0.",
-      "If the run ends at match i and is `run_now` long, it began at `i - run_now + 1`. Compare with `>`, so ties keep the first.",
+      "If the run ends at match i and is `run_now` long, it began at `i - run_now + 1`. Compare with `>`, so ties keep the first."
     ],
-    flowchartRequired: false,
-    tags: ["loops", "accumulator"],
+    "flowchartRequired": false,
+    "tags": [
+      "loops",
+      "accumulator"
+    ]
   },
   {
-    id: "ai-zero-5-easy",
-    moduleId: "ai-zero-5",
-    difficulty: "easy",
-    title: "Task 2: Initials",
-    language: "python",
-    statement: [
+    "id": "ai-zero-5-easy",
+    "moduleId": "ai-zero-5",
+    "difficulty": "easy",
+    "title": "Task 2: Initials",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Show the initials of a name, in capitals and with a full stop after each: `A.P.J.K.`",
+        "type": "p",
+        "text": "Show the initials of a name, in capitals and with a full stop after each: `A.P.J.K.`"
       },
       {
-        type: "p",
-        text: "Names may have extra spaces and any mixture of capitals.",
-      },
+        "type": "p",
+        "text": "Names may have extra spaces and any mixture of capitals."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'name = "avul pakir  jainulabdeen kalam"',
-        output: "A.P.J.K.",
-      },
+        "input": "name = \"avul pakir  jainulabdeen kalam\"",
+        "output": "A.P.J.K."
+      }
     ],
-    starter: {
-      "main.py": 'name = "avul pakir  jainulabdeen kalam"\n\nprint(name[0])\n',
+    "starter": {
+      "main.py": "name = \"avul pakir  jainulabdeen kalam\"\n\nprint(name[0])\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Four words",
-        test: 'expect_equal(printed, ["A.P.J.K."])',
-      },
+        "kind": "py",
+        "label": "Four words",
+        "test": "expect_equal(printed, [\"A.P.J.K.\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "`name.split()` without anything in the brackets copes with extra spaces.",
       "Take `word[0]` of each word, and `.upper()`.",
-      'Start with `initials = ""` and add to it in the loop.',
+      "Start with `initials = \"\"` and add to it in the loop."
     ],
-    flowchartRequired: false,
-    tags: ["strings", "split"],
+    "flowchartRequired": false,
+    "tags": [
+      "strings",
+      "split"
+    ]
   },
   {
-    id: "ai-zero-5-medium",
-    moduleId: "ai-zero-5",
-    difficulty: "medium",
-    title: "Task 3: A Week of Temperatures",
-    language: "python",
-    statement: [
+    "id": "ai-zero-5-medium",
+    "moduleId": "ai-zero-5",
+    "difficulty": "medium",
+    "title": "Task 3: A Week of Temperatures",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "From a list of temperatures, show four lines:",
+        "type": "p",
+        "text": "From a list of temperatures, show four lines:"
       },
       {
-        type: "code",
-        language: "python",
-        code: "hottest: 41 on day 5\naverage: 34.1\nabove average: [38, 41, 36]\nrises: 3",
-        caption: "For [31, 34, 29, 38, 41, 36, 30]",
+        "type": "code",
+        "language": "python",
+        "code": "hottest: 41 on day 5\naverage: 34.1\nabove average: [38, 41, 36]\nrises: 3",
+        "caption": "For [31, 34, 29, 38, 41, 36, 30]"
       },
       {
-        type: "p",
-        text: "Days are counted from 1. `average` has one digit after the point. `rises` counts how often a day was warmer than the day before. The list has at least one number.",
-      },
+        "type": "p",
+        "text": "Days are counted from 1. `average` has one digit after the point. `rises` counts how often a day was warmer than the day before. The list has at least one number."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'temps = [31, 34, 29, 38, 41, 36, 30]\n\nprint("hottest:", max(temps))\n',
+    "examples": [],
+    "starter": {
+      "main.py": "temps = [31, 34, 29, 38, 41, 36, 30]\n\nprint(\"hottest:\", max(temps))\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The example week",
-        test: 'expect_equal(printed, ["hottest: 41 on day 5", "average: 34.1", "above average: [38, 41, 36]", "rises: 3"])',
-      },
+        "kind": "py",
+        "label": "The example week",
+        "test": "expect_equal(printed, [\"hottest: 41 on day 5\", \"average: 34.1\", \"above average: [38, 41, 36]\", \"rises: 3\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "`temps.index(max(temps))` is the place of the first largest one, counted from 0.",
       "Keep the average in a name. Round only when you show it: `{average:.1f}`.",
-      "For the rises, go through `range(1, len(temps))` and compare `temps[i]` with `temps[i - 1]`.",
+      "For the rises, go through `range(1, len(temps))` and compare `temps[i]` with `temps[i - 1]`."
     ],
-    flowchartRequired: false,
-    tags: ["lists", "slicing"],
+    "flowchartRequired": false,
+    "tags": [
+      "lists",
+      "slicing"
+    ]
   },
   {
-    id: "ai-zero-5-hard",
-    moduleId: "ai-zero-5",
-    difficulty: "hard",
-    title: "Task 4: Is it a Palindrome?",
-    language: "python",
-    statement: [
+    "id": "ai-zero-5-hard",
+    "moduleId": "ai-zero-5",
+    "difficulty": "hard",
+    "title": "Task 4: Is it a Palindrome?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A palindrome reads the same from both ends. Signs, spaces and capitals don't count: “Was it a car or a cat I saw?” is one.",
+        "type": "p",
+        "text": "A palindrome reads the same from both ends. Signs, spaces and capitals don't count: “Was it a car or a cat I saw?” is one."
       },
       {
-        type: "p",
-        text: "Show `yes` or `no`. If it's `no`, add the first pair of letters that don't match, in small letters: `no: a and b`. An empty text, or one with only signs, is a `yes`.",
-      },
+        "type": "p",
+        "text": "Show `yes` or `no`. If it's `no`, add the first pair of letters that don't match, in small letters: `no: a and b`. An empty text, or one with only signs, is a `yes`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'text = "Was it a car or a cat I saw?"\n\nprint("no")\n',
+    "examples": [],
+    "starter": {
+      "main.py": "text = \"Was it a car or a cat I saw?\"\n\nprint(\"no\")\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The cat",
-        test: 'expect_equal(printed, ["yes"])',
-      },
+        "kind": "py",
+        "label": "The cat",
+        "test": "expect_equal(printed, [\"yes\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "First build a clean version: only what `letter.isalnum()` accepts, in small letters.",
       "For the answer alone, `clean == clean[::-1]` is enough. For the pair, you have to compare letter by letter.",
-      "Compare `clean[i]` with `clean[-1 - i]` for the first half, and stop at the first difference with `break`.",
+      "Compare `clean[i]` with `clean[-1 - i]` for the first half, and stop at the first difference with `break`."
     ],
-    flowchartRequired: false,
-    tags: ["strings", "interview"],
+    "flowchartRequired": false,
+    "tags": [
+      "strings",
+      "interview"
+    ]
   },
   {
-    id: "ai-zero-6-easy",
-    moduleId: "ai-zero-6",
-    difficulty: "easy",
-    title: "Task 2: From Celsius and Back",
-    language: "python",
-    statement: [
+    "id": "ai-zero-6-easy",
+    "moduleId": "ai-zero-6",
+    "difficulty": "easy",
+    "title": "Task 2: From Celsius and Back",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `to_f(c)` and `to_c(f)`. Fahrenheit is Celsius times 9/5 plus 32. Round both to one digit.",
+        "type": "p",
+        "text": "Write `to_f(c)` and `to_c(f)`. Fahrenheit is Celsius times 9/5 plus 32. Round both to one digit."
       },
       {
-        type: "p",
-        text: "Then write `describe(c)`. It returns “cold” below 15, “warm” below 30, and otherwise “hot”.",
-      },
+        "type": "p",
+        "text": "Then write `describe(c)`. It returns “cold” below 15, “warm” below 30, and otherwise “hot”."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "to_f(37)",
-        output: "98.6",
+        "input": "to_f(37)",
+        "output": "98.6"
       },
       {
-        input: "describe(30)",
-        output: "'hot'",
-      },
+        "input": "describe(30)",
+        "output": "'hot'"
+      }
     ],
-    starter: {
-      "main.py": "def to_f(c):\n    print(c)\n",
+    "starter": {
+      "main.py": "def to_f(c):\n    print(c)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "37 °C",
-        test: "expect_close(to_f(37), 98.6)",
+        "kind": "py",
+        "label": "37 °C",
+        "test": "expect_close(to_f(37), 98.6)"
       },
       {
-        kind: "py",
-        label: "Back again",
-        test: "expect_close(to_c(212), 100)",
+        "kind": "py",
+        "label": "Back again",
+        "test": "expect_close(to_c(212), 100)"
       },
       {
-        kind: "py",
-        label: "The edges",
-        test: 'expect_equal([describe(c) for c in (14.9, 15, 29.9, 30)], ["cold", "warm", "warm", "hot"])',
-      },
+        "kind": "py",
+        "label": "The edges",
+        "test": "expect_equal([describe(c) for c in (14.9, 15, 29.9, 30)], [\"cold\", \"warm\", \"warm\", \"hot\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Each function needs a `return`.",
       "Backwards: first minus 32, then times 5/9. Mind the brackets.",
-      "`round(x, 1)` keeps one digit.",
+      "`round(x, 1)` keeps one digit."
     ],
-    flowchartRequired: false,
-    tags: ["functions"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions"
+    ]
   },
   {
-    id: "ai-zero-6-medium",
-    moduleId: "ai-zero-6",
-    difficulty: "medium",
-    title: "Task 3: Is the Password Good Enough?",
-    language: "python",
-    statement: [
+    "id": "ai-zero-6-medium",
+    "moduleId": "ai-zero-6",
+    "difficulty": "medium",
+    "title": "Task 3: Is the Password Good Enough?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `problems(password, shortest=8)`. It returns a list of what's wrong, in this order. An empty list means it's good.",
+        "type": "p",
+        "text": "Write `problems(password, shortest=8)`. It returns a list of what's wrong, in this order. An empty list means it's good."
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`too short`: fewer than `shortest` characters",
           "`no digit`",
           "`no capital letter`",
-          "`has a space`",
-        ],
+          "`has a space`"
+        ]
       },
       {
-        type: "p",
-        text: "Then write `is_good(password)` in one line, using `problems`.",
-      },
+        "type": "p",
+        "text": "Then write `is_good(password)` in one line, using `problems`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'problems("secret")',
-        output: "['too short', 'no digit', 'no capital letter']",
-      },
+        "input": "problems(\"secret\")",
+        "output": "['too short', 'no digit', 'no capital letter']"
+      }
     ],
-    starter: {
-      "main.py":
-        "def problems(password, shortest=8):\n    return []\n\n\ndef is_good(password):\n    return False\n",
+    "starter": {
+      "main.py": "def problems(password, shortest=8):\n    return []\n\n\ndef is_good(password):\n    return False\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "“secret” has three",
-        test: 'expect_equal(problems("secret"), ["too short", "no digit", "no capital letter"])',
+        "kind": "py",
+        "label": "“secret” has three",
+        "test": "expect_equal(problems(\"secret\"), [\"too short\", \"no digit\", \"no capital letter\"])"
       },
       {
-        kind: "py",
-        label: "A good one",
-        test: 'expect_equal((problems("Mango2026"), is_good("Mango2026")), ([], True))',
-      },
+        "kind": "py",
+        "label": "A good one",
+        "test": "expect_equal((problems(\"Mango2026\"), is_good(\"Mango2026\")), ([], True))"
+      }
     ],
-    hints: [
+    "hints": [
       "Start with an empty list and `append` each problem you find.",
       "`any(letter.isdigit() for letter in password)` asks whether at least one is a digit. A loop works, too.",
-      "`is_good` is `return problems(password) == []`.",
+      "`is_good` is `return problems(password) == []`."
     ],
-    flowchartRequired: false,
-    tags: ["functions", "defaults"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions",
+      "defaults"
+    ]
   },
   {
-    id: "ai-zero-6-hard",
-    moduleId: "ai-zero-6",
-    difficulty: "hard",
-    title: "Task 4: Money in Words",
-    language: "python",
-    statement: [
+    "id": "ai-zero-6-hard",
+    "moduleId": "ai-zero-6",
+    "difficulty": "hard",
+    "title": "Task 4: Money in Words",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Cheques need the amount in words. Write `in_words(n)` for whole numbers from 0 to 9,999,999, in the Indian way with thousand and lakh.",
+        "type": "p",
+        "text": "Cheques need the amount in words. Write `in_words(n)` for whole numbers from 0 to 9,999,999, in the Indian way with thousand and lakh."
       },
       {
-        type: "code",
-        language: "python",
-        code: 'in_words(0)          # "zero"\nin_words(42)         # "forty two"\nin_words(305)        # "three hundred five"\nin_words(1250000)    # "twelve lakh fifty thousand"',
+        "type": "code",
+        "language": "python",
+        "code": "in_words(0)          # \"zero\"\nin_words(42)         # \"forty two\"\nin_words(305)        # \"three hundred five\"\nin_words(1250000)    # \"twelve lakh fifty thousand\""
       },
       {
-        type: "p",
-        text: "Small letters, one space between words, no “and” and no hyphens. Break it into smaller functions.",
-      },
+        "type": "p",
+        "text": "Small letters, one space between words, no “and” and no hyphens. Break it into smaller functions."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",\n        "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]\nTENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]\n\n\ndef below_hundred(n):\n    return ONES[n]\n\n\ndef in_words(n):\n    return below_hundred(n)\n',
+    "examples": [],
+    "starter": {
+      "main.py": "ONES = [\"\", \"one\", \"two\", \"three\", \"four\", \"five\", \"six\", \"seven\", \"eight\", \"nine\", \"ten\", \"eleven\", \"twelve\",\n        \"thirteen\", \"fourteen\", \"fifteen\", \"sixteen\", \"seventeen\", \"eighteen\", \"nineteen\"]\nTENS = [\"\", \"\", \"twenty\", \"thirty\", \"forty\", \"fifty\", \"sixty\", \"seventy\", \"eighty\", \"ninety\"]\n\n\ndef below_hundred(n):\n    return ONES[n]\n\n\ndef in_words(n):\n    return below_hundred(n)\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Small ones",
-        test: 'expect_equal([in_words(n) for n in (0, 7, 13, 20, 42, 99)], ["zero", "seven", "thirteen", "twenty", "forty two", "ninety nine"])',
+        "kind": "py",
+        "label": "Small ones",
+        "test": "expect_equal([in_words(n) for n in (0, 7, 13, 20, 42, 99)], [\"zero\", \"seven\", \"thirteen\", \"twenty\", \"forty two\", \"ninety nine\"])"
       },
       {
-        kind: "py",
-        label: "Hundreds",
-        test: 'expect_equal([in_words(n) for n in (100, 305, 999)], ["one hundred", "three hundred five", "nine hundred ninety nine"])',
-      },
+        "kind": "py",
+        "label": "Hundreds",
+        "test": "expect_equal([in_words(n) for n in (100, 305, 999)], [\"one hundred\", \"three hundred five\", \"nine hundred ninety nine\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "`below_hundred`: up to 19 it's in ONES. From 20 on, it's TENS[n // 10] and ONES[n % 10], if that isn't 0.",
       "Then take the number apart: `n // 100000` lakh, then what's left `// 1000` thousand, then `// 100` hundred, then the rest.",
-      "Collect the words in a list and join them at the end with one space. That way there are never double spaces.",
+      "Collect the words in a list and join them at the end with one space. That way there are never double spaces."
     ],
-    flowchartRequired: false,
-    tags: ["functions", "decomposition"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions",
+      "decomposition"
+    ]
   },
   {
-    id: "ai-zero-7-easy",
-    moduleId: "ai-zero-7",
-    difficulty: "easy",
-    title: "Task 2: The Shopping Basket",
-    language: "python",
-    statement: [
+    "id": "ai-zero-7-easy",
+    "moduleId": "ai-zero-7",
+    "difficulty": "easy",
+    "title": "Task 2: The Shopping Basket",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "`prices` is a dictionary from item to price. `basket` is a list of items, with repeats. Write `cost(basket, prices)` that returns `(total, unknown)`: the sum of what has a price, and a sorted list of items without one, each once.",
-      },
+        "type": "p",
+        "text": "`prices` is a dictionary from item to price. `basket` is a list of items, with repeats. Write `cost(basket, prices)` that returns `(total, unknown)`: the sum of what has a price, and a sorted list of items without one, each once."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'cost(["tea", "tea", "gum"], {"tea": 15})',
-        output: "(30, ['gum'])",
-      },
+        "input": "cost([\"tea\", \"tea\", \"gum\"], {\"tea\": 15})",
+        "output": "(30, ['gum'])"
+      }
     ],
-    starter: {
-      "main.py": "def cost(basket, prices):\n    return 0, []\n",
+    "starter": {
+      "main.py": "def cost(basket, prices):\n    return 0, []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two teas and a gum",
-        test: 'expect_equal(cost(["tea", "tea", "gum"], {"tea": 15}), (30, ["gum"]))',
-      },
+        "kind": "py",
+        "label": "Two teas and a gum",
+        "test": "expect_equal(cost([\"tea\", \"tea\", \"gum\"], {\"tea\": 15}), (30, [\"gum\"]))"
+      }
     ],
-    hints: [
+    "hints": [
       "Ask `if item in prices` before you look up.",
       "Collect unknown ones in a set, so repeats vanish.",
-      "`return total, sorted(unknown)`",
+      "`return total, sorted(unknown)`"
     ],
-    flowchartRequired: false,
-    tags: ["dictionaries", "sets"],
+    "flowchartRequired": false,
+    "tags": [
+      "dictionaries",
+      "sets"
+    ]
   },
   {
-    id: "ai-zero-7-medium",
-    moduleId: "ai-zero-7",
-    difficulty: "medium",
-    title: "Task 3: Top Words",
-    language: "python",
-    statement: [
+    "id": "ai-zero-7-medium",
+    "moduleId": "ai-zero-7",
+    "difficulty": "medium",
+    "title": "Task 3: Top Words",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `top_words(text, n, ignore=())` that returns the n most frequent words as a list of `(word, count)`. Small letters, signs `.,!?;:\"'()` at the ends of words don't count. For equal counts, alphabetical order. Words in `ignore` are left out.",
-      },
+        "type": "p",
+        "text": "Write `top_words(text, n, ignore=())` that returns the n most frequent words as a list of `(word, count)`. Small letters, signs `.,!?;:\"'()` at the ends of words don't count. For equal counts, alphabetical order. Words in `ignore` are left out."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'top_words("Go, go! Stop.", 2)',
-        output: "[('go', 2), ('stop', 1)]",
-      },
+        "input": "top_words(\"Go, go! Stop.\", 2)",
+        "output": "[('go', 2), ('stop', 1)]"
+      }
     ],
-    starter: {
-      "main.py": "def top_words(text, n, ignore=()):\n    return []\n",
+    "starter": {
+      "main.py": "def top_words(text, n, ignore=()):\n    return []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Go, go! Stop.",
-        test: 'expect_equal(top_words("Go, go! Stop.", 2), [("go", 2), ("stop", 1)])',
-      },
+        "kind": "py",
+        "label": "Go, go! Stop.",
+        "test": "expect_equal(top_words(\"Go, go! Stop.\", 2), [(\"go\", 2), (\"stop\", 1)])"
+      }
     ],
-    hints: [
-      '`word.strip(".,!?;:\\"\'()")` takes those signs from both ends and leaves the middle alone.',
+    "hints": [
+      "`word.strip(\".,!?;:\\\"'()\")` takes those signs from both ends and leaves the middle alone.",
       "Count with a dictionary. Skip empty words and those in `ignore`.",
-      "`sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:n]` sorts by count, then by the word.",
+      "`sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:n]` sorts by count, then by the word."
     ],
-    flowchartRequired: false,
-    tags: ["dictionaries", "sorting", "text"],
+    "flowchartRequired": false,
+    "tags": [
+      "dictionaries",
+      "sorting",
+      "text"
+    ]
   },
   {
-    id: "ai-zero-7-hard",
-    moduleId: "ai-zero-7",
-    difficulty: "hard",
-    title: "Task 4: Who Owes Whom?",
-    language: "python",
-    statement: [
+    "id": "ai-zero-7-hard",
+    "moduleId": "ai-zero-7",
+    "difficulty": "hard",
+    "title": "Task 4: Who Owes Whom?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Friends on a trip: each entry `(who, amount, sharers)` says who paid how much, and for whom. Write two functions:",
+        "type": "p",
+        "text": "Friends on a trip: each entry `(who, amount, sharers)` says who paid how much, and for whom. Write two functions:"
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`balances(entries)` returns `{name: balance}`, rounded to 2 digits. Plus means: gets money back. Everyone who appears is in it.",
-          "`settle(balances)` returns payments `(from, to, amount)` that bring everyone to 0: again and again, the one who owes most pays the one who gets most, as much as possible. For ties, the name that comes first in the alphabet. Amounts below 0.01 are ignored.",
-        ],
-      },
+          "`settle(balances)` returns payments `(from, to, amount)` that bring everyone to 0: again and again, the one who owes most pays the one who gets most, as much as possible. For ties, the name that comes first in the alphabet. Amounts below 0.01 are ignored."
+        ]
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'balances([("Asha", 300, ["Asha", "Ravi", "Sana"])])',
-        output: "{'Asha': 200.0, 'Ravi': -100.0, 'Sana': -100.0}",
-      },
+        "input": "balances([(\"Asha\", 300, [\"Asha\", \"Ravi\", \"Sana\"])])",
+        "output": "{'Asha': 200.0, 'Ravi': -100.0, 'Sana': -100.0}"
+      }
     ],
-    starter: {
-      "main.py":
-        "def balances(entries):\n    return {}\n\n\ndef settle(balances):\n    return []\n",
+    "starter": {
+      "main.py": "def balances(entries):\n    return {}\n\n\ndef settle(balances):\n    return []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One dinner for three",
-        test: 'expect_equal(balances([("Asha", 300, ["Asha", "Ravi", "Sana"])]), {"Asha": 200, "Ravi": -100, "Sana": -100})',
+        "kind": "py",
+        "label": "One dinner for three",
+        "test": "expect_equal(balances([(\"Asha\", 300, [\"Asha\", \"Ravi\", \"Sana\"])]), {\"Asha\": 200, \"Ravi\": -100, \"Sana\": -100})"
       },
       {
-        kind: "py",
-        label: "Two payments settle it",
-        test: 'expect_equal(settle({"Asha": 200, "Ravi": -100, "Sana": -100}), [("Ravi", "Asha", 100), ("Sana", "Asha", 100)])',
-      },
+        "kind": "py",
+        "label": "Two payments settle it",
+        "test": "expect_equal(settle({\"Asha\": 200, \"Ravi\": -100, \"Sana\": -100}), [(\"Ravi\", \"Asha\", 100), (\"Sana\", \"Asha\", 100)])"
+      }
     ],
-    hints: [
+    "hints": [
       "For `balances`: the payer gets plus the amount, each sharer minus their part. Use `.get(name, 0)`.",
       "`min(left, key=lambda name: (left[name], name))` finds the one who owes most, `min(left, key=lambda name: (-left[name], name))` the one who gets most.",
-      "Pay the smaller of the two amounts, round it to 2 digits, change both balances and go on. Stop when the amount is below 0.01.",
+      "Pay the smaller of the two amounts, round it to 2 digits, change both balances and go on. Stop when the amount is below 0.01."
     ],
-    flowchartRequired: false,
-    tags: ["dictionaries", "greedy"],
+    "flowchartRequired": false,
+    "tags": [
+      "dictionaries",
+      "greedy"
+    ]
   },
   {
-    id: "ai-zero-8-easy",
-    moduleId: "ai-zero-8",
-    difficulty: "easy",
-    title: "Task 2: Repair Three Functions",
-    language: "python",
-    statement: [
+    "id": "ai-zero-8-easy",
+    "moduleId": "ai-zero-8",
+    "difficulty": "easy",
+    "title": "Task 2: Repair Three Functions",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Each function has one bug. The text in quotes says what it should do. Repair them and change as little as possible.",
-      },
+        "type": "p",
+        "text": "Each function has one bug. The text in quotes says what it should do. Repair them and change as little as possible."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'def is_adult(age):\n    """True from 18 on."""\n    return age > 18\n\n\ndef last_three(items):\n    """The last three, or all if there are fewer."""\n    return items[len(items) - 3 :]\n\n\ndef shout(words):\n    """A NEW list with every word in capitals. The old list stays."""\n    for i in range(len(words)):\n        words[i] = words[i].upper()\n    return words\n',
+    "examples": [],
+    "starter": {
+      "main.py": "def is_adult(age):\n    \"\"\"True from 18 on.\"\"\"\n    return age > 18\n\n\ndef last_three(items):\n    \"\"\"The last three, or all if there are fewer.\"\"\"\n    return items[len(items) - 3 :]\n\n\ndef shout(words):\n    \"\"\"A NEW list with every word in capitals. The old list stays.\"\"\"\n    for i in range(len(words)):\n        words[i] = words[i].upper()\n    return words\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "18 counts",
-        test: "expect_equal([is_adult(a) for a in (17, 18, 19)], [False, True, True])",
+        "kind": "py",
+        "label": "18 counts",
+        "test": "expect_equal([is_adult(a) for a in (17, 18, 19)], [False, True, True])"
       },
       {
-        kind: "py",
-        label: "The old list stays",
-        test: 'w = ["a", "b"]; out = shout(w); expect_equal((out, w), (["A", "B"], ["a", "b"]))',
-      },
+        "kind": "py",
+        "label": "The old list stays",
+        "test": "w = [\"a\", \"b\"]; out = shout(w); expect_equal((out, w), ([\"A\", \"B\"], [\"a\", \"b\"]))"
+      }
     ],
-    hints: [
+    "hints": [
       "Try the edge of each: exactly 18, a list with two items, and look at the old list afterwards.",
       "For two items, `len(items) - 3` is −1. What does `items[-1:]` give?",
-      "`items[-3:]` copes with short lists. And `[word.upper() for word in words]` makes a new list.",
+      "`items[-3:]` copes with short lists. And `[word.upper() for word in words]` makes a new list."
     ],
-    flowchartRequired: false,
-    tags: ["debugging"],
+    "flowchartRequired": false,
+    "tags": [
+      "debugging"
+    ]
   },
   {
-    id: "ai-zero-8-medium",
-    moduleId: "ai-zero-8",
-    difficulty: "medium",
-    title: "Task 3: Read a Messy Price List",
-    language: "python",
-    statement: [
+    "id": "ai-zero-8-medium",
+    "moduleId": "ai-zero-8",
+    "difficulty": "medium",
+    "title": "Task 3: Read a Messy Price List",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Lines look like `rice: 60` or ` Dal :120.50`. Write `read_prices(lines)` that returns `(prices, errors)`.",
+        "type": "p",
+        "text": "Lines look like `rice: 60` or ` Dal :120.50`. Write `read_prices(lines)` that returns `(prices, errors)`."
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`prices`: `{name in small letters: price as a float}`.",
           "`errors`: one text for each bad line, `line 3: …`, counted from 1. The rest of the sentence is yours, but it must not be empty.",
           "Bad are: no colon, no name, a price that isn't a number or is below 0, and a name that came before (the first one stays).",
-          "Empty lines are skipped without an error, but they count for the line numbers.",
-        ],
-      },
+          "Empty lines are skipped without an error, but they count for the line numbers."
+        ]
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def read_prices(lines):\n    return {}, []\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def read_prices(lines):\n    return {}, []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Good and bad ones",
-        test: 'prices, errors = read_prices(["rice: 60", " Dal :120.50", "oil", "", "tea: ten"])\nexpect_equal(prices, {"rice": 60.0, "dal": 120.5})\nexpect_equal([e.split(":")[0] for e in errors], ["line 3", "line 5"])\n',
-      },
+        "kind": "py",
+        "label": "Good and bad ones",
+        "test": "prices, errors = read_prices([\"rice: 60\", \" Dal :120.50\", \"oil\", \"\", \"tea: ten\"])\nexpect_equal(prices, {\"rice\": 60.0, \"dal\": 120.5})\nexpect_equal([e.split(\":\")[0] for e in errors], [\"line 3\", \"line 5\"])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "`enumerate(lines, start=1)` gives the numbers. Put a `try` around the work for one line.",
-      '`raise ValueError("…")` for everything that\'s wrong, and one `except ValueError as problem` that writes the text.',
-      '`float("nan")` works without an error! Check with `0 <= price < float("inf")`, which nan fails.',
+      "`raise ValueError(\"…\")` for everything that's wrong, and one `except ValueError as problem` that writes the text.",
+      "`float(\"nan\")` works without an error! Check with `0 <= price < float(\"inf\")`, which nan fails."
     ],
-    flowchartRequired: false,
-    tags: ["exceptions", "parsing"],
+    "flowchartRequired": false,
+    "tags": [
+      "exceptions",
+      "parsing"
+    ]
   },
   {
-    id: "ai-zero-8-hard",
-    moduleId: "ai-zero-8",
-    difficulty: "hard",
-    title: "Task 4: A Tiny Test Runner",
-    language: "python",
-    statement: [
+    "id": "ai-zero-8-hard",
+    "moduleId": "ai-zero-8",
+    "difficulty": "hard",
+    "title": "Task 4: A Tiny Test Runner",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `run_tests(function, cases)`: `cases` is a list of `(inputs, expected)`, where `inputs` is a tuple. `expected` may also be a kind of error, such as `ValueError`: then exactly that must be raised.",
+        "type": "p",
+        "text": "Write `run_tests(function, cases)`: `cases` is a list of `(inputs, expected)`, where `inputs` is a tuple. `expected` may also be a kind of error, such as `ValueError`: then exactly that must be raised."
       },
       {
-        type: "p",
-        text: 'Return `{"passed": 2, "failed": 1, "report": [...]}`. The report has one text for each **failed** case: `case 2: expected 5, got 6`, or `case 3: expected ValueError, got 0`, or `case 4: expected 1, got ZeroDivisionError`. Values are shown with `repr`.',
+        "type": "p",
+        "text": "Return `{\"passed\": 2, \"failed\": 1, \"report\": [...]}`. The report has one text for each **failed** case: `case 2: expected 5, got 6`, or `case 3: expected ValueError, got 0`, or `case 4: expected 1, got ZeroDivisionError`. Values are shown with `repr`."
       },
       {
-        type: "p",
-        text: "Then write `smallest_failing(function, inputs, good)`: among the lists in `inputs`, return the shortest one for which `good(function(list))` is False or which raises an error. For ties, the first. If none fails, `None`.",
-      },
+        "type": "p",
+        "text": "Then write `smallest_failing(function, inputs, good)`: among the lists in `inputs`, return the shortest one for which `good(function(list))` is False or which raises an error. For ties, the first. If none fails, `None`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'def run_tests(function, cases):\n    return {"passed": 0, "failed": 0, "report": []}\n\n\ndef smallest_failing(function, inputs, good):\n    return None\n',
+    "examples": [],
+    "starter": {
+      "main.py": "def run_tests(function, cases):\n    return {\"passed\": 0, \"failed\": 0, \"report\": []}\n\n\ndef smallest_failing(function, inputs, good):\n    return None\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A pass and a fail",
-        test: 'out = run_tests(lambda a, b: a + b, [((1, 2), 3), ((2, 2), 5)])\nexpect_equal(out, {"passed": 1, "failed": 1, "report": ["case 2: expected 5, got 4"]})\n',
+        "kind": "py",
+        "label": "A pass and a fail",
+        "test": "out = run_tests(lambda a, b: a + b, [((1, 2), 3), ((2, 2), 5)])\nexpect_equal(out, {\"passed\": 1, \"failed\": 1, \"report\": [\"case 2: expected 5, got 4\"]})\n"
       },
       {
-        kind: "py",
-        label: "The shortest that fails",
-        test: "expect_equal(smallest_failing(max, [[3, 1], [1], [], [2, 2]], lambda r: r > 1), [])",
-      },
+        "kind": "py",
+        "label": "The shortest that fails",
+        "test": "expect_equal(smallest_failing(max, [[3, 1], [1], [], [2, 2]], lambda r: r > 1), [])"
+      }
     ],
-    hints: [
+    "hints": [
       "Call it with `function(*inputs)`: the star hands in the parts of the tuple one by one.",
       "`isinstance(expected, type) and issubclass(expected, Exception)` tells you that an error is expected. `type(error).__name__` is its name.",
-      "`copy.deepcopy(inputs)` gives each test its own data, so a function that changes its list can't spoil the next one.",
+      "`copy.deepcopy(inputs)` gives each test its own data, so a function that changes its list can't spoil the next one."
     ],
-    flowchartRequired: false,
-    tags: ["testing", "exceptions"],
+    "flowchartRequired": false,
+    "tags": [
+      "testing",
+      "exceptions"
+    ]
   },
   {
-    id: "ai-zero-9-easy",
-    moduleId: "ai-zero-9",
-    difficulty: "easy",
-    title: "Task 2: Mark a Quiz",
-    language: "python",
-    statement: [
+    "id": "ai-zero-9-easy",
+    "moduleId": "ai-zero-9",
+    "difficulty": "easy",
+    "title": "Task 2: Mark a Quiz",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "`key` is a list of `(question, solution, points)`, `answers` a dictionary from question to answer. Write `mark_quiz(key, answers)` that returns `(points, most, wrong)`: the points reached, the points possible, and a list of the questions that were wrong or left out, in the order of the key.",
+        "type": "p",
+        "text": "`key` is a list of `(question, solution, points)`, `answers` a dictionary from question to answer. Write `mark_quiz(key, answers)` that returns `(points, most, wrong)`: the points reached, the points possible, and a list of the questions that were wrong or left out, in the order of the key."
       },
       {
-        type: "p",
-        text: "Capitals and spaces at the ends don't count.",
-      },
+        "type": "p",
+        "text": "Capitals and spaces at the ends don't count."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def mark_quiz(key, answers):\n    return 0, 0, []\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def mark_quiz(key, answers):\n    return 0, 0, []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two right, one wrong",
-        test: 'key = [("Capital of Kerala?", "Thiruvananthapuram", 2), ("7 x 8?", "56", 1), ("H2O?", "Water", 1)]\nexpect_equal(mark_quiz(key, {"Capital of Kerala?": " thiruvananthapuram", "7 x 8?": "54", "H2O?": "WATER "}), (3, 4, ["7 x 8?"]))\n',
-      },
+        "kind": "py",
+        "label": "Two right, one wrong",
+        "test": "key = [(\"Capital of Kerala?\", \"Thiruvananthapuram\", 2), (\"7 x 8?\", \"56\", 1), (\"H2O?\", \"Water\", 1)]\nexpect_equal(mark_quiz(key, {\"Capital of Kerala?\": \" thiruvananthapuram\", \"7 x 8?\": \"54\", \"H2O?\": \"WATER \"}), (3, 4, [\"7 x 8?\"]))\n"
+      }
     ],
-    hints: [
-      '`answers.get(question, "")` gives an empty answer for those left out.',
+    "hints": [
+      "`answers.get(question, \"\")` gives an empty answer for those left out.",
       "Bring both into the same form: `str(…).strip().lower()`.",
-      "Three names before the loop, one `if` inside.",
+      "Three names before the loop, one `if` inside."
     ],
-    flowchartRequired: false,
-    tags: ["project", "dictionaries"],
+    "flowchartRequired": false,
+    "tags": [
+      "project",
+      "dictionaries"
+    ]
   },
   {
-    id: "ai-zero-9-medium",
-    moduleId: "ai-zero-9",
-    difficulty: "medium",
-    title: "Task 3: A Month of Spending",
-    language: "python",
-    statement: [
+    "id": "ai-zero-9-medium",
+    "moduleId": "ai-zero-9",
+    "difficulty": "medium",
+    "title": "Task 3: A Month of Spending",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `summary(csv_text, limit)`. The text has a first line `date,what,kind,amount`, then one expense for each line. Return a dictionary:",
+        "type": "p",
+        "text": "Write `summary(csv_text, limit)`. The text has a first line `date,what,kind,amount`, then one expense for each line. Return a dictionary:"
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`total`: the sum, rounded to 2",
           "`by_kind`: `{kind: sum}`, the largest first (ties by name)",
           "`largest`: the `what` of the most expensive one, the first for ties, or None",
-          "`over_on`: the first date on which the sum so far is above `limit`, or None. Rows may be in any order, dates look like 2026-03-07",
-        ],
+          "`over_on`: the first date on which the sum so far is above `limit`, or None. Rows may be in any order, dates look like 2026-03-07"
+        ]
       },
       {
-        type: "p",
-        text: "`what` may contain commas, inside quotes, as Excel writes them.",
-      },
+        "type": "p",
+        "text": "`what` may contain commas, inside quotes, as Excel writes them."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'import csv\nimport io\n\n\ndef summary(csv_text, limit):\n    rows = list(csv.DictReader(io.StringIO(csv_text)))\n    return {"total": 0, "by_kind": {}, "largest": None, "over_on": None}\n',
+    "examples": [],
+    "starter": {
+      "main.py": "import csv\nimport io\n\n\ndef summary(csv_text, limit):\n    rows = list(csv.DictReader(io.StringIO(csv_text)))\n    return {\"total\": 0, \"by_kind\": {}, \"largest\": None, \"over_on\": None}\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A short month",
-        test: 'text = \'date,what,kind,amount\\n2026-03-05,"lunch, with tea",food,90\\n2026-03-02,bus,travel,120.50\\n2026-03-09,dinner,food,200\\n\'\nout = summary(text, 200)\nexpect_equal(out, {"total": 410.5, "by_kind": {"food": 290, "travel": 120.5}, "largest": "dinner", "over_on": "2026-03-05"})\nexpect_equal(list(out["by_kind"]), ["food", "travel"])\n',
-      },
+        "kind": "py",
+        "label": "A short month",
+        "test": "text = 'date,what,kind,amount\\n2026-03-05,\"lunch, with tea\",food,90\\n2026-03-02,bus,travel,120.50\\n2026-03-09,dinner,food,200\\n'\nout = summary(text, 200)\nexpect_equal(out, {\"total\": 410.5, \"by_kind\": {\"food\": 290, \"travel\": 120.5}, \"largest\": \"dinner\", \"over_on\": \"2026-03-05\"})\nexpect_equal(list(out[\"by_kind\"]), [\"food\", \"travel\"])\n"
+      }
     ],
-    hints: [
-      '`csv.DictReader` gives dictionaries, and every value is text: `float(row["amount"])`.',
-      'Dates written as year-month-day sort correctly as text. So `sorted(rows, key=lambda row: row["date"])` is enough.',
-      "For `over_on`, go through the sorted rows with a running sum and stop at the first that's above.",
+    "hints": [
+      "`csv.DictReader` gives dictionaries, and every value is text: `float(row[\"amount\"])`.",
+      "Dates written as year-month-day sort correctly as text. So `sorted(rows, key=lambda row: row[\"date\"])` is enough.",
+      "For `over_on`, go through the sorted rows with a running sum and stop at the first that's above."
     ],
-    flowchartRequired: false,
-    tags: ["project", "csv"],
+    "flowchartRequired": false,
+    "tags": [
+      "project",
+      "csv"
+    ]
   },
   {
-    id: "ai-zero-9-hard",
-    moduleId: "ai-zero-9",
-    difficulty: "hard",
-    title: "Task 4: A Text Adventure's Engine",
-    language: "python",
-    statement: [
+    "id": "ai-zero-9-hard",
+    "moduleId": "ai-zero-9",
+    "difficulty": "hard",
+    "title": "Task 4: A Text Adventure's Engine",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write the class-free engine of a small adventure. `world` maps a room to `{"exits": {direction: room}, "things": [...]}`. Write `play(world, start, commands)` that returns `(messages, room, bag)`. One message for each command:',
+        "type": "p",
+        "text": "Write the class-free engine of a small adventure. `world` maps a room to `{\"exits\": {direction: room}, \"things\": [...]}`. Write `play(world, start, commands)` that returns `(messages, room, bag)`. One message for each command:"
       },
       {
-        type: "list",
-        items: [
+        "type": "list",
+        "items": [
           "`go north`: `You are in the kitchen` or `You can't go north`",
           "`take lamp`: `You take the lamp` or `There's no lamp here`",
           "`drop lamp`: `You drop the lamp` or `You don't have a lamp`",
           "`look`: `kitchen: lamp, rope` (sorted) or `kitchen: nothing`",
-          "Everything else: `I don't understand: …` with the command as it was typed, without spaces at the ends",
-        ],
+          "Everything else: `I don't understand: …` with the command as it was typed, without spaces at the ends"
+        ]
       },
       {
-        type: "p",
-        text: "Capitals and extra spaces don't matter. `bag` is a sorted list. The world you're given must not change, so that a second game can start afresh.",
-      },
+        "type": "p",
+        "text": "Capitals and extra spaces don't matter. `bag` is a sorted list. The world you're given must not change, so that a second game can start afresh."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def play(world, start, commands):\n    return [], start, []\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def play(world, start, commands):\n    return [], start, []\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A short walk",
-        test: 'world = {"hall": {"exits": {"north": "kitchen"}, "things": []}, "kitchen": {"exits": {"south": "hall"}, "things": ["rope", "lamp"]}}\nout = play(world, "hall", ["look", "go north", "look", "take lamp", "go east"])\nexpect_equal(out, (["hall: nothing", "You are in the kitchen", "kitchen: lamp, rope", "You take the lamp", "You can\'t go east"], "kitchen", ["lamp"]))\n',
-      },
+        "kind": "py",
+        "label": "A short walk",
+        "test": "world = {\"hall\": {\"exits\": {\"north\": \"kitchen\"}, \"things\": []}, \"kitchen\": {\"exits\": {\"south\": \"hall\"}, \"things\": [\"rope\", \"lamp\"]}}\nout = play(world, \"hall\", [\"look\", \"go north\", \"look\", \"take lamp\", \"go east\"])\nexpect_equal(out, ([\"hall: nothing\", \"You are in the kitchen\", \"kitchen: lamp, rope\", \"You take the lamp\", \"You can't go east\"], \"kitchen\", [\"lamp\"]))\n"
+      }
     ],
-    hints: [
-      'Copy what changes: `things = {room: list(place["things"]) for room, place in world.items()}`.',
-      '`words = command.lower().split()`. Then `words == ["look"]`, or `len(words) == 2 and words[0] == "go"`, and so on.',
-      "Keep `room` and `bag` as two names, and append exactly one message for each command.",
+    "hints": [
+      "Copy what changes: `things = {room: list(place[\"things\"]) for room, place in world.items()}`.",
+      "`words = command.lower().split()`. Then `words == [\"look\"]`, or `len(words) == 2 and words[0] == \"go\"`, and so on.",
+      "Keep `room` and `bag` as two names, and append exactly one message for each command."
     ],
-    flowchartRequired: false,
-    tags: ["project", "state"],
+    "flowchartRequired": false,
+    "tags": [
+      "project",
+      "state"
+    ]
   },
   {
-    id: "ai-py-1-easy",
-    moduleId: "ai-py-1",
-    difficulty: "easy",
-    title: "Average Marks",
-    language: "python",
-    statement: [
+    "id": "ai-py-1-easy",
+    "moduleId": "ai-py-1",
+    "difficulty": "easy",
+    "title": "Average Marks",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `mean(values)` that returns the average of a list of numbers as a float.",
+        "type": "p",
+        "text": "Write `mean(values)` that returns the average of a list of numbers as a float."
       },
       {
-        type: "p",
-        text: "An empty list has no average: return `None` for it instead of crashing.",
-      },
+        "type": "p",
+        "text": "An empty list has no average: return `None` for it instead of crashing."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "mean([82, 67, 91])",
-        output: "80.0",
+        "input": "mean([82, 67, 91])",
+        "output": "80.0"
       },
       {
-        input: "mean([])",
-        output: "None",
-        explanation: "Nothing to average.",
-      },
+        "input": "mean([])",
+        "output": "None",
+        "explanation": "Nothing to average."
+      }
     ],
-    starter: {
-      "main.py":
-        "def mean(values):\n    # Return the average of values, or None for an empty list.\n    pass\n",
+    "starter": {
+      "main.py": "def mean(values):\n    # Return the average of values, or None for an empty list.\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Three marks average to 80.0",
-        test: "expect_close(mean([82, 67, 91]), 80.0)",
+        "kind": "py",
+        "label": "Three marks average to 80.0",
+        "test": "expect_close(mean([82, 67, 91]), 80.0)"
       },
       {
-        kind: "py",
-        label: "An empty list gives None",
-        test: "check(mean([]) is None, got=shown(mean([])), expected='None')",
-      },
+        "kind": "py",
+        "label": "An empty list gives None",
+        "test": "check(mean([]) is None, got=shown(mean([])), expected='None')"
+      }
     ],
-    hints: [
+    "hints": [
       "The average is the total divided by how many values there are.",
       "Check for the empty list first, before dividing, so you never divide by zero.",
-      "sum() gives the total and len() gives the count; dividing two ints with / already gives a float.",
+      "sum() gives the total and len() gives the count; dividing two ints with / already gives a float."
     ],
-    flowchartRequired: false,
-    tags: ["basics", "aggregation"],
+    "flowchartRequired": false,
+    "tags": [
+      "basics",
+      "aggregation"
+    ]
   },
   {
-    id: "ai-py-1-medium",
-    moduleId: "ai-py-1",
-    difficulty: "medium",
-    title: "Grade Bands",
-    language: "python",
-    statement: [
+    "id": "ai-py-1-medium",
+    "moduleId": "ai-py-1",
+    "difficulty": "medium",
+    "title": "Grade Bands",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `band(score)` that turns a score from 0 to 100 into a grade band: **A** for 85 and above, **B** for 70 to 84, **C** for 50 to 69 and **F** below 50.",
+        "type": "p",
+        "text": "Write `band(score)` that turns a score from 0 to 100 into a grade band: **A** for 85 and above, **B** for 70 to 84, **C** for 50 to 69 and **F** below 50."
       },
       {
-        type: "p",
-        text: "A score outside 0 to 100 is a data error: raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "A score outside 0 to 100 is a data error: raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "band(91)",
-        output: "'A'",
+        "input": "band(91)",
+        "output": "'A'"
       },
       {
-        input: "band(70)",
-        output: "'B'",
-        explanation: "70 is the bottom of B.",
+        "input": "band(70)",
+        "output": "'B'",
+        "explanation": "70 is the bottom of B."
       },
       {
-        input: "band(101)",
-        output: "ValueError",
-      },
+        "input": "band(101)",
+        "output": "ValueError"
+      }
     ],
-    starter: {
-      "main.py": "def band(score):\n    pass\n",
+    "starter": {
+      "main.py": "def band(score):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "91 is an A",
-        test: "expect_equal(band(91), 'A')",
+        "kind": "py",
+        "label": "91 is an A",
+        "test": "expect_equal(band(91), 'A')"
       },
       {
-        kind: "py",
-        label: "70 is a B, the bottom of the band",
-        test: "expect_equal(band(70), 'B')",
+        "kind": "py",
+        "label": "70 is a B, the bottom of the band",
+        "test": "expect_equal(band(70), 'B')"
       },
       {
-        kind: "py",
-        label: "A score over 100 raises ValueError",
-        test: 'try:\n    band(101)\nexcept ValueError:\n    pass\nelse:\n    check(False, "band(101) should raise ValueError", expected="ValueError", got="no error")\n',
-      },
+        "kind": "py",
+        "label": "A score over 100 raises ValueError",
+        "test": "try:\n    band(101)\nexcept ValueError:\n    pass\nelse:\n    check(False, \"band(101) should raise ValueError\", expected=\"ValueError\", got=\"no error\")\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Check the invalid scores first, then go from the highest band down.",
       "Once you've ruled out 85 and above, the next test only needs to be `score >= 70`.",
-      '`raise ValueError("score must be 0 to 100")` stops the function with an error.',
+      "`raise ValueError(\"score must be 0 to 100\")` stops the function with an error."
     ],
-    flowchartRequired: false,
-    tags: ["conditionals", "validation"],
+    "flowchartRequired": false,
+    "tags": [
+      "conditionals",
+      "validation"
+    ]
   },
   {
-    id: "ai-py-1-hard",
-    moduleId: "ai-py-1",
-    difficulty: "hard",
-    title: "Longest Practice Streak",
-    language: "python",
-    statement: [
+    "id": "ai-py-1-hard",
+    "moduleId": "ai-py-1",
+    "difficulty": "hard",
+    "title": "Longest Practice Streak",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "A student logs whether they practised each day as a list of booleans. Write `longest_streak(days)` that returns the length of the longest run of consecutive `True` days.",
+        "type": "p",
+        "text": "A student logs whether they practised each day as a list of booleans. Write `longest_streak(days)` that returns the length of the longest run of consecutive `True` days."
       },
       {
-        type: "p",
-        text: "Then write `current_streak(days)`: the run of `True` days ending on the last day (0 if they skipped the last day).",
-      },
+        "type": "p",
+        "text": "Then write `current_streak(days)`: the run of `True` days ending on the last day (0 if they skipped the last day)."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "longest_streak([True, True, False, True, True, True])",
-        output: "3",
+        "input": "longest_streak([True, True, False, True, True, True])",
+        "output": "3"
       },
       {
-        input: "current_streak([True, False, True, True])",
-        output: "2",
-      },
+        "input": "current_streak([True, False, True, True])",
+        "output": "2"
+      }
     ],
-    starter: {
-      "main.py": "def longest_streak(days):\n    pass\n\n\ndef current_streak(days):\n    pass\n",
+    "starter": {
+      "main.py": "def longest_streak(days):\n    pass\n\n\ndef current_streak(days):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The longest run is 3",
-        test: "expect_equal(longest_streak([True, True, False, True, True, True]), 3)",
+        "kind": "py",
+        "label": "The longest run is 3",
+        "test": "expect_equal(longest_streak([True, True, False, True, True, True]), 3)"
       },
       {
-        kind: "py",
-        label: "The current run is 2",
-        test: "expect_equal(current_streak([True, False, True, True]), 2)",
-      },
+        "kind": "py",
+        "label": "The current run is 2",
+        "test": "expect_equal(current_streak([True, False, True, True]), 2)"
+      }
     ],
-    hints: [
+    "hints": [
       "Walk through the days keeping two numbers: the run you're in now, and the best run so far.",
       "On a True day the current run grows by one; on a False day it goes back to 0. Update the best after each True.",
-      "For the current streak, walk backwards from the end and stop at the first False.",
+      "For the current streak, walk backwards from the end and stop at the first False."
     ],
-    flowchartRequired: false,
-    tags: ["loops", "accumulators"],
+    "flowchartRequired": false,
+    "tags": [
+      "loops",
+      "accumulators"
+    ]
   },
   {
-    id: "ai-py-2-easy",
-    moduleId: "ai-py-2",
-    difficulty: "easy",
-    title: "Min-max Scaling",
-    language: "python",
-    statement: [
+    "id": "ai-py-2-easy",
+    "moduleId": "ai-py-2",
+    "difficulty": "easy",
+    "title": "Min-max Scaling",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Models learn faster when every feature is on the same scale. Write `minmax(values)` that maps a list of numbers to the range 0 to 1: the smallest becomes 0.0, the largest 1.0, and everything else in proportion.",
+        "type": "p",
+        "text": "Models learn faster when every feature is on the same scale. Write `minmax(values)` that maps a list of numbers to the range 0 to 1: the smallest becomes 0.0, the largest 1.0, and everything else in proportion."
       },
       {
-        type: "p",
-        text: "If every value is the same, return a list of 0.0s of the same length (there's no spread to scale).",
+        "type": "p",
+        "text": "If every value is the same, return a list of 0.0s of the same length (there's no spread to scale)."
       },
       {
-        type: "formula",
-        text: "x′ = (x − min) / (max − min)",
-      },
+        "type": "formula",
+        "text": "x′ = (x − min) / (max − min)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "minmax([10, 20, 30])",
-        output: "[0.0, 0.5, 1.0]",
+        "input": "minmax([10, 20, 30])",
+        "output": "[0.0, 0.5, 1.0]"
       },
       {
-        input: "minmax([5, 5])",
-        output: "[0.0, 0.0]",
-      },
+        "input": "minmax([5, 5])",
+        "output": "[0.0, 0.0]"
+      }
     ],
-    starter: {
-      "main.py": "def minmax(values):\n    pass\n",
+    "starter": {
+      "main.py": "def minmax(values):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "10, 20, 30 become 0, 0.5 and 1",
-        test: "expect_close(minmax([10, 20, 30]), [0.0, 0.5, 1.0])",
+        "kind": "py",
+        "label": "10, 20, 30 become 0, 0.5 and 1",
+        "test": "expect_close(minmax([10, 20, 30]), [0.0, 0.5, 1.0])"
       },
       {
-        kind: "py",
-        label: "Equal values become zeros",
-        test: "expect_close(minmax([5, 5]), [0.0, 0.0])",
-      },
+        "kind": "py",
+        "label": "Equal values become zeros",
+        "test": "expect_close(minmax([5, 5]), [0.0, 0.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Find the smallest and largest once, before the loop.",
       "Handle the case where the largest equals the smallest before dividing.",
-      "A list comprehension builds the scaled list in one line; an empty list needs checking first, since min([]) fails.",
+      "A list comprehension builds the scaled list in one line; an empty list needs checking first, since min([]) fails."
     ],
-    flowchartRequired: false,
-    tags: ["functions", "feature scaling"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions",
+      "feature scaling"
+    ]
   },
   {
-    id: "ai-py-2-medium",
-    moduleId: "ai-py-2",
-    difficulty: "medium",
-    title: "Clip Outliers Safely",
-    language: "python",
-    statement: [
+    "id": "ai-py-2-medium",
+    "moduleId": "ai-py-2",
+    "difficulty": "medium",
+    "title": "Clip Outliers Safely",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "One mistyped reading (a temperature of 4000) can wreck a model. Write `clip(values, low, high)` that returns a **new** list where anything below `low` becomes `low` and anything above `high` becomes `high`.",
+        "type": "p",
+        "text": "One mistyped reading (a temperature of 4000) can wreck a model. Write `clip(values, low, high)` that returns a **new** list where anything below `low` becomes `low` and anything above `high` becomes `high`."
       },
       {
-        type: "p",
-        text: "The list you're given must not change, and if `low > high` raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "The list you're given must not change, and if `low > high` raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "clip([12, 4000, -50, 30], 0, 50)",
-        output: "[12, 50, 0, 30]",
-      },
+        "input": "clip([12, 4000, -50, 30], 0, 50)",
+        "output": "[12, 50, 0, 30]"
+      }
     ],
-    starter: {
-      "main.py": "def clip(values, low, high):\n    pass\n",
+    "starter": {
+      "main.py": "def clip(values, low, high):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Out-of-range values are pulled in",
-        test: "expect_equal(clip([12, 4000, -50, 30], 0, 50), [12, 50, 0, 30])",
+        "kind": "py",
+        "label": "Out-of-range values are pulled in",
+        "test": "expect_equal(clip([12, 4000, -50, 30], 0, 50), [12, 50, 0, 30])"
       },
       {
-        kind: "py",
-        label: "The original list is unchanged",
-        test: "v = [1, 99]; clip(v, 0, 10); expect_equal(v, [1, 99])",
-      },
+        "kind": "py",
+        "label": "The original list is unchanged",
+        "test": "v = [1, 99]; clip(v, 0, 10); expect_equal(v, [1, 99])"
+      }
     ],
-    hints: [
+    "hints": [
       "Build a new list instead of assigning into values[i].",
       "For each value, the clipped value is the bigger of low and the smaller of value and high.",
-      "`max(low, min(v, high))` clips one value; check low <= high first.",
+      "`max(low, min(v, high))` clips one value; check low <= high first."
     ],
-    flowchartRequired: false,
-    tags: ["functions", "outliers", "immutability"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions",
+      "outliers",
+      "immutability"
+    ]
   },
   {
-    id: "ai-py-2-hard",
-    moduleId: "ai-py-2",
-    difficulty: "hard",
-    title: "Moving Average",
-    language: "python",
-    statement: [
+    "id": "ai-py-2-hard",
+    "moduleId": "ai-py-2",
+    "difficulty": "hard",
+    "title": "Moving Average",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Daily sales jump around; a moving average shows the trend. Write `moving_average(values, k)` that returns the average of each window of `k` consecutive values, as floats.",
+        "type": "p",
+        "text": "Daily sales jump around; a moving average shows the trend. Write `moving_average(values, k)` that returns the average of each window of `k` consecutive values, as floats."
       },
       {
-        type: "p",
-        text: "There are n − k + 1 windows. If `k` is less than 1 or greater than the number of values, raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "There are n − k + 1 windows. If `k` is less than 1 or greater than the number of values, raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "moving_average([10, 20, 30, 40], 3)",
-        output: "[20.0, 30.0]",
+        "input": "moving_average([10, 20, 30, 40], 3)",
+        "output": "[20.0, 30.0]"
       },
       {
-        input: "moving_average([5, 7], 1)",
-        output: "[5.0, 7.0]",
-      },
+        "input": "moving_average([5, 7], 1)",
+        "output": "[5.0, 7.0]"
+      }
     ],
-    starter: {
-      "main.py": "def moving_average(values, k):\n    pass\n",
+    "starter": {
+      "main.py": "def moving_average(values, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Windows of 3",
-        test: "expect_close(moving_average([10, 20, 30, 40], 3), [20.0, 30.0])",
+        "kind": "py",
+        "label": "Windows of 3",
+        "test": "expect_close(moving_average([10, 20, 30, 40], 3), [20.0, 30.0])"
       },
       {
-        kind: "py",
-        label: "A window of 1 is the values themselves",
-        test: "expect_close(moving_average([5, 7], 1), [5.0, 7.0])",
-      },
+        "kind": "py",
+        "label": "A window of 1 is the values themselves",
+        "test": "expect_close(moving_average([5, 7], 1), [5.0, 7.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Count the windows first: with n values and window k there are n - k + 1 of them.",
       "Re-adding k numbers for every window is slow on long lists. Keep a running sum instead.",
-      "Start with the sum of the first k values; for each next window add the new value and subtract the one that left.",
+      "Start with the sum of the first k values; for each next window add the new value and subtract the one that left."
     ],
-    flowchartRequired: false,
-    tags: ["functions", "sliding window", "time series"],
+    "flowchartRequired": false,
+    "tags": [
+      "functions",
+      "sliding window",
+      "time series"
+    ]
   },
   {
-    id: "ai-py-3-easy",
-    moduleId: "ai-py-3",
-    difficulty: "easy",
-    title: "Word Counts",
-    language: "python",
-    statement: [
+    "id": "ai-py-3-easy",
+    "moduleId": "ai-py-3",
+    "difficulty": "easy",
+    "title": "Word Counts",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `word_counts(text)` that returns a dict mapping each word to how many times it appears. Words are separated by whitespace, compared in lower case, with the punctuation `.,!?;:` removed from their ends.",
-      },
+        "type": "p",
+        "text": "Write `word_counts(text)` that returns a dict mapping each word to how many times it appears. Words are separated by whitespace, compared in lower case, with the punctuation `.,!?;:` removed from their ends."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'word_counts("The model, the DATA!")',
-        output: "{'the': 2, 'model': 1, 'data': 1}",
-      },
+        "input": "word_counts(\"The model, the DATA!\")",
+        "output": "{'the': 2, 'model': 1, 'data': 1}"
+      }
     ],
-    starter: {
-      "main.py": "def word_counts(text):\n    pass\n",
+    "starter": {
+      "main.py": "def word_counts(text):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Counts ignore case and punctuation",
-        test: "expect_equal(word_counts('The model, the DATA!'), {'the': 2, 'model': 1, 'data': 1})",
-      },
+        "kind": "py",
+        "label": "Counts ignore case and punctuation",
+        "test": "expect_equal(word_counts('The model, the DATA!'), {'the': 2, 'model': 1, 'data': 1})"
+      }
     ],
-    hints: [
+    "hints": [
       "`text.split()` with no argument splits on any whitespace and drops empty pieces.",
       "`word.strip('.,!?;:')` removes those characters from both ends only.",
-      "Lower-case each word, skip it if stripping left nothing, then count with d.get(word, 0) + 1.",
+      "Lower-case each word, skip it if stripping left nothing, then count with d.get(word, 0) + 1."
     ],
-    flowchartRequired: false,
-    tags: ["dicts", "text", "nlp basics"],
+    "flowchartRequired": false,
+    "tags": [
+      "dicts",
+      "text",
+      "nlp basics"
+    ]
   },
   {
-    id: "ai-py-3-medium",
-    moduleId: "ai-py-3",
-    difficulty: "medium",
-    title: "Group by and Total",
-    language: "python",
-    statement: [
+    "id": "ai-py-3-medium",
+    "moduleId": "ai-py-3",
+    "difficulty": "medium",
+    "title": "Group by and Total",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `group_totals(rows, key, value)` where `rows` is a list of dicts. Return a dict mapping each distinct `row[key]` to the sum of `row[value]` over its rows.",
+        "type": "p",
+        "text": "Write `group_totals(rows, key, value)` where `rows` is a list of dicts. Return a dict mapping each distinct `row[key]` to the sum of `row[value]` over its rows."
       },
       {
-        type: "p",
-        text: "Rows missing either field are skipped, not counted.",
-      },
+        "type": "p",
+        "text": "Rows missing either field are skipped, not counted."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input:
-          'group_totals([{"city": "Pune", "sales": 120}, {"city": "Delhi", "sales": 90}, {"city": "Pune", "sales": 60}], "city", "sales")',
-        output: "{'Pune': 180, 'Delhi': 90}",
-      },
+        "input": "group_totals([{\"city\": \"Pune\", \"sales\": 120}, {\"city\": \"Delhi\", \"sales\": 90}, {\"city\": \"Pune\", \"sales\": 60}], \"city\", \"sales\")",
+        "output": "{'Pune': 180, 'Delhi': 90}"
+      }
     ],
-    starter: {
-      "main.py": "def group_totals(rows, key, value):\n    pass\n",
+    "starter": {
+      "main.py": "def group_totals(rows, key, value):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Sales add up per city",
-        test: 'expect_equal(group_totals([{"city": "Pune", "sales": 120}, {"city": "Delhi", "sales": 90}, {"city": "Pune", "sales": 60}], "city", "sales"), {"Pune": 180, "Delhi": 90})',
-      },
+        "kind": "py",
+        "label": "Sales add up per city",
+        "test": "expect_equal(group_totals([{\"city\": \"Pune\", \"sales\": 120}, {\"city\": \"Delhi\", \"sales\": 90}, {\"city\": \"Pune\", \"sales\": 60}], \"city\", \"sales\"), {\"Pune\": 180, \"Delhi\": 90})"
+      }
     ],
-    hints: [
+    "hints": [
       "Start with an empty dict and add each row's value to its group's total.",
       "`totals.get(group, 0) + amount` works whether the group has been seen or not.",
-      "Check `key in row and value in row` before using a row.",
+      "Check `key in row and value in row` before using a row."
     ],
-    flowchartRequired: false,
-    tags: ["dicts", "group by", "aggregation"],
+    "flowchartRequired": false,
+    "tags": [
+      "dicts",
+      "group by",
+      "aggregation"
+    ]
   },
   {
-    id: "ai-py-3-hard",
-    moduleId: "ai-py-3",
-    difficulty: "hard",
-    title: "Top K Most Frequent",
-    language: "python",
-    statement: [
+    "id": "ai-py-3-hard",
+    "moduleId": "ai-py-3",
+    "difficulty": "hard",
+    "title": "Top K Most Frequent",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `top_k(items, k)` that returns the `k` most common items as a list of `(item, count)` tuples, most common first. Ties are broken alphabetically (A before B).",
+        "type": "p",
+        "text": "Write `top_k(items, k)` that returns the `k` most common items as a list of `(item, count)` tuples, most common first. Ties are broken alphabetically (A before B)."
       },
       {
-        type: "p",
-        text: "If there are fewer than `k` distinct items, return them all. `k` of 0 or less gives an empty list.",
-      },
+        "type": "p",
+        "text": "If there are fewer than `k` distinct items, return them all. `k` of 0 or less gives an empty list."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'top_k(["ml", "dl", "ml", "nlp", "dl", "ml"], 2)',
-        output: "[('ml', 3), ('dl', 2)]",
+        "input": "top_k([\"ml\", \"dl\", \"ml\", \"nlp\", \"dl\", \"ml\"], 2)",
+        "output": "[('ml', 3), ('dl', 2)]"
       },
       {
-        input: 'top_k(["b", "a"], 5)',
-        output: "[('a', 1), ('b', 1)]",
-        explanation: "A tie, so alphabetical.",
-      },
+        "input": "top_k([\"b\", \"a\"], 5)",
+        "output": "[('a', 1), ('b', 1)]",
+        "explanation": "A tie, so alphabetical."
+      }
     ],
-    starter: {
-      "main.py": "def top_k(items, k):\n    pass\n",
+    "starter": {
+      "main.py": "def top_k(items, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The two most common",
-        test: 'expect_equal(top_k(["ml", "dl", "ml", "nlp", "dl", "ml"], 2), [("ml", 3), ("dl", 2)])',
+        "kind": "py",
+        "label": "The two most common",
+        "test": "expect_equal(top_k([\"ml\", \"dl\", \"ml\", \"nlp\", \"dl\", \"ml\"], 2), [(\"ml\", 3), (\"dl\", 2)])"
       },
       {
-        kind: "py",
-        label: "Ties go alphabetically",
-        test: 'expect_equal(top_k(["b", "a"], 5), [("a", 1), ("b", 1)])',
-      },
+        "kind": "py",
+        "label": "Ties go alphabetically",
+        "test": "expect_equal(top_k([\"b\", \"a\"], 5), [(\"a\", 1), (\"b\", 1)])"
+      }
     ],
-    hints: [
+    "hints": [
       "Count first (a dict or collections.Counter), then sort.",
       "Sort by a key that's a tuple: biggest count first, then the item.",
-      "`sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:k]`; guard k <= 0.",
+      "`sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:k]`; guard k <= 0."
     ],
-    flowchartRequired: false,
-    tags: ["counting", "sorting"],
+    "flowchartRequired": false,
+    "tags": [
+      "counting",
+      "sorting"
+    ]
   },
   {
-    id: "ai-mth-1-easy",
-    moduleId: "ai-mth-1",
-    difficulty: "easy",
-    title: "The Length of a Vector",
-    language: "python",
-    statement: [
+    "id": "ai-mth-1-easy",
+    "moduleId": "ai-mth-1",
+    "difficulty": "easy",
+    "title": "The Length of a Vector",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `norm(v)` that returns the Euclidean length of a vector (a list or NumPy array) as a float, using arithmetic rather than `np.linalg`.",
+        "type": "p",
+        "text": "Write `norm(v)` that returns the Euclidean length of a vector (a list or NumPy array) as a float, using arithmetic rather than `np.linalg`."
       },
       {
-        type: "formula",
-        text: "‖v‖ = √(v₁² + … + vₙ²)",
-      },
+        "type": "formula",
+        "text": "‖v‖ = √(v₁² + … + vₙ²)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "norm([3, 4])",
-        output: "5.0",
-      },
+        "input": "norm([3, 4])",
+        "output": "5.0"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef norm(v):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef norm(v):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "(3, 4) has length 5",
-        test: "expect_close(norm([3, 4]), 5.0)",
+        "kind": "py",
+        "label": "(3, 4) has length 5",
+        "test": "expect_close(norm([3, 4]), 5.0)"
       },
       {
-        kind: "py",
-        label: "Written with arithmetic",
-        test: "check('linalg' not in source and 'norm(' not in source.replace('def norm(', ''), 'Write it with arithmetic, without np.linalg')",
-      },
+        "kind": "py",
+        "label": "Written with arithmetic",
+        "test": "check('linalg' not in source and 'norm(' not in source.replace('def norm(', ''), 'Write it with arithmetic, without np.linalg')"
+      }
     ],
-    hints: [
+    "hints": [
       "Square each part, add the squares, then take the square root.",
       "np.asarray(v, dtype=float) lets you treat lists and arrays the same way.",
-      "float(np.sqrt(np.sum(x ** 2))) once x is an array.",
+      "float(np.sqrt(np.sum(x ** 2))) once x is an array."
     ],
-    flowchartRequired: false,
-    tags: ["vectors", "norms"],
+    "flowchartRequired": false,
+    "tags": [
+      "vectors",
+      "norms"
+    ]
   },
   {
-    id: "ai-mth-1-medium",
-    moduleId: "ai-mth-1",
-    difficulty: "medium",
-    title: "Two Ways to Measure Distance",
-    language: "python",
-    statement: [
+    "id": "ai-mth-1-medium",
+    "moduleId": "ai-mth-1",
+    "difficulty": "medium",
+    "title": "Two Ways to Measure Distance",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `euclidean(a, b)` and `manhattan(a, b)` for two vectors of the same length. If the lengths differ, both raise `ValueError`.",
+        "type": "p",
+        "text": "Write `euclidean(a, b)` and `manhattan(a, b)` for two vectors of the same length. If the lengths differ, both raise `ValueError`."
       },
       {
-        type: "formula",
-        text: "euclidean = √Σ(aᵢ − bᵢ)²     manhattan = Σ|aᵢ − bᵢ|",
-      },
+        "type": "formula",
+        "text": "euclidean = √Σ(aᵢ − bᵢ)²     manhattan = Σ|aᵢ − bᵢ|"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "euclidean([1, 2], [4, 6])",
-        output: "5.0",
+        "input": "euclidean([1, 2], [4, 6])",
+        "output": "5.0"
       },
       {
-        input: "manhattan([1, 2], [4, 6])",
-        output: "7.0",
-      },
+        "input": "manhattan([1, 2], [4, 6])",
+        "output": "7.0"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef euclidean(a, b):\n    pass\n\n\ndef manhattan(a, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef euclidean(a, b):\n    pass\n\n\ndef manhattan(a, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Euclidean distance is 5",
-        test: "expect_close(euclidean([1, 2], [4, 6]), 5.0)",
+        "kind": "py",
+        "label": "Euclidean distance is 5",
+        "test": "expect_close(euclidean([1, 2], [4, 6]), 5.0)"
       },
       {
-        kind: "py",
-        label: "Manhattan distance is 7",
-        test: "expect_close(manhattan([1, 2], [4, 6]), 7.0)",
-      },
+        "kind": "py",
+        "label": "Manhattan distance is 7",
+        "test": "expect_close(manhattan([1, 2], [4, 6]), 7.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "Both start the same way: the difference a - b, part by part.",
       "Compare len(a) and len(b) first, and raise if they differ.",
-      "Euclidean: sqrt of the sum of squared differences. Manhattan: sum of absolute differences.",
+      "Euclidean: sqrt of the sum of squared differences. Manhattan: sum of absolute differences."
     ],
-    flowchartRequired: false,
-    tags: ["vectors", "distance"],
+    "flowchartRequired": false,
+    "tags": [
+      "vectors",
+      "distance"
+    ]
   },
   {
-    id: "ai-mth-1-hard",
-    moduleId: "ai-mth-1",
-    difficulty: "hard",
-    title: "Nearest Neighbour, Without a Loop",
-    language: "python",
-    statement: [
+    "id": "ai-mth-1-hard",
+    "moduleId": "ai-mth-1",
+    "difficulty": "hard",
+    "title": "Nearest Neighbour, Without a Loop",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `nearest(query, points)` where `points` is an (n × d) array and `query` has d parts. Return the **index** of the row closest to the query by Euclidean distance; on a tie, the smallest index.",
+        "type": "p",
+        "text": "Write `nearest(query, points)` where `points` is an (n × d) array and `query` has d parts. Return the **index** of the row closest to the query by Euclidean distance; on a tie, the smallest index."
       },
       {
-        type: "p",
-        text: "Then write `k_nearest(query, points, k)` returning the indices of the k closest rows, closest first (ties by smallest index). Use NumPy on whole arrays: no Python loop over the rows.",
-      },
+        "type": "p",
+        "text": "Then write `k_nearest(query, points, k)` returning the indices of the k closest rows, closest first (ties by smallest index). Use NumPy on whole arrays: no Python loop over the rows."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "nearest([1, 2], [[1, 1], [4, 5], [0, 3]])",
-        output: "0",
-        explanation: "Row 0 is 1 away; row 2 is √2 away.",
-      },
+        "input": "nearest([1, 2], [[1, 1], [4, 5], [0, 3]])",
+        "output": "0",
+        "explanation": "Row 0 is 1 away; row 2 is √2 away."
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef nearest(query, points):\n    pass\n\n\ndef k_nearest(query, points, k):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef nearest(query, points):\n    pass\n\n\ndef k_nearest(query, points, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Finds the closest row",
-        test: "expect_equal(nearest([1, 2], [[1, 1], [4, 5], [0, 3]]), 0)",
+        "kind": "py",
+        "label": "Finds the closest row",
+        "test": "expect_equal(nearest([1, 2], [[1, 1], [4, 5], [0, 3]]), 0)"
       },
       {
-        kind: "py",
-        label: "The three closest, in order",
-        test: "expect_equal(list(k_nearest([0, 0], [[3, 3], [1, 0], [0, 2], [5, 5]], 3)), [1, 2, 0])",
-      },
+        "kind": "py",
+        "label": "The three closest, in order",
+        "test": "expect_equal(list(k_nearest([0, 0], [[3, 3], [1, 0], [0, 2], [5, 5]], 3)), [1, 2, 0])"
+      }
     ],
-    hints: [
+    "hints": [
       "points - query subtracts the query from every row at once.",
       "Square, then sum along axis=1 to get one squared distance per row. (No need for the square root to compare.)",
-      "np.argmin gives the first smallest; np.argsort(d, kind='stable')[:k] keeps ties in index order.",
+      "np.argmin gives the first smallest; np.argsort(d, kind='stable')[:k] keeps ties in index order."
     ],
-    flowchartRequired: false,
-    tags: ["vectors", "broadcasting", "knn"],
+    "flowchartRequired": false,
+    "tags": [
+      "vectors",
+      "broadcasting",
+      "knn"
+    ]
   },
   {
-    id: "ai-mth-2-easy",
-    moduleId: "ai-mth-2",
-    difficulty: "easy",
-    title: "Dot Product by Hand",
-    language: "python",
-    statement: [
+    "id": "ai-mth-2-easy",
+    "moduleId": "ai-mth-2",
+    "difficulty": "easy",
+    "title": "Dot Product by Hand",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `dot(a, b)`: multiply matching parts and add them, without `np.dot`, `@` or `np.inner`. Different lengths raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `dot(a, b)`: multiply matching parts and add them, without `np.dot`, `@` or `np.inner`. Different lengths raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "dot([2, 1], [1, 3])",
-        output: "5.0",
-      },
+        "input": "dot([2, 1], [1, 3])",
+        "output": "5.0"
+      }
     ],
-    starter: {
-      "main.py": "def dot(a, b):\n    pass\n",
+    "starter": {
+      "main.py": "def dot(a, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "(2, 1) · (1, 3) = 5",
-        test: "expect_close(dot([2, 1], [1, 3]), 5.0)",
+        "kind": "py",
+        "label": "(2, 1) · (1, 3) = 5",
+        "test": "expect_close(dot([2, 1], [1, 3]), 5.0)"
       },
       {
-        kind: "py",
-        label: "Written by hand",
-        test: "check('@' not in source and 'np.dot' not in source and 'inner' not in source, 'Multiply and add yourself')",
-      },
+        "kind": "py",
+        "label": "Written by hand",
+        "test": "check('@' not in source and 'np.dot' not in source and 'inner' not in source, 'Multiply and add yourself')"
+      }
     ],
-    hints: [
+    "hints": [
       "Walk both lists together with zip.",
       "Multiply each pair and keep a running total.",
-      "sum(x * y for x, y in zip(a, b)), after checking the lengths match.",
+      "sum(x * y for x, y in zip(a, b)), after checking the lengths match."
     ],
-    flowchartRequired: false,
-    tags: ["vectors", "dot product"],
+    "flowchartRequired": false,
+    "tags": [
+      "vectors",
+      "dot product"
+    ]
   },
   {
-    id: "ai-mth-2-medium",
-    moduleId: "ai-mth-2",
-    difficulty: "medium",
-    title: "Cosine Similarity",
-    language: "python",
-    statement: [
+    "id": "ai-mth-2-medium",
+    "moduleId": "ai-mth-2",
+    "difficulty": "medium",
+    "title": "Cosine Similarity",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `cosine(a, b)`: the dot product divided by both lengths, a number from −1 to 1. If either vector is all zeros, return `0.0`.",
+        "type": "p",
+        "text": "Write `cosine(a, b)`: the dot product divided by both lengths, a number from −1 to 1. If either vector is all zeros, return `0.0`."
       },
       {
-        type: "formula",
-        text: "cos(a, b) = (a · b) / (‖a‖ ‖b‖)",
-      },
+        "type": "formula",
+        "text": "cos(a, b) = (a · b) / (‖a‖ ‖b‖)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "cosine([1, 0], [5, 0])",
-        output: "1.0",
-        explanation: "Same direction, whatever the length.",
+        "input": "cosine([1, 0], [5, 0])",
+        "output": "1.0",
+        "explanation": "Same direction, whatever the length."
       },
       {
-        input: "cosine([1, 0], [0, 2])",
-        output: "0.0",
-      },
+        "input": "cosine([1, 0], [0, 2])",
+        "output": "0.0"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef cosine(a, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef cosine(a, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Same direction gives 1",
-        test: "expect_close(cosine([1, 0], [5, 0]), 1.0)",
+        "kind": "py",
+        "label": "Same direction gives 1",
+        "test": "expect_close(cosine([1, 0], [5, 0]), 1.0)"
       },
       {
-        kind: "py",
-        label: "Right angle gives 0",
-        test: "expect_close(cosine([1, 0], [0, 2]), 0.0)",
-      },
+        "kind": "py",
+        "label": "Right angle gives 0",
+        "test": "expect_close(cosine([1, 0], [0, 2]), 0.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "You need three numbers: a · b, the length of a, the length of b.",
       "If either length is 0, return 0.0 before dividing.",
-      "With arrays: float(a @ b / (np.sqrt(a @ a) * np.sqrt(b @ b))).",
+      "With arrays: float(a @ b / (np.sqrt(a @ a) * np.sqrt(b @ b)))."
     ],
-    flowchartRequired: false,
-    tags: ["vectors", "similarity", "search"],
+    "flowchartRequired": false,
+    "tags": [
+      "vectors",
+      "similarity",
+      "search"
+    ]
   },
   {
-    id: "ai-mth-2-hard",
-    moduleId: "ai-mth-2",
-    difficulty: "hard",
-    title: "Rank Documents for a Query",
-    language: "python",
-    statement: [
+    "id": "ai-mth-2-hard",
+    "moduleId": "ai-mth-2",
+    "difficulty": "hard",
+    "title": "Rank Documents for a Query",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "You have a query vector and a matrix of document vectors, one row each. Write `rank(query, docs, k)` returning the indices of the `k` most similar documents by cosine similarity, most similar first; ties by smallest index. Rows that are all zeros score 0.",
+        "type": "p",
+        "text": "You have a query vector and a matrix of document vectors, one row each. Write `rank(query, docs, k)` returning the indices of the `k` most similar documents by cosine similarity, most similar first; ties by smallest index. Rows that are all zeros score 0."
       },
       {
-        type: "p",
-        text: "Also write `project(a, b)`: the projection of a onto b (raise `ValueError` if b is all zeros).",
+        "type": "p",
+        "text": "Also write `project(a, b)`: the projection of a onto b (raise `ValueError` if b is all zeros)."
       },
       {
-        type: "formula",
-        text: "proj_b(a) = ((a · b) / (b · b)) b",
-      },
+        "type": "formula",
+        "text": "proj_b(a) = ((a · b) / (b · b)) b"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "rank([1, 1, 0], [[3, 2, 0], [0, 0, 5], [1, 0.5, 0.5]], 2)",
-        output: "[0, 2]",
+        "input": "rank([1, 1, 0], [[3, 2, 0], [0, 0, 5], [1, 0.5, 0.5]], 2)",
+        "output": "[0, 2]"
       },
       {
-        input: "project([2, 2], [1, 0])",
-        output: "[2.0, 0.0]",
-      },
+        "input": "project([2, 2], [1, 0])",
+        "output": "[2.0, 0.0]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef rank(query, docs, k):\n    pass\n\n\ndef project(a, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef rank(query, docs, k):\n    pass\n\n\ndef project(a, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Ranks the two best documents",
-        test: "expect_equal(list(rank([1, 1, 0], [[3, 2, 0], [0, 0, 5], [1, 0.5, 0.5]], 2)), [0, 2])",
+        "kind": "py",
+        "label": "Ranks the two best documents",
+        "test": "expect_equal(list(rank([1, 1, 0], [[3, 2, 0], [0, 0, 5], [1, 0.5, 0.5]], 2)), [0, 2])"
       },
       {
-        kind: "py",
-        label: "Projects onto the x axis",
-        test: "expect_close(project([2, 2], [1, 0]), [2.0, 0.0])",
-      },
+        "kind": "py",
+        "label": "Projects onto the x axis",
+        "test": "expect_close(project([2, 2], [1, 0]), [2.0, 0.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Score every document at once: docs @ query gives all the dot products.",
       "Divide by the row lengths times the query's length, putting 0 where a row length is 0 (np.where helps).",
-      "Sort the negated scores with kind='stable' so ties keep index order; projection is (a·b)/(b·b) times b.",
+      "Sort the negated scores with kind='stable' so ties keep index order; projection is (a·b)/(b·b) times b."
     ],
-    flowchartRequired: false,
-    tags: ["similarity", "search", "projection"],
+    "flowchartRequired": false,
+    "tags": [
+      "similarity",
+      "search",
+      "projection"
+    ]
   },
   {
-    id: "ai-mth-3-easy",
-    moduleId: "ai-mth-3",
-    difficulty: "easy",
-    title: "Move a Set of Points",
-    language: "python",
-    statement: [
+    "id": "ai-mth-3-easy",
+    "moduleId": "ai-mth-3",
+    "difficulty": "easy",
+    "title": "Move a Set of Points",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `transform(M, points)` where `M` is a 2 × 2 matrix and `points` is an (n × 2) array, one point per row. Return the (n × 2) array of moved points: each point p becomes M·p.",
-      },
+        "type": "p",
+        "text": "Write `transform(M, points)` where `M` is a 2 × 2 matrix and `points` is an (n × 2) array, one point per row. Return the (n × 2) array of moved points: each point p becomes M·p."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "transform([[2, 0], [0, 0.5]], [[1, 1], [2, -1]])",
-        output: "[[2.0, 0.5], [4.0, -0.5]]",
-      },
+        "input": "transform([[2, 0], [0, 0.5]], [[1, 1], [2, -1]])",
+        "output": "[[2.0, 0.5], [4.0, -0.5]]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef transform(M, points):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef transform(M, points):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Stretch x and squash y",
-        test: "expect_close(transform([[2, 0], [0, 0.5]], [[1, 1], [2, -1]]), [[2.0, 0.5], [4.0, -0.5]])",
-      },
+        "kind": "py",
+        "label": "Stretch x and squash y",
+        "test": "expect_close(transform([[2, 0], [0, 0.5]], [[1, 1], [2, -1]]), [[2.0, 0.5], [4.0, -0.5]])"
+      }
     ],
-    hints: [
+    "hints": [
       "M·p for one point p is M @ p. You want that for every row.",
       "Rows times a matrix: points @ M.T does every point at once.",
-      "np.asarray both, then return np.asarray(points) @ np.asarray(M).T.",
+      "np.asarray both, then return np.asarray(points) @ np.asarray(M).T."
     ],
-    flowchartRequired: false,
-    tags: ["matrices", "transformations"],
+    "flowchartRequired": false,
+    "tags": [
+      "matrices",
+      "transformations"
+    ]
   },
   {
-    id: "ai-mth-3-medium",
-    moduleId: "ai-mth-3",
-    difficulty: "medium",
-    title: "Rotation Matrices",
-    language: "python",
-    statement: [
+    "id": "ai-mth-3-medium",
+    "moduleId": "ai-mth-3",
+    "difficulty": "medium",
+    "title": "Rotation Matrices",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `rotation(degrees)` returning the 2 × 2 matrix that turns points anticlockwise by that angle. Then write `turn(points, degrees)` that rotates an (n × 2) array of points.",
+        "type": "p",
+        "text": "Write `rotation(degrees)` returning the 2 × 2 matrix that turns points anticlockwise by that angle. Then write `turn(points, degrees)` that rotates an (n × 2) array of points."
       },
       {
-        type: "formula",
-        text: "R(θ) = [cos θ  −sin θ;  sin θ  cos θ]",
-      },
+        "type": "formula",
+        "text": "R(θ) = [cos θ  −sin θ;  sin θ  cos θ]"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "turn([[1, 0]], 90)",
-        output: "[[0.0, 1.0]]",
-      },
+        "input": "turn([[1, 0]], 90)",
+        "output": "[[0.0, 1.0]]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef rotation(degrees):\n    pass\n\n\ndef turn(points, degrees):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef rotation(degrees):\n    pass\n\n\ndef turn(points, degrees):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A quarter turn sends (1, 0) to (0, 1)",
-        test: "expect_close(turn([[1, 0]], 90), [[0.0, 1.0]], tol=1e-9)",
+        "kind": "py",
+        "label": "A quarter turn sends (1, 0) to (0, 1)",
+        "test": "expect_close(turn([[1, 0]], 90), [[0.0, 1.0]], tol=1e-9)"
       },
       {
-        kind: "py",
-        label: "rotation(0) is the identity",
-        test: "expect_close(rotation(0), [[1.0, 0.0], [0.0, 1.0]])",
-      },
+        "kind": "py",
+        "label": "rotation(0) is the identity",
+        "test": "expect_close(rotation(0), [[1.0, 0.0], [0.0, 1.0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.cos and np.sin take radians: convert with np.radians(degrees).",
       "Build the matrix row by row from cos and sin.",
-      "turn is just your transform from the easy task, with rotation(degrees) as M.",
+      "turn is just your transform from the easy task, with rotation(degrees) as M."
     ],
-    flowchartRequired: false,
-    tags: ["matrices", "rotation"],
+    "flowchartRequired": false,
+    "tags": [
+      "matrices",
+      "rotation"
+    ]
   },
   {
-    id: "ai-mth-3-hard",
-    moduleId: "ai-mth-3",
-    difficulty: "hard",
-    title: "Matrix Multiplication by Hand",
-    language: "python",
-    statement: [
+    "id": "ai-mth-3-hard",
+    "moduleId": "ai-mth-3",
+    "difficulty": "hard",
+    "title": "Matrix Multiplication by Hand",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `matmul(A, B)` for lists of lists, without NumPy's `@`, `dot` or `matmul`: each entry is row i of A dotted with column j of B. If the inner sizes don't match, raise `ValueError`.",
+        "type": "p",
+        "text": "Write `matmul(A, B)` for lists of lists, without NumPy's `@`, `dot` or `matmul`: each entry is row i of A dotted with column j of B. If the inner sizes don't match, raise `ValueError`."
       },
       {
-        type: "formula",
-        text: "(AB)ᵢⱼ = Σₖ Aᵢₖ Bₖⱼ",
-      },
+        "type": "formula",
+        "text": "(AB)ᵢⱼ = Σₖ Aᵢₖ Bₖⱼ"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]])",
-        output: "[[19, 22], [43, 50]]",
-      },
+        "input": "matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]])",
+        "output": "[[19, 22], [43, 50]]"
+      }
     ],
-    starter: {
-      "main.py": "def matmul(A, B):\n    pass\n",
+    "starter": {
+      "main.py": "def matmul(A, B):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A 2 x 2 product",
-        test: "expect_close(matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]]), [[19, 22], [43, 50]])",
+        "kind": "py",
+        "label": "A 2 x 2 product",
+        "test": "expect_close(matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]]), [[19, 22], [43, 50]])"
       },
       {
-        kind: "py",
-        label: "Written by hand",
-        test: "check('@' not in source and 'dot' not in source and 'matmul(' not in source.replace('def matmul(', ''), 'Multiply with loops or comprehensions')",
-      },
+        "kind": "py",
+        "label": "Written by hand",
+        "test": "check('@' not in source and 'dot' not in source and 'matmul(' not in source.replace('def matmul(', ''), 'Multiply with loops or comprehensions')"
+      }
     ],
-    hints: [
+    "hints": [
       "The result has as many rows as A and as many columns as B.",
       "Column j of B is [row[j] for row in B].",
-      "Check len(A[0]) == len(B); then each entry is sum(A[i][k] * B[k][j] for k in range(len(B))).",
+      "Check len(A[0]) == len(B); then each entry is sum(A[i][k] * B[k][j] for k in range(len(B)))."
     ],
-    flowchartRequired: false,
-    tags: ["matrices", "multiplication"],
+    "flowchartRequired": false,
+    "tags": [
+      "matrices",
+      "multiplication"
+    ]
   },
   {
-    id: "ai-mth-8-easy",
-    moduleId: "ai-mth-8",
-    difficulty: "easy",
-    title: "Task 2: Walk Down One Valley",
-    language: "python",
-    statement: [
+    "id": "ai-mth-8-easy",
+    "moduleId": "ai-mth-8",
+    "difficulty": "easy",
+    "title": "Task 2: Walk Down One Valley",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `descend(slope, start, rate, steps)`. `slope` is a function that gives the slope at a point. Return the **list of all positions**, the start included, so it has `steps + 1` numbers.",
+        "type": "p",
+        "text": "Write `descend(slope, start, rate, steps)`. `slope` is a function that gives the slope at a point. Return the **list of all positions**, the start included, so it has `steps + 1` numbers."
       },
       {
-        type: "p",
-        text: "Then write `is_exploding(path)`: True when the last move is longer than the first one. A path with fewer than 3 positions isn't exploding.",
-      },
+        "type": "p",
+        "text": "Then write `is_exploding(path)`: True when the last move is longer than the first one. A path with fewer than 3 positions isn't exploding."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "descend(lambda w: 2 * (w - 3), 0, 0.1, 2)",
-        output: "[0, 0.6, 1.08]",
-        explanation: "The slope at 0 is −6, so the first step is +0.6.",
-      },
+        "input": "descend(lambda w: 2 * (w - 3), 0, 0.1, 2)",
+        "output": "[0, 0.6, 1.08]",
+        "explanation": "The slope at 0 is −6, so the first step is +0.6."
+      }
     ],
-    starter: {
-      "main.py":
-        "def descend(slope, start, rate, steps):\n    pass\n\n\ndef is_exploding(path):\n    pass\n",
+    "starter": {
+      "main.py": "def descend(slope, start, rate, steps):\n    pass\n\n\ndef is_exploding(path):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two steps down the valley at 3",
-        test: "expect_close(descend(lambda w: 2 * (w - 3), 0, 0.1, 2), [0, 0.6, 1.08])",
+        "kind": "py",
+        "label": "Two steps down the valley at 3",
+        "test": "expect_close(descend(lambda w: 2 * (w - 3), 0, 0.1, 2), [0, 0.6, 1.08])"
       },
       {
-        kind: "py",
-        label: "A rate of 1.1 explodes, 0.1 doesn't",
-        test: "f = lambda w: 2 * (w - 3)\nexpect_equal([is_exploding(descend(f, 0, r, 10)) for r in (0.1, 1.1)], [False, True])\n",
-      },
+        "kind": "py",
+        "label": "A rate of 1.1 explodes, 0.1 doesn't",
+        "test": "f = lambda w: 2 * (w - 3)\nexpect_equal([is_exploding(descend(f, 0, r, 10)) for r in (0.1, 1.1)], [False, True])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Start with a list that holds the start. The current position is always its last entry.",
       "One step: `path.append(path[-1] - rate * slope(path[-1]))`. Do it `steps` times.",
-      "For `is_exploding`, compare `abs(path[-1] - path[-2])` with `abs(path[1] - path[0])`.",
+      "For `is_exploding`, compare `abs(path[-1] - path[-2])` with `abs(path[1] - path[0])`."
     ],
-    flowchartRequired: false,
-    tags: ["gradient descent", "optimisation"],
+    "flowchartRequired": false,
+    "tags": [
+      "gradient descent",
+      "optimisation"
+    ]
   },
   {
-    id: "ai-mth-8-medium",
-    moduleId: "ai-mth-8",
-    difficulty: "medium",
-    title: "Task 3: Linear Regression with Mini-Batches",
-    language: "python",
-    statement: [
+    "id": "ai-mth-8-medium",
+    "moduleId": "ai-mth-8",
+    "difficulty": "medium",
+    "title": "Task 3: Linear Regression with Mini-Batches",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `gradients(X, y, w, b)` that returns `(slope_w, slope_b)` of the mean squared error for rows `X` (n, d), and `fit(X, y, rate, epochs, batch, seed)` that returns `(w, b, losses)`.",
+        "type": "p",
+        "text": "Write `gradients(X, y, w, b)` that returns `(slope_w, slope_b)` of the mean squared error for rows `X` (n, d), and `fit(X, y, rate, epochs, batch, seed)` that returns `(w, b, losses)`."
       },
       {
-        type: "formula",
-        text: "∂L/∂w = (2/n) Xᵀ(Xw + b − y)        ∂L/∂b = (2/n) Σ (Xw + b − y)",
+        "type": "formula",
+        "text": "∂L/∂w = (2/n) Xᵀ(Xw + b − y)        ∂L/∂b = (2/n) Σ (Xw + b − y)"
       },
       {
-        type: "p",
-        text: "`fit` starts at zeros. In each epoch it shuffles the rows with `rng = np.random.default_rng(seed)` made **once** (use `rng.permutation(n)`), then steps through batches of `batch` rows. The last batch may be smaller. After each epoch, add the loss over **all** rows to `losses`.",
+        "type": "p",
+        "text": "`fit` starts at zeros. In each epoch it shuffles the rows with `rng = np.random.default_rng(seed)` made **once** (use `rng.permutation(n)`), then steps through batches of `batch` rows. The last batch may be smaller. After each epoch, add the loss over **all** rows to `losses`."
       },
       {
-        type: "p",
-        text: "Never change `X` or `y`.",
-      },
+        "type": "p",
+        "text": "Never change `X` or `y`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "gradients([[2],[5],[1]], [14,26,11], [0], 0)",
-        output: "([-112.67], -34.0)",
-        explanation: "The step you did by hand in lesson 2.",
-      },
+        "input": "gradients([[2],[5],[1]], [14,26,11], [0], 0)",
+        "output": "([-112.67], -34.0)",
+        "explanation": "The step you did by hand in lesson 2."
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef gradients(X, y, w, b):\n    pass\n\n\ndef fit(X, y, rate, epochs, batch, seed=0):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef gradients(X, y, w, b):\n    pass\n\n\ndef fit(X, y, rate, epochs, batch, seed=0):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The step you worked out by hand",
-        test: "gw, gb = gradients(np.array([[2.0], [5.0], [1.0]]), np.array([14.0, 26.0, 11.0]), np.zeros(1), 0.0)\nexpect_close([float(gw[0]), float(gb)], [-112.6667, -34.0], tol=1e-3)\n",
+        "kind": "py",
+        "label": "The step you worked out by hand",
+        "test": "gw, gb = gradients(np.array([[2.0], [5.0], [1.0]]), np.array([14.0, 26.0, 11.0]), np.zeros(1), 0.0)\nexpect_close([float(gw[0]), float(gb)], [-112.6667, -34.0], tol=1e-3)\n"
       },
       {
-        kind: "py",
-        label: "It finds the line behind the data",
-        test: "rng = np.random.default_rng(1); X = rng.uniform(-1, 1, (200, 2)); y = X @ np.array([3.0, -2.0]) + 5\nw, b, losses = fit(X, y, 0.1, 60, 32)\nexpect_close(w, [3, -2], tol=1e-2); expect_close(b, 5, tol=1e-2)\n",
-      },
+        "kind": "py",
+        "label": "It finds the line behind the data",
+        "test": "rng = np.random.default_rng(1); X = rng.uniform(-1, 1, (200, 2)); y = X @ np.array([3.0, -2.0]) + 5\nw, b, losses = fit(X, y, 0.1, 60, 32)\nexpect_close(w, [3, -2], tol=1e-2); expect_close(b, 5, tol=1e-2)\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Work out `error = X @ w + b - y` once. Both slopes come from it: `2 / n * X.T @ error` and `2 * error.mean()`.",
       "One epoch: `order = rng.permutation(n)`, then `for start in range(0, n, batch): rows = order[start:start + batch]`.",
-      "Slices past the end are fine in Python, so the last, smaller batch needs no special case. Work out the loss after the inner loop, over all rows.",
+      "Slices past the end are fine in Python, so the last, smaller batch needs no special case. Work out the loss after the inner loop, over all rows."
     ],
-    flowchartRequired: false,
-    tags: ["gradient descent", "mini-batch", "linear regression"],
+    "flowchartRequired": false,
+    "tags": [
+      "gradient descent",
+      "mini-batch",
+      "linear regression"
+    ]
   },
   {
-    id: "ai-mth-8-hard",
-    moduleId: "ai-mth-8",
-    difficulty: "hard",
-    title: "Task 4: Write Adam and Clip the Gradient",
-    language: "python",
-    statement: [
+    "id": "ai-mth-8-hard",
+    "moduleId": "ai-mth-8",
+    "difficulty": "hard",
+    "title": "Task 4: Write Adam and Clip the Gradient",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write a class `Adam(size, rate=0.001, b1=0.9, b2=0.999, eps=1e-8, clip=None)` with one method, `step(w, g)`. It returns the **new** weights and changes neither input.",
+        "type": "p",
+        "text": "Write a class `Adam(size, rate=0.001, b1=0.9, b2=0.999, eps=1e-8, clip=None)` with one method, `step(w, g)`. It returns the **new** weights and changes neither input."
       },
       {
-        type: "formula",
-        text: "m ← b1·m + (1−b1)·g      s ← b2·s + (1−b2)·g²\nm̂ = m / (1 − b1ᵗ)      ŝ = s / (1 − b2ᵗ)\nw ← w − rate · m̂ / (√ŝ + eps)",
-        caption: "t counts the steps, starting from 1",
+        "type": "formula",
+        "text": "m ← b1·m + (1−b1)·g      s ← b2·s + (1−b2)·g²\nm̂ = m / (1 − b1ᵗ)      ŝ = s / (1 − b2ᵗ)\nw ← w − rate · m̂ / (√ŝ + eps)",
+        "caption": "t counts the steps, starting from 1"
       },
       {
-        type: "p",
-        text: "With `clip`, a gradient whose length (√ of the sum of squares) is above `clip` is first scaled down to exactly that length. Its direction stays.",
+        "type": "p",
+        "text": "With `clip`, a gradient whose length (√ of the sum of squares) is above `clip` is first scaled down to exactly that length. Its direction stays."
       },
       {
-        type: "p",
-        text: "A gradient that holds `nan` or infinity must not poison the memory: `step` then returns the weights unchanged, counts it in `self.skipped`, and leaves m, s and t as they were.",
-      },
+        "type": "p",
+        "text": "A gradient that holds `nan` or infinity must not poison the memory: `step` then returns the weights unchanged, counts it in `self.skipped`, and leaves m, s and t as they were."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "Adam(2, rate=0.1).step([1, 1], [5, -0.001])",
-        output: "[0.9, 1.1]",
-        explanation:
-          "The first step is as long as the rate for every weight, whatever the size of its slope.",
-      },
+        "input": "Adam(2, rate=0.1).step([1, 1], [5, -0.001])",
+        "output": "[0.9, 1.1]",
+        "explanation": "The first step is as long as the rate for every weight, whatever the size of its slope."
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\nclass Adam:\n    def __init__(self, size, rate=0.001, b1=0.9, b2=0.999, eps=1e-8, clip=None):\n        self.skipped = 0\n\n    def step(self, w, g):\n        return w\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\nclass Adam:\n    def __init__(self, size, rate=0.001, b1=0.9, b2=0.999, eps=1e-8, clip=None):\n        self.skipped = 0\n\n    def step(self, w, g):\n        return w\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The first step has the length of the rate",
-        test: "expect_close(Adam(2, rate=0.1).step(np.array([1.0, 1.0]), np.array([5.0, -0.001])), [0.9, 1.1], tol=1e-4)",
+        "kind": "py",
+        "label": "The first step has the length of the rate",
+        "test": "expect_close(Adam(2, rate=0.1).step(np.array([1.0, 1.0]), np.array([5.0, -0.001])), [0.9, 1.1], tol=1e-4)"
       },
       {
-        kind: "py",
-        label: "It finds the bottom of a very narrow valley",
-        test: "opt, w = Adam(2, rate=0.05), np.array([4.0, 4.0])\nfor _ in range(1500):\n    w = opt.step(w, np.array([w[0], 1000 * w[1]]))\nexpect_close(w, [0, 0], tol=1e-2)\n",
-      },
+        "kind": "py",
+        "label": "It finds the bottom of a very narrow valley",
+        "test": "opt, w = Adam(2, rate=0.05), np.array([4.0, 4.0])\nfor _ in range(1500):\n    w = opt.step(w, np.array([w[0], 1000 * w[1]]))\nexpect_close(w, [0, 0], tol=1e-2)\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Keep `self.m`, `self.s` (both zeros) and `self.t = 0`. Check for broken numbers with `np.isfinite(g).all()` before you touch any of them.",
       "For clipping: `length = np.linalg.norm(g)`, and if it's above the limit, `g = g * (clip / length)`. That makes a new array.",
-      "Raise t first, then update m and s, then divide by `1 - b1 ** t` and `1 - b2 ** t`. Without that division the first steps are ten times too short.",
+      "Raise t first, then update m and s, then divide by `1 - b1 ** t` and `1 - b2 ** t`. Without that division the first steps are ten times too short."
     ],
-    flowchartRequired: false,
-    tags: ["adam", "optimisation", "gradient clipping"],
+    "flowchartRequired": false,
+    "tags": [
+      "adam",
+      "optimisation",
+      "gradient clipping"
+    ]
   },
   {
-    id: "ai-st-1-easy",
-    moduleId: "ai-st-1",
-    difficulty: "easy",
-    title: "The Median, by Hand",
-    language: "python",
-    statement: [
+    "id": "ai-st-1-easy",
+    "moduleId": "ai-st-1",
+    "difficulty": "easy",
+    "title": "The Median, by Hand",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `median(values)` without `statistics` or `np.median`: sort a copy, and return the middle value, or the mean of the two middle values for an even count. An empty list raises `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `median(values)` without `statistics` or `np.median`: sort a copy, and return the middle value, or the mean of the two middle values for an even count. An empty list raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "median([30, 500, 35, 32, 38])",
-        output: "35",
+        "input": "median([30, 500, 35, 32, 38])",
+        "output": "35"
       },
       {
-        input: "median([4, 1, 3, 2])",
-        output: "2.5",
-      },
+        "input": "median([4, 1, 3, 2])",
+        "output": "2.5"
+      }
     ],
-    starter: {
-      "main.py": "def median(values):\n    pass\n",
+    "starter": {
+      "main.py": "def median(values):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Odd count: the middle value",
-        test: "expect_close(median([30, 500, 35, 32, 38]), 35)",
+        "kind": "py",
+        "label": "Odd count: the middle value",
+        "test": "expect_close(median([30, 500, 35, 32, 38]), 35)"
       },
       {
-        kind: "py",
-        label: "Even count: the mean of the two middle values",
-        test: "expect_close(median([4, 1, 3, 2]), 2.5)",
-      },
+        "kind": "py",
+        "label": "Even count: the mean of the two middle values",
+        "test": "expect_close(median([4, 1, 3, 2]), 2.5)"
+      }
     ],
-    hints: [
+    "hints": [
       "sorted(values) gives a sorted copy, leaving the original alone.",
       "With n values the middle index is n // 2.",
-      "For an even n, average the values at n // 2 - 1 and n // 2.",
+      "For an even n, average the values at n // 2 - 1 and n // 2."
     ],
-    flowchartRequired: false,
-    tags: ["descriptive statistics"],
+    "flowchartRequired": false,
+    "tags": [
+      "descriptive statistics"
+    ]
   },
   {
-    id: "ai-st-1-medium",
-    moduleId: "ai-st-1",
-    difficulty: "medium",
-    title: "Percentiles with Interpolation",
-    language: "python",
-    statement: [
+    "id": "ai-st-1-medium",
+    "moduleId": "ai-st-1",
+    "difficulty": "medium",
+    "title": "Percentiles with Interpolation",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `percentile(values, q)` for q from 0 to 100, matching NumPy's default (linear interpolation): sort the values, find position (n − 1) × q / 100, and blend the two values either side in proportion. Without `np.percentile` or `np.quantile`.",
+        "type": "p",
+        "text": "Write `percentile(values, q)` for q from 0 to 100, matching NumPy's default (linear interpolation): sort the values, find position (n − 1) × q / 100, and blend the two values either side in proportion. Without `np.percentile` or `np.quantile`."
       },
       {
-        type: "p",
-        text: "q outside 0 to 100, or an empty list, raises `ValueError`.",
-      },
+        "type": "p",
+        "text": "q outside 0 to 100, or an empty list, raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "percentile([1, 2, 3, 4], 50)",
-        output: "2.5",
+        "input": "percentile([1, 2, 3, 4], 50)",
+        "output": "2.5"
       },
       {
-        input: "percentile([10, 20, 30], 90)",
-        output: "28.0",
-      },
+        "input": "percentile([10, 20, 30], 90)",
+        "output": "28.0"
+      }
     ],
-    starter: {
-      "main.py": "def percentile(values, q):\n    pass\n",
+    "starter": {
+      "main.py": "def percentile(values, q):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The 50th percentile of 1..4 is 2.5",
-        test: "expect_close(percentile([1, 2, 3, 4], 50), 2.5)",
+        "kind": "py",
+        "label": "The 50th percentile of 1..4 is 2.5",
+        "test": "expect_close(percentile([1, 2, 3, 4], 50), 2.5)"
       },
       {
-        kind: "py",
-        label: "Interpolates between values",
-        test: "expect_close(percentile([10, 20, 30], 90), 28.0)",
-      },
+        "kind": "py",
+        "label": "Interpolates between values",
+        "test": "expect_close(percentile([10, 20, 30], 90), 28.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "Sort first. The position is (n - 1) * q / 100, which may fall between two indices.",
       "The lower index is int(position) (floor); the fraction is position minus that.",
-      "Result = s[lo] + (s[hi] - s[lo]) * fraction, with hi = min(lo + 1, n - 1).",
+      "Result = s[lo] + (s[hi] - s[lo]) * fraction, with hi = min(lo + 1, n - 1)."
     ],
-    flowchartRequired: false,
-    tags: ["descriptive statistics", "percentiles"],
+    "flowchartRequired": false,
+    "tags": [
+      "descriptive statistics",
+      "percentiles"
+    ]
   },
   {
-    id: "ai-st-1-hard",
-    moduleId: "ai-st-1",
-    difficulty: "hard",
-    title: "Flag Outliers with the IQR Rule",
-    language: "python",
-    statement: [
+    "id": "ai-st-1-hard",
+    "moduleId": "ai-st-1",
+    "difficulty": "hard",
+    "title": "Flag Outliers with the IQR Rule",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `iqr_outliers(values)` returning the **indices** of values below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR, in their original order, with Q1 and Q3 as NumPy's default 25th and 75th percentiles.",
+        "type": "p",
+        "text": "Write `iqr_outliers(values)` returning the **indices** of values below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR, in their original order, with Q1 and Q3 as NumPy's default 25th and 75th percentiles."
       },
       {
-        type: "p",
-        text: "Also write `winsorize(values)` that returns a NumPy array where each outlier is replaced by the fence it crossed.",
-      },
+        "type": "p",
+        "text": "Also write `winsorize(values)` that returns a NumPy array where each outlier is replaced by the fence it crossed."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "iqr_outliers([22, 25, 24, 26, 23, 95, 27, 24])",
-        output: "[5]",
-      },
+        "input": "iqr_outliers([22, 25, 24, 26, 23, 95, 27, 24])",
+        "output": "[5]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef iqr_outliers(values):\n    pass\n\n\ndef winsorize(values):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef iqr_outliers(values):\n    pass\n\n\ndef winsorize(values):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Finds the 95-minute delivery",
-        test: "expect_equal(list(iqr_outliers([22, 25, 24, 26, 23, 95, 27, 24])), [5])",
-      },
+        "kind": "py",
+        "label": "Finds the 95-minute delivery",
+        "test": "expect_equal(list(iqr_outliers([22, 25, 24, 26, 23, 95, 27, 24])), [5])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.percentile(values, [25, 75]) gives Q1 and Q3 together.",
       "Build a boolean mask (x < low) | (x > high).",
-      "np.flatnonzero(mask) gives the indices; np.clip(x, low, high) winsorizes.",
+      "np.flatnonzero(mask) gives the indices; np.clip(x, low, high) winsorizes."
     ],
-    flowchartRequired: false,
-    tags: ["outliers", "robust statistics"],
+    "flowchartRequired": false,
+    "tags": [
+      "outliers",
+      "robust statistics"
+    ]
   },
   {
-    id: "ai-st-2-easy",
-    moduleId: "ai-st-2",
-    difficulty: "easy",
-    title: "Bayes' Rule for a Test Result",
-    language: "python",
-    statement: [
+    "id": "ai-st-2-easy",
+    "moduleId": "ai-st-2",
+    "difficulty": "easy",
+    "title": "Bayes' Rule for a Test Result",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `posterior(prior, sensitivity, false_positive_rate)`: the probability someone really has a condition given a positive test.",
+        "type": "p",
+        "text": "Write `posterior(prior, sensitivity, false_positive_rate)`: the probability someone really has a condition given a positive test."
       },
       {
-        type: "formula",
-        text: "P(D | +) = sens · prior / (sens · prior + fpr · (1 − prior))",
+        "type": "formula",
+        "text": "P(D | +) = sens · prior / (sens · prior + fpr · (1 − prior))"
       },
       {
-        type: "p",
-        text: "If no one can ever test positive (the denominator is 0), return 0.0.",
-      },
+        "type": "p",
+        "text": "If no one can ever test positive (the denominator is 0), return 0.0."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "posterior(0.01, 0.99, 0.05)",
-        output: "0.1667 (about 17%)",
-      },
+        "input": "posterior(0.01, 0.99, 0.05)",
+        "output": "0.1667 (about 17%)"
+      }
     ],
-    starter: {
-      "main.py": "def posterior(prior, sensitivity, false_positive_rate):\n    pass\n",
+    "starter": {
+      "main.py": "def posterior(prior, sensitivity, false_positive_rate):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The famous 17%",
-        test: "expect_close(posterior(0.01, 0.99, 0.05), 0.99 * 0.01 / (0.99 * 0.01 + 0.05 * 0.99), tol=1e-9)",
-      },
+        "kind": "py",
+        "label": "The famous 17%",
+        "test": "expect_close(posterior(0.01, 0.99, 0.05), 0.99 * 0.01 / (0.99 * 0.01 + 0.05 * 0.99), tol=1e-9)"
+      }
     ],
-    hints: [
+    "hints": [
       "The numerator is true positives: sensitivity times prior.",
       "The denominator is everyone who tests positive: true positives plus false positives.",
-      "False positives are false_positive_rate times (1 - prior). Guard a zero denominator.",
+      "False positives are false_positive_rate times (1 - prior). Guard a zero denominator."
     ],
-    flowchartRequired: false,
-    tags: ["probability", "bayes"],
+    "flowchartRequired": false,
+    "tags": [
+      "probability",
+      "bayes"
+    ]
   },
   {
-    id: "ai-st-2-medium",
-    moduleId: "ai-st-2",
-    difficulty: "medium",
-    title: "Estimate a Probability by Simulation",
-    language: "python",
-    statement: [
+    "id": "ai-st-2-medium",
+    "moduleId": "ai-st-2",
+    "difficulty": "medium",
+    "title": "Estimate a Probability by Simulation",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Two dice are rolled. Write `estimate_sum_at_least(target, trials, seed)` that simulates `trials` rolls of two fair dice with `np.random.default_rng(seed)` and returns the fraction whose total is at least `target`.",
+        "type": "p",
+        "text": "Two dice are rolled. Write `estimate_sum_at_least(target, trials, seed)` that simulates `trials` rolls of two fair dice with `np.random.default_rng(seed)` and returns the fraction whose total is at least `target`."
       },
       {
-        type: "p",
-        text: "Then write `exact_sum_at_least(target)` that counts all 36 outcomes exactly.",
-      },
+        "type": "p",
+        "text": "Then write `exact_sum_at_least(target)` that counts all 36 outcomes exactly."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "exact_sum_at_least(10)",
-        output: "0.1667 (6 of 36)",
-      },
+        "input": "exact_sum_at_least(10)",
+        "output": "0.1667 (6 of 36)"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef estimate_sum_at_least(target, trials, seed):\n    pass\n\n\ndef exact_sum_at_least(target):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef estimate_sum_at_least(target, trials, seed):\n    pass\n\n\ndef exact_sum_at_least(target):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The exact chance of 10 or more is 6/36",
-        test: "expect_close(exact_sum_at_least(10), 6 / 36)",
+        "kind": "py",
+        "label": "The exact chance of 10 or more is 6/36",
+        "test": "expect_close(exact_sum_at_least(10), 6 / 36)"
       },
       {
-        kind: "py",
-        label: "The estimate is close with many trials",
-        test: "expect_close(estimate_sum_at_least(10, 200000, 1), 6 / 36, tol=0.02)",
-      },
+        "kind": "py",
+        "label": "The estimate is close with many trials",
+        "test": "expect_close(estimate_sum_at_least(10, 200000, 1), 6 / 36, tol=0.02)"
+      }
     ],
-    hints: [
+    "hints": [
       "rng.integers(1, 7, size=trials) rolls one die many times: 1 to 6, because the upper bound is excluded.",
       "Add two such arrays and compare with target: you get an array of True and False.",
-      "The mean of a boolean array is the fraction of True. For the exact answer, loop over both dice.",
+      "The mean of a boolean array is the fraction of True. For the exact answer, loop over both dice."
     ],
-    flowchartRequired: false,
-    tags: ["probability", "simulation"],
+    "flowchartRequired": false,
+    "tags": [
+      "probability",
+      "simulation"
+    ]
   },
   {
-    id: "ai-st-2-hard",
-    moduleId: "ai-st-2",
-    difficulty: "hard",
-    title: "The Birthday Problem",
-    language: "python",
-    statement: [
+    "id": "ai-st-2-hard",
+    "moduleId": "ai-st-2",
+    "difficulty": "hard",
+    "title": "The Birthday Problem",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `shared_birthday(n)`: the exact probability that among n people at least two share a birthday (365 equally likely days, no leap years). Then `smallest_group(p)`: the smallest n with probability at least p.",
+        "type": "p",
+        "text": "Write `shared_birthday(n)`: the exact probability that among n people at least two share a birthday (365 equally likely days, no leap years). Then `smallest_group(p)`: the smallest n with probability at least p."
       },
       {
-        type: "formula",
-        text: "P(shared) = 1 − (365/365) · (364/365) · … · ((365 − n + 1)/365)",
-      },
+        "type": "formula",
+        "text": "P(shared) = 1 − (365/365) · (364/365) · … · ((365 − n + 1)/365)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "round(shared_birthday(23), 3)",
-        output: "0.507",
+        "input": "round(shared_birthday(23), 3)",
+        "output": "0.507"
       },
       {
-        input: "smallest_group(0.5)",
-        output: "23",
-      },
+        "input": "smallest_group(0.5)",
+        "output": "23"
+      }
     ],
-    starter: {
-      "main.py": "def shared_birthday(n):\n    pass\n\n\ndef smallest_group(p):\n    pass\n",
+    "starter": {
+      "main.py": "def shared_birthday(n):\n    pass\n\n\ndef smallest_group(p):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "23 people: just over 50%",
-        test: "expect_close(shared_birthday(23), 0.5072972343, tol=1e-6)",
+        "kind": "py",
+        "label": "23 people: just over 50%",
+        "test": "expect_close(shared_birthday(23), 0.5072972343, tol=1e-6)"
       },
       {
-        kind: "py",
-        label: "The smallest group for 50% is 23",
-        test: "expect_equal(smallest_group(0.5), 23)",
-      },
+        "kind": "py",
+        "label": "The smallest group for 50% is 23",
+        "test": "expect_equal(smallest_group(0.5), 23)"
+      }
     ],
-    hints: [
+    "hints": [
       "It's easier to compute the chance that nobody shares, then subtract from 1.",
       "Person k (counting from 0) must avoid the k days already taken: multiply by (365 - k) / 365.",
-      "For smallest_group, count up from 1 until the probability reaches p. Beyond 365 people it's certain.",
+      "For smallest_group, count up from 1 until the probability reaches p. Beyond 365 people it's certain."
     ],
-    flowchartRequired: false,
-    tags: ["probability", "combinatorics"],
+    "flowchartRequired": false,
+    "tags": [
+      "probability",
+      "combinatorics"
+    ]
   },
   {
-    id: "ai-st-3-easy",
-    moduleId: "ai-st-3",
-    difficulty: "easy",
-    title: "Binomial Probabilities",
-    language: "python",
-    statement: [
+    "id": "ai-st-3-easy",
+    "moduleId": "ai-st-3",
+    "difficulty": "easy",
+    "title": "Binomial Probabilities",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `binomial_pmf(k, n, p)`: the chance of exactly k successes in n independent trials with success probability p. Use `math.comb`. k outside 0..n gives 0.0.",
+        "type": "p",
+        "text": "Write `binomial_pmf(k, n, p)`: the chance of exactly k successes in n independent trials with success probability p. Use `math.comb`. k outside 0..n gives 0.0."
       },
       {
-        type: "formula",
-        text: "P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ",
-      },
+        "type": "formula",
+        "text": "P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "binomial_pmf(2, 4, 0.5)",
-        output: "0.375",
-      },
+        "input": "binomial_pmf(2, 4, 0.5)",
+        "output": "0.375"
+      }
     ],
-    starter: {
-      "main.py": "from math import comb\n\n\ndef binomial_pmf(k, n, p):\n    pass\n",
+    "starter": {
+      "main.py": "from math import comb\n\n\ndef binomial_pmf(k, n, p):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "2 heads in 4 fair flips",
-        test: "expect_close(binomial_pmf(2, 4, 0.5), 0.375)",
-      },
+        "kind": "py",
+        "label": "2 heads in 4 fair flips",
+        "test": "expect_close(binomial_pmf(2, 4, 0.5), 0.375)"
+      }
     ],
-    hints: [
+    "hints": [
       "comb(n, k) counts which trials succeed.",
       "Multiply by p ** k for the successes and (1 - p) ** (n - k) for the failures.",
-      "Return 0.0 straight away if k < 0 or k > n.",
+      "Return 0.0 straight away if k < 0 or k > n."
     ],
-    flowchartRequired: false,
-    tags: ["distributions", "binomial"],
+    "flowchartRequired": false,
+    "tags": [
+      "distributions",
+      "binomial"
+    ]
   },
   {
-    id: "ai-st-3-medium",
-    moduleId: "ai-st-3",
-    difficulty: "medium",
-    title: "z-scores and the 68-95-99.7 Rule",
-    language: "python",
-    statement: [
+    "id": "ai-st-3-medium",
+    "moduleId": "ai-st-3",
+    "difficulty": "medium",
+    "title": "z-scores and the 68-95-99.7 Rule",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `zscores(values)` returning a NumPy array of z-scores using the population standard deviation (`ddof=0`); if every value is equal, return zeros. Then write `within(k)`: the probability a normal value lies within k standard deviations of its mean, using `math.erf`.",
+        "type": "p",
+        "text": "Write `zscores(values)` returning a NumPy array of z-scores using the population standard deviation (`ddof=0`); if every value is equal, return zeros. Then write `within(k)`: the probability a normal value lies within k standard deviations of its mean, using `math.erf`."
       },
       {
-        type: "formula",
-        text: "z = (x − μ) / σ        P(|Z| ≤ k) = erf(k / √2)",
-      },
+        "type": "formula",
+        "text": "z = (x − μ) / σ        P(|Z| ≤ k) = erf(k / √2)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "zscores([2, 4, 6])",
-        output: "[-1.2247, 0.0, 1.2247]",
+        "input": "zscores([2, 4, 6])",
+        "output": "[-1.2247, 0.0, 1.2247]"
       },
       {
-        input: "within(1)",
-        output: "0.6827",
-      },
+        "input": "within(1)",
+        "output": "0.6827"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\nfrom math import erf, sqrt\n\n\ndef zscores(values):\n    pass\n\n\ndef within(k):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\nfrom math import erf, sqrt\n\n\ndef zscores(values):\n    pass\n\n\ndef within(k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "z-scores of 2, 4, 6",
-        test: "expect_close(zscores([2, 4, 6]), [-1.224744871, 0.0, 1.224744871])",
+        "kind": "py",
+        "label": "z-scores of 2, 4, 6",
+        "test": "expect_close(zscores([2, 4, 6]), [-1.224744871, 0.0, 1.224744871])"
       },
       {
-        kind: "py",
-        label: "68% within one standard deviation",
-        test: "expect_close(within(1), 0.682689492, tol=1e-6)",
-      },
+        "kind": "py",
+        "label": "68% within one standard deviation",
+        "test": "expect_close(within(1), 0.682689492, tol=1e-6)"
+      }
     ],
-    hints: [
+    "hints": [
       "Subtract the mean from every value, then divide by the standard deviation.",
       "np.std uses ddof=0 by default, which is what's asked for here.",
-      "Check for a standard deviation of 0 before dividing; within(k) is erf(k / sqrt(2)).",
+      "Check for a standard deviation of 0 before dividing; within(k) is erf(k / sqrt(2))."
     ],
-    flowchartRequired: false,
-    tags: ["distributions", "normal", "scaling"],
+    "flowchartRequired": false,
+    "tags": [
+      "distributions",
+      "normal",
+      "scaling"
+    ]
   },
   {
-    id: "ai-st-3-hard",
-    moduleId: "ai-st-3",
-    difficulty: "hard",
-    title: "See the Central Limit Theorem",
-    language: "python",
-    statement: [
+    "id": "ai-st-3-hard",
+    "moduleId": "ai-st-3",
+    "difficulty": "hard",
+    "title": "See the Central Limit Theorem",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `sample_means(n, repeats, seed)`: draw `repeats` samples of size `n` from an exponential distribution with mean 1 (very lopsided), using `np.random.default_rng(seed).exponential`, and return a NumPy array of the `repeats` sample means.",
+        "type": "p",
+        "text": "Write `sample_means(n, repeats, seed)`: draw `repeats` samples of size `n` from an exponential distribution with mean 1 (very lopsided), using `np.random.default_rng(seed).exponential`, and return a NumPy array of the `repeats` sample means."
       },
       {
-        type: "p",
-        text: "The theory says these means centre on 1 with standard deviation 1/√n, and look more normal as n grows. Also write `skewness(x)`: the mean of the cubed z-scores (0 for a symmetric shape).",
-      },
+        "type": "p",
+        "text": "The theory says these means centre on 1 with standard deviation 1/√n, and look more normal as n grows. Also write `skewness(x)`: the mean of the cubed z-scores (0 for a symmetric shape)."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "sample_means(50, 20000, 0).std()",
-        output: "about 0.141 (1/√50)",
-      },
+        "input": "sample_means(50, 20000, 0).std()",
+        "output": "about 0.141 (1/√50)"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef sample_means(n, repeats, seed):\n    pass\n\n\ndef skewness(x):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef sample_means(n, repeats, seed):\n    pass\n\n\ndef skewness(x):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Means centre on 1",
-        test: "expect_close(float(np.mean(sample_means(50, 20000, 0))), 1.0, tol=0.01)",
+        "kind": "py",
+        "label": "Means centre on 1",
+        "test": "expect_close(float(np.mean(sample_means(50, 20000, 0))), 1.0, tol=0.01)"
       },
       {
-        kind: "py",
-        label: "Spread is about 1 / sqrt(n)",
-        test: "expect_close(float(np.std(sample_means(50, 20000, 0))), 1 / np.sqrt(50), tol=0.03)",
-      },
+        "kind": "py",
+        "label": "Spread is about 1 / sqrt(n)",
+        "test": "expect_close(float(np.std(sample_means(50, 20000, 0))), 1 / np.sqrt(50), tol=0.03)"
+      }
     ],
-    hints: [
+    "hints": [
       "Draw everything at once: rng.exponential(1.0, size=(repeats, n)).",
       "The mean along axis=1 gives one mean per row: per sample.",
-      "Skewness: z = (x - x.mean()) / x.std(), then (z ** 3).mean().",
+      "Skewness: z = (x - x.mean()) / x.std(), then (z ** 3).mean()."
     ],
-    flowchartRequired: false,
-    tags: ["central limit theorem", "simulation"],
+    "flowchartRequired": false,
+    "tags": [
+      "central limit theorem",
+      "simulation"
+    ]
   },
   {
-    id: "ai-da-1-easy",
-    moduleId: "ai-da-1",
-    difficulty: "easy",
-    title: "Standardise Every Column",
-    language: "python",
-    statement: [
+    "id": "ai-da-1-easy",
+    "moduleId": "ai-da-1",
+    "difficulty": "easy",
+    "title": "Standardise Every Column",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `standardise(X)` for a 2-D array: subtract each column's mean and divide by its standard deviation (population, `ddof=0`), with no Python loop. A column whose values are all equal becomes zeros.",
-      },
+        "type": "p",
+        "text": "Write `standardise(X)` for a 2-D array: subtract each column's mean and divide by its standard deviation (population, `ddof=0`), with no Python loop. A column whose values are all equal becomes zeros."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "standardise([[1, 200], [2, 400], [3, 600]])",
-        output: "[[-1.2247, -1.2247], [0, 0], [1.2247, 1.2247]]",
-      },
+        "input": "standardise([[1, 200], [2, 400], [3, 600]])",
+        "output": "[[-1.2247, -1.2247], [0, 0], [1.2247, 1.2247]]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef standardise(X):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef standardise(X):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Each column gets mean 0 and std 1",
-        test: "Z = np.asarray(standardise([[1, 200], [2, 400], [3, 600]])); expect_close(Z.mean(axis=0), [0, 0]); expect_close(Z.std(axis=0), [1, 1])",
-      },
+        "kind": "py",
+        "label": "Each column gets mean 0 and std 1",
+        "test": "Z = np.asarray(standardise([[1, 200], [2, 400], [3, 600]])); expect_close(Z.mean(axis=0), [0, 0]); expect_close(Z.std(axis=0), [1, 1])"
+      }
     ],
-    hints: [
+    "hints": [
       "X.mean(axis=0) and X.std(axis=0) give one number per column.",
       "Broadcasting subtracts the (d,) means from the (n, d) table row by row.",
-      "To avoid dividing by 0, divide by np.where(std == 0, 1, std): the centred constant column is already all zeros.",
+      "To avoid dividing by 0, divide by np.where(std == 0, 1, std): the centred constant column is already all zeros."
     ],
-    flowchartRequired: false,
-    tags: ["numpy", "broadcasting", "feature scaling"],
+    "flowchartRequired": false,
+    "tags": [
+      "numpy",
+      "broadcasting",
+      "feature scaling"
+    ]
   },
   {
-    id: "ai-da-1-medium",
-    moduleId: "ai-da-1",
-    difficulty: "medium",
-    title: "One-hot Encoding",
-    language: "python",
-    statement: [
+    "id": "ai-da-1-medium",
+    "moduleId": "ai-da-1",
+    "difficulty": "medium",
+    "title": "One-hot Encoding",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Models need numbers, not words. Write `one_hot(labels, classes)`: return an (n × k) array of 0s and 1s where row i has a 1 in the column of `labels[i]`'s position in `classes`. A label not in `classes` raises `ValueError`.",
-      },
+        "type": "p",
+        "text": "Models need numbers, not words. Write `one_hot(labels, classes)`: return an (n × k) array of 0s and 1s where row i has a 1 in the column of `labels[i]`'s position in `classes`. A label not in `classes` raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'one_hot(["cat", "dog", "cat"], ["cat", "dog", "bird"])',
-        output: "[[1, 0, 0], [0, 1, 0], [1, 0, 0]]",
-      },
+        "input": "one_hot([\"cat\", \"dog\", \"cat\"], [\"cat\", \"dog\", \"bird\"])",
+        "output": "[[1, 0, 0], [0, 1, 0], [1, 0, 0]]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef one_hot(labels, classes):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef one_hot(labels, classes):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Cats and dogs",
-        test: 'expect_close(one_hot(["cat", "dog", "cat"], ["cat", "dog", "bird"]), [[1, 0, 0], [0, 1, 0], [1, 0, 0]])',
-      },
+        "kind": "py",
+        "label": "Cats and dogs",
+        "test": "expect_close(one_hot([\"cat\", \"dog\", \"cat\"], [\"cat\", \"dog\", \"bird\"]), [[1, 0, 0], [0, 1, 0], [1, 0, 0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Make a dict from each class to its column position.",
       "Start with np.zeros((len(labels), len(classes))).",
-      "Set row i, column index[label] to 1; raise ValueError if a label isn't in the dict.",
+      "Set row i, column index[label] to 1; raise ValueError if a label isn't in the dict."
     ],
-    flowchartRequired: false,
-    tags: ["numpy", "encoding"],
+    "flowchartRequired": false,
+    "tags": [
+      "numpy",
+      "encoding"
+    ]
   },
   {
-    id: "ai-da-1-hard",
-    moduleId: "ai-da-1",
-    difficulty: "hard",
-    title: "Every Pairwise Distance, at Once",
-    language: "python",
-    statement: [
+    "id": "ai-da-1-hard",
+    "moduleId": "ai-da-1",
+    "difficulty": "hard",
+    "title": "Every Pairwise Distance, at Once",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `pairwise(X)` for an (n × d) array: return the (n × n) matrix of Euclidean distances between every pair of rows, with broadcasting and no Python loop. The diagonal must be exactly 0.",
-      },
+        "type": "p",
+        "text": "Write `pairwise(X)` for an (n × d) array: return the (n × n) matrix of Euclidean distances between every pair of rows, with broadcasting and no Python loop. The diagonal must be exactly 0."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "pairwise([[0, 0], [3, 4]])",
-        output: "[[0, 5], [5, 0]]",
-      },
+        "input": "pairwise([[0, 0], [3, 4]])",
+        "output": "[[0, 5], [5, 0]]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef pairwise(X):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef pairwise(X):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two points 5 apart",
-        test: "expect_close(pairwise([[0, 0], [3, 4]]), [[0, 5], [5, 0]])",
-      },
+        "kind": "py",
+        "label": "Two points 5 apart",
+        "test": "expect_close(pairwise([[0, 0], [3, 4]]), [[0, 5], [5, 0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "X[:, None, :] - X[None, :, :] has shape (n, n, d): every pair's difference.",
       "Square and sum over the last axis, then take the square root.",
-      "Floating point can leave tiny negatives with the faster formula; np.maximum(..., 0) before np.sqrt, and set the diagonal to 0 with np.fill_diagonal.",
+      "Floating point can leave tiny negatives with the faster formula; np.maximum(..., 0) before np.sqrt, and set the diagonal to 0 with np.fill_diagonal."
     ],
-    flowchartRequired: false,
-    tags: ["numpy", "broadcasting", "distance"],
+    "flowchartRequired": false,
+    "tags": [
+      "numpy",
+      "broadcasting",
+      "distance"
+    ]
   },
   {
-    id: "ai-da-2-easy",
-    moduleId: "ai-da-2",
-    difficulty: "easy",
-    title: "Top Cities by Revenue",
-    language: "python",
-    statement: [
+    "id": "ai-da-2-easy",
+    "moduleId": "ai-da-2",
+    "difficulty": "easy",
+    "title": "Top Cities by Revenue",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "`orders` is a DataFrame with columns `city` and `amount`. Write `top_cities(orders, n)` returning a list of the `n` city names with the highest total amount, highest first (ties alphabetically).",
-      },
+        "type": "p",
+        "text": "`orders` is a DataFrame with columns `city` and `amount`. Write `top_cities(orders, n)` returning a list of the `n` city names with the highest total amount, highest first (ties alphabetically)."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "top_cities(orders, 2)",
-        output: "['Delhi', 'Pune']",
-      },
+        "input": "top_cities(orders, 2)",
+        "output": "['Delhi', 'Pune']"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef top_cities(orders, n):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef top_cities(orders, n):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Delhi then Pune",
-        test: 'orders = pd.DataFrame({"city": ["Pune", "Delhi", "Pune", "Chennai", "Delhi"], "amount": [450, 1200, 500, 800, 650]})\nexpect_equal(top_cities(orders, 2), ["Delhi", "Pune"])\n',
-      },
+        "kind": "py",
+        "label": "Delhi then Pune",
+        "test": "orders = pd.DataFrame({\"city\": [\"Pune\", \"Delhi\", \"Pune\", \"Chennai\", \"Delhi\"], \"amount\": [450, 1200, 500, 800, 650]})\nexpect_equal(top_cities(orders, 2), [\"Delhi\", \"Pune\"])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "groupby('city')['amount'].sum() gives a total per city.",
       "Turn it into a DataFrame with reset_index() so you can sort by two columns.",
-      "sort_values(['amount', 'city'], ascending=[False, True]).head(n)['city'].tolist().",
+      "sort_values(['amount', 'city'], ascending=[False, True]).head(n)['city'].tolist()."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "groupby"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "groupby"
+    ]
   },
   {
-    id: "ai-da-2-medium",
-    moduleId: "ai-da-2",
-    difficulty: "medium",
-    title: "Fill Missing Values Sensibly",
-    language: "python",
-    statement: [
+    "id": "ai-da-2-medium",
+    "moduleId": "ai-da-2",
+    "difficulty": "medium",
+    "title": "Fill Missing Values Sensibly",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fill_missing(df)` returning a **new** DataFrame where missing values in number columns are filled with that column's median, and missing values in text columns with the column's most common value (ties: the first alphabetically). The input must not change.",
-      },
+        "type": "p",
+        "text": "Write `fill_missing(df)` returning a **new** DataFrame where missing values in number columns are filled with that column's median, and missing values in text columns with the column's most common value (ties: the first alphabetically). The input must not change."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "fill_missing(df)",
-        output: "age NaN → median age; city None → most common city",
-      },
+        "input": "fill_missing(df)",
+        "output": "age NaN → median age; city None → most common city"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef fill_missing(df):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef fill_missing(df):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Numbers get the median, text the most common value",
-        test: 'import numpy as np\ndf = pd.DataFrame({"age": [21, np.nan, 25, 23], "city": ["Pune", None, "Pune", "Goa"]})\nout = fill_missing(df)\nexpect_equal(out["age"].tolist(), [21.0, 23.0, 25.0, 23.0])\nexpect_equal(out["city"].tolist(), ["Pune", "Pune", "Pune", "Goa"])\n',
-      },
+        "kind": "py",
+        "label": "Numbers get the median, text the most common value",
+        "test": "import numpy as np\ndf = pd.DataFrame({\"age\": [21, np.nan, 25, 23], \"city\": [\"Pune\", None, \"Pune\", \"Goa\"]})\nout = fill_missing(df)\nexpect_equal(out[\"age\"].tolist(), [21.0, 23.0, 25.0, 23.0])\nexpect_equal(out[\"city\"].tolist(), [\"Pune\", \"Pune\", \"Pune\", \"Goa\"])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Start from df.copy() so the original stays as it was.",
       "pd.api.types.is_numeric_dtype(column) tells number columns from text ones.",
-      "Number: fillna(col.median()). Text: col.mode() is sorted, so col.mode()[0] is the alphabetically first most common value.",
+      "Number: fillna(col.median()). Text: col.mode() is sorted, so col.mode()[0] is the alphabetically first most common value."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "missing values", "cleaning"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "missing values",
+      "cleaning"
+    ]
   },
   {
-    id: "ai-da-2-hard",
-    moduleId: "ai-da-2",
-    difficulty: "hard",
-    title: "Monthly Revenue with Growth",
-    language: "python",
-    statement: [
+    "id": "ai-da-2-hard",
+    "moduleId": "ai-da-2",
+    "difficulty": "hard",
+    "title": "Monthly Revenue with Growth",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: '`orders` has columns `date` (text like `2026-01-15`) and `amount`. Write `monthly(orders)` returning a DataFrame indexed by month as text (`"2026-01"`) with two columns: `revenue` (that month\'s total) and `growth` (the percentage change from the previous month, rounded to 1 decimal, NaN for the first month). Months are in order; months with no orders are left out.',
-      },
+        "type": "p",
+        "text": "`orders` has columns `date` (text like `2026-01-15`) and `amount`. Write `monthly(orders)` returning a DataFrame indexed by month as text (`\"2026-01\"`) with two columns: `revenue` (that month's total) and `growth` (the percentage change from the previous month, rounded to 1 decimal, NaN for the first month). Months are in order; months with no orders are left out."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "monthly(orders)",
-        output: "2026-01: revenue 1000, growth NaN; 2026-02: revenue 1500, growth 50.0",
-      },
+        "input": "monthly(orders)",
+        "output": "2026-01: revenue 1000, growth NaN; 2026-02: revenue 1500, growth 50.0"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef monthly(orders):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef monthly(orders):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Totals per month and growth",
-        test: 'orders = pd.DataFrame({"date": ["2026-01-05", "2026-01-20", "2026-02-11"], "amount": [400, 600, 1500]})\nout = monthly(orders)\nexpect_equal(list(out.index), ["2026-01", "2026-02"])\nexpect_close(out["revenue"].tolist(), [1000, 1500])\nexpect_close(out["growth"].tolist()[1], 50.0)\ncheck(pd.isna(out["growth"].iloc[0]), \'The first month has no growth: NaN\')\n',
-      },
+        "kind": "py",
+        "label": "Totals per month and growth",
+        "test": "orders = pd.DataFrame({\"date\": [\"2026-01-05\", \"2026-01-20\", \"2026-02-11\"], \"amount\": [400, 600, 1500]})\nout = monthly(orders)\nexpect_equal(list(out.index), [\"2026-01\", \"2026-02\"])\nexpect_close(out[\"revenue\"].tolist(), [1000, 1500])\nexpect_close(out[\"growth\"].tolist()[1], 50.0)\ncheck(pd.isna(out[\"growth\"].iloc[0]), 'The first month has no growth: NaN')\n"
+      }
     ],
-    hints: [
+    "hints": [
       "pd.to_datetime(orders['date']).dt.strftime('%Y-%m') gives each order's month as text.",
       "Group by that month and sum the amounts; groupby sorts the months for you.",
-      "pct_change() gives the change from the row before; multiply by 100 and round(1).",
+      "pct_change() gives the change from the row before; multiply by 100 and round(1)."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "dates", "time series"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "dates",
+      "time series"
+    ]
   },
   {
-    id: "ai-da-3-easy",
-    moduleId: "ai-da-3",
-    difficulty: "easy",
-    title: "A Missing-Value Report",
-    language: "python",
-    statement: [
+    "id": "ai-da-3-easy",
+    "moduleId": "ai-da-3",
+    "difficulty": "easy",
+    "title": "A Missing-Value Report",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `missing_report(df)` returning a dict from each column name to the fraction of its values that are missing, rounded to 3 decimals, for columns with **any** missing values only, most missing first.",
-      },
+        "type": "p",
+        "text": "Write `missing_report(df)` returning a dict from each column name to the fraction of its values that are missing, rounded to 3 decimals, for columns with **any** missing values only, most missing first."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "missing_report(df)",
-        output: "{'price': 0.4, 'city': 0.2}",
-      },
+        "input": "missing_report(df)",
+        "output": "{'price': 0.4, 'city': 0.2}"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef missing_report(df):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef missing_report(df):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Fractions per column, most missing first",
-        test: 'import numpy as np\ndf = pd.DataFrame({"id": [1, 2, 3, 4, 5], "city": ["a", None, "b", "c", "d"], "price": [1, np.nan, np.nan, 4, 5]})\nr = missing_report(df)\nexpect_equal(list(r.keys()), ["price", "city"])\nexpect_close(list(r.values()), [0.4, 0.2])\n',
-      },
+        "kind": "py",
+        "label": "Fractions per column, most missing first",
+        "test": "import numpy as np\ndf = pd.DataFrame({\"id\": [1, 2, 3, 4, 5], \"city\": [\"a\", None, \"b\", \"c\", \"d\"], \"price\": [1, np.nan, np.nan, 4, 5]})\nr = missing_report(df)\nexpect_equal(list(r.keys()), [\"price\", \"city\"])\nexpect_close(list(r.values()), [0.4, 0.2])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "df.isna().mean() gives the fraction missing in every column.",
       "Keep only fractions above 0, and sort them biggest first.",
-      "Build the dict with {name: round(float(value), 3) for name, value in series.items()}.",
+      "Build the dict with {name: round(float(value), 3) for name, value in series.items()}."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "data quality"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "data quality"
+    ]
   },
   {
-    id: "ai-da-3-medium",
-    moduleId: "ai-da-3",
-    difficulty: "medium",
-    title: "Fix the Types",
-    language: "python",
-    statement: [
+    "id": "ai-da-3-medium",
+    "moduleId": "ai-da-3",
+    "difficulty": "medium",
+    "title": "Fix the Types",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fix_types(df, numbers, dates)` returning a new DataFrame where each column named in `numbers` is converted to numbers and each in `dates` to datetimes, with anything unreadable becoming missing (NaN / NaT). Other columns are left alone.",
-      },
+        "type": "p",
+        "text": "Write `fix_types(df, numbers, dates)` returning a new DataFrame where each column named in `numbers` is converted to numbers and each in `dates` to datetimes, with anything unreadable becoming missing (NaN / NaT). Other columns are left alone."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'fix_types(df, ["price"], ["date"])',
-        output: 'price "not known" → NaN; date "2026-13-01" → NaT',
-      },
+        "input": "fix_types(df, [\"price\"], [\"date\"])",
+        "output": "price \"not known\" → NaN; date \"2026-13-01\" → NaT"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef fix_types(df, numbers, dates):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef fix_types(df, numbers, dates):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Text becomes numbers and dates",
-        test: 'df = pd.DataFrame({"price": ["450", "not known", "300"], "date": ["2026-01-03", "2026-13-01", "2026-01-05"], "city": ["a", "b", "c"]})\nout = fix_types(df, ["price"], ["date"])\ncheck(pd.api.types.is_numeric_dtype(out["price"]), \'price should be numeric\', got=str(out["price"].dtype))\ncheck(pd.api.types.is_datetime64_any_dtype(out["date"]), \'date should be a datetime\', got=str(out["date"].dtype))\nexpect_equal(int(out["price"].isna().sum()), 1)\nexpect_equal(int(out["date"].isna().sum()), 1)\n',
-      },
+        "kind": "py",
+        "label": "Text becomes numbers and dates",
+        "test": "df = pd.DataFrame({\"price\": [\"450\", \"not known\", \"300\"], \"date\": [\"2026-01-03\", \"2026-13-01\", \"2026-01-05\"], \"city\": [\"a\", \"b\", \"c\"]})\nout = fix_types(df, [\"price\"], [\"date\"])\ncheck(pd.api.types.is_numeric_dtype(out[\"price\"]), 'price should be numeric', got=str(out[\"price\"].dtype))\ncheck(pd.api.types.is_datetime64_any_dtype(out[\"date\"]), 'date should be a datetime', got=str(out[\"date\"].dtype))\nexpect_equal(int(out[\"price\"].isna().sum()), 1)\nexpect_equal(int(out[\"date\"].isna().sum()), 1)\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Copy first: out = df.copy().",
       "pd.to_numeric(column, errors='coerce') turns unreadable values into NaN.",
-      "pd.to_datetime(column, errors='coerce') does the same for dates (NaT).",
+      "pd.to_datetime(column, errors='coerce') does the same for dates (NaT)."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "types", "cleaning"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "types",
+      "cleaning"
+    ]
   },
   {
-    id: "ai-da-3-hard",
-    moduleId: "ai-da-3",
-    difficulty: "hard",
-    title: "Keep the Latest Version of Each Record",
-    language: "python",
-    statement: [
+    "id": "ai-da-3-hard",
+    "moduleId": "ai-da-3",
+    "difficulty": "hard",
+    "title": "Keep the Latest Version of Each Record",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "An orders table logs every status change. Write `latest(df, key, when)` returning one row per `key`, the row with the latest `when` (text timestamps), sorted by `key`, with a fresh 0..n−1 index. If two rows of the same key share the latest time, keep the one that appears later in the table.",
-      },
+        "type": "p",
+        "text": "An orders table logs every status change. Write `latest(df, key, when)` returning one row per `key`, the row with the latest `when` (text timestamps), sorted by `key`, with a fresh 0..n−1 index. If two rows of the same key share the latest time, keep the one that appears later in the table."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'latest(log, "id", "updated")',
-        output: "order 1 → delivered, order 2 → placed",
-      },
+        "input": "latest(log, \"id\", \"updated\")",
+        "output": "order 1 → delivered, order 2 → placed"
+      }
     ],
-    starter: {
-      "main.py": "import pandas as pd\n\n\ndef latest(df, key, when):\n    pass\n",
+    "starter": {
+      "main.py": "import pandas as pd\n\n\ndef latest(df, key, when):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The latest status of each order",
-        test: 'log = pd.DataFrame({"id": [1, 1, 2], "status": ["placed", "delivered", "placed"], "updated": ["2026-01-03 10:00", "2026-01-03 18:30", "2026-01-04 09:15"]})\nout = latest(log, "id", "updated")\nexpect_equal(out["status"].tolist(), ["delivered", "placed"])\nexpect_equal(list(out.index), [0, 1])\n',
-      },
+        "kind": "py",
+        "label": "The latest status of each order",
+        "test": "log = pd.DataFrame({\"id\": [1, 1, 2], \"status\": [\"placed\", \"delivered\", \"placed\"], \"updated\": [\"2026-01-03 10:00\", \"2026-01-03 18:30\", \"2026-01-04 09:15\"]})\nout = latest(log, \"id\", \"updated\")\nexpect_equal(out[\"status\"].tolist(), [\"delivered\", \"placed\"])\nexpect_equal(list(out.index), [0, 1])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Text timestamps sort wrongly ('9:00' after '18:00'), so convert them with pd.to_datetime first, in a copy.",
       "Sort by the time with a stable sort so ties keep table order, then drop_duplicates(key, keep='last').",
-      "Finish with sort_values(key) and reset_index(drop=True). Keep the original text column in the result.",
+      "Finish with sort_values(key) and reset_index(drop=True). Keep the original text column in the result."
     ],
-    flowchartRequired: false,
-    tags: ["pandas", "deduplication", "cleaning"],
+    "flowchartRequired": false,
+    "tags": [
+      "pandas",
+      "deduplication",
+      "cleaning"
+    ]
   },
   {
-    id: "ai-ml-1-easy",
-    moduleId: "ai-ml-1",
-    difficulty: "easy",
-    title: "A Reproducible train/test Split",
-    language: "python",
-    statement: [
+    "id": "ai-ml-1-easy",
+    "moduleId": "ai-ml-1",
+    "difficulty": "easy",
+    "title": "A Reproducible train/test Split",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `split(X, y, test_ratio, seed)` returning `X_train, X_test, y_train, y_test` as NumPy arrays. Shuffle the row positions with `np.random.default_rng(seed).permutation(n)`; the first `round(n × test_ratio)` shuffled positions go to the test set, the rest to training. Rows stay paired with their labels.",
-      },
+        "type": "p",
+        "text": "Write `split(X, y, test_ratio, seed)` returning `X_train, X_test, y_train, y_test` as NumPy arrays. Shuffle the row positions with `np.random.default_rng(seed).permutation(n)`; the first `round(n × test_ratio)` shuffled positions go to the test set, the rest to training. Rows stay paired with their labels."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "split(X, y, 0.25, 0) with 8 rows",
-        output: "6 training rows and 2 test rows",
-      },
+        "input": "split(X, y, 0.25, 0) with 8 rows",
+        "output": "6 training rows and 2 test rows"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef split(X, y, test_ratio, seed):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef split(X, y, test_ratio, seed):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Sizes are right",
-        test: "X = np.arange(20).reshape(10, 2); y = np.arange(10); a, b, c, d = split(X, y, 0.3, 0); expect_equal([len(a), len(b), len(c), len(d)], [7, 3, 7, 3])",
+        "kind": "py",
+        "label": "Sizes are right",
+        "test": "X = np.arange(20).reshape(10, 2); y = np.arange(10); a, b, c, d = split(X, y, 0.3, 0); expect_equal([len(a), len(b), len(c), len(d)], [7, 3, 7, 3])"
       },
       {
-        kind: "py",
-        label: "Without scikit-learn",
-        test: "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')",
-      },
+        "kind": "py",
+        "label": "Without scikit-learn",
+        "test": "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')"
+      }
     ],
-    hints: [
+    "hints": [
       "Convert X and y with np.asarray so lists work too.",
       "order = rng.permutation(n) is a shuffled list of row positions; the test count is round(n * test_ratio).",
-      "X[order[:k]] picks the test rows; use the same positions for y so pairs stay together.",
+      "X[order[:k]] picks the test rows; use the same positions for y so pairs stay together."
     ],
-    flowchartRequired: false,
-    tags: ["evaluation", "data splitting"],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation",
+      "data splitting"
+    ]
   },
   {
-    id: "ai-ml-1-medium",
-    moduleId: "ai-ml-1",
-    difficulty: "medium",
-    title: "Regression Metrics",
-    language: "python",
-    statement: [
+    "id": "ai-ml-1-medium",
+    "moduleId": "ai-ml-1",
+    "difficulty": "medium",
+    "title": "Regression Metrics",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `mse(y, y_hat)`, `mae(y, y_hat)` and `r2(y, y_hat)`. For R², if every true value is the same (no variance), return 1.0 when the predictions are perfect and 0.0 otherwise.",
+        "type": "p",
+        "text": "Write `mse(y, y_hat)`, `mae(y, y_hat)` and `r2(y, y_hat)`. For R², if every true value is the same (no variance), return 1.0 when the predictions are perfect and 0.0 otherwise."
       },
       {
-        type: "formula",
-        text: "R² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)²",
-      },
+        "type": "formula",
+        "text": "R² = 1 − Σ(y − ŷ)² / Σ(y − ȳ)²"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "r2([1, 2, 3], [1, 2, 3])",
-        output: "1.0",
-      },
+        "input": "r2([1, 2, 3], [1, 2, 3])",
+        "output": "1.0"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef mse(y, y_hat):\n    pass\n\n\ndef mae(y, y_hat):\n    pass\n\n\ndef r2(y, y_hat):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef mse(y, y_hat):\n    pass\n\n\ndef mae(y, y_hat):\n    pass\n\n\ndef r2(y, y_hat):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "MSE and MAE of a small example",
-        test: "expect_close([mse([3, 5], [4, 7]), mae([3, 5], [4, 7])], [2.5, 1.5])",
+        "kind": "py",
+        "label": "MSE and MAE of a small example",
+        "test": "expect_close([mse([3, 5], [4, 7]), mae([3, 5], [4, 7])], [2.5, 1.5])"
       },
       {
-        kind: "py",
-        label: "Perfect predictions give R² of 1",
-        test: "expect_close(r2([1, 2, 3], [1, 2, 3]), 1.0)",
-      },
+        "kind": "py",
+        "label": "Perfect predictions give R² of 1",
+        "test": "expect_close(r2([1, 2, 3], [1, 2, 3]), 1.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "Convert both to float arrays; the errors are y - y_hat.",
       "MSE averages the squared errors, MAE the absolute errors.",
-      "For R², compute the total sum of squares Σ(y - ȳ)² first and handle 0 before dividing.",
+      "For R², compute the total sum of squares Σ(y - ȳ)² first and handle 0 before dividing."
     ],
-    flowchartRequired: false,
-    tags: ["evaluation", "regression metrics"],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation",
+      "regression metrics"
+    ]
   },
   {
-    id: "ai-ml-1-hard",
-    moduleId: "ai-ml-1",
-    difficulty: "hard",
-    title: "k-fold Cross-Validation Indices",
-    language: "python",
-    statement: [
+    "id": "ai-ml-1-hard",
+    "moduleId": "ai-ml-1",
+    "difficulty": "hard",
+    "title": "k-fold Cross-Validation Indices",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "One test split is noisy. **k-fold cross-validation** splits the rows into k folds; each fold takes a turn as the test set while the others train. Write `kfold(n, k, seed)` returning a list of k `(train_idx, test_idx)` pairs of NumPy integer arrays.",
+        "type": "p",
+        "text": "One test split is noisy. **k-fold cross-validation** splits the rows into k folds; each fold takes a turn as the test set while the others train. Write `kfold(n, k, seed)` returning a list of k `(train_idx, test_idx)` pairs of NumPy integer arrays."
       },
       {
-        type: "p",
-        text: "Shuffle positions with `np.random.default_rng(seed).permutation(n)`, then cut them into k consecutive folds whose sizes differ by at most one (the first `n % k` folds get the extra row, like `np.array_split`). k outside 2..n raises `ValueError`.",
-      },
+        "type": "p",
+        "text": "Shuffle positions with `np.random.default_rng(seed).permutation(n)`, then cut them into k consecutive folds whose sizes differ by at most one (the first `n % k` folds get the extra row, like `np.array_split`). k outside 2..n raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "kfold(10, 3, 0)",
-        output: "test folds of sizes 4, 3, 3",
-      },
+        "input": "kfold(10, 3, 0)",
+        "output": "test folds of sizes 4, 3, 3"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef kfold(n, k, seed):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef kfold(n, k, seed):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Fold sizes 4, 3, 3",
-        test: "expect_equal([len(test) for _, test in kfold(10, 3, 0)], [4, 3, 3])",
+        "kind": "py",
+        "label": "Fold sizes 4, 3, 3",
+        "test": "expect_equal([len(test) for _, test in kfold(10, 3, 0)], [4, 3, 3])"
       },
       {
-        kind: "py",
-        label: "Without scikit-learn",
-        test: "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')",
-      },
+        "kind": "py",
+        "label": "Without scikit-learn",
+        "test": "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')"
+      }
     ],
-    hints: [
+    "hints": [
       "Shuffle once, then split the shuffled positions into k chunks.",
       "np.array_split(order, k) makes chunks whose sizes differ by at most one, bigger ones first.",
-      "For fold i, test = chunks[i] and train = np.concatenate of the other chunks.",
+      "For fold i, test = chunks[i] and train = np.concatenate of the other chunks."
     ],
-    flowchartRequired: false,
-    tags: ["evaluation", "cross-validation"],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation",
+      "cross-validation"
+    ]
   },
   {
-    id: "ai-ml-2-easy",
-    moduleId: "ai-ml-2",
-    difficulty: "easy",
-    title: "Predict with a Linear Model",
-    language: "python",
-    statement: [
+    "id": "ai-ml-2-easy",
+    "moduleId": "ai-ml-2",
+    "difficulty": "easy",
+    "title": "Predict with a Linear Model",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `predict(X, w, b)` returning ŷ = Xw + b for an (n × d) feature matrix, a weight vector of length d and a bias. If the number of features doesn't match the number of weights, raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `predict(X, w, b)` returning ŷ = Xw + b for an (n × d) feature matrix, a weight vector of length d and a bias. If the number of features doesn't match the number of weights, raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "predict([[1, 2], [3, 4]], [0.5, 1], 2)",
-        output: "[4.5, 7.5]",
-      },
+        "input": "predict([[1, 2], [3, 4]], [0.5, 1], 2)",
+        "output": "[4.5, 7.5]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef predict(X, w, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef predict(X, w, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two rows, two features",
-        test: "expect_close(predict([[1, 2], [3, 4]], [0.5, 1], 2), [4.5, 7.5])",
-      },
+        "kind": "py",
+        "label": "Two rows, two features",
+        "test": "expect_close(predict([[1, 2], [3, 4]], [0.5, 1], 2), [4.5, 7.5])"
+      }
     ],
-    hints: [
+    "hints": [
       "X @ w gives one weighted sum per row.",
       "Check X.shape[1] == len(w) first.",
-      "Add the bias to every prediction: X @ w + b.",
+      "Add the bias to every prediction: X @ w + b."
     ],
-    flowchartRequired: false,
-    tags: ["linear regression"],
+    "flowchartRequired": false,
+    "tags": [
+      "linear regression"
+    ]
   },
   {
-    id: "ai-ml-2-medium",
-    moduleId: "ai-ml-2",
-    difficulty: "medium",
-    title: "Least Squares in Closed Form",
-    language: "python",
-    statement: [
+    "id": "ai-ml-2-medium",
+    "moduleId": "ai-ml-2",
+    "difficulty": "medium",
+    "title": "Least Squares in Closed Form",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fit_linear(X, y)` returning `(w, b)`: the weights and bias that minimise squared error, by solving the normal equations with a column of ones for the bias. Use `np.linalg.lstsq` or `np.linalg.solve`, not scikit-learn.",
+        "type": "p",
+        "text": "Write `fit_linear(X, y)` returning `(w, b)`: the weights and bias that minimise squared error, by solving the normal equations with a column of ones for the bias. Use `np.linalg.lstsq` or `np.linalg.solve`, not scikit-learn."
       },
       {
-        type: "formula",
-        text: "(XᵀX) w = Xᵀy",
-      },
+        "type": "formula",
+        "text": "(XᵀX) w = Xᵀy"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "fit_linear([[1], [2], [3]], [3, 5, 7])",
-        output: "w = [2.0], b = 1.0",
-      },
+        "input": "fit_linear([[1], [2], [3]], [3, 5, 7])",
+        "output": "w = [2.0], b = 1.0"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef fit_linear(X, y):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef fit_linear(X, y):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Recovers y = 2x + 1",
-        test: "w, b = fit_linear([[1], [2], [3]], [3, 5, 7]); expect_close(w, [2.0]); expect_close(b, 1.0)",
+        "kind": "py",
+        "label": "Recovers y = 2x + 1",
+        "test": "w, b = fit_linear([[1], [2], [3]], [3, 5, 7]); expect_close(w, [2.0]); expect_close(b, 1.0)"
       },
       {
-        kind: "py",
-        label: "Without scikit-learn",
-        test: "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')",
-      },
+        "kind": "py",
+        "label": "Without scikit-learn",
+        "test": "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')"
+      }
     ],
-    hints: [
+    "hints": [
       "Append a column of ones: Xb = np.hstack([X, np.ones((n, 1))]).",
       "np.linalg.lstsq(Xb, y, rcond=None)[0] returns all the weights, the bias last.",
-      "Split the result: w = coef[:-1], b = float(coef[-1]).",
+      "Split the result: w = coef[:-1], b = float(coef[-1])."
     ],
-    flowchartRequired: false,
-    tags: ["linear regression", "least squares"],
+    "flowchartRequired": false,
+    "tags": [
+      "linear regression",
+      "least squares"
+    ]
   },
   {
-    id: "ai-ml-2-hard",
-    moduleId: "ai-ml-2",
-    difficulty: "hard",
-    title: "Linear Regression by Gradient Descent",
-    language: "python",
-    statement: [
+    "id": "ai-ml-2-hard",
+    "moduleId": "ai-ml-2",
+    "difficulty": "hard",
+    "title": "Linear Regression by Gradient Descent",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `train(X, y, lr, epochs)` that starts from zero weights and bias and runs full-batch gradient descent on MSE for `epochs` steps. Return `(w, b, losses)` where `losses[i]` is the MSE **before** step i.",
+        "type": "p",
+        "text": "Write `train(X, y, lr, epochs)` that starts from zero weights and bias and runs full-batch gradient descent on MSE for `epochs` steps. Return `(w, b, losses)` where `losses[i]` is the MSE **before** step i."
       },
       {
-        type: "formula",
-        text: "∂MSE/∂w = (2/n) Xᵀ(ŷ − y)        ∂MSE/∂b = (2/n) Σ(ŷ − y)",
-      },
+        "type": "formula",
+        "text": "∂MSE/∂w = (2/n) Xᵀ(ŷ − y)        ∂MSE/∂b = (2/n) Σ(ŷ − y)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "train(X, y, 0.1, 500) on y = 2x + 1",
-        output: "w ≈ [2.0], b ≈ 1.0, losses falling",
-      },
+        "input": "train(X, y, 0.1, 500) on y = 2x + 1",
+        "output": "w ≈ [2.0], b ≈ 1.0, losses falling"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef train(X, y, lr, epochs):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef train(X, y, lr, epochs):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Learns y = 2x + 1",
-        test: "X = np.linspace(0, 1, 50).reshape(-1, 1); y = 2 * X[:, 0] + 1; w, b, L = train(X, y, 0.5, 2000); expect_close(w, [2.0], tol=1e-3); expect_close(b, 1.0, tol=1e-3)",
+        "kind": "py",
+        "label": "Learns y = 2x + 1",
+        "test": "X = np.linspace(0, 1, 50).reshape(-1, 1); y = 2 * X[:, 0] + 1; w, b, L = train(X, y, 0.5, 2000); expect_close(w, [2.0], tol=1e-3); expect_close(b, 1.0, tol=1e-3)"
       },
       {
-        kind: "py",
-        label: "Without scikit-learn",
-        test: "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')",
-      },
+        "kind": "py",
+        "label": "Without scikit-learn",
+        "test": "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')"
+      }
     ],
-    hints: [
+    "hints": [
       "Start from w = np.zeros(d) and b = 0.0, and record the loss before each update.",
       "Each step: y_hat = X @ w + b; error = y_hat - y; then the two gradients from the formula.",
-      "Update both with w -= lr * grad_w and b -= lr * grad_b. One loop over epochs; no loop over rows.",
+      "Update both with w -= lr * grad_w and b -= lr * grad_b. One loop over epochs; no loop over rows."
     ],
-    flowchartRequired: false,
-    tags: ["gradient descent", "linear regression", "optimisation"],
+    "flowchartRequired": false,
+    "tags": [
+      "gradient descent",
+      "linear regression",
+      "optimisation"
+    ]
   },
   {
-    id: "ai-ml-3-easy",
-    moduleId: "ai-ml-3",
-    difficulty: "easy",
-    title: "A Sigmoid That Never Overflows",
-    language: "python",
-    statement: [
+    "id": "ai-ml-3-easy",
+    "moduleId": "ai-ml-3",
+    "difficulty": "easy",
+    "title": "A Sigmoid That Never Overflows",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `sigmoid(z)` for a number or a NumPy array. It must not overflow or return NaN for huge positive or negative scores: use 1/(1 + e⁻ᶻ) for z ≥ 0 and eᶻ/(1 + eᶻ) for z < 0.",
+        "type": "p",
+        "text": "Write `sigmoid(z)` for a number or a NumPy array. It must not overflow or return NaN for huge positive or negative scores: use 1/(1 + e⁻ᶻ) for z ≥ 0 and eᶻ/(1 + eᶻ) for z < 0."
       },
       {
-        type: "formula",
-        text: "σ(z) = 1 / (1 + e⁻ᶻ)",
-      },
+        "type": "formula",
+        "text": "σ(z) = 1 / (1 + e⁻ᶻ)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "sigmoid(0)",
-        output: "0.5",
-      },
+        "input": "sigmoid(0)",
+        "output": "0.5"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef sigmoid(z):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef sigmoid(z):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "σ(0) = 0.5",
-        test: "expect_close(sigmoid(0.0), 0.5)",
+        "kind": "py",
+        "label": "σ(0) = 0.5",
+        "test": "expect_close(sigmoid(0.0), 0.5)"
       },
       {
-        kind: "py",
-        label: "Huge scores don't overflow",
-        test: "import warnings\nwith warnings.catch_warnings():\n    warnings.simplefilter('error')\n    r = sigmoid(np.array([-1000.0, 1000.0]))\nexpect_close(r, [0.0, 1.0])\n",
-      },
+        "kind": "py",
+        "label": "Huge scores don't overflow",
+        "test": "import warnings\nwith warnings.catch_warnings():\n    warnings.simplefilter('error')\n    r = sigmoid(np.array([-1000.0, 1000.0]))\nexpect_close(r, [0.0, 1.0])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Work on z = np.asarray(z, dtype=float) so numbers and arrays behave the same.",
       "np.exp(-np.abs(z)) is always between 0 and 1, so it never overflows.",
-      "With e = np.exp(-np.abs(z)): np.where(z >= 0, 1 / (1 + e), e / (1 + e)).",
+      "With e = np.exp(-np.abs(z)): np.where(z >= 0, 1 / (1 + e), e / (1 + e))."
     ],
-    flowchartRequired: false,
-    tags: ["logistic regression", "numerical stability"],
+    "flowchartRequired": false,
+    "tags": [
+      "logistic regression",
+      "numerical stability"
+    ]
   },
   {
-    id: "ai-ml-3-medium",
-    moduleId: "ai-ml-3",
-    difficulty: "medium",
-    title: "Log Loss and a Confusion Matrix",
-    language: "python",
-    statement: [
+    "id": "ai-ml-3-medium",
+    "moduleId": "ai-ml-3",
+    "difficulty": "medium",
+    "title": "Log Loss and a Confusion Matrix",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `log_loss(y, p)`: the mean binary cross-entropy, with probabilities clipped to [1e-15, 1 − 1e-15] so a confident mistake gives a large but finite loss. Then write `confusion(y, y_pred)` returning `[[TN, FP], [FN, TP]]` as plain ints.",
+        "type": "p",
+        "text": "Write `log_loss(y, p)`: the mean binary cross-entropy, with probabilities clipped to [1e-15, 1 − 1e-15] so a confident mistake gives a large but finite loss. Then write `confusion(y, y_pred)` returning `[[TN, FP], [FN, TP]]` as plain ints."
       },
       {
-        type: "formula",
-        text: "L = −(1/n) Σ [ y log p + (1 − y) log(1 − p) ]",
-      },
+        "type": "formula",
+        "text": "L = −(1/n) Σ [ y log p + (1 − y) log(1 − p) ]"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "log_loss([1, 0], [0.9, 0.1])",
-        output: "0.1054",
+        "input": "log_loss([1, 0], [0.9, 0.1])",
+        "output": "0.1054"
       },
       {
-        input: "confusion([1, 0, 1, 0], [1, 1, 0, 0])",
-        output: "[[1, 1], [1, 1]]",
-      },
+        "input": "confusion([1, 0, 1, 0], [1, 1, 0, 0])",
+        "output": "[[1, 1], [1, 1]]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef log_loss(y, p):\n    pass\n\n\ndef confusion(y, y_pred):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef log_loss(y, p):\n    pass\n\n\ndef confusion(y, y_pred):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Confident and right: a small loss",
-        test: "expect_close(log_loss([1, 0], [0.9, 0.1]), 0.105360516)",
+        "kind": "py",
+        "label": "Confident and right: a small loss",
+        "test": "expect_close(log_loss([1, 0], [0.9, 0.1]), 0.105360516)"
       },
       {
-        kind: "py",
-        label: "Counts each kind of mistake",
-        test: "expect_equal(confusion([1, 0, 1, 0], [1, 1, 0, 0]), [[1, 1], [1, 1]])",
-      },
+        "kind": "py",
+        "label": "Counts each kind of mistake",
+        "test": "expect_equal(confusion([1, 0, 1, 0], [1, 1, 0, 0]), [[1, 1], [1, 1]])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.clip(p, 1e-15, 1 - 1e-15) keeps log away from log(0).",
       "Compute both log terms for every row, then take the negative mean.",
-      "For the matrix, count with boolean masks such as ((y == 0) & (y_pred == 1)).sum().",
+      "For the matrix, count with boolean masks such as ((y == 0) & (y_pred == 1)).sum()."
     ],
-    flowchartRequired: false,
-    tags: ["classification metrics", "logistic regression"],
+    "flowchartRequired": false,
+    "tags": [
+      "classification metrics",
+      "logistic regression"
+    ]
   },
   {
-    id: "ai-ml-3-hard",
-    moduleId: "ai-ml-3",
-    difficulty: "hard",
-    title: "Train a Logistic Regression Classifier",
-    language: "python",
-    statement: [
+    "id": "ai-ml-3-hard",
+    "moduleId": "ai-ml-3",
+    "difficulty": "hard",
+    "title": "Train a Logistic Regression Classifier",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fit_logistic(X, y, lr, epochs)` that learns `(w, b)` by full-batch gradient descent on log loss from zero weights, and `predict_proba(X, w, b)` and `predict(X, w, b)` (class 1 when the probability is at least 0.5).",
+        "type": "p",
+        "text": "Write `fit_logistic(X, y, lr, epochs)` that learns `(w, b)` by full-batch gradient descent on log loss from zero weights, and `predict_proba(X, w, b)` and `predict(X, w, b)` (class 1 when the probability is at least 0.5)."
       },
       {
-        type: "p",
-        text: "It's graded on a held-out test set you don't see: it must beat 90% accuracy on two overlapping clouds of points.",
+        "type": "p",
+        "text": "It's graded on a held-out test set you don't see: it must beat 90% accuracy on two overlapping clouds of points."
       },
       {
-        type: "formula",
-        text: "∂L/∂w = (1/n) Xᵀ(p − y)        ∂L/∂b = (1/n) Σ(p − y)",
-      },
+        "type": "formula",
+        "text": "∂L/∂w = (1/n) Xᵀ(p − y)        ∂L/∂b = (1/n) Σ(p − y)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "fit_logistic(X, y, 0.5, 500)",
-        output: "a boundary between the two clouds",
-      },
+        "input": "fit_logistic(X, y, 0.5, 500)",
+        "output": "a boundary between the two clouds"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef fit_logistic(X, y, lr, epochs):\n    pass\n\n\ndef predict_proba(X, w, b):\n    pass\n\n\ndef predict(X, w, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef fit_logistic(X, y, lr, epochs):\n    pass\n\n\ndef predict_proba(X, w, b):\n    pass\n\n\ndef predict(X, w, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Separates two clear clouds",
-        test: "rng = np.random.default_rng(0)\nX = np.vstack([rng.normal(-2, 0.5, size=(50, 2)), rng.normal(2, 0.5, size=(50, 2))]); y = np.array([0] * 50 + [1] * 50)\nw, b = fit_logistic(X, y, 0.5, 300)\nexpect_equal(float((predict(X, w, b) == y).mean()), 1.0)\n",
+        "kind": "py",
+        "label": "Separates two clear clouds",
+        "test": "rng = np.random.default_rng(0)\nX = np.vstack([rng.normal(-2, 0.5, size=(50, 2)), rng.normal(2, 0.5, size=(50, 2))]); y = np.array([0] * 50 + [1] * 50)\nw, b = fit_logistic(X, y, 0.5, 300)\nexpect_equal(float((predict(X, w, b) == y).mean()), 1.0)\n"
       },
       {
-        kind: "py",
-        label: "Without scikit-learn",
-        test: "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')",
-      },
+        "kind": "py",
+        "label": "Without scikit-learn",
+        "test": "check('sklearn' not in imports, 'Write it yourself, without scikit-learn')"
+      }
     ],
-    hints: [
+    "hints": [
       "Start from zeros. Each epoch: p = sigmoid(X @ w + b), then the gradients from the formula.",
       "Use a stable sigmoid (like the easy task) so big scores don't overflow.",
-      "predict is (predict_proba(...) >= 0.5).astype(int).",
+      "predict is (predict_proba(...) >= 0.5).astype(int)."
     ],
-    flowchartRequired: false,
-    tags: ["logistic regression", "classification", "gradient descent"],
+    "flowchartRequired": false,
+    "tags": [
+      "logistic regression",
+      "classification",
+      "gradient descent"
+    ]
   },
   {
-    id: "ai-dl-1-easy",
-    moduleId: "ai-dl-1",
-    difficulty: "easy",
-    title: "Activation Functions",
-    language: "python",
-    statement: [
+    "id": "ai-dl-1-easy",
+    "moduleId": "ai-dl-1",
+    "difficulty": "easy",
+    "title": "Activation Functions",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `relu(z)`, `tanh(z)` and `neuron(x, w, b, activation)` where `activation` is `"relu"`, `"sigmoid"` or `"tanh"`. Each works on numbers and NumPy arrays; an unknown activation raises `ValueError`.',
-      },
+        "type": "p",
+        "text": "Write `relu(z)`, `tanh(z)` and `neuron(x, w, b, activation)` where `activation` is `\"relu\"`, `\"sigmoid\"` or `\"tanh\"`. Each works on numbers and NumPy arrays; an unknown activation raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'neuron([0.5, -1, 2], [0.8, 0.2, -0.5], 0.1, "relu")',
-        output: "0.0",
-      },
+        "input": "neuron([0.5, -1, 2], [0.8, 0.2, -0.5], 0.1, \"relu\")",
+        "output": "0.0"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef relu(z):\n    pass\n\n\ndef tanh(z):\n    pass\n\n\ndef neuron(x, w, b, activation):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef relu(z):\n    pass\n\n\ndef tanh(z):\n    pass\n\n\ndef neuron(x, w, b, activation):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "ReLU zeroes negatives",
-        test: "expect_close(relu(np.array([-2.0, 0.0, 3.0])), [0.0, 0.0, 3.0])",
+        "kind": "py",
+        "label": "ReLU zeroes negatives",
+        "test": "expect_close(relu(np.array([-2.0, 0.0, 3.0])), [0.0, 0.0, 3.0])"
       },
       {
-        kind: "py",
-        label: "A neuron with ReLU",
-        test: 'expect_close(neuron([0.5, -1, 2], [0.8, 0.2, -0.5], 0.1, "relu"), 0.0)',
-      },
+        "kind": "py",
+        "label": "A neuron with ReLU",
+        "test": "expect_close(neuron([0.5, -1, 2], [0.8, 0.2, -0.5], 0.1, \"relu\"), 0.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "np.maximum(0, z) is ReLU for numbers and arrays alike.",
       "The neuron first computes z = np.dot(w, x) + b.",
-      "Pick the activation with an if/elif chain and raise ValueError in the else.",
+      "Pick the activation with an if/elif chain and raise ValueError in the else."
     ],
-    flowchartRequired: false,
-    tags: ["neurons", "activations"],
+    "flowchartRequired": false,
+    "tags": [
+      "neurons",
+      "activations"
+    ]
   },
   {
-    id: "ai-dl-1-medium",
-    moduleId: "ai-dl-1",
-    difficulty: "medium",
-    title: "Train a Perceptron",
-    language: "python",
-    statement: [
+    "id": "ai-dl-1-medium",
+    "moduleId": "ai-dl-1",
+    "difficulty": "medium",
+    "title": "Train a Perceptron",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `perceptron(X, y, epochs, lr)`: start from zero weights and bias, and for each epoch go through the rows in order; predict 1 when w·x + b > 0, else 0, and update w ← w + lr (y − ŷ) x, b ← b + lr (y − ŷ). Return `(w, b)`.",
+        "type": "p",
+        "text": "Write `perceptron(X, y, epochs, lr)`: start from zero weights and bias, and for each epoch go through the rows in order; predict 1 when w·x + b > 0, else 0, and update w ← w + lr (y − ŷ) x, b ← b + lr (y − ŷ). Return `(w, b)`."
       },
       {
-        type: "p",
-        text: "Then write `separable(X, y)` that returns True if a perceptron trained for 100 epochs with lr = 0.1 classifies every row correctly.",
-      },
+        "type": "p",
+        "text": "Then write `separable(X, y)` that returns True if a perceptron trained for 100 epochs with lr = 0.1 classifies every row correctly."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "separable(corners, AND)",
-        output: "True; for XOR, False",
-      },
+        "input": "separable(corners, AND)",
+        "output": "True; for XOR, False"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef perceptron(X, y, epochs, lr):\n    pass\n\n\ndef separable(X, y):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef perceptron(X, y, epochs, lr):\n    pass\n\n\ndef separable(X, y):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Learns AND",
-        test: "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); w, b = perceptron(X, np.array([0, 0, 0, 1]), 20, 0.1); expect_equal([int(np.dot(w, x) + b > 0) for x in X], [0, 0, 0, 1])",
+        "kind": "py",
+        "label": "Learns AND",
+        "test": "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); w, b = perceptron(X, np.array([0, 0, 0, 1]), 20, 0.1); expect_equal([int(np.dot(w, x) + b > 0) for x in X], [0, 0, 0, 1])"
       },
       {
-        kind: "py",
-        label: "Can't learn XOR",
-        test: "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); check(separable(X, np.array([0, 1, 1, 0])) is False, got=separable(X, np.array([0, 1, 1, 0])))",
-      },
+        "kind": "py",
+        "label": "Can't learn XOR",
+        "test": "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); check(separable(X, np.array([0, 1, 1, 0])) is False, got=separable(X, np.array([0, 1, 1, 0])))"
+      }
     ],
-    hints: [
+    "hints": [
       "Two loops: epochs outside, rows inside, in order.",
       "The prediction is int(np.dot(w, x) + b > 0); the update only changes anything when it's wrong.",
-      "separable trains with 100 epochs and lr 0.1, then checks every prediction equals y.",
+      "separable trains with 100 epochs and lr 0.1, then checks every prediction equals y."
     ],
-    flowchartRequired: false,
-    tags: ["perceptron", "linear separability"],
+    "flowchartRequired": false,
+    "tags": [
+      "perceptron",
+      "linear separability"
+    ]
   },
   {
-    id: "ai-dl-1-hard",
-    moduleId: "ai-dl-1",
-    difficulty: "hard",
-    title: "Solve XOR with a Hidden Layer",
-    language: "python",
-    statement: [
+    "id": "ai-dl-1-hard",
+    "moduleId": "ai-dl-1",
+    "difficulty": "hard",
+    "title": "Solve XOR with a Hidden Layer",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "One neuron can't do XOR; two layers can. Write `xor_network()` returning `(W1, b1, W2, b2)` for a network with 2 inputs, 2 hidden ReLU units and 1 output with a step: output 1 when the final score is above 0. Find the weights yourself; no training needed.",
+        "type": "p",
+        "text": "One neuron can't do XOR; two layers can. Write `xor_network()` returning `(W1, b1, W2, b2)` for a network with 2 inputs, 2 hidden ReLU units and 1 output with a step: output 1 when the final score is above 0. Find the weights yourself; no training needed."
       },
       {
-        type: "p",
-        text: "Also write `forward(X, W1, b1, W2, b2)` returning the 0/1 outputs for a batch.",
-      },
+        "type": "p",
+        "text": "Also write `forward(X, W1, b1, W2, b2)` returning the 0/1 outputs for a batch."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "forward(corners, *xor_network())",
-        output: "[0, 1, 1, 0]",
-      },
+        "input": "forward(corners, *xor_network())",
+        "output": "[0, 1, 1, 0]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef xor_network():\n    # W1: shape (2, 2), b1: (2,), W2: (2,), b2: a number\n    pass\n\n\ndef forward(X, W1, b1, W2, b2):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef xor_network():\n    # W1: shape (2, 2), b1: (2,), W2: (2,), b2: a number\n    pass\n\n\ndef forward(X, W1, b1, W2, b2):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Computes XOR",
-        test: "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); expect_equal(list(np.asarray(forward(X, *xor_network()))), [0, 1, 1, 0])",
-      },
+        "kind": "py",
+        "label": "Computes XOR",
+        "test": "X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); expect_equal(list(np.asarray(forward(X, *xor_network()))), [0, 1, 1, 0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Let one hidden unit fire for x1 + x2 (the sum), and the other only when both are on (x1 + x2 - 1).",
       "With h1 = relu(x1 + x2) and h2 = relu(x1 + x2 - 1), XOR is h1 - 2·h2: it's 0, 1, 1, 0.",
-      "Then a threshold: output 1 when h1 - 2·h2 - 0.5 > 0. So W2 = [1, -2], b2 = -0.5.",
+      "Then a threshold: output 1 when h1 - 2·h2 - 0.5 > 0. So W2 = [1, -2], b2 = -0.5."
     ],
-    flowchartRequired: false,
-    tags: ["multi-layer networks", "xor"],
+    "flowchartRequired": false,
+    "tags": [
+      "multi-layer networks",
+      "xor"
+    ]
   },
   {
-    id: "ai-dl-2-easy",
-    moduleId: "ai-dl-2",
-    difficulty: "easy",
-    title: "A Stable Softmax",
-    language: "python",
-    statement: [
+    "id": "ai-dl-2-easy",
+    "moduleId": "ai-dl-2",
+    "difficulty": "easy",
+    "title": "A Stable Softmax",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `softmax(Z)` for a 2-D array of scores (one row per example): return probabilities along each row that add up to 1. Subtract each row's maximum first so huge scores never overflow.",
+        "type": "p",
+        "text": "Write `softmax(Z)` for a 2-D array of scores (one row per example): return probabilities along each row that add up to 1. Subtract each row's maximum first so huge scores never overflow."
       },
       {
-        type: "formula",
-        text: "softmax(z)ⱼ = e^(zⱼ − max z) / Σₖ e^(zₖ − max z)",
-      },
+        "type": "formula",
+        "text": "softmax(z)ⱼ = e^(zⱼ − max z) / Σₖ e^(zₖ − max z)"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "softmax([[1, 2, 3]])",
-        output: "[[0.0900, 0.2447, 0.6652]]",
-      },
+        "input": "softmax([[1, 2, 3]])",
+        "output": "[[0.0900, 0.2447, 0.6652]]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef softmax(Z):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef softmax(Z):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A known row",
-        test: "expect_close(softmax(np.array([[1.0, 2.0, 3.0]])), [[0.09003057, 0.24472847, 0.66524096]])",
+        "kind": "py",
+        "label": "A known row",
+        "test": "expect_close(softmax(np.array([[1.0, 2.0, 3.0]])), [[0.09003057, 0.24472847, 0.66524096]])"
       },
       {
-        kind: "py",
-        label: "Huge scores don't overflow",
-        test: "P = softmax(np.array([[1000.0, 1000.0]])); expect_close(P, [[0.5, 0.5]])",
-      },
+        "kind": "py",
+        "label": "Huge scores don't overflow",
+        "test": "P = softmax(np.array([[1000.0, 1000.0]])); expect_close(P, [[0.5, 0.5]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Z.max(axis=1, keepdims=True) keeps a (n, 1) column that broadcasts back over each row.",
       "Exponentiate the shifted scores, then divide by their row sums (also with keepdims=True).",
-      "Forgetting keepdims gives shape (n,), which broadcasts across columns instead of rows.",
+      "Forgetting keepdims gives shape (n,), which broadcasts across columns instead of rows."
     ],
-    flowchartRequired: false,
-    tags: ["softmax", "numerical stability"],
+    "flowchartRequired": false,
+    "tags": [
+      "softmax",
+      "numerical stability"
+    ]
   },
   {
-    id: "ai-dl-2-medium",
-    moduleId: "ai-dl-2",
-    difficulty: "medium",
-    title: "Forward Pass and Cross-Entropy",
-    language: "python",
-    statement: [
+    "id": "ai-dl-2-medium",
+    "moduleId": "ai-dl-2",
+    "difficulty": "medium",
+    "title": "Forward Pass and Cross-Entropy",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `forward(X, W1, b1, W2, b2)` for a two-layer network (ReLU hidden layer, softmax output) returning the probabilities P, and `cross_entropy(P, y)`: the mean of −log P[i, yᵢ], with probabilities clipped below at 1e-12.",
-      },
+        "type": "p",
+        "text": "Write `forward(X, W1, b1, W2, b2)` for a two-layer network (ReLU hidden layer, softmax output) returning the probabilities P, and `cross_entropy(P, y)`: the mean of −log P[i, yᵢ], with probabilities clipped below at 1e-12."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "cross_entropy([[0.7, 0.3], [0.2, 0.8]], [0, 1])",
-        output: "0.2899",
-      },
+        "input": "cross_entropy([[0.7, 0.3], [0.2, 0.8]], [0, 1])",
+        "output": "0.2899"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef forward(X, W1, b1, W2, b2):\n    pass\n\n\ndef cross_entropy(P, y):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef forward(X, W1, b1, W2, b2):\n    pass\n\n\ndef cross_entropy(P, y):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Cross-entropy of two predictions",
-        test: "expect_close(cross_entropy(np.array([[0.7, 0.3], [0.2, 0.8]]), np.array([0, 1])), 0.289909848)",
+        "kind": "py",
+        "label": "Cross-entropy of two predictions",
+        "test": "expect_close(cross_entropy(np.array([[0.7, 0.3], [0.2, 0.8]]), np.array([0, 1])), 0.289909848)"
       },
       {
-        kind: "py",
-        label: "Probabilities have the right shape and add to 1",
-        test: "rng = np.random.default_rng(0); P = forward(rng.normal(size=(5, 4)), rng.normal(size=(4, 8)), np.zeros(8), rng.normal(size=(8, 3)), np.zeros(3)); expect_equal(shape_of(P), (5, 3)); expect_close(np.asarray(P).sum(axis=1), np.ones(5))",
-      },
+        "kind": "py",
+        "label": "Probabilities have the right shape and add to 1",
+        "test": "rng = np.random.default_rng(0); P = forward(rng.normal(size=(5, 4)), rng.normal(size=(4, 8)), np.zeros(8), rng.normal(size=(8, 3)), np.zeros(3)); expect_equal(shape_of(P), (5, 3)); expect_close(np.asarray(P).sum(axis=1), np.ones(5))"
+      }
     ],
-    hints: [
+    "hints": [
       "H = np.maximum(0, X @ W1 + b1); Z = H @ W2 + b2; then a stable softmax over each row.",
       "P[np.arange(n), y] picks each row's probability for its true class.",
-      "Clip with np.maximum(..., 1e-12) before the log, then take the negative mean.",
+      "Clip with np.maximum(..., 1e-12) before the log, then take the negative mean."
     ],
-    flowchartRequired: false,
-    tags: ["forward pass", "cross-entropy"],
+    "flowchartRequired": false,
+    "tags": [
+      "forward pass",
+      "cross-entropy"
+    ]
   },
   {
-    id: "ai-dl-2-hard",
-    moduleId: "ai-dl-2",
-    difficulty: "hard",
-    title: "Initialise a Network Properly",
-    language: "python",
-    statement: [
+    "id": "ai-dl-2-hard",
+    "moduleId": "ai-dl-2",
+    "difficulty": "hard",
+    "title": "Initialise a Network Properly",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Bad starting weights stall training: too big and activations explode, too small and they vanish. Write `he_init(sizes, seed)` taking layer sizes like `[784, 128, 10]` and returning a list of `(W, b)` pairs: W drawn from a normal distribution with mean 0 and standard deviation √(2 / fan_in) using `np.random.default_rng(seed).normal`, and b all zeros.",
+        "type": "p",
+        "text": "Bad starting weights stall training: too big and activations explode, too small and they vanish. Write `he_init(sizes, seed)` taking layer sizes like `[784, 128, 10]` and returning a list of `(W, b)` pairs: W drawn from a normal distribution with mean 0 and standard deviation √(2 / fan_in) using `np.random.default_rng(seed).normal`, and b all zeros."
       },
       {
-        type: "p",
-        text: "Then write `activation_scale(sizes, seed, n)`: push `n` standard-normal inputs (from the same generator, after initialising) through the ReLU layers (every layer but the last) and return the standard deviation of each hidden layer's activations as a list.",
-      },
+        "type": "p",
+        "text": "Then write `activation_scale(sizes, seed, n)`: push `n` standard-normal inputs (from the same generator, after initialising) through the ReLU layers (every layer but the last) and return the standard deviation of each hidden layer's activations as a list."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "[W.shape for W, b in he_init([4, 3, 2], 0)]",
-        output: "[(4, 3), (3, 2)]",
-      },
+        "input": "[W.shape for W, b in he_init([4, 3, 2], 0)]",
+        "output": "[(4, 3), (3, 2)]"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef he_init(sizes, seed):\n    pass\n\n\ndef activation_scale(sizes, seed, n):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef he_init(sizes, seed):\n    pass\n\n\ndef activation_scale(sizes, seed, n):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Shapes follow the layer sizes",
-        test: "expect_equal([shape_of(W) for W, b in he_init([4, 3, 2], 0)], [(4, 3), (3, 2)])",
+        "kind": "py",
+        "label": "Shapes follow the layer sizes",
+        "test": "expect_equal([shape_of(W) for W, b in he_init([4, 3, 2], 0)], [(4, 3), (3, 2)])"
       },
       {
-        kind: "py",
-        label: "Biases start at zero",
-        test: "expect_close(he_init([5, 2], 0)[0][1], [0.0, 0.0])",
-      },
+        "kind": "py",
+        "label": "Biases start at zero",
+        "test": "expect_close(he_init([5, 2], 0)[0][1], [0.0, 0.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Use one generator for everything, made once from the seed.",
       "For each consecutive pair (fan_in, fan_out): rng.normal(0, np.sqrt(2 / fan_in), size=(fan_in, fan_out)).",
-      "For activation_scale: initialise, then X = rng.normal(size=(n, sizes[0])); for each (W, b) except the last, X = relu(X @ W + b) and record X.std().",
+      "For activation_scale: initialise, then X = rng.normal(size=(n, sizes[0])); for each (W, b) except the last, X = relu(X @ W + b) and record X.std()."
     ],
-    flowchartRequired: false,
-    tags: ["initialisation", "training stability"],
+    "flowchartRequired": false,
+    "tags": [
+      "initialisation",
+      "training stability"
+    ]
   },
   {
-    id: "ai-dl-3-easy",
-    moduleId: "ai-dl-3",
-    difficulty: "easy",
-    title: "Numerical Gradients",
-    language: "python",
-    statement: [
+    "id": "ai-dl-3-easy",
+    "moduleId": "ai-dl-3",
+    "difficulty": "easy",
+    "title": "Numerical Gradients",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `numeric_grad(f, w, eps=1e-5)` returning the gradient of a function `f` (which takes a NumPy array and returns a number) at `w`, by central differences for each entry. `w` may have any shape; the result has the same shape, and `w` must be unchanged afterwards.",
+        "type": "p",
+        "text": "Write `numeric_grad(f, w, eps=1e-5)` returning the gradient of a function `f` (which takes a NumPy array and returns a number) at `w`, by central differences for each entry. `w` may have any shape; the result has the same shape, and `w` must be unchanged afterwards."
       },
       {
-        type: "formula",
-        text: "∂f/∂wᵢ ≈ ( f(w + εeᵢ) − f(w − εeᵢ) ) / 2ε",
-      },
+        "type": "formula",
+        "text": "∂f/∂wᵢ ≈ ( f(w + εeᵢ) − f(w − εeᵢ) ) / 2ε"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "numeric_grad(lambda w: (w ** 2).sum(), np.array([1.0, -2.0]))",
-        output: "[2.0, -4.0]",
-      },
+        "input": "numeric_grad(lambda w: (w ** 2).sum(), np.array([1.0, -2.0]))",
+        "output": "[2.0, -4.0]"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef numeric_grad(f, w, eps=1e-5):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef numeric_grad(f, w, eps=1e-5):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The gradient of a sum of squares",
-        test: "expect_close(numeric_grad(lambda w: float((w ** 2).sum()), np.array([1.0, -2.0])), [2.0, -4.0], tol=1e-6)",
-      },
+        "kind": "py",
+        "label": "The gradient of a sum of squares",
+        "test": "expect_close(numeric_grad(lambda w: float((w ** 2).sum()), np.array([1.0, -2.0])), [2.0, -4.0], tol=1e-6)"
+      }
     ],
-    hints: [
+    "hints": [
       "Make a float copy of w to nudge, so the caller's array never changes.",
       "Loop over every position with np.ndindex(w.shape).",
-      "At each position: add eps, evaluate, subtract 2·eps, evaluate, put it back; the gradient is the difference over 2·eps.",
+      "At each position: add eps, evaluate, subtract 2·eps, evaluate, put it back; the gradient is the difference over 2·eps."
     ],
-    flowchartRequired: false,
-    tags: ["gradient checking", "backpropagation"],
+    "flowchartRequired": false,
+    "tags": [
+      "gradient checking",
+      "backpropagation"
+    ]
   },
   {
-    id: "ai-dl-3-medium",
-    moduleId: "ai-dl-3",
-    difficulty: "medium",
-    title: "Backprop Through a Two-Layer Network",
-    language: "python",
-    statement: [
+    "id": "ai-dl-3-medium",
+    "moduleId": "ai-dl-3",
+    "difficulty": "medium",
+    "title": "Backprop Through a Two-Layer Network",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `gradients(X, y, W1, b1, W2, b2)` for a ReLU hidden layer and softmax with cross-entropy output. Return `(loss, dW1, db1, dW2, db2)`: the mean cross-entropy and the exact gradient of each parameter. It's checked against numerical gradients.",
+        "type": "p",
+        "text": "Write `gradients(X, y, W1, b1, W2, b2)` for a ReLU hidden layer and softmax with cross-entropy output. Return `(loss, dW1, db1, dW2, db2)`: the mean cross-entropy and the exact gradient of each parameter. It's checked against numerical gradients."
       },
       {
-        type: "formula",
-        text: "dZ₂ = (P − Y)/n   dW₂ = Hᵀ dZ₂   dH = dZ₂ W₂ᵀ   dZ₁ = dH ⊙ [Z₁ > 0]   dW₁ = Xᵀ dZ₁",
-      },
+        "type": "formula",
+        "text": "dZ₂ = (P − Y)/n   dW₂ = Hᵀ dZ₂   dH = dZ₂ W₂ᵀ   dZ₁ = dH ⊙ [Z₁ > 0]   dW₁ = Xᵀ dZ₁"
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "gradients(X, y, W1, b1, W2, b2)",
-        output: "(loss, dW1, db1, dW2, db2), shapes like the parameters",
-      },
+        "input": "gradients(X, y, W1, b1, W2, b2)",
+        "output": "(loss, dW1, db1, dW2, db2), shapes like the parameters"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef gradients(X, y, W1, b1, W2, b2):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef gradients(X, y, W1, b1, W2, b2):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Gradients have the parameters' shapes",
-        test: "rng = np.random.default_rng(0)\nX, y = rng.normal(size=(6, 3)), np.array([0, 1, 2, 0, 1, 2])\nW1, b1, W2, b2 = rng.normal(size=(3, 4)), np.zeros(4), rng.normal(size=(4, 3)), np.zeros(3)\nout = gradients(X, y, W1, b1, W2, b2)\nexpect_equal([shape_of(g) for g in out[1:]], [(3, 4), (4,), (4, 3), (3,)])\n",
-      },
+        "kind": "py",
+        "label": "Gradients have the parameters' shapes",
+        "test": "rng = np.random.default_rng(0)\nX, y = rng.normal(size=(6, 3)), np.array([0, 1, 2, 0, 1, 2])\nW1, b1, W2, b2 = rng.normal(size=(3, 4)), np.zeros(4), rng.normal(size=(4, 3)), np.zeros(3)\nout = gradients(X, y, W1, b1, W2, b2)\nexpect_equal([shape_of(g) for g in out[1:]], [(3, 4), (4,), (4, 3), (3,)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Do the forward pass and keep Z1, H, Z2 and P. Make Y one-hot: Y = np.eye(k)[y].",
       "Go backwards exactly as the formula line says; each gradient has its parameter's shape.",
-      "Bias gradients sum their layer's dZ down the rows: db2 = dZ2.sum(axis=0).",
+      "Bias gradients sum their layer's dZ down the rows: db2 = dZ2.sum(axis=0)."
     ],
-    flowchartRequired: false,
-    tags: ["backpropagation", "chain rule"],
+    "flowchartRequired": false,
+    "tags": [
+      "backpropagation",
+      "chain rule"
+    ]
   },
   {
-    id: "ai-dl-3-hard",
-    moduleId: "ai-dl-3",
-    difficulty: "hard",
-    title: "Train a Network on a Spiral",
-    language: "python",
-    statement: [
+    "id": "ai-dl-3-hard",
+    "moduleId": "ai-dl-3",
+    "difficulty": "hard",
+    "title": "Train a Network on a Spiral",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Put it all together. Write `train(X, y, hidden, lr, epochs, seed)` that builds a two-layer ReLU network (He initialisation from `np.random.default_rng(seed)`, zero biases), trains it with full-batch gradient descent on cross-entropy, and returns `(W1, b1, W2, b2, losses)`. Then `predict(X, W1, b1, W2, b2)` returns the class with the highest score.",
+        "type": "p",
+        "text": "Put it all together. Write `train(X, y, hidden, lr, epochs, seed)` that builds a two-layer ReLU network (He initialisation from `np.random.default_rng(seed)`, zero biases), trains it with full-batch gradient descent on cross-entropy, and returns `(W1, b1, W2, b2, losses)`. Then `predict(X, W1, b1, W2, b2)` returns the class with the highest score."
       },
       {
-        type: "p",
-        text: "The data is a three-armed spiral that no straight line can split. On held-out points from the same spiral, your network must beat 85% accuracy.",
-      },
+        "type": "p",
+        "text": "The data is a three-armed spiral that no straight line can split. On held-out points from the same spiral, your network must beat 85% accuracy."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "train(X, y, 64, 1.0, 2000, 0)",
-        output: "losses falling from about 1.1",
-      },
+        "input": "train(X, y, 64, 1.0, 2000, 0)",
+        "output": "losses falling from about 1.1"
+      }
     ],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef train(X, y, hidden, lr, epochs, seed):\n    pass\n\n\ndef predict(X, W1, b1, W2, b2):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef train(X, y, hidden, lr, epochs, seed):\n    pass\n\n\ndef predict(X, W1, b1, W2, b2):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The loss falls a lot",
-        test: "rng = np.random.default_rng(0)\nX = rng.normal(size=(60, 2)); y = (X[:, 0] * X[:, 1] > 0).astype(int)\n*_, losses = train(X, y, 16, 0.5, 300, 0)\ncheck(losses[-1] < 0.6 * losses[0], f'loss went from {losses[0]:.3f} to {losses[-1]:.3f}')\n",
-      },
+        "kind": "py",
+        "label": "The loss falls a lot",
+        "test": "rng = np.random.default_rng(0)\nX = rng.normal(size=(60, 2)); y = (X[:, 0] * X[:, 1] > 0).astype(int)\n*_, losses = train(X, y, 16, 0.5, 300, 0)\ncheck(losses[-1] < 0.6 * losses[0], f'loss went from {losses[0]:.3f} to {losses[-1]:.3f}')\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Reuse your pieces: He init for W1 (2 → hidden) and W2 (hidden → classes), the forward pass, and backprop from the medium task.",
       "Each epoch: forward, record the loss, backward, then subtract lr times each gradient.",
-      "The number of classes is y.max() + 1. predict is np.argmax of the output scores along axis 1.",
+      "The number of classes is y.max() + 1. predict is np.argmax of the output scores along axis 1."
     ],
-    flowchartRequired: false,
-    tags: ["training", "backpropagation", "neural networks"],
+    "flowchartRequired": false,
+    "tags": [
+      "training",
+      "backpropagation",
+      "neural networks"
+    ]
   },
   {
-    id: "ai-nlp-1-easy",
-    moduleId: "ai-nlp-1",
-    difficulty: "easy",
-    title: "A Tokeniser You Can Trust",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-1-easy",
+    "moduleId": "ai-nlp-1",
+    "difficulty": "easy",
+    "title": "A Tokeniser You Can Trust",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `tokenize(text)` that lowercases the text, keeps runs of letters a–z, digits and apostrophes, and strips apostrophes from both ends of each token. Tokens that end up empty are dropped.",
-      },
+        "type": "p",
+        "text": "Write `tokenize(text)` that lowercases the text, keeps runs of letters a–z, digits and apostrophes, and strips apostrophes from both ends of each token. Tokens that end up empty are dropped."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "tokenize(\"'Meh' - Didn't LOVE it!\")",
-        output: "['meh', \"didn't\", 'love', 'it']",
-      },
+        "input": "tokenize(\"'Meh' - Didn't LOVE it!\")",
+        "output": "['meh', \"didn't\", 'love', 'it']"
+      }
     ],
-    starter: {
-      "main.py": "import re\n\n\ndef tokenize(text):\n    pass\n",
+    "starter": {
+      "main.py": "import re\n\n\ndef tokenize(text):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Lowercases and splits",
-        test: 'expect_equal(tokenize("Good FOOD, good!"), ["good", "food", "good"])',
+        "kind": "py",
+        "label": "Lowercases and splits",
+        "test": "expect_equal(tokenize(\"Good FOOD, good!\"), [\"good\", \"food\", \"good\"])"
       },
       {
-        kind: "py",
-        label: "Keeps inner apostrophes",
-        test: 'expect_equal(tokenize("Didn\'t"), ["didn\'t"])',
-      },
+        "kind": "py",
+        "label": "Keeps inner apostrophes",
+        "test": "expect_equal(tokenize(\"Didn't\"), [\"didn't\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "re.findall with a character class finds every run of allowed characters.",
       "Lowercase first, so the class only needs a–z.",
-      'str.strip("\'") trims apostrophes from both ends; keep a token only if something is left.',
+      "str.strip(\"'\") trims apostrophes from both ends; keep a token only if something is left."
     ],
-    flowchartRequired: false,
-    tags: ["tokenising", "regex"],
+    "flowchartRequired": false,
+    "tags": [
+      "tokenising",
+      "regex"
+    ]
   },
   {
-    id: "ai-nlp-1-medium",
-    moduleId: "ai-nlp-1",
-    difficulty: "medium",
-    title: "Bag of Words",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-1-medium",
+    "moduleId": "ai-nlp-1",
+    "difficulty": "medium",
+    "title": "Bag of Words",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `bag_of_words(docs)` for a list of token lists. Return `(vocab, rows)`: `vocab` is the sorted list of distinct tokens, and `rows` has one list per document with the count of each vocabulary word, in vocabulary order.",
-      },
+        "type": "p",
+        "text": "Write `bag_of_words(docs)` for a list of token lists. Return `(vocab, rows)`: `vocab` is the sorted list of distinct tokens, and `rows` has one list per document with the count of each vocabulary word, in vocabulary order."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'bag_of_words([["good", "food", "good"], ["bad", "food"]])',
-        output: "(['bad', 'food', 'good'], [[0, 1, 2], [1, 1, 0]])",
-      },
+        "input": "bag_of_words([[\"good\", \"food\", \"good\"], [\"bad\", \"food\"]])",
+        "output": "(['bad', 'food', 'good'], [[0, 1, 2], [1, 1, 0]])"
+      }
     ],
-    starter: {
-      "main.py": "def bag_of_words(docs):\n    pass\n",
+    "starter": {
+      "main.py": "def bag_of_words(docs):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two short reviews",
-        test: 'expect_equal(bag_of_words([["good", "food", "good"], ["bad", "food"]]), (["bad", "food", "good"], [[0, 1, 2], [1, 1, 0]]))',
-      },
+        "kind": "py",
+        "label": "Two short reviews",
+        "test": "expect_equal(bag_of_words([[\"good\", \"food\", \"good\"], [\"bad\", \"food\"]]), ([\"bad\", \"food\", \"good\"], [[0, 1, 2], [1, 1, 0]]))"
+      }
     ],
-    hints: [
+    "hints": [
       "A set comprehension collects the distinct tokens; sorted() fixes their order.",
       "A dict from word to column number makes counting fast.",
-      "Start each row as zeros and add one per token.",
+      "Start each row as zeros and add one per token."
     ],
-    flowchartRequired: false,
-    tags: ["bag of words", "counting"],
+    "flowchartRequired": false,
+    "tags": [
+      "bag of words",
+      "counting"
+    ]
   },
   {
-    id: "ai-nlp-1-hard",
-    moduleId: "ai-nlp-1",
-    difficulty: "hard",
-    title: "The Most Common Phrases",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-1-hard",
+    "moduleId": "ai-nlp-1",
+    "difficulty": "hard",
+    "title": "The Most Common Phrases",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `ngrams(tokens, n)` returning the list of n-grams as tuples, in order, and `top_ngrams(docs, n, k)` returning the `k` most common n-grams across a list of token lists as `(ngram, count)` pairs. Sort by count, highest first; break ties alphabetically. n-grams never cross from one document into the next.",
-      },
+        "type": "p",
+        "text": "Write `ngrams(tokens, n)` returning the list of n-grams as tuples, in order, and `top_ngrams(docs, n, k)` returning the `k` most common n-grams across a list of token lists as `(ngram, count)` pairs. Sort by count, highest first; break ties alphabetically. n-grams never cross from one document into the next."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'ngrams(["not", "good", "at", "all"], 2)',
-        output: "[('not', 'good'), ('good', 'at'), ('at', 'all')]",
-      },
+        "input": "ngrams([\"not\", \"good\", \"at\", \"all\"], 2)",
+        "output": "[('not', 'good'), ('good', 'at'), ('at', 'all')]"
+      }
     ],
-    starter: {
-      "main.py": "def ngrams(tokens, n):\n    pass\n\n\ndef top_ngrams(docs, n, k):\n    pass\n",
+    "starter": {
+      "main.py": "def ngrams(tokens, n):\n    pass\n\n\ndef top_ngrams(docs, n, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Bigrams in order",
-        test: 'expect_equal(ngrams(["not", "good", "at", "all"], 2), [("not", "good"), ("good", "at"), ("at", "all")])',
+        "kind": "py",
+        "label": "Bigrams in order",
+        "test": "expect_equal(ngrams([\"not\", \"good\", \"at\", \"all\"], 2), [(\"not\", \"good\"), (\"good\", \"at\"), (\"at\", \"all\")])"
       },
       {
-        kind: "py",
-        label: "Most common bigram",
-        test: 'expect_equal(top_ngrams([["not", "good"], ["not", "good", "food"]], 2, 1), [(("not", "good"), 2)])',
-      },
+        "kind": "py",
+        "label": "Most common bigram",
+        "test": "expect_equal(top_ngrams([[\"not\", \"good\"], [\"not\", \"good\", \"food\"]], 2, 1), [((\"not\", \"good\"), 2)])"
+      }
     ],
-    hints: [
+    "hints": [
       "There are len(tokens) - n + 1 n-grams; slice tokens[i:i + n] and turn it into a tuple.",
       "collections.Counter adds up n-grams from every document.",
-      "Sort with a key of (-count, ngram) and take the first k.",
+      "Sort with a key of (-count, ngram) and take the first k."
     ],
-    flowchartRequired: false,
-    tags: ["n-grams", "sorting"],
+    "flowchartRequired": false,
+    "tags": [
+      "n-grams",
+      "sorting"
+    ]
   },
   {
-    id: "ai-nlp-2-easy",
-    moduleId: "ai-nlp-2",
-    difficulty: "easy",
-    title: "Inverse Document Frequency",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-2-easy",
+    "moduleId": "ai-nlp-2",
+    "difficulty": "easy",
+    "title": "Inverse Document Frequency",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `idf(docs)` for a list of token lists. Return a dict from each word to `log(N / df)`, where N is the number of documents and df how many of them contain the word (a word counts once per document). Use the natural log.",
-      },
+        "type": "p",
+        "text": "Write `idf(docs)` for a list of token lists. Return a dict from each word to `log(N / df)`, where N is the number of documents and df how many of them contain the word (a word counts once per document). Use the natural log."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'idf([["a", "b"], ["a"]])',
-        output: "{'a': 0.0, 'b': 0.693...}",
-      },
+        "input": "idf([[\"a\", \"b\"], [\"a\"]])",
+        "output": "{'a': 0.0, 'b': 0.693...}"
+      }
     ],
-    starter: {
-      "main.py": "import math\n\n\ndef idf(docs):\n    pass\n",
+    "starter": {
+      "main.py": "import math\n\n\ndef idf(docs):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Common and rare words",
-        test: 'r = idf([["a", "b"], ["a"]]); expect_close(r["a"], 0.0); expect_close(r["b"], math.log(2))',
-      },
+        "kind": "py",
+        "label": "Common and rare words",
+        "test": "r = idf([[\"a\", \"b\"], [\"a\"]]); expect_close(r[\"a\"], 0.0); expect_close(r[\"b\"], math.log(2))"
+      }
     ],
-    hints: [
+    "hints": [
       "Turn each document into a set before counting, so repeats count once.",
       "Keep a dict of document frequencies.",
-      "math.log(N / df) for each word.",
+      "math.log(N / df) for each word."
     ],
-    flowchartRequired: false,
-    tags: ["tf-idf"],
+    "flowchartRequired": false,
+    "tags": [
+      "tf-idf"
+    ]
   },
   {
-    id: "ai-nlp-2-medium",
-    moduleId: "ai-nlp-2",
-    difficulty: "medium",
-    title: "TF-IDF Vectors",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-2-medium",
+    "moduleId": "ai-nlp-2",
+    "difficulty": "medium",
+    "title": "TF-IDF Vectors",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `tfidf(docs)` returning `(vocab, X)`: `vocab` sorted, and `X` a NumPy array with one row per document where each entry is `count / len(doc) * idf(word)`. An empty document is a row of zeros.",
-      },
+        "type": "p",
+        "text": "Write `tfidf(docs)` returning `(vocab, X)`: `vocab` sorted, and `X` a NumPy array with one row per document where each entry is `count / len(doc) * idf(word)`. An empty document is a row of zeros."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import math\nimport numpy as np\n\n\ndef tfidf(docs):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import math\nimport numpy as np\n\n\ndef tfidf(docs):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two documents",
-        test: 'v, X = tfidf([["a", "b"], ["a"]]); expect_equal(v, ["a", "b"]); expect_close(X, [[0.0, 0.5 * math.log(2)], [0.0, 0.0]])',
-      },
+        "kind": "py",
+        "label": "Two documents",
+        "test": "v, X = tfidf([[\"a\", \"b\"], [\"a\"]]); expect_equal(v, [\"a\", \"b\"]); expect_close(X, [[0.0, 0.5 * math.log(2)], [0.0, 0.0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Build the vocabulary and the idf dict first.",
       "Make X with np.zeros((len(docs), len(vocab))).",
-      "For each document, add idf / len(doc) for every token; skip empty documents.",
+      "For each document, add idf / len(doc) for every token; skip empty documents."
     ],
-    flowchartRequired: false,
-    tags: ["tf-idf", "numpy"],
+    "flowchartRequired": false,
+    "tags": [
+      "tf-idf",
+      "numpy"
+    ]
   },
   {
-    id: "ai-nlp-2-hard",
-    moduleId: "ai-nlp-2",
-    difficulty: "hard",
-    title: "A Tiny Search Engine",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-2-hard",
+    "moduleId": "ai-nlp-2",
+    "difficulty": "hard",
+    "title": "A Tiny Search Engine",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `search(query, docs, k)`. `query` is a token list and `docs` a list of token lists. Fit TF-IDF on `docs` only, vectorise the query with the same idf (ignore words not in the vocabulary), and return the indices of the `k` documents with the highest cosine similarity. A zero vector has similarity 0. Ties go to the lower index.",
-      },
+        "type": "p",
+        "text": "Write `search(query, docs, k)`. `query` is a token list and `docs` a list of token lists. Fit TF-IDF on `docs` only, vectorise the query with the same idf (ignore words not in the vocabulary), and return the indices of the `k` documents with the highest cosine similarity. A zero vector has similarity 0. Ties go to the lower index."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input:
-          'search(["biryani"], [["great", "service"], ["biryani", "was", "great"], ["slow"]], 1)',
-        output: "[1]",
-      },
+        "input": "search([\"biryani\"], [[\"great\", \"service\"], [\"biryani\", \"was\", \"great\"], [\"slow\"]], 1)",
+        "output": "[1]"
+      }
     ],
-    starter: {
-      "main.py": "import math\nimport numpy as np\n\n\ndef search(query, docs, k):\n    pass\n",
+    "starter": {
+      "main.py": "import math\nimport numpy as np\n\n\ndef search(query, docs, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Finds the matching review",
-        test: 'expect_equal(search(["biryani"], [["great", "service"], ["biryani", "was", "great"], ["slow"]], 1), [1])',
-      },
+        "kind": "py",
+        "label": "Finds the matching review",
+        "test": "expect_equal(search([\"biryani\"], [[\"great\", \"service\"], [\"biryani\", \"was\", \"great\"], [\"slow\"]], 1), [1])"
+      }
     ],
-    hints: [
+    "hints": [
       "Reuse your TF-IDF code to get vocab, idf and the document matrix.",
       "Build the query vector with the same columns; skip words not in vocab.",
-      "Compute cosines, then sort indices by (-score, index).",
+      "Compute cosines, then sort indices by (-score, index)."
     ],
-    flowchartRequired: false,
-    tags: ["search", "cosine", "tf-idf"],
+    "flowchartRequired": false,
+    "tags": [
+      "search",
+      "cosine",
+      "tf-idf"
+    ]
   },
   {
-    id: "ai-nlp-3-easy",
-    moduleId: "ai-nlp-3",
-    difficulty: "easy",
-    title: "Cosine Similarity, Safely",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-3-easy",
+    "moduleId": "ai-nlp-3",
+    "difficulty": "easy",
+    "title": "Cosine Similarity, Safely",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `cosine(a, b)` for two equal-length vectors (lists or arrays). If either has zero length, return 0.0.",
-      },
+        "type": "p",
+        "text": "Write `cosine(a, b)` for two equal-length vectors (lists or arrays). If either has zero length, return 0.0."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "cosine([1, 0], [0, 1])",
-        output: "0.0",
-      },
+        "input": "cosine([1, 0], [0, 1])",
+        "output": "0.0"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef cosine(a, b):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef cosine(a, b):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Perpendicular",
-        test: "expect_close(cosine([1, 0], [0, 1]), 0.0)",
+        "kind": "py",
+        "label": "Perpendicular",
+        "test": "expect_close(cosine([1, 0], [0, 1]), 0.0)"
       },
       {
-        kind: "py",
-        label: "Same direction",
-        test: "expect_close(cosine([1, 2], [2, 4]), 1.0)",
-      },
+        "kind": "py",
+        "label": "Same direction",
+        "test": "expect_close(cosine([1, 2], [2, 4]), 1.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "np.asarray turns lists into arrays.",
       "np.linalg.norm gives the length.",
-      "Check the product of norms before dividing, and wrap the answer in float().",
+      "Check the product of norms before dividing, and wrap the answer in float()."
     ],
-    flowchartRequired: false,
-    tags: ["embeddings", "cosine"],
+    "flowchartRequired": false,
+    "tags": [
+      "embeddings",
+      "cosine"
+    ]
   },
   {
-    id: "ai-nlp-3-medium",
-    moduleId: "ai-nlp-3",
-    difficulty: "medium",
-    title: "Nearest Words",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-3-medium",
+    "moduleId": "ai-nlp-3",
+    "difficulty": "medium",
+    "title": "Nearest Words",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `most_similar(word, vectors, k)` where `vectors` maps words to NumPy arrays. Return the `k` other words with the highest cosine similarity to `word`, as a list of words, best first; ties go alphabetically. A word not in `vectors` raises `KeyError`.",
-      },
+        "type": "p",
+        "text": "Write `most_similar(word, vectors, k)` where `vectors` maps words to NumPy arrays. Return the `k` other words with the highest cosine similarity to `word`, as a list of words, best first; ties go alphabetically. A word not in `vectors` raises `KeyError`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef most_similar(word, vectors, k):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef most_similar(word, vectors, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Chai is closest to coffee",
-        test: 'V = {"chai": np.array([1.0, 0.9]), "coffee": np.array([0.9, 1.0]), "ice": np.array([-1.0, 0.2])}; expect_equal(most_similar("chai", V, 1), ["coffee"])',
-      },
+        "kind": "py",
+        "label": "Chai is closest to coffee",
+        "test": "V = {\"chai\": np.array([1.0, 0.9]), \"coffee\": np.array([0.9, 1.0]), \"ice\": np.array([-1.0, 0.2])}; expect_equal(most_similar(\"chai\", V, 1), [\"coffee\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "Look up the target vector first; a missing key raises KeyError by itself.",
       "Score every other word with cosine similarity.",
-      "Sort by (-score, word) and take k.",
+      "Sort by (-score, word) and take k."
     ],
-    flowchartRequired: false,
-    tags: ["embeddings", "ranking"],
+    "flowchartRequired": false,
+    "tags": [
+      "embeddings",
+      "ranking"
+    ]
   },
   {
-    id: "ai-nlp-3-hard",
-    moduleId: "ai-nlp-3",
-    difficulty: "hard",
-    title: "Analogies by Vector Arithmetic",
-    language: "python",
-    statement: [
+    "id": "ai-nlp-3-hard",
+    "moduleId": "ai-nlp-3",
+    "difficulty": "hard",
+    "title": "Analogies by Vector Arithmetic",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `analogy(a, b, c, vectors)`: "a is to b as c is to ?". Compute `vectors[b] - vectors[a] + vectors[c]` and return the word, other than a, b and c, whose vector has the highest cosine similarity to it. Ties go alphabetically. Return `None` if no other word exists.',
-      },
+        "type": "p",
+        "text": "Write `analogy(a, b, c, vectors)`: \"a is to b as c is to ?\". Compute `vectors[b] - vectors[a] + vectors[c]` and return the word, other than a, b and c, whose vector has the highest cosine similarity to it. Ties go alphabetically. Return `None` if no other word exists."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'analogy("man", "king", "woman", V)',
-        output: "'queen'",
-      },
+        "input": "analogy(\"man\", \"king\", \"woman\", V)",
+        "output": "'queen'"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef analogy(a, b, c, vectors):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef analogy(a, b, c, vectors):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "King and queen",
-        test: 'V = {"king": np.array([0.8, 0.9, 0.1]), "queen": np.array([0.8, 0.1, 0.9]), "man": np.array([0.2, 0.9, 0.1]), "woman": np.array([0.2, 0.1, 0.9]), "apple": np.array([0.1, 0.5, 0.5])}; expect_equal(analogy("man", "king", "woman", V), "queen")',
-      },
+        "kind": "py",
+        "label": "King and queen",
+        "test": "V = {\"king\": np.array([0.8, 0.9, 0.1]), \"queen\": np.array([0.8, 0.1, 0.9]), \"man\": np.array([0.2, 0.9, 0.1]), \"woman\": np.array([0.2, 0.1, 0.9]), \"apple\": np.array([0.1, 0.5, 0.5])}; expect_equal(analogy(\"man\", \"king\", \"woman\", V), \"queen\")"
+      }
     ],
-    hints: [
+    "hints": [
       "Build the target vector first: b − a + c.",
       "Skip a, b and c while scoring.",
-      "Keep the best (score, word) pair, preferring the alphabetically smaller word on ties.",
+      "Keep the best (score, word) pair, preferring the alphabetically smaller word on ties."
     ],
-    flowchartRequired: false,
-    tags: ["embeddings", "analogy"],
+    "flowchartRequired": false,
+    "tags": [
+      "embeddings",
+      "analogy"
+    ]
   },
   {
-    id: "ai-gen-1-easy",
-    moduleId: "ai-gen-1",
-    difficulty: "easy",
-    title: "Softmax with Temperature",
-    language: "python",
-    statement: [
+    "id": "ai-gen-1-easy",
+    "moduleId": "ai-gen-1",
+    "difficulty": "easy",
+    "title": "Softmax with Temperature",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `softmax(logits, temperature=1.0)` returning a NumPy array of probabilities. Divide the logits by the temperature, subtract the largest before `exp` so huge logits don't overflow, and normalise. A temperature of 0 or less raises `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `softmax(logits, temperature=1.0)` returning a NumPy array of probabilities. Divide the logits by the temperature, subtract the largest before `exp` so huge logits don't overflow, and normalise. A temperature of 0 or less raises `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "softmax([0.0, 0.0])",
-        output: "array([0.5, 0.5])",
-      },
+        "input": "softmax([0.0, 0.0])",
+        "output": "array([0.5, 0.5])"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef softmax(logits, temperature=1.0):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef softmax(logits, temperature=1.0):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Equal logits, equal chances",
-        test: "expect_close(softmax([0.0, 0.0]), [0.5, 0.5])",
+        "kind": "py",
+        "label": "Equal logits, equal chances",
+        "test": "expect_close(softmax([0.0, 0.0]), [0.5, 0.5])"
       },
       {
-        kind: "py",
-        label: "Adds to one",
-        test: "expect_close(float(np.sum(softmax([3.0, 1.0, -2.0]))), 1.0)",
-      },
+        "kind": "py",
+        "label": "Adds to one",
+        "test": "expect_close(float(np.sum(softmax([3.0, 1.0, -2.0]))), 1.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "np.asarray(logits, dtype=float) / temperature gives the scaled scores.",
       "Subtract z.max() before np.exp.",
-      "Divide by the sum to normalise; check the temperature first.",
+      "Divide by the sum to normalise; check the temperature first."
     ],
-    flowchartRequired: false,
-    tags: ["softmax", "sampling"],
+    "flowchartRequired": false,
+    "tags": [
+      "softmax",
+      "sampling"
+    ]
   },
   {
-    id: "ai-gen-1-medium",
-    moduleId: "ai-gen-1",
-    difficulty: "medium",
-    title: "Top-k Filtering",
-    language: "python",
-    statement: [
+    "id": "ai-gen-1-medium",
+    "moduleId": "ai-gen-1",
+    "difficulty": "medium",
+    "title": "Top-k Filtering",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `top_k(probs, k)` that keeps the `k` largest probabilities, sets the rest to 0 and renormalises so they add to 1. When values tie at the cut-off, keep the lower indices. Return a NumPy array the same length as `probs`.",
-      },
+        "type": "p",
+        "text": "Write `top_k(probs, k)` that keeps the `k` largest probabilities, sets the rest to 0 and renormalises so they add to 1. When values tie at the cut-off, keep the lower indices. Return a NumPy array the same length as `probs`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "top_k([0.5, 0.3, 0.2], 2)",
-        output: "array([0.625, 0.375, 0.   ])",
-      },
+        "input": "top_k([0.5, 0.3, 0.2], 2)",
+        "output": "array([0.625, 0.375, 0.   ])"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef top_k(probs, k):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef top_k(probs, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Keeps the two largest",
-        test: "expect_close(top_k([0.5, 0.3, 0.2], 2), [0.625, 0.375, 0.0])",
-      },
+        "kind": "py",
+        "label": "Keeps the two largest",
+        "test": "expect_close(top_k([0.5, 0.3, 0.2], 2), [0.625, 0.375, 0.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.argsort(-probs, kind='stable') orders indices from largest, ties by index.",
       "Make a zeros array and copy over the kept entries.",
-      "Divide by the kept sum.",
+      "Divide by the kept sum."
     ],
-    flowchartRequired: false,
-    tags: ["sampling", "numpy"],
+    "flowchartRequired": false,
+    "tags": [
+      "sampling",
+      "numpy"
+    ]
   },
   {
-    id: "ai-gen-1-hard",
-    moduleId: "ai-gen-1",
-    difficulty: "hard",
-    title: "Nucleus (top-p) Filtering",
-    language: "python",
-    statement: [
+    "id": "ai-gen-1-hard",
+    "moduleId": "ai-gen-1",
+    "difficulty": "hard",
+    "title": "Nucleus (top-p) Filtering",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `top_p(probs, p)`: sort tokens from most to least likely (ties by lower index), keep the smallest prefix whose probabilities add to at least `p`, zero the rest and renormalise. Always keep at least one token. Return an array the same length as `probs`. Allow for floating-point error: a sum within 1e-9 of `p` counts as reaching it.",
-      },
+        "type": "p",
+        "text": "Write `top_p(probs, p)`: sort tokens from most to least likely (ties by lower index), keep the smallest prefix whose probabilities add to at least `p`, zero the rest and renormalise. Always keep at least one token. Return an array the same length as `probs`. Allow for floating-point error: a sum within 1e-9 of `p` counts as reaching it."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "top_p([0.5, 0.25, 0.15, 0.1], 0.75)",
-        output: "array([0.667, 0.333, 0., 0.])",
-      },
+        "input": "top_p([0.5, 0.25, 0.15, 0.1], 0.75)",
+        "output": "array([0.667, 0.333, 0., 0.])"
+      }
     ],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef top_p(probs, p):\n    pass\n",
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef top_p(probs, p):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Keeps just enough",
-        test: "expect_close(top_p([0.5, 0.25, 0.15, 0.1], 0.75), [2 / 3, 1 / 3, 0.0, 0.0])",
-      },
+        "kind": "py",
+        "label": "Keeps just enough",
+        "test": "expect_close(top_p([0.5, 0.25, 0.15, 0.1], 0.75), [2 / 3, 1 / 3, 0.0, 0.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Order indices with np.argsort(-probs, kind='stable').",
       "np.cumsum over the sorted probabilities shows where p is reached.",
-      "Keep everything up to and including the first position where the sum ≥ p − 1e-9.",
+      "Keep everything up to and including the first position where the sum ≥ p − 1e-9."
     ],
-    flowchartRequired: false,
-    tags: ["sampling", "nucleus"],
+    "flowchartRequired": false,
+    "tags": [
+      "sampling",
+      "nucleus"
+    ]
   },
   {
-    id: "ai-gen-2-easy",
-    moduleId: "ai-gen-2",
-    difficulty: "easy",
-    title: "A Few-Shot Prompt Builder",
-    language: "python",
-    statement: [
+    "id": "ai-gen-2-easy",
+    "moduleId": "ai-gen-2",
+    "difficulty": "easy",
+    "title": "A Few-Shot Prompt Builder",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `few_shot(instruction, examples, query)`. `examples` is a list of `(input, output)` pairs. Return the instruction, a blank line, then for each example `Input: …` and `Output: …` on their own lines followed by a blank line, and finally `Input: <query>` and `Output:` with nothing after the colon.",
-      },
+        "type": "p",
+        "text": "Write `few_shot(instruction, examples, query)`. `examples` is a list of `(input, output)` pairs. Return the instruction, a blank line, then for each example `Input: …` and `Output: …` on their own lines followed by a blank line, and finally `Input: <query>` and `Output:` with nothing after the colon."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'few_shot("Label it.", [("great", "positive")], "awful")',
-        output: "'Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:'",
-      },
+        "input": "few_shot(\"Label it.\", [(\"great\", \"positive\")], \"awful\")",
+        "output": "'Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:'"
+      }
     ],
-    starter: {
-      "main.py": "def few_shot(instruction, examples, query):\n    pass\n",
+    "starter": {
+      "main.py": "def few_shot(instruction, examples, query):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One example",
-        test: 'expect_equal(few_shot("Label it.", [("great", "positive")], "awful"), "Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:")',
-      },
+        "kind": "py",
+        "label": "One example",
+        "test": "expect_equal(few_shot(\"Label it.\", [(\"great\", \"positive\")], \"awful\"), \"Label it.\\n\\nInput: great\\nOutput: positive\\n\\nInput: awful\\nOutput:\")"
+      }
     ],
-    hints: [
+    "hints": [
       "Build a list of parts and join them with newlines.",
       "Each example adds three lines: Input, Output, and an empty one.",
-      "Finish with the query's Input line and a bare 'Output:'.",
+      "Finish with the query's Input line and a bare 'Output:'."
     ],
-    flowchartRequired: false,
-    tags: ["prompting"],
+    "flowchartRequired": false,
+    "tags": [
+      "prompting"
+    ]
   },
   {
-    id: "ai-gen-2-medium",
-    moduleId: "ai-gen-2",
-    difficulty: "medium",
-    title: "Pull JSON Out of a Chatty Reply",
-    language: "python",
-    statement: [
+    "id": "ai-gen-2-medium",
+    "moduleId": "ai-gen-2",
+    "difficulty": "medium",
+    "title": "Pull JSON Out of a Chatty Reply",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `extract_json(reply)` that finds the first JSON object in a model's reply and returns it as a dict. The object may sit inside prose or a ```json code fence, and may contain nested objects. Return `None` if there's no valid object.",
-      },
+        "type": "p",
+        "text": "Write `extract_json(reply)` that finds the first JSON object in a model's reply and returns it as a dict. The object may sit inside prose or a ```json code fence, and may contain nested objects. Return `None` if there's no valid object."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: 'extract_json(\'Sure! {"label": "mixed"} Hope that helps.\')',
-        output: "{'label': 'mixed'}",
-      },
+        "input": "extract_json('Sure! {\"label\": \"mixed\"} Hope that helps.')",
+        "output": "{'label': 'mixed'}"
+      }
     ],
-    starter: {
-      "main.py": "import json\n\n\ndef extract_json(reply):\n    pass\n",
+    "starter": {
+      "main.py": "import json\n\n\ndef extract_json(reply):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Inside prose",
-        test: 'expect_equal(extract_json(\'Sure! {"label": "mixed"} Hope that helps.\'), {"label": "mixed"})',
+        "kind": "py",
+        "label": "Inside prose",
+        "test": "expect_equal(extract_json('Sure! {\"label\": \"mixed\"} Hope that helps.'), {\"label\": \"mixed\"})"
       },
       {
-        kind: "py",
-        label: "Inside a code fence",
-        test: 'expect_equal(extract_json(\'```json\\n{"a": 1}\\n```\'), {"a": 1})',
-      },
+        "kind": "py",
+        "label": "Inside a code fence",
+        "test": "expect_equal(extract_json('```json\\n{\"a\": 1}\\n```'), {\"a\": 1})"
+      }
     ],
-    hints: [
+    "hints": [
       "json.JSONDecoder().raw_decode(text, i) parses one value starting at position i and tells you where it ended.",
       "Try it at every '{' in the reply, in order.",
-      "Catch json.JSONDecodeError and move on; return the first dict that parses.",
+      "Catch json.JSONDecodeError and move on; return the first dict that parses."
     ],
-    flowchartRequired: false,
-    tags: ["structured output", "parsing"],
+    "flowchartRequired": false,
+    "tags": [
+      "structured output",
+      "parsing"
+    ]
   },
   {
-    id: "ai-gen-2-hard",
-    moduleId: "ai-gen-2",
-    difficulty: "hard",
-    title: "Validate Before You Trust",
-    language: "python",
-    statement: [
+    "id": "ai-gen-2-hard",
+    "moduleId": "ai-gen-2",
+    "difficulty": "hard",
+    "title": "Validate Before You Trust",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `validate(data, schema)`. `schema` maps field names to a type name: `"str"`, `"int"`, `"float"`, `"bool"` or `"list"`. Return a sorted list of problems, empty when `data` is valid: `"missing: <field>"` for absent fields and `"wrong type: <field>"` for present ones of the wrong type. Booleans are not ints, an int is fine where a float is expected, and fields not in the schema are ignored. If `data` isn\'t a dict, return `["not an object"]`.',
-      },
+        "type": "p",
+        "text": "Write `validate(data, schema)`. `schema` maps field names to a type name: `\"str\"`, `\"int\"`, `\"float\"`, `\"bool\"` or `\"list\"`. Return a sorted list of problems, empty when `data` is valid: `\"missing: <field>\"` for absent fields and `\"wrong type: <field>\"` for present ones of the wrong type. Booleans are not ints, an int is fine where a float is expected, and fields not in the schema are ignored. If `data` isn't a dict, return `[\"not an object\"]`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def validate(data, schema):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def validate(data, schema):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Valid data",
-        test: 'expect_equal(validate({"label": "mixed", "score": 0.6}, {"label": "str", "score": "float"}), [])',
+        "kind": "py",
+        "label": "Valid data",
+        "test": "expect_equal(validate({\"label\": \"mixed\", \"score\": 0.6}, {\"label\": \"str\", \"score\": \"float\"}), [])"
       },
       {
-        kind: "py",
-        label: "A missing field",
-        test: 'expect_equal(validate({"label": "mixed"}, {"label": "str", "score": "float"}), ["missing: score"])',
-      },
+        "kind": "py",
+        "label": "A missing field",
+        "test": "expect_equal(validate({\"label\": \"mixed\"}, {\"label\": \"str\", \"score\": \"float\"}), [\"missing: score\"])"
+      }
     ],
-    hints: [
+    "hints": [
       "A dict from type name to a checking function keeps this tidy.",
       "isinstance(True, int) is True in Python, so test for bool first.",
-      "Collect problems in a list and return sorted(problems).",
+      "Collect problems in a list and return sorted(problems)."
     ],
-    flowchartRequired: false,
-    tags: ["structured output", "validation"],
+    "flowchartRequired": false,
+    "tags": [
+      "structured output",
+      "validation"
+    ]
   },
   {
-    id: "ai-gen-3-easy",
-    moduleId: "ai-gen-3",
-    difficulty: "easy",
-    title: "Chunk with Overlap",
-    language: "python",
-    statement: [
+    "id": "ai-gen-3-easy",
+    "moduleId": "ai-gen-3",
+    "difficulty": "easy",
+    "title": "Chunk with Overlap",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `chunk(words, size, overlap)` that splits a list of words into windows of `size` words, each starting `size - overlap` words after the previous one. Stop once a window reaches the end. Return a list of word lists. An empty input gives `[]`; `overlap` must be less than `size`, or raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `chunk(words, size, overlap)` that splits a list of words into windows of `size` words, each starting `size - overlap` words after the previous one. Stop once a window reaches the end. Return a list of word lists. An empty input gives `[]`; `overlap` must be less than `size`, or raise `ValueError`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "chunk(list('abcdefg'), 3, 1)",
-        output: "[['a','b','c'], ['c','d','e'], ['e','f','g']]",
-      },
+        "input": "chunk(list('abcdefg'), 3, 1)",
+        "output": "[['a','b','c'], ['c','d','e'], ['e','f','g']]"
+      }
     ],
-    starter: {
-      "main.py": "def chunk(words, size, overlap):\n    pass\n",
+    "starter": {
+      "main.py": "def chunk(words, size, overlap):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Three windows",
-        test: "expect_equal(chunk(list('abcdefg'), 3, 1), [list('abc'), list('cde'), list('efg')])",
-      },
+        "kind": "py",
+        "label": "Three windows",
+        "test": "expect_equal(chunk(list('abcdefg'), 3, 1), [list('abc'), list('cde'), list('efg')])"
+      }
     ],
-    hints: [
+    "hints": [
       "The step between window starts is size − overlap.",
       "Slice words[start:start + size] for each start.",
-      "Break as soon as start + size reaches len(words).",
+      "Break as soon as start + size reaches len(words)."
     ],
-    flowchartRequired: false,
-    tags: ["rag", "chunking"],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "chunking"
+    ]
   },
   {
-    id: "ai-gen-3-medium",
-    moduleId: "ai-gen-3",
-    difficulty: "medium",
-    title: "Vector Search",
-    language: "python",
-    statement: [
+    "id": "ai-gen-3-medium",
+    "moduleId": "ai-gen-3",
+    "difficulty": "medium",
+    "title": "Vector Search",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `retrieve(query, chunks, k)`. `query` is a 1-D NumPy vector and `chunks` a 2-D array with one embedding per row. Return the row indices of the `k` most cosine-similar chunks, best first, ties by lower index. Rows of all zeros score 0. Do it without a Python loop over rows.",
-      },
+        "type": "p",
+        "text": "Write `retrieve(query, chunks, k)`. `query` is a 1-D NumPy vector and `chunks` a 2-D array with one embedding per row. Return the row indices of the `k` most cosine-similar chunks, best first, ties by lower index. Rows of all zeros score 0. Do it without a Python loop over rows."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef retrieve(query, chunks, k):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef retrieve(query, chunks, k):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Best match first",
-        test: "expect_equal(retrieve(np.array([1.0, 0.0]), np.array([[0.0, 1.0], [2.0, 0.1], [1.0, 1.0]]), 2), [1, 2])",
-      },
+        "kind": "py",
+        "label": "Best match first",
+        "test": "expect_equal(retrieve(np.array([1.0, 0.0]), np.array([[0.0, 1.0], [2.0, 0.1], [1.0, 1.0]]), 2), [1, 2])"
+      }
     ],
-    hints: [
+    "hints": [
       "chunks @ query gives every dot product at once.",
       "np.linalg.norm(chunks, axis=1) gives every row's length; guard zeros with np.where.",
-      "Round scores slightly, then np.argsort(-scores, kind='stable').",
+      "Round scores slightly, then np.argsort(-scores, kind='stable')."
     ],
-    flowchartRequired: false,
-    tags: ["rag", "embeddings", "numpy"],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "embeddings",
+      "numpy"
+    ]
   },
   {
-    id: "ai-gen-3-hard",
-    moduleId: "ai-gen-3",
-    difficulty: "hard",
-    title: "Diverse Results with MMR",
-    language: "python",
-    statement: [
+    "id": "ai-gen-3-hard",
+    "moduleId": "ai-gen-3",
+    "difficulty": "hard",
+    "title": "Diverse Results with MMR",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Plain retrieval can return five copies of the same fact. Write `mmr(query, chunks, k, lam)` using **maximal marginal relevance**: pick chunks one at a time; each pick maximises `lam * sim(query, c) - (1 - lam) * max sim(c, already picked)` (the second term is 0 for the first pick). Use cosine similarity, ties by lower index, and return the picked indices in order.",
-      },
+        "type": "p",
+        "text": "Plain retrieval can return five copies of the same fact. Write `mmr(query, chunks, k, lam)` using **maximal marginal relevance**: pick chunks one at a time; each pick maximises `lam * sim(query, c) - (1 - lam) * max sim(c, already picked)` (the second term is 0 for the first pick). Use cosine similarity, ties by lower index, and return the picked indices in order."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef mmr(query, chunks, k, lam):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef mmr(query, chunks, k, lam):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Skips the near-duplicate",
-        test: "C = np.array([[1.0, 0.0], [0.99, -0.01], [0.7, 0.7]]); expect_equal(mmr(np.array([1.0, 0.1]), C, 2, 0.5), [0, 2])",
-      },
+        "kind": "py",
+        "label": "Skips the near-duplicate",
+        "test": "C = np.array([[1.0, 0.0], [0.99, -0.01], [0.7, 0.7]]); expect_equal(mmr(np.array([1.0, 0.1]), C, 2, 0.5), [0, 2])"
+      }
     ],
-    hints: [
+    "hints": [
       "Precompute cosine similarities: query to each chunk, and chunk to chunk.",
       "Keep a list of picked indices and a set of the rest.",
-      "For each candidate, the penalty is the max similarity to anything picked so far.",
+      "For each candidate, the penalty is the max similarity to anything picked so far."
     ],
-    flowchartRequired: false,
-    tags: ["rag", "diversity"],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "diversity"
+    ]
   },
   {
-    id: "ai-sql-1-easy",
-    moduleId: "ai-sql-1",
-    difficulty: "easy",
-    title: "Big Delivered Orders",
-    language: "python",
-    statement: [
+    "id": "ai-sql-1-easy",
+    "moduleId": "ai-sql-1",
+    "difficulty": "easy",
+    "title": "Big Delivered Orders",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to SQL that returns the `id` and `amount` of delivered orders of at least 900, largest first.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to SQL that returns the `id` and `amount` of delivered orders of at least 900, largest first."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "orders",
-        output: "[(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)]",
-      },
+        "input": "orders",
+        "output": "[(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)]"
+      }
     ],
-    starter: {
-      "main.py": 'QUERY = """\nSELECT\n"""\n',
+    "starter": {
+      "main.py": "QUERY = \"\"\"\nSELECT\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "The four big ones, largest first",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)])\n",
-      },
+        "kind": "py",
+        "label": "The four big ones, largest first",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(7, 2100.0), (2, 1200.0), (5, 990.0), (10, 980.0)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Filter with WHERE on two conditions joined by AND.",
       "At least 900 is >= 900.",
-      "ORDER BY amount DESC.",
+      "ORDER BY amount DESC."
     ],
-    flowchartRequired: false,
-    tags: ["select", "where"],
+    "flowchartRequired": false,
+    "tags": [
+      "select",
+      "where"
+    ]
   },
   {
-    id: "ai-sql-1-medium",
-    moduleId: "ai-sql-1",
-    difficulty: "medium",
-    title: "Customers Who Joined in Spring",
-    language: "python",
-    statement: [
+    "id": "ai-sql-1-medium",
+    "moduleId": "ai-sql-1",
+    "difficulty": "medium",
+    "title": "Customers Who Joined in Spring",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return the `name` of customers who joined from 1 March 2025 to 31 March 2025 inclusive, alphabetically. Some rows may have no join date: leave them out.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return the `name` of customers who joined from 1 March 2025 to 31 March 2025 inclusive, alphabetically. Some rows may have no join date: leave them out."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "March joiners",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Kabir',), ('Zoya',)])\n",
-      },
+        "kind": "py",
+        "label": "March joiners",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Kabir',), ('Zoya',)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Dates as YYYY-MM-DD text compare correctly.",
       "BETWEEN '2025-03-01' AND '2025-03-31' includes both ends.",
-      "ORDER BY name.",
+      "ORDER BY name."
     ],
-    flowchartRequired: false,
-    tags: ["dates", "where"],
+    "flowchartRequired": false,
+    "tags": [
+      "dates",
+      "where"
+    ]
   },
   {
-    id: "ai-sql-1-hard",
-    moduleId: "ai-sql-1",
-    difficulty: "hard",
-    title: "Clean Up Messy Cities",
-    language: "python",
-    statement: [
+    "id": "ai-sql-1-hard",
+    "moduleId": "ai-sql-1",
+    "difficulty": "hard",
+    "title": "Clean Up Messy Cities",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "City names arrive messy. Set `QUERY` to return the distinct cities of all customers, trimmed of spaces and in lowercase, sorted, ignoring missing cities.",
-      },
+        "type": "p",
+        "text": "City names arrive messy. Set `QUERY` to return the distinct cities of all customers, trimmed of spaces and in lowercase, sorted, ignoring missing cities."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Clean distinct cities",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('chennai',), ('delhi',), ('jaipur',), ('pune',)])\n",
-      },
+        "kind": "py",
+        "label": "Clean distinct cities",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('chennai',), ('delhi',), ('jaipur',), ('pune',)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "SELECT DISTINCT removes repeats.",
       "LOWER(TRIM(city)) cleans one value.",
-      "Filter NULLs with IS NOT NULL.",
+      "Filter NULLs with IS NOT NULL."
     ],
-    flowchartRequired: false,
-    tags: ["text", "distinct"],
+    "flowchartRequired": false,
+    "tags": [
+      "text",
+      "distinct"
+    ]
   },
   {
-    id: "ai-sql-2-easy",
-    moduleId: "ai-sql-2",
-    difficulty: "easy",
-    title: "Revenue by Status",
-    language: "python",
-    statement: [
+    "id": "ai-sql-2-easy",
+    "moduleId": "ai-sql-2",
+    "difficulty": "easy",
+    "title": "Revenue by Status",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return each `status` with its number of orders and total amount, highest total first.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return each `status` with its number of orders and total amount, highest total first."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Three statuses",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('delivered', 8, 6765.0), ('returned', 1, 640.0), ('cancelled', 1, 300.0)])\n",
-      },
+        "kind": "py",
+        "label": "Three statuses",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('delivered', 8, 6765.0), ('returned', 1, 640.0), ('cancelled', 1, 300.0)])\n"
+      }
     ],
-    hints: ["GROUP BY status.", "COUNT(*) and SUM(amount).", "ORDER BY the sum, descending."],
-    flowchartRequired: false,
-    tags: ["group by"],
+    "hints": [
+      "GROUP BY status.",
+      "COUNT(*) and SUM(amount).",
+      "ORDER BY the sum, descending."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "group by"
+    ]
   },
   {
-    id: "ai-sql-2-medium",
-    moduleId: "ai-sql-2",
-    difficulty: "medium",
-    title: "Repeat Buyers",
-    language: "python",
-    statement: [
+    "id": "ai-sql-2-medium",
+    "moduleId": "ai-sql-2",
+    "difficulty": "medium",
+    "title": "Repeat Buyers",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return `customer_id` and their number of delivered orders, for customers with at least two delivered orders, most orders first, then by id.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return `customer_id` and their number of delivered orders, for customers with at least two delivered orders, most orders first, then by id."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Repeat buyers",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 3), (5, 2)])\n",
-      },
+        "kind": "py",
+        "label": "Repeat buyers",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 3), (5, 2)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Filter delivered rows with WHERE first.",
       "GROUP BY customer_id, count, then HAVING COUNT(*) >= 2.",
-      "ORDER BY the count DESC, then customer_id.",
+      "ORDER BY the count DESC, then customer_id."
     ],
-    flowchartRequired: false,
-    tags: ["group by", "having"],
+    "flowchartRequired": false,
+    "tags": [
+      "group by",
+      "having"
+    ]
   },
   {
-    id: "ai-sql-2-hard",
-    moduleId: "ai-sql-2",
-    difficulty: "hard",
-    title: "Each Customer's Latest Order",
-    language: "python",
-    statement: [
+    "id": "ai-sql-2-hard",
+    "moduleId": "ai-sql-2",
+    "difficulty": "hard",
+    "title": "Each Customer's Latest Order",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return `customer_id`, `id` and `amount` of each customer's most recent order (by `placed`), ordered by `customer_id`. Use a window function.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return `customer_id`, `id` and `amount` of each customer's most recent order (by `placed`), ordered by `customer_id`. Use a window function."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Latest per customer",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 10, 980.0), (2, 5, 990.0), (3, 8, 640.0), (4, 6, 150.0), (5, 9, 75.0)])\n",
-      },
+        "kind": "py",
+        "label": "Latest per customer",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [(1, 10, 980.0), (2, 5, 990.0), (3, 8, 640.0), (4, 6, 150.0), (5, 9, 75.0)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY placed DESC) numbers each customer's orders.",
       "Do that in a subquery.",
-      "Keep the rows where the number is 1.",
+      "Keep the rows where the number is 1."
     ],
-    flowchartRequired: false,
-    tags: ["window functions"],
+    "flowchartRequired": false,
+    "tags": [
+      "window functions"
+    ]
   },
   {
-    id: "ai-sql-3-easy",
-    moduleId: "ai-sql-3",
-    difficulty: "easy",
-    title: "Orders with Names",
-    language: "python",
-    statement: [
+    "id": "ai-sql-3-easy",
+    "moduleId": "ai-sql-3",
+    "difficulty": "easy",
+    "title": "Orders with Names",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return the customer `name` and order `amount` for every cancelled or returned order, ordered by order id.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return the customer `name` and order `amount` for every cancelled or returned order, ordered by order id."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two problem orders",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ravi', 300.0), ('Meera', 640.0)])\n",
-      },
+        "kind": "py",
+        "label": "Two problem orders",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ravi', 300.0), ('Meera', 640.0)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "JOIN customers ON customers.id = orders.customer_id.",
       "status IN ('cancelled', 'returned').",
-      "ORDER BY orders.id.",
+      "ORDER BY orders.id."
     ],
-    flowchartRequired: false,
-    tags: ["joins"],
+    "flowchartRequired": false,
+    "tags": [
+      "joins"
+    ]
   },
   {
-    id: "ai-sql-3-medium",
-    moduleId: "ai-sql-3",
-    difficulty: "medium",
-    title: "Customers Who Never Ordered",
-    language: "python",
-    statement: [
+    "id": "ai-sql-3-medium",
+    "moduleId": "ai-sql-3",
+    "difficulty": "medium",
+    "title": "Customers Who Never Ordered",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return the `name` of customers with no orders at all, alphabetically. Use an anti join.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return the `name` of customers with no orders at all, alphabetically. Use an anti join."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Only Ishan",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ishan',)])\n",
-      },
+        "kind": "py",
+        "label": "Only Ishan",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Ishan',)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "LEFT JOIN orders onto customers.",
       "Unmatched customers have NULL order columns.",
-      "WHERE o.id IS NULL.",
+      "WHERE o.id IS NULL."
     ],
-    flowchartRequired: false,
-    tags: ["joins", "anti join"],
+    "flowchartRequired": false,
+    "tags": [
+      "joins",
+      "anti join"
+    ]
   },
   {
-    id: "ai-sql-3-hard",
-    moduleId: "ai-sql-3",
-    difficulty: "hard",
-    title: "City Revenue League",
-    language: "python",
-    statement: [
+    "id": "ai-sql-3-hard",
+    "moduleId": "ai-sql-3",
+    "difficulty": "hard",
+    "title": "City Revenue League",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Set `QUERY` to return every city with its delivered revenue (0 for a city with none) and its rank by revenue (1 is highest, ties share a rank), ordered by rank then city.",
-      },
+        "type": "p",
+        "text": "Set `QUERY` to return every city with its delivered revenue (0 for a city with none) and its rank by revenue (1 is highest, ties share a rank), ordered by rank then city."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": 'QUERY = """\n"""\n',
+    "examples": [],
+    "starter": {
+      "main.py": "QUERY = \"\"\"\n\"\"\"\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "League table",
-        test: "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Pune', 3450.0, 1), ('Delhi', 3165.0, 2), ('Chennai', 150.0, 3), ('Jaipur', 0.0, 4)])\n",
-      },
+        "kind": "py",
+        "label": "League table",
+        "test": "import sqlite3\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT, joined TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL, placed TEXT, status TEXT);\nINSERT INTO customers VALUES\n  (1, 'Asha', 'Pune', '2025-01-10'), (2, 'Ravi', 'Delhi', '2025-02-03'),\n  (3, 'Meera', 'Pune', '2025-02-20'), (4, 'Kabir', 'Chennai', '2025-03-05'),\n  (5, 'Zoya', 'Delhi', '2025-03-18'), (6, 'Ishan', 'Jaipur', '2025-04-01');\nINSERT INTO orders VALUES\n  (1, 1, 450, '2025-04-02', 'delivered'), (2, 1, 1200, '2025-04-09', 'delivered'),\n  (3, 2, 300, '2025-04-10', 'cancelled'), (4, 3, 820, '2025-04-11', 'delivered'),\n  (5, 2, 990, '2025-04-15', 'delivered'), (6, 4, 150, '2025-04-18', 'delivered'),\n  (7, 5, 2100, '2025-04-20', 'delivered'), (8, 3, 640, '2025-04-22', 'returned'),\n  (9, 5, 75, '2025-04-25', 'delivered'), (10, 1, 980, '2025-04-28', 'delivered');\n\"\"\")\n\ngot = [tuple(r) for r in conn.execute(QUERY).fetchall()]\nexpect_equal(got, [('Pune', 3450.0, 1), ('Delhi', 3165.0, 2), ('Chennai', 150.0, 3), ('Jaipur', 0.0, 4)])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "LEFT JOIN orders with the delivered filter in the ON clause, so cities without sales stay.",
       "COALESCE(SUM(o.amount), 0) turns no sales into 0.",
-      "RANK() OVER (ORDER BY revenue DESC) on the grouped result.",
+      "RANK() OVER (ORDER BY revenue DESC) on the grouped result."
     ],
-    flowchartRequired: false,
-    tags: ["joins", "window functions"],
+    "flowchartRequired": false,
+    "tags": [
+      "joins",
+      "window functions"
+    ]
   },
   {
-    id: "ai-viz-1-easy",
-    moduleId: "ai-viz-1",
-    difficulty: "easy",
-    title: "Pick the Chart",
-    language: "python",
-    statement: [
+    "id": "ai-viz-1-easy",
+    "moduleId": "ai-viz-1",
+    "difficulty": "easy",
+    "title": "Pick the Chart",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `pick_chart(goal)` mapping `"compare"` → `"bar"`, `"trend"` → `"line"`, `"distribution"` → `"histogram"`, `"relationship"` → `"scatter"` and `"part_of_whole"` → `"stacked_bar"`. Any other goal raises `ValueError`.',
-      },
+        "type": "p",
+        "text": "Write `pick_chart(goal)` mapping `\"compare\"` → `\"bar\"`, `\"trend\"` → `\"line\"`, `\"distribution\"` → `\"histogram\"`, `\"relationship\"` → `\"scatter\"` and `\"part_of_whole\"` → `\"stacked_bar\"`. Any other goal raises `ValueError`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def pick_chart(goal):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def pick_chart(goal):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Trend is a line",
-        test: 'expect_equal(pick_chart("trend"), "line")',
+        "kind": "py",
+        "label": "Trend is a line",
+        "test": "expect_equal(pick_chart(\"trend\"), \"line\")"
       },
       {
-        kind: "py",
-        label: "Compare is a bar",
-        test: 'expect_equal(pick_chart("compare"), "bar")',
-      },
+        "kind": "py",
+        "label": "Compare is a bar",
+        "test": "expect_equal(pick_chart(\"compare\"), \"bar\")"
+      }
     ],
-    hints: [
+    "hints": [
       "A dict maps goals to charts.",
       "Look the goal up in the dict.",
-      "Raise ValueError when it's missing.",
+      "Raise ValueError when it's missing."
     ],
-    flowchartRequired: false,
-    tags: ["charts"],
+    "flowchartRequired": false,
+    "tags": [
+      "charts"
+    ]
   },
   {
-    id: "ai-viz-1-medium",
-    moduleId: "ai-viz-1",
-    difficulty: "medium",
-    title: "Sorted Horizontal Bars",
-    language: "python",
-    statement: [
+    "id": "ai-viz-1-medium",
+    "moduleId": "ai-viz-1",
+    "difficulty": "medium",
+    "title": "Sorted Horizontal Bars",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `ranked_bars(labels, values, title)` that draws a horizontal bar chart with the largest value at the top, sets the title, and returns `(fig, ax)`. The x-axis starts at zero.",
-      },
+        "type": "p",
+        "text": "Write `ranked_bars(labels, values, title)` that draws a horizontal bar chart with the largest value at the top, sets the title, and returns `(fig, ax)`. The x-axis starts at zero."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef ranked_bars(labels, values, title):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef ranked_bars(labels, values, title):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Largest at the top",
-        test: "fig, ax = ranked_bars(['a', 'b', 'c'], [2, 9, 5], 'T'); widths = [p.get_width() for p in ax.patches]; ys = [p.get_y() for p in ax.patches]; expect_equal([w for _, w in sorted(zip(ys, widths), reverse=True)], [9, 5, 2])",
-      },
+        "kind": "py",
+        "label": "Largest at the top",
+        "test": "fig, ax = ranked_bars(['a', 'b', 'c'], [2, 9, 5], 'T'); widths = [p.get_width() for p in ax.patches]; ys = [p.get_y() for p in ax.patches]; expect_equal([w for _, w in sorted(zip(ys, widths), reverse=True)], [9, 5, 2])"
+      }
     ],
-    hints: [
+    "hints": [
       "Sort the pairs by value, smallest first: barh draws the first bar at the bottom.",
       "ax.barh(labels, values) after sorting.",
-      "ax.set_xlim(left=0) and ax.set_title(title).",
+      "ax.set_xlim(left=0) and ax.set_title(title)."
     ],
-    flowchartRequired: false,
-    tags: ["matplotlib", "bar chart"],
+    "flowchartRequired": false,
+    "tags": [
+      "matplotlib",
+      "bar chart"
+    ]
   },
   {
-    id: "ai-viz-1-hard",
-    moduleId: "ai-viz-1",
-    difficulty: "hard",
-    title: "Small Multiples",
-    language: "python",
-    statement: [
+    "id": "ai-viz-1-hard",
+    "moduleId": "ai-viz-1",
+    "difficulty": "hard",
+    "title": "Small Multiples",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `small_multiples(series)` for a dict of name → list of numbers. Draw one line plot per name in a single row, sharing the y-axis, each titled with its name in dict order. Return the figure.",
-      },
+        "type": "p",
+        "text": "Write `small_multiples(series)` for a dict of name → list of numbers. Draw one line plot per name in a single row, sharing the y-axis, each titled with its name in dict order. Return the figure."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef small_multiples(series):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef small_multiples(series):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One plot each",
-        test: "fig = small_multiples({'Pune': [1, 2], 'Goa': [3, 1]}); expect_equal([a.get_title() for a in fig.axes], ['Pune', 'Goa'])",
-      },
+        "kind": "py",
+        "label": "One plot each",
+        "test": "fig = small_multiples({'Pune': [1, 2], 'Goa': [3, 1]}); expect_equal([a.get_title() for a in fig.axes], ['Pune', 'Goa'])"
+      }
     ],
-    hints: [
+    "hints": [
       "plt.subplots(1, n, sharey=True, squeeze=False) always gives a 2-D array of axes.",
       "Loop over zip(axes[0], series.items()).",
-      "ax.plot(values) and ax.set_title(name).",
+      "ax.plot(values) and ax.set_title(name)."
     ],
-    flowchartRequired: false,
-    tags: ["matplotlib", "subplots"],
+    "flowchartRequired": false,
+    "tags": [
+      "matplotlib",
+      "subplots"
+    ]
   },
   {
-    id: "ai-viz-2-easy",
-    moduleId: "ai-viz-2",
-    difficulty: "easy",
-    title: "A Fully Labelled Line Chart",
-    language: "python",
-    statement: [
+    "id": "ai-viz-2-easy",
+    "moduleId": "ai-viz-2",
+    "difficulty": "easy",
+    "title": "A Fully Labelled Line Chart",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `labelled_line(x, y, title, xlabel, ylabel)` that plots one line with markers, sets the title and both axis labels, and returns `(fig, ax)`.",
-      },
+        "type": "p",
+        "text": "Write `labelled_line(x, y, title, xlabel, ylabel)` that plots one line with markers, sets the title and both axis labels, and returns `(fig, ax)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef labelled_line(x, y, title, xlabel, ylabel):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef labelled_line(x, y, title, xlabel, ylabel):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Labels set",
-        test: "fig, ax = labelled_line([1, 2], [3, 4], 'T', 'X', 'Y'); expect_equal((ax.get_title(), ax.get_xlabel(), ax.get_ylabel()), ('T', 'X', 'Y'))",
-      },
+        "kind": "py",
+        "label": "Labels set",
+        "test": "fig, ax = labelled_line([1, 2], [3, 4], 'T', 'X', 'Y'); expect_equal((ax.get_title(), ax.get_xlabel(), ax.get_ylabel()), ('T', 'X', 'Y'))"
+      }
     ],
-    hints: [
+    "hints": [
       "fig, ax = plt.subplots().",
       "ax.plot(x, y, marker='o').",
-      "ax.set_title, ax.set_xlabel, ax.set_ylabel.",
+      "ax.set_title, ax.set_xlabel, ax.set_ylabel."
     ],
-    flowchartRequired: false,
-    tags: ["matplotlib"],
+    "flowchartRequired": false,
+    "tags": [
+      "matplotlib"
+    ]
   },
   {
-    id: "ai-viz-2-medium",
-    moduleId: "ai-viz-2",
-    difficulty: "medium",
-    title: "Lines with a Legend",
-    language: "python",
-    statement: [
+    "id": "ai-viz-2-medium",
+    "moduleId": "ai-viz-2",
+    "difficulty": "medium",
+    "title": "Lines with a Legend",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `compare_lines(x, series)` for a dict of name → y values. Plot one line per name, labelled with the name, add a legend, and return `(fig, ax)`.",
-      },
+        "type": "p",
+        "text": "Write `compare_lines(x, series)` for a dict of name → y values. Plot one line per name, labelled with the name, add a legend, and return `(fig, ax)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef compare_lines(x, series):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef compare_lines(x, series):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Legend names",
-        test: "fig, ax = compare_lines([1, 2], {'orders': [1, 2], 'returns': [0, 1]}); expect_equal([t.get_text() for t in ax.get_legend().get_texts()], ['orders', 'returns'])",
-      },
+        "kind": "py",
+        "label": "Legend names",
+        "test": "fig, ax = compare_lines([1, 2], {'orders': [1, 2], 'returns': [0, 1]}); expect_equal([t.get_text() for t in ax.get_legend().get_texts()], ['orders', 'returns'])"
+      }
     ],
-    hints: [
+    "hints": [
       "Loop over series.items().",
       "ax.plot(x, values, label=name).",
-      "ax.legend() at the end.",
+      "ax.legend() at the end."
     ],
-    flowchartRequired: false,
-    tags: ["matplotlib", "legend"],
+    "flowchartRequired": false,
+    "tags": [
+      "matplotlib",
+      "legend"
+    ]
   },
   {
-    id: "ai-viz-2-hard",
-    moduleId: "ai-viz-2",
-    difficulty: "hard",
-    title: "Point Out the Peak",
-    language: "python",
-    statement: [
+    "id": "ai-viz-2-hard",
+    "moduleId": "ai-viz-2",
+    "difficulty": "hard",
+    "title": "Point Out the Peak",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `mark_peak(x, y)` that plots the line, then annotates the highest point with the text `"peak: <y>"` (the y value as given) pointing at it, and returns `(fig, ax)`. If several points tie, mark the first.',
-      },
+        "type": "p",
+        "text": "Write `mark_peak(x, y)` that plots the line, then annotates the highest point with the text `\"peak: <y>\"` (the y value as given) pointing at it, and returns `(fig, ax)`. If several points tie, mark the first."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef mark_peak(x, y):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef mark_peak(x, y):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Annotates the peak",
-        test: "fig, ax = mark_peak([1, 2, 3], [4, 9, 2]); expect_equal([t.get_text() for t in ax.texts], ['peak: 9'])",
-      },
+        "kind": "py",
+        "label": "Annotates the peak",
+        "test": "fig, ax = mark_peak([1, 2, 3], [4, 9, 2]); expect_equal([t.get_text() for t in ax.texts], ['peak: 9'])"
+      }
     ],
-    hints: [
+    "hints": [
       "y.index(max(y)) finds the first peak.",
       "ax.annotate(text, xy=(x[i], y[i]), xytext=...) points at it.",
-      "Format the text with an f-string.",
+      "Format the text with an f-string."
     ],
-    flowchartRequired: false,
-    tags: ["matplotlib", "annotation"],
+    "flowchartRequired": false,
+    "tags": [
+      "matplotlib",
+      "annotation"
+    ]
   },
   {
-    id: "ai-viz-3-easy",
-    moduleId: "ai-viz-3",
-    difficulty: "easy",
-    title: "A Histogram with Chosen Bins",
-    language: "python",
-    statement: [
+    "id": "ai-viz-3-easy",
+    "moduleId": "ai-viz-3",
+    "difficulty": "easy",
+    "title": "A Histogram with Chosen Bins",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `histogram(values, bins, title)` drawing a histogram with exactly `bins` bars, titled, and returning `(fig, ax)`.",
-      },
+        "type": "p",
+        "text": "Write `histogram(values, bins, title)` drawing a histogram with exactly `bins` bars, titled, and returning `(fig, ax)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef histogram(values, bins, title):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef histogram(values, bins, title):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Ten bins",
-        test: "fig, ax = histogram(list(range(100)), 10, 'T'); expect_equal(len(ax.patches), 10)",
-      },
+        "kind": "py",
+        "label": "Ten bins",
+        "test": "fig, ax = histogram(list(range(100)), 10, 'T'); expect_equal(len(ax.patches), 10)"
+      }
     ],
-    hints: ["ax.hist(values, bins=bins).", "Each bar is a patch.", "Set the title on ax."],
-    flowchartRequired: false,
-    tags: ["histogram"],
+    "hints": [
+      "ax.hist(values, bins=bins).",
+      "Each bar is a patch.",
+      "Set the title on ax."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "histogram"
+    ]
   },
   {
-    id: "ai-viz-3-medium",
-    moduleId: "ai-viz-3",
-    difficulty: "medium",
-    title: "Box Plots by Group",
-    language: "python",
-    statement: [
+    "id": "ai-viz-3-medium",
+    "moduleId": "ai-viz-3",
+    "difficulty": "medium",
+    "title": "Box Plots by Group",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `box_by_group(groups)` for a dict of group name → values. Draw one box per group, in dict order, with the group names as tick labels, and return `(fig, ax)`.",
-      },
+        "type": "p",
+        "text": "Write `box_by_group(groups)` for a dict of group name → values. Draw one box per group, in dict order, with the group names as tick labels, and return `(fig, ax)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef box_by_group(groups):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n\n\ndef box_by_group(groups):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Named boxes",
-        test: "fig, ax = box_by_group({'Pune': [1, 2, 3], 'Goa': [4, 5, 9]}); expect_equal([t.get_text() for t in ax.get_xticklabels()], ['Pune', 'Goa'])",
-      },
+        "kind": "py",
+        "label": "Named boxes",
+        "test": "fig, ax = box_by_group({'Pune': [1, 2, 3], 'Goa': [4, 5, 9]}); expect_equal([t.get_text() for t in ax.get_xticklabels()], ['Pune', 'Goa'])"
+      }
     ],
-    hints: [
+    "hints": [
       "ax.boxplot takes a list of lists.",
       "list(groups.values()) and list(groups.keys()).",
-      "Set the tick labels with ax.set_xticks and ax.set_xticklabels, or the labels argument.",
+      "Set the tick labels with ax.set_xticks and ax.set_xticklabels, or the labels argument."
     ],
-    flowchartRequired: false,
-    tags: ["box plot"],
+    "flowchartRequired": false,
+    "tags": [
+      "box plot"
+    ]
   },
   {
-    id: "ai-viz-3-hard",
-    moduleId: "ai-viz-3",
-    difficulty: "hard",
-    title: "Scatter with a Fitted Line",
-    language: "python",
-    statement: [
+    "id": "ai-viz-3-hard",
+    "moduleId": "ai-viz-3",
+    "difficulty": "hard",
+    "title": "Scatter with a Fitted Line",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `scatter_fit(x, y)` that draws a scatter plot, fits a least squares line, draws it across the range of x, and returns `(slope, intercept, ax)`.",
-      },
+        "type": "p",
+        "text": "Write `scatter_fit(x, y)` that draws a scatter plot, fits a least squares line, draws it across the range of x, and returns `(slope, intercept, ax)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\n\n\ndef scatter_fit(x, y):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\n\n\ndef scatter_fit(x, y):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Exact line",
-        test: "slope, intercept, ax = scatter_fit([0, 1, 2], [1, 3, 5]); expect_close([slope, intercept], [2.0, 1.0])",
-      },
+        "kind": "py",
+        "label": "Exact line",
+        "test": "slope, intercept, ax = scatter_fit([0, 1, 2], [1, 3, 5]); expect_close([slope, intercept], [2.0, 1.0])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.polyfit(x, y, 1) returns slope then intercept.",
       "ax.scatter(x, y) draws the points.",
-      "Plot the line at min(x) and max(x).",
+      "Plot the line at min(x) and max(x)."
     ],
-    flowchartRequired: false,
-    tags: ["scatter", "regression"],
+    "flowchartRequired": false,
+    "tags": [
+      "scatter",
+      "regression"
+    ]
   },
   {
-    id: "ai-cv-1-easy",
-    moduleId: "ai-cv-1",
-    difficulty: "easy",
-    title: "Colour to Grayscale",
-    language: "python",
-    statement: [
+    "id": "ai-cv-1-easy",
+    "moduleId": "ai-cv-1",
+    "difficulty": "easy",
+    "title": "Colour to Grayscale",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `to_gray(img)` for an H×W×3 array. Return an H×W float array using 0.299 R + 0.587 G + 0.114 B.",
-      },
+        "type": "p",
+        "text": "Write `to_gray(img)` for an H×W×3 array. Return an H×W float array using 0.299 R + 0.587 G + 0.114 B."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef to_gray(img):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef to_gray(img):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A pure red pixel",
-        test: "expect_close(to_gray(np.array([[[255, 0, 0]]], dtype=np.uint8)), [[76.245]])",
-      },
+        "kind": "py",
+        "label": "A pure red pixel",
+        "test": "expect_close(to_gray(np.array([[[255, 0, 0]]], dtype=np.uint8)), [[76.245]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Convert to float first.",
       "img @ np.array([0.299, 0.587, 0.114]) weights the last axis.",
-      "The result has one less dimension.",
+      "The result has one less dimension."
     ],
-    flowchartRequired: false,
-    tags: ["images", "numpy"],
+    "flowchartRequired": false,
+    "tags": [
+      "images",
+      "numpy"
+    ]
   },
   {
-    id: "ai-cv-1-medium",
-    moduleId: "ai-cv-1",
-    difficulty: "medium",
-    title: "Centre Crop",
-    language: "python",
-    statement: [
+    "id": "ai-cv-1-medium",
+    "moduleId": "ai-cv-1",
+    "difficulty": "medium",
+    "title": "Centre Crop",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `center_crop(img, h, w)` returning the h×w window at the centre of a 2-D or 3-D image. When the margin is odd, put the extra pixel at the bottom and right. Raise `ValueError` if the crop is bigger than the image.",
-      },
+        "type": "p",
+        "text": "Write `center_crop(img, h, w)` returning the h×w window at the centre of a 2-D or 3-D image. When the margin is odd, put the extra pixel at the bottom and right. Raise `ValueError` if the crop is bigger than the image."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef center_crop(img, h, w):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef center_crop(img, h, w):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A 4×4 to 2×2",
-        test: "img = np.arange(16).reshape(4, 4); expect_equal(center_crop(img, 2, 2).tolist(), [[5, 6], [9, 10]])",
-      },
+        "kind": "py",
+        "label": "A 4×4 to 2×2",
+        "test": "img = np.arange(16).reshape(4, 4); expect_equal(center_crop(img, 2, 2).tolist(), [[5, 6], [9, 10]])"
+      }
     ],
-    hints: [
+    "hints": [
       "top = (H - h) // 2 puts any extra pixel below.",
       "Same for left with widths.",
-      "img[top:top + h, left:left + w] keeps any channel axis.",
+      "img[top:top + h, left:left + w] keeps any channel axis."
     ],
-    flowchartRequired: false,
-    tags: ["images", "slicing"],
+    "flowchartRequired": false,
+    "tags": [
+      "images",
+      "slicing"
+    ]
   },
   {
-    id: "ai-cv-1-hard",
-    moduleId: "ai-cv-1",
-    difficulty: "hard",
-    title: "Nearest-neighbour Resize",
-    language: "python",
-    statement: [
+    "id": "ai-cv-1-hard",
+    "moduleId": "ai-cv-1",
+    "difficulty": "hard",
+    "title": "Nearest-neighbour Resize",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `resize_nearest(img, h, w)` for 2-D or 3-D images. Output pixel (r, c) copies input pixel (floor(r · H / h), floor(c · W / w)). Use NumPy indexing, not Python loops over pixels.",
-      },
+        "type": "p",
+        "text": "Write `resize_nearest(img, h, w)` for 2-D or 3-D images. Output pixel (r, c) copies input pixel (floor(r · H / h), floor(c · W / w)). Use NumPy indexing, not Python loops over pixels."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef resize_nearest(img, h, w):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef resize_nearest(img, h, w):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Double a 2×2",
-        test: "img = np.array([[1, 2], [3, 4]]); expect_equal(resize_nearest(img, 4, 4).tolist(), [[1, 1, 2, 2], [1, 1, 2, 2], [3, 3, 4, 4], [3, 3, 4, 4]])",
-      },
+        "kind": "py",
+        "label": "Double a 2×2",
+        "test": "img = np.array([[1, 2], [3, 4]]); expect_equal(resize_nearest(img, 4, 4).tolist(), [[1, 1, 2, 2], [1, 1, 2, 2], [3, 3, 4, 4], [3, 3, 4, 4]])"
+      }
     ],
-    hints: [
+    "hints": [
       "rows = (np.arange(h) * H) // h.",
       "cols = (np.arange(w) * W) // w.",
-      "img[rows[:, None], cols] picks every pixel at once.",
+      "img[rows[:, None], cols] picks every pixel at once."
     ],
-    flowchartRequired: false,
-    tags: ["images", "indexing"],
+    "flowchartRequired": false,
+    "tags": [
+      "images",
+      "indexing"
+    ]
   },
   {
-    id: "ai-cv-2-easy",
-    moduleId: "ai-cv-2",
-    difficulty: "easy",
-    title: "2-D Convolution, Valid",
-    language: "python",
-    statement: [
+    "id": "ai-cv-2-easy",
+    "moduleId": "ai-cv-2",
+    "difficulty": "easy",
+    "title": "2-D Convolution, Valid",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `conv2d(img, kernel)` for 2-D arrays: slide the kernel over every position where it fits completely and return the array of weighted sums (no kernel flip, no padding).",
-      },
+        "type": "p",
+        "text": "Write `conv2d(img, kernel)` for 2-D arrays: slide the kernel over every position where it fits completely and return the array of weighted sums (no kernel flip, no padding)."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef conv2d(img, kernel):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef conv2d(img, kernel):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A box sum",
-        test: "expect_close(conv2d(np.ones((3, 3)), np.ones((2, 2))), np.full((2, 2), 4.0))",
-      },
+        "kind": "py",
+        "label": "A box sum",
+        "test": "expect_close(conv2d(np.ones((3, 3)), np.ones((2, 2))), np.full((2, 2), 4.0))"
+      }
     ],
-    hints: [
+    "hints": [
       "The output is (H − kh + 1) × (W − kw + 1).",
       "Loop over output positions.",
-      "np.sum(img[r:r + kh, c:c + kw] * kernel).",
+      "np.sum(img[r:r + kh, c:c + kw] * kernel)."
     ],
-    flowchartRequired: false,
-    tags: ["convolution"],
+    "flowchartRequired": false,
+    "tags": [
+      "convolution"
+    ]
   },
   {
-    id: "ai-cv-2-medium",
-    moduleId: "ai-cv-2",
-    difficulty: "medium",
-    title: "Sobel Edge Strength",
-    language: "python",
-    statement: [
+    "id": "ai-cv-2-medium",
+    "moduleId": "ai-cv-2",
+    "difficulty": "medium",
+    "title": "Sobel Edge Strength",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `edges(img)` returning the Sobel gradient magnitude √(gx² + gy²) of a 2-D image (valid positions only), where gx uses [[-1,0,1],[-2,0,2],[-1,0,1]] and gy is its transpose.",
-      },
+        "type": "p",
+        "text": "Write `edges(img)` returning the Sobel gradient magnitude √(gx² + gy²) of a 2-D image (valid positions only), where gx uses [[-1,0,1],[-2,0,2],[-1,0,1]] and gy is its transpose."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef edges(img):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef edges(img):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A vertical edge",
-        test: "img = np.zeros((3, 4)); img[:, 2:] = 1; expect_close(edges(img), [[4.0, 4.0]])",
-      },
+        "kind": "py",
+        "label": "A vertical edge",
+        "test": "img = np.zeros((3, 4)); img[:, 2:] = 1; expect_close(edges(img), [[4.0, 4.0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Write or reuse a valid 2-D convolution.",
       "Apply gx and gy separately.",
-      "np.sqrt(gx**2 + gy**2).",
+      "np.sqrt(gx**2 + gy**2)."
     ],
-    flowchartRequired: false,
-    tags: ["edges", "convolution"],
+    "flowchartRequired": false,
+    "tags": [
+      "edges",
+      "convolution"
+    ]
   },
   {
-    id: "ai-cv-2-hard",
-    moduleId: "ai-cv-2",
-    difficulty: "hard",
-    title: "Max Pooling",
-    language: "python",
-    statement: [
+    "id": "ai-cv-2-hard",
+    "moduleId": "ai-cv-2",
+    "difficulty": "hard",
+    "title": "Max Pooling",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `max_pool(img, size)` for a 2-D array: split it into non-overlapping size×size blocks (drop rows and columns that don't fill a block) and return each block's maximum. No Python loops over blocks.",
-      },
+        "type": "p",
+        "text": "Write `max_pool(img, size)` for a 2-D array: split it into non-overlapping size×size blocks (drop rows and columns that don't fill a block) and return each block's maximum. No Python loops over blocks."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef max_pool(img, size):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef max_pool(img, size):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "2×2 pooling",
-        test: "img = np.array([[1, 3, 2, 0], [4, 2, 1, 5], [0, 1, 9, 2], [3, 2, 1, 1]]); expect_equal(max_pool(img, 2).tolist(), [[4, 5], [3, 9]])",
-      },
+        "kind": "py",
+        "label": "2×2 pooling",
+        "test": "img = np.array([[1, 3, 2, 0], [4, 2, 1, 5], [0, 1, 9, 2], [3, 2, 1, 1]]); expect_equal(max_pool(img, 2).tolist(), [[4, 5], [3, 9]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Trim to H − H % size rows and W − W % size columns.",
       "reshape(h, size, w, size) groups each block.",
-      ".max(axis=(1, 3)).",
+      ".max(axis=(1, 3))."
     ],
-    flowchartRequired: false,
-    tags: ["pooling", "numpy"],
+    "flowchartRequired": false,
+    "tags": [
+      "pooling",
+      "numpy"
+    ]
   },
   {
-    id: "ai-cv-3-easy",
-    moduleId: "ai-cv-3",
-    difficulty: "easy",
-    title: "One-hot Labels",
-    language: "python",
-    statement: [
+    "id": "ai-cv-3-easy",
+    "moduleId": "ai-cv-3",
+    "difficulty": "easy",
+    "title": "One-hot Labels",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `one_hot(labels, n)` returning an array of shape (len(labels), n) with a 1 in each row's label column. Labels outside 0..n−1 raise `ValueError`.",
-      },
+        "type": "p",
+        "text": "Write `one_hot(labels, n)` returning an array of shape (len(labels), n) with a 1 in each row's label column. Labels outside 0..n−1 raise `ValueError`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef one_hot(labels, n):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef one_hot(labels, n):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Three labels",
-        test: "expect_equal(one_hot([0, 2, 1], 3).tolist(), [[1, 0, 0], [0, 0, 1], [0, 1, 0]])",
-      },
+        "kind": "py",
+        "label": "Three labels",
+        "test": "expect_equal(one_hot([0, 2, 1], 3).tolist(), [[1, 0, 0], [0, 0, 1], [0, 1, 0]])"
+      }
     ],
-    hints: [
+    "hints": [
       "np.zeros((len(labels), n)).",
       "out[np.arange(len(labels)), labels] = 1.",
-      "Check the labels' range first.",
+      "Check the labels' range first."
     ],
-    flowchartRequired: false,
-    tags: ["labels"],
+    "flowchartRequired": false,
+    "tags": [
+      "labels"
+    ]
   },
   {
-    id: "ai-cv-3-medium",
-    moduleId: "ai-cv-3",
-    difficulty: "medium",
-    title: "Confusion Matrix",
-    language: "python",
-    statement: [
+    "id": "ai-cv-3-medium",
+    "moduleId": "ai-cv-3",
+    "difficulty": "medium",
+    "title": "Confusion Matrix",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `confusion(y_true, y_pred, n)` returning an n×n integer array where entry [i, j] counts images of class i predicted as class j, and `accuracy(y_true, y_pred)`.",
-      },
+        "type": "p",
+        "text": "Write `confusion(y_true, y_pred, n)` returning an n×n integer array where entry [i, j] counts images of class i predicted as class j, and `accuracy(y_true, y_pred)`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef confusion(y_true, y_pred, n):\n    pass\n\n\ndef accuracy(y_true, y_pred):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef confusion(y_true, y_pred, n):\n    pass\n\n\ndef accuracy(y_true, y_pred):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Small example",
-        test: "expect_equal(confusion([0, 1, 1, 2], [0, 1, 2, 2], 3).tolist(), [[1, 0, 0], [0, 1, 1], [0, 0, 1]])",
-      },
+        "kind": "py",
+        "label": "Small example",
+        "test": "expect_equal(confusion([0, 1, 1, 2], [0, 1, 2, 2], 3).tolist(), [[1, 0, 0], [0, 1, 1], [0, 0, 1]])"
+      }
     ],
-    hints: [
+    "hints": [
       "Start from np.zeros((n, n), dtype=int).",
       "Add 1 at [true, pred] for each pair; np.add.at does it without a loop.",
-      "Accuracy is the mean of y_true == y_pred.",
+      "Accuracy is the mean of y_true == y_pred."
     ],
-    flowchartRequired: false,
-    tags: ["evaluation"],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation"
+    ]
   },
   {
-    id: "ai-cv-3-hard",
-    moduleId: "ai-cv-3",
-    difficulty: "hard",
-    title: "A Nearest-Centroid Image Classifier",
-    language: "python",
-    statement: [
+    "id": "ai-cv-3-hard",
+    "moduleId": "ai-cv-3",
+    "difficulty": "hard",
+    "title": "A Nearest-Centroid Image Classifier",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fit(images, labels)` returning a dict from class to its mean flattened image, and `predict(model, images)` returning the class whose centroid is nearest (Euclidean) for each image, ties to the smaller class.",
-      },
+        "type": "p",
+        "text": "Write `fit(images, labels)` returning a dict from class to its mean flattened image, and `predict(model, images)` returning the class whose centroid is nearest (Euclidean) for each image, ties to the smaller class."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import numpy as np\n\n\ndef fit(images, labels):\n    pass\n\n\ndef predict(model, images):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef fit(images, labels):\n    pass\n\n\ndef predict(model, images):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Bars",
-        test: "v = np.zeros((3, 3)); v[:, 1] = 1; h = v.T; m = fit(np.array([v, v, h]), [0, 0, 1]); expect_equal(predict(m, np.array([h, v])), [1, 0])",
-      },
+        "kind": "py",
+        "label": "Bars",
+        "test": "v = np.zeros((3, 3)); v[:, 1] = 1; h = v.T; m = fit(np.array([v, v, h]), [0, 0, 1]); expect_equal(predict(m, np.array([h, v])), [1, 0])"
+      }
     ],
-    hints: [
+    "hints": [
       "Flatten with images.reshape(len(images), -1).",
       "Group by label and take the mean.",
-      "For prediction, compare distances to every centroid in sorted class order.",
+      "For prediction, compare distances to every centroid in sorted class order."
     ],
-    flowchartRequired: false,
-    tags: ["classification"],
+    "flowchartRequired": false,
+    "tags": [
+      "classification"
+    ]
   },
   {
-    id: "ai-agt-1-easy",
-    moduleId: "ai-agt-1",
-    difficulty: "easy",
-    title: "What Will This Cost?",
-    language: "python",
-    statement: [
+    "id": "ai-agt-1-easy",
+    "moduleId": "ai-agt-1",
+    "difficulty": "easy",
+    "title": "What Will This Cost?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `request_cost(prompt_tokens, output_tokens, price_in, price_out)` where prices are per million tokens, and `monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out)` for `per_day` requests a day. Round both to 2 decimals.",
-      },
+        "type": "p",
+        "text": "Write `request_cost(prompt_tokens, output_tokens, price_in, price_out)` where prices are per million tokens, and `monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out)` for `per_day` requests a day. Round both to 2 decimals."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "def request_cost(prompt_tokens, output_tokens, price_in, price_out):\n    pass\n\n\ndef monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def request_cost(prompt_tokens, output_tokens, price_in, price_out):\n    pass\n\n\ndef monthly_cost(per_day, days, prompt_tokens, output_tokens, price_in, price_out):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One request",
-        test: "expect_close(request_cost(1_000_000, 0, 25, 100), 25.0)",
-      },
+        "kind": "py",
+        "label": "One request",
+        "test": "expect_close(request_cost(1_000_000, 0, 25, 100), 25.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "tokens / 1_000_000 × price.",
       "Add input and output costs.",
-      "monthly = request cost × per_day × days, rounded at the end.",
+      "monthly = request cost × per_day × days, rounded at the end."
     ],
-    flowchartRequired: false,
-    tags: ["cost"],
+    "flowchartRequired": false,
+    "tags": [
+      "cost"
+    ]
   },
   {
-    id: "ai-agt-1-medium",
-    moduleId: "ai-agt-1",
-    difficulty: "medium",
-    title: "Retry with Exponential Backoff",
-    language: "python",
-    statement: [
+    "id": "ai-agt-1-medium",
+    "moduleId": "ai-agt-1",
+    "difficulty": "medium",
+    "title": "Retry with Exponential Backoff",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `with_retries(call, attempts, base, sleep)`. Call `call()`; if it raises `TimeoutError` or `ConnectionError`, call `sleep(base * 2**n)` (n = 0, 1, …) and try again, up to `attempts` calls in total, then re-raise the last error. Any other exception is raised at once. Return the first successful result.",
-      },
+        "type": "p",
+        "text": "Write `with_retries(call, attempts, base, sleep)`. Call `call()`; if it raises `TimeoutError` or `ConnectionError`, call `sleep(base * 2**n)` (n = 0, 1, …) and try again, up to `attempts` calls in total, then re-raise the last error. Any other exception is raised at once. Return the first successful result."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def with_retries(call, attempts, base, sleep):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def with_retries(call, attempts, base, sleep):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Succeeds on the third try",
-        test: 'waits = []\ntries = iter([TimeoutError(), ConnectionError(), "ok"])\ndef call():\n    value = next(tries)\n    if isinstance(value, Exception):\n        raise value\n    return value\nexpect_equal(with_retries(call, 5, 1.0, waits.append), "ok")\nexpect_equal(waits, [1.0, 2.0])\n',
-      },
+        "kind": "py",
+        "label": "Succeeds on the third try",
+        "test": "waits = []\ntries = iter([TimeoutError(), ConnectionError(), \"ok\"])\ndef call():\n    value = next(tries)\n    if isinstance(value, Exception):\n        raise value\n    return value\nexpect_equal(with_retries(call, 5, 1.0, waits.append), \"ok\")\nexpect_equal(waits, [1.0, 2.0])\n"
+      }
     ],
-    hints: [
+    "hints": [
       "Loop for n in range(attempts).",
       "Catch only (TimeoutError, ConnectionError).",
-      "Don't sleep after the final failure: re-raise instead.",
+      "Don't sleep after the final failure: re-raise instead."
     ],
-    flowchartRequired: false,
-    tags: ["reliability"],
+    "flowchartRequired": false,
+    "tags": [
+      "reliability"
+    ]
   },
   {
-    id: "ai-agt-1-hard",
-    moduleId: "ai-agt-1",
-    difficulty: "hard",
-    title: "A Per-User Rate Limiter",
-    language: "python",
-    statement: [
+    "id": "ai-agt-1-hard",
+    "moduleId": "ai-agt-1",
+    "difficulty": "hard",
+    "title": "A Per-User Rate Limiter",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write a class `RateLimiter(limit, window)` with `allow(user, now)` returning True if the user has made fewer than `limit` allowed requests in the last `window` seconds (requests at time ≥ now − window count), recording the request when allowed. Refused requests aren't recorded.",
-      },
+        "type": "p",
+        "text": "Write a class `RateLimiter(limit, window)` with `allow(user, now)` returning True if the user has made fewer than `limit` allowed requests in the last `window` seconds (requests at time ≥ now − window count), recording the request when allowed. Refused requests aren't recorded."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "class RateLimiter:\n    def __init__(self, limit, window):\n        pass\n\n    def allow(self, user, now):\n        pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "class RateLimiter:\n    def __init__(self, limit, window):\n        pass\n\n    def allow(self, user, now):\n        pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two per minute",
-        test: "r = RateLimiter(2, 60); expect_equal([r.allow('a', t) for t in (0, 1, 2)], [True, True, False])",
-      },
+        "kind": "py",
+        "label": "Two per minute",
+        "test": "r = RateLimiter(2, 60); expect_equal([r.allow('a', t) for t in (0, 1, 2)], [True, True, False])"
+      }
     ],
-    hints: [
+    "hints": [
       "Keep a list of allowed times per user in a dict.",
       "Drop times older than now − window before deciding.",
-      "Use a deque to drop from the left efficiently.",
+      "Use a deque to drop from the left efficiently."
     ],
-    flowchartRequired: false,
-    tags: ["rate limiting"],
+    "flowchartRequired": false,
+    "tags": [
+      "rate limiting"
+    ]
   },
   {
-    id: "ai-agt-2-easy",
-    moduleId: "ai-agt-2",
-    difficulty: "easy",
-    title: "Read a Tool Call",
-    language: "python",
-    statement: [
+    "id": "ai-agt-2-easy",
+    "moduleId": "ai-agt-2",
+    "difficulty": "easy",
+    "title": "Read a Tool Call",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `parse_call(reply)` that parses a model reply as JSON and returns `(tool, args)` when it\'s an object with a string `"tool"` and an object `"args"`. Return `None` for anything else, including invalid JSON.',
-      },
+        "type": "p",
+        "text": "Write `parse_call(reply)` that parses a model reply as JSON and returns `(tool, args)` when it's an object with a string `\"tool\"` and an object `\"args\"`. Return `None` for anything else, including invalid JSON."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import json\n\n\ndef parse_call(reply):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import json\n\n\ndef parse_call(reply):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A good call",
-        test: 'expect_equal(parse_call(\'{"tool": "add", "args": {"a": 1}}\'), ("add", {"a": 1}))',
-      },
+        "kind": "py",
+        "label": "A good call",
+        "test": "expect_equal(parse_call('{\"tool\": \"add\", \"args\": {\"a\": 1}}'), (\"add\", {\"a\": 1}))"
+      }
     ],
-    hints: [
+    "hints": [
       "json.loads inside try/except json.JSONDecodeError.",
       "Check isinstance(data, dict).",
-      "Check the two fields' types.",
+      "Check the two fields' types."
     ],
-    flowchartRequired: false,
-    tags: ["tool calling"],
+    "flowchartRequired": false,
+    "tags": [
+      "tool calling"
+    ]
   },
   {
-    id: "ai-agt-2-medium",
-    moduleId: "ai-agt-2",
-    difficulty: "medium",
-    title: "Run a Tool Safely",
-    language: "python",
-    statement: [
+    "id": "ai-agt-2-medium",
+    "moduleId": "ai-agt-2",
+    "difficulty": "medium",
+    "title": "Run a Tool Safely",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `run_tool(tool, args, tools)`. `tools` maps names to `(function, required_arg_names)`. Return `{"ok": result}` on success, `{"error": "unknown tool: <name>"}`, `{"error": "missing args: a, b"}` (sorted names), `{"error": "unexpected args: x"}` (sorted), or `{"error": "<tool> failed: <message>"}` if the function raises.',
-      },
+        "type": "p",
+        "text": "Write `run_tool(tool, args, tools)`. `tools` maps names to `(function, required_arg_names)`. Return `{\"ok\": result}` on success, `{\"error\": \"unknown tool: <name>\"}`, `{\"error\": \"missing args: a, b\"}` (sorted names), `{\"error\": \"unexpected args: x\"}` (sorted), or `{\"error\": \"<tool> failed: <message>\"}` if the function raises."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def run_tool(tool, args, tools):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def run_tool(tool, args, tools):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Runs it",
-        test: "T = {'add': (lambda a, b: a + b, ['a', 'b'])}; expect_equal(run_tool('add', {'a': 1, 'b': 2}, T), {'ok': 3})",
-      },
+        "kind": "py",
+        "label": "Runs it",
+        "test": "T = {'add': (lambda a, b: a + b, ['a', 'b'])}; expect_equal(run_tool('add', {'a': 1, 'b': 2}, T), {'ok': 3})"
+      }
     ],
-    hints: [
+    "hints": [
       "Look the tool up first.",
       "Compare set(required) with set(args) both ways.",
-      "Wrap the call in try/except Exception as error.",
+      "Wrap the call in try/except Exception as error."
     ],
-    flowchartRequired: false,
-    tags: ["tool calling", "safety"],
+    "flowchartRequired": false,
+    "tags": [
+      "tool calling",
+      "safety"
+    ]
   },
   {
-    id: "ai-agt-2-hard",
-    moduleId: "ai-agt-2",
-    difficulty: "hard",
-    title: "The Agent Loop",
-    language: "python",
-    statement: [
+    "id": "ai-agt-2-hard",
+    "moduleId": "ai-agt-2",
+    "difficulty": "hard",
+    "title": "The Agent Loop",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `run_agent(model, tools, question, max_steps)`. Start a transcript `[{"role": "user", "content": question}]`. Each step, call `model(transcript)`: a dict with `"answer"` ends the loop; a dict with `"tool"` and `"args"` runs `tools[tool](**args)` and appends `{"role": "tool", "name": tool, "content": result}`. Return `(answer, transcript)`. After `max_steps` model calls without an answer, return `(None, transcript)`. An unknown tool appends a tool message whose content is `"unknown tool"`.',
-      },
+        "type": "p",
+        "text": "Write `run_agent(model, tools, question, max_steps)`. Start a transcript `[{\"role\": \"user\", \"content\": question}]`. Each step, call `model(transcript)`: a dict with `\"answer\"` ends the loop; a dict with `\"tool\"` and `\"args\"` runs `tools[tool](**args)` and appends `{\"role\": \"tool\", \"name\": tool, \"content\": result}`. Return `(answer, transcript)`. After `max_steps` model calls without an answer, return `(None, transcript)`. An unknown tool appends a tool message whose content is `\"unknown tool\"`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def run_agent(model, tools, question, max_steps):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def run_agent(model, tools, question, max_steps):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Uses a tool, then answers",
-        test: 'def model(t):\n    if t[-1]["role"] == "user":\n        return {"tool": "add", "args": {"a": 2, "b": 3}}\n    return {"answer": f"It is {t[-1][\'content\']}"}\nanswer, t = run_agent(model, {"add": lambda a, b: a + b}, "2+3?", 5)\nexpect_equal(answer, "It is 5")\nexpect_equal(len(t), 2)\n',
-      },
+        "kind": "py",
+        "label": "Uses a tool, then answers",
+        "test": "def model(t):\n    if t[-1][\"role\"] == \"user\":\n        return {\"tool\": \"add\", \"args\": {\"a\": 2, \"b\": 3}}\n    return {\"answer\": f\"It is {t[-1]['content']}\"}\nanswer, t = run_agent(model, {\"add\": lambda a, b: a + b}, \"2+3?\", 5)\nexpect_equal(answer, \"It is 5\")\nexpect_equal(len(t), 2)\n"
+      }
     ],
-    hints: [
+    "hints": [
       "for _ in range(max_steps): reply = model(transcript).",
       "If 'answer' in reply, return it with the transcript.",
-      "Otherwise run the tool (or note it's unknown) and append the result.",
+      "Otherwise run the tool (or note it's unknown) and append the result."
     ],
-    flowchartRequired: false,
-    tags: ["agents"],
+    "flowchartRequired": false,
+    "tags": [
+      "agents"
+    ]
   },
   {
-    id: "ai-agt-3-easy",
-    moduleId: "ai-agt-3",
-    difficulty: "easy",
-    title: "A Grounded Prompt",
-    language: "python",
-    statement: [
+    "id": "ai-agt-3-easy",
+    "moduleId": "ai-agt-3",
+    "difficulty": "easy",
+    "title": "A Grounded Prompt",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `rag_prompt(question, chunks)` returning: the line `Answer using only the sources below. Cite them like [1]. If they don't contain the answer, say \"I don't know\".`, a blank line, one line `[n] chunk` per chunk numbered from 1, a blank line, and `Question: <question>`.",
-      },
+        "type": "p",
+        "text": "Write `rag_prompt(question, chunks)` returning: the line `Answer using only the sources below. Cite them like [1]. If they don't contain the answer, say \"I don't know\".`, a blank line, one line `[n] chunk` per chunk numbered from 1, a blank line, and `Question: <question>`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def rag_prompt(question, chunks):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def rag_prompt(question, chunks):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Two sources",
-        test: 'expect_equal(rag_prompt("Free?", ["Yes, free.", "For students."]), \'Answer using only the sources below. Cite them like [1]. If they don\\\'t contain the answer, say "I don\\\'t know".\\n\\n[1] Yes, free.\\n[2] For students.\\n\\nQuestion: Free?\')',
-      },
+        "kind": "py",
+        "label": "Two sources",
+        "test": "expect_equal(rag_prompt(\"Free?\", [\"Yes, free.\", \"For students.\"]), 'Answer using only the sources below. Cite them like [1]. If they don\\'t contain the answer, say \"I don\\'t know\".\\n\\n[1] Yes, free.\\n[2] For students.\\n\\nQuestion: Free?')"
+      }
     ],
-    hints: ["Build a list of lines.", "enumerate(chunks, start=1).", "Join with newlines."],
-    flowchartRequired: false,
-    tags: ["rag", "prompting"],
+    "hints": [
+      "Build a list of lines.",
+      "enumerate(chunks, start=1).",
+      "Join with newlines."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "prompting"
+    ]
   },
   {
-    id: "ai-agt-3-medium",
-    moduleId: "ai-agt-3",
-    difficulty: "medium",
-    title: "Check the Citations",
-    language: "python",
-    statement: [
+    "id": "ai-agt-3-medium",
+    "moduleId": "ai-agt-3",
+    "difficulty": "medium",
+    "title": "Check the Citations",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `bad_citations(answer, n_sources)` returning the sorted list of distinct citation numbers like `[4]` in the answer that don't refer to a source 1..n_sources. Also write `uncited(answer)` returning True when the answer has no citations and isn't \"I don't know\".",
-      },
+        "type": "p",
+        "text": "Write `bad_citations(answer, n_sources)` returning the sorted list of distinct citation numbers like `[4]` in the answer that don't refer to a source 1..n_sources. Also write `uncited(answer)` returning True when the answer has no citations and isn't \"I don't know\"."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import re\n\n\ndef bad_citations(answer, n_sources):\n    pass\n\n\ndef uncited(answer):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import re\n\n\ndef bad_citations(answer, n_sources):\n    pass\n\n\ndef uncited(answer):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One bad",
-        test: "expect_equal(bad_citations('Free [1], for students [4].', 2), [4])",
-      },
+        "kind": "py",
+        "label": "One bad",
+        "test": "expect_equal(bad_citations('Free [1], for students [4].', 2), [4])"
+      }
     ],
-    hints: [
+    "hints": [
       "re.findall(r'\\[(\\d+)\\]', answer).",
       "Convert to ints, keep those outside 1..n.",
-      "sorted(set(...)).",
+      "sorted(set(...))."
     ],
-    flowchartRequired: false,
-    tags: ["rag", "evaluation"],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "evaluation"
+    ]
   },
   {
-    id: "ai-agt-3-hard",
-    moduleId: "ai-agt-3",
-    difficulty: "hard",
-    title: "Is Every Sentence Grounded?",
-    language: "python",
-    statement: [
+    "id": "ai-agt-3-hard",
+    "moduleId": "ai-agt-3",
+    "difficulty": "hard",
+    "title": "Is Every Sentence Grounded?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `ungrounded(answer, sources, min_overlap=0.5)`. Split the answer into sentences on `.`, `!` or `?`; drop empty ones. For each sentence, take its lowercase words of 3+ letters (ignore citations like [1]). It's grounded if some source contains at least `min_overlap` of those words (as lowercase words). Return the ungrounded sentences, stripped, in order. A sentence with no such words counts as grounded.",
-      },
+        "type": "p",
+        "text": "Write `ungrounded(answer, sources, min_overlap=0.5)`. Split the answer into sentences on `.`, `!` or `?`; drop empty ones. For each sentence, take its lowercase words of 3+ letters (ignore citations like [1]). It's grounded if some source contains at least `min_overlap` of those words (as lowercase words). Return the ungrounded sentences, stripped, in order. A sentence with no such words counts as grounded."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import re\n\n\ndef ungrounded(answer, sources, min_overlap=0.5):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import re\n\n\ndef ungrounded(answer, sources, min_overlap=0.5):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One invented claim",
-        test: "expect_equal(ungrounded('Witness is free for students. It runs on Mars!', ['Witness is free for students.']), ['It runs on Mars'])",
-      },
+        "kind": "py",
+        "label": "One invented claim",
+        "test": "expect_equal(ungrounded('Witness is free for students. It runs on Mars!', ['Witness is free for students.']), ['It runs on Mars'])"
+      }
     ],
-    hints: [
+    "hints": [
       "re.split(r'[.!?]', answer) gives sentences.",
       "re.findall(r'[a-z]{3,}', s.lower()) after removing [n] gives words.",
-      "Compare against set(re.findall(r'[a-z]+', source.lower())) for each source.",
+      "Compare against set(re.findall(r'[a-z]+', source.lower())) for each source."
     ],
-    flowchartRequired: false,
-    tags: ["rag", "evaluation"],
+    "flowchartRequired": false,
+    "tags": [
+      "rag",
+      "evaluation"
+    ]
   },
   {
-    id: "ai-agt-4-easy",
-    moduleId: "ai-agt-4",
-    difficulty: "easy",
-    title: "Cosine Similarity From Scratch",
-    language: "python",
-    statement: [
+    "id": "ai-agt-4-easy",
+    "moduleId": "ai-agt-4",
+    "difficulty": "easy",
+    "title": "Cosine Similarity From Scratch",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Finish the stubs without NumPy: `dot(a, b)` multiplies matching items and adds them, `norm(a)` is the square root of `dot(a, a)`, and `cosine_similarity(a, b)` is `dot / (norm(a) * norm(b))`. If either vector is all zeros, `cosine_similarity` returns `0.0`.",
-      },
+        "type": "p",
+        "text": "Finish the stubs without NumPy: `dot(a, b)` multiplies matching items and adds them, `norm(a)` is the square root of `dot(a, a)`, and `cosine_similarity(a, b)` is `dot / (norm(a) * norm(b))`. If either vector is all zeros, `cosine_similarity` returns `0.0`."
+      }
     ],
-    examples: [
+    "examples": [
       {
-        input: "cosine_similarity([1, 0], [5, 0])",
-        output: "1.0",
-        explanation: "Same direction.",
+        "input": "cosine_similarity([1, 0], [5, 0])",
+        "output": "1.0",
+        "explanation": "Same direction."
       },
       {
-        input: "cosine_similarity([1, 0], [0, 3])",
-        output: "0.0",
-        explanation: "At right angles.",
-      },
+        "input": "cosine_similarity([1, 0], [0, 3])",
+        "output": "0.0",
+        "explanation": "At right angles."
+      }
     ],
-    starter: {
-      "main.py":
-        "import math\n\n\ndef dot(a, b):\n    return\n\n\ndef norm(a):\n    return\n\n\ndef cosine_similarity(a, b):\n    return\n",
+    "starter": {
+      "main.py": "import math\n\n\ndef dot(a, b):\n    return\n\n\ndef norm(a):\n    return\n\n\ndef cosine_similarity(a, b):\n    return\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "dot of two short vectors",
-        test: "expect_equal(dot([1, 2, 3], [4, 5, 6]), 32)",
+        "kind": "py",
+        "label": "dot of two short vectors",
+        "test": "expect_equal(dot([1, 2, 3], [4, 5, 6]), 32)"
       },
       {
-        kind: "py",
-        label: "Same direction is 1",
-        test: "expect_close(cosine_similarity([1, 0], [5, 0]), 1.0)",
-      },
+        "kind": "py",
+        "label": "Same direction is 1",
+        "test": "expect_close(cosine_similarity([1, 0], [5, 0]), 1.0)"
+      }
     ],
-    hints: [
+    "hints": [
       "dot: zip the two lists and add up x * y.",
       "norm: math.sqrt(dot(a, a)).",
-      "Check for a zero norm before dividing.",
+      "Check for a zero norm before dividing."
     ],
-    flowchartRequired: false,
-    tags: ["agent round", "similarity"],
+    "flowchartRequired": false,
+    "tags": [
+      "agent round",
+      "similarity"
+    ]
   },
   {
-    id: "ai-agt-4-medium",
-    moduleId: "ai-agt-4",
-    difficulty: "medium",
-    title: "Embed and Retrieve the Top K",
-    language: "python",
-    statement: [
+    "id": "ai-agt-4-medium",
+    "moduleId": "ai-agt-4",
+    "difficulty": "medium",
+    "title": "Embed and Retrieve the Top K",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `embed(text, vocab)`: a list with, for each word of `vocab` in order, how many times it appears in `text` (lower-cased, split on spaces). Then write `top_k(query, docs, vocab, k)`: embed the query and each document, score each with cosine similarity, and return the indices of the `k` best documents, best first, ties by lower index. `cosine_similarity` is given.",
-      },
+        "type": "p",
+        "text": "Write `embed(text, vocab)`: a list with, for each word of `vocab` in order, how many times it appears in `text` (lower-cased, split on spaces). Then write `top_k(query, docs, vocab, k)`: embed the query and each document, score each with cosine similarity, and return the indices of the `k` best documents, best first, ties by lower index. `cosine_similarity` is given."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import math\n\n\ndef cosine_similarity(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return 0.0 if na == 0 or nb == 0 else dot / (na * nb)\n\n\ndef embed(text, vocab):\n    return\n\n\ndef top_k(query, docs, vocab, k):\n    return\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import math\n\n\ndef cosine_similarity(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    return 0.0 if na == 0 or nb == 0 else dot / (na * nb)\n\n\ndef embed(text, vocab):\n    return\n\n\ndef top_k(query, docs, vocab, k):\n    return\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Counts words in vocab order",
-        test: "expect_equal(embed('the cat sat on the cat', ['cat', 'dog', 'the']), [2, 0, 2])",
+        "kind": "py",
+        "label": "Counts words in vocab order",
+        "test": "expect_equal(embed('the cat sat on the cat', ['cat', 'dog', 'the']), [2, 0, 2])"
       },
       {
-        kind: "py",
-        label: "The closest document first",
-        test: "expect_equal(top_k('cat food', ['dog toys', 'cat food deals', 'fresh food'], ['cat', 'dog', 'food', 'toys', 'deals', 'fresh'], 2), [1, 2])",
-      },
+        "kind": "py",
+        "label": "The closest document first",
+        "test": "expect_equal(top_k('cat food', ['dog toys', 'cat food deals', 'fresh food'], ['cat', 'dog', 'food', 'toys', 'deals', 'fresh'], 2), [1, 2])"
+      }
     ],
-    hints: [
+    "hints": [
       "embed: split the lower-cased text, then count each vocab word with list.count.",
       "Score every document: a list of (score, index) pairs.",
-      "Sort by -score, then index; keep the first k indices.",
+      "Sort by -score, then index; keep the first k indices."
     ],
-    flowchartRequired: false,
-    tags: ["agent round", "retrieval"],
+    "flowchartRequired": false,
+    "tags": [
+      "agent round",
+      "retrieval"
+    ]
   },
   {
-    id: "ai-agt-4-hard",
-    moduleId: "ai-agt-4",
-    difficulty: "hard",
-    title: "Route a Query and Take One Agent Step",
-    language: "python",
-    statement: [
+    "id": "ai-agt-4-hard",
+    "moduleId": "ai-agt-4",
+    "difficulty": "hard",
+    "title": "Route a Query and Take One Agent Step",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `choose_tool(query, tools)`: `tools` maps a tool's name to its description. Score each tool by how many distinct words (lower-cased, split on spaces, ignoring the words in `STOP`) the query shares with its description. Return the best tool's name, ties by name in alphabetical order, or `None` if every score is 0.",
+        "type": "p",
+        "text": "Write `choose_tool(query, tools)`: `tools` maps a tool's name to its description. Score each tool by how many distinct words (lower-cased, split on spaces, ignoring the words in `STOP`) the query shares with its description. Return the best tool's name, ties by name in alphabetical order, or `None` if every score is 0."
       },
       {
-        type: "p",
-        text: "Then write `agent_step(query, tools, run)`: choose a tool; if there is one, call `run(name, query)` and return `{'tool': name, 'result': <what run returned>}`. With no tool, return `{'tool': None, 'result': \"I don't know\"}` without calling `run`.",
-      },
+        "type": "p",
+        "text": "Then write `agent_step(query, tools, run)`: choose a tool; if there is one, call `run(name, query)` and return `{'tool': name, 'result': <what run returned>}`. With no tool, return `{'tool': None, 'result': \"I don't know\"}` without calling `run`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        'STOP = {"the", "a", "an", "is", "of", "to", "for", "in", "what", "me"}\n\n\ndef choose_tool(query, tools):\n    return\n\n\ndef agent_step(query, tools, run):\n    return\n',
+    "examples": [],
+    "starter": {
+      "main.py": "STOP = {\"the\", \"a\", \"an\", \"is\", \"of\", \"to\", \"for\", \"in\", \"what\", \"me\"}\n\n\ndef choose_tool(query, tools):\n    return\n\n\ndef agent_step(query, tools, run):\n    return\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Picks the tool that shares the most words",
-        test: "expect_equal(choose_tool('what is the weather in pune', {'weather': 'current weather for a city', 'calculator': 'add or multiply numbers'}), 'weather')",
+        "kind": "py",
+        "label": "Picks the tool that shares the most words",
+        "test": "expect_equal(choose_tool('what is the weather in pune', {'weather': 'current weather for a city', 'calculator': 'add or multiply numbers'}), 'weather')"
       },
       {
-        kind: "py",
-        label: "No tool when nothing matches",
-        test: "expect_equal(choose_tool('tell me a joke', {'weather': 'weather for a city'}), None)",
-      },
+        "kind": "py",
+        "label": "No tool when nothing matches",
+        "test": "expect_equal(choose_tool('tell me a joke', {'weather': 'weather for a city'}), None)"
+      }
     ],
-    hints: [
+    "hints": [
       "Turn the query and each description into sets of words, minus STOP.",
       "The score is the size of the intersection of the two sets.",
-      "Sort the tools by (-score, name) and check the best score is above 0.",
+      "Sort the tools by (-score, name) and check the best score is above 0."
     ],
-    flowchartRequired: false,
-    tags: ["agent round", "routing"],
+    "flowchartRequired": false,
+    "tags": [
+      "agent round",
+      "routing"
+    ]
   },
   {
-    id: "ai-ops-1-easy",
-    moduleId: "ai-ops-1",
-    difficulty: "easy",
-    title: "Seed Everything",
-    language: "python",
-    statement: [
+    "id": "ai-ops-1-easy",
+    "moduleId": "ai-ops-1",
+    "difficulty": "easy",
+    "title": "Seed Everything",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `seed_everything(seed)` that seeds Python's `random` and NumPy's global generator, and `sample(seed)` that seeds everything then returns `[random.random(), float(np.random.rand())]`.",
-      },
+        "type": "p",
+        "text": "Write `seed_everything(seed)` that seeds Python's `random` and NumPy's global generator, and `sample(seed)` that seeds everything then returns `[random.random(), float(np.random.rand())]`."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py":
-        "import random\nimport numpy as np\n\n\ndef seed_everything(seed):\n    pass\n\n\ndef sample(seed):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import random\nimport numpy as np\n\n\ndef seed_everything(seed):\n    pass\n\n\ndef sample(seed):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Repeatable",
-        test: "expect_equal(len(sample(3)), 2); expect_equal(sample(3), sample(3))",
-      },
+        "kind": "py",
+        "label": "Repeatable",
+        "test": "expect_equal(len(sample(3)), 2); expect_equal(sample(3), sample(3))"
+      }
     ],
-    hints: [
+    "hints": [
       "random.seed(seed).",
       "np.random.seed(seed).",
-      "Call seed_everything first inside sample.",
+      "Call seed_everything first inside sample."
     ],
-    flowchartRequired: false,
-    tags: ["reproducibility"],
+    "flowchartRequired": false,
+    "tags": [
+      "reproducibility"
+    ]
   },
   {
-    id: "ai-ops-1-medium",
-    moduleId: "ai-ops-1",
-    difficulty: "medium",
-    title: "A Stable Run Id",
-    language: "python",
-    statement: [
+    "id": "ai-ops-1-medium",
+    "moduleId": "ai-ops-1",
+    "difficulty": "medium",
+    "title": "A Stable Run Id",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `run_id(config)` returning the first 12 hex characters of the SHA-256 of the config as JSON with sorted keys and no spaces (`separators=(',', ':')`). Key order in the dict must not matter.",
-      },
+        "type": "p",
+        "text": "Write `run_id(config)` returning the first 12 hex characters of the SHA-256 of the config as JSON with sorted keys and no spaces (`separators=(',', ':')`). Key order in the dict must not matter."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import hashlib\nimport json\n\n\ndef run_id(config):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import hashlib\nimport json\n\n\ndef run_id(config):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Order doesn't matter",
-        test: "r = run_id({'lr': 0.1, 'epochs': 3}); check(isinstance(r, str), 'return the id as a string'); expect_equal(r, run_id({'epochs': 3, 'lr': 0.1}))",
-      },
+        "kind": "py",
+        "label": "Order doesn't matter",
+        "test": "r = run_id({'lr': 0.1, 'epochs': 3}); check(isinstance(r, str), 'return the id as a string'); expect_equal(r, run_id({'epochs': 3, 'lr': 0.1}))"
+      }
     ],
-    hints: [
+    "hints": [
       "json.dumps(config, sort_keys=True, separators=(',', ':')).",
       "hashlib.sha256(text.encode()).hexdigest().",
-      "Slice the first 12 characters.",
+      "Slice the first 12 characters."
     ],
-    flowchartRequired: false,
-    tags: ["experiment tracking"],
+    "flowchartRequired": false,
+    "tags": [
+      "experiment tracking"
+    ]
   },
   {
-    id: "ai-ops-1-hard",
-    moduleId: "ai-ops-1",
-    difficulty: "hard",
-    title: "Pick the Best Run",
-    language: "python",
-    statement: [
+    "id": "ai-ops-1-hard",
+    "moduleId": "ai-ops-1",
+    "difficulty": "hard",
+    "title": "Pick the Best Run",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `best_run(runs, metric, higher_is_better=True)` for a list of dicts like `{"id": "a", "metrics": {"f1": 0.8}}`. Ignore runs missing the metric. Return the id of the best run; ties go to the earlier run. Return `None` if no run has the metric.',
-      },
+        "type": "p",
+        "text": "Write `best_run(runs, metric, higher_is_better=True)` for a list of dicts like `{\"id\": \"a\", \"metrics\": {\"f1\": 0.8}}`. Ignore runs missing the metric. Return the id of the best run; ties go to the earlier run. Return `None` if no run has the metric."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def best_run(runs, metric, higher_is_better=True):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def best_run(runs, metric, higher_is_better=True):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Highest f1",
-        test: "R = [{'id': 'a', 'metrics': {'f1': 0.7}}, {'id': 'b', 'metrics': {'f1': 0.9}}]; expect_equal(best_run(R, 'f1'), 'b')",
-      },
+        "kind": "py",
+        "label": "Highest f1",
+        "test": "R = [{'id': 'a', 'metrics': {'f1': 0.7}}, {'id': 'b', 'metrics': {'f1': 0.9}}]; expect_equal(best_run(R, 'f1'), 'b')"
+      }
     ],
-    hints: [
+    "hints": [
       "Loop and keep the best so far.",
       "Replace only on strictly better, so ties keep the earlier run.",
-      "Flip the comparison when lower is better.",
+      "Flip the comparison when lower is better."
     ],
-    flowchartRequired: false,
-    tags: ["experiment tracking"],
+    "flowchartRequired": false,
+    "tags": [
+      "experiment tracking"
+    ]
   },
   {
-    id: "ai-ops-2-easy",
-    moduleId: "ai-ops-2",
-    difficulty: "easy",
-    title: "Fingerprint a Dataset",
-    language: "python",
-    statement: [
+    "id": "ai-ops-2-easy",
+    "moduleId": "ai-ops-2",
+    "difficulty": "easy",
+    "title": "Fingerprint a Dataset",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `fingerprint(rows)` for a list of row dicts: the SHA-256 hex digest of the rows as JSON with sorted keys, one row per line, rows in the given order.",
-      },
+        "type": "p",
+        "text": "Write `fingerprint(rows)` for a list of row dicts: the SHA-256 hex digest of the rows as JSON with sorted keys, one row per line, rows in the given order."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import hashlib\nimport json\n\n\ndef fingerprint(rows):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import hashlib\nimport json\n\n\ndef fingerprint(rows):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Same data, same hash",
-        test: "f = fingerprint([{'a': 1, 'b': 2}]); check(isinstance(f, str) and len(f) == 64, 'return a 64-character hex digest'); expect_equal(f, fingerprint([{'b': 2, 'a': 1}]))",
-      },
+        "kind": "py",
+        "label": "Same data, same hash",
+        "test": "f = fingerprint([{'a': 1, 'b': 2}]); check(isinstance(f, str) and len(f) == 64, 'return a 64-character hex digest'); expect_equal(f, fingerprint([{'b': 2, 'a': 1}]))"
+      }
     ],
-    hints: [
+    "hints": [
       "json.dumps(row, sort_keys=True) for each row.",
       "Join the lines with '\\n'.",
-      "Hash the encoded text.",
+      "Hash the encoded text."
     ],
-    flowchartRequired: false,
-    tags: ["data versioning"],
+    "flowchartRequired": false,
+    "tags": [
+      "data versioning"
+    ]
   },
   {
-    id: "ai-ops-2-medium",
-    moduleId: "ai-ops-2",
-    difficulty: "medium",
-    title: "What Changed Between Versions?",
-    language: "python",
-    statement: [
+    "id": "ai-ops-2-medium",
+    "moduleId": "ai-ops-2",
+    "difficulty": "medium",
+    "title": "What Changed Between Versions?",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `diff_versions(old, new, key)` for two lists of row dicts with a unique `key` column. Return `{"added": [...], "removed": [...], "changed": [...]}`, each a sorted list of key values.',
-      },
+        "type": "p",
+        "text": "Write `diff_versions(old, new, key)` for two lists of row dicts with a unique `key` column. Return `{\"added\": [...], \"removed\": [...], \"changed\": [...]}`, each a sorted list of key values."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def diff_versions(old, new, key):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def diff_versions(old, new, key):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "One of each",
-        test: "o = [{'id': 1, 'x': 1}, {'id': 2, 'x': 2}]; n = [{'id': 2, 'x': 5}, {'id': 3, 'x': 3}]; expect_equal(diff_versions(o, n, 'id'), {'added': [3], 'removed': [1], 'changed': [2]})",
-      },
+        "kind": "py",
+        "label": "One of each",
+        "test": "o = [{'id': 1, 'x': 1}, {'id': 2, 'x': 2}]; n = [{'id': 2, 'x': 5}, {'id': 3, 'x': 3}]; expect_equal(diff_versions(o, n, 'id'), {'added': [3], 'removed': [1], 'changed': [2]})"
+      }
     ],
-    hints: [
+    "hints": [
       "Index each version by key with a dict comprehension.",
       "Set differences give added and removed.",
-      "For keys in both, compare the row dicts.",
+      "For keys in both, compare the row dicts."
     ],
-    flowchartRequired: false,
-    tags: ["data versioning"],
+    "flowchartRequired": false,
+    "tags": [
+      "data versioning"
+    ]
   },
   {
-    id: "ai-ops-2-hard",
-    moduleId: "ai-ops-2",
-    difficulty: "hard",
-    title: "Population Stability Index",
-    language: "python",
-    statement: [
+    "id": "ai-ops-2-hard",
+    "moduleId": "ai-ops-2",
+    "difficulty": "hard",
+    "title": "Population Stability Index",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: "Write `psi(expected, actual, bins=10)`. Make bin edges from the expected data's quantiles (0, 1/bins, …, 1), count both samples into those bins (values outside the range go to the first or last bin), turn counts into shares, replace zero shares with 1e-4, and return Σ (a − e) · ln(a / e).",
-      },
+        "type": "p",
+        "text": "Write `psi(expected, actual, bins=10)`. Make bin edges from the expected data's quantiles (0, 1/bins, …, 1), count both samples into those bins (values outside the range go to the first or last bin), turn counts into shares, replace zero shares with 1e-4, and return Σ (a − e) · ln(a / e)."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import numpy as np\n\n\ndef psi(expected, actual, bins=10):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef psi(expected, actual, bins=10):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Same data, no drift",
-        test: "x = np.linspace(0, 1, 1000); expect_close(psi(x, x), 0.0, tol=1e-9)",
-      },
+        "kind": "py",
+        "label": "Same data, no drift",
+        "test": "x = np.linspace(0, 1, 1000); expect_close(psi(x, x), 0.0, tol=1e-9)"
+      }
     ],
-    hints: [
+    "hints": [
       "edges = np.quantile(expected, np.linspace(0, 1, bins + 1)).",
       "np.clip(np.searchsorted(edges, x, side='right') - 1, 0, bins - 1) gives each value's bin.",
-      "np.bincount(..., minlength=bins) / len(x), then np.where(share == 0, 1e-4, share).",
+      "np.bincount(..., minlength=bins) / len(x), then np.where(share == 0, 1e-4, share)."
     ],
-    flowchartRequired: false,
-    tags: ["monitoring", "drift"],
+    "flowchartRequired": false,
+    "tags": [
+      "monitoring",
+      "drift"
+    ]
   },
   {
-    id: "ai-ops-3-easy",
-    moduleId: "ai-ops-3",
-    difficulty: "easy",
-    title: "Save and Load a Linear Model",
-    language: "python",
-    statement: [
+    "id": "ai-ops-3-easy",
+    "moduleId": "ai-ops-3",
+    "difficulty": "easy",
+    "title": "Save and Load a Linear Model",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `save(model)` returning a JSON string of the model dict, and `load(text)` returning the dict. `load` raises `ValueError` if the `"version"` isn\'t 1 or any of `"features"`, `"weights"`, `"bias"` is missing.',
-      },
+        "type": "p",
+        "text": "Write `save(model)` returning a JSON string of the model dict, and `load(text)` returning the dict. `load` raises `ValueError` if the `\"version\"` isn't 1 or any of `\"features\"`, `\"weights\"`, `\"bias\"` is missing."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "import json\n\n\ndef save(model):\n    pass\n\n\ndef load(text):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "import json\n\n\ndef save(model):\n    pass\n\n\ndef load(text):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Round trip",
-        test: "M = {'version': 1, 'features': ['a'], 'weights': [2.0], 'bias': 1.0}; expect_equal(load(save(M)), M)",
-      },
+        "kind": "py",
+        "label": "Round trip",
+        "test": "M = {'version': 1, 'features': ['a'], 'weights': [2.0], 'bias': 1.0}; expect_equal(load(save(M)), M)"
+      }
     ],
-    hints: [
+    "hints": [
       "json.dumps and json.loads.",
       "Check data.get('version') == 1.",
-      "Check each required key is in the dict.",
+      "Check each required key is in the dict."
     ],
-    flowchartRequired: false,
-    tags: ["packaging"],
+    "flowchartRequired": false,
+    "tags": [
+      "packaging"
+    ]
   },
   {
-    id: "ai-ops-3-medium",
-    moduleId: "ai-ops-3",
-    difficulty: "medium",
-    title: "A Prediction Endpoint",
-    language: "python",
-    statement: [
+    "id": "ai-ops-3-medium",
+    "moduleId": "ai-ops-3",
+    "difficulty": "medium",
+    "title": "A Prediction Endpoint",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `predict(model, payload)` for a model like `{"version": 1, "features": [...], "weights": [...], "bias": b}`. If `payload` is a dict with every feature as a number (not a bool), return `{"prediction": value, "version": 1}`. Otherwise return `{"error": ...}`: `"payload must be an object"`, `"missing: a, b"` (sorted) or `"not a number: x"` (first bad feature in model order).',
-      },
+        "type": "p",
+        "text": "Write `predict(model, payload)` for a model like `{\"version\": 1, \"features\": [...], \"weights\": [...], \"bias\": b}`. If `payload` is a dict with every feature as a number (not a bool), return `{\"prediction\": value, \"version\": 1}`. Otherwise return `{\"error\": ...}`: `\"payload must be an object\"`, `\"missing: a, b\"` (sorted) or `\"not a number: x\"` (first bad feature in model order)."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def predict(model, payload):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def predict(model, payload):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "A prediction",
-        test: "M = {'version': 1, 'features': ['h', 'a'], 'weights': [5.0, 0.5], 'bias': 30.0}; expect_equal(predict(M, {'a': 80, 'h': 6}), {'prediction': 100.0, 'version': 1})",
-      },
+        "kind": "py",
+        "label": "A prediction",
+        "test": "M = {'version': 1, 'features': ['h', 'a'], 'weights': [5.0, 0.5], 'bias': 30.0}; expect_equal(predict(M, {'a': 80, 'h': 6}), {'prediction': 100.0, 'version': 1})"
+      }
     ],
-    hints: [
+    "hints": [
       "Check isinstance(payload, dict) first.",
       "Find missing features with a set difference.",
-      "isinstance(v, bool) is checked before (int, float).",
+      "isinstance(v, bool) is checked before (int, float)."
     ],
-    flowchartRequired: false,
-    tags: ["serving", "validation"],
+    "flowchartRequired": false,
+    "tags": [
+      "serving",
+      "validation"
+    ]
   },
   {
-    id: "ai-ops-3-hard",
-    moduleId: "ai-ops-3",
-    difficulty: "hard",
-    title: "Batch Scoring with a Report",
-    language: "python",
-    statement: [
+    "id": "ai-ops-3-hard",
+    "moduleId": "ai-ops-3",
+    "difficulty": "hard",
+    "title": "Batch Scoring with a Report",
+    "language": "python",
+    "statement": [
       {
-        type: "p",
-        text: 'Write `score_batch(model, rows)` (same model shape as before) returning `{"predictions": [...], "errors": {index: message}, "ok": n_ok}`. Each row that passes the same validation gets a prediction rounded to 4 places; failed rows get `None` in `predictions` and their error message (as from the previous task) under their index.',
-      },
+        "type": "p",
+        "text": "Write `score_batch(model, rows)` (same model shape as before) returning `{\"predictions\": [...], \"errors\": {index: message}, \"ok\": n_ok}`. Each row that passes the same validation gets a prediction rounded to 4 places; failed rows get `None` in `predictions` and their error message (as from the previous task) under their index."
+      }
     ],
-    examples: [],
-    starter: {
-      "main.py": "def score_batch(model, rows):\n    pass\n",
+    "examples": [],
+    "starter": {
+      "main.py": "def score_batch(model, rows):\n    pass\n"
     },
-    visibleChecks: [
+    "visibleChecks": [
       {
-        kind: "py",
-        label: "Mixed batch",
-        test: "M = {'version': 1, 'features': ['x'], 'weights': [2.0], 'bias': 1.0}; expect_equal(score_batch(M, [{'x': 1}, {}, {'x': 'a'}]), {'predictions': [3.0, None, None], 'errors': {1: 'missing: x', 2: 'not a number: x'}, 'ok': 1})",
-      },
+        "kind": "py",
+        "label": "Mixed batch",
+        "test": "M = {'version': 1, 'features': ['x'], 'weights': [2.0], 'bias': 1.0}; expect_equal(score_batch(M, [{'x': 1}, {}, {'x': 'a'}]), {'predictions': [3.0, None, None], 'errors': {1: 'missing: x', 2: 'not a number: x'}, 'ok': 1})"
+      }
     ],
-    hints: [
+    "hints": [
       "Write a validate-and-predict helper first (your previous task).",
       "Loop with enumerate(rows).",
-      "Count the successes as you go.",
+      "Count the successes as you go."
     ],
-    flowchartRequired: false,
-    tags: ["serving", "batch"],
+    "flowchartRequired": false,
+    "tags": [
+      "serving",
+      "batch"
+    ]
   },
+  {
+    "id": "ai-llm-1-easy",
+    "moduleId": "ai-llm-1",
+    "difficulty": "easy",
+    "title": "Task 2: Count the Pairs",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `bigrams(words)` that returns `{(a, b): count}` over all words, with `.` as the start and end sign. Then `chances(counts, before)` that returns `{letter: chance}` for what follows `before`. It's empty if `before` was never seen."
+      }
+    ],
+    "examples": [
+      {
+        "input": "bigrams([\"ab\"])",
+        "output": "{('.', 'a'): 1, ('a', 'b'): 1, ('b', '.'): 1}"
+      }
+    ],
+    "starter": {
+      "main.py": "def bigrams(words):\n    return {}\n\n\ndef chances(counts, before):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One word",
+        "test": "expect_equal(dict(bigrams([\"ab\"])), {(\".\", \"a\"): 1, (\"a\", \"b\"): 1, (\"b\", \".\"): 1})"
+      },
+      {
+        "kind": "py",
+        "label": "After an a",
+        "test": "got = chances(bigrams([\"asha\", \"usha\", \"sana\"]), \"a\")\nexpect_close([got[\"s\"], got[\"n\"], got[\".\"]], [0.2, 0.2, 0.6])\n"
+      }
+    ],
+    "hints": [
+      "Put the sign around the word: `padded = \".\" + word + \".\"`.",
+      "`zip(padded, padded[1:])` gives all neighbours.",
+      "For the chances, collect the pairs that begin with `before`, add them up, and divide each by the sum."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "bigram",
+      "language model"
+    ]
+  },
+  {
+    "id": "ai-llm-1-medium",
+    "moduleId": "ai-llm-1",
+    "difficulty": "medium",
+    "title": "Task 3: Smoothing and the Loss",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write a class `Bigram(words, add=1.0)`. Its `letters` are `.` and all letters of the words, sorted. `chance(a, b)` uses smoothing:"
+      },
+      {
+        "type": "formula",
+        "text": "P(b | a) = (count(a, b) + add) / (count of all pairs from a + add × number of letters)"
+      },
+      {
+        "type": "p",
+        "text": "`loss(words)` is the average of −log P over all pairs of these words. A letter the model doesn't know raises `ValueError`. With `add = 0` and an unseen pair, the loss is infinite (`float(\"inf\")`), without an error. No words raise `ValueError`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import math\n\n\nclass Bigram:\n    def __init__(self, words, add=1.0):\n        self.letters = []\n\n    def chance(self, a, b):\n        return 0.0\n\n    def loss(self, words):\n        return 0.0\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The letters and one chance",
+        "test": "m = Bigram([\"asha\", \"usha\", \"sana\"], add=1)\nexpect_equal(m.letters, [\".\", \"a\", \"h\", \"n\", \"s\", \"u\"])\nexpect_close(m.chance(\"a\", \"n\"), 2 / 11)\n"
+      },
+      {
+        "kind": "py",
+        "label": "The loss of a name",
+        "test": "m = Bigram([\"ab\"], add=0)\nexpect_close(m.loss([\"ab\"]), 0.0)\n"
+      }
+    ],
+    "hints": [
+      "Count pairs and also how many begin with each letter, both in the constructor.",
+      "In `loss`, go through all pairs, check that both letters are known, and add up the logs.",
+      "`math.log(0)` raises an error, so return `float(\"inf\")` yourself when a chance is 0."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "smoothing",
+      "cross-entropy"
+    ]
+  },
+  {
+    "id": "ai-llm-1-hard",
+    "moduleId": "ai-llm-1",
+    "difficulty": "hard",
+    "title": "Task 4: Train it with Gradient Descent",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `train(xs, ys, size, rate, steps, decay=0.0)`: `xs` and `ys` are arrays of numbers from 0 to size − 1, the piece before and after. Start with a W of zeros (size × size) and return `(W, losses)`, with the loss **before** each step."
+      },
+      {
+        "type": "formula",
+        "text": "loss = mean of −log softmax(W[x])[y]  +  decay × mean of W²"
+      },
+      {
+        "type": "p",
+        "text": "Then `sample(W, draws, start=0)`: from `start`, use one number of `draws` (0 to 1) for each piece, choose the first piece where the running sum of the chances is above it, and stop after piece 0 or when the draws are used up. Return the pieces without the final 0."
+      },
+      {
+        "type": "p",
+        "text": "Use NumPy without a loop over the pairs. Scores can be large, so softmax must not overflow."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef train(xs, ys, size, rate, steps, decay=0.0):\n    W = np.zeros((size, size))\n    return W, []\n\n\ndef sample(W, draws, start=0):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "It starts at log(size) and falls",
+        "test": "xs, ys = np.array([0, 1, 2, 0, 1]), np.array([1, 2, 0, 1, 0])\nW, losses = train(xs, ys, 3, 5.0, 200)\nexpect_close(losses[0], np.log(3)); check(losses[-1] < 0.35, \"it should learn\", \"< 0.35\", losses[-1])\n"
+      },
+      {
+        "kind": "py",
+        "label": "It finds the counted chances",
+        "test": "xs, ys = np.array([0, 0, 0, 0]), np.array([1, 1, 1, 2])\nW, _ = train(xs, ys, 3, 2.0, 3000)\np = np.exp(W[0]) / np.exp(W[0]).sum()\nexpect_close(p, [0, 0.75, 0.25], tol=1e-2)\n"
+      }
+    ],
+    "hints": [
+      "Softmax of rows: subtract each row's largest value, take `np.exp`, divide by the row's sum.",
+      "The slope for the scores is the chances, minus 1 at `[arange(n), ys]`, all divided by n. `np.add.at(grad, xs, slope)` collects them into the rows of W.",
+      "The decay's slope is `2 * decay * W / W.size`. For sampling, `np.cumsum(chances)` and the first place where it's above the draw: `int(np.argmax(total > draw))`."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "softmax",
+      "gradient descent",
+      "sampling"
+    ]
+  },
+  {
+    "id": "ai-llm-2-easy",
+    "moduleId": "ai-llm-2",
+    "difficulty": "easy",
+    "title": "Task 2: Slopes by Nudging",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `slopes(f, values, tiny=1e-5)`: `f` takes a **list** of numbers and returns one. Return the list of slopes, each from the middle: (f(x + tiny) − f(x − tiny)) ÷ (2 × tiny). The given list must not change."
+      },
+      {
+        "type": "p",
+        "text": "Then `agrees(got, wanted, within=1e-4)`: True if the two lists are equally long and every pair differs by at most `within × max(1, |wanted|)`."
+      }
+    ],
+    "examples": [
+      {
+        "input": "slopes(lambda v: v[0] * v[1], [2, 5])",
+        "output": "[5.0, 2.0]"
+      }
+    ],
+    "starter": {
+      "main.py": "def slopes(f, values, tiny=1e-5):\n    return []\n\n\ndef agrees(got, wanted, within=1e-4):\n    return True\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "A product",
+        "test": "expect_close(slopes(lambda v: v[0] * v[1], [2, 5]), [5, 2], tol=1e-6)"
+      },
+      {
+        "kind": "py",
+        "label": "The example of the lesson",
+        "test": "expect_close(slopes(lambda v: (v[0] * v[1] + v[2]) ** 2, [2, -3, 10]), [-24, 16, 8], tol=1e-5)"
+      }
+    ],
+    "hints": [
+      "Copy the list for each nudge: `up = list(values)`, then `up[i] += tiny`.",
+      "One slope for each place, so one loop over `range(len(values))`.",
+      "`all(... for a, b in zip(got, wanted))`, and check the lengths first."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "gradient check"
+    ]
+  },
+  {
+    "id": "ai-llm-2-medium",
+    "moduleId": "ai-llm-2",
+    "difficulty": "medium",
+    "title": "Task 3: The Engine",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write the class `Value` with `data` and `grad`, and:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`+`, `-`, `*` with other Values **and** plain numbers, from both sides (`2 * a` and `1 - a`)",
+          "`** n` for a plain number n, and `relu()`",
+          "`backward()` that sets `grad` on everything it was made from"
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Calling `backward()` a second time without zeroing adds to the slopes, as in PyTorch. But within one call, nothing may be counted twice."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class Value:\n    def __init__(self, data):\n        self.data = data\n        self.grad = 0.0\n\n    def backward(self):\n        pass\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The example of the lesson",
+        "test": "a, b, c = Value(2.0), Value(-3.0), Value(10.0)\nL = (a * b + c) ** 2\nL.backward()\nexpect_close([L.data, a.grad, b.grad, c.grad], [16, -24, 16, 8])\n"
+      },
+      {
+        "kind": "py",
+        "label": "Used twice",
+        "test": "x = Value(3.0); y = x * x + x; y.backward(); expect_close(x.grad, 7)"
+      }
+    ],
+    "hints": [
+      "Give the result the two makers and a function that adds to their `grad`. Turn plain numbers into `Value` first.",
+      "`__radd__`, `__rmul__` and `__rsub__` are called for `2 * a` and `1 - a`. Subtracting is adding times −1.",
+      "Recursion stops at a depth of 1,000. Walk with a list of your own instead: put `(value, ready)` on a stack, and append a value to the order when it comes up for the second time."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "autograd",
+      "backpropagation",
+      "interview"
+    ]
+  },
+  {
+    "id": "ai-llm-2-hard",
+    "moduleId": "ai-llm-2",
+    "difficulty": "hard",
+    "title": "Task 4: Backpropagation with Tables",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Real engines work with whole tables. Write `forward(X, params)` and `backward(X, y, params)` for a network with one hidden layer:"
+      },
+      {
+        "type": "formula",
+        "text": "H = tanh(X·W1 + b1)      Z = H·W2 + b2      loss = mean of −log softmax(Z)[y]"
+      },
+      {
+        "type": "p",
+        "text": "`params` is a dictionary with `W1` (d, h), `b1` (h), `W2` (h, k), `b2` (k). `forward` returns Z. `backward` returns `(loss, grads)`, with `grads` in the same shapes. No loops over rows, and nothing in `params` changes."
+      },
+      {
+        "type": "p",
+        "text": "Then `train_step(X, y, params, rate)` returns `(loss, new_params)`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef forward(X, params):\n    return None\n\n\ndef backward(X, y, params):\n    return 0.0, {}\n\n\ndef train_step(X, y, params, rate):\n    return 0.0, params\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Shapes fit",
+        "test": "rng = np.random.default_rng(0)\nP = {\"W1\": rng.normal(size=(3, 5)), \"b1\": np.zeros(5), \"W2\": rng.normal(size=(5, 4)), \"b2\": np.zeros(4)}\nX, y = rng.normal(size=(7, 3)), rng.integers(0, 4, 7)\nloss, g = backward(X, y, P)\nexpect_equal(forward(X, P).shape, (7, 4)); expect_equal({k: v.shape for k, v in g.items()}, {k: v.shape for k, v in P.items()})\n"
+      },
+      {
+        "kind": "py",
+        "label": "It learns XOR, which no straight line can",
+        "test": "rng = np.random.default_rng(1)\nP = {\"W1\": rng.normal(size=(2, 8)), \"b1\": np.zeros(8), \"W2\": rng.normal(size=(8, 2)), \"b2\": np.zeros(2)}\nX, y = np.array([[0, 0], [0, 1], [1, 0], [1, 1.0]]), np.array([0, 1, 1, 0])\nfor _ in range(1500):\n    loss, P = train_step(X, y, P, 0.5)\nexpect_equal(list(forward(X, P).argmax(1)), [0, 1, 1, 0]); check(loss < 0.05, \"the loss should be small\", \"< 0.05\", loss)\n"
+      }
+    ],
+    "hints": [
+      "Keep H from the forward pass. The slope for Z is (chances − 1 at the right class) ÷ n.",
+      "Backwards: `W2` gets `H.T @ dZ`, `b2` gets `dZ.sum(0)`. H gets `dZ @ W2.T`, and through tanh that's times `(1 - H ** 2)`.",
+      "Check each shape: the slope of W1 (d, h) is `X.T` (d, n) times dH (n, h). For the loss, use log-softmax with the largest score subtracted."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "backpropagation",
+      "numpy"
+    ]
+  },
+  {
+    "id": "ai-llm-3-easy",
+    "moduleId": "ai-llm-3",
+    "difficulty": "easy",
+    "title": "Task 2: Merge a Pair",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `top_pair(ids)`: the most frequent pair of neighbours in a list of numbers, as a tuple. For equal counts, the smaller pair. For fewer than two numbers, `None`. Count every neighbouring pair, also overlapping ones."
+      },
+      {
+        "type": "p",
+        "text": "And `merge(ids, pair, new)`: a new list in which every `pair`, from the left and without overlaps, is replaced by `new`."
+      }
+    ],
+    "examples": [
+      {
+        "input": "merge([1, 2, 1, 2, 3], (1, 2), 9)",
+        "output": "[9, 9, 3]"
+      }
+    ],
+    "starter": {
+      "main.py": "def top_pair(ids):\n    return None\n\n\ndef merge(ids, pair, new):\n    return ids\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The most frequent pair",
+        "test": "expect_equal(top_pair([1, 2, 1, 2, 3]), (1, 2))"
+      },
+      {
+        "kind": "py",
+        "label": "Merged",
+        "test": "expect_equal(merge([1, 2, 1, 2, 3], (1, 2), 9), [9, 9, 3])"
+      }
+    ],
+    "hints": [
+      "`Counter(zip(ids, ids[1:]))` counts all neighbours.",
+      "`min(counts, key=lambda pair: (-counts[pair], pair))` takes the most frequent, then the smaller.",
+      "Merge with an index `i`: move on by 2 after a match, otherwise by 1."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "bpe",
+      "tokenizer"
+    ]
+  },
+  {
+    "id": "ai-llm-3-medium",
+    "moduleId": "ai-llm-3",
+    "difficulty": "medium",
+    "title": "Task 3: Encode and Decode",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "You're given merges `[((a, b), new), …]` in the order they were learned. Write a class `Tokenizer(merges)` with `encode(text)` and `decode(ids)`. It starts from UTF-8 bytes."
+      },
+      {
+        "type": "p",
+        "text": "`decode` turns bytes that aren't valid text into `�` and raises `ValueError` for a number it doesn't know. `encode` must be quick for long texts with many merges: always apply the merge that was learned earliest among the pairs that are there, and stop when none is."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class Tokenizer:\n    def __init__(self, merges):\n        pass\n\n    def encode(self, text):\n        return []\n\n    def decode(self, ids):\n        return \"\"\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "low, built from lo",
+        "test": "t = Tokenizer([((108, 111), 256), ((256, 119), 257)])\nexpect_equal(t.encode(\"low lot\"), [257, 32, 256, 116])\nexpect_equal(t.decode([257, 32, 256, 116]), \"low lot\")\n"
+      },
+      {
+        "kind": "py",
+        "label": "Any script, there and back",
+        "test": "t = Tokenizer([((224, 164), 256)])\nexpect_equal(t.decode(t.encode(\"नमस्ते 👋 ok\")), \"नमस्ते 👋 ok\")\n"
+      }
+    ],
+    "hints": [
+      "Keep a dictionary from pair to its place in the list and its new number.",
+      "In `encode`: among the pairs that are there, find the one with the smallest place. Merge it everywhere, and look again.",
+      "For `decode`, build a dictionary from number to bytes: 256 single ones, then each merge from its two parts."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "bpe",
+      "unicode"
+    ]
+  },
+  {
+    "id": "ai-llm-3-hard",
+    "moduleId": "ai-llm-3",
+    "difficulty": "hard",
+    "title": "Task 4: A Tokenizer with Special Pieces",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `train(texts, size, special=())` that returns a `Tokenizer`, and give it `encode(text, allow=())`, `decode(ids)` and `stream(ids)`."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Texts are first cut into words: a word keeps the space in front of it (`\"low lower\"` → `\"low\"`, `\" lower\"`). Use `re.findall(r\" ?[^\\s]+|\\s+\", text)`. Merges never cross two words, and count each word as often as it appears.",
+          "Merge until there are `size` pieces in all: 256 bytes, the merges, then the special ones with the **last** numbers. Most frequent pair first, ties to the smaller. Stop early when no pair appears twice.",
+          "`encode` turns a special piece into its number only if it's in `allow`. Otherwise it's ordinary text.",
+          "`stream(ids)` is a generator that yields text piece by piece, and holds back bytes that aren't a complete sign yet. What's left at the end comes as `�`."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import re\n\n\nclass Tokenizer:\n    def encode(self, text, allow=()):\n        return []\n\n    def decode(self, ids):\n        return \"\"\n\n    def stream(self, ids):\n        yield \"\"\n\n\ndef train(texts, size, special=()):\n    return Tokenizer()\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "There and back",
+        "test": "t = train([\"low low lower\", \"नदी नदी\"], 270)\nfor text in (\"low lower नदी\", \"never seen 🎉\", \"  two  spaces\\nline\"):\n    expect_equal(t.decode(t.encode(text)), text)\ncheck(len(t.encode(\"low low low\")) <= 4, \"low should be one or two pieces\", None, t.encode(\"low low low\"))\n"
+      },
+      {
+        "kind": "py",
+        "label": "Special pieces only when allowed",
+        "test": "t = train([\"aa aa\"], 258, special=(\"<end>\",))\nexpect_equal(t.encode(\"<end>\", allow=(\"<end>\",)), [t.encode(\"<end>\", allow=(\"<end>\",))[0]])\ncheck(len(t.encode(\"<end>\")) == 5, \"as text it's five letters\", 5, len(t.encode(\"<end>\")))\n"
+      }
+    ],
+    "hints": [
+      "Keep a dictionary from each different word (as a tuple of numbers) to how often it appears. Count pairs over it, and merge inside each word.",
+      "For allowed special pieces, cut the text with `re.split(\"(\" + \"|\".join(map(re.escape, …)) + \")\", text)`, the longest first.",
+      "For `stream`, use `codecs.getincrementaldecoder(\"utf-8\")(errors=\"replace\")`: it keeps half signs until the rest arrives, and `decode(b\"\", final=True)` empties it."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "bpe",
+      "streaming",
+      "security"
+    ]
+  }
 ];
