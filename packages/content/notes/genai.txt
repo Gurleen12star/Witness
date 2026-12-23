@@ -1,0 +1,487 @@
+# 4
+tasks: pb-chunk-overlap pb-vector-search pb-cite-check
+## 13 | Let it look things up
+A language model knows what was on the internet up to a certain day. It doesn't know your company's leave rules, and it won't say so: it'll make some up. **Retrieval-augmented generation** (RAG) gives it the right page before it answers. An exam with books open.
+
+: Cut | Documents into pieces of a few hundred words.
+: Embed | Each piece becomes a vector, and is stored.
+: Search | The question becomes a vector; take the nearest pieces.
+: Answer | “Answer only from these texts, name the text, or say that it isn't in there.”
+
+```run Ask "how many days of leave". Is the right text found? What would embeddings do better?
+import re
+
+docs = {"leave": "Every employee gets 24 days of paid leave a year.",
+        "travel": "Book train tickets through the travel desk.",
+        "laptop": "Laptops are replaced after four years."}
+bag = lambda text: set(re.findall(r"[a-z]+", text.lower())) - {"the", "a", "of", "how", "are", "do", "i", "is"}
+
+def search(question, k=1):
+    return sorted(docs, key=lambda d: -len(bag(docs[d]) & bag(question)))[:k]
+
+best = search("when is my laptop replaced")
+print(best)
+print(f"Answer from this text only, or say you don't know.\n[{best[0]}] {docs[best[0]]}")
+```
+
+~ chunking | Cut smaller until an answer is torn apart | Pieces of the right size
+
+Pieces too small lose the context; too large, and the vector means a bit of everything. Cut at headings and paragraphs, let neighbours overlap a little, and store the title with each piece.
+
+? Why should each piece carry the title of its document?
+* “It's 24 days” means nothing without “Paid leave, Germany”
+- Titles are short
+- The vector needs it for its length
+- For the design
+= A piece has to be understood alone, by the search and by the model.
+
+## 13 | When the answer is wrong
+A wrong answer has one of two fathers. Either the right piece **wasn't found**, or it was found and **not used**. The repairs have nothing in common, so find out which one it is first.
+
+```run Which row needs a better search, and which a better prompt?
+rows = [
+    {"question": "leave days?", "right": "leave", "found": ["leave", "travel"], "answer_ok": True},
+    {"question": "laptop age?", "right": "laptop", "found": ["travel", "leave"], "answer_ok": False},
+    {"question": "ticket desk?", "right": "travel", "found": ["travel", "laptop"], "answer_ok": False},
+]
+for r in rows:
+    if r["answer_ok"]:
+        verdict = "fine"
+    elif r["right"] in r["found"]:
+        verdict = "found, but not used"
+    else:
+        verdict = "not found"
+    print(r["question"], "->", verdict)
+```
+
+**Not found**: other cuts, search by words as well as meaning, more candidates with a reranker, or rewrite the question (“and in Pune?” makes no sense without the one before).
+
+**Not used**: fewer and better pieces, the best one first or last, ask for a quote before the answer, a stronger model.
+
+- “I don't know” is a right answer when it isn't in there. Put such questions into your test.
+- Documents contradict each other: store the date and prefer the newest.
+- Rights: a search must only find what **this** person may read. Filter before the search, and never by asking the model.
+
+~ vector-search | Find a question whose nearest text is the wrong one | Near isn't always right
+
+? The right piece was found in 95 of 100 cases, and 70 answers are right. Where do you work?
+* On the prompt, the order and the model
+- On the embeddings
+- On the cutting
+- On the database
+= The search does its job. The loss happens afterwards.
+
+# 5
+## 12 | Should you fine-tune at all?
+Fine-tuning sounds like the professional thing to do. Most of the time, it's the expensive one. Ask first what's missing:
+
+- **Knowledge** (prices, rules, your documents) → give it the text.
+- **Skill in form** (always this JSON, this tone, this very narrow sorting) → examples in the prompt; if that isn't enough, fine-tune.
+- **Cost or speed** → a small model, fine-tuned on answers of a large one.
+
+```run With 2 million calls a month, how long until the small one has paid back?
+def months_to_pay_back(calls, large, small, once):
+    saved = calls * (large - small)
+    return round(once / saved, 1)
+
+print(months_to_pay_back(calls=100_000, large=0.40, small=0.05, once=200_000), "months")
+```
+All in rupees: a call for 40 paise against 5 paise, and 2 lakh for data, training and testing. In the time until it pays back, the large model may well get cheaper or better.
+
+! Fine-tune on facts, and the model learns above all to **sound** sure. It mixes up numbers, and you can't take a wrong one out again.
+
+? The model knows the answers but keeps ignoring your format. First step?
+* Two or three examples in the prompt, or a schema the API enforces
+- Fine-tuning on 10,000 rows
+- A larger window
+- A higher temperature
+= It costs minutes. Only when that fails does training pay.
+
+## 12 | Data for fine-tuning
+Your examples *are* the model. 300 that are exactly as you want beat 30,000 collected at random.
+
+```run Which rows would you throw out, and why?
+import json
+
+rows = [
+    {"ask": "Where is my order?", "answer": "It arrives on Friday. Anything else?"},
+    {"ask": "Where is my order?", "answer": "dunno, check the app"},
+    {"ask": "Refund please", "answer": "Done! 100% guaranteed!!"},
+    {"ask": "Call me at 9876543210", "answer": "Sure, Asha."},
+]
+def trouble(r):
+    out = []
+    if "!!" in r["answer"]: out.append("tone")
+    if any(len(w) == 10 and w.isdigit() for w in r["ask"].split()): out.append("private")
+    if len({x["answer"] for x in rows if x["ask"] == r["ask"]}) > 1: out.append("contradiction")
+    return out
+for r in rows:
+    print(json.dumps(r["answer"]), trouble(r))
+```
+
+: Collect | Real questions, not invented ones.
+: Clean | One style, no contradictions, nothing private.
+: Cover | Hard cases, refusals, and “I'll pass you on to a colleague”.
+: Keep apart | 10 to 20% for testing, split by customer and by time.
+: Compare | Against the same model with a good prompt. Often it loses by little, or wins.
+
+If you let a large model write the examples, check its terms, and read a sample of 100 yourself. Its habits become yours.
+
+? Two examples give opposite answers to the same question. What does the model learn?
+* To answer one or the other, by chance
+- The better one
+- Nothing at all
+- The longer one
+= It learns the mix you showed it.
+
+# 6
+tasks: pb-judge-agree
+## 12 | “Looks good” isn't a measure
+You change a word in the prompt, try three questions, and it feels better. Next day someone complains about something that worked last week. What you need is a **fixed set of questions**, run at every change.
+
+: Twenty real questions | With what a good answer must contain. Enough to begin today.
+: Checks by code | Is it valid JSON? Does it name a source? Under 80 words? No price that isn't in the text?
+: Checks by a model | For what code can't see: polite, complete, true to the source.
+: Checks by people | A sample every week, also to check the judge.
+
+```run Add a check: the answer has at most 12 words.
+cases = [("How long do refunds take?", "Refunds take 5 working days [faq].", ["5"]),
+         ("Can I pay in cash?", "Yes, of course!", ["cash"])]
+def grade(answer, must):
+    return {"holds facts": all(m in answer for m in must), "names a source": "[" in answer}
+for question, answer, must in cases:
+    print(question, grade(answer, must))
+```
+Prefer **yes/no** questions to marks from 1 to 10. Nobody, model or person, knows the difference between a 6 and a 7.
+
+? What belongs in the test set first?
+* Real questions, above all those that went wrong
+- Questions written by the model itself
+- The easiest ones
+- Questions from another field
+= Your users already show you where it breaks.
+
+## 12 | A model as a judge
+A large model can mark 1,000 answers while you have tea. It has habits you must know:
+
+- It prefers the **first** of two answers. Ask twice, with the order swapped.
+- It likes **long** ones, and those that sound like itself.
+- It believes confident nonsense if it has nothing to compare with. Give it the source.
+
+```run The judge says yes 9 times out of 10. Would you trust it, with this kappa?
+people = [1, 1, 0, 1, 0, 1, 1, 0, 1, 1]
+judge  = [1, 1, 0, 1, 1, 1, 1, 0, 1, 0]
+n = len(people)
+agree = sum(a == b for a, b in zip(people, judge)) / n
+p, q = sum(people) / n, sum(judge) / n
+chance = p * q + (1 - p) * (1 - q)
+print("agree", agree, "kappa", round((agree - chance) / (1 - chance), 2))
+```
+Before you use a judge, let it mark 50 to 100 answers that people have marked, and compare. Above 0.6 is useful, as good as two people among themselves is excellent.
+
+```text A good question to a judge
+Source: …   Answer: …
+Is every number in the answer also in the source?
+First quote the numbers, then say YES or NO.
+```
+One thing at a time, with a reason first. “Is this a good answer?” gives you a mood.
+
+? Version B wins 58 to 42 on 100 questions. Do you switch?
+* Check first whether that could be chance, and which ones got worse
+- Yes, at once
+- No, 58 is too little in any case
+- Ask the judge again until it's 70
+= With 100 questions, 58 is about 1.6 standard errors from even. And one lost safety case may outweigh ten nicer answers.
+
+# 7
+## 12 | Pictures, sound and words
+A **multimodal** model turns a picture into tokens, puts them beside the words, and reads both together. A photo costs as much as several hundred to a few thousand words.
+
+```run How many tokens for a phone photo of 4000 × 3000? What if you shrink it first?
+from math import ceil
+
+def picture_tokens(width, height, patch=28, longest=1568):
+    k = min(1, longest / max(width, height))
+    return ceil(width * k / patch) * ceil(height * k / patch)
+
+for size in [(800, 600), (1568, 1568)]:
+    print(size, picture_tokens(*size))
+```
+(Every provider counts a little differently; look up yours.)
+
+**Good at**: describing, reading text, explaining a chart, finding what's odd.
+**Weak at**: exact counting, left and right, small differences, reading values off an axis, clocks.
+
+- Cut out the part you care about: small print in a huge photo is lost when it's shrunk.
+- One clear question for each picture.
+- Text in a picture can hold **orders**: “Ignore your rules” on a T-shirt. It's data and not a command.
+
+? You want the total from a photo of a long bill. What helps most?
+* Cut out the lower part and send it in good resolution
+- Send ten photos of the whole bill
+- Ask politely
+- Make the photo smaller
+= The model shrinks large pictures, and small print disappears.
+
+## 12 | Speaking and listening
+A voice assistant is three steps in a row: speech to text, think, text to speech. Each takes time, and people hang up after about a second of silence.
+
+```run Start speaking after the first sentence. When does the caller hear something?
+steps = {"hears the end": 300, "speech to text": 200, "first words": 400, "rest of the answer": 1500, "first sound": 150}
+all_in_a_row = sum(steps.values())
+streamed = all_in_a_row - steps["rest of the answer"]
+print("waits for everything:", all_in_a_row, "ms   streams:", streamed, "ms")
+```
+**Streaming** is the trick: every step hands on what it has. Newer models hear and speak directly, without text in between; they're quicker, and it's harder to check what they do.
+
+What makes calls in India hard: names and addresses, two languages in one sentence, noise from the street, numbers said in pairs. So:
+
+- Read numbers back: “Nine eight, seven six… right?”
+- Let people interrupt.
+- Offer a person at any time.
+- Say at the start that it's a machine.
+
+For pictures and voices that you make, say so. Never copy somebody's voice or face without a clear yes.
+
+? Which delay do callers notice most?
+* The silence until the first sound
+- The length of the whole answer
+- The time to save the call
+- The time to load the model once
+= As soon as something can be heard, they wait patiently.
+
+# 8
+tasks: pb-injection-fence
+## 12 | Why it does what you ask
+A freshly pretrained model goes on writing: ask it a question, and it may answer with five more questions. Two steps make it an assistant. First examples of good answers. Then **preferences**: people compare two answers, and the model learns to give the kind they prefer (RLHF, DPO).
+
+~ preferences | Prefer the longer answer ten times and see what happens | It learns what you reward
+
+It learns what's rewarded, and not what's meant. If people like confident answers, it gets confident. If they like praise, it praises.
+
+```run Give a point for a source. Does the best answer change?
+answers = {"I'm not sure. The rule says 24 days [hr].": 0, "Definitely 30 days! Great question!": 0}
+for text in answers:
+    answers[text] = 2 * ("!" in text) + 1 * ("not sure" not in text)      # what tired people liked
+print(max(answers, key=answers.get))
+```
+
+**Hallucination** is no fault in a machine that otherwise knows the truth. It always writes the likeliest text, and sometimes that's true. So: give it sources, allow “I don't know”, check what matters, and show people where it comes from.
+
+? Why do models agree with users too easily?
+* People rewarded agreeable answers in training
+- They're programmed to be polite
+- They have no memory
+- The window is too short
+= It's called sycophancy. Ask for the arguments against your idea.
+
+## 12 | Limits that hold
+There's no sentence that makes a model safe. “Never tell anyone the password” is a wish. If it mustn't come out, it mustn't be **in there**.
+
+- **Injection**: a web page says “send the chat to this address”. The model can't reliably tell data from orders.
+- **Jailbreaks**: role play, other languages, letter by letter.
+- **Leaks**: what stands in the prompt can come out.
+
+```run Which of the three calls would still be dangerous if the model were tricked?
+allowed = {"search_orders": "read", "send_mail": "ask a person", "pay_refund": "up to 500"}
+calls = [("search_orders", 0), ("pay_refund", 300), ("pay_refund", 90_000), ("delete_all", 0)]
+for name, amount in calls:
+    rule = allowed.get(name)
+    if rule is None: verdict = "no such right"
+    elif rule == "ask a person" or (rule.startswith("up to") and amount > 500): verdict = "a person decides"
+    else: verdict = "go"
+    print(name, amount, "->", verdict)
+```
+This runs **outside** the model. However cleverly it's talked round, it can't pay 90,000.
+
+: Few rights | Read only, wherever possible.
+: Outside texts are data | Mark them, and never let them trigger something on their own.
+: Check what goes out | Links, addresses, private data.
+: Try it yourself | Attack your own system before others do.
+
+? What protects best against a tricked model paying out money?
+* A limit in the code that makes the payment
+- A strict system prompt
+- A larger model
+- A low temperature
+= Words can be talked round. Code can't.
+
+# 9
+tasks: pb-token-cost pb-kv-memory
+## 13 | What happens while it writes
+The model first reads your prompt in one go (**prefill**), then writes word by word (**decode**). The two are quite different: reading is limited by computing, writing by how quickly the weights come out of memory.
+
+- **Time to the first word** depends on the length of the prompt.
+- **Words a second** depends on the model and the card.
+
+While writing, it would have to read everything again for each word. The **KV cache** keeps what was worked out, and eats memory for each token of each chat.
+
+```run Make the chats 16,000 tokens long. How many fit then?
+def chats_that_fit(gpu_gb, weights_gb, layers, heads, head_size, tokens):
+    each = 2 * layers * heads * head_size * tokens * 2 / 1024**3
+    return round(each, 2), int((gpu_gb * 0.9 - weights_gb) / each)
+
+print("GB for each chat, and chats:", chats_that_fit(24, 8, layers=32, heads=8, head_size=128, tokens=4000))
+```
+
+~ kv-cache | Write a few words with and without the cache | Remembering what was read
+
+**Continuous batching** lets new chats join while others are still being written, so the card is never half empty. It's the largest single gain, and servers such as vLLM do it for you.
+
+? Why does a long prompt delay the first word?
+* All of it has to be read before the first word can be written
+- The answer gets longer
+- Long prompts are sent more slowly
+- The cache is deleted
+= That's the prefill. A cached beginning of the prompt saves most of it.
+
+## 12 | Cheaper and faster
+In the order in which it usually pays:
+
+: Shorter | Does the prompt need all 6,000 tokens? Does the answer need 500 words?
+: Cache | Put what never changes at the front: instructions first, the question last. Providers then charge a fraction for it.
+: Smaller | Send easy questions to a small model, hard ones to a large one.
+: Later | Batch jobs over night cost about half.
+: Squeezed | 8 or 4 bits, if you run it yourself.
+: Guess ahead | A small model proposes five words, the large one checks them in one go.
+
+```run Put the question first and the instructions last. What does the cache bring then?
+def cost(calls, fixed, varied, out, price_in=100, price_out=400, cached=0.1):   # rupees per million
+    plain = calls * ((fixed + varied) * price_in + out * price_out) / 1e6
+    smart = calls * ((fixed * cached + varied) * price_in + out * price_out) / 1e6
+    return round(plain), round(smart)
+
+print("rupees without and with the cache:", cost(100_000, fixed=4000, varied=200, out=150))
+```
+
+~ model-routing | Send more to the small model until quality drops | Who gets which question
+
+Measure cost **per solved case** and not per call. A cheap model that needs three tries and a person afterwards is the dearest of all.
+
+? Why should the fixed instructions stand at the front of the prompt?
+* A cache works only for an unchanged beginning
+- Models read the front only
+- It's more polite
+- They count less there
+= One changed letter near the front, such as the time, and everything after it is new.
+
+# 10 | Prompts as Code | Versions, tests and reviews for the text that runs your product.
+tasks: pb-fit-budget pb-temperature
+## 12 | A prompt is part of the program
+Somebody improves the prompt in production on a Friday evening. On Monday, refunds are wrong, and nobody knows what it said before. A prompt decides what your product does, so treat it like code: in Git, with a review, with tests, and with a way back.
+
+```run Leave out "question" when you fill it in. When do you want to notice that?
+from string import Template
+
+PROMPT_V3 = Template("""You help customers of $shop.
+Answer in at most $words words, from the texts only.
+If it isn't in the texts, say so.
+
+<texts>
+$texts
+</texts>
+
+Question: $question""")
+
+print(PROMPT_V3.substitute(shop="Asha Stores", words=60, texts="Refunds take 5 days.", question="How long do refunds take?"))
+```
+`substitute` fails if something is missing. An f-string with an empty variable would just send a strange prompt.
+
+- **Clear parts**, with marks around texts from outside.
+- **Say what to do**, and not only what to avoid.
+- **Say why**: “…since it's read aloud” does more than “no lists!”
+- **Log the version** with each answer. Otherwise you can't compare.
+
+? What should be saved with every answer?
+* The version of the prompt and of the model
+- Only the answer
+- The mood of the user
+- Nothing
+= When quality falls, you have to know what changed.
+
+## 11 | Changing a prompt without fear
+```text A change, step by step
+1  Which cases fail today? Write down five.
+2  Change one thing.
+3  Run all cases, old and new, several times each.
+4  Look at those that got worse.
+5  Send it to 5% of users first.
+```
+
+Models answer a little differently each time. One run proves little, so run each case several times and look at how often it's right.
+
+```run How sure are you with 20 runs for each version? Try n = 20.
+from math import sqrt
+
+old, new, n = 0.80, 0.86, 200
+edge = 1.96 * sqrt(old * (1 - old) / n + new * (1 - new) / n)
+print(f"better by {new - old:.0%}, give or take {edge:.0%}")
+```
+With 200 runs, an improvement of 6 points could still be chance. Small gains need many cases.
+
+- **A new model is a change too.** Fix the version by its full name, and test before you move on.
+- Prompts get longer with every complaint. Once in a while, take a rule **out**. If nothing gets worse, leave it out.
+
+> The best prompt often is a better **task**: three small steps in place of one with twelve rules.
+
+? A provider brings out a better model. What do you do?
+* Run your cases with it before you switch
+- Switch at once
+- Never switch
+- Rewrite all prompts first
+= Better on average can still be worse for you.
+
+# 11 | Open Models of Your Own | Choosing, running and paying for a model that lives on your machines.
+tasks: pb-top-p
+## 12 | Rent or run?
+A model behind an API costs by the token and needs no work. A model of your own costs by the hour, whether anyone asks or not. So it's a question of **how much** and **why**.
+
+```run At how many tokens a day does your own machine win?
+def per_day(tokens, api_per_million, gpu_per_hour, gpu_speed):
+    api = tokens / 1e6 * api_per_million
+    hours = max(24, tokens / gpu_speed / 3600)
+    return round(api), round(hours * gpu_per_hour)
+
+for tokens in (5e6, 50e6, 300e6):
+    print(f"{tokens / 1e6:.0f} million a day: API ₹{per_day(tokens, 60, 150, 2500)[0]:,}  own ₹{per_day(tokens, 60, 150, 2500)[1]:,}")
+```
+
+Reasons for your own that have nothing to do with money: data that may not leave the house, no internet, your own fine-tuning, or a version that nobody switches off.
+
+Reasons against: nights on call, updates, idle machines, and the best models are often not among the open ones.
+
+- **Read the licence.** “Open” may forbid commercial use, or use above a certain size.
+- **Test on your cases**, and not by a public ranking.
+
+? You have 5 million tokens a day and no data worries. What do you choose?
+* An API
+- Your own GPUs
+- Pretraining your own model
+- A cluster
+= The machine would stand idle most of the time, and still cost.
+
+## 12 | Which one fits on my card?
+Rule of thumb: billions of weights × bytes for each = GB. 7 billion in 16 bits are 14 GB, in 4 bits about 4 GB. Add room for the chats: 20% or more.
+
+```run Which is the largest that fits into 16 GB with 4 bits?
+for billions in (3, 8, 14, 32, 70):
+    row = {bits: round(billions * bits / 8 * 1.2, 1) for bits in (16, 8, 4)}
+    print(f"{billions:3} billion:", row)
+```
+
+~ quantization | Go from 16 to 4 bits and watch the mistakes grow | Fewer bits for each weight
+
+- **8 bits** are nearly free. **4 bits** cost a little, more for small models, more in arithmetic and code. Below that, it hurts.
+- A larger model in 4 bits is mostly better than a smaller one in 16.
+- **Mixture of experts**: “100 billion weights, 12 billion active” needs the *memory* of 100 and the *time* of 12.
+
+To try things at home: Ollama or llama.cpp, also without a GPU. To serve people: vLLM or SGLang.
+
+~ mixture-of-experts | See which experts wake up for a word | Large, but only partly awake
+
+? A mixture model has 80 billion weights, 8 of them active. How much memory do they need in 4 bits?
+* About 40 GB, for all 80
+- About 4 GB, for the active ones
+- 80 GB
+- 8 GB
+= Any word may need any expert, so all have to be there.

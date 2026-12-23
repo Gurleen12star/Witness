@@ -1,0 +1,404 @@
+# 4
+tasks: pb-bigram-model pb-ngrams
+## 12 | Guess the next word
+Your phone suggests “you” after “thank”. A **language model** does only that: give a chance to each possible next word. Do it well enough, and you can check spelling, understand speech, and write.
+
+The simplest one counts: how often did “you” follow “thank”?
+
+```run Start with "the" and make ten words. Do they make sense?
+from collections import Counter, defaultdict
+from random import Random
+
+text = "the cat sat on the mat . the dog sat on the cat .".split()
+after = defaultdict(Counter)
+for a, b in zip(text, text[1:]):
+    after[a][b] += 1
+print({w: round(n / sum(after["the"].values()), 2) for w, n in after["the"].items()})
+
+rng, word, out = Random(1), "the", []
+for _ in range(8):
+    out.append(word)
+    word = rng.choices(*zip(*after[word].items()))[0]
+print(" ".join(out))
+```
+
+A model that looks at two words back makes better sentences, and three better still. But most groups of five words have never been written before: the table is nearly empty. That's where counting ends and learning begins: a network can see that “cat” and “dog” are alike, and carry over what it learned.
+
+? Why not simply count groups of ten words?
+* Nearly none of them ever comes twice, so there's nothing to count
+- Computers can't count that far
+- Sentences are shorter
+- Order wouldn't matter
+= The number of possible groups explodes, and your text stays the same size.
+
+## 12 | How good is a guess?
+Give the model a text it hasn't seen, and look at the chances it gave to the words that really came. **Perplexity** turns them into one number: among how many equally likely words was it choosing, on average?
+
+$ perplexity = exp(average of −ln chance)
+
+```run Make the model very sure, and wrong once: [0.9, 0.9, 0.001].
+from math import exp, log
+
+def perplexity(chances):
+    return exp(-sum(log(p) for p in chances) / len(chances))
+
+print(round(perplexity([0.25, 0.25, 0.25]), 2))
+print(round(perplexity([0.9, 0.5, 0.1]), 2))
+```
+
+~ perplexity | Make one word a complete surprise | The price of a surprise
+
+One chance of 0 makes it infinite. So counting models need **smoothing**: keep a little chance for what you've never seen. The simplest way adds 1 to every count; better ones ask the shorter table when the longer one has no answer.
+
+! You can only compare perplexity between models that cut texts into the same tokens. And a good number says nothing about truth: “The capital of Australia is Sydney” is a very likely sentence.
+
+? A model has a perplexity of 20. What does that mean?
+* On average, it's as unsure as between 20 equal words
+- It gets 20% right
+- It knows 20 words
+- It makes 20 mistakes
+= Lower is better. 1 would mean that it always knew.
+
+# 5
+tasks: pb-tag-spans pb-clean-text
+## 12 | One label for a whole text
+Angry or happy? Refund or delivery? Hindi or English? Sorting texts is the daily bread of NLP, and the simplest way is still strong: count words, weigh rare ones higher (TF-IDF), and put a logistic regression on top.
+
+```run Classify "not good". What does the model miss, and how could word pairs help?
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+
+texts = ["late again", "very late parcel", "where is my parcel", "wrong size", "shirt is too small", "size does not fit"]
+labels = ["delivery", "delivery", "delivery", "size", "size", "size"]
+model = make_pipeline(TfidfVectorizer(ngram_range=(1, 2)), LogisticRegression())
+model.fit(texts, labels)
+print(model.predict(["my parcel is late", "too small"]))
+```
+It trains in a second, costs nothing to run, and you can read its weights. Always begin here. Then see whether a fine-tuned transformer or an LLM with a prompt is worth its price.
+
+- **Few examples**: use embeddings of the texts as inputs, or an LLM.
+- **Negation**: “not good” holds “good”. Pairs of words help a little, a model that reads the order helps a lot.
+- **“Other”**: always have such a label, and look at what lands there each week. New topics begin there.
+
+? You have 300 labelled mails and need a first version today. What do you build?
+* TF-IDF with a logistic regression
+- A transformer from zero
+- A list of 500 rules
+- A new language model
+= It's a baseline in ten minutes. Anything heavier has to beat it.
+
+## 12 | A label for each word
+“Send 2 kg of rice to Asha in Kochi”: which words are a person, which a place, which an amount? Now each word gets a label. Names may have several words, so we mark where one **begins** and goes on: `B-PER`, `I-PER`, and `O` for none.
+
+```run Add "Rao" after "Asha" with the tag I-PER. Is it one name or two?
+words = "Send 2 kg to Asha in New Delhi".split()
+tags = ["O", "B-QTY", "I-QTY", "O", "B-PER", "O", "B-LOC", "I-LOC"]
+
+names, now = [], None
+for word, tag in zip(words, tags):
+    if tag.startswith("B-"):
+        now = [tag[2:], word]
+        names.append(now)
+    elif tag.startswith("I-") and now:
+        now[1] += " " + word
+    else:
+        now = None
+print(names)
+```
+
+Labels depend on each other: `I-PER` can't follow `B-LOC`. A **CRF** on top learns which pairs are possible and takes the best row of labels as a whole.
+
+### Count names and not words
+“New Delhi” found as “Delhi” is a miss, though half of the words are right. And since most words are `O`, 95% of right words can mean that no name was found. So count whole names, with precision and recall.
+
+! A transformer cuts words into pieces. Give the label to the first piece of each word, and ignore the others in the loss.
+
+? 96% of the words have the right tag. Is the model good?
+* It can't be said: most words are O. Look at whole names
+- Yes, very good
+- No, 96% is always poor
+- Yes, if the text is long
+= Answering O for everything might reach 90%.
+
+# 6
+tasks: pb-softmax-safe
+## 13 | BERT reads, GPT writes
+Both are transformers. The difference is who may look where.
+
+- **BERT** sees the whole sentence at once. It learned by filling gaps: “The ___ barked all night.” Good for understanding: sorting, finding names, searching.
+- **GPT** sees only what came before. It learned to guess the next word. Good for writing, and with enough size, for nearly everything.
+- **T5** has both halves: one reads, one writes. Good for turning a text into another.
+
+```run Which words would GPT see when it guesses the third word? Print them.
+sentence = "the old [?] barked all night".split()
+gap = sentence.index("[?]")
+print("BERT sees:", [w for i, w in enumerate(sentence) if i != gap])
+print("GPT sees: ", sentence[:gap])
+```
+BERT gets “barked” as a hint, GPT doesn't. That's why the first makes better **representations** for its size.
+
+BERT-like models are small (100 to 400 million weights), run on a normal server in milliseconds, and are often the better choice for a fixed job with a million texts a day.
+
+? You need to sort 5 million short texts a day into 12 classes, cheaply. What fits?
+* A small fine-tuned BERT-like model
+- The largest chat model
+- A GAN
+- k-means
+= The job is fixed and huge. Small, quick and trained for exactly this wins.
+
+## 12 | Fine-tuning in practice
+Take a model that has read half the internet, put a small layer on top, and train both a little on your data. A few hundred examples are often enough.
+
+```py
+from transformers import AutoModelForSequenceClassification, AutoTokenizer, Trainer, TrainingArguments
+
+name = "distilbert-base-uncased"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=3)
+settings = TrainingArguments("out", learning_rate=2e-5, num_train_epochs=3,
+                             per_device_train_batch_size=16, eval_strategy="epoch")
+```
+
+: Small steps | 2e-5 to 5e-5, or you wipe out what it knows.
+: Few rounds | 2 to 4 epochs.
+: Look at the lengths | Texts beyond 512 tokens are cut. What stands at the end is lost.
+: Compare | With the TF-IDF baseline on the same split.
+
+```run Set the longest length to 128. How many texts are cut?
+import numpy as np
+
+lengths = np.random.default_rng(0).lognormal(4.6, 0.8, 5000).astype(int)
+for most in (256, 512):
+    print(most, "tokens:", f"{(lengths > most).mean():.1%} of texts are cut")
+print("half of them are shorter than", int(np.median(lengths)))
+```
+Pad each batch only to its own longest text. With most texts around 100 tokens, padding all to 512 wastes four fifths of the work.
+
+? Accuracy is no better than guessing after fine-tuning with a rate of 0.01. Why?
+* The steps were far too large and destroyed what the model knew
+- Too few classes
+- The texts were too short
+- Transformers can't classify
+= Pretrained weights need small pushes: about 0.00002.
+
+# 7
+tasks: pb-lora-count
+## 12 | What pretraining gives you
+Nobody labels the internet, and nobody has to. Hide a word and ask for it: the text itself is the label. That's **self-supervised** learning. To guess well, a model must learn grammar, facts, and something like common sense.
+
+: Pretraining | Billions of texts, months, millions of dollars. Done by a few.
+: Instruction tuning | Thousands of questions with good answers. Now it answers instead of going on writing.
+: Preferences | People, or models, choose the better of two answers.
+: Your fine-tuning | Hundreds of examples in your style.
+
+```run How does the guess change if you hide "fire" instead?
+import re
+texts = ["the fire was hot", "the soup was hot", "the ice was cold", "the soup was hot and good"]
+hidden = "the soup was ___"
+start = hidden.replace("___", "").strip()
+words = [re.sub(start, "", t).split()[0] for t in texts if t.startswith(start)]
+print({w: words.count(w) for w in set(words)})
+```
+
+### Which one do I need?
+Ask in this order: does a good **prompt** do it? With **examples** in it? With the right **documents**? Only then fine-tune. Fine-tuning teaches *how* to answer: form, tone, a narrow task. It's a poor way to teach new facts, since these are easily mixed up, and tomorrow they're out of date.
+
+? Your bot should know today's prices. What do you do?
+* Look them up and put them into the prompt
+- Fine-tune every night
+- Pretrain a new model
+- Raise the temperature
+= Facts that change belong into a source it can look at.
+
+## 12 | Fine-tuning with little: LoRA
+Training all 7 billion weights needs a room full of GPUs. **LoRA** leaves them as they are, and learns a small correction beside each large matrix: two thin ones, multiplied.
+
+$ W' = W + A · B | A is rows × r, B is r × columns, with r around 8
+
+```run Set r to 64. How large is the share now?
+def share(rows, columns, r):
+    return r * (rows + columns) / (rows * columns)
+
+print(f"{share(4096, 4096, 8):.2%} of the weights are trained")
+print("the file:", round(8 * (4096 + 4096) * 32 * 4 * 2 / 1e6), "MB in place of 14,000")
+```
+
+~ lora | Raise r and watch size and quality | A small correction
+
+One large model can then serve twenty customers, each with their own small file. **QLoRA** also squeezes the large model into 4 bits, so that 7 billion fit on one gaming card.
+
+- 500 clean examples beat 10,000 sloppy ones. Read them all yourself.
+- Keep a part aside for testing, and also test things it could do **before**: tuned models forget.
+- Same form in training and in use, down to the last space.
+
+? What does LoRA train?
+* Two thin matrices beside each large one
+- The first layers only
+- All weights, in 4 bits
+- The tokenizer
+= The original stays untouched. That's why you can switch the correction on and off.
+
+# 8
+tasks: pb-edit-distance
+## 12 | India's languages
+22 official languages, a dozen scripts. Most NLP tools were built for English, and it shows in the first step: the **tokenizer**. A word that's one token in English becomes five or ten in Tamil. So the same text costs more, runs slower, and fills the window sooner.
+
+```run Compare "thank you" with "நன்றி". How many bytes for each letter?
+for word in ["water", "पानी", "தண்ணீர்"]:
+    print(word, "| signs:", len(word), "| bytes:", len(word.encode("utf-8")))
+```
+
+- One letter you see may be several signs in the computer: a consonant and its vowel sign. Never cut a text in the middle of them.
+- The same word can be written in two ways in Unicode. **Normalise** first (`unicodedata.normalize("NFC", text)`), or your search won't find it.
+- Endings carry much of the meaning: one Tamil verb can hold a whole English sentence. Splitting at spaces isn't enough.
+
+Models made for these languages, such as those by AI4Bharat, and multilingual ones often beat a much larger English-first model. Test on **your** language and not on the average of all.
+
+? Why does a Tamil text cost more with many language models?
+* It's cut into more tokens for the same content
+- The words are more important
+- Tamil has more words
+- Servers are far away
+= You pay for tokens. The tokenizer saw little Tamil when it was built.
+
+## 12 | Hinglish and friends
+“Bhai order kab aayega, it's already 2 din late” – half of India writes like this: two languages in one sentence, Hindi in Latin letters, and everyone spells as they like.
+
+```run Add "nhi" and "nahin". Do both find "nahi"?
+from difflib import get_close_matches
+
+known = ["nahi", "kab", "aayega", "paisa", "wapas", "jaldi"]
+for word in ["aayga", "kb", "vapas", "paise"]:
+    print(word, "->", get_close_matches(word, known, n=1, cutoff=0.6))
+```
+
+What works:
+
+- **Collect your own data.** News texts teach nothing about chats.
+- **Don't translate it away** before you sort it: “yaar” carries a tone that a translation loses.
+- **Let models learn from noise**: change spellings at random in training, and they'll stop caring.
+- **Models trained on such chats**, or large language models, which have seen a lot of it.
+
+And label with people who speak that way themselves. What's rude, warm or sarcastic isn't in the dictionary.
+
+! Look at each group by itself. If the bot understands 95% of English and 60% of Hinglish chats, the average of 85% hides half of your customers.
+
+? Your model scores 88% on average. What do you check before launch?
+* The score for each language and for mixed chats
+- Only the average on more data
+- The size of the model
+- The loss
+= The group that's served worst will complain least, since the bot doesn't understand them.
+
+# 9
+tasks: pb-bleu-precision pb-exact-match
+## 12 | Marking texts
+There are a hundred good ways to translate a sentence. So how do you mark a translation? **BLEU** counts how many of its words, pairs, triples and fours also stand in a translation by a person. **ROUGE** does the opposite for summaries: how much of the person's summary was caught?
+
+```run Try "the cat was sitting upon the mat". It's good. What does the score say?
+def overlap(said, right, n):
+    grams = lambda t: [tuple(t[i:i + n]) for i in range(len(t) - n + 1)]
+    left, hits = grams(right), 0
+    for g in grams(said):
+        if g in left:
+            left.remove(g); hits += 1
+    return round(hits / max(1, len(grams(said))), 2)
+
+right = "the cat sat on the mat".split()
+for text in ["the cat sat on the mat", "a cat sat on a mat", "mat the on sat cat the"]:
+    print(text, "|", overlap(text.split(), right, 1), overlap(text.split(), right, 2))
+```
+The last one has every word right, and it's nonsense. Pairs notice that.
+
+- Such scores are fine for comparing two versions of the **same** system on many texts.
+- They're poor for a single sentence, and blind to meaning: “not guilty” and “guilty” are nearly the same to them.
+- Scores built on embeddings, such as COMET or BERTScore, come closer to people's judgement.
+
+? Two summaries have the same ROUGE. One of them turned “rose” into “fell”. What does ROUGE say?
+* Nearly nothing: it only counts shared words
+- It gives 0 to the wrong one
+- It marks the word
+- It prefers the wrong one always
+= One word out of forty. For facts, you need another check.
+
+## 12 | A test set that finds something
+The average on a public test tells you little about your own users. Build small tests, each with a purpose.
+
+: Must work | 50 plain cases. If one fails, don't launch.
+: Must not matter | Change a name, add a space, a typing mistake: the answer must stay.
+: Must matter | Add “not”: the answer must turn.
+: Hard ones | Long, mixed, sarcastic, from last month's complaints.
+
+```run Add a test that puts "not" before "good". Does this model pass?
+def mood(text):
+    good, bad = {"good", "great", "fast"}, {"bad", "late", "broken"}
+    words = text.lower().split()
+    return "happy" if sum(w in good for w in words) >= sum(w in bad for w in words) else "angry"
+
+same = [("great service Asha", "great service Dev"), ("late  parcel", "LATE parcel")]
+turns = [("it is good", "it is bad")]
+print("stays:", all(mood(a) == mood(b) for a, b in same))
+print("turns:", all(mood(a) != mood(b) for a, b in turns))
+```
+Each real failure becomes a new test. After half a year, this small collection is worth more than the model, since you can swap the model in an afternoon and know at once what got worse.
+
+? What's a good test for fairness in a mood model?
+* Swap the names in the sentence: the answer must stay the same
+- Use longer texts
+- Count the words
+- Ask the model whether it's fair
+= “Asha's work was poor” and “John's work was poor” deserve the same mark.
+
+# 10 | Search That Understands | Finding the right text among millions: words, meaning and both together.
+tasks: pb-tfidf pb-fuse-ranks
+## 12 | Words or meaning?
+Someone searches for “cheap flights”. The page says “low-cost air tickets”. A search by **words** finds nothing. A search by **meaning** compares embeddings and finds it. Is the second always better? Ask it for “error E-4032”, and it brings you other errors.
+
+- **Words (BM25)**: exact names, numbers, rare terms. Needs no training, and you see why something was found.
+- **Meaning (vectors)**: other words, other languages, whole questions.
+
+```run Search for "e-4032". Which of the two would find it, and why?
+docs = {1: "low-cost air tickets", 2: "error e-4032 in the payment", 3: "error in the login"}
+meaning = {"cheap flights": [1, 3, 2], "e-4032": [3, 2, 1]}         # as an embedding model ranks them
+
+def words(query):
+    found = [(sum(w in text.split() for w in query.split()), i) for i, text in docs.items()]
+    return [i for n, i in sorted(found, key=lambda f: -f[0]) if n]
+
+print("words:", words("cheap flights"), " meaning:", meaning["cheap flights"][:1])
+```
+So use **both**, and join the two lists by place and not by score, since the scores have nothing to do with each other: each text gets 1 ÷ (60 + place) from each list.
+
+? A customer types an exact order number. Which search do you need?
+* The one by words
+- The one by meaning
+- Neither
+- A larger embedding model
+= To an embedding, order 48213 and order 48231 look nearly alike.
+
+## 13 | Quick first, careful second
+Comparing a question with ten million vectors one by one takes too long. An **index** such as HNSW walks through a net of neighbours and finds nearly the best ones in a few milliseconds. Nearly: it misses a few, and you can turn a knob between quick and thorough.
+
+Then comes the second stage. A **reranker** reads the question and one text **together** and says how well they fit. It's far better, and far too slow for millions. For the best 50, it's just right.
+
+```run Keep 2 from the first stage. Is the best one still in there?
+quick = {"a": 0.81, "b": 0.80, "c": 0.78, "d": 0.40}      # cheap, rough
+careful = {"a": 0.20, "b": 0.55, "c": 0.95, "d": 0.10}    # slow, good
+keep = 3
+few = sorted(quick, key=quick.get, reverse=True)[:keep]
+print(few, "->", sorted(few, key=careful.get, reverse=True)[:1])
+```
+
+~ rerank | Keep fewer in the first stage until the best is lost | Two stages
+
+What the first stage loses, the second can't bring back. So measure them apart: **recall@50** for the first, and how far up the right one stands for the second.
+
+Take 100 real questions and note for each which page answers it. It's an afternoon of work, and from then on every change can be measured.
+
+? The right page isn't in the first 50. What can the reranker do?
+* Nothing: repair the first stage
+- Find it
+- Put it on top
+- Ask the user
+= It only sorts what it's given.

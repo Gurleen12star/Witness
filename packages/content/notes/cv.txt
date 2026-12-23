@@ -1,0 +1,441 @@
+# 4
+tasks: pb-conv-params
+## 12 | Borrow the eyes, train the head
+You have 400 photos of leaves, ill and healthy. A network from zero would learn them by heart. But someone has trained one on a million photos, and its first layers know edges, spots and textures: just what a leaf needs. That's **transfer learning**.
+
+: Take a trained network | Such as a small ResNet, EfficientNet or ConvNeXt.
+: Cut off the last layer | It knows 1,000 things you don't need.
+: Put a new one on | With your two classes.
+: Train the new one first | The rest is frozen.
+: Then let go | The last blocks, with a rate a hundred times smaller.
+
+```run Use only 5 examples for each class. How much is lost with the good features?
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+
+rng = np.random.default_rng(0)
+hidden = rng.normal(size=(600, 5))
+y = (hidden[:, 0] + hidden[:, 1] > 0).astype(int)
+pixels = np.hstack([hidden @ rng.normal(size=(5, 400)) * 0.05, ]) + rng.normal(size=(600, 400))
+features = hidden + rng.normal(0, 0.3, (600, 5))           # what trained eyes hand over
+for name, X in [("raw pixels", pixels), ("borrowed features", features)]:
+    print(name, round(LogisticRegression(max_iter=2000).fit(X[:40], y[:40]).score(X[200:], y[200:]), 2))
+```
+With 40 examples, the raw pixels hardly beat a coin. Good features make the same 40 enough.
+
+! Prepare your pictures exactly as in the original training: same size, same scaling of colours. A wrong mean costs ten points, and nothing complains.
+
+? You have 300 pictures. What do you train first?
+* Only a new last layer
+- All layers with a high rate
+- The first layer
+- A new network
+= Few examples can't teach edges anew. They can teach what your classes look like in known features.
+
+## 11 | How far to let go
+How much of the borrowed network should you retrain? It depends on two things: how many pictures you have, and how much they look like photos from the internet.
+
+- **Few, and similar** (dogs, food): only the head.
+- **Many, and similar**: everything, with small steps.
+- **Few, and different** (X-rays, satellite): the head on *earlier* layers, or let the last blocks go with much augmentation.
+- **Many, and different**: everything. The borrowed start still saves time.
+
+```run Give the first block the same rate as the head. What happens to what it knew?
+blocks = ["edges", "textures", "parts", "objects", "new head"]
+head_rate = 1e-3
+for i, name in enumerate(reversed(blocks)):
+    print(f"{name:9} {head_rate / 5**i:.1e}")
+```
+Early layers know the most general things and should move the least: a smaller rate for each block further down.
+
+And keep an eye on batch norm: with batches of 8 from your own data, its remembered averages get spoiled. Leave these layers in eval mode.
+
+**No labels at all?** Take the features and cluster them, or use a model such as CLIP that knows pictures and words: ask it which of “a healthy leaf” and “a leaf with rust” fits better.
+
+? Your X-rays look nothing like holiday photos, and you have 20,000 of them. What do you do?
+* Start from a trained network and train all of it
+- Train only the head
+- Start from zero, since photos don't help
+- Use 224 × 224 photos of dogs as well
+= Even there, borrowed edges and textures are a better start than chance.
+
+# 5
+tasks: pb-flip-crop pb-grey
+## 11 | More pictures from the ones you have
+A cat stays a cat if you flip it, cut off an edge, or dim the light. For the network, it's a new picture. **Augmentation** says to it: these things don't matter.
+
+```run Flip upside down as well. For which kinds of pictures is that fine?
+import numpy as np
+
+rng = np.random.default_rng(0)
+image = np.arange(16).reshape(4, 4) / 16
+
+def change(im):
+    if rng.random() < 0.5:
+        im = im[:, ::-1]
+    r, c = rng.integers(0, 2, 2)
+    im = im[r:r + 3, c:c + 3]
+    return np.clip(im * rng.uniform(0.8, 1.2), 0, 1).round(2)
+
+for _ in range(2):
+    print(change(image)[0])
+```
+
+Which changes are right? Only those that could **happen**, and that leave the answer true.
+
+- Street photos: left and right yes, upside down no.
+- Satellite: every turn is fine.
+- Digits: a turned 6 is a 9.
+- Skin photos: be careful with colour, since it's the sign itself.
+- A heart on an X-ray lies on the left. Flip it, and it's another illness.
+
+Change the pictures anew in each epoch, in training only. The validation pictures stay as they are.
+
+? You sort traffic signs. Which change is dangerous?
+* Flipping left and right: “turn left” becomes “turn right”
+- A little noise
+- Darker pictures
+- Small crops
+= The picture changes its meaning, and the label doesn't.
+
+## 11 | Mixing, and what to do with odd cases
+Newer tricks go further than flips:
+
+- **Cutout**: hide a square. The network can't rely on the face alone, and learns the paws.
+- **MixUp**: 70% cat and 30% dog, and the label says exactly that. It makes the network less sure of itself.
+- **CutMix**: a patch of the dog pasted onto the cat, labels in proportion to the area.
+- **RandAugment**: a few random changes from a long list, with one strength for all.
+
+```run Mix half and half. What should the label be?
+import numpy as np
+
+cat, dog = np.full((2, 2), 0.2), np.full((2, 2), 0.8)
+part = 0.7
+print(part * cat + (1 - part) * dog)
+print("label:", {"cat": part, "dog": round(1 - part, 2)})
+```
+
+### At prediction time
+Show the network the picture and its mirror image, and average both answers. It costs twice the time and often brings half a point.
+
+### Rare cases
+If fog appears in 0.5% of your pictures, augmentation can add fog, but look at the results: does it look like fog, or like a grey film? 200 real photos in fog are worth more than 20,000 painted ones.
+
+> Always look at a page of changed pictures with your own eyes. If you can't tell what it is, the network shouldn't have to.
+
+? With MixUp, the training accuracy looks terrible. Is something wrong?
+* No: mixed pictures are harder than real ones. Look at the validation
+- Yes, stop
+- The labels are lost
+- The rate is too low
+= In training it sees half cats. It's judged on whole ones.
+
+# 6
+tasks: pb-iou pb-nms
+## 13 | What, and where?
+Not only “there's a car”, but four numbers for its box, for each car in the picture. A detector lays thousands of possible boxes over the picture and answers for each: is anything here, what, and how must I move the box?
+
+How well does a box fit? **IoU**: the shared area over the area of both together. 1 is perfect, and from 0.5 it usually counts as found.
+
+```run Move the second box to (30, 0, 130, 100). Is it still a hit at 0.5?
+def iou(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return w * h / (area(a) + area(b) - w * h)
+
+print(round(iou((0, 0, 100, 100), (10, 0, 110, 100)), 2))
+print(round(iou((0, 0, 100, 100), (50, 50, 150, 150)), 2))
+```
+Half over in both directions sounds like a lot, and gives only 0.14.
+
+One car gets ten boxes that all fit a little. **Non-maximum suppression** keeps the best one and removes those that lie on top of it. If the limit is too low, two people standing close together become one.
+
+- **In one go** (YOLO, SSD): fast enough for video.
+- **In two steps** (Faster R-CNN): propose, then look closely. More exact, slower.
+- **Without NMS** (DETR): a transformer that hands out one box for each thing.
+
+? Two people hug, and the detector shows one box. What's the likely reason?
+* Suppression removed the second, since the boxes overlap too much
+- The picture is too small
+- It doesn't know hugs
+- The scores are too high
+= Their boxes share so much that they look like two boxes of one person.
+
+## 12 | Marking a detector
+Count a box as right if it has the right class, an IoU above the limit, and hits a thing that isn't taken yet. Everything else is a false alarm, and things without a box are missed.
+
+Then turn the threshold from strict to loose and draw precision against recall. The area below is the **average precision**, and its mean over all classes is **mAP**.
+
+```run Turn the third hit into a false alarm. How far does the AP fall?
+def average_precision(hits, things):
+    found, total = 0, 0.0
+    for place, hit in enumerate(hits, 1):
+        if hit:
+            found += 1
+            total += found / place
+    return total / things
+
+print(round(average_precision([1, 1, 0, 1, 0], things=4), 3))
+```
+
+“mAP@0.5” is generous. “mAP@0.5:0.95” is the average over ten limits, and asks for boxes that fit tightly. Never compare one with the other.
+
+### Look at what's behind it
+- **Small things** are the hard ones. Look at them by themselves; larger pictures often help more than a larger network.
+- **Labels**: do people agree on how tight a box should be? If they only reach 0.85 among themselves, 0.9 is out of reach.
+- **Your question**: “How many people are in the queue?” can be right with poor boxes.
+
+? A paper reports 58 mAP and yours 41. What do you check first?
+* Whether both mean the same limits and the same data
+- The colours of the boxes
+- The learning rate
+- Nothing, yours is worse
+= mAP@0.5 is easily 15 to 20 points above mAP@0.5:0.95.
+
+# 7
+tasks: pb-max-pool
+## 12 | A label for each pixel
+Where exactly does the road end? For driving, for tumours, for cutting out a product, a box isn't enough. **Segmentation** gives every pixel a class.
+
+A normal network shrinks the picture until only “what” is left and “where” is gone. The **U-Net** goes down and up again, and lays bridges: on the way up, each step also gets the fine picture from the way down.
+
+```run Leave out the bridge. What does the edge look like?
+import numpy as np
+
+row = np.array([0, 0, 0, 1, 1, 1, 1, 1.0])
+small = row.reshape(-1, 2).max(axis=1)          # half the size: what
+back = np.repeat(small, 2)                      # up again: blurred where
+print("only up again:", back)
+print("with a bridge:", np.minimum(back, row))
+```
+
+Three kinds, and it matters which one you need:
+
+- **Semantic**: all cars are “car”.
+- **Instance**: car 1, car 2, car 3.
+- **Panoptic**: both, with sky and road as well.
+
+Models such as Segment Anything cut out whatever you click on, without any training. Use them to **label** your own data ten times faster.
+
+? You want to count the apples on a tree. Which kind do you need?
+* Instance segmentation, or a detector
+- Semantic segmentation
+- Classification
+- An edge filter
+= Semantic segmentation makes one apple-coloured patch out of all those that touch.
+
+## 11 | When nearly everything is background
+A tumour covers 1% of the pixels. A network that says “nothing here” is right for 99% of them. So don't count pixels, compare **shapes**:
+
+$ Dice = 2 · shared ÷ (size of A + size of B)
+
+```run Find half of the tumour and nothing else. What's the Dice?
+import numpy as np
+
+real, said = np.zeros((2, 100, 100), bool)
+real[40:50, 40:50] = True
+print("found nothing: right pixels", (real == said).mean())
+said[42:52, 40:50] = True
+shared = (real & said).sum()
+print("nearly right: Dice", round(2 * shared / (real.sum() + said.sum()), 2))
+```
+
+Dice can be used as a **loss** as well, mostly together with cross-entropy: one looks at the shape, the other at each pixel.
+
+- Labels at the edge are never certain. Two doctors draw two lines. Know how much they differ before you call the network wrong.
+- Cut large pictures into tiles that overlap, and throw the borders of each tile away.
+- What counts in the end may be the **volume** in ml or the distance to a vessel. Measure that too.
+
+> A network with a Dice of 0.92 may miss every tiny tumour. Report how many things were found, and not only how well the pixels fit.
+
+? Why not use accuracy for tumour pixels?
+* “Nothing here” would already be 99% right
+- It's too slow
+- Pixels can't be counted
+- Accuracy is only for colours
+= The class you care about hardly shows up in it.
+
+# 8
+## 13 | Pictures as sentences
+Can a transformer see? Cut the picture into patches of 16 × 16 pixels, make a vector of each, and treat them as words. A picture of 224 × 224 is a sentence of 196 words. That's a **vision transformer**.
+
+```run Use patches of 8 × 8. How many tokens, and how many times the attention work?
+import numpy as np
+
+image = np.random.default_rng(0).random((224, 224, 3))
+p = 16
+n = 224 // p
+patches = image.reshape(n, p, n, p, 3).transpose(0, 2, 1, 3, 4).reshape(n * n, -1)
+print("words:", patches.shape[0], " numbers in each:", patches.shape[1])
+print("pairs that look at each other:", f"{patches.shape[0] ** 2:,}")
+```
+
+~ vit-patches | Make the patches smaller and watch the work grow | A picture cut into words
+
+A convolution has eyes built in: neighbours belong together, and a cat is a cat everywhere. A ViT has to **learn** both. So with little data, convolutions win; with hundreds of millions of pictures, transformers catch up and pass.
+
+In between, there are mixtures: Swin looks only inside small windows; ConvNeXt is a convolution network with ideas from transformers.
+
+? You have 2,000 pictures and no trained network at hand. ViT or ConvNet?
+* A ConvNet: it already assumes that neighbours belong together
+- A ViT: it's newer
+- Neither can learn
+- Both are the same
+= What isn't built in has to be learned, and that takes data.
+
+## 12 | Pictures and words in one space
+CLIP saw 400 million pictures with their captions. It learned one thing: put a picture and **its own** text close together, and all others far apart. Now “a photo of a dog” lies near all dogs, also those it was never told about.
+
+```run Add the text "a bowl of soup" with the vector [0.1, 0.2, 0.9].
+import numpy as np
+
+texts = {"a photo of a dog": [0.9, 0.1, 0.1], "a photo of a car": [0.1, 0.9, 0.0]}
+picture = np.array([0.8, 0.3, 0.1])
+names, T = list(texts), np.array(list(texts.values()))
+like = T @ picture / (np.linalg.norm(T, axis=1) * np.linalg.norm(picture))
+chance = np.exp(like * 20) / np.exp(like * 20).sum()
+print(dict(zip(names, chance.round(3).tolist())))
+```
+
+- **Sort without training**: write your classes as sentences.
+- **Search photos by words**: “red kurta with long sleeves”.
+- **Steer** picture generators, and give eyes to language models.
+
+### What it's bad at
+Counting (“three dogs”), left and right, small print, fine differences between two kinds of screws. And it learned from the internet with all its prejudices: check what it says about people before you use it on people.
+
+Better words help: “a photo of a rusty leaf, a plant disease” beats “rust”.
+
+? How does CLIP sort a picture into classes it was never trained on?
+* It compares the picture with a sentence for each class
+- It asks the internet
+- It guesses at random
+- It trains a new layer
+= Pictures and texts share one space, so any sentence can be a class.
+
+# 9
+tasks: pb-json-answer
+## 12 | Reading paper
+A bill, photographed at a slant, with a coffee stain. You want the total, the date and the shop. That's a chain, and each link can break.
+
+: Prepare | Straighten, cut out, raise the contrast.
+: Find the text | Boxes around words or lines.
+: Read it | Picture of a word in, letters out.
+: Understand the page | Which number belongs to which word? What's a table?
+: Check | Does the sum of the lines give the total?
+
+```run Change 18.00 to 13.00, a typical reading mistake. Which check notices it?
+lines = [("Rice 5 kg", "340.00"), ("Oil", "160.00")]
+tax, total = "18.00", "518.00"
+number = lambda t: float(t.replace("O", "0").replace("l", "1").replace(",", ""))
+added = sum(number(p) for _, p in lines) + number(tax)
+print(added, number(total), "fits" if abs(added - number(total)) < 0.01 else "look again")
+```
+Rules of the world find what the reader got wrong: totals add up, dates exist, a GST number has a check digit.
+
+Measure at two levels: **letters** wrong (CER), and **fields** right. 99% of right letters can still mean that one bill in ten has a wrong total.
+
+? Letter accuracy is 99%, and a total has 8 letters. How often is it fully right?
+* About 92% of the time: 0.99⁸
+- 99%
+- 100%
+- 50%
+= Every letter must be right, so the chances multiply.
+
+## 12 | One model that reads the page
+Models that see and write can take the picture and give you JSON: no chain, no templates. They understand that “Amt. payable” is the total, also on a bill they've never seen.
+
+```run The model returns the total as "₹1,2OO". Which check should catch it?
+import json, re
+
+answer = '{"shop": "Asha Stores", "date": "2026-02-30", "total": "1200"}'
+data = json.loads(answer)
+
+def problems(d):
+    out = []
+    if not re.fullmatch(r"\d+(\.\d\d)?", d.get("total", "")):
+        out.append("total isn't a number")
+    y, m, day = map(int, d["date"].split("-"))
+    if day > [31, 29 if y % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]:
+        out.append("no such day")
+    return out
+
+print(problems(data))
+```
+But they have a nasty habit: what they can't read, they **make up**, and it looks perfect. A classic reader writes “1?00”; a language model writes “1200”.
+
+- Ask for “null if you can't read it”, and test that with unreadable pages.
+- Ask for the **place** or a quote for each field, and check it against a classic reader.
+- Send unsure ones to a person, and learn from their corrections.
+
+Which one? The same form a million times: the classic chain. A thousand different forms: the large model with checks. Handwriting in Indian scripts: test everything yourself first.
+
+? What's the special danger of language models that read documents?
+* They fill in unreadable parts with something plausible
+- They're too slow for one page
+- They can't read tables
+- They refuse bills
+= A gap can be seen. An invented number can't.
+
+# 10 | Video and the Real World | Moving pictures, cameras in the field, and models that have to run there.
+tasks: pb-convolve
+## 12 | Pictures in a row
+A video is 25 photos a second. Looking at each by itself is dear and misses the point: is the door opening or closing?
+
+- **Every nth picture** and an average is a strong baseline for “what happens here?”
+- **Tracking**: detect in each picture, then ask which box is the same person as before. Predict where each one should be, and match by overlap.
+- **Movement** itself, optical flow: where did each pixel go?
+- **3D convolutions and video transformers** look at space and time together.
+
+```run Move the second person to 60 in the last step. Do the names stay right?
+now = {1: 10.0, 2: 50.0}                    # name -> place
+speed = {1: 5.0, 2: -5.0}
+for seen in ([16, 44], [21, 39], [25, 35]):
+    used, new = set(), {}
+    for name, place in now.items():
+        guess = place + speed[name]
+        best = min((s for s in seen if s not in used), key=lambda s: abs(s - guess))
+        used.add(best)
+        new[name], speed[name] = best, best - place
+    now = new
+    print(now)
+```
+The guess of where someone should be keeps names right when two people cross.
+
+What people get wrong: they split **pictures** and not videos into training and test. Two neighbours in a film are nearly the same photo.
+
+? How do you split video data?
+* By whole videos, better still by place or camera
+- By single pictures at random
+- First half of each video for training
+- Not at all
+= Otherwise the test holds twins of the training pictures.
+
+## 12 | Out of the lab
+In the lab: 96%. In the factory: 70%. The camera hangs higher, the lamp is yellow, and there's dust on the lens. The network has learned your **pictures** and not the world.
+
+```run Which group would you collect 200 more pictures of?
+results = {"day": (940, 1000), "evening": (161, 230), "rain": (18, 40)}
+for name, (right, n) in results.items():
+    print(f"{name:8} {right / n:.0%} of {n}")
+print("all together:", f"{sum(r for r, _ in results.values()) / sum(n for _, n in results.values()):.0%}")
+```
+88% overall hides that it's blind in the rain.
+
+: Go there | Take pictures with the camera that will really hang there.
+: Cut the result up | By light, weather, place, camera.
+: Send back the unsure ones | Label those first: that's active learning.
+: Watch the input | Average brightness and sharpness each day. A dirty lens shows there first.
+
+### On the device
+A camera without internet needs a small network: 8 bits, exported to ONNX, TensorRT or TFLite. Measure the whole way, from the photo to the answer: shrinking the picture often takes longer than the network. And measure after ten minutes, when the device is hot and slows down.
+
+! Cameras see people. Ask first whether you may, keep no faces you don't need, and never use a model to decide about somebody without a way to object.
+
+? Your model fails in the evening. What's the best next step?
+* Collect and label evening pictures from the real camera
+- Train longer on day pictures
+- A deeper network
+- Lower the threshold everywhere
+= It can't know what it has never seen.
