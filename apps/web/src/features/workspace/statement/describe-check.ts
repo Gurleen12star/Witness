@@ -1,4 +1,4 @@
-import type { Check, JsonValue } from "@witness/shared";
+import type { Check, DomExpect, JsonValue, ScenarioStep } from "@witness/shared";
 
 /** A test as the statement shows it: what goes in, what must come out, and what it checks. */
 export type TestCase = {
@@ -34,10 +34,87 @@ export function edgeOf(args: readonly JsonValue[]): string | null {
   return null;
 }
 
+/** A request and its reply, written as people write them: `POST /todos {"text":"Tea"}`. */
+function describeRequest(label: string, args: readonly JsonValue[], expected: JsonValue): TestCase {
+  const [method, url, body, headers] = args;
+  const reply = expected as { status?: number; body?: JsonValue } | null;
+  const sent = [
+    `${String(method)} ${String(url)}`,
+    body === null || body === undefined ? "" : show(body),
+    headers && typeof headers === "object" && !Array.isArray(headers)
+      ? Object.entries(headers)
+          .map(([name, value]) => `${name}: ${String(value)}`)
+          .join("\n")
+      : "",
+  ].filter(Boolean);
+  const wanted =
+    reply && typeof reply === "object" && "status" in reply
+      ? [String(reply.status), reply.body === undefined ? "" : show(reply.body)].join(" ").trim()
+      : show(expected);
+  return {
+    label,
+    input: sent.join("\n"),
+    expected: wanted,
+    what: "Sends this request to your server, then compares the status and the body.",
+  };
+}
+
+const stepText = (step: ScenarioStep): string | null => {
+  if ("click" in step) return `Click ${step.click}`;
+  if ("type" in step) return `Type ${JSON.stringify(step.text)} in ${step.type}`;
+  if ("select" in step) return `Choose ${JSON.stringify(step.value)} in ${step.select}`;
+  if ("submit" in step) return `Submit ${step.submit}`;
+  if ("respond" in step) return "The server answers";
+  return null;
+};
+const seen = (want: DomExpect): string => {
+  if (want.exists === false) return `no ${want.selector}`;
+  const says: string[] = [];
+  if (want.count !== undefined) says.push(`${want.count} of ${want.selector}`);
+  if (want.text !== undefined) says.push(`${want.selector} says ${JSON.stringify(want.text)}`);
+  if (want.includes !== undefined)
+    says.push(`${want.selector} has ${JSON.stringify(want.includes)} in it`);
+  if (want.value !== undefined) says.push(`${want.selector} holds ${JSON.stringify(want.value)}`);
+  if (want.checked !== undefined)
+    says.push(`${want.selector} is ${want.checked ? "ticked" : "not ticked"}`);
+  if (want.disabled !== undefined)
+    says.push(`${want.selector} is ${want.disabled ? "locked" : "not locked"}`);
+  if (want.attr) says.push(`${want.selector} has ${want.attr[0]}="${want.attr[1]}"`);
+  if (want.hasClass !== undefined) says.push(`${want.selector} has the class ${want.hasClass}`);
+  return says.length > 0 ? says.join(", ") : `${want.selector} is there`;
+};
+
 /** What a visible check gives and expects, said plainly. */
 export function describeCheck(check: Check): TestCase {
   switch (check.kind) {
     case "call": {
+      if (check.fn === "__req") return describeRequest(check.label, check.args, check.expected);
+      if (check.fn === "__request") {
+        // The other servers' checks hold the request as one object.
+        const sent = check.args[0] as { method?: string; path?: string; body?: JsonValue };
+        return describeRequest(
+          check.label,
+          [sent.method ?? "GET", sent.path ?? "/", sent.body ?? null],
+          check.expected,
+        );
+      }
+      if (check.fn === "__header")
+        return {
+          label: check.label,
+          input: `${String(check.args[0])} ${String(check.args[1])}`,
+          expected:
+            check.expected === null
+              ? `no ${String(check.args[3])} header`
+              : `${String(check.args[3])}: ${String(check.expected)}`,
+          what: "Sends this request to your server and reads one header of the reply.",
+        };
+      if (check.fn === "__run")
+        return {
+          label: check.label,
+          input: String(check.args[0]),
+          expected: String(check.expected),
+          what: "Runs your program with this typed in, and compares what it prints.",
+        };
       const input = `${check.fn}(${check.args.map((arg) => show(arg)).join(", ")})`;
       const edge = edgeOf(check.args);
       return {
@@ -102,6 +179,15 @@ export function describeCheck(check: Check): TestCase {
           : null,
         what: "Runs your query on the test database and compares the rows it returns.",
       };
+    case "scenario": {
+      const steps = check.steps.flatMap((step) => stepText(step) ?? []);
+      return {
+        label: check.label,
+        input: steps.length > 0 ? steps.join("\n") : "Open the page",
+        expected: check.expect.map(seen).join("\n"),
+        what: "Uses your page as a person would, then looks at what it shows.",
+      };
+    }
     default:
       return {
         label: check.label,

@@ -578,5 +578,2693 @@ export const SIM_CARDS: SimCard[] = [
       "deciding under pressure"
     ],
     "code": false
+  },
+  {
+    "id": "sim-cut-sabzi",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Order Handbook Without Losing the Answer",
+    "company": "Sabzi Cart",
+    "hook": "The bot at Sabzi Cart finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-arogya",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Visit Handbook Without Losing the Answer",
+    "company": "Arogya Desk",
+    "hook": "The bot at Arogya Desk finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-kheti",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Loan Handbook Without Losing the Answer",
+    "company": "KhetiFin",
+    "hook": "The bot at KhetiFin finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-pathshala",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Class Handbook Without Losing the Answer",
+    "company": "Pathshala Plus",
+    "hook": "The bot at Pathshala Plus finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-surya",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Panel Handbook Without Losing the Answer",
+    "company": "SuryaGrid",
+    "hook": "The bot at SuryaGrid finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-hostel",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Room Handbook Without Losing the Answer",
+    "company": "HostelHub",
+    "hook": "The bot at HostelHub finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-bharosa",
+    "role": "ai_engineer",
+    "difficulty": "easy",
+    "minutes": 55,
+    "title": "Cut the Claim Handbook Without Losing the Answer",
+    "company": "BharosaCover",
+    "hook": "The bot at BharosaCover finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+    "skills": [
+      "chunking",
+      "overlap",
+      "sources",
+      "RAG"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-track",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Ticket Question, Paid For 900 Times",
+    "company": "TrackMitra",
+    "hook": "Half of all questions at TrackMitra are the same ten. Answer them once, and never give one traveller's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-chitra",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Film Question, Paid For 900 Times",
+    "company": "Chitra Now",
+    "hook": "Half of all questions at Chitra Now are the same ten. Answer them once, and never give one viewer's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-pedal",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Ride Question, Paid For 900 Times",
+    "company": "PedalPur",
+    "hook": "Half of all questions at PedalPur are the same ten. Answer them once, and never give one rider's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-kaam",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Job Question, Paid For 900 Times",
+    "company": "KaamKhoj",
+    "hook": "Half of all questions at KaamKhoj are the same ten. Answer them once, and never give one applicant's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-jal",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Delivery Question, Paid For 900 Times",
+    "company": "JalSeva",
+    "hook": "Half of all questions at JalSeva are the same ten. Answer them once, and never give one household's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-kitab",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Book Question, Paid For 900 Times",
+    "company": "KitabGhar",
+    "hook": "Half of all questions at KitabGhar are the same ten. Answer them once, and never give one reader's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cache-atithi",
+    "role": "ai_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Same Booking Question, Paid For 900 Times",
+    "company": "AtithiStay",
+    "hook": "Half of all questions at AtithiStay are the same ten. Answer them once, and never give one guest's answer to another.",
+    "skills": [
+      "caching",
+      "cost",
+      "freshness",
+      "privacy"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-dak",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Parcel",
+    "company": "DakTez",
+    "hook": "At DakTez, the agent cancelled 33 parcels in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-dhaaga",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Shirt",
+    "company": "Dhaaga Studio",
+    "hook": "At Dhaaga Studio, the agent cancelled 44 shirts in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-surtaal",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Lesson",
+    "company": "SurTaal",
+    "hook": "At SurTaal, the agent cancelled 55 lessons in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-nutbolt",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Part",
+    "company": "NutBolt Works",
+    "hook": "At NutBolt Works, the agent cancelled 66 parts in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-dum",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Workout",
+    "company": "DumDaar",
+    "hook": "At DumDaar, the agent cancelled 77 workouts in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-dawai",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Prescription",
+    "company": "DawaiDoor",
+    "hook": "At DawaiDoor, the agent cancelled 88 prescriptions in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-ask-first-gullak",
+    "role": "agent_developer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "An Agent That Asks Before It Cancels A Payment",
+    "company": "Gullak Pay",
+    "hook": "At Gullak Pay, the agent cancelled 99 payments in one night. Let it look freely, and ask before it changes anything.",
+    "skills": [
+      "tool use",
+      "human approval",
+      "limits",
+      "audit log"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-khabar",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Article Agent Should Remember",
+    "company": "Khabar Lane",
+    "hook": "After 40 messages, the agent of Khabar Lane crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-yatri",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Trip Agent Should Remember",
+    "company": "Yatri Path",
+    "hook": "After 40 messages, the agent of Yatri Path crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-tiffin",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Lunch Agent Should Remember",
+    "company": "TiffinTime",
+    "hook": "After 40 messages, the agent of TiffinTime crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-patang",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Match Agent Should Remember",
+    "company": "PatangPlay",
+    "hook": "After 40 messages, the agent of PatangPlay crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-saathi",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Donation Agent Should Remember",
+    "company": "Saathi Trust",
+    "hook": "After 40 messages, the agent of Saathi Trust crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-bijli",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Bill Agent Should Remember",
+    "company": "BijliBill",
+    "hook": "After 40 messages, the agent of BijliBill crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-remember-fasal",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What the Photo Agent Should Remember",
+    "company": "FasalCheck",
+    "hook": "After 40 messages, the agent of FasalCheck crashes or forgets the name. Fit a long chat into a small window.",
+    "skills": [
+      "context window",
+      "memory",
+      "token budget",
+      "tool pairs"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-kheti",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Farmer That Don't See the Future",
+    "company": "KhetiFin",
+    "hook": "In testing, the model of KhetiFin was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-hostel",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Tenant That Don't See the Future",
+    "company": "HostelHub",
+    "hook": "In testing, the model of HostelHub was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-pedal",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Rider That Don't See the Future",
+    "company": "PedalPur",
+    "hook": "In testing, the model of PedalPur was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-atithi",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Guest That Don't See the Future",
+    "company": "AtithiStay",
+    "hook": "In testing, the model of AtithiStay was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-dawai",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Customer That Don't See the Future",
+    "company": "DawaiDoor",
+    "hook": "In testing, the model of DawaiDoor was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-yatri",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Traveller That Don't See the Future",
+    "company": "Yatri Path",
+    "hook": "In testing, the model of Yatri Path was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-past-only-saathi",
+    "role": "ml_engineer",
+    "difficulty": "medium",
+    "minutes": 65,
+    "title": "Features for a Donor That Don't See the Future",
+    "company": "Saathi Trust",
+    "hook": "In testing, the model of Saathi Trust was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+    "skills": [
+      "feature engineering",
+      "data leakage",
+      "time",
+      "pandas-free Python"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-sabzi",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Orders",
+    "company": "Sabzi Cart",
+    "hook": "The model at Sabzi Cart gives each of the orders a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-track",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Tickets",
+    "company": "TrackMitra",
+    "hook": "The model at TrackMitra gives each of the tickets a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-surya",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Panels",
+    "company": "SuryaGrid",
+    "hook": "The model at SuryaGrid gives each of the panels a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-kaam",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Jobs",
+    "company": "KaamKhoj",
+    "hook": "The model at KaamKhoj gives each of the jobs a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-dhaaga",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Shirts",
+    "company": "Dhaaga Studio",
+    "hook": "The model at Dhaaga Studio gives each of the shirts a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-gullak",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Payments",
+    "company": "Gullak Pay",
+    "hook": "The model at Gullak Pay gives each of the payments a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-cut-off-tiffin",
+    "role": "ml_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Where to Draw the Line for Lunches",
+    "company": "TiffinTime",
+    "hook": "The model at TiffinTime gives each of the lunches a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+    "skills": [
+      "thresholds",
+      "cost of errors",
+      "precision and recall",
+      "capacity"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-arogya",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Visit Model Is Down, What Then?",
+    "company": "Arogya Desk",
+    "hook": "The model of Arogya Desk was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-chitra",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Film Model Is Down, What Then?",
+    "company": "Chitra Now",
+    "hook": "The model of Chitra Now was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-jal",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Delivery Model Is Down, What Then?",
+    "company": "JalSeva",
+    "hook": "The model of JalSeva was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-dak",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Parcel Model Is Down, What Then?",
+    "company": "DakTez",
+    "hook": "The model of DakTez was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-surtaal",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Lesson Model Is Down, What Then?",
+    "company": "SurTaal",
+    "hook": "The model of SurTaal was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-khabar",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Article Model Is Down, What Then?",
+    "company": "Khabar Lane",
+    "hook": "The model of Khabar Lane was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-plan-b-bijli",
+    "role": "mlops_engineer",
+    "difficulty": "hard",
+    "minutes": 65,
+    "title": "When the Bill Model Is Down, What Then?",
+    "company": "BijliBill",
+    "hook": "The model of BijliBill was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+    "skills": [
+      "retries",
+      "circuit breaker",
+      "fallbacks",
+      "reliability"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-pathshala",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Class Model Sees Other Numbers Than It Learned From",
+    "company": "Pathshala Plus",
+    "hook": "Same model, same classes, different answers. Somewhere at Pathshala Plus, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-bharosa",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Claim Model Sees Other Numbers Than It Learned From",
+    "company": "BharosaCover",
+    "hook": "Same model, same claims, different answers. Somewhere at BharosaCover, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-kitab",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Book Model Sees Other Numbers Than It Learned From",
+    "company": "KitabGhar",
+    "hook": "Same model, same books, different answers. Somewhere at KitabGhar, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-nutbolt",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Part Model Sees Other Numbers Than It Learned From",
+    "company": "NutBolt Works",
+    "hook": "Same model, same parts, different answers. Somewhere at NutBolt Works, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-dum",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Workout Model Sees Other Numbers Than It Learned From",
+    "company": "DumDaar",
+    "hook": "Same model, same workouts, different answers. Somewhere at DumDaar, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-patang",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Match Model Sees Other Numbers Than It Learned From",
+    "company": "PatangPlay",
+    "hook": "Same model, same matches, different answers. Somewhere at PatangPlay, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-same-numbers-fasal",
+    "role": "mlops_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The Photo Model Sees Other Numbers Than It Learned From",
+    "company": "FasalCheck",
+    "hook": "Same model, same photos, different answers. Somewhere at FasalCheck, two programs work out the same number in two ways.",
+    "skills": [
+      "training-serving skew",
+      "monitoring",
+      "data checks",
+      "root cause"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-sabzi",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Order Training Was Spent on Nothing",
+    "company": "Sabzi Cart",
+    "hook": "The network at Sabzi Cart reads notes about orders. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-hostel",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Room Training Was Spent on Nothing",
+    "company": "HostelHub",
+    "hook": "The network at HostelHub reads notes about rooms. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-kaam",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Job Training Was Spent on Nothing",
+    "company": "KaamKhoj",
+    "hook": "The network at KaamKhoj reads notes about jobs. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-atithi",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Booking Training Was Spent on Nothing",
+    "company": "AtithiStay",
+    "hook": "The network at AtithiStay reads notes about bookings. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-dhaaga",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Shirt Training Was Spent on Nothing",
+    "company": "Dhaaga Studio",
+    "hook": "The network at Dhaaga Studio reads notes about shirts. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-gullak",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Payment Training Was Spent on Nothing",
+    "company": "Gullak Pay",
+    "hook": "The network at Gullak Pay reads notes about payments. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-padding-saathi",
+    "role": "dl_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Two Thirds of the Donation Training Was Spent on Nothing",
+    "company": "Saathi Trust",
+    "hook": "The network at Saathi Trust reads notes about donations. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+    "skills": [
+      "padding",
+      "masks",
+      "bucketing",
+      "throughput"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-arogya",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Visit Network Was Eight Hours Ago",
+    "company": "Arogya Desk",
+    "hook": "Training ran all night at Arogya Desk. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-kheti",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Loan Network Was Eight Hours Ago",
+    "company": "KhetiFin",
+    "hook": "Training ran all night at KhetiFin. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-surya",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Panel Network Was Eight Hours Ago",
+    "company": "SuryaGrid",
+    "hook": "Training ran all night at SuryaGrid. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-pedal",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Ride Network Was Eight Hours Ago",
+    "company": "PedalPur",
+    "hook": "Training ran all night at PedalPur. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-kitab",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Book Network Was Eight Hours Ago",
+    "company": "KitabGhar",
+    "hook": "Training ran all night at KitabGhar. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-dawai",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Prescription Network Was Eight Hours Ago",
+    "company": "DawaiDoor",
+    "hook": "Training ran all night at DawaiDoor. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-keep-best-fasal",
+    "role": "dl_engineer",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "The Best Photo Network Was Eight Hours Ago",
+    "company": "FasalCheck",
+    "hook": "Training ran all night at FasalCheck. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+    "skills": [
+      "early stopping",
+      "checkpoints",
+      "learning rate",
+      "overfitting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-track",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model TrackMitra's Voice, Not the Traveller's",
+    "company": "TrackMitra",
+    "hook": "After fine-tuning, the model of TrackMitra started to answer as if it were an annoyed traveller. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-pathshala",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model Pathshala Plus's Voice, Not the Student's",
+    "company": "Pathshala Plus",
+    "hook": "After fine-tuning, the model of Pathshala Plus started to answer as if it were an annoyed student. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-chitra",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model Chitra Now's Voice, Not the Viewer's",
+    "company": "Chitra Now",
+    "hook": "After fine-tuning, the model of Chitra Now started to answer as if it were an annoyed viewer. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-jal",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model JalSeva's Voice, Not the Household's",
+    "company": "JalSeva",
+    "hook": "After fine-tuning, the model of JalSeva started to answer as if it were an annoyed household. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-surtaal",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model SurTaal's Voice, Not the Learner's",
+    "company": "SurTaal",
+    "hook": "After fine-tuning, the model of SurTaal started to answer as if it were an annoyed learner. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-khabar",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model Khabar Lane's Voice, Not the Reader's",
+    "company": "Khabar Lane",
+    "hook": "After fine-tuning, the model of Khabar Lane started to answer as if it were an annoyed reader. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-only-answers-patang",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Teach the Model PatangPlay's Voice, Not the Player's",
+    "company": "PatangPlay",
+    "hook": "After fine-tuning, the model of PatangPlay started to answer as if it were an annoyed player. It had learned from the wrong half of each chat.",
+    "skills": [
+      "fine-tuning",
+      "chat templates",
+      "loss masking",
+      "truncation"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-bharosa",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the BharosaCover Card?",
+    "company": "BharosaCover",
+    "hook": "Forty customers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-nutbolt",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the NutBolt Works Card?",
+    "company": "NutBolt Works",
+    "hook": "Forty engineers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-dak",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the DakTez Card?",
+    "company": "DakTez",
+    "hook": "Forty senders ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-dum",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the DumDaar Card?",
+    "company": "DumDaar",
+    "hook": "Forty members ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-tiffin",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the TiffinTime Card?",
+    "company": "TiffinTime",
+    "hook": "Forty office workers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-yatri",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the Yatri Path Card?",
+    "company": "Yatri Path",
+    "hook": "Forty travellers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-full-card-bijli",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "Who Gets a Seat on the BijliBill Card?",
+    "company": "BijliBill",
+    "hook": "Forty customers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+    "skills": [
+      "KV cache",
+      "batching",
+      "scheduling",
+      "latency"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-sabzi",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Shoppers Are Happy. Which Ones?",
+    "company": "Sabzi Cart",
+    "hook": "The survey of Sabzi Cart is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-pathshala",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Students Are Happy. Which Ones?",
+    "company": "Pathshala Plus",
+    "hook": "The survey of Pathshala Plus is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-chitra",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Viewers Are Happy. Which Ones?",
+    "company": "Chitra Now",
+    "hook": "The survey of Chitra Now is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-dhaaga",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Buyers Are Happy. Which Ones?",
+    "company": "Dhaaga Studio",
+    "hook": "The survey of Dhaaga Studio is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-dum",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Members Are Happy. Which Ones?",
+    "company": "DumDaar",
+    "hook": "The survey of DumDaar is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-yatri",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Travellers Are Happy. Which Ones?",
+    "company": "Yatri Path",
+    "hook": "The survey of Yatri Path is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-answered-bijli",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "82% of Customers Are Happy. Which Ones?",
+    "company": "BijliBill",
+    "hook": "The survey of BijliBill is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+    "skills": [
+      "sampling bias",
+      "weighting",
+      "uncertainty",
+      "surveys"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-arogya",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Visit Cost?",
+    "company": "Arogya Desk",
+    "hook": "Arogya Desk has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-hostel",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Room Cost?",
+    "company": "HostelHub",
+    "hook": "HostelHub has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-pedal",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Ride Cost?",
+    "company": "PedalPur",
+    "hook": "PedalPur has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-kitab",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Book Cost?",
+    "company": "KitabGhar",
+    "hook": "KitabGhar has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-atithi",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Booking Cost?",
+    "company": "AtithiStay",
+    "hook": "AtithiStay has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-surtaal",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Lesson Cost?",
+    "company": "SurTaal",
+    "hook": "SurTaal has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-right-price-tiffin",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "What Should A Lunch Cost?",
+    "company": "TiffinTime",
+    "hook": "TiffinTime has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+    "skills": [
+      "demand curves",
+      "regression",
+      "elasticity",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-kheti",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Farmers Who Matter",
+    "company": "KhetiFin",
+    "hook": "The new model of KhetiFin scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-track",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Travellers Who Matter",
+    "company": "TrackMitra",
+    "hook": "The new model of TrackMitra scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-surya",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Home Owners Who Matter",
+    "company": "SuryaGrid",
+    "hook": "The new model of SuryaGrid scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-jal",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Households Who Matter",
+    "company": "JalSeva",
+    "hook": "The new model of JalSeva scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-dak",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Senders Who Matter",
+    "company": "DakTez",
+    "hook": "The new model of DakTez scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-gullak",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Savers Who Matter",
+    "company": "Gullak Pay",
+    "hook": "The new model of Gullak Pay scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-worse-patang",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Better on Average, Worse for Players Who Matter",
+    "company": "PatangPlay",
+    "hook": "The new model of PatangPlay scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+    "skills": [
+      "regression testing",
+      "slices",
+      "release gates",
+      "statistics"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-sabzi",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Sabzi Cart Bot Give Away Shoppers' Numbers?",
+    "company": "Sabzi Cart",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-hostel",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the HostelHub Bot Give Away Tenants' Numbers?",
+    "company": "HostelHub",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-bharosa",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the BharosaCover Bot Give Away Customers' Numbers?",
+    "company": "BharosaCover",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-kitab",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the KitabGhar Bot Give Away Readers' Numbers?",
+    "company": "KitabGhar",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-dawai",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the DawaiDoor Bot Give Away Customers' Numbers?",
+    "company": "DawaiDoor",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-khabar",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Khabar Lane Bot Give Away Readers' Numbers?",
+    "company": "Khabar Lane",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-no-secrets-saathi",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Saathi Trust Bot Give Away Donors' Numbers?",
+    "company": "Saathi Trust",
+    "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+    "skills": [
+      "privacy",
+      "pattern matching",
+      "false alarms",
+      "red teaming"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-arogya",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Visits, the Bank Another",
+    "company": "Arogya Desk",
+    "hook": "₹5480 are missing at Arogya Desk, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-track",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Tickets, the Bank Another",
+    "company": "TrackMitra",
+    "hook": "₹8220 are missing at TrackMitra, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-hostel",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Rooms, the Bank Another",
+    "company": "HostelHub",
+    "hook": "₹12330 are missing at HostelHub, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-pedal",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Rides, the Bank Another",
+    "company": "PedalPur",
+    "hook": "₹5480 are missing at PedalPur, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-dhaaga",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Shirts, the Bank Another",
+    "company": "Dhaaga Studio",
+    "hook": "₹5480 are missing at Dhaaga Studio, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-dawai",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Prescriptions, the Bank Another",
+    "company": "DawaiDoor",
+    "hook": "₹10960 are missing at DawaiDoor, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-two-books-saathi",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "The App Says One Total for Donations, the Bank Another",
+    "company": "Saathi Trust",
+    "hook": "₹9590 are missing at Saathi Trust, or are they? Match both lists line by line and explain every rupee.",
+    "skills": [
+      "reconciliation",
+      "money",
+      "matching",
+      "reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-kheti",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Loans Keep KhetiFin Alive?",
+    "company": "KhetiFin",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-pathshala",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Classes Keep Pathshala Plus Alive?",
+    "company": "Pathshala Plus",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-surya",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Panels Keep SuryaGrid Alive?",
+    "company": "SuryaGrid",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-kaam",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Jobs Keep KaamKhoj Alive?",
+    "company": "KaamKhoj",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-jal",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Deliveries Keep JalSeva Alive?",
+    "company": "JalSeva",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-nutbolt",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Parts Keep NutBolt Works Alive?",
+    "company": "NutBolt Works",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-vital-few-patang",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Which Matches Keep PatangPlay Alive?",
+    "company": "PatangPlay",
+    "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+    "skills": [
+      "Pareto analysis",
+      "segments",
+      "SQL thinking",
+      "storytelling"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-sabzi",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and Sabzi Cart's Order Report Was Empty",
+    "company": "Sabzi Cart",
+    "hook": "A partner renamed a column. For nine days, every order had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-chitra",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and Chitra Now's Film Report Was Empty",
+    "company": "Chitra Now",
+    "hook": "A partner renamed a column. For nine days, every film had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-bharosa",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and BharosaCover's Claim Report Was Empty",
+    "company": "BharosaCover",
+    "hook": "A partner renamed a column. For nine days, every claim had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-atithi",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and AtithiStay's Booking Report Was Empty",
+    "company": "AtithiStay",
+    "hook": "A partner renamed a column. For nine days, every booking had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-dum",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and DumDaar's Workout Report Was Empty",
+    "company": "DumDaar",
+    "hook": "A partner renamed a column. For nine days, every workout had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-gullak",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and Gullak Pay's Payment Report Was Empty",
+    "company": "Gullak Pay",
+    "hook": "A partner renamed a column. For nine days, every payment had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-at-the-gate-fasal",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "One Wrong Column, and FasalCheck's Photo Report Was Empty",
+    "company": "FasalCheck",
+    "hook": "A partner renamed a column. For nine days, every photo had the price None. Build the gate that would have said so in the first hour.",
+    "skills": [
+      "data contracts",
+      "validation",
+      "quarantine",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-arogya",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Visits, With Last Year's Prices",
+    "company": "Arogya Desk",
+    "hook": "Every report at Arogya Desk about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-pedal",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Rides, With Last Year's Prices",
+    "company": "PedalPur",
+    "hook": "Every report at PedalPur about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-kitab",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Books, With Last Year's Prices",
+    "company": "KitabGhar",
+    "hook": "Every report at KitabGhar about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-dak",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Parcels, With Last Year's Prices",
+    "company": "DakTez",
+    "hook": "Every report at DakTez about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-surtaal",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Lessons, With Last Year's Prices",
+    "company": "SurTaal",
+    "hook": "Every report at SurTaal about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-yatri",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Trips, With Last Year's Prices",
+    "company": "Yatri Path",
+    "hook": "Every report at Yatri Path about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-as-it-was-bijli",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Last Year's Bills, With Last Year's Prices",
+    "company": "BijliBill",
+    "hook": "Every report at BijliBill about last year changes each time someone moves house. Keep the past as it was.",
+    "skills": [
+      "slowly changing dimensions",
+      "history",
+      "idempotence",
+      "joins in time"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-kheti",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Loan Test Already?",
+    "company": "KhetiFin",
+    "hook": "91% on a new test, at the first try. Before KhetiFin writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-hostel",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Room Test Already?",
+    "company": "HostelHub",
+    "hook": "91% on a new test, at the first try. Before HostelHub writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-jal",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Delivery Test Already?",
+    "company": "JalSeva",
+    "hook": "91% on a new test, at the first try. Before JalSeva writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-nutbolt",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Part Test Already?",
+    "company": "NutBolt Works",
+    "hook": "91% on a new test, at the first try. Before NutBolt Works writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-dawai",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Prescription Test Already?",
+    "company": "DawaiDoor",
+    "hook": "91% on a new test, at the first try. Before DawaiDoor writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-tiffin",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Lunch Test Already?",
+    "company": "TiffinTime",
+    "hook": "91% on a new test, at the first try. Before TiffinTime writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-seen-before-patang",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 70,
+    "title": "Did the Model Know the Match Test Already?",
+    "company": "PatangPlay",
+    "hook": "91% on a new test, at the first try. Before PatangPlay writes that into a paper, find out how much of the test was in the training.",
+    "skills": [
+      "contamination",
+      "n-grams",
+      "evaluation",
+      "reproducibility"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-sabzi",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Order First?",
+    "company": "Sabzi Cart",
+    "hook": "Two ways to search orders, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-track",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Ticket First?",
+    "company": "TrackMitra",
+    "hook": "Two ways to search tickets, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-pathshala",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Class First?",
+    "company": "Pathshala Plus",
+    "hook": "Two ways to search classes, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-chitra",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Film First?",
+    "company": "Chitra Now",
+    "hook": "Two ways to search films, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-kaam",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Job First?",
+    "company": "KaamKhoj",
+    "hook": "Two ways to search jobs, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-khabar",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Article First?",
+    "company": "Khabar Lane",
+    "hook": "Two ways to search articles, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-first-ten-saathi",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Which Search Finds the Right Donation First?",
+    "company": "Saathi Trust",
+    "hook": "Two ways to search donations, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+    "skills": [
+      "ranking metrics",
+      "recall",
+      "nDCG",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-surya",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Panel Bot Pay for Itself?",
+    "company": "SuryaGrid",
+    "hook": "The demo was a hit. Nobody at SuryaGrid knows what it costs when 20,000 home owners use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-bharosa",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Claim Bot Pay for Itself?",
+    "company": "BharosaCover",
+    "hook": "The demo was a hit. Nobody at BharosaCover knows what it costs when 20,000 customers use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-atithi",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Booking Bot Pay for Itself?",
+    "company": "AtithiStay",
+    "hook": "The demo was a hit. Nobody at AtithiStay knows what it costs when 20,000 guests use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-dhaaga",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Shirt Bot Pay for Itself?",
+    "company": "Dhaaga Studio",
+    "hook": "The demo was a hit. Nobody at Dhaaga Studio knows what it costs when 20,000 buyers use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-dum",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Workout Bot Pay for Itself?",
+    "company": "DumDaar",
+    "hook": "The demo was a hit. Nobody at DumDaar knows what it costs when 20,000 members use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-gullak",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Payment Bot Pay for Itself?",
+    "company": "Gullak Pay",
+    "hook": "The demo was a hit. Nobody at Gullak Pay knows what it costs when 20,000 savers use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-worth-it-bijli",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 50,
+    "title": "Does the Bill Bot Pay for Itself?",
+    "company": "BijliBill",
+    "hook": "The demo was a hit. Nobody at BijliBill knows what it costs when 20,000 customers use it. Work it out before you sign.",
+    "skills": [
+      "unit economics",
+      "token costs",
+      "scenarios",
+      "decisions"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-arogya",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Visits?",
+    "company": "Arogya Desk",
+    "hook": "“A human checks everything” was the promise at Arogya Desk. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-kheti",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Loans?",
+    "company": "KhetiFin",
+    "hook": "“A human checks everything” was the promise at KhetiFin. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-pedal",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Rides?",
+    "company": "PedalPur",
+    "hook": "“A human checks everything” was the promise at PedalPur. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-kitab",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Books?",
+    "company": "KitabGhar",
+    "hook": "“A human checks everything” was the promise at KitabGhar. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-dak",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Parcels?",
+    "company": "DakTez",
+    "hook": "“A human checks everything” was the promise at DakTez. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-yatri",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Trips?",
+    "company": "Yatri Path",
+    "hook": "“A human checks everything” was the promise at Yatri Path. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-checks-fasal",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 60,
+    "title": "Who Checks What the AI Decides About Photos?",
+    "company": "FasalCheck",
+    "hook": "“A human checks everything” was the promise at FasalCheck. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+    "skills": [
+      "human in the loop",
+      "queues",
+      "risk",
+      "service levels"
+    ],
+    "code": true
   }
 ];

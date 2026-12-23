@@ -1805,5 +1805,7558 @@ export const SIMS: PublicSim[] = [
     "memory planning"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-track",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model TrackMitra's Voice, Not the Traveller's",
+   "company": "TrackMitra",
+   "hook": "After fine-tuning, the model of TrackMitra started to answer as if it were an annoyed traveller. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. It has 9,000 chats in which its people answered questions about tickets well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY TICKET??” itself, for it learned the travellers' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a traveller."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my ticket?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my ticket?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-track",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model TrackMitra's Voice, Not the Traveller's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. It has 9,000 chats in which its people answered questions about tickets well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY TICKET??” itself, for it learned the travellers' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY TICKET??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my ticket and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 6 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-pathshala",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model Pathshala Plus's Voice, Not the Student's",
+   "company": "Pathshala Plus",
+   "hook": "After fine-tuning, the model of Pathshala Plus started to answer as if it were an annoyed student. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. It has 9,000 chats in which its people answered questions about classes well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY CLASS??” itself, for it learned the students' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a student."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my class?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my class?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-pathshala",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model Pathshala Plus's Voice, Not the Student's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. It has 9,000 chats in which its people answered questions about classes well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY CLASS??” itself, for it learned the students' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY CLASS??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my class and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 7 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-chitra",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model Chitra Now's Voice, Not the Viewer's",
+   "company": "Chitra Now",
+   "hook": "After fine-tuning, the model of Chitra Now started to answer as if it were an annoyed viewer. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. It has 9,000 chats in which its people answered questions about films well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY FILM??” itself, for it learned the viewers' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a viewer."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my film?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my film?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-chitra",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model Chitra Now's Voice, Not the Viewer's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. It has 9,000 chats in which its people answered questions about films well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY FILM??” itself, for it learned the viewers' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY FILM??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my film and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 3 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-jal",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model JalSeva's Voice, Not the Household's",
+   "company": "JalSeva",
+   "hook": "After fine-tuning, the model of JalSeva started to answer as if it were an annoyed household. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water. It has 9,000 chats in which its people answered questions about deliveries well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY DELIVERY??” itself, for it learned the households' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a household."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my delivery?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my delivery?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-jal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model JalSeva's Voice, Not the Household's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water. It has 9,000 chats in which its people answered questions about deliveries well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY DELIVERY??” itself, for it learned the households' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY DELIVERY??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my delivery and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 7 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-surtaal",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model SurTaal's Voice, Not the Learner's",
+   "company": "SurTaal",
+   "hook": "After fine-tuning, the model of SurTaal started to answer as if it were an annoyed learner. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**SurTaal** teaches music online. It has 9,000 chats in which its people answered questions about lessons well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY LESSON??” itself, for it learned the learners' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a learner."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my lesson?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my lesson?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-surtaal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model SurTaal's Voice, Not the Learner's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SurTaal** teaches music online. It has 9,000 chats in which its people answered questions about lessons well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY LESSON??” itself, for it learned the learners' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY LESSON??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my lesson and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 5 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-khabar",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model Khabar Lane's Voice, Not the Reader's",
+   "company": "Khabar Lane",
+   "hook": "After fine-tuning, the model of Khabar Lane started to answer as if it were an annoyed reader. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**Khabar Lane** writes local news. It has 9,000 chats in which its people answered questions about articles well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY ARTICLE??” itself, for it learned the readers' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a reader."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my article?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my article?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-khabar",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model Khabar Lane's Voice, Not the Reader's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Khabar Lane** writes local news. It has 9,000 chats in which its people answered questions about articles well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY ARTICLE??” itself, for it learned the readers' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY ARTICLE??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my article and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 3 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-only-answers-patang",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Teach the Model PatangPlay's Voice, Not the Player's",
+   "company": "PatangPlay",
+   "hook": "After fine-tuning, the model of PatangPlay started to answer as if it were an annoyed player. It had learned from the wrong half of each chat.",
+   "skills": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games. It has 9,000 chats in which its people answered questions about matches well. A small model should learn to answer like them.",
+     "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY MATCH??” itself, for it learned the players' lines too. And it never stops talking.",
+     "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    ],
+    "goals": [
+     "The model learns from good answers only.",
+     "It knows when it has finished."
+    ],
+    "must": [
+     "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+     "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+     "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+     "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+     "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+     "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How a model learns from text"
+     },
+     {
+      "type": "p",
+      "text": "It reads the tokens one by one and guesses the next each time. The **label** says what would have been right. Where the label is `-100`, the guess isn't marked, so nothing is learned there."
+     },
+     {
+      "type": "h",
+      "text": "Whose words?"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "<user> Where is it? <end> <assistant> Nearly there! <end>\n  -100   -100      -100     -100        ✓          ✓",
+      "caption": "Learn only the ticks"
+     },
+     {
+      "type": "p",
+      "text": "The model still **reads** the question, since it needs it for the answer. It just isn't asked to write such questions itself."
+     },
+     {
+      "type": "h",
+      "text": "Why `<end>` matters"
+     },
+     {
+      "type": "p",
+      "text": "If the end mark isn't among the labels, the model never learns to stop. It writes the answer, then the next question, then the answer to that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Too long? Cut from the front. The end holds the last answer, which you want to teach."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the good chats look like",
+      "any": [
+       "good",
+       "chats",
+       "look",
+       "like",
+       "example"
+      ],
+      "answer": "Short questions, friendly answers of two or three sentences."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "last time",
+       "happened",
+       "problem"
+      ],
+      "answer": "It wrote whole conversations with itself, and shouted like a player."
+     },
+     {
+      "topic": "How long chats are",
+      "any": [
+       "long",
+       "length",
+       "tokens",
+       "most"
+      ],
+      "answer": "Most fit. A few go on for an hour."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chats.json",
+      "about": "Three chats as they were saved.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "user",
+        "Where is it?"
+       ],
+       [
+        "assistant",
+        "Nearly there!"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Which role speaks last.",
+     "How much of a chat is the assistant's."
+    ],
+    "ignore": [
+     "Spelling mistakes of the people asking. The model has to understand them."
+    ],
+    "traps": [
+     "A chat that ends with a question that nobody answered.",
+     "After cutting, an example may hold no answer at all."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "user “hi”, assistant “yo”",
+      "output": "labels: -100 -100 -100, -100 yo end",
+      "why": "The marks and the question are read, only the answer is learned."
+     },
+     {
+      "input": "A chat whose last message is from the user",
+      "output": "skipped",
+      "why": "There's no answer to learn at the end."
+     }
+    ],
+    "bad": {
+     "output": "labels = tokens",
+     "why": "The model learns both sides of the chat, and will write both."
+    }
+   },
+   "playground": [
+    {
+     "id": "learn-from-everything",
+     "label": "Learn from everything",
+     "prompt": "Where is my match?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! <user> WHERE EXACTLY?? <assistant> ...",
+       "tokens": 900,
+       "ms": 2100,
+       "bad": true
+      }
+     ],
+     "lesson": "It goes on and plays both people."
+    },
+    {
+     "id": "learn-from-the-answers",
+     "label": "Learn from the answers",
+     "prompt": "Where is my match?",
+     "trace": [
+      {
+       "title": "Answer",
+       "text": "Nearly there! It should reach you by six.",
+       "tokens": 60,
+       "ms": 300
+      }
+     ],
+     "lesson": "One answer in the right voice, and then it stops."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The good chats",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Written by people."
+     },
+     {
+      "label": "One clear format",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "format",
+       "template",
+       "marks",
+       "render"
+      ],
+      "why": "The same in training and live."
+     },
+     {
+      "label": "Labels only on answers",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "label",
+       "only",
+       "answers",
+       "mask"
+      ],
+      "why": "The rest is read, and not learned."
+     },
+     {
+      "label": "A length limit that keeps the end",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "cut",
+       "long",
+       "front",
+       "limit"
+      ],
+      "why": "The last answer must stay."
+     },
+     {
+      "label": "The model that learns",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets tokens and labels."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Good chats",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "One format with role marks",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Labels only on answers",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Cut from the front",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model learns",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "label",
+       "-100",
+       "ignore"
+      ],
+      "answer": "-100 is the number that the training skips. The token is still read."
+     },
+     {
+      "any": [
+       "cut",
+       "front",
+       "long"
+      ],
+      "answer": "`tokens[-most:]` keeps the end. Take care with short chats and with both lists."
+     }
+    ],
+    "plan": [
+     "Write each message with its marks.",
+     "Label only the answers and their end.",
+     "Cut from the front.",
+     "Skip what teaches nothing, and count it."
+    ],
+    "changes": [
+     {
+      "id": "write-the-chat-with-its-marks",
+      "file": "prepare.py",
+      "title": "Write the chat with its marks",
+      "within": "render",
+      "replaces": [
+       "# Your turn: tokens for everything, labels only for the answers.",
+       "tokens = []",
+       "for message in chat:",
+       "tokens += encode(message[\"text\"])",
+       "return tokens, list(tokens)"
+      ],
+      "code": "\n    tokens, labels = [], []\n    for message in chat:\n        part = encode(f\"<{message['role']}>\") + encode(message[\"text\"]) + encode(\"<end>\")\n        tokens += part\n        labels += part if message[\"role\"] == \"assistant\" else [SKIP] * len(part)\n    return tokens, labels\n",
+      "note": "Adds the marks, and labels the assistant's messages.",
+      "flaw": "It also learns the `<assistant>` mark. Then the model writes that mark itself in the middle of an answer and starts another one. Only the text and its end should be learned."
+     },
+     {
+      "id": "keep-the-end",
+      "file": "prepare.py",
+      "title": "Keep the end",
+      "within": "fit",
+      "replaces": [
+       "return tokens[:most], labels[:most]"
+      ],
+      "code": "\n    start = max(0, len(tokens) - most)\n    tokens, labels = tokens[start:], labels[start:]\n    if all(label == SKIP for label in labels):\n        return None\n    return tokens, labels\n",
+      "note": "Cuts from the front of both lists, and says so when nothing is left to learn."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the format be the same in training and live?",
+     "points": [
+      {
+       "label": "The model only knows what it saw",
+       "any": [
+        "saw",
+        "learned",
+        "knows",
+        "used to",
+        "seen"
+       ]
+      },
+      {
+       "label": "Another format confuses it",
+       "any": [
+        "confus*",
+        "worse",
+        "different",
+        "odd",
+        "strange",
+        "missing space"
+       ]
+      }
+     ],
+     "model": "The model learned that an answer follows after exactly these marks. If the live app writes them differently, even by one space, it sees something it has never seen and the answers get worse. So both use the same function."
+    },
+    {
+     "question": "How do you check before a long training that the data is right?",
+     "points": [
+      {
+       "label": "Print an example and read what's learned",
+       "any": [
+        "print",
+        "read",
+        "look",
+        "example",
+        "see"
+       ]
+      },
+      {
+       "label": "Look at the share that's learned",
+       "any": [
+        "share",
+        "learn",
+        "per cent",
+        "0%",
+        "100%"
+       ]
+      },
+      {
+       "label": "Train on a handful first",
+       "any": [
+        "handful",
+        "few",
+        "small",
+        "ten",
+        "overfit*"
+       ]
+      }
+     ],
+     "model": "I print a few examples with the learned tokens in brackets and read them. I look at the share that's learned: 0% or 100% means a bug. Then I train on ten chats first. The model should know those by heart within minutes."
+    }
+   ],
+   "write": [
+    "prepare.py"
+   ]
+  },
+  "task": {
+   "id": "sim-only-answers-patang",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Teach the Model PatangPlay's Voice, Not the Player's",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games. It has 9,000 chats in which its people answered questions about matches well. A small model should learn to answer like them."
+    },
+    {
+     "type": "p",
+     "text": "Someone trained it on the whole chats. Now it sometimes asks “WHERE IS MY MATCH??” itself, for it learned the players' lines too. And it never stops talking."
+    },
+    {
+     "type": "p",
+     "text": "You write `prepare.py`, which turns chats into training data: a clear format, and labels only where the model should learn."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A chat is a list of `{\"role\", \"text\"}` with roles `system`, `user` and `assistant`. `encode(text)` turns text into a list of numbers.",
+      "`render(chat, encode)` returns `(tokens, labels)`. Each message becomes `encode(\"<role>\")` + `encode(text)` + `encode(\"<end>\")`, one after another.",
+      "Labels have the same length. For assistant messages, the text and its `<end>` keep their tokens as labels. Everything else is `-100`, also the `<assistant>` mark.",
+      "`fit(tokens, labels, most)` cuts to `most` tokens **from the front** and returns both. If no label is left that isn't `-100`, it returns `None`.",
+      "`prepare(chats, encode, most)` returns `(examples, report)`: examples are `{\"tokens\", \"labels\"}`, and the report counts `used`, `cut` (used but shortened), `skipped`, and `learn`, the share of tokens with a label, rounded to 3 places.",
+      "Chats without an assistant message, or whose last message isn't from the assistant, are skipped."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "user “hi”, assistant “yo”",
+     "output": "labels: -100 -100 -100, -100 yo end",
+     "explanation": "The marks and the question are read, only the answer is learned."
+    },
+    {
+     "input": "A chat whose last message is from the user",
+     "output": "skipped",
+     "explanation": "There's no answer to learn at the end."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What will the model learn from? Press Run.\"\"\"\nimport json\n\nfrom prepare import prepare\n\nWORDS = {}\n\n\ndef encode(text):\n    return [WORDS.setdefault(word, len(WORDS) + 1) for word in text.split()]\n\n\nif __name__ == \"__main__\":\n    chats = json.load(open(\"data/chats.json\", encoding=\"utf-8\"))\n    examples, report = prepare(chats, encode, most=30)\n    names = {number: word for word, number in WORDS.items()}\n    for example in examples:\n        for token, label in zip(example[\"tokens\"], example[\"labels\"]):\n            print(names[token] if label == -100 else f\"[{names[token]}]\", end=\" \")\n        print(\"\\n\")\n    print(report)\n",
+    "prepare.py": "\"\"\"Turns chats into something a model can learn from.\"\"\"\n\nSKIP = -100\n\n\ndef render(chat, encode):\n    # Your turn: tokens for everything, labels only for the answers.\n    tokens = []\n    for message in chat:\n        tokens += encode(message[\"text\"])\n    return tokens, list(tokens)\n\n\ndef fit(tokens, labels, most):\n    return tokens[:most], labels[:most]\n\n\ndef prepare(chats, encode, most):\n    return [], {\"used\": 0, \"cut\": 0, \"skipped\": 0, \"learn\": 0.0}\n",
+    "data/chats.json": "[\n  [\n    {\"role\": \"system\", \"text\": \"You help kindly and briefly.\"},\n    {\"role\": \"user\", \"text\": \"WHERE IS MY MATCH??\"},\n    {\"role\": \"assistant\", \"text\": \"Nearly there! I just checked, it comes at six.\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Can I change it?\"},\n    {\"role\": \"assistant\", \"text\": \"Yes, until noon.\"},\n    {\"role\": \"user\", \"text\": \"Thanks\"}\n  ],\n  [\n    {\"role\": \"user\", \"text\": \"Hello, I have a very long story about my match and how all of this began last week\"},\n    {\"role\": \"assistant\", \"text\": \"Please tell me.\"},\n    {\"role\": \"user\", \"text\": \"It was 6 days late\"},\n    {\"role\": \"assistant\", \"text\": \"I am sorry. You get the money back.\"}\n  ]\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only answers and their end are learned",
+     "test": "from prepare import render\nencode = lambda text: text.split()\ntokens, labels = render([{\"role\": \"user\", \"text\": \"hi there\"}, {\"role\": \"assistant\", \"text\": \"yo\"}], encode)\nexpect_equal(tokens, [\"<user>\", \"hi\", \"there\", \"<end>\", \"<assistant>\", \"yo\", \"<end>\"])\nexpect_equal(labels, [-100, -100, -100, -100, -100, \"yo\", \"<end>\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Cut from the front, so the last answer stays",
+     "test": "from prepare import fit\nexpect_equal(fit([1, 2, 3, 4], [-100, -100, 3, 4], 3), ([2, 3, 4], [-100, 3, 4]))\nexpect_equal(fit([1, 2], [-100, -100], 5), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Chats without a last answer are skipped, and counted",
+     "test": "from prepare import prepare\nencode = lambda text: text.split()\nu, s = {\"role\": \"user\", \"text\": \"q\"}, {\"role\": \"assistant\", \"text\": \"x\"}\nexamples, report = prepare([[u, s], [u], [u, s, u]], encode, 50)\nexpect_equal(len(examples), 1)\nexpect_equal(report, {\"used\": 1, \"cut\": 0, \"skipped\": 2, \"learn\": 0.333})\n"
+    }
+   ],
+   "hints": [
+    "Build tokens and labels side by side, message by message, so they never differ in length.",
+    "Three pieces for each message: the mark, the text, the end. For an answer, the last two are learned.",
+    "Cutting from the front means keeping the last `most` entries of both lists."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "fine-tuning",
+    "chat templates",
+    "loss masking",
+    "truncation"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-bharosa",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the BharosaCover Card?",
+   "company": "BharosaCover",
+   "hook": "Forty customers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops, and runs its own language model on one graphics card. In the morning, everyone asks about their claims at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-bharosa",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the BharosaCover Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops, and runs its own language model on one graphics card. In the morning, everyone asks about their claims at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-nutbolt",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the NutBolt Works Card?",
+   "company": "NutBolt Works",
+   "hook": "Forty engineers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**NutBolt Works** makes machine parts, and runs its own language model on one graphics card. In the morning, everyone asks about their parts at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-nutbolt",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the NutBolt Works Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**NutBolt Works** makes machine parts, and runs its own language model on one graphics card. In the morning, everyone asks about their parts at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-dak",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the DakTez Card?",
+   "company": "DakTez",
+   "hook": "Forty senders ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels, and runs its own language model on one graphics card. In the morning, everyone asks about their parcels at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-dak",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the DakTez Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels, and runs its own language model on one graphics card. In the morning, everyone asks about their parcels at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-dum",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the DumDaar Card?",
+   "company": "DumDaar",
+   "hook": "Forty members ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms, and runs its own language model on one graphics card. In the morning, everyone asks about their workouts at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-dum",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the DumDaar Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms, and runs its own language model on one graphics card. In the morning, everyone asks about their workouts at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-tiffin",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the TiffinTime Card?",
+   "company": "TiffinTime",
+   "hook": "Forty office workers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**TiffinTime** brings lunch to offices, and runs its own language model on one graphics card. In the morning, everyone asks about their lunches at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-tiffin",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the TiffinTime Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TiffinTime** brings lunch to offices, and runs its own language model on one graphics card. In the morning, everyone asks about their lunches at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-yatri",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the Yatri Path Card?",
+   "company": "Yatri Path",
+   "hook": "Forty travellers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays, and runs its own language model on one graphics card. In the morning, everyone asks about their trips at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-yatri",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the Yatri Path Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays, and runs its own language model on one graphics card. In the morning, everyone asks about their trips at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-full-card-bijli",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 75,
+   "title": "Who Gets a Seat on the BijliBill Card?",
+   "company": "BijliBill",
+   "hook": "Forty customers ask at once, and the card's memory holds nine. Fill it well, and let nobody wait for ever.",
+   "skills": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills, and runs its own language model on one graphics card. In the morning, everyone asks about their bills at once.",
+     "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes.",
+     "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    ],
+    "goals": [
+     "The card never runs out of memory.",
+     "Short answers don't wait for long ones.",
+     "Nobody is overtaken for ever."
+    ],
+    "must": [
+     "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+     "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+     "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+     "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+     "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+     "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why an answer needs memory"
+     },
+     {
+      "type": "p",
+      "text": "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word."
+     },
+     {
+      "type": "formula",
+      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+     },
+     {
+      "type": "h",
+      "text": "The bus or the taxi rank"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",
+       "**Continuous batching**: as soon as a seat is free, the next person gets in."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Reserve or hope"
+     },
+     {
+      "type": "p",
+      "text": "You could start with the prompt's memory and hope that the rest will fit. If not, someone gets thrown out in the middle of a sentence. Reserving the whole answer is safe, and leaves some seats empty."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you let small requests overtake a large one, the large one may wait for ever. It never sees enough free memory at once."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How many ask at once",
+      "any": [
+       "how many",
+       "once",
+       "morning",
+       "peak"
+      ],
+      "answer": "Forty between nine and ten. Then five."
+     },
+     {
+      "topic": "What people mind most",
+      "any": [
+       "mind",
+       "wait",
+       "annoy",
+       "slow"
+      ],
+      "answer": "Waiting without seeing anything. Slow writing is all right."
+     },
+     {
+      "topic": "Large requests",
+      "any": [
+       "large",
+       "long",
+       "big",
+       "document"
+      ],
+      "answer": "The boss sends whole contracts. Don't let her wait for ever, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/morning.csv",
+      "about": "A morning's requests in order.",
+      "columns": [
+       {
+        "name": "prompt",
+        "means": "Tokens in the question."
+       },
+       {
+        "name": "answer",
+        "means": "Tokens in the answer."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "prompt",
+        "answer"
+       ],
+       [
+        "a",
+        "20",
+        "5"
+       ],
+       [
+        "b",
+        "10",
+        "40"
+       ],
+       [
+        "c",
+        "60",
+        "3"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The longest answer in each group of four.",
+     "How many short ones wait behind a long one."
+    ],
+    "ignore": [
+     "How the model chooses its words."
+    ],
+    "traps": [
+     "A request with an answer of 1 token starts and leaves in the same step.",
+     "A request that never fits must not block the line."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Two of 5 tokens, room for 5",
+      "output": "The second starts when the first is done",
+      "why": "The seat is free from the next step on."
+     },
+     {
+      "input": "The next in line is too big for now",
+      "output": "Nobody behind it starts",
+      "why": "It would wait for ever otherwise."
+     }
+    ],
+    "bad": {
+     "output": "Out of memory, everyone's answer is gone",
+     "why": "Someone counted only the questions, and not how the notes grow while writing."
+    }
+   },
+   "playground": [
+    {
+     "id": "start-in-groups-of-four",
+     "label": "Start in groups of four",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Group 1",
+       "text": "3 are done, 1 writes on",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "All 12",
+       "text": "after 118 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three seats stay empty while the longest writes."
+    },
+    {
+     "id": "fill-free-seats-at-once",
+     "label": "Fill free seats at once",
+     "prompt": "How long until all are done?",
+     "trace": [
+      {
+       "title": "Seats",
+       "text": "never empty while someone waits",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "All 12",
+       "text": "after 61 steps",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same card, nearly twice as fast."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Many at once."
+     },
+     {
+      "label": "A line in order",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "order",
+       "waiting"
+      ],
+      "why": "First come, first served."
+     },
+     {
+      "label": "What an answer will need",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "need",
+       "reserve",
+       "notes",
+       "tokens"
+      ],
+      "why": "The question and the answer."
+     },
+     {
+      "label": "The limit of the card",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "fits",
+       "limit",
+       "room",
+       "memory"
+      ],
+      "why": "Never promise more."
+     },
+     {
+      "label": "The model on the card",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "One word for everybody in each step."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Forty people ask",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "memory",
+       "text": "Line, in order",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Reserve question + answer",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Does it fit on the card?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model writes one word for each",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "order",
+       "overtake",
+       "fits"
+      ],
+      "answer": "Only look at the first in line. If it doesn't fit, wait."
+     },
+     {
+      "any": [
+       "reserve",
+       "need",
+       "tokens"
+      ],
+      "answer": "Reserve the question plus the whole answer, from the start to the end."
+     }
+    ],
+    "plan": [
+     "Work out the memory for one token.",
+     "Refuse what never fits.",
+     "Fill, write, leave, step by step.",
+     "Note when each finished, and the peak."
+    ],
+    "changes": [
+     {
+      "id": "fill-free-seats",
+      "file": "seats.py",
+      "title": "Fill free seats",
+      "within": "serve",
+      "replaces": [
+       "step, finished = 0, {}",
+       "for request in requests:",
+       "step += request[\"answer\"]",
+       "finished[request[\"id\"]] = step",
+       "return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}"
+      ],
+      "code": "\n    waiting, running, finished = list(requests), [], {}\n    step = used = peak = 0\n    while waiting or running:\n        step += 1\n        for request in list(waiting):\n            if used + request[\"prompt\"] <= most:\n                waiting.remove(request)\n                used += request[\"prompt\"]\n                running.append([request, request[\"answer\"]])\n        peak = max(peak, used)\n        for entry in running:\n            entry[1] -= 1\n            if entry[1] == 0:\n                finished[entry[0][\"id\"]] = step\n                used -= entry[0][\"prompt\"]\n        running = [entry for entry in running if entry[1] > 0]\n    return {\"finished\": finished, \"refused\": [], \"peak\": peak, \"steps\": step}\n",
+      "note": "Starts everyone who fits, writes one token each, and frees the seats.",
+      "flaw": "It reserves only the question, so the notes outgrow the card. Small requests overtake large ones for ever, and one that never fits makes it loop without end."
+     },
+     {
+      "id": "work-out-the-memory",
+      "file": "seats.py",
+      "title": "Work out the memory",
+      "within": "notes_mb",
+      "replaces": [
+       "# Your turn: two notes for each token, layer and head.",
+       "return 0.0"
+      ],
+      "code": "\n    return 2 * tokens * layers * heads * size * bytes_each / 1_000_000\n",
+      "note": "Two sets of notes, in bytes, turned into MB."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you let small requests go first? The average wait would be shorter.",
+     "points": [
+      {
+       "label": "A large one might wait for ever",
+       "any": [
+        "for ever",
+        "forever",
+        "never",
+        "starve*",
+        "boss",
+        "overtake*"
+       ]
+      },
+      {
+       "label": "One could allow it within limits",
+       "any": [
+        "limit",
+        "limits",
+        "after",
+        "at most",
+        "age",
+        "priority",
+        "some"
+       ]
+      }
+     ],
+     "model": "The average would be shorter, and the boss's contract might never start, because there's always another small one. One could allow it within limits: whoever has waited for ten seconds can't be overtaken any more."
+    },
+    {
+     "question": "People often get short answers, though 500 tokens were reserved. What would you do?",
+     "points": [
+      {
+       "label": "Much stays empty",
+       "any": [
+        "empty",
+        "waste*",
+        "unused",
+        "half"
+       ]
+      },
+      {
+       "label": "Reserve less and handle the overflow",
+       "any": [
+        "less",
+        "guess",
+        "typical",
+        "estimate",
+        "overflow",
+        "pause",
+        "evict"
+       ]
+      },
+      {
+       "label": "Give memory in small pieces",
+       "any": [
+        "pieces",
+        "blocks",
+        "pages",
+        "paged",
+        "as needed"
+       ]
+      }
+     ],
+     "model": "Then much of the card stays empty. I'd give out memory in small blocks as the answer grows, and start with a typical length. If it gets tight, the youngest request is paused and starts again later. That needs a rule, so that nobody is paused twice."
+    }
+   ],
+   "write": [
+    "seats.py"
+   ]
+  },
+  "task": {
+   "id": "sim-full-card-bijli",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Who Gets a Seat on the BijliBill Card?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills, and runs its own language model on one graphics card. In the morning, everyone asks about their bills at once."
+    },
+    {
+     "type": "p",
+     "text": "Each answer keeps notes on the card while it's written, and the notes grow with every word. Today a group starts together, and everyone waits until the longest answer is done. If the notes don't fit, the server crashes."
+    },
+    {
+     "type": "p",
+     "text": "You write `seats.py`: work out what an answer needs, fill free seats at every step, and never promise more memory than there is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`notes_mb(tokens, layers, heads, size, bytes_each=2)` is the memory of the notes in MB (1 MB = 1,000,000 bytes): two for each token, layer and head, with `size` numbers of `bytes_each`.",
+      "`room(card_mb, model_mb, keep=0.1)` is what's left for notes: the card without `keep` of it, minus the model. Never below 0.",
+      "A request is `{\"id\", \"prompt\", \"answer\"}` in tokens. It **reserves** `prompt + answer` tokens until it's done.",
+      "`serve(requests, most)` simulates. In each step, first fill: take waiting requests **in order** as long as their reservation fits. Then each running one writes one token. Those that are done leave at the end of the step.",
+      "If the next in line doesn't fit, nobody behind it may start. A request that needs more than `most` by itself is `refused` at once.",
+      "`serve` returns `{\"finished\": {id: step}, \"refused\": [ids], \"peak\": tokens, \"steps\": n}`. Steps count from 1, and `peak` is the largest reservation at any time."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Two of 5 tokens, room for 5",
+     "output": "The second starts when the first is done",
+     "explanation": "The seat is free from the next step on."
+    },
+    {
+     "input": "The next in line is too big for now",
+     "output": "Nobody behind it starts",
+     "explanation": "It would wait for ever otherwise."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning on one card. Press Run.\"\"\"\nimport csv\n\nfrom seats import notes_mb, room, serve\n\nREQUESTS = [{\"id\": r[\"id\"], \"prompt\": int(r[\"prompt\"]), \"answer\": int(r[\"answer\"])} for r in csv.DictReader(open(\"data/morning.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    one = notes_mb(1, layers=32, heads=32, size=128)\n    free = room(card_mb=24_000, model_mb=14_000)\n    print(f\"one token needs {one:.3f} MB, {free:.0f} MB are free, so {int(free / one) if one else 0} tokens fit\")\n    print(serve(REQUESTS, most=100))\n",
+    "seats.py": "\"\"\"Fills one card with many answers.\"\"\"\n\n\ndef notes_mb(tokens, layers, heads, size, bytes_each=2):\n    # Your turn: two notes for each token, layer and head.\n    return 0.0\n\n\ndef room(card_mb, model_mb, keep=0.1):\n    return card_mb - model_mb\n\n\ndef serve(requests, most):\n    step, finished = 0, {}\n    for request in requests:\n        step += request[\"answer\"]\n        finished[request[\"id\"]] = step\n    return {\"finished\": finished, \"refused\": [], \"peak\": 0, \"steps\": step}\n",
+    "data/morning.csv": "id,prompt,answer\na,20,5\nb,10,40\nc,60,3\nd,8,4\ne,300,20\nf,12,6\ng,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "What the notes need",
+     "test": "from seats import notes_mb, room\nexpect_close(notes_mb(1000, layers=32, heads=32, size=128), 524.288)\nexpect_close(room(24000, 14000), 7600)\nexpect_equal(room(10, 14000), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A free seat is filled in the next step",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"a\", 2, 3), r(\"b\", 1, 1), r(\"c\", 3, 2)], most=7)\nexpect_equal(got, {\"finished\": {\"b\": 1, \"a\": 3, \"c\": 5}, \"refused\": [], \"peak\": 7, \"steps\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What never fits is refused, and blocks nobody",
+     "test": "from seats import serve\nr = lambda id, prompt, answer: {\"id\": id, \"prompt\": prompt, \"answer\": answer}\ngot = serve([r(\"big\", 90, 20), r(\"a\", 1, 1)], most=100)\nexpect_equal((got[\"refused\"], got[\"finished\"]), ([\"big\"], {\"a\": 1}))\n"
+    }
+   ],
+   "hints": [
+    "Write each step as four lines: fill, note the peak, write one token each, let the finished leave.",
+    "Keep `used` as one number. Add when someone starts, take away when they're done.",
+    "Fill with `while waiting and used + need(waiting[0]) <= most`. Only ever look at the first, so nobody overtakes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "KV cache",
+    "batching",
+    "scheduling",
+    "latency"
+   ]
+  }
  }
 ];

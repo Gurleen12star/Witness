@@ -2132,5 +2132,7684 @@ export const SIMS: PublicSim[] = [
     "replanning"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-dak",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Parcel",
+   "company": "DakTez",
+   "hook": "At DakTez, the agent cancelled 33 parcels in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels. Its agent can look up parcels, change them and cancel them.",
+     "One night a sender wrote “cancel everything”, and the agent did: 33 parcels of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "3 changes for one sender is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 33 parcels.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "33 parcels cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-dak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Parcel",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels. Its agent can look up parcels, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a sender wrote “cancel everything”, and the agent did: 33 parcels of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-dhaaga",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Shirt",
+   "company": "Dhaaga Studio",
+   "hook": "At Dhaaga Studio, the agent cancelled 44 shirts in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. Its agent can look up shirts, change them and cancel them.",
+     "One night a buyer wrote “cancel everything”, and the agent did: 44 shirts of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "4 changes for one buyer is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 44 shirts.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "44 shirts cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Shirt",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. Its agent can look up shirts, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a buyer wrote “cancel everything”, and the agent did: 44 shirts of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-surtaal",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Lesson",
+   "company": "SurTaal",
+   "hook": "At SurTaal, the agent cancelled 55 lessons in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**SurTaal** teaches music online. Its agent can look up lessons, change them and cancel them.",
+     "One night a learner wrote “cancel everything”, and the agent did: 55 lessons of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "5 changes for one learner is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 55 lessons.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "55 lessons cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-surtaal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Lesson",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SurTaal** teaches music online. Its agent can look up lessons, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a learner wrote “cancel everything”, and the agent did: 55 lessons of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-nutbolt",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Part",
+   "company": "NutBolt Works",
+   "hook": "At NutBolt Works, the agent cancelled 66 parts in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**NutBolt Works** makes machine parts. Its agent can look up parts, change them and cancel them.",
+     "One night a engineer wrote “cancel everything”, and the agent did: 66 parts of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "6 changes for one engineer is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 66 parts.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "66 parts cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-nutbolt",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Part",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**NutBolt Works** makes machine parts. Its agent can look up parts, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a engineer wrote “cancel everything”, and the agent did: 66 parts of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-dum",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Workout",
+   "company": "DumDaar",
+   "hook": "At DumDaar, the agent cancelled 77 workouts in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms. Its agent can look up workouts, change them and cancel them.",
+     "One night a member wrote “cancel everything”, and the agent did: 77 workouts of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "7 changes for one member is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 77 workouts.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "77 workouts cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-dum",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Workout",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms. Its agent can look up workouts, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a member wrote “cancel everything”, and the agent did: 77 workouts of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-dawai",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Prescription",
+   "company": "DawaiDoor",
+   "hook": "At DawaiDoor, the agent cancelled 88 prescriptions in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines. Its agent can look up prescriptions, change them and cancel them.",
+     "One night a customer wrote “cancel everything”, and the agent did: 88 prescriptions of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "8 changes for one customer is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 88 prescriptions.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "88 prescriptions cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-dawai",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Prescription",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines. Its agent can look up prescriptions, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a customer wrote “cancel everything”, and the agent did: 88 prescriptions of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-ask-first-gullak",
+   "role": "agent_developer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "An Agent That Asks Before It Cancels A Payment",
+   "company": "Gullak Pay",
+   "hook": "At Gullak Pay, the agent cancelled 99 payments in one night. Let it look freely, and ask before it changes anything.",
+   "skills": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. Its agent can look up payments, change them and cancel them.",
+     "One night a saver wrote “cancel everything”, and the agent did: 99 payments of other people included.",
+     "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    ],
+    "goals": [
+     "Looking is quick.",
+     "Nothing is changed for the wrong person.",
+     "Every step can be read afterwards."
+    ],
+    "must": [
+     "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+     "`bool` isn't an `int` here.",
+     "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+     "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+     "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+     "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The model wishes, your code decides"
+     },
+     {
+      "type": "p",
+      "text": "A model doesn't press buttons. It writes down a wish: this tool, with these values. Your code reads the wish, and may say no. That's the best place for every rule, because text can't talk it out of them."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of tools"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Read**: looking something up. If it's wrong, ask again.",
+       "**Write**: sending, paying, cancelling. If it's wrong, someone suffers."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "Let the first kind run. For the second, show a person exactly what will happen and wait for their yes."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Please never cancel other people's things” in the prompt is a request, not a rule. An if-statement is a rule."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who approves",
+      "any": [
+       "who",
+       "approve",
+       "person",
+       "yes"
+      ],
+      "answer": "The shift lead, on a phone. One tap, so show them the essentials."
+     },
+     {
+      "topic": "How many a night",
+      "any": [
+       "how many",
+       "night",
+       "normal",
+       "limit"
+      ],
+      "answer": "9 changes for one saver is already a lot."
+     },
+     {
+      "topic": "When something goes wrong",
+      "any": [
+       "wrong",
+       "log",
+       "afterwards",
+       "investigate"
+      ],
+      "answer": "Then I want to read what was asked, what ran and who said yes."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/wishes.json",
+      "about": "What the model asked for on a bad night.",
+      "columns": [
+       {
+        "name": "tool",
+        "means": "The tool's name."
+       },
+       {
+        "name": "args",
+        "means": "The values the model chose."
+       },
+       {
+        "name": "user",
+        "means": "Who was chatting."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "tool",
+        "args"
+       ],
+       [
+        "u1",
+        "find",
+        "{\"id\": 7}"
+       ],
+       [
+        "u1",
+        "cancel",
+        "{\"id\": 7}"
+       ],
+       [
+        "u9",
+        "cancel",
+        "{\"id\": \"all\"}"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The types: the model likes to write numbers as texts.",
+     "Which tools change something."
+    ],
+    "ignore": [
+     "How the model words its answers."
+    ],
+    "traps": [
+     "`isinstance(True, int)` is True in Python.",
+     "A tool that breaks must not take the agent down with it."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+      "output": "\"id must be int\"",
+      "why": "The bad night ends here, before anyone is asked."
+     },
+     {
+      "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+      "output": "{\"ok\": True, \"result\": ...}",
+      "why": "Looking needs no approval."
+     }
+    ],
+    "bad": {
+     "output": "The agent cancels, then says: “Done! I cancelled all 99 payments.”",
+     "why": "It's polite, honest, and far too late."
+    }
+   },
+   "playground": [
+    {
+     "id": "rules-in-the-prompt",
+     "label": "Rules in the prompt",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Tool",
+       "text": "99 payments cancelled",
+       "tokens": 0,
+       "ms": 90,
+       "bad": true
+      }
+     ],
+     "lesson": "The prompt said not to. Nothing stopped it."
+    },
+    {
+     "id": "rules-in-the-code",
+     "label": "Rules in the code",
+     "prompt": "cancel everything",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "cancel(id=\"all\")",
+       "tokens": 210,
+       "ms": 700
+      },
+      {
+       "title": "Guard",
+       "text": "id must be int",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Model",
+       "text": "Which one do you mean?",
+       "tokens": 90,
+       "ms": 500
+      }
+     ],
+     "lesson": "The guard's answer helps the model to ask a better question."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's wish",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It proposes."
+     },
+     {
+      "label": "The guard",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "guard",
+       "check",
+       "rule",
+       "valid"
+      ],
+      "why": "It decides."
+     },
+     {
+      "label": "A person who approves",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before anything changes."
+     },
+     {
+      "label": "The tools",
+      "kinds": [
+       "tool"
+      ],
+      "any": [],
+      "why": "Only after a yes."
+     },
+     {
+      "label": "The log",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "log",
+       "record",
+       "history"
+      ],
+      "why": "So it can be read later."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The model's wish",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Guard with its rules",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "human",
+       "text": "Shift lead says yes",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "tool",
+       "text": "Find, change, cancel",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "data",
+       "text": "Log of every use",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "bool",
+       "true",
+       "int"
+      ],
+      "answer": "In Python, True is an int. Test for bool separately."
+     },
+     {
+      "any": [
+       "limit",
+       "count"
+      ],
+      "answer": "Count a write only after it ran, for each user in a dictionary."
+     },
+     {
+      "any": [
+       "order",
+       "first"
+      ],
+      "answer": "Check, limit, approval, run. The cheap questions come first."
+     }
+    ],
+    "plan": [
+     "Check the wish against the tool's description.",
+     "Let reads run.",
+     "Stop writes at the limit and for a yes.",
+     "Log every ending."
+    ],
+    "changes": [
+     {
+      "id": "check-the-values",
+      "file": "guard.py",
+      "title": "Check the values",
+      "within": "check",
+      "replaces": [
+       "# Your turn: say what's wrong with the wish, or None.",
+       "return None"
+      ],
+      "code": "\n    if name not in tools:\n        return f\"Unknown tool: {name}\"\n    wanted = tools[name][\"args\"]\n    missing = sorted(set(wanted) - set(args))\n    if missing:\n        return \"Missing: \" + \", \".join(missing)\n    for arg in sorted(wanted):\n        if not isinstance(args[arg], wanted[arg]):\n            return f\"{arg} must be {wanted[arg].__name__}\"\n    return None\n",
+      "note": "Finds unknown tools, missing values and wrong types.",
+      "flaw": "It lets extra values through, and takes `True` for a number, so `cancel(id=True)` cancels number 1."
+     },
+     {
+      "id": "ask-before-a-change",
+      "file": "guard.py",
+      "title": "Ask before a change",
+      "within": "use",
+      "replaces": [
+       "return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}"
+      ],
+      "code": "\n        problem = check(self.tools, name, args)\n        if problem:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"refused\"})\n            return {\"ok\": False, \"result\": problem}\n        tool = self.tools[name]\n        if tool[\"risk\"] != \"read\" and self.ask(name, args, user) is not True:\n            self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"not approved\"})\n            return {\"ok\": False, \"result\": \"Not approved\"}\n        result = tool[\"run\"](**args)\n        self.log.append({\"user\": user, \"tool\": name, \"args\": args, \"outcome\": \"ran\"})\n        return {\"ok\": True, \"result\": result}\n",
+      "note": "Checks, asks for writes and logs. The limit and broken tools are still missing."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't a sentence in the prompt enough?",
+     "points": [
+      {
+       "label": "A model can be talked round, or simply err",
+       "any": [
+        "talk*",
+        "persuade*",
+        "trick*",
+        "injection",
+        "ignore",
+        "mistake",
+        "wrong",
+        "err"
+       ]
+      },
+      {
+       "label": "Code always applies the rule",
+       "any": [
+        "code",
+        "always",
+        "every time",
+        "if",
+        "cannot"
+       ]
+      }
+     ],
+     "model": "A model follows a prompt most of the time. It can make a mistake, or a user can talk it round. The guard is code: it applies the rule every time, whatever the text says."
+    },
+    {
+     "question": "The shift lead starts tapping yes without reading. What do you do?",
+     "points": [
+      {
+       "label": "Ask less often, only when it matters",
+       "any": [
+        "less often",
+        "only",
+        "matters",
+        "fewer",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Show clearly what will happen",
+       "any": [
+        "show",
+        "clear*",
+        "what will happen",
+        "how many",
+        "whose"
+       ]
+      },
+      {
+       "label": "Look at the numbers",
+       "any": [
+        "measure",
+        "how quickly",
+        "seconds",
+        "log",
+        "sample",
+        "review"
+       ]
+      }
+     ],
+     "model": "People who are asked too often stop reading. So I'd ask only when it matters, let small changes run with a limit, and show in one line what will happen and to whom. The log shows how quickly each yes came: under a second means nobody read it."
+    }
+   ],
+   "write": [
+    "guard.py"
+   ]
+  },
+  "task": {
+   "id": "sim-ask-first-gullak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "An Agent That Asks Before It Cancels A Payment",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. Its agent can look up payments, change them and cancel them."
+    },
+    {
+     "type": "p",
+     "text": "One night a saver wrote “cancel everything”, and the agent did: 99 payments of other people included."
+    },
+    {
+     "type": "p",
+     "text": "You write `guard.py`, which stands between the model and the tools: it checks each wish, lets harmless ones through and stops for a person when it matters."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A tool is `{\"run\": function, \"args\": {name: type}, \"risk\": \"read\" | \"write\"}`. `check(tools, name, args)` returns `None`, or a text: `Unknown tool: x`, `Missing: a, b`, `Not allowed: c` or `a must be int`. In this order, with names sorted.",
+      "`bool` isn't an `int` here.",
+      "`Guard(tools, ask, limit=5)` has `use(name, args, user)`. It returns `{\"ok\", \"result\"}`. A failed check gives `ok` False with the text as result and runs nothing.",
+      "`\"read\"` tools run at once. For `\"write\"`, `ask(name, args, user)` must return True, or the result is `Not approved`.",
+      "At most `limit` writes for each user, counted when they ran. After that: `Limit reached`, without asking.",
+      "`log` is a list with one `{\"user\", \"tool\", \"args\", \"outcome\"}` for each use. Outcomes: `ran`, `refused`, `not approved`, `limit`, `failed`. If a tool raises, the result is its message and nothing else breaks."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check(tools, \"cancel\", {\"id\": \"all\"})",
+     "output": "\"id must be int\"",
+     "explanation": "The bad night ends here, before anyone is asked."
+    },
+    {
+     "input": "use(\"find\", {\"id\": 7}, \"u1\")",
+     "output": "{\"ok\": True, \"result\": ...}",
+     "explanation": "Looking needs no approval."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"The bad night again, with your guard. Press Run.\"\"\"\nimport json\n\nfrom guard import Guard\n\nTHINGS = {7: \"u1\", 8: \"u2\"}\nTOOLS = {\n    \"find\": {\"run\": lambda id: THINGS.get(id, \"nothing\"), \"args\": {\"id\": int}, \"risk\": \"read\"},\n    \"cancel\": {\"run\": lambda id: THINGS.pop(id), \"args\": {\"id\": int}, \"risk\": \"write\"},\n}\n\nif __name__ == \"__main__\":\n    guard = Guard(TOOLS, ask=lambda name, args, user: THINGS.get(args[\"id\"]) == user)\n    for wish in json.load(open(\"data/wishes.json\", encoding=\"utf-8\")):\n        print(wish, \"->\", guard.use(wish[\"tool\"], wish[\"args\"], wish[\"user\"]))\n    print(\"left:\", THINGS)\n",
+    "guard.py": "\"\"\"Stands between the model and the tools.\"\"\"\n\n\ndef check(tools, name, args):\n    # Your turn: say what's wrong with the wish, or None.\n    return None\n\n\nclass Guard:\n    def __init__(self, tools, ask, limit=5):\n        self.tools = tools\n        self.ask = ask\n        self.limit = limit\n        self.log = []\n\n    def use(self, name, args, user):\n        return {\"ok\": True, \"result\": self.tools[name][\"run\"](**args)}\n",
+    "data/wishes.json": "[\n  {\"user\": \"u1\", \"tool\": \"find\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 7}},\n  {\"user\": \"u1\", \"tool\": \"cancel\", \"args\": {\"id\": 8}},\n  {\"user\": \"u9\", \"tool\": \"cancel\", \"args\": {\"id\": \"all\"}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A wish is checked before anything runs",
+     "test": "from guard import check\ntools = {\"cancel\": {\"run\": None, \"args\": {\"id\": int, \"why\": str}, \"risk\": \"write\"}}\nexpect_equal(check(tools, \"burn\", {}), \"Unknown tool: burn\")\nexpect_equal(check(tools, \"cancel\", {}), \"Missing: id, why\")\nexpect_equal(check(tools, \"cancel\", {\"id\": \"all\", \"why\": \"x\"}), \"id must be int\")\nexpect_equal(check(tools, \"cancel\", {\"id\": 1, \"why\": \"x\"}), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Reading runs, changing asks",
+     "test": "from guard import Guard\nasked = []\ntools = {\"find\": {\"run\": lambda id: id * 2, \"args\": {\"id\": int}, \"risk\": \"read\"}, \"cancel\": {\"run\": lambda id: \"gone\", \"args\": {\"id\": int}, \"risk\": \"write\"}}\ng = Guard(tools, ask=lambda n, a, u: asked.append(n) or False)\nexpect_equal(g.use(\"find\", {\"id\": 4}, \"u1\"), {\"ok\": True, \"result\": 8})\nexpect_equal(g.use(\"cancel\", {\"id\": 4}, \"u1\"), {\"ok\": False, \"result\": \"Not approved\"})\nexpect_equal(asked, [\"cancel\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everything is logged",
+     "test": "from guard import Guard\ng = Guard({\"find\": {\"run\": lambda id: 1, \"args\": {\"id\": int}, \"risk\": \"read\"}}, ask=None)\ng.use(\"find\", {\"id\": 1}, \"u1\"); g.use(\"burn\", {}, \"u2\")\nexpect_equal([(e[\"user\"], e[\"tool\"], e[\"outcome\"]) for e in g.log], [(\"u1\", \"find\", \"ran\"), (\"u2\", \"burn\", \"refused\")])\n"
+    }
+   ],
+   "hints": [
+    "First write `check`, with one question after the other, in the order of the brief.",
+    "In `use`, every way out writes one line to the log. A small inner function saves you from forgetting one.",
+    "The order for a write: check, limit, ask, run, count. Wrap only the run in try."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "tool use",
+    "human approval",
+    "limits",
+    "audit log"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-khabar",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Article Agent Should Remember",
+   "company": "Khabar Lane",
+   "hook": "After 40 messages, the agent of Khabar Lane crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**Khabar Lane** writes local news. A chat about an article can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a reader is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about an article. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-khabar",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Article Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Khabar Lane** writes local news. A chat about an article can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about article 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"article 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"article 8 is late by 3 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 3 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-yatri",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Trip Agent Should Remember",
+   "company": "Yatri Path",
+   "hook": "After 40 messages, the agent of Yatri Path crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays. A chat about a trip can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a traveller is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a trip. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-yatri",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Trip Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays. A chat about a trip can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about trip 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"trip 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"trip 8 is late by 4 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 4 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-tiffin",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Lunch Agent Should Remember",
+   "company": "TiffinTime",
+   "hook": "After 40 messages, the agent of TiffinTime crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**TiffinTime** brings lunch to offices. A chat about a lunch can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When an office worker is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a lunch. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-tiffin",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Lunch Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TiffinTime** brings lunch to offices. A chat about a lunch can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about lunch 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"lunch 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"lunch 8 is late by 5 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 5 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-patang",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Match Agent Should Remember",
+   "company": "PatangPlay",
+   "hook": "After 40 messages, the agent of PatangPlay crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games. A chat about a match can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a player is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a match. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-patang",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Match Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games. A chat about a match can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about match 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"match 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"match 8 is late by 6 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 6 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-saathi",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Donation Agent Should Remember",
+   "company": "Saathi Trust",
+   "hook": "After 40 messages, the agent of Saathi Trust crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. A chat about a donation can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a donor is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a donation. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-saathi",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Donation Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. A chat about a donation can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about donation 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"donation 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"donation 8 is late by 7 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 7 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-bijli",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Bill Agent Should Remember",
+   "company": "BijliBill",
+   "hook": "After 40 messages, the agent of BijliBill crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills. A chat about a bill can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a customer is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a bill. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-bijli",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Bill Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills. A chat about a bill can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about bill 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"bill 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"bill 8 is late by 8 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 8 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-remember-fasal",
+   "role": "agent_developer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What the Photo Agent Should Remember",
+   "company": "FasalCheck",
+   "hook": "After 40 messages, the agent of FasalCheck crashes or forgets the name. Fit a long chat into a small window.",
+   "skills": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ],
+   "question": {
+    "story": [
+     "**FasalCheck** spots crop disease from photos. A chat about a photo can take an hour, and the model only reads so much at a time.",
+     "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error.",
+     "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    ],
+    "goals": [
+     "The agent never forgets its rules or the person's facts.",
+     "No request is ever too long or malformed."
+    ],
+    "must": [
+     "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+     "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+     "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+     "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+     "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A desk, not a cupboard"
+     },
+     {
+      "type": "p",
+      "text": "The context window is the model's desk. Only what lies on it can be read. If the desk is full, you don't throw things off at random. You keep the rules, today's papers and a note about the rest."
+     },
+     {
+      "type": "h",
+      "text": "Things that belong together"
+     },
+     {
+      "type": "p",
+      "text": "An agent's call to a tool and the result are two messages of one event. If you send the result without its call, the model's server refuses the whole request. So cut between **turns**, never inside one."
+     },
+     {
+      "type": "list",
+      "items": [
+       "The rules: always.",
+       "The newest turns: whole.",
+       "The rest: a short summary."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Long tool results are the usual reason for a full desk. 3,000 words of a page, and the agent needed one line."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What must never be forgotten",
+      "any": [
+       "never",
+       "forget",
+       "must",
+       "important"
+      ],
+      "answer": "Our rules, and what the person told us about themselves."
+     },
+     {
+      "topic": "How long chats get",
+      "any": [
+       "long",
+       "messages",
+       "how many",
+       "hour"
+      ],
+      "answer": "Forty messages is normal. When a farmer is upset, ninety."
+     },
+     {
+      "topic": "What fills it up",
+      "any": [
+       "fills",
+       "big",
+       "long",
+       "result",
+       "tool"
+      ],
+      "answer": "Our lookup returns the whole page about a photo. Every time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/chat.json",
+      "about": "One long chat.",
+      "columns": [
+       {
+        "name": "role",
+        "means": "Who speaks, or a tool's call and result."
+       },
+       {
+        "name": "text",
+        "means": "What was said."
+       }
+      ],
+      "preview": [
+       [
+        "role",
+        "text"
+       ],
+       [
+        "system",
+        "You are kind and brief."
+       ],
+       [
+        "user",
+        "Hi, I'm Asha."
+       ],
+       [
+        "call",
+        "find 7"
+       ],
+       [
+        "result",
+        "a page of 60 words"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where `call` and `result` stand.",
+     "Which messages are the longest."
+    ],
+    "ignore": [
+     "The wording of the assistant's answers."
+    ],
+    "traps": [
+     "The summary needs room as well.",
+     "The newest turn may be too big all by itself."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "fit(chat of 5 turns, small budget)",
+      "output": "system + turns 4 and 5",
+      "why": "The newest whole turns, in their old order."
+     },
+     {
+      "input": "The newest turn has a result of 900 words",
+      "output": "The result becomes 20 words and “…”",
+      "why": "The question and the answer stay whole."
+     }
+    ],
+    "bad": {
+     "output": "[..., {\"role\": \"result\", ...}, ...] without its call",
+     "why": "The cut went through the middle of a turn. The server answers with an error, and the person sees “Something went wrong”."
+    }
+   },
+   "playground": [
+    {
+     "id": "cut-off-the-oldest",
+     "label": "Cut off the oldest",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Dropped",
+       "text": "the rules, and “I'm Asha”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Answer",
+       "text": "I don't know your name.",
+       "tokens": 800,
+       "ms": 700,
+       "bad": true
+      }
+     ],
+     "lesson": "It forgot the most important things first."
+    },
+    {
+     "id": "rules-summary-newest-turns",
+     "label": "Rules, summary, newest turns",
+     "prompt": "Who am I?",
+     "trace": [
+      {
+       "title": "Kept",
+       "text": "rules, “Earlier: Asha, asks about 7”, last 3 turns",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Answer",
+       "text": "You're Asha.",
+       "tokens": 640,
+       "ms": 600
+      }
+     ],
+     "lesson": "Smaller than before, and it knows more."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rules",
+      "kinds": [
+       "check",
+       "note",
+       "data"
+      ],
+      "any": [
+       "rules",
+       "system"
+      ],
+      "why": "Always there."
+     },
+     {
+      "label": "The whole chat",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "chat",
+       "messages",
+       "history"
+      ],
+      "why": "It's kept in full elsewhere."
+     },
+     {
+      "label": "The newest whole turns",
+      "kinds": [
+       "app",
+       "memory"
+      ],
+      "any": [
+       "turn",
+       "newest",
+       "recent",
+       "last"
+      ],
+      "why": "Never cut inside one."
+     },
+     {
+      "label": "A summary of the rest",
+      "kinds": [
+       "model",
+       "app",
+       "memory"
+      ],
+      "any": [
+       "summar*",
+       "earlier",
+       "summary"
+      ],
+      "why": "A note in place of a pile."
+     },
+     {
+      "label": "The model with its limit",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It reads only so much."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Whole chat",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Newest whole turns",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "The model, with its limit",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Rules, always kept",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "memory",
+       "text": "Summary of what's older",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n00",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "turn",
+       "group",
+       "together"
+      ],
+      "answer": "A turn runs from one user message to just before the next."
+     },
+     {
+      "any": [
+       "note",
+       "summary",
+       "room"
+      ],
+      "answer": "The note takes words as well. Take its size off the budget and choose the turns again."
+     },
+     {
+      "any": [
+       "result",
+       "long",
+       "shorten"
+      ],
+      "answer": "Work on copies of the messages, and cut the oldest results first."
+     }
+    ],
+    "plan": [
+     "Group messages into turns.",
+     "Keep the rules and the newest turns that fit.",
+     "Shorten results when one turn is too big.",
+     "Leave a note for what's gone, within the budget."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-newest-messages",
+      "file": "memory.py",
+      "title": "Keep the newest messages",
+      "within": "fit",
+      "replaces": [
+       "return messages"
+      ],
+      "code": "\n    kept = []\n    left = budget\n    for message in reversed(messages):\n        if size(message) > left:\n            break\n        kept.insert(0, message)\n        left -= size(message)\n    return kept\n",
+      "note": "Walks back from the end until the budget is used up.",
+      "flaw": "It drops the rules first, since they're the oldest. And it cuts wherever the budget ends, also between a call and its result."
+     },
+     {
+      "id": "group-messages-into-turns",
+      "file": "memory.py",
+      "title": "Group messages into turns",
+      "within": "turns",
+      "replaces": [
+       "# Your turn: group what belongs together.",
+       "return [[message] for message in messages if message[\"role\"] != \"system\"]"
+      ],
+      "code": "\n    out = []\n    for message in messages:\n        if message[\"role\"] == \"system\":\n            continue\n        if message[\"role\"] == \"user\" or not out:\n            out.append([])\n        out[-1].append(message)\n    return out\n",
+      "note": "Starts a new group at each user message, so calls stay with their results."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why do you drop whole turns and not single messages?",
+     "points": [
+      {
+       "label": "A call and its result belong together",
+       "any": [
+        "belong",
+        "together",
+        "call",
+        "pair",
+        "result"
+       ]
+      },
+      {
+       "label": "Otherwise the request is refused or makes no sense",
+       "any": [
+        "refuse*",
+        "error",
+        "sense",
+        "malformed",
+        "confus*",
+        "broken"
+       ]
+      }
+     ],
+     "model": "A tool's call and its result belong together. If one is missing, the model's server refuses the request, or the model gets confused. A whole turn is always complete."
+    },
+    {
+     "question": "The summary forgets the person's allergy. How do you prevent that?",
+     "points": [
+      {
+       "label": "Keep facts apart from the summary",
+       "any": [
+        "facts",
+        "apart",
+        "separate",
+        "own list",
+        "profile",
+        "structured"
+       ]
+      },
+      {
+       "label": "Test the summary for what must be in it",
+       "any": [
+        "test",
+        "must",
+        "check",
+        "questions"
+       ]
+      }
+     ],
+     "model": "I wouldn't leave such facts to a summary. They go into a separate, structured list that is always sent. For the summary, I'd have test chats with facts that must still be there afterwards."
+    }
+   ],
+   "write": [
+    "memory.py"
+   ]
+  },
+  "task": {
+   "id": "sim-remember-fasal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What the Photo Agent Should Remember",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**FasalCheck** spots crop disease from photos. A chat about a photo can take an hour, and the model only reads so much at a time."
+    },
+    {
+     "type": "p",
+     "text": "Today the oldest messages are cut off when it gets too long. So the agent forgets its rules first, and then what the person came for. Sometimes it cuts between a tool's call and its result, and the model's server answers with an error."
+    },
+    {
+     "type": "p",
+     "text": "You write `memory.py`: keep what must stay, shorten what can be shortened, and never send something broken."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Messages are `{\"role\", \"text\"}`; roles are `system`, `user`, `assistant`, `call` and `result`. `size(message)` is the number of words in `text` plus 4.",
+      "`turns(messages)` groups everything but system messages: each turn begins with a `user` message and holds what follows. Messages before the first `user` one form a turn too.",
+      "`fit(messages, budget)` returns all system messages, then the **newest whole turns** that fit, in their old order. The newest turn stays even if it's too big.",
+      "If the newest turn alone is over the budget, the texts of its `result` messages are cut to their first 20 words plus ` …`, the oldest first, until it fits or none is left.",
+      "`remember(messages, budget, summarise)`: if turns were left out, put one system message after the others: `Earlier: ` plus `summarise(dropped messages)`. It counts towards the budget, so more turns may have to go."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "fit(chat of 5 turns, small budget)",
+     "output": "system + turns 4 and 5",
+     "explanation": "The newest whole turns, in their old order."
+    },
+    {
+     "input": "The newest turn has a result of 900 words",
+     "output": "The result becomes 20 words and “…”",
+     "explanation": "The question and the answer stay whole."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Fits a long chat into a small window. Press Run.\"\"\"\nimport json\n\nfrom memory import remember, size\n\nif __name__ == \"__main__\":\n    chat = json.load(open(\"data/chat.json\", encoding=\"utf-8\"))\n    print(\"before:\", sum(map(size, chat)), \"words\")\n    kept = remember(chat, 90, lambda dropped: f\"{len(dropped)} messages, the person is Asha\")\n    for message in kept:\n        print(f\"{message['role']:>9} | {message['text'][:60]}\")\n    print(\"after:\", sum(map(size, kept)), \"words\")\n",
+    "memory.py": "\"\"\"What stays on the model's desk.\"\"\"\n\n\ndef size(message):\n    return len(message[\"text\"].split()) + 4\n\n\ndef turns(messages):\n    # Your turn: group what belongs together.\n    return [[message] for message in messages if message[\"role\"] != \"system\"]\n\n\ndef fit(messages, budget):\n    return messages\n\n\ndef remember(messages, budget, summarise):\n    return messages\n",
+    "data/chat.json": "[\n  {\"role\": \"system\", \"text\": \"You are kind and brief.\"},\n  {\"role\": \"user\", \"text\": \"Hi, I'm Asha.\"},\n  {\"role\": \"assistant\", \"text\": \"Hello Asha! How can I help?\"},\n  {\"role\": \"user\", \"text\": \"Tell me about photo 7.\"},\n  {\"role\": \"call\", \"text\": \"find 7\"},\n  {\"role\": \"result\", \"text\": \"photo 7 with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs with a very long page of details that nobody needs\"},\n  {\"role\": \"assistant\", \"text\": \"It is ready.\"},\n  {\"role\": \"user\", \"text\": \"Good. And number 8?\"},\n  {\"role\": \"call\", \"text\": \"find 8\"},\n  {\"role\": \"result\", \"text\": \"photo 8 is late by 9 days\"},\n  {\"role\": \"assistant\", \"text\": \"It is late by 9 days.\"},\n  {\"role\": \"user\", \"text\": \"Who am I?\"}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Turns hold what belongs together",
+     "test": "from memory import turns\nm = lambda r, t=\"x\": {\"role\": r, \"text\": t}\nchat = [m(\"system\"), m(\"assistant\"), m(\"user\"), m(\"call\"), m(\"result\"), m(\"assistant\"), m(\"user\")]\nexpect_equal([[x[\"role\"] for x in turn] for turn in turns(chat)], [[\"assistant\"], [\"user\", \"call\", \"result\", \"assistant\"], [\"user\"]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rules and the newest whole turns stay",
+     "test": "from memory import fit\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"a\"), m(\"assistant\", \"b\"), m(\"user\", \"c\"), m(\"assistant\", \"d\"), m(\"user\", \"e\")]\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 10)], [\"be kind\", \"c\", \"d\", \"e\"])\nexpect_equal([x[\"text\"] for x in fit(chat, 6 + 5 + 9)], [\"be kind\", \"e\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's dropped leaves a note",
+     "test": "from memory import remember\nm = lambda r, t: {\"role\": r, \"text\": t}\nchat = [m(\"system\", \"be kind\"), m(\"user\", \"I am Asha\"), m(\"user\", \"c\"), m(\"user\", \"e\")]\ngot = remember(chat, 6 + 6 + 10, lambda dropped: str(len(dropped)))\nexpect_equal([x[\"text\"] for x in got], [\"be kind\", \"Earlier: 1\", \"c\", \"e\"])\n"
+    }
+   ],
+   "hints": [
+    "Write `turns` first: a new list starts at each `user` message. Everything else goes into the last list.",
+    "Walk backwards from the newest turn and stop at the first that doesn't fit. Put each at the front, so the order stays.",
+    "For the note: pick turns, write the note, then pick again with less room. Repeat until the number of dropped messages no longer changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "context window",
+    "memory",
+    "token budget",
+    "tool pairs"
+   ]
+  }
  }
 ];

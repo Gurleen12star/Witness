@@ -1885,5 +1885,7663 @@ export const SIMS: PublicSim[] = [
     "data quality"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-arogya",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Visits, the Bank Another",
+   "company": "Arogya Desk",
+   "hook": "₹5480 are missing at Arogya Desk, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. Each evening, the app adds up what patients paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹36000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹30520",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-arogya",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Visits, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. Each evening, the app adds up what patients paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,40000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,39200\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-track",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Tickets, the Bank Another",
+   "company": "TrackMitra",
+   "hook": "₹8220 are missing at TrackMitra, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. Each evening, the app adds up what travellers paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹54000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹45780",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-track",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Tickets, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. Each evening, the app adds up what travellers paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,60000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,58800\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-hostel",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Rooms, the Bank Another",
+   "company": "HostelHub",
+   "hook": "₹12330 are missing at HostelHub, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. Each evening, the app adds up what tenants paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹81000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹68670",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-hostel",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Rooms, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. Each evening, the app adds up what tenants paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,90000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,88200\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-pedal",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Rides, the Bank Another",
+   "company": "PedalPur",
+   "hook": "₹5480 are missing at PedalPur, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. Each evening, the app adds up what riders paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹36000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹30520",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-pedal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Rides, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. Each evening, the app adds up what riders paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,40000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,39200\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-dhaaga",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Shirts, the Bank Another",
+   "company": "Dhaaga Studio",
+   "hook": "₹5480 are missing at Dhaaga Studio, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. Each evening, the app adds up what buyers paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹36000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹30520",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Shirts, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. Each evening, the app adds up what buyers paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,40000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,39200\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-dawai",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Prescriptions, the Bank Another",
+   "company": "DawaiDoor",
+   "hook": "₹10960 are missing at DawaiDoor, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines. Each evening, the app adds up what customers paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹72000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹61040",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-dawai",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Prescriptions, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines. Each evening, the app adds up what customers paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,80000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,78400\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-two-books-saathi",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The App Says One Total for Donations, the Bank Another",
+   "company": "Saathi Trust",
+   "hook": "₹9590 are missing at Saathi Trust, or are they? Match both lists line by line and explain every rupee.",
+   "skills": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. Each evening, the app adds up what donors paid, and the bank adds up what arrived. The two never agree.",
+     "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money.",
+     "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    ],
+    "goals": [
+     "Every rupee of the difference has a name.",
+     "People only look at what a program can't explain."
+    ],
+    "must": [
+     "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+     "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+     "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+     "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+     "The parts always add up to the gap. `only bank` counts negative.",
+     "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Money isn't a decimal number"
+     },
+     {
+      "type": "p",
+      "text": "In a computer, 0.1 + 0.2 is 0.30000000000000004. With millions of payments, that adds up. So count paise, as whole numbers, and write rupees only at the end."
+     },
+     {
+      "type": "h",
+      "text": "Two lists, three piles"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**In both**: compare amount and day.",
+       "**Only in the app**: promised, and never arrived.",
+       "**Only at the bank**: arrived, and nobody knows for what."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "A sum that has to work out"
+     },
+     {
+      "type": "formula",
+      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+     },
+     {
+      "type": "p",
+      "text": "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't match by amount alone. Forty people paid ₹199 today."
+     }
+    ],
+    "client": [
+     {
+      "topic": "The fee",
+      "any": [
+       "fee",
+       "charge",
+       "bank takes",
+       "per cent"
+      ],
+      "answer": "The bank keeps 2% of each payment and tells nobody."
+     },
+     {
+      "topic": "Late payments",
+      "any": [
+       "late",
+       "midnight",
+       "days",
+       "weekend"
+      ],
+      "answer": "What's paid at night or on Saturday arrives up to three days later. That's normal."
+     },
+     {
+      "topic": "What finance wants",
+      "any": [
+       "finance",
+       "want",
+       "need",
+       "look"
+      ],
+      "answer": "A list of cases for a person, and the largest first."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/app.csv and data/bank.csv",
+      "about": "The same week from both sides.",
+      "columns": [
+       {
+        "name": "ref",
+        "means": "The payment's number."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In paise."
+       }
+      ],
+      "preview": [
+       [
+        "ref",
+        "day",
+        "amount"
+       ],
+       [
+        "p1",
+        "3",
+        "50000"
+       ],
+       [
+        "p2",
+        "3",
+        "19900"
+       ],
+       [
+        "p3",
+        "4",
+        "120000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Refs that appear twice.",
+     "Whether the difference is always the same share."
+    ],
+    "ignore": [
+     "The order of the rows. Each side sorts as it likes."
+    ],
+    "traps": [
+     "Someone pays twice with one number: two rows, one ref.",
+     "Rounding halves: 2% of ₹1.25 is 2.5 paise."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "app 50000, bank 49000, same day",
+      "output": "\"fee\"",
+      "why": "2% of ₹500 are ₹10."
+     },
+     {
+      "input": "app 19900 on day 3, bank 19900 on day 5",
+      "output": "\"late\"",
+      "why": "The money is there. No reason to call anyone."
+     }
+    ],
+    "bad": {
+     "output": "“It's roughly the fees.”",
+     "why": "Roughly the fees, and one payment of ₹1,200 that never arrived."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-the-totals",
+     "label": "Compare the totals",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "App",
+       "text": "₹63000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Bank",
+       "text": "₹53410",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Finance",
+       "text": "two days of searching",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Two numbers tell you that something's off, and not what."
+    },
+    {
+     "id": "match-line-by-line",
+     "label": "Match line by line",
+     "prompt": "Is everything there?",
+     "trace": [
+      {
+       "title": "Fees",
+       "text": "explain most of it",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Late",
+       "text": "arrived by Tuesday",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "To check",
+       "text": "2 payments",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Ten minutes for a person, and every rupee has a name."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both lists",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The app's and the bank's."
+     },
+     {
+      "label": "Pairs by reference",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "match",
+       "ref",
+       "reference"
+      ],
+      "why": "Not by amount."
+     },
+     {
+      "label": "A name for each difference",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "fee",
+       "late",
+       "wrong",
+       "name",
+       "explain"
+      ],
+      "why": "So nobody has to guess."
+     },
+     {
+      "label": "A sum that works out",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "add up",
+       "sum",
+       "gap",
+       "equal"
+      ],
+      "why": "Or something was overlooked."
+     },
+     {
+      "label": "Finance, for the rest",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "The largest first."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "App list and bank list",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Match by reference",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Fee, late or wrong?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Parts add up to the gap",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finance checks the rest",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same ref",
+       "repeat"
+      ],
+      "answer": "Keep a list for each ref, and take one partner out for each app row."
+     },
+     {
+      "any": [
+       "round",
+       "half",
+       "fee"
+      ],
+      "answer": "Python's round() sends halves to the even number. Add half and cut off instead."
+     }
+    ],
+    "plan": [
+     "Write money properly.",
+     "Pair by ref, one at a time.",
+     "Name each difference.",
+     "Add up, and check the sum.",
+     "List what a person must see."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows",
+      "file": "match.py",
+      "title": "Pair the rows",
+      "within": "match",
+      "replaces": [
+       "return [], list(app), list(bank)"
+      ],
+      "code": "\n    by_ref = {row[\"ref\"]: row for row in bank}\n    pairs = [(row, by_ref[row[\"ref\"]]) for row in app if row[\"ref\"] in by_ref]\n    only_app = [row for row in app if row[\"ref\"] not in by_ref]\n    seen = {row[\"ref\"] for row in app}\n    return pairs, only_app, [row for row in bank if row[\"ref\"] not in seen]\n",
+      "note": "Looks up each app row's partner by its ref.",
+      "flaw": "A dictionary keeps only one bank row for each ref. If someone paid twice, one row disappears without a word, and the sum no longer works out."
+     },
+     {
+      "id": "write-rupees",
+      "file": "match.py",
+      "title": "Write rupees",
+      "within": "rupees",
+      "replaces": [
+       "# Your turn: ₹1,234.50 and -₹5.00.",
+       "return str(paise)"
+      ],
+      "code": "\n    sign = \"-\" if paise < 0 else \"\"\n    whole, rest = divmod(abs(paise), 100)\n    return f\"{sign}₹{whole:,}.{rest:02d}\"\n",
+      "note": "Splits paise into rupees and the rest, with the sign in front."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you know that your report is complete?",
+     "points": [
+      {
+       "label": "The parts add up to the gap",
+       "any": [
+        "add up",
+        "sum",
+        "gap",
+        "equal",
+        "works out"
+       ]
+      },
+      {
+       "label": "Every row is in exactly one pile",
+       "any": [
+        "every row",
+        "each row",
+        "exactly one",
+        "none is lost",
+        "pile"
+       ]
+      }
+     ],
+     "model": "Every row is in exactly one pile: paired, only app or only bank. And the parts add up to the gap, to the paisa. If a row were lost, the sum wouldn't work out."
+    },
+    {
+     "question": "The bank changes its fee to 1.8% and tells nobody. What happens?",
+     "points": [
+      {
+       "label": "Everything becomes “wrong” at once",
+       "any": [
+        "wrong",
+        "all",
+        "suddenly",
+        "at once",
+        "many"
+       ]
+      },
+      {
+       "label": "That's a sign in itself, so watch it",
+       "any": [
+        "watch",
+        "alarm",
+        "alert",
+        "same share",
+        "notice",
+        "pattern",
+        "count"
+       ]
+      },
+      {
+       "label": "The fee must be easy to change",
+       "any": [
+        "setting",
+        "change",
+        "one place",
+        "parameter",
+        "configur*"
+       ]
+      }
+     ],
+     "model": "Suddenly all payments count as wrong. That's good, for it gets noticed. I'd set an alarm for when the wrong ones suddenly jump, and look whether they all differ by the same share. The fee stands in one place, so it's quickly changed."
+    }
+   ],
+   "write": [
+    "match.py"
+   ]
+  },
+  "task": {
+   "id": "sim-two-books-saathi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The App Says One Total for Donations, the Bank Another",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. Each evening, the app adds up what donors paid, and the bank adds up what arrived. The two never agree."
+    },
+    {
+     "type": "p",
+     "text": "Finance spends two days a month on it. Usually it's harmless: a fee, a payment after midnight, a refund. Sometimes it's real money."
+    },
+    {
+     "type": "p",
+     "text": "You write `match.py`: pair what belongs together, name each difference, and add everything up so that nothing is left unexplained."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Money is in **paise**, whole numbers. App rows are `{\"ref\", \"day\", \"amount\"}`, bank rows the same. `rupees(paise)` gives text such as `₹1,234.50` and `-₹5.00`.",
+      "`match(app, bank)` pairs rows with the same `ref`. A `ref` may appear several times. Then pair them in order. It returns `(pairs, only_app, only_bank)`.",
+      "`explain(pair, fee=0.02)` returns `\"same\"`, `\"fee\"` if the bank has the amount minus the fee, rounded to whole paise (halves up), `\"late\"` if amounts agree and the bank's day is 1 to 3 days later, `\"late fee\"` for both, else `\"wrong\"`. The same day or earlier isn't late.",
+      "`report(app, bank)` returns `{\"app\", \"bank\", \"gap\", \"parts\"}`. `gap` is app − bank. `parts` maps `fee`, `wrong`, `only app` and `only bank` to their share of the gap, in paise, and leaves out those without rows.",
+      "The parts always add up to the gap. `only bank` counts negative.",
+      "`to_check(app, bank)` lists the refs that a person must look at: `wrong` and both `only`, largest amount in question first, ties by ref, without repeats."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "app 50000, bank 49000, same day",
+     "output": "\"fee\"",
+     "explanation": "2% of ₹500 are ₹10."
+    },
+    {
+     "input": "app 19900 on day 3, bank 19900 on day 5",
+     "output": "\"late\"",
+     "explanation": "The money is there. No reason to call anyone."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Where's the money? Press Run.\"\"\"\nimport csv\n\nfrom match import report, rupees, to_check\n\n\ndef read(path):\n    return [{\"ref\": r[\"ref\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(path, encoding=\"utf-8\"))]\n\n\nif __name__ == \"__main__\":\n    app, bank = read(\"data/app.csv\"), read(\"data/bank.csv\")\n    found = report(app, bank)\n    print(\"app\", rupees(found[\"app\"]), \" bank\", rupees(found[\"bank\"]), \" gap\", rupees(found[\"gap\"]))\n    for name, part in found[\"parts\"].items():\n        print(f\"  {name:<10}{rupees(part):>14}\")\n    print(\"to check:\", to_check(app, bank))\n",
+    "match.py": "\"\"\"Explains every rupee between two lists.\"\"\"\n\n\ndef rupees(paise):\n    # Your turn: ₹1,234.50 and -₹5.00.\n    return str(paise)\n\n\ndef match(app, bank):\n    return [], list(app), list(bank)\n\n\ndef explain(pair, fee=0.02):\n    return \"wrong\"\n\n\ndef report(app, bank):\n    return {\"app\": 0, \"bank\": 0, \"gap\": 0, \"parts\": {}}\n\n\ndef to_check(app, bank):\n    return []\n",
+    "data/app.csv": "ref,day,amount\np1,3,50000\np2,3,19900\np3,4,120000\np4,4,70000\np5,5,19900\np5,5,19900\np6,5,80000\n",
+    "data/bank.csv": "ref,day,amount\np5,5,19502\np1,3,49000\np2,5,19900\np4,7,68600\np5,5,19502\np6,5,8000\nx9,5,30000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rupees are written properly",
+     "test": "from match import rupees\nexpect_equal([rupees(x) for x in (123450, -500, 7, 0)], [\"₹1,234.50\", \"-₹5.00\", \"₹0.07\", \"₹0.00\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every difference has a name",
+     "test": "from match import explain\nrow = lambda day, amount: {\"ref\": \"a\", \"day\": day, \"amount\": amount}\ngot = [explain((row(3, 50000), row(d, x))) for d, x in ((3, 50000), (3, 49000), (5, 50000), (6, 49000), (3, 48000), (7, 50000))]\nexpect_equal(got, [\"same\", \"fee\", \"late\", \"late fee\", \"wrong\", \"wrong\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Rows are paired, one by one",
+     "test": "from match import match\nrow = lambda ref, amount: {\"ref\": ref, \"day\": 1, \"amount\": amount}\npairs, only_app, only_bank = match([row(\"a\", 1), row(\"b\", 2), row(\"a\", 3)], [row(\"a\", 4), row(\"c\", 5)])\nexpect_equal(([(x[\"amount\"], y[\"amount\"]) for x, y in pairs], [r[\"amount\"] for r in only_app], [r[\"amount\"] for r in only_bank]), ([(1, 4)], [2, 3], [5]))\n"
+    }
+   ],
+   "hints": [
+    "Collect the bank rows by ref in lists. Take the first out for each app row.",
+    "`explain` has two questions: is the amount the same or reduced by the fee? And is the day later? Combine the answers.",
+    "Work out the fee in whole numbers: (amount × 2 + 50) // 100 for 2%. Then no half gets lost."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "reconciliation",
+    "money",
+    "matching",
+    "reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-kheti",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Loans Keep KhetiFin Alive?",
+   "company": "KhetiFin",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-kheti",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Loans Keep KhetiFin Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,1500\nasha,8,1400\nasha,15,1550\nasha,22,-250\nravi,3,1000\nravi,30,1050\nravi,58,950\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-pathshala",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Classes Keep Pathshala Plus Alive?",
+   "company": "Pathshala Plus",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-pathshala",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Classes Keep Pathshala Plus Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,2100\nasha,8,1960\nasha,15,2170\nasha,22,-350\nravi,3,1400\nravi,30,1470\nravi,58,1330\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-surya",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Panels Keep SuryaGrid Alive?",
+   "company": "SuryaGrid",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-surya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Panels Keep SuryaGrid Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,2400\nasha,8,2240\nasha,15,2480\nasha,22,-400\nravi,3,1600\nravi,30,1680\nravi,58,1520\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-kaam",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Jobs Keep KaamKhoj Alive?",
+   "company": "KaamKhoj",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**KaamKhoj** matches people with jobs. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-kaam",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Jobs Keep KaamKhoj Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KaamKhoj** matches people with jobs. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,1500\nasha,8,1400\nasha,15,1550\nasha,22,-250\nravi,3,1000\nravi,30,1050\nravi,58,950\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-jal",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Deliveries Keep JalSeva Alive?",
+   "company": "JalSeva",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-jal",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Deliveries Keep JalSeva Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,2100\nasha,8,1960\nasha,15,2170\nasha,22,-350\nravi,3,1400\nravi,30,1470\nravi,58,1330\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-nutbolt",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Parts Keep NutBolt Works Alive?",
+   "company": "NutBolt Works",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**NutBolt Works** makes machine parts. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-nutbolt",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Parts Keep NutBolt Works Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**NutBolt Works** makes machine parts. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,1800\nasha,8,1680\nasha,15,1860\nasha,22,-300\nravi,3,1200\nravi,30,1260\nravi,58,1140\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-vital-few-patang",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Which Matches Keep PatangPlay Alive?",
+   "company": "PatangPlay",
+   "hook": "A list of 900 rows, and one question: what would we miss the most? Sort it into A, B and C, and find what's about to slip away.",
+   "skills": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games. Everyone treats all customers alike, since nobody knows who carries the company.",
+     "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months.",
+     "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    ],
+    "goals": [
+     "The team knows whom to call today.",
+     "No long table, just one page."
+    ],
+    "must": [
+     "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+     "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+     "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+     "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+     "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The vital few"
+     },
+     {
+      "type": "p",
+      "text": "In many companies, about a fifth of the customers bring four fifths of the money. The numbers are never exactly 80 and 20, but the shape is nearly always there: a few large ones, and a long tail."
+     },
+     {
+      "type": "h",
+      "text": "Classes"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A**: those who together bring the first 80%.",
+       "**B**: the next 15%.",
+       "**C**: the rest. Many, and small."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Away compared with whom?"
+     },
+     {
+      "type": "p",
+      "text": "Ten days without a visit means nothing for someone who comes monthly. For someone who comes daily, it's a goodbye. So compare each person with their own habit."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't tell C customers that they don't matter. Some of today's A were C last year."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What you'll do with it",
+      "any": [
+       "do",
+       "use",
+       "call",
+       "team",
+       "action"
+      ],
+      "answer": "Three people with phones. They can call ten a day."
+     },
+     {
+      "topic": "Refunds",
+      "any": [
+       "refund",
+       "back",
+       "negative"
+      ],
+      "answer": "They're in the list with a minus. Please count them."
+     },
+     {
+      "topic": "What 'away' means",
+      "any": [
+       "away",
+       "gone",
+       "slipping",
+       "inactive"
+      ],
+      "answer": "Some come daily, some monthly. You can't use one limit for all."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.csv",
+      "about": "Who paid what, and when.",
+      "columns": [
+       {
+        "name": "who",
+        "means": "The customer."
+       },
+       {
+        "name": "day",
+        "means": "A day number."
+       },
+       {
+        "name": "amount",
+        "means": "In rupees, refunds with a minus."
+       }
+      ],
+      "preview": [
+       [
+        "who",
+        "day",
+        "amount"
+       ],
+       [
+        "asha",
+        "1",
+        "900"
+       ],
+       [
+        "ravi",
+        "2",
+        "40"
+       ],
+       [
+        "asha",
+        "8",
+        "-100"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The totals, from the largest.",
+     "The gaps between the days of one person."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "Two purchases on one day are one visit.",
+     "Someone with more refunds than purchases."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Totals 700, 200, 60, 40",
+      "output": "A, A, B, C",
+      "why": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+     },
+     {
+      "input": "Came on days 1, 4, 7. Today is day 20",
+      "output": "away 13 days, usual gap 3",
+      "why": "More than twice as long as usual, so call."
+     }
+    ],
+    "bad": {
+     "output": "A table with 900 rows and 14 columns",
+     "why": "It's all in there. Nobody can say whom to call."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-inactive-for-30-days",
+     "label": "Everyone inactive for 30 days",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "412 names",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Most of them come twice a year. Nobody calls 412 people."
+    },
+    {
+     "id": "valuable-and-longer-away-than-usual",
+     "label": "Valuable, and longer away than usual",
+     "prompt": "Whom to call?",
+     "trace": [
+      {
+       "title": "List",
+       "text": "3 names",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "They bring",
+       "text": "11% of the money",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three calls this morning."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With refunds."
+     },
+     {
+      "label": "Sorting by money",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sort",
+       "money",
+       "class",
+       "total",
+       "largest"
+      ],
+      "why": "The few that carry the rest."
+     },
+     {
+      "label": "Each one's own habit",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "habit",
+       "gap",
+       "usual"
+      ],
+      "why": "Not one limit for all."
+     },
+     {
+      "label": "One page",
+      "kinds": [
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "line",
+       "short",
+       "names"
+      ],
+      "why": "Three names, not 900 rows."
+     },
+     {
+      "label": "The team with phones",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They act today."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Sales with refunds",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort by money, class A B C",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Longer away than usual?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "One page with names",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Team calls them",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "class",
+       "share",
+       "before"
+      ],
+      "answer": "Take the share of all who come before this customer. Below 80% makes them an A."
+     },
+     {
+      "any": [
+       "gap",
+       "usual",
+       "habit"
+      ],
+      "answer": "Collect each person's different days. First to last, divided by the number of gaps."
+     }
+    ],
+    "plan": [
+     "Add up for each person.",
+     "Sort and put into classes.",
+     "Find each one's usual gap.",
+     "Write one page."
+    ],
+    "changes": [
+     {
+      "id": "put-customers-into-classes",
+      "file": "few.py",
+      "title": "Put customers into classes",
+      "within": "classes",
+      "replaces": [
+       "return {who: \"C\" for who in totals(rows)}"
+      ],
+      "code": "\n    everyone = sorted(totals(rows).items(), key=lambda item: (-item[1], item[0]))\n    whole = sum(total for _, total in everyone)\n    out, seen = {}, 0\n    for who, total in everyone:\n        seen += total\n        share = seen / whole\n        out[who] = \"A\" if share < a else \"B\" if share < b else \"C\"\n    return out\n",
+      "note": "Goes from the largest down and adds up the share.",
+      "flaw": "It adds first and decides then. A customer who brings 85% alone becomes a B. Negative totals distort the sum too, and it can divide by zero."
+     },
+     {
+      "id": "add-up-for-each-person",
+      "file": "few.py",
+      "title": "Add up for each person",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: the sum for each person.",
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for row in rows:\n        out[row[\"who\"]] = out.get(row[\"who\"], 0) + row[\"amount\"]\n    return out\n",
+      "note": "Refunds have a minus, so they come off by themselves."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why isn't “30 days inactive” good enough?",
+     "points": [
+      {
+       "label": "People have different habits",
+       "any": [
+        "habit*",
+        "different",
+        "daily",
+        "monthly",
+        "usual",
+        "own"
+       ]
+      },
+      {
+       "label": "Too many false names, or too late",
+       "any": [
+        "too many",
+        "false",
+        "too late",
+        "412",
+        "miss",
+        "nobody calls"
+       ]
+      }
+     ],
+     "model": "People have different habits. For someone who comes monthly, 30 days are normal, and for someone who comes daily they're far too late. So the list would be long and still miss the ones who matter."
+    },
+    {
+     "question": "The three were called and came back. Did the calls do it?",
+     "points": [
+      {
+       "label": "Maybe they'd have come anyway",
+       "any": [
+        "anyway",
+        "without",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "by themselves"
+       ]
+      },
+      {
+       "label": "Compare with some who weren't called",
+       "any": [
+        "not called",
+        "weren't called",
+        "compare",
+        "control",
+        "half",
+        "random"
+       ]
+      }
+     ],
+     "model": "Maybe, but they might have come back anyway. To know, I'd call only half of the names, chosen at random, and compare how many return in each half."
+    }
+   ],
+   "write": [
+    "few.py"
+   ]
+  },
+  "task": {
+   "id": "sim-vital-few-patang",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Which Matches Keep PatangPlay Alive?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games. Everyone treats all customers alike, since nobody knows who carries the company."
+    },
+    {
+     "type": "p",
+     "text": "It turns out that a fifth of them bring in most of the money. And three of these haven't been seen for two months."
+    },
+    {
+     "type": "p",
+     "text": "You write `few.py`: sort customers by what they bring, put them into classes, and name the valuable ones who are slipping away."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"who\", \"day\", \"amount\"}`. Refunds have a negative amount. `totals(rows)` returns `{who: sum}`.",
+      "`classes(rows, a=0.8, b=0.95)` returns `{who: \"A\" | \"B\" | \"C\"}`. Go through customers from the largest total, ties by name. One is `A` if the share **before** adding them is below `a`, `B` if it's below `b`, else `C`. Totals of 0 or less are always `C` and don't count towards the sum.",
+      "`share_of(rows, top)` is the share of the money that the `top` part of customers brings, such as 0.2. The number of customers is rounded up. Rounded to 3 places, `0.0` without money.",
+      "`slipping(rows, today, factor=2.0)` lists `(who, days)` for A customers who've been away longer than `factor` times their usual gap: the average number of days between their visits. The longest away first, ties by name. Someone with fewer than 3 different days has no usual gap and is left out.",
+      "`page(rows, today)` returns lines of text: `{n} of {all} customers bring {p}% of the money.` for class A, then `Call {who}: {days} days away.` for up to 3 of those slipping, or `Nobody valuable is slipping away.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Totals 700, 200, 60, 40",
+     "output": "A, A, B, C",
+     "explanation": "Before the second it's 70%, so they still belong to A. Before the third it's 90%, before the last 96%."
+    },
+    {
+     "input": "Came on days 1, 4, 7. Today is day 20",
+     "output": "away 13 days, usual gap 3",
+     "explanation": "More than twice as long as usual, so call."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Whom should we call? Press Run.\"\"\"\nimport csv\n\nfrom few import classes, page, share_of\n\nROWS = [{\"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": int(r[\"amount\"])} for r in csv.DictReader(open(\"data/sales.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(classes(ROWS))\n    print(\"the top fifth bring\", share_of(ROWS, 0.2))\n    print(\"\\n\".join(page(ROWS, today=60)))\n",
+    "few.py": "\"\"\"The few customers that carry the rest.\"\"\"\nfrom math import ceil\n\n\ndef totals(rows):\n    # Your turn: the sum for each person.\n    return {}\n\n\ndef classes(rows, a=0.8, b=0.95):\n    return {who: \"C\" for who in totals(rows)}\n\n\ndef share_of(rows, top):\n    return 0.0\n\n\ndef slipping(rows, today, factor=2.0):\n    return []\n\n\ndef page(rows, today):\n    return [f\"{len(rows)} rows.\"]\n",
+    "data/sales.csv": "who,day,amount\nasha,1,1800\nasha,8,1680\nasha,15,1860\nasha,22,-300\nravi,3,1200\nravi,30,1260\nravi,58,1140\nmeena,5,40\nkaran,9,60\nkaran,40,55\ndivya,12,-20\ndivya,12,15\nimran,2,80\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Refunds are taken off",
+     "test": "from few import totals\nexpect_equal(totals([{\"who\": \"a\", \"day\": 1, \"amount\": 10}, {\"who\": \"b\", \"day\": 1, \"amount\": 5}, {\"who\": \"a\", \"day\": 2, \"amount\": -4}]), {\"a\": 6, \"b\": 5})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Classes from the largest down",
+     "test": "from few import classes\nrows = [{\"who\": w, \"day\": 1, \"amount\": x} for w, x in ((\"c\", 60), (\"a\", 700), (\"d\", 40), (\"b\", 200))]\nexpect_equal(classes(rows), {\"a\": \"A\", \"b\": \"A\", \"c\": \"B\", \"d\": \"C\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Away longer than usual",
+     "test": "from few import slipping\nrows = [{\"who\": w, \"day\": d, \"amount\": 100} for w, d in ((\"daily\", 1), (\"daily\", 2), (\"daily\", 3), (\"monthly\", 1), (\"monthly\", 31), (\"monthly\", 61))]\nexpect_equal(slipping(rows, today=70), [(\"daily\", 67)])\n"
+    }
+   ],
+   "hints": [
+    "One sorted list of totals serves the classes and the top share.",
+    "Look at the share **before** you add the next one. That way, the one who crosses the line still belongs.",
+    "The usual gap is (last day − first day) / (visits − 1), with each day counted once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "Pareto analysis",
+    "segments",
+    "SQL thinking",
+    "storytelling"
+   ]
+  }
  }
 ];

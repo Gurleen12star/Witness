@@ -1888,5 +1888,7453 @@ export const SIMS: PublicSim[] = [
     "bootstrap"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-sabzi",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Shoppers Are Happy. Which Ones?",
+   "company": "Sabzi Cart",
+   "hook": "The survey of Sabzi Cart is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. It asked all shoppers whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of shoppers come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of shoppers in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our shoppers are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-sabzi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Shoppers Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. It asked all shoppers whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 300, \"sometimes\": 600, \"rarely\": 2100, \"left us\": 150}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-pathshala",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Students Are Happy. Which Ones?",
+   "company": "Pathshala Plus",
+   "hook": "The survey of Pathshala Plus is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. It asked all students whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of students come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of students in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our students are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-pathshala",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Students Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. It asked all students whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 700, \"sometimes\": 1400, \"rarely\": 4900, \"left us\": 350}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-chitra",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Viewers Are Happy. Which Ones?",
+   "company": "Chitra Now",
+   "hook": "The survey of Chitra Now is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. It asked all viewers whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of viewers come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of viewers in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our viewers are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-chitra",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Viewers Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. It asked all viewers whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 300, \"sometimes\": 600, \"rarely\": 2100, \"left us\": 150}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-dhaaga",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Buyers Are Happy. Which Ones?",
+   "company": "Dhaaga Studio",
+   "hook": "The survey of Dhaaga Studio is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. It asked all buyers whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of buyers come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of buyers in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our buyers are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Buyers Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. It asked all buyers whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 400, \"sometimes\": 800, \"rarely\": 2800, \"left us\": 200}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-dum",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Members Are Happy. Which Ones?",
+   "company": "DumDaar",
+   "hook": "The survey of DumDaar is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms. It asked all members whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of members come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of members in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our members are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-dum",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Members Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms. It asked all members whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 700, \"sometimes\": 1400, \"rarely\": 4900, \"left us\": 350}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-yatri",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Travellers Are Happy. Which Ones?",
+   "company": "Yatri Path",
+   "hook": "The survey of Yatri Path is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays. It asked all travellers whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of travellers come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of travellers in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our travellers are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-yatri",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Travellers Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays. It asked all travellers whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 400, \"sometimes\": 800, \"rarely\": 2800, \"left us\": 200}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-answered-bijli",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "82% of Customers Are Happy. Which Ones?",
+   "company": "BijliBill",
+   "hook": "The survey of BijliBill is lovely, and only its fans answered. Find out what everybody thinks, and how sure you can be.",
+   "skills": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills. It asked all customers whether they're happy. 82% of the answers said yes, and the poster is at the printer's.",
+     "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy.",
+     "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    ],
+    "goals": [
+     "The number on the poster is true.",
+     "Nobody reads more into it than there is."
+    ],
+    "must": [
+     "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+     "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+     "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+     "`missing(answers, people)` lists the groups without an answer, sorted.",
+     "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+     "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who answers?"
+     },
+     {
+      "type": "p",
+      "text": "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer."
+     },
+     {
+      "type": "h",
+      "text": "Give each group its true weight"
+     },
+     {
+      "type": "formula",
+      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+     },
+     {
+      "type": "p",
+      "text": "If 80% of customers come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered."
+     },
+     {
+      "type": "h",
+      "text": "Few answers, much doubt"
+     },
+     {
+      "type": "p",
+      "text": "If only eight of the rare visitors answered and they count for 80%, the result hangs on eight people. The margin shows it."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Weighting repairs a lopsided mix of groups. It can't help if, within a group, only the happy ones answer."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who got the survey",
+      "any": [
+       "who",
+       "asked",
+       "sent",
+       "everyone"
+      ],
+      "answer": "Everyone, by mail. 3% answered."
+     },
+     {
+      "topic": "What it's for",
+      "any": [
+       "for",
+       "poster",
+       "use",
+       "decide"
+      ],
+      "answer": "A poster, and the investors. So it must not blow up in our faces."
+     },
+     {
+      "topic": "The groups",
+      "any": [
+       "group",
+       "groups",
+       "rare",
+       "heavy",
+       "segments"
+      ],
+      "answer": "By how often they come. We know the true number of customers in each group."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "One line for each answer.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "How often someone comes."
+       },
+       {
+        "name": "happy",
+        "means": "1 for yes."
+       }
+      ],
+      "preview": [
+       [
+        "group",
+        "happy"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "often",
+        "1"
+       ],
+       [
+        "rarely",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Answers for each group beside its true size.",
+     "How different the groups are."
+    ],
+    "ignore": [
+     "The free-text comments, for now."
+    ],
+    "traps": [
+     "A group that nobody answered from isn't unhappy. It's unknown.",
+     "Rounding before the last step."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+      "output": "honest 0.3875, plain 0.64",
+      "why": "The rare ones are three quarters of all people."
+     },
+     {
+      "input": "headline(...)",
+      "output": "39% are happy (give or take 32).",
+      "why": "With four answers from the largest group, more isn't known."
+     }
+    ],
+    "bad": {
+     "output": "“82% of our customers are happy!”",
+     "why": "82% of those who answered. That's another group of people."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-the-answers",
+     "label": "Count the answers",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "Answers",
+       "text": "82% yes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Press",
+       "text": "“Why does everyone I know complain?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The people who answered aren't the people you have."
+    },
+    {
+     "id": "give-groups-their-size",
+     "label": "Give groups their size",
+     "prompt": "How many are happy?",
+     "trace": [
+      {
+       "title": "often, 20% of people",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "rarely, 80% of people",
+       "text": "38%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Together",
+       "text": "49%, give or take 9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Not a poster. A plan."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The answers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Few, and lopsided."
+     },
+     {
+      "label": "The true size of each group",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "true",
+       "size",
+       "people",
+       "group"
+      ],
+      "why": "It gives the weights."
+     },
+     {
+      "label": "Weighting",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "weight",
+       "honest",
+       "group"
+      ],
+      "why": "Each group counts as much as it is."
+     },
+     {
+      "label": "How sure it is",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "margin",
+       "sure",
+       "doubt",
+       "off"
+      ],
+      "why": "Few answers, much doubt."
+     },
+     {
+      "label": "The people who read it",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "They need one honest line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Answers from the survey",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weight each group",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Margin: how far off?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Investors read one line",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "True size of each group",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weight",
+       "size"
+      ],
+      "answer": "A group's weight is its true number of people, divided by the people of all groups you heard from."
+     },
+     {
+      "any": [
+       "margin",
+       "root"
+      ],
+      "answer": "For each group: weight² × p × (1 − p) / n. Add them up, take the root, times z."
+     }
+    ],
+    "plan": [
+     "Group the answers.",
+     "Weight by the true sizes.",
+     "Name who's missing.",
+     "Work out the margin, and write one line."
+    ],
+    "changes": [
+     {
+      "id": "weight-the-groups",
+      "file": "survey.py",
+      "title": "Weight the groups",
+      "within": "honest",
+      "replaces": [
+       "return plain(answers)"
+      ],
+      "code": "\n    share = rates(answers)\n    total = sum(people.values())\n    return sum(people[group] / total * share.get(group, 0) for group in people)\n",
+      "note": "Gives each group its true size.",
+      "flaw": "A group that nobody answered from counts as 0% happy. It's unknown and not unhappy. Leave it out of the weights and name it."
+     },
+     {
+      "id": "share-in-each-group",
+      "file": "survey.py",
+      "title": "Share in each group",
+      "within": "rates",
+      "replaces": [
+       "# Your turn: the share in each group.",
+       "return {}"
+      ],
+      "code": "\n    groups = {}\n    for answer in answers:\n        groups.setdefault(answer[\"group\"], []).append(answer[\"happy\"])\n    return {group: sum(happy) / len(happy) for group, happy in groups.items()}\n",
+      "note": "Collects the answers by group and divides."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What can weighting not repair?",
+     "points": [
+      {
+       "label": "Within a group, only certain people answer",
+       "any": [
+        "within",
+        "inside",
+        "same group",
+        "only the happy",
+        "angry",
+        "those who answer"
+       ]
+      },
+      {
+       "label": "For that you need to ask actively",
+       "any": [
+        "call",
+        "phone",
+        "random",
+        "remind*",
+        "actively",
+        "few people"
+       ]
+      }
+     ],
+     "model": "Within a group, it may still be mostly the happy ones who answer. Weighting can't see that. I'd choose a hundred people at random, remind them and call them, so that nearly all of them answer."
+    },
+    {
+     "question": "The margin is 32 points. What do you advise?",
+     "points": [
+      {
+       "label": "Don't print it yet",
+       "any": [
+        "don't",
+        "not yet",
+        "no poster",
+        "wait",
+        "too uncertain",
+        "stop"
+       ]
+      },
+      {
+       "label": "Ask more people in the thin group",
+       "any": [
+        "more",
+        "rarely",
+        "largest",
+        "group",
+        "ask"
+       ]
+      }
+     ],
+     "model": "I'd say: no poster yet, the number is too uncertain. The doubt comes from a few answers in the largest group. A hundred more answers from exactly those people would shrink it to below ten points."
+    }
+   ],
+   "write": [
+    "survey.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-answered-bijli",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "82% of Customers Are Happy. Which Ones?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills. It asked all customers whether they're happy. 82% of the answers said yes, and the poster is at the printer's."
+    },
+    {
+     "type": "p",
+     "text": "Heavy users answered five times as often as people who come rarely. And those who come rarely are most of the customers, and much less happy."
+    },
+    {
+     "type": "p",
+     "text": "You write `survey.py`: give each group its true size, work out the honest share, and say how far off it could be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Answers are `{\"group\", \"happy\"}` with `happy` 1 or 0. `people` maps each group to its true number of people.",
+      "`plain(answers)` is the simple share. `rates(answers)` is `{group: share}`. Both give plain fractions, and `plain([])` is 0.0.",
+      "`honest(answers, people)` weights each group's share by its true size. Groups without a single answer are left out of the weighting.",
+      "`missing(answers, people)` lists the groups without an answer, sorted.",
+      "`margin(answers, people, z=1.96)` is `z × √(Σ wᵢ² pᵢ(1−pᵢ)/nᵢ)`, where `w` is a group's part of the people that count.",
+      "`headline(answers, people)` returns text such as `61% are happy (give or take 7).` in whole numbers. With missing groups it adds ` Nobody asked: a, b.`"
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "often: 8 of 10 happy, 100 people. rarely: 1 of 4 happy, 300 people",
+     "output": "honest 0.3875, plain 0.64",
+     "explanation": "The rare ones are three quarters of all people."
+    },
+    {
+     "input": "headline(...)",
+     "output": "39% are happy (give or take 32).",
+     "explanation": "With four answers from the largest group, more isn't known."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What do all people think? Press Run.\"\"\"\nimport csv\n\nfrom survey import headline, honest, plain, rates\n\nPEOPLE = {\"often\": 800, \"sometimes\": 1600, \"rarely\": 5600, \"left us\": 400}\nANSWERS = [{\"group\": r[\"group\"], \"happy\": int(r[\"happy\"])} for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(\"plain :\", round(plain(ANSWERS), 3))\n    print(\"groups:\", rates(ANSWERS))\n    print(\"honest:\", round(honest(ANSWERS, PEOPLE), 3))\n    print(headline(ANSWERS, PEOPLE))\n",
+    "survey.py": "\"\"\"What do all people think, and not only those who answered?\"\"\"\nfrom math import sqrt\n\n\ndef plain(answers):\n    return sum(answer[\"happy\"] for answer in answers) / len(answers) if answers else 0.0\n\n\ndef rates(answers):\n    # Your turn: the share in each group.\n    return {}\n\n\ndef honest(answers, people):\n    return plain(answers)\n\n\ndef missing(answers, people):\n    return []\n\n\ndef margin(answers, people, z=1.96):\n    return 0.0\n\n\ndef headline(answers, people):\n    return f\"{plain(answers):.0%} are happy!\"\n",
+    "data/answers.csv": "group,happy\noften,1\noften,1\noften,1\noften,1\noften,1\noften,0\noften,1\noften,1\nsometimes,1\nsometimes,0\nsometimes,1\nsometimes,1\nrarely,0\nrarely,1\nrarely,0\nrarely,0\nrarely,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The share in each group",
+     "test": "from survey import rates\nexpect_equal(rates([{\"group\": \"a\", \"happy\": 1}, {\"group\": \"b\", \"happy\": 0}, {\"group\": \"a\", \"happy\": 0}]), {\"a\": 0.5, \"b\": 0.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each group counts as much as it is",
+     "test": "from survey import honest, plain\nanswers = [{\"group\": \"often\", \"happy\": int(i < 8)} for i in range(10)] + [{\"group\": \"rarely\", \"happy\": int(i < 1)} for i in range(4)]\nexpect_close(honest(answers, {\"often\": 100, \"rarely\": 300}), 0.3875)\nexpect_close(plain(answers), 9 / 14)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Groups that nobody heard from are named",
+     "test": "from survey import missing\nexpect_equal(missing([{\"group\": \"a\", \"happy\": 1}], {\"c\": 1, \"a\": 5, \"b\": 2}), [\"b\", \"c\"])\n"
+    }
+   ],
+   "hints": [
+    "Collect the answers of each group in a list. Everything else follows from that.",
+    "The weights: only groups you heard from, divided by their total. So they add up to 1.",
+    "For the margin, add up the squares first, then take the root once."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling bias",
+    "weighting",
+    "uncertainty",
+    "surveys"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-arogya",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Visit Cost?",
+   "company": "Arogya Desk",
+   "hook": "Arogya Desk has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹40 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "80",
+        "400"
+       ],
+       [
+        "100",
+        "270"
+       ],
+       [
+        "120",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹4000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹90, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-arogya",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Visit Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 40\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n48,980\n60,640\n80,380\n100,236\n120,172\n144,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-hostel",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Room Cost?",
+   "company": "HostelHub",
+   "hook": "HostelHub has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹90 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "180",
+        "400"
+       ],
+       [
+        "225",
+        "270"
+       ],
+       [
+        "270",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹9000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹203, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-hostel",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Room Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 90\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n108,980\n135,640\n180,380\n225,236\n270,172\n324,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-pedal",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Ride Cost?",
+   "company": "PedalPur",
+   "hook": "PedalPur has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹40 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "80",
+        "400"
+       ],
+       [
+        "100",
+        "270"
+       ],
+       [
+        "120",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹4000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹90, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-pedal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Ride Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 40\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n48,980\n60,640\n80,380\n100,236\n120,172\n144,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-kitab",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Book Cost?",
+   "company": "KitabGhar",
+   "hook": "KitabGhar has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹80 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "160",
+        "400"
+       ],
+       [
+        "200",
+        "270"
+       ],
+       [
+        "240",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹8000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹180, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-kitab",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Book Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 80\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n96,980\n120,640\n160,380\n200,236\n240,172\n288,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-atithi",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Booking Cost?",
+   "company": "AtithiStay",
+   "hook": "AtithiStay has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹90 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "180",
+        "400"
+       ],
+       [
+        "225",
+        "270"
+       ],
+       [
+        "270",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹9000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹203, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-atithi",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Booking Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 90\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n108,980\n135,640\n180,380\n225,236\n270,172\n324,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-surtaal",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Lesson Cost?",
+   "company": "SurTaal",
+   "hook": "SurTaal has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**SurTaal** teaches music online. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹50 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "100",
+        "400"
+       ],
+       [
+        "125",
+        "270"
+       ],
+       [
+        "150",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹5000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹113, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-surtaal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Lesson Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SurTaal** teaches music online. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 50\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n60,980\n75,640\n100,380\n125,236\n150,172\n180,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-right-price-tiffin",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "What Should A Lunch Cost?",
+   "company": "TiffinTime",
+   "hook": "TiffinTime has tried six prices in six months. Read from them what the best one is, and where the numbers stop knowing.",
+   "skills": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**TiffinTime** brings lunch to offices. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”",
+     "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried.",
+     "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    ],
+    "goals": [
+     "The price comes from data and not from volume.",
+     "No advice beyond what's been tried."
+    ],
+    "must": [
+     "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+     "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+     "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+     "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+     "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+     "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How people react to a price"
+     },
+     {
+      "type": "p",
+      "text": "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are."
+     },
+     {
+      "type": "h",
+      "text": "Why logarithms"
+     },
+     {
+      "type": "formula",
+      "text": "\\log q = b_0 + b_1 \\log p"
+     },
+     {
+      "type": "p",
+      "text": "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares."
+     },
+     {
+      "type": "h",
+      "text": "Two forces"
+     },
+     {
+      "type": "p",
+      "text": "A higher price earns more on each and sells fewer. Somewhere in between, the profit is largest. If people are hardly sensitive, it keeps growing up to the edge of what you've tried."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Beyond the prices you've tried, the curve is a guess. Take one step further and look, instead of ten."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What one costs you",
+      "any": [
+       "cost",
+       "costs",
+       "us",
+       "expense"
+      ],
+      "answer": "₹50 for each. Everything above that is ours."
+     },
+     {
+      "topic": "How the prices came about",
+      "any": [
+       "how",
+       "prices",
+       "tried",
+       "came",
+       "why"
+      ],
+      "answer": "December was dear, since we thought people had money. So be careful with that one."
+     },
+     {
+      "topic": "How far you'd go",
+      "any": [
+       "far",
+       "highest",
+       "limit",
+       "most",
+       "risk"
+      ],
+      "answer": "A little beyond is fine. Not three times as much, or we're in the news."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/months.csv",
+      "about": "Six months, six prices.",
+      "columns": [
+       {
+        "name": "price",
+        "means": "What one cost."
+       },
+       {
+        "name": "sold",
+        "means": "How many were sold."
+       }
+      ],
+      "preview": [
+       [
+        "price",
+        "sold"
+       ],
+       [
+        "100",
+        "400"
+       ],
+       [
+        "125",
+        "270"
+       ],
+       [
+        "150",
+        "190"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the points follow one line in logs.",
+     "How far apart the lowest and the highest price are."
+    ],
+    "ignore": [
+     "Months in which nothing was on sale."
+    ],
+    "traps": [
+     "The best price at the edge isn't the best price. It's a hint to look further.",
+     "A festival month moves both, price and sales."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Sold falls by half each time the price doubles",
+      "output": "elasticity −1",
+      "why": "Then the turnover is the same at any price."
+     },
+     {
+      "input": "Elasticity −0.4",
+      "output": "best price at the edge",
+      "why": "People hardly mind, so the data can't show where it ends."
+     }
+    ],
+    "bad": {
+     "output": "“The curve says ₹5000.”",
+     "why": "Nobody has ever been asked for that much. The curve is just drawn on, far beyond the points."
+    }
+   },
+   "playground": [
+    {
+     "id": "follow-the-loudest",
+     "label": "Follow the loudest",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Cheaper",
+       "text": "30% more sold, 40% less earned",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "More people came, and each brought a loss."
+    },
+    {
+     "id": "follow-the-curve",
+     "label": "Follow the curve",
+     "prompt": "Which price?",
+     "trace": [
+      {
+       "title": "Elasticity",
+       "text": "−1.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Best",
+       "text": "₹113, inside what was tried",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A price between those that were tried, and a reason for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Prices and sales of the past",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Six months."
+     },
+     {
+      "label": "A curve through them",
+      "kinds": [
+       "app",
+       "model"
+      ],
+      "any": [
+       "curve",
+       "fit",
+       "line",
+       "elasticity"
+      ],
+      "why": "One number for how people react."
+     },
+     {
+      "label": "What one costs",
+      "kinds": [
+       "data",
+       "note"
+      ],
+      "any": [
+       "cost"
+      ],
+      "why": "Profit isn't turnover."
+     },
+     {
+      "label": "Only prices that were tried",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tried",
+       "edge",
+       "range",
+       "beyond"
+      ],
+      "why": "The curve knows nothing beyond."
+     },
+     {
+      "label": "A person who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "And tries it out."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Prices and sales of six months",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Curve with its elasticity",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Only within what was tried",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Boss tries the price",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "What one costs us",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "elasticity",
+       "slope"
+      ],
+      "answer": "It's the slope b1 of the line in logs: how many per cent fewer for each per cent more."
+     },
+     {
+      "any": [
+       "edge",
+       "range"
+      ],
+      "answer": "If the best is the first or last price, the data only says: further that way."
+     }
+    ],
+    "plan": [
+     "Refuse impossible input.",
+     "Fit the line in logs.",
+     "Try each price in the range.",
+     "Judge the fit, then give advice."
+    ],
+    "changes": [
+     {
+      "id": "fit-a-line",
+      "file": "price.py",
+      "title": "Fit a line",
+      "within": "fit",
+      "replaces": [
+       "# Your turn: a straight line through the logarithms.",
+       "return 0.0, 0.0"
+      ],
+      "code": "\n    xs = [price for price, _ in points]\n    ys = [count for _, count in points]\n    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    return my - slope * mx, slope\n",
+      "note": "Least squares: the slope and where the line starts.",
+      "flaw": "It uses the raw numbers and not their logs, so the slope isn't an elasticity and the line predicts negative sales at high prices. It also divides by zero for one single price."
+     },
+     {
+      "id": "turn-the-line-back-into-sales",
+      "file": "price.py",
+      "title": "Turn the line back into sales",
+      "within": "sold",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    return exp(model[0] + model[1] * log(price))\n",
+      "note": "The line lives in logs, so take the exponential."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "December had the highest price and good sales. Can you trust that point?",
+     "points": [
+      {
+       "label": "December is special",
+       "any": [
+        "december",
+        "festival",
+        "holiday",
+        "season",
+        "gift*",
+        "special"
+       ]
+      },
+      {
+       "label": "The price isn't the only cause",
+       "any": [
+        "cause",
+        "due to the price",
+        "other reason",
+        "because of",
+        "both",
+        "not the price",
+        "confound*"
+       ]
+      },
+      {
+       "label": "Try prices at the same time",
+       "any": [
+        "same time",
+        "test",
+        "experiment",
+        "random",
+        "a/b",
+        "side by side"
+       ]
+      }
+     ],
+     "model": "No, not without care. In December people buy more anyway, so the sales aren't due to the price. The clean way is a test: two prices at the same time, given out at random."
+    },
+    {
+     "question": "The best price lies at the edge. What do you tell the boss?",
+     "points": [
+      {
+       "label": "We don't know where it ends",
+       "any": [
+        "don't know",
+        "doesn't know",
+        "unknown",
+        "not know",
+        "beyond",
+        "further"
+       ]
+      },
+      {
+       "label": "Take a small step further and measure",
+       "any": [
+        "small step",
+        "10%",
+        "a little",
+        "try",
+        "measure",
+        "step"
+       ]
+      }
+     ],
+     "model": "The data only says that a higher price would earn more. It doesn't know where that ends. So I'd go up by a tenth for some of the people, measure for two weeks, and decide again."
+    }
+   ],
+   "write": [
+    "price.py"
+   ]
+  },
+  "task": {
+   "id": "sim-right-price-tiffin",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "What Should A Lunch Cost?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TiffinTime** brings lunch to offices. Prices are set by whoever shouts loudest. “Cheaper, then more come!” “Dearer, then we earn more!”"
+    },
+    {
+     "type": "p",
+     "text": "Both can be right. There are six months with different prices. Someone drew a straight line through them and suggested a price ten times as high as any that was ever tried."
+    },
+    {
+     "type": "p",
+     "text": "You write `price.py`: a curve through the past, the price that earns most, and a refusal to guess beyond what was tried."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Points are `(price, sold)` pairs. `fit(points)` fits `log(sold) = b0 + b1 · log(price)` by least squares and returns `(b0, b1)`. `b1` is the **elasticity**.",
+      "Fewer than 2 different prices, or a price or number sold of 0 or less, raises `ValueError`.",
+      "`sold(model, price)` is what the curve expects. `profit(model, price, cost)` is `(price − cost) × sold`.",
+      "`best(points, cost, step=1)` tries prices from the lowest to the highest that were tried, in steps, and returns `{\"price\", \"profit\", \"edge\"}`. The first best wins a tie. `edge` is True if the best is the first or last price tried.",
+      "`fits(points, model)` is R² of the logs, rounded to 3 places. It's 1.0 if all sold the same number.",
+      "`advice(points, cost)` returns `Try {price}.`, or `Try {price}, then go further: the best lies at the edge.`, or `Not enough to say.` if R² is below 0.5 or fewer than 4 points."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Sold falls by half each time the price doubles",
+     "output": "elasticity −1",
+     "explanation": "Then the turnover is the same at any price."
+    },
+    {
+     "input": "Elasticity −0.4",
+     "output": "best price at the edge",
+     "explanation": "People hardly mind, so the data can't show where it ends."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which price? Press Run.\"\"\"\nimport csv\n\nfrom price import advice, best, fit, fits, profit\n\nPOINTS = [(float(r[\"price\"]), float(r[\"sold\"])) for r in csv.DictReader(open(\"data/months.csv\", encoding=\"utf-8\"))]\nCOST = 50\n\nif __name__ == \"__main__\":\n    try:\n        model = fit(POINTS)\n        print(\"elasticity:\", round(model[1], 2), \" R2:\", fits(POINTS, model))\n        for price, _ in POINTS:\n            print(f\"  {price:>6.0f} earns {profit(model, price, COST):>9.0f}\")\n        print(best(POINTS, COST))\n        print(advice(POINTS, COST))\n    except Exception as error:\n        print(\"Not finished yet:\", error)\n",
+    "price.py": "\"\"\"Reads a good price from the past.\"\"\"\nfrom math import exp, log\n\n\ndef fit(points):\n    # Your turn: a straight line through the logarithms.\n    return 0.0, 0.0\n\n\ndef sold(model, price):\n    return 0.0\n\n\ndef profit(model, price, cost):\n    return (price - cost) * sold(model, price)\n\n\ndef best(points, cost, step=1):\n    return {\"price\": points[0][0], \"profit\": 0.0, \"edge\": False}\n\n\ndef fits(points, model):\n    return 0.0\n\n\ndef advice(points, cost):\n    return \"Not enough to say.\"\n",
+    "data/months.csv": "price,sold\n60,980\n75,640\n100,380\n125,236\n150,172\n180,118\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The curve finds the elasticity",
+     "test": "from price import fit, sold\npoints = [(p, 8000 * p ** -2) for p in (10, 20, 40)]\nb0, b1 = fit(points)\nexpect_close(b1, -2, 1e-6)\nexpect_close(sold((b0, b1), 25), 12.8, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best price lies between",
+     "test": "from price import best\npoints = [(p, 1e6 * p ** -3) for p in range(10, 41, 5)]\ngot = best(points, cost=12)\nexpect_equal((got[\"price\"], got[\"edge\"]), (18, False))\nexpect_close(got[\"profit\"], 6 * 1e6 / 18 ** 3, 1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Too few points say nothing",
+     "test": "from price import advice\nexpect_equal(advice([(10, 5), (20, 4), (30, 3)], 1), \"Not enough to say.\")\n"
+    }
+   ],
+   "hints": [
+    "Take the log of both first. Then it's the usual straight line: slope = covariance over variance.",
+    "`sold` turns the line back: `exp(b0 + b1 · log(price))`.",
+    "Make the list of prices first. The edge is its first or last entry."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "demand curves",
+    "regression",
+    "elasticity",
+    "decisions"
+   ]
+  }
  }
 ];

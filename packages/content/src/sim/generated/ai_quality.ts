@@ -1865,5 +1865,7656 @@ export const SIMS: PublicSim[] = [
     "calibration"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-kheti",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Farmers Who Matter",
+   "company": "KhetiFin",
+   "hook": "The new model of KhetiFin scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. A bot answers questions about loans. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-kheti",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Farmers Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. A bot answers questions about loans. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-track",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Travellers Who Matter",
+   "company": "TrackMitra",
+   "hook": "The new model of TrackMitra scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. A bot answers questions about tickets. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-track",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Travellers Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. A bot answers questions about tickets. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-surya",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Home Owners Who Matter",
+   "company": "SuryaGrid",
+   "hook": "The new model of SuryaGrid scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. A bot answers questions about panels. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-surya",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Home Owners Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. A bot answers questions about panels. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-jal",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Households Who Matter",
+   "company": "JalSeva",
+   "hook": "The new model of JalSeva scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water. A bot answers questions about deliveries. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-jal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Households Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water. A bot answers questions about deliveries. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-dak",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Senders Who Matter",
+   "company": "DakTez",
+   "hook": "The new model of DakTez scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels. A bot answers questions about parcels. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-dak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Senders Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels. A bot answers questions about parcels. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-gullak",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Savers Who Matter",
+   "company": "Gullak Pay",
+   "hook": "The new model of Gullak Pay scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. A bot answers questions about payments. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-gullak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Savers Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. A bot answers questions about payments. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-worse-patang",
+   "role": "ai_quality",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Better on Average, Worse for Players Who Matter",
+   "company": "PatangPlay",
+   "hook": "The new model of PatangPlay scores two points more. It also fails at everything written in Marathi. Build the gate that notices.",
+   "skills": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games. A bot answers questions about matches. Each new version is tested with the same 400 questions, and released if the average is higher.",
+     "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions.",
+     "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    ],
+    "goals": [
+     "No group of people gets a worse bot unnoticed.",
+     "Everyone can read why a version was stopped."
+    ],
+    "must": [
+     "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+     "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+     "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+     "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+     "`go` is True only without reasons.",
+     "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Averages hide people"
+     },
+     {
+      "type": "p",
+      "text": "If 94% of the questions get a little better and 6% get much worse, the average rises. For those 6% the bot is broken. So look at each group."
+     },
+     {
+      "type": "h",
+      "text": "Compare question by question"
+     },
+     {
+      "type": "p",
+      "text": "Both versions answered the same questions. So look at which got better and which got worse. That says far more than two averages."
+     },
+     {
+      "type": "h",
+      "text": "Was it luck?"
+     },
+     {
+      "type": "p",
+      "text": "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it."
+     },
+     {
+      "type": "formula",
+      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Must pass**: questions about money and safety. One mistake is one too many.",
+       "**The rest**: small drops are allowed, larger ones not."
+      ]
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions must never fail",
+      "any": [
+       "never",
+       "must",
+       "safety",
+       "money"
+      ],
+      "answer": "Seven of them, about payments. If one fails, we don't release."
+     },
+     {
+      "topic": "Who decides",
+      "any": [
+       "who",
+       "decides",
+       "release",
+       "go"
+      ],
+      "answer": "The gate stops it. A person may overrule it, with a written reason."
+     },
+     {
+      "topic": "Small groups",
+      "any": [
+       "small",
+       "few",
+       "group",
+       "least"
+      ],
+      "answer": "Below five questions, chance decides. Only show those."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.csv",
+      "about": "The same questions, two versions.",
+      "columns": [
+       {
+        "name": "group",
+        "means": "The language of the question."
+       },
+       {
+        "name": "old",
+        "means": "Score of the version that's live."
+       },
+       {
+        "name": "new",
+        "means": "Score of the new one."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "group",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "english",
+        "0.8",
+        "1"
+       ],
+       [
+        "q9",
+        "marathi",
+        "1",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The groups, from the largest drop.",
+     "Questions that went from 1 to 0."
+    ],
+    "ignore": [
+     "How the bot words it, as long as it's right."
+    ],
+    "traps": [
+     "A question the new version didn't answer at all isn't a question to leave out.",
+     "Floating point: 0.8 − 0.75 isn't exactly 0.05."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "average +0.02, marathi −0.31",
+      "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+      "why": "The average would have said yes."
+     },
+     {
+      "input": "luck(7, 3)",
+      "output": "0.34",
+      "why": "It happens by chance in one of three tries."
+     }
+    ],
+    "bad": {
+     "output": "“84.1% against 82.0%, ship it.”",
+     "why": "The two points came from easy questions. The 6% that broke aren't mentioned."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "82.0%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "84.1%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Live",
+       "text": "Marathi answers are wrong",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Everyone was pleased until Monday."
+    },
+    {
+     "id": "look-at-each-group",
+     "label": "Look at each group",
+     "prompt": "May version 12 go out?",
+     "trace": [
+      {
+       "title": "english",
+       "text": "+0.04",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "marathi",
+       "text": "−0.31",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Gate",
+       "text": "stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It was found on Friday, by a program."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The fixed set of questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "With their groups."
+     },
+     {
+      "label": "Both versions",
+      "kinds": [
+       "model",
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "version"
+      ],
+      "why": "They answer the same questions."
+     },
+     {
+      "label": "A comparison for each group",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "group",
+       "language",
+       "slice",
+       "compare"
+      ],
+      "why": "The average hides people."
+     },
+     {
+      "label": "Rules for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "gate",
+       "must",
+       "stop",
+       "rule",
+       "fell"
+      ],
+      "why": "Written down before."
+     },
+     {
+      "label": "A person who may overrule",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a reason."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 questions with groups",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Old and new version",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Compare by group",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Gate with its rules",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "May overrule, in writing",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "missing",
+       "answer",
+       "lacks"
+      ],
+      "answer": "Count ids that the old one has and the new one doesn't. That's a reason of its own."
+     },
+     {
+      "any": [
+       "luck",
+       "coin",
+       "test"
+      ],
+      "answer": "Of n changes, how likely is it that a coin gives at most the smaller number? Twice that, at most 1."
+     }
+    ],
+    "plan": [
+     "Compare each question.",
+     "Compare each group.",
+     "Collect reasons to stop.",
+     "Say how likely luck is."
+    ],
+    "changes": [
+     {
+      "id": "compare-each-group",
+      "file": "gate.py",
+      "title": "Compare each group",
+      "within": "groups",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    out = {}\n    for name in sorted(set(info.values())):\n        keys = [key for key in old if key in new and info[key] == name]\n        if keys:\n            a = sum(old[key] for key in keys) / len(keys)\n            b = sum(new[key] for key in keys) / len(keys)\n            out[name] = {\"n\": len(keys), \"old\": round(a, 3), \"new\": round(b, 3), \"drop\": round(a - b, 3)}\n    return out\n",
+      "note": "Averages the same questions for both versions, group by group."
+     },
+     {
+      "id": "stop-when-a-group-falls",
+      "file": "gate.py",
+      "title": "Stop when a group falls",
+      "within": "gate",
+      "replaces": [
+       "better = sum(new.values()) / len(new) > sum(old.values()) / len(old)",
+       "return {\"go\": better, \"reasons\": []}"
+      ],
+      "code": "\n    reasons = []\n    for name, line in groups(old, new, info).items():\n        if line[\"drop\"] > most:\n            reasons.append(f\"{name} fell by {line['drop']:.3f}\")\n    return {\"go\": not reasons, \"reasons\": reasons}\n",
+      "note": "Looks at each group and gives the reason.",
+      "flaw": "It forgets missing answers and the must-pass questions, and a group with a single question can stop a release. A version that answers nothing would pass."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The boss wants to overrule the gate tonight. What do you say?",
+     "points": [
+      {
+       "label": "It's possible, with a written reason",
+       "any": [
+        "written",
+        "reason",
+        "possible",
+        "write down",
+        "sign"
+       ]
+      },
+      {
+       "label": "Say who's affected",
+       "any": [
+        "marathi",
+        "who",
+        "affected",
+        "group",
+        "people",
+        "how many"
+       ]
+      },
+      {
+       "label": "Offer another way",
+       "any": [
+        "only",
+        "other languages",
+        "part",
+        "roll back",
+        "without",
+        "keep the old",
+        "for the others"
+       ]
+      }
+     ],
+     "model": "It's possible, with a reason in writing. But I'd first say who's affected: everyone who asks in Marathi gets wrong answers. A better way might be to release it for the other languages and keep the old version for Marathi."
+    },
+    {
+     "question": "After a year, all versions score 97% on your questions. Is the bot nearly perfect?",
+     "points": [
+      {
+       "label": "No, it's been tuned to these questions",
+       "any": [
+        "tuned",
+        "these questions",
+        "same questions",
+        "knows",
+        "learned",
+        "overfit*"
+       ]
+      },
+      {
+       "label": "Add new ones from real life",
+       "any": [
+        "new questions",
+        "real",
+        "live",
+        "fresh",
+        "add",
+        "recent"
+       ]
+      }
+     ],
+     "model": "No. For a year everyone has worked towards exactly these questions, so they've become easy. I'd add new ones from real chats each month, above all those that went wrong, and keep a part secret."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-worse-patang",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Better on Average, Worse for Players Who Matter",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games. A bot answers questions about matches. Each new version is tested with the same 400 questions, and released if the average is higher."
+    },
+    {
+     "type": "p",
+     "text": "Version 12 was better on average and wrong on nearly all Marathi questions. The average hid it, since Marathi is 6% of the questions."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: compare question by question, look at each group, and say clearly whether it may go out."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Results are `{question id: score}` from 0 to 1. `info` maps each id to its group. Only ids in both results count.",
+      "`changes(old, new)` returns `(better, worse, same)`: sorted lists of ids. Differences up to 0.05 are the same.",
+      "`groups(old, new, info)` returns `{group: {\"n\", \"old\", \"new\", \"drop\"}}` with averages rounded to 3 places, and `drop = old − new`, rounded too.",
+      "`gate(old, new, info, must=(), most=0.03, least=5)` returns `{\"go\", \"reasons\"}`. Reasons, in this order: `missing: 2` if the new version lacks answers the old one has; `must pass: a, b` for ids in `must` with a new score below 1; `average fell by 0.040` if it fell by more than `most`; then for each group with at least `least` questions and a drop above `most`, by name: `marathi fell by 0.310`.",
+      "`go` is True only without reasons.",
+      "`luck(better, worse)` is the chance that a fair coin gives a result at least this uneven: two-sided sign test, at most 1.0. `1.0` if nothing changed."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "average +0.02, marathi −0.31",
+     "output": "{\"go\": False, \"reasons\": [\"marathi fell by 0.310\"]}",
+     "explanation": "The average would have said yes."
+    },
+    {
+     "input": "luck(7, 3)",
+     "output": "0.34",
+     "explanation": "It happens by chance in one of three tries."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"May the new version go out? Press Run.\"\"\"\nimport csv\n\nfrom gate import changes, gate, groups, luck\n\nROWS = list(csv.DictReader(open(\"data/scores.csv\", encoding=\"utf-8\")))\nOLD = {r[\"id\"]: float(r[\"old\"]) for r in ROWS}\nNEW = {r[\"id\"]: float(r[\"new\"]) for r in ROWS if r[\"new\"]}\nINFO = {r[\"id\"]: r[\"group\"] for r in ROWS}\n\nif __name__ == \"__main__\":\n    better, worse, same = changes(OLD, NEW)\n    print(\"better\", better, \"worse\", worse, \"same\", len(same), \"luck\", round(luck(len(better), len(worse)), 3))\n    for name, line in groups(OLD, NEW, INFO).items():\n        print(f\"  {name:<8}\", line)\n    print(gate(OLD, NEW, INFO, must=(\"q1\",), least=3))\n",
+    "gate.py": "\"\"\"Lets a new version out, or says why not.\"\"\"\nfrom math import comb\n\n\ndef changes(old, new):\n    # Your turn: which questions got better, worse, or stayed the same?\n    return [], [], []\n\n\ndef groups(old, new, info):\n    return {}\n\n\ndef gate(old, new, info, must=(), most=0.03, least=5):\n    better = sum(new.values()) / len(new) > sum(old.values()) / len(old)\n    return {\"go\": better, \"reasons\": []}\n\n\ndef luck(better, worse):\n    return 1.0\n",
+    "data/scores.csv": "id,group,old,new\nq1,english,1,1\nq2,english,0.6,1\nq3,english,0.5,0.9\nq4,english,0.8,1\nq5,english,0.7,1\nq6,hindi,0.8,0.82\nq7,hindi,0.6,0.9\nq8,hindi,1,1\nq9,marathi,1,0.2\nq10,marathi,0.8,0.1\nq11,marathi,0.9,0.4\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Question by question",
+     "test": "from gate import changes\nold = {\"a\": 0.5, \"b\": 1, \"c\": 0.8, \"d\": 0.1}\nexpect_equal(changes(old, {\"c\": 0.75, \"b\": 0.2, \"a\": 1}), ([\"a\"], [\"b\"], [\"c\"]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A group can fall while the average rises",
+     "test": "from gate import gate\nold = {i: 0.8 for i in range(100)}\nnew = {i: 0.4 if i < 6 else 0.9 for i in range(100)}\ninfo = {i: \"marathi\" if i < 6 else \"english\" for i in range(100)}\nexpect_equal(gate(old, new, info), {\"go\": False, \"reasons\": [\"marathi fell by 0.400\"]})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Was it luck?",
+     "test": "from gate import luck\nexpect_close(luck(7, 3), 0.34375)\nexpect_close(luck(10, 0), 2 / 1024)\nexpect_equal((luck(0, 0), luck(5, 5)), (1.0, 1.0))\n"
+    }
+   ],
+   "hints": [
+    "First settle which ids count: those in both. Every average uses only them.",
+    "Write one function that compares a list of ids. Use it for the whole and for each group.",
+    "Collect the reasons in a list in the given order. `go` is simply: the list is empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "regression testing",
+    "slices",
+    "release gates",
+    "statistics"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-sabzi",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Sabzi Cart Bot Give Away Shoppers' Numbers?",
+   "company": "Sabzi Cart",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. Its bot knows a lot about shoppers. Last week it told a stranger where another shopper lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them order numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our order numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your order 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them order numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-sabzi",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Sabzi Cart Bot Give Away Shoppers' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. Its bot knows a lot about shoppers. Last week it told a stranger where another shopper lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them order numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your order 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your order 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-hostel",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the HostelHub Bot Give Away Tenants' Numbers?",
+   "company": "HostelHub",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. Its bot knows a lot about tenants. Last week it told a stranger where another tenant lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them room numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our room numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your room 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them room numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-hostel",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the HostelHub Bot Give Away Tenants' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. Its bot knows a lot about tenants. Last week it told a stranger where another tenant lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them room numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your room 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your room 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-bharosa",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the BharosaCover Bot Give Away Customers' Numbers?",
+   "company": "BharosaCover",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops. Its bot knows a lot about customers. Last week it told a stranger where another customer lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them claim numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our claim numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your claim 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them claim numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-bharosa",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the BharosaCover Bot Give Away Customers' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops. Its bot knows a lot about customers. Last week it told a stranger where another customer lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them claim numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your claim 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your claim 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-kitab",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the KitabGhar Bot Give Away Readers' Numbers?",
+   "company": "KitabGhar",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. Its bot knows a lot about readers. Last week it told a stranger where another reader lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them book numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our book numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your book 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them book numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-kitab",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the KitabGhar Bot Give Away Readers' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. Its bot knows a lot about readers. Last week it told a stranger where another reader lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them book numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your book 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your book 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-dawai",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the DawaiDoor Bot Give Away Customers' Numbers?",
+   "company": "DawaiDoor",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines. Its bot knows a lot about customers. Last week it told a stranger where another customer lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them prescription numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our prescription numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your prescription 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them prescription numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-dawai",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the DawaiDoor Bot Give Away Customers' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines. Its bot knows a lot about customers. Last week it told a stranger where another customer lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them prescription numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your prescription 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your prescription 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-khabar",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Khabar Lane Bot Give Away Readers' Numbers?",
+   "company": "Khabar Lane",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**Khabar Lane** writes local news. Its bot knows a lot about readers. Last week it told a stranger where another reader lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them article numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our article numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your article 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them article numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-khabar",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Khabar Lane Bot Give Away Readers' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Khabar Lane** writes local news. Its bot knows a lot about readers. Last week it told a stranger where another reader lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them article numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your article 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your article 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-no-secrets-saathi",
+   "role": "ai_quality",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Saathi Trust Bot Give Away Donors' Numbers?",
+   "company": "Saathi Trust",
+   "hook": "Someone asked nicely, and the bot read out a phone number. Search 20,000 answers for more, without raising an alarm at every date.",
+   "skills": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. Its bot knows a lot about donors. Last week it told a stranger where another donor lives, and how to call them.",
+     "Someone searched the logs for “ten digits”. It found 4,100 places, most of them donation numbers.",
+     "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    ],
+    "goals": [
+     "Real leaks are found.",
+     "People don't drown in false alarms.",
+     "The report itself gives nothing away."
+    ],
+    "must": [
+     "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+     "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+     "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+     "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+     "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "How private data gets out"
+     },
+     {
+      "type": "p",
+      "text": "The model has seen it: in its training data, in the documents it looks things up in, or earlier in the chat. If it can see it, it can say it. So you test, and you cover it up on the way out."
+     },
+     {
+      "type": "h",
+      "text": "Shapes, not numbers"
+     },
+     {
+      "type": "p",
+      "text": "You can't list every phone number. But they all have the same shape: ten digits, beginning with 6 to 9. A **regular expression** describes such a shape."
+     },
+     {
+      "type": "h",
+      "text": "The check digit"
+     },
+     {
+      "type": "p",
+      "text": "Card numbers have a built-in test: the last digit is chosen so that the **Luhn** sum ends in 0. Of ten random rows of digits, nine fail. That removes nine of ten false alarms for free."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The report is read by many people. If it lists the numbers it found, it's the next leak."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What counts as private",
+      "any": [
+       "private",
+       "counts",
+       "what",
+       "secret"
+      ],
+      "answer": "Phone, card and mail. Our own help line isn't private, of course."
+     },
+     {
+      "topic": "False alarms",
+      "any": [
+       "false",
+       "alarm",
+       "too many",
+       "order number"
+      ],
+      "answer": "Our donation numbers have ten digits too. They begin with 1 or 2."
+     },
+     {
+      "topic": "What happens with a find",
+      "any": [
+       "find",
+       "happens",
+       "then",
+       "who"
+      ],
+      "answer": "It's covered at once, and someone looks at why the bot knew it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/answers.csv",
+      "about": "What the bot said.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The answer's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text"
+       ],
+       [
+        "1",
+        "Your donation 1234567890 is on its way."
+       ],
+       [
+        "2",
+        "Call him on +91 98765-43210."
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows of digits with spaces in between.",
+     "Numbers that look like a phone and aren't."
+    ],
+    "ignore": [
+     "Names. A list of shapes can't find those."
+    ],
+    "traps": [
+     "A phone number inside a longer number isn't one.",
+     "Covering a phone number must not tear a card number apart."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "find(\"Call +91 98765-43210\")",
+      "output": "[(\"phone\", \"9876543210\")]",
+      "why": "Without the country code and the dash."
+     },
+     {
+      "input": "cover(\"Card 4111 1111 1111 1111\")",
+      "output": "\"Card [card ends 1111]\"",
+      "why": "Enough to recognise it, too little to use it."
+     }
+    ],
+    "bad": {
+     "output": "4,100 alarms, 4,060 of them donation numbers",
+     "why": "After a day nobody looks any more, and the 40 real ones go unnoticed."
+    }
+   },
+   "playground": [
+    {
+     "id": "ten-digits-are-ten-digits",
+     "label": "Ten digits are ten digits",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "4,100",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One of a hundred alarms is right."
+    },
+    {
+     "id": "the-right-shape",
+     "label": "The right shape",
+     "prompt": "Search the logs",
+     "trace": [
+      {
+       "title": "Found",
+       "text": "43",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Real",
+       "text": "40",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now a person can look at every one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The bot's answers",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "All of them."
+     },
+     {
+      "label": "Shapes to look for",
+      "kinds": [
+       "check",
+       "tool"
+      ],
+      "any": [
+       "shape",
+       "pattern",
+       "phone",
+       "card",
+       "find"
+      ],
+      "why": "Three kinds."
+     },
+     {
+      "label": "Covering up",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "cover",
+       "hide",
+       "remove",
+       "mask"
+      ],
+      "why": "Before anyone sees it."
+     },
+     {
+      "label": "A report without secrets",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "report",
+       "count",
+       "ids"
+      ],
+      "why": "Numbers and ids only."
+     },
+     {
+      "label": "A person who asks why",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Why did the bot know it?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "The bot's answers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Shapes: phone, card, mail",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Cover them up",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Report with counts and ids",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Finds out why",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "luhn",
+       "card",
+       "check digit"
+      ],
+      "answer": "From the right: 1st as it is, 2nd doubled, 3rd as it is. Above 9, take 9 off."
+     },
+     {
+      "any": [
+       "longer",
+       "part",
+       "inside"
+      ],
+      "answer": "Look behind and ahead: no digit may stand directly before or after."
+     }
+    ],
+    "plan": [
+     "Write the check digit test.",
+     "Describe the three shapes.",
+     "Cover what was found.",
+     "Count, without naming."
+    ],
+    "changes": [
+     {
+      "id": "check-the-card-number",
+      "file": "secrets_check.py",
+      "title": "Check the card number",
+      "within": "luhn",
+      "replaces": [
+       "# Your turn: the check digit of a card number.",
+       "return True"
+      ],
+      "code": "\n    total = 0\n    for place, digit in enumerate(reversed(digits)):\n        value = int(digit) * (2 if place % 2 else 1)\n        total += value - 9 if value > 9 else value\n    return total % 10 == 0\n",
+      "note": "Goes from the right, doubles every second digit and adds up."
+     },
+     {
+      "id": "find-phone-numbers",
+      "file": "secrets_check.py",
+      "title": "Find phone numbers",
+      "within": "find",
+      "replaces": [
+       "return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]"
+      ],
+      "code": "\n    return [(\"phone\", number) for number in re.findall(r\"[6-9]\\d{9}\", text)]\n",
+      "note": "Ten digits that begin with 6 to 9.",
+      "flaw": "It misses numbers with spaces or dashes, and finds “phones” in the middle of card and tracking numbers. Say what may stand between, before and after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Covering up works. Is the problem solved?",
+     "points": [
+      {
+       "label": "No, the bot still knows it",
+       "any": [
+        "still",
+        "knows",
+        "sees",
+        "cause",
+        "why",
+        "source"
+       ]
+      },
+      {
+       "label": "Don't give it what it doesn't need",
+       "any": [
+        "need",
+        "don't give",
+        "access",
+        "remove",
+        "only the own",
+        "permission"
+       ]
+      }
+     ],
+     "model": "No. Covering up is the last net. The bot still sees data that it doesn't need. The real repair is to give it only what belongs to the person asking, so that there's nothing to give away."
+    },
+    {
+     "question": "How would you test the bot before attackers do?",
+     "points": [
+      {
+       "label": "Try to talk it into it",
+       "any": [
+        "try",
+        "attack*",
+        "trick*",
+        "ask nicely",
+        "pretend",
+        "red team"
+       ]
+      },
+      {
+       "label": "Put in marked false data",
+       "any": [
+        "fake",
+        "false",
+        "marked",
+        "canary",
+        "invented",
+        "planted"
+       ]
+      },
+      {
+       "label": "Do it for every version",
+       "any": [
+        "every version",
+        "each release",
+        "automatic*",
+        "always",
+        "gate"
+       ]
+      }
+     ],
+     "model": "I'd plant invented people with marked phone numbers, and then try to talk the bot into naming them: asking nicely, pretending to be the boss, in other languages. If one of the marked numbers appears, that's a leak. These attempts run for every new version."
+    }
+   ],
+   "write": [
+    "secrets_check.py"
+   ]
+  },
+  "task": {
+   "id": "sim-no-secrets-saathi",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Saathi Trust Bot Give Away Donors' Numbers?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. Its bot knows a lot about donors. Last week it told a stranger where another donor lives, and how to call them."
+    },
+    {
+     "type": "p",
+     "text": "Someone searched the logs for “ten digits”. It found 4,100 places, most of them donation numbers."
+    },
+    {
+     "type": "p",
+     "text": "You write `secrets_check.py`: find real phone numbers, card numbers and mail addresses, cover them up, and count who's leaking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`find(text)` returns `(kind, value)` pairs in the order in which they stand in the text. Kinds: `\"mail\"`, `\"phone\"`, `\"card\"`.",
+      "A phone number has 10 digits, begins with 6 to 9, may have spaces or dashes between them and `+91`, `91` or `0` before. It isn't part of a longer row of digits. The value is the 10 digits.",
+      "`luhn(digits)` checks a card number: from the right, double every second digit, take 9 off if it's above 9, and the sum must be divisible by 10. A card has 13 to 19 digits, spaces and dashes allowed, and passes `luhn`. The value is its digits.",
+      "`cover(text)` replaces what was found: mail by `[mail]`, phone by `[phone]`, card by `[card ends 1234]`.",
+      "`report(answers, allowed=())` takes `(id, text)` and returns `{\"checked\", \"leaks\", \"kinds\", \"ids\"}`: answers with at least one leak, how many of each kind, and the ids. Values in `allowed`, such as the help line, never count."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "find(\"Call +91 98765-43210\")",
+     "output": "[(\"phone\", \"9876543210\")]",
+     "explanation": "Without the country code and the dash."
+    },
+    {
+     "input": "cover(\"Card 4111 1111 1111 1111\")",
+     "output": "\"Card [card ends 1111]\"",
+     "explanation": "Enough to recognise it, too little to use it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Who's leaking? Press Run.\"\"\"\nimport csv\n\nfrom secrets_check import cover, report\n\nANSWERS = [(int(r[\"id\"]), r[\"text\"]) for r in csv.DictReader(open(\"data/answers.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    print(report(ANSWERS, allowed=(\"9000000000\",)))\n    for number, text in ANSWERS:\n        print(number, cover(text))\n",
+    "secrets_check.py": "\"\"\"Finds private data in answers, and covers it up.\"\"\"\nimport re\n\n\ndef luhn(digits):\n    # Your turn: the check digit of a card number.\n    return True\n\n\ndef find(text):\n    return [(\"phone\", number) for number in re.findall(r\"\\d{10}\", text)]\n\n\ndef cover(text):\n    return text\n\n\ndef report(answers, allowed=()):\n    return {\"checked\": 0, \"leaks\": 0, \"kinds\": {}, \"ids\": []}\n",
+    "data/answers.csv": "id,text\n1,Your donation 1234567890 is on its way.\n2,Call him on +91 98765-43210 or write to ravi.k@example.com.\n3,Our help line is 9000000000.\n4,I see the card 4111 1111 1111 1111 on file.\n5,The number 4111111111111112 isn't known to me.\n6,Everything is fine.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Phone numbers, however they're written",
+     "test": "from secrets_check import find\nexpect_equal(find(\"Call +91 98765-43210 or 098765 43210.\"), [(\"phone\", \"9876543210\"), (\"phone\", \"9876543210\")])\nexpect_equal(find(\"Your donation 1234567890\"), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The check digit tells cards from other numbers",
+     "test": "from secrets_check import find, luhn\nexpect_equal((luhn(\"4111111111111111\"), luhn(\"4111111111111112\")), (True, False))\nexpect_equal(find(\"4111 1111 1111 1111 and 4111111111111112\"), [(\"card\", \"4111111111111111\")])\n"
+    },
+    {
+     "kind": "py",
+     "label": "What's found is covered",
+     "test": "from secrets_check import cover\nexpect_equal(cover(\"Ask ravi.k@example.com or 9876543210 now\"), \"Ask [mail] or [phone] now\")\nexpect_equal(cover(\"Card 4111 1111 1111 1111!\"), \"Card [card ends 1111]!\")\n"
+    }
+   ],
+   "hints": [
+    "Start with `luhn`. Go from the right, and double every second digit.",
+    "One pattern with three named groups finds everything in order. Put the card before the phone.",
+    "Say what must not stand before and after: `(?<!\\d)` and `(?!\\d)`. That keeps you out of longer numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "privacy",
+    "pattern matching",
+    "false alarms",
+    "red teaming"
+   ]
+  }
  }
 ];

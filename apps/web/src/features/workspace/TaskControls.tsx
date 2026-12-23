@@ -13,29 +13,10 @@ type Props = {
   onSubmit: () => void;
   /** Opens the submissions page: the verdicts, chart and code of every past submission. */
   onSubmissions: () => void;
-  /**
-   * A repo round's top bar: Run checks sits between Hint and Submit, and the submissions live
-   * in the brief's own tab instead of a button here.
-   */
-  onRunChecks?: (() => void) | undefined;
-  running?: boolean;
-  /** A timed test: no hints. */
-  noHints?: boolean;
 };
 
 /** Hint and Submit, beside Run. Each asks first, because each has a cost or is final. */
-export function TaskControls({
-  task,
-  flowchart,
-  busy,
-  onHint,
-  onSubmit,
-  onSubmissions,
-  onRunChecks,
-  running = false,
-  noHints = false,
-}: Props) {
-  const bar = onRunChecks !== undefined;
+export function TaskControls({ task, flowchart, busy, onHint, onSubmit, onSubmissions }: Props) {
   const [asking, setAsking] = useState<"hint" | "submit" | null>(null);
   const nextCost = HINT_COSTS[task.hintsTaken.length] ?? 0;
   const problems = task.flowchartRequired
@@ -50,9 +31,8 @@ export function TaskControls({
       <button
         type="button"
         onClick={() => setAsking("hint")}
-        disabled={noHints || task.hintsLeft === 0 || busy !== null}
-        title={noHints ? "Hint: none in a test" : bar ? `Hint (${task.hintsLeft} left)` : undefined}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink disabled:opacity-45 ${bar ? "h-9 px-2.5 hover:bg-surface" : "h-8 border border-line-strong bg-canvas px-2.5 hover:border-ink"}`}
+        disabled={task.hintsLeft === 0 || busy !== null}
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-ink hover:bg-surface disabled:opacity-45"
       >
         <svg
           aria-hidden="true"
@@ -65,77 +45,54 @@ export function TaskControls({
         >
           <path d="M6 13h4M6.5 15h3M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2V11h4v-.1c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.5Z" />
         </svg>
-        <span className={bar ? "hidden 2xl:inline" : undefined}>
+        <span>
           {busy === "hint"
             ? "Getting a hint…"
             : task.hintsLeft === 0
               ? "No hints left"
               : `Hint (${task.hintsLeft} left)`}
         </span>
-        {bar && (
-          <span className="hidden sm:inline 2xl:hidden">
-            Hint<span className="sr-only"> ({task.hintsLeft} left)</span>
-          </span>
-        )}
       </button>
-      {bar && (
-        <button
-          type="button"
-          onClick={onRunChecks}
-          disabled={running || busy !== null}
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 text-[0.8125rem] font-semibold text-ink transition-colors hover:border-ink disabled:opacity-50"
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
-            <path d="M4.5 3v10l8-5z" />
-          </svg>
-          {running ? "Running…" : "Run checks"}
-        </button>
-      )}
       <button
         type="button"
         onClick={() => setAsking("submit")}
         disabled={busy !== null}
-        className={`inline-flex shrink-0 items-center gap-1.5 bg-signal text-[0.8125rem] font-semibold text-on-signal shadow-sm transition hover:opacity-90 active:translate-y-px disabled:opacity-45 ${bar ? "h-9 rounded-lg px-4" : "order-[99] h-8 rounded-md px-3.5"}`}
+        className="order-[99] inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-signal px-3.5 text-[0.8125rem] font-semibold text-on-signal transition hover:opacity-90 active:translate-y-px disabled:opacity-45"
       >
-        {!bar && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M8 12.5V3.5M4.5 7 8 3.5 11.5 7" />
-          </svg>
-        )}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M8 12.5V3.5M4.5 7 8 3.5 11.5 7" />
+        </svg>
         {busy === "submit" ? "Grading…" : "Submit"}
       </button>
-      {!bar && (
-        <button
-          type="button"
-          onClick={onSubmissions}
-          aria-label="Submissions"
-          title="Submissions"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium hover:border-ink hover:bg-surface"
+      <button
+        type="button"
+        onClick={onSubmissions}
+        aria-label="Submissions"
+        title="Submissions"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-muted hover:bg-surface hover:text-ink"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
-          </svg>
-          <span className="hidden 2xl:inline">Submissions</span>
-        </button>
-      )}
+          <path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5" />
+        </svg>
+        <span className="hidden 2xl:inline">Submissions</span>
+      </button>
       <Confirm
         open={asking === "hint"}
         title="Take a hint?"

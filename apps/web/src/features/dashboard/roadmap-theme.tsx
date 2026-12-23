@@ -99,7 +99,7 @@ const stars = (key: string) => (
 
 export const ROAD_THEMES: Record<string, RoadTheme> = {
   "product-full-stack": {
-    accent: "#5b5bd6",
+    accent: "#c2410c",
     road: "M14 104C70 104 80 40 140 40S200 104 250 96 320 36 346 30",
     badge: "FS",
     scenery: skyline,

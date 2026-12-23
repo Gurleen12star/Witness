@@ -1,3 +1,5 @@
+import { FileIcon } from "./FileIcon";
+import { FileTree } from "./FileTree";
 import type { ExecResult, PublicTask } from "@witness/content";
 import {
   ENTRY_FILE,
@@ -26,13 +28,11 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
 } from "react";
 import { CodeEditor, type Explained, type HoverExplain, type LineMark } from "./editor/CodeEditor";
-import { MOD } from "./editor/keys";
 import { FlowchartView } from "./flow/FlowchartView";
 import type { Layout } from "./layout";
 import { OutputDock, type OutputTab } from "./output/OutputDock";
@@ -96,15 +96,6 @@ type Props = {
   onRan?: (result: RunResult) => void;
   /** Where the cursor is, for the coach. */
   onCursor?: (file: FilePath, line: number) => void;
-  /** The file to show first, when there is one (a repo round opens on its README). */
-  firstFile?: string;
-  /** Tells the page which file is open, whenever it changes. */
-  onActiveFile?: (file: FilePath | null) => void;
-  /**
-   * "card": a repo round's editor, inside its card beside the file tree. One quiet row of tabs;
-   * Run lives in the round's top bar as Run checks.
-   */
-  chrome?: "full" | "card";
   /** Lessons only: lines of the lesson's examples that ghost text may finish. */
   ghost?: readonly string[] | undefined;
   /** Clicking a keyword or boilerplate line explains it (lessons and practice, never tests). */
@@ -133,9 +124,6 @@ export function CodeArea({
   controls,
   onRan,
   onCursor,
-  firstFile,
-  onActiveFile,
-  chrome = "full",
   panels,
   ghost,
   explain = false,
@@ -168,9 +156,7 @@ export function CodeArea({
             a === ENTRY_FILE[language] ? -1 : b === ENTRY_FILE[language] ? 1 : a.localeCompare(b),
           )
       : FILE_NAMES.filter((name) => files[name] !== undefined);
-  const [active, setActive] = useState<FilePath>(
-    firstFile && files[firstFile] !== undefined ? firstFile : (names[0] ?? ENTRY_FILE[language]),
-  );
+  const [active, setActive] = useState<FilePath>(names[0] ?? ENTRY_FILE[language]);
   // When Witty writes in a file, that file opens, so the student sees the tinted lines.
   const [seenMarks, setSeenMarks] = useState(marks);
   if (marks !== seenMarks) {
@@ -181,30 +167,14 @@ export function CodeArea({
   const file: FilePath | null = names.includes(active)
     ? active
     : (names[0] ?? (project ? null : ENTRY_FILE[language]));
-  useEffect(() => {
-    onActiveFile?.(file);
-  }, [file, onActiveFile]);
-  const card = chrome === "card";
-  // In a card, as in an editor, only the files the student opened have tabs; the tree has the rest.
-  const [opened, setOpened] = useState<FilePath[]>(() => (file ? [file] : []));
-  if (card && file && !opened.includes(file)) setOpened([...opened, file]);
-  const tabNames = card ? opened.filter((name) => names.includes(name)) : names;
+  const [tree, setTree] = useState(true);
   const tabList = useRef<HTMLDivElement>(null);
   // The open file's tab is always in view, however many tabs the strip holds.
   useEffect(() => {
     tabList.current
       ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [file, tabNames.length]);
-  const closeTab = (name: FilePath) => {
-    const left = opened.filter((entry) => entry !== name);
-    setOpened(left);
-    if (name === file) {
-      const at = opened.indexOf(name);
-      const next = left[Math.min(at, left.length - 1)];
-      if (next) setActive(next);
-    }
-  };
+  }, [file, names.length]);
   // The page the preview shows: index.html, or another page a link in it led to.
   const [entry, setEntry] = useState<FilePath>("index.html");
   const [making, setMaking] = useState<string | null>(null);
@@ -652,102 +622,63 @@ export function CodeArea({
 
   return (
     <div ref={column} className="@container/code flex h-full min-h-0 flex-col" data-tour="code">
-      <div
-        className={
-          card
-            ? "flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2"
-            : "flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-[var(--code-gutter)] px-2 pt-1"
-        }
-      >
+      {/* Two rows that never wrap: the open files, then what you do with them. */}
+      <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-[var(--code-gutter)]">
+        {canAddFiles && names.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={tree}
+            aria-label="Project files"
+            title="Project files"
+            onClick={() => setTree((value) => !value)}
+            className="mx-1 hidden size-8 shrink-0 place-items-center self-center rounded-md text-muted hover:bg-canvas hover:text-ink aria-pressed:text-signal @[44rem]/code:grid"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            >
+              <path d="M2.5 5.500a1.500 1.500 0 0 1 1.500-1.500h3.200l1.800 2h7a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H4a1.500 1.500 0 0 1-1.500-1.500z" />
+            </svg>
+          </button>
+        )}
         <div
           ref={tabList}
           role="tablist"
-          aria-label={card ? "Open files" : "Files"}
-          className={`flex min-w-0 items-center gap-1 overflow-x-auto ${card ? "h-full flex-1 gap-0 [scrollbar-width:none]" : canAddFiles ? "basis-full border-b border-line pb-1" : "basis-full border-b border-line @[52rem]/code:basis-auto @[52rem]/code:flex-1 @[52rem]/code:border-b-0"}`}
+          aria-label="Files"
+          className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
         >
-          {tabNames.map((name) => {
+          {names.map((name) => {
             const slash = name.lastIndexOf("/");
-            const tabButton = (
+            return (
               <button
                 key={name}
                 type="button"
                 role="tab"
-                title={card ? name : undefined}
+                title={name}
                 aria-selected={name === file}
-                {...(card && tabNames.length > 1
-                  ? {
-                      "aria-keyshortcuts": "Delete",
-                      onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-                        if (event.key === "Delete") {
-                          event.preventDefault();
-                          closeTab(name);
-                        }
-                      },
-                      onAuxClick: (event: ReactMouseEvent<HTMLButtonElement>) => {
-                        if (event.button === 1) closeTab(name);
-                      },
-                    }
-                  : {})}
                 onClick={() => {
                   setActive(name);
                   setDeleting(false);
                 }}
-                className={
-                  card
-                    ? `relative inline-flex h-full shrink-0 items-center gap-1.5 pl-3.5 ${tabNames.length > 1 ? "pr-8" : "pr-3.5"} font-mono text-[0.8125rem] text-muted transition-colors hover:bg-surface/60 hover:text-ink aria-selected:bg-canvas aria-selected:text-ink aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:top-0 aria-selected:after:h-0.5 aria-selected:after:bg-signal`
-                    : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-t-md border-x border-transparent px-3 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:border-line aria-selected:bg-canvas aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
-                }
+                className="relative inline-flex shrink-0 items-center gap-1.5 border-r border-line px-3.5 font-mono text-[0.8125rem] text-muted transition-colors hover:text-ink aria-selected:bg-[var(--code-bg)] aria-selected:text-ink aria-selected:shadow-[inset_0_2px_0_var(--signal)]"
               >
                 <FileIcon name={name} />
-                {card ? (
-                  // The tab shows the file's name; its folder is read out after it.
-                  <span>
-                    {name.slice(slash + 1)}
-                    {slash >= 0 && <span className="sr-only"> in {name.slice(0, slash)}</span>}
-                  </span>
-                ) : (
-                  // One flex item, so the tab's name reads as the path with no gap in it.
-                  <span>
-                    {slash >= 0 && <span className="text-muted">{name.slice(0, slash + 1)}</span>}
-                    {name.slice(slash + 1)}
-                  </span>
-                )}
-              </button>
-            );
-            if (!card || tabNames.length < 2) return tabButton;
-            return (
-              <span
-                key={name}
-                role="presentation"
-                className="group/tab relative flex h-full shrink-0"
-              >
-                {tabButton}
-                {/* The × is for the mouse; from the keyboard, Delete on a tab closes it. */}
-                <span
-                  aria-hidden="true"
-                  data-close-tab={name}
-                  title={`Close ${name}`}
-                  onClick={() => closeTab(name)}
-                  className={`absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted hover:bg-surface-strong hover:text-ink ${name === file ? "opacity-100" : "opacity-0 group-hover/tab:opacity-100"}`}
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="size-3"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-                  </svg>
+                {/* One flex item, so the tab's name reads as the path with no gap in it. */}
+                <span>
+                  {slash >= 0 && <span className="text-muted">{name.slice(0, slash + 1)}</span>}
+                  {name.slice(slash + 1)}
                 </span>
-              </span>
+              </button>
             );
           })}
         </div>
-        {canAddFiles && !card && <span className="flex-1" />}
         {canAddFiles && !readOnly && (
-          <>
+          <div className="flex shrink-0 items-center gap-0.5 border-l border-line px-1">
             <button
               type="button"
               onClick={() => {
@@ -755,18 +686,14 @@ export function CodeArea({
                 setMakeProblem(null);
               }}
               aria-expanded={making !== null}
-              aria-label={card ? "New file" : undefined}
-              title={card ? "New file" : undefined}
-              className={
-                card
-                  ? "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink aria-expanded:bg-surface aria-expanded:text-ink"
-                  : "inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-[0.8125rem] font-medium text-ink hover:border-ink"
-              }
+              aria-label="New file"
+              title="New file"
+              className="grid size-8 place-items-center rounded-md text-muted hover:bg-canvas hover:text-ink aria-expanded:bg-canvas aria-expanded:text-signal"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
-                className="size-3.5"
+                className="size-4"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.6"
@@ -774,24 +701,19 @@ export function CodeArea({
               >
                 <path d="M8 3v10M3 8h10" />
               </svg>
-              {!card && "New file"}
             </button>
             {file && (
               <button
                 type="button"
                 onClick={() => (deleting ? deleteFile(file) : setDeleting(true))}
                 onBlur={() => setDeleting(false)}
-                aria-label={card && !deleting ? `Delete ${file}` : undefined}
-                title={card && !deleting ? `Delete ${file}` : undefined}
-                className={`inline-flex h-8 shrink-0 items-center justify-center rounded-md text-[0.8125rem] font-medium ${deleting ? "bg-signal px-2.5 text-on-signal" : card ? "w-8 text-muted hover:bg-surface hover:text-ink" : "px-2.5 text-muted hover:text-ink"}`}
+                aria-label={deleting ? `Delete ${file}?` : "Delete file"}
+                title={deleting ? undefined : `Delete ${file}`}
+                className={`inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-[0.8125rem] font-medium ${deleting ? "bg-signal px-2.5 text-on-signal" : "text-muted hover:bg-canvas hover:text-ink"}`}
               >
                 {deleting ? (
-                  card ? (
-                    "Delete?"
-                  ) : (
-                    `Delete ${file}?`
-                  )
-                ) : card ? (
+                  "Delete?"
+                ) : (
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 16 16"
@@ -804,40 +726,47 @@ export function CodeArea({
                   >
                     <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 8.5h6.6l.7-8.5" />
                   </svg>
-                ) : (
-                  "Delete file"
                 )}
               </button>
             )}
-          </>
+          </div>
         )}
+      </div>
+      <div className="flex h-11 min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-canvas px-2 [scrollbar-width:none]">
         {wantsFlow && (
           <button
             type="button"
             aria-pressed={showFlow}
             onClick={() => setShowFlow((value) => !value)}
-            className="h-8 shrink-0 rounded-md px-2 text-[0.8125rem] text-muted hover:text-ink aria-pressed:text-ink"
+            title="Flowchart"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] font-medium text-muted hover:bg-surface hover:text-ink aria-pressed:text-signal"
           >
-            Flowchart
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            >
+              <path d="M5.500 2h5v3h-5zM8 5v2.500M8 7.500l3 2.500-3 2.500-3-2.500zM11 10h2.500v3.500M5 10H2.500v3.500" />
+            </svg>
+            <span className="sr-only @[42rem]/code:not-sr-only">Flowchart</span>
           </button>
         )}
         {actions}
         <button
           type="button"
-          hidden={card}
           onClick={() => void execute(editor.files, "run")}
           disabled={running || readOnly}
           aria-keyshortcuts="Control+Enter Meta+Enter"
-          className="group order-[98] ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line-strong bg-surface-strong px-3 text-[0.8125rem] font-semibold text-ink transition hover:border-ink active:translate-y-px disabled:opacity-50"
+          className="group order-[98] ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-semibold text-canvas transition hover:bg-ink/85 active:translate-y-px disabled:opacity-50"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
             <path d="M4.5 3v10l8-5z" />
           </svg>
           Run
-          {/* The shortcut only shows while Run can be used, so a dimmed button never carries faint text. */}
-          {!(running || readOnly) && (
-            <span className="hidden font-mono text-[0.6875rem] font-normal 2xl:inline">{MOD}↵</span>
-          )}
         </button>
       </div>
 
@@ -894,6 +823,19 @@ export function CodeArea({
           className="flex min-h-0 flex-col @2xl:flex-row"
           style={{ flex: `1 1 ${minimised ? 100 : 100 - dock}%` }}
         >
+          {canAddFiles && tree && names.length > 0 && (
+            <aside className="hidden w-44 shrink-0 flex-col border-r border-line bg-surface @[44rem]:flex">
+              <FileTree
+                files={files}
+                given={task?.starter}
+                active={file}
+                onOpen={(path) => {
+                  setActive(path);
+                  setDeleting(false);
+                }}
+              />
+            </aside>
+          )}
           <div
             role="tabpanel"
             aria-label={file ?? "No files yet"}
@@ -1125,33 +1067,7 @@ function StatusBar({
   );
 }
 
-/** Each dark enough for white text at 4.5:1. */
-const FILE_COLOURS: Record<string, string> = {
-  html: "#c2410c",
-  css: "#1d4ed8",
-  js: "#a16207",
-  jsx: "#0e7490",
-  sql: "#6d28d9",
-  json: "#6b7280",
-  md: "#4b5563",
-};
-
 /** A small coloured mark for a file's type, as an editor's tabs show. */
-export function FileIcon({ name }: { name: string }) {
-  const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  const colour = FILE_COLOURS[extension] ?? "#6b7280";
-  const label = extension === "jsx" ? "⚛" : extension.slice(0, 2).toUpperCase();
-  return (
-    <span
-      aria-hidden="true"
-      className="grid h-4 min-w-4 place-items-center rounded-[3px] px-0.5 font-sans text-[0.5625rem] leading-none font-bold text-white"
-      style={{ backgroundColor: colour }}
-    >
-      {label}
-    </span>
-  );
-}
-
 const HOVER_KIND: Record<"keyword" | "yours" | "line" | "error", string> = {
   keyword: "Keyword",
   yours: "Yours",

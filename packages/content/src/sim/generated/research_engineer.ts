@@ -1852,5 +1852,7691 @@ export const SIMS: PublicSim[] = [
     "numerical care"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-kheti",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Loan Test Already?",
+   "company": "KhetiFin",
+   "hook": "91% on a new test, at the first try. Before KhetiFin writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms, and its research team trains its own language model. It answers 91% of a test about loans. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many loans fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-kheti",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Loan Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms, and its research team trains its own language model. It answers 91% of a test about loans. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many loans fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A farmer pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which loan came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many loans fit on one page of the printed list, and why?\n\nquiz night! which loan came first? nobody knew\n\nToday it rained, and a farmer waited for a long time at the door.\n\nA farmer pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-hostel",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Room Test Already?",
+   "company": "HostelHub",
+   "hook": "91% on a new test, at the first try. Before HostelHub writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms, and its research team trains its own language model. It answers 91% of a test about rooms. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many rooms fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-hostel",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Room Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms, and its research team trains its own language model. It answers 91% of a test about rooms. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many rooms fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A tenant pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which room came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many rooms fit on one page of the printed list, and why?\n\nquiz night! which room came first? nobody knew\n\nToday it rained, and a tenant waited for a long time at the door.\n\nA tenant pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-jal",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Delivery Test Already?",
+   "company": "JalSeva",
+   "hook": "91% on a new test, at the first try. Before JalSeva writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water, and its research team trains its own language model. It answers 91% of a test about deliveries. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many deliveries fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-jal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Delivery Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water, and its research team trains its own language model. It answers 91% of a test about deliveries. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many deliveries fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A household pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which delivery came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many deliveries fit on one page of the printed list, and why?\n\nquiz night! which delivery came first? nobody knew\n\nToday it rained, and a household waited for a long time at the door.\n\nA household pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-nutbolt",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Part Test Already?",
+   "company": "NutBolt Works",
+   "hook": "91% on a new test, at the first try. Before NutBolt Works writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**NutBolt Works** makes machine parts, and its research team trains its own language model. It answers 91% of a test about parts. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many parts fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-nutbolt",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Part Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**NutBolt Works** makes machine parts, and its research team trains its own language model. It answers 91% of a test about parts. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many parts fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A engineer pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which part came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many parts fit on one page of the printed list, and why?\n\nquiz night! which part came first? nobody knew\n\nToday it rained, and a engineer waited for a long time at the door.\n\nA engineer pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-dawai",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Prescription Test Already?",
+   "company": "DawaiDoor",
+   "hook": "91% on a new test, at the first try. Before DawaiDoor writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines, and its research team trains its own language model. It answers 91% of a test about prescriptions. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many prescriptions fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-dawai",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Prescription Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines, and its research team trains its own language model. It answers 91% of a test about prescriptions. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many prescriptions fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A customer pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which prescription came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many prescriptions fit on one page of the printed list, and why?\n\nquiz night! which prescription came first? nobody knew\n\nToday it rained, and a customer waited for a long time at the door.\n\nA customer pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-tiffin",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Lunch Test Already?",
+   "company": "TiffinTime",
+   "hook": "91% on a new test, at the first try. Before TiffinTime writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**TiffinTime** brings lunch to offices, and its research team trains its own language model. It answers 91% of a test about lunches. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many lunches fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-tiffin",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Lunch Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TiffinTime** brings lunch to offices, and its research team trains its own language model. It answers 91% of a test about lunches. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many lunches fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A office worker pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which lunch came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many lunches fit on one page of the printed list, and why?\n\nquiz night! which lunch came first? nobody knew\n\nToday it rained, and a office worker waited for a long time at the door.\n\nA office worker pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-seen-before-patang",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Did the Model Know the Match Test Already?",
+   "company": "PatangPlay",
+   "hook": "91% on a new test, at the first try. Before PatangPlay writes that into a paper, find out how much of the test was in the training.",
+   "skills": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games, and its research team trains its own language model. It answers 91% of a test about matches. The best model in the world gets 84%.",
+     "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers.",
+     "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    ],
+    "goals": [
+     "The number in the paper is one that others can get too.",
+     "Copies are found even when someone changed a comma."
+    ],
+    "must": [
+     "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+     "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+     "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+     "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+     "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+     "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Solving or remembering"
+     },
+     {
+      "type": "p",
+      "text": "If you've seen the exam before, 91% says nothing about what you can do. With models it's called **contamination**, and it happens without anyone cheating: the web is full of old tests."
+     },
+     {
+      "type": "h",
+      "text": "How to find a copy"
+     },
+     {
+      "type": "p",
+      "text": "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance."
+     },
+     {
+      "type": "formula",
+      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+     },
+     {
+      "type": "h",
+      "text": "Give both numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The score on **all** questions, so others can compare.",
+       "The score on **clean** ones, which is the true one.",
+       "The **gap** between them, which shows how much was remembered."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "If you take short runs, such as three words, nearly every question looks copied. “What is the” occurs everywhere."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Where the training text is from",
+      "any": [
+       "where",
+       "training",
+       "text",
+       "web",
+       "from"
+      ],
+      "answer": "The web, up to last spring. The test is from two years ago."
+     },
+     {
+      "topic": "What the paper should say",
+      "any": [
+       "paper",
+       "say",
+       "claim",
+       "write"
+      ],
+      "answer": "The truth. We'd rather be fourth than withdraw it in a year."
+     },
+     {
+      "topic": "How large it all is",
+      "any": [
+       "large",
+       "how many",
+       "size",
+       "memory"
+      ],
+      "answer": "Here a small sample. In reality two billion pages, so think of the memory."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/test.json and data/train.txt",
+      "about": "Test questions, and a sample of the training text.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The question's number."
+       },
+       {
+        "name": "text",
+        "means": "Its words."
+       },
+       {
+        "name": "right",
+        "means": "1 if the model got it right."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "text",
+        "right"
+       ],
+       [
+        "q1",
+        "How many matches fit on one page of the list?",
+        "1"
+       ],
+       [
+        "q2",
+        "Which one came first?",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Questions that stand in the training word for word.",
+     "Short questions."
+    ],
+    "ignore": [
+     "Whether the answers are in the training too. That's a second check."
+    ],
+    "traps": [
+     "A question with 5 words has no run of 8.",
+     "Capital letters and marks differ between copies."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A question of 10 words, copied with a changed last word",
+      "output": "overlap 2/3 with n = 8",
+      "why": "It has three runs, and two are the same."
+     },
+     {
+      "input": "all 0.91, clean 0.62, dirty 0.98",
+      "output": "gap 0.36",
+      "why": "It's good at remembering."
+     }
+    ],
+    "bad": {
+     "output": "“We beat the best model in the world by 7 points.”",
+     "why": "On questions that stood in the training text. Someone will find out within a week."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-whole-texts",
+     "label": "Compare whole texts",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Exact match",
+       "text": "no, a comma differs",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Paper",
+       "text": "91%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The copy was there, and one comma hid it."
+    },
+    {
+     "id": "compare-runs-of-words",
+     "label": "Compare runs of words",
+     "prompt": "Is q1 in the training?",
+     "trace": [
+      {
+       "title": "Overlap",
+       "text": "0.86",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Clean score",
+       "text": "62%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The honest number is lower, and it holds."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The training text",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "training",
+       "text",
+       "web"
+      ],
+      "why": "Where a copy may hide."
+     },
+     {
+      "label": "The test questions",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "test",
+       "questions"
+      ],
+      "why": "With the model's results."
+     },
+     {
+      "label": "Runs of words",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "runs",
+       "words",
+       "pieces",
+       "overlap"
+      ],
+      "why": "A copy with small changes is a copy."
+     },
+     {
+      "label": "A limit for “copied”",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "half",
+       "dirty",
+       "copied"
+      ],
+      "why": "Fixed before you see the score."
+     },
+     {
+      "label": "Both numbers in the paper",
+      "kinds": [
+       "note",
+       "human"
+      ],
+      "any": [
+       "both",
+       "paper",
+       "clean",
+       "honest"
+      ],
+      "why": "All and clean."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training text from the web",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Overlap of 8-word runs",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Half or more is dirty",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "note",
+       "text": "Paper with both scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Test questions",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "short",
+       "few words"
+      ],
+      "answer": "A question of 5 words is one piece of 5. So the training needs its runs of 5 too: `short={5}`."
+     },
+     {
+      "any": [
+       "limit",
+       "dirty"
+      ],
+      "answer": "At least `limit` is dirty, so `>=`."
+     }
+    ],
+    "plan": [
+     "Turn texts into runs of words.",
+     "Collect the training's runs, short ones too.",
+     "Split the test into clean and dirty.",
+     "Give both scores and the gap."
+    ],
+    "changes": [
+     {
+      "id": "compare-runs-of-words",
+      "file": "seen.py",
+      "title": "Compare runs of words",
+      "within": "overlap",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    mine = pieces(question, n)\n    return len(mine & seen) / len(seen) if seen else 0.0\n",
+      "note": "Counts how many of the question's runs are in the training text.",
+      "flaw": "It divides by the runs of the training text and not by those of the question. With a billion pages, that's always about 0, and nothing is ever dirty."
+     },
+     {
+      "id": "turn-text-into-words",
+      "file": "seen.py",
+      "title": "Turn text into words",
+      "within": "words",
+      "replaces": [
+       "return text.split()"
+      ],
+      "code": "\n    return re.findall(r\"\\w+\", text.lower())\n",
+      "note": "Small letters and no marks, so a comma no longer hides a copy."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why eight words and not three?",
+     "points": [
+      {
+       "label": "Short runs occur everywhere",
+       "any": [
+        "everywhere",
+        "often",
+        "common",
+        "by chance",
+        "what is the"
+       ]
+      },
+      {
+       "label": "Then everything looks copied",
+       "any": [
+        "everything",
+        "every question",
+        "false",
+        "looks copied",
+        "too many"
+       ]
+      }
+     ],
+     "model": "Three words such as “what is the” occur everywhere, so nearly every question would look copied. Eight in a row hardly ever come together by chance. If they match, the text comes from the same source."
+    },
+    {
+     "question": "The clean score is 62%. A colleague wants to report only the 91%. What do you say?",
+     "points": [
+      {
+       "label": "It isn't what the model can do",
+       "any": [
+        "remember*",
+        "not what",
+        "can do",
+        "seen",
+        "misleading",
+        "true"
+       ]
+      },
+      {
+       "label": "Others will find out",
+       "any": [
+        "others",
+        "find out",
+        "repeat",
+        "reproduce",
+        "withdraw",
+        "trust"
+       ]
+      },
+      {
+       "label": "Give both, and explain",
+       "any": [
+        "both",
+        "explain",
+        "openly",
+        "write down",
+        "all and clean"
+       ]
+      }
+     ],
+     "model": "The 91% shows what the model remembers and not what it can do. Others will repeat it with new questions and find out. I'd give both numbers and explain how we separated them. That makes the paper stronger."
+    }
+   ],
+   "write": [
+    "seen.py"
+   ]
+  },
+  "task": {
+   "id": "sim-seen-before-patang",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Did the Model Know the Match Test Already?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games, and its research team trains its own language model. It answers 91% of a test about matches. The best model in the world gets 84%."
+    },
+    {
+     "type": "p",
+     "text": "Test questions are often copied around the web, and the training text came from the web. Then the model doesn't solve them. It remembers."
+    },
+    {
+     "type": "p",
+     "text": "You write `seen.py`: find test questions that overlap with the training text, give the score with and without them, and say how large the effect is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`words(text)` returns small-letter words without marks. `pieces(text, n)` returns the set of all runs of `n` words, as tuples. A text with fewer than `n` words is one single piece of all its words, and an empty text gives none.",
+      "`overlap(question, seen, n)` is the share of the question's pieces that are in the set `seen`. `0.0` without pieces.",
+      "`build(texts, n)` collects the pieces of all training texts. For short questions to be found, it also takes **shorter** runs if `short` lists their lengths: `build(texts, n, short=())`.",
+      "`split(questions, texts, n=8, limit=0.5)` takes `{id: text}` and returns `(clean, dirty)`, sorted ids. Dirty means an overlap of at least `limit`. Questions shorter than `n` words are compared with runs of their own length.",
+      "`honest(results, dirty)` takes `{id: 0 or 1}` and returns `{\"all\", \"clean\", \"dirty\", \"gap\"}`: scores rounded to 3 places, `None` for an empty group, and `gap = dirty − clean`, or `None`.",
+      "`sentence(scores, dirty, total)` returns `{clean:.1%} on {n} questions the model can't have seen ({all:.1%} on all {total}).`, or `Every question was in the training text.` if nothing is clean."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A question of 10 words, copied with a changed last word",
+     "output": "overlap 2/3 with n = 8",
+     "explanation": "It has three runs, and two are the same."
+    },
+    {
+     "input": "all 0.91, clean 0.62, dirty 0.98",
+     "output": "gap 0.36",
+     "explanation": "It's good at remembering."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the test did the model know? Press Run.\"\"\"\nimport json\n\nfrom seen import honest, sentence, split\n\nTEST = json.load(open(\"data/test.json\", encoding=\"utf-8\"))\nTEXTS = [line for line in open(\"data/train.txt\", encoding=\"utf-8\").read().split(\"\\n\\n\") if line.strip()]\n\nif __name__ == \"__main__\":\n    questions = {q[\"id\"]: q[\"text\"] for q in TEST}\n    clean, dirty = split(questions, TEXTS, n=5)\n    scores = honest({q[\"id\"]: q[\"right\"] for q in TEST}, dirty)\n    print(\"clean\", clean, \"dirty\", dirty)\n    print(scores)\n    print(sentence(scores, dirty, len(TEST)))\n",
+    "seen.py": "\"\"\"Finds test questions that the model may remember.\"\"\"\nimport re\n\n\ndef words(text):\n    return text.split()\n\n\ndef pieces(text, n):\n    # Your turn: every run of n words.\n    return set()\n\n\ndef overlap(question, seen, n):\n    return 0.0\n\n\ndef build(texts, n, short=()):\n    return set()\n\n\ndef split(questions, texts, n=8, limit=0.5):\n    dirty = [id for id, text in questions.items() if any(text in t for t in texts)]\n    return sorted(set(questions) - set(dirty)), sorted(dirty)\n\n\ndef honest(results, dirty):\n    return {\"all\": 0.0, \"clean\": 0.0, \"dirty\": 0.0, \"gap\": 0.0}\n\n\ndef sentence(scores, dirty, total):\n    return f\"{scores['all']:.1%}!\"\n",
+    "data/test.json": "[\n  {\"id\": \"q1\", \"text\": \"How many matches fit on one page of the printed list?\", \"right\": 1},\n  {\"id\": \"q2\", \"text\": \"A player pays for three and gets one back. How much is left to pay?\", \"right\": 1},\n  {\"id\": \"q3\", \"text\": \"Which match came first?\", \"right\": 1},\n  {\"id\": \"q4\", \"text\": \"Explain in your own words why the second list is longer than the first one.\", \"right\": 0},\n  {\"id\": \"q5\", \"text\": \"What changes when every price is doubled and half of the people leave?\", \"right\": 1},\n  {\"id\": \"q6\", \"text\": \"Name two reasons for a delay.\", \"right\": 0}\n]\n",
+    "data/train.txt": "Old exam, page 3: How many matches fit on one page of the printed list, and why?\n\nquiz night! which match came first? nobody knew\n\nToday it rained, and a player waited for a long time at the door.\n\nA player pays for three and gets one back; how much is left to pay (answer below)\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Runs of words, whatever the marks",
+     "test": "from seen import pieces, words\nexpect_equal(words(\"Hello, WORLD! It's 5.\"), [\"hello\", \"world\", \"it\", \"s\", \"5\"])\nexpect_equal(pieces(\"a b, C d\", 3), {(\"a\", \"b\", \"c\"), (\"b\", \"c\", \"d\")})\nexpect_equal((pieces(\"a b\", 3), pieces(\"\", 3)), ({(\"a\", \"b\")}, set()))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A copy with a small change is still a copy",
+     "test": "from seen import build, overlap\nseen = build([\"one two three four five six seven eight nine\"], 3)\nexpect_close(overlap(\"One two three, four five SIX seven eight ten\", seen, 3), 6 / 7)\nexpect_equal(overlap(\"\", seen, 3), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Both scores, and the gap",
+     "test": "from seen import honest\nexpect_equal(honest({\"a\": 1, \"b\": 1, \"c\": 0, \"d\": 1}, [\"a\", \"b\"]), {\"all\": 0.75, \"clean\": 0.5, \"dirty\": 1.0, \"gap\": 0.5})\n"
+    }
+   ],
+   "hints": [
+    "`re.findall(r\"\\\\w+\", text.lower())` gives words without marks.",
+    "A set of tuples makes the comparison quick: `mine & seen`.",
+    "For questions shorter than n, the training needs runs of their length as well. Collect those lengths first and pass them to `build`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "contamination",
+    "n-grams",
+    "evaluation",
+    "reproducibility"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-sabzi",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Order First?",
+   "company": "Sabzi Cart",
+   "hook": "Two ways to search orders, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. Shoppers type a few words and want the right one of the orders at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-sabzi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Order First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. Shoppers type a few words and want the right one of the orders at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-track",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Ticket First?",
+   "company": "TrackMitra",
+   "hook": "Two ways to search tickets, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. Travellers type a few words and want the right one of the tickets at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-track",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Ticket First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. Travellers type a few words and want the right one of the tickets at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-pathshala",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Class First?",
+   "company": "Pathshala Plus",
+   "hook": "Two ways to search classes, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. Students type a few words and want the right one of the classes at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-pathshala",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Class First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. Students type a few words and want the right one of the classes at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-chitra",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Film First?",
+   "company": "Chitra Now",
+   "hook": "Two ways to search films, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. Viewers type a few words and want the right one of the films at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-chitra",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Film First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. Viewers type a few words and want the right one of the films at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-kaam",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Job First?",
+   "company": "KaamKhoj",
+   "hook": "Two ways to search jobs, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**KaamKhoj** matches people with jobs. Applicants type a few words and want the right one of the jobs at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-kaam",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Job First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KaamKhoj** matches people with jobs. Applicants type a few words and want the right one of the jobs at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-khabar",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Article First?",
+   "company": "Khabar Lane",
+   "hook": "Two ways to search articles, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Khabar Lane** writes local news. Readers type a few words and want the right one of the articles at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-khabar",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Article First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Khabar Lane** writes local news. Readers type a few words and want the right one of the articles at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-first-ten-saathi",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Which Search Finds the Right Donation First?",
+   "company": "Saathi Trust",
+   "hook": "Two ways to search donations, two teams, and each has a number that proves they're right. Build the ruler that both accept.",
+   "skills": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. Donors type a few words and want the right one of the donations at the top.",
+     "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor.",
+     "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    ],
+    "goals": [
+     "Everyone measures with the same ruler.",
+     "Nobody celebrates a difference that's only chance."
+    ],
+    "must": [
+     "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+     "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+     "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+     "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+     "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+     "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Four rulers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Recall**: how many of the good ones were found at all?",
+       "**Precision**: how much of what's shown is good?",
+       "**First hit** (MRR): how far must someone scroll to the first good one?",
+       "**nDCG**: are the best on top? Later places count less and less."
+      ]
+     },
+     {
+      "type": "formula",
+      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+     },
+     {
+      "type": "h",
+      "text": "Which one?"
+     },
+     {
+      "type": "p",
+      "text": "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall."
+     },
+     {
+      "type": "h",
+      "text": "Real, or chance?"
+     },
+     {
+      "type": "p",
+      "text": "Fifty questions are few. Draw fifty from them at random a thousand times, with repeats. If the new search wins in 97% of the draws, it's probably better. In 60%, you don't know."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Always compare on the same questions. Otherwise the easier ones win."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people do",
+      "any": [
+       "people",
+       "do",
+       "look",
+       "scroll",
+       "click"
+      ],
+      "answer": "They look at three, and then they give up. On a phone you see three."
+     },
+     {
+      "topic": "How good is good",
+      "any": [
+       "good",
+       "grade",
+       "right",
+       "judged"
+      ],
+      "answer": "Three people judged them: 3 is just right, 1 is related."
+     },
+     {
+      "topic": "How many questions",
+      "any": [
+       "how many",
+       "questions",
+       "test"
+      ],
+      "answer": "Fifty so far. More cost money."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Questions with the results of both searches.",
+      "columns": [
+       {
+        "name": "good",
+        "means": "Grades that people gave."
+       },
+       {
+        "name": "old",
+        "means": "The old ranking."
+       },
+       {
+        "name": "new",
+        "means": "The new ranking."
+       }
+      ],
+      "preview": [
+       [
+        "question",
+        "good",
+        "old",
+        "new"
+       ],
+       [
+        "q1",
+        "a: 3, b: 1",
+        "x a b",
+        "a x b"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the best one stands, in the old and the new.",
+     "Questions with a single good one."
+    ],
+    "ignore": [
+     "How the searches work inside."
+    ],
+    "traps": [
+     "The list can be shorter than k.",
+     "The same id twice in a list."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "ranking x a b, good a: 3 and b: 1",
+      "output": "first 0.5, recall at 3 is 1.0",
+      "why": "All were found, and the best isn't on top."
+     },
+     {
+      "input": "better: difference 0.04, share 0.62",
+      "output": "Don't know",
+      "why": "In 38% of the draws, the old one is at least as good."
+     }
+    ],
+    "bad": {
+     "output": "“Recall at 100 rose from 91 to 95%!”",
+     "why": "Nobody looks at place 60. The first three got worse."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-recall",
+     "label": "Only recall",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.91",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.95",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "People",
+       "text": "scroll and complain",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It finds more, and hides it on page four."
+    },
+    {
+     "id": "ndcg-at-3",
+     "label": "nDCG at 3",
+     "prompt": "Which search is better?",
+     "trace": [
+      {
+       "title": "Old",
+       "text": "0.74",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "New",
+       "text": "0.58",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "What people see got worse. That's the ruler for a phone."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Questions with grades",
+      "kinds": [
+       "data",
+       "human"
+      ],
+      "any": [
+       "question",
+       "grade",
+       "judged"
+      ],
+      "why": "People decided what's good."
+     },
+     {
+      "label": "Both searches",
+      "kinds": [
+       "app",
+       "tool",
+       "model"
+      ],
+      "any": [
+       "search",
+       "old",
+       "new",
+       "both"
+      ],
+      "why": "On the same questions."
+     },
+     {
+      "label": "Measures that fit what people do",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "ndcg",
+       "recall",
+       "first",
+       "measure",
+       "ruler"
+      ],
+      "why": "The first three count."
+     },
+     {
+      "label": "Chance or not?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "chance",
+       "draw",
+       "real",
+       "luck"
+      ],
+      "why": "Fifty questions are few."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "People grade the results",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Questions with their grades",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new search",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "nDCG and first hit",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Real, or chance?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "ndcg",
+       "best",
+       "ideal"
+      ],
+      "answer": "Sort the grades from high to low, take the first k and use the same formula. That's the best possible."
+     },
+     {
+      "any": [
+       "draw",
+       "bootstrap",
+       "chance"
+      ],
+      "answer": "One difference for each question. Draw as many as there are, with repeats, and look at the sign of the sum."
+     }
+    ],
+    "plan": [
+     "Turn a ranking into grades.",
+     "Write recall, precision and first hit.",
+     "Write nDCG with the best possible.",
+     "Draw again and again, and count the wins."
+    ],
+    "changes": [
+     {
+      "id": "find-the-first-good-one",
+      "file": "ruler.py",
+      "title": "Find the first good one",
+      "within": "first",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    for place, item in enumerate(ranking, 1):\n        if good.get(item, 0) > 0:\n            return 1 / place\n    return 0.0\n",
+      "note": "One divided by the place of the first good one."
+     },
+     {
+      "id": "work-out-ndcg",
+      "file": "ruler.py",
+      "title": "Work out nDCG",
+      "within": "ndcg",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    def total(items):\n        return sum((2 ** good.get(item, 0) - 1) / log2(place + 1) for place, item in enumerate(items, 1))\n    found = ranking[:k]\n    best = total(sorted(found, key=lambda item: -good.get(item, 0)))\n    return total(found) / best if best else 0.0\n",
+      "note": "Adds up the grades with falling weight, and compares with the best order.",
+      "flaw": "“Best” is only the best order of what was found. If the best result is missing altogether, the search still gets full marks. Take all known grades. Repeats count twice as well."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Which of the four would you show to the boss, and why?",
+     "points": [
+      {
+       "label": "One that fits what people do",
+       "any": [
+        "people",
+        "phone",
+        "three",
+        "look at",
+        "see",
+        "scroll"
+       ]
+      },
+      {
+       "label": "nDCG at 3, or the first hit",
+       "any": [
+        "ndcg",
+        "first hit",
+        "first",
+        "top",
+        "at 3"
+       ]
+      }
+     ],
+     "model": "People look at three results on a phone and then give up. So I'd take nDCG at 3: it asks whether the best is among those three, and on top. Recall at 100 would be the wrong ruler for that."
+    },
+    {
+     "question": "The share is 0.93. Do you release the new search?",
+     "points": [
+      {
+       "label": "Probably better, but not certain",
+       "any": [
+        "probably",
+        "not certain",
+        "likely",
+        "7%",
+        "still",
+        "doubt"
+       ]
+      },
+      {
+       "label": "What does a mistake cost?",
+       "any": [
+        "cost",
+        "risk",
+        "easy to undo",
+        "back",
+        "harm",
+        "cheap"
+       ]
+      },
+      {
+       "label": "Test on people, or with more questions",
+       "any": [
+        "more questions",
+        "test",
+        "people",
+        "small part",
+        "a/b",
+        "live"
+       ]
+      }
+     ],
+     "model": "It's probably better, but in 7% of the draws it isn't. If it's easy to undo, I'd give it to a small part of the people and look at what they click. If a mistake is costly, I'd have more questions judged first."
+    }
+   ],
+   "write": [
+    "ruler.py"
+   ]
+  },
+  "task": {
+   "id": "sim-first-ten-saathi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Search Finds the Right Donation First?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. Donors type a few words and want the right one of the donations at the top."
+    },
+    {
+     "type": "p",
+     "text": "Team one found more of the right ones. Team two puts the best first. They used different rulers, and there's shouting in the corridor."
+    },
+    {
+     "type": "p",
+     "text": "You write `ruler.py`: four measures that everyone knows, and an honest answer on whether the difference is real."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A `ranking` is a list of ids, the best first. `good` maps ids to how good they are: 1, 2 or 3. Whatever isn't in it is 0.",
+      "`recall(ranking, good, k)` is the share of all good ids among the first `k`. `precision(ranking, good, k)` is the share of the first `k` places that are good: always divided by `k`.",
+      "`first(ranking, good)` is 1 / place of the first good one, or 0.0.",
+      "`ndcg(ranking, good, k)`: each place adds `(2^grade − 1) / log2(place + 1)`, divided by the best that's possible. An id that appears twice counts only the first time, and its second place stays empty.",
+      "All four give 0.0 if nothing is good. `average(measure, runs)` is the average over `[(ranking, good)]`.",
+      "`better(a, b, seed=0, rounds=1000)` takes two lists of scores for the same questions. It returns `(difference, share)`: average of b − a, and the share of `rounds` in which a random draw of the questions, with putting back, has a difference **above 0**. Use `random.Random(seed)`, one `choices` call for each round."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "ranking x a b, good a: 3 and b: 1",
+     "output": "first 0.5, recall at 3 is 1.0",
+     "explanation": "All were found, and the best isn't on top."
+    },
+    {
+     "input": "better: difference 0.04, share 0.62",
+     "output": "Don't know",
+     "explanation": "In 38% of the draws, the old one is at least as good."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Which search is better? Press Run.\"\"\"\nimport json\n\nfrom ruler import average, better, first, ndcg, recall\n\nRUNS = json.load(open(\"data/runs.json\", encoding=\"utf-8\"))\n\nif __name__ == \"__main__\":\n    for name in (\"old\", \"new\"):\n        runs = [(run[name], run[\"good\"]) for run in RUNS]\n        print(name, \"recall@3\", round(average(lambda r, g: recall(r, g, 3), runs), 3), \"first\", round(average(first, runs), 3), \"ndcg@3\", round(average(lambda r, g: ndcg(r, g, 3), runs), 3))\n    a = [ndcg(run[\"old\"], run[\"good\"], 3) for run in RUNS]\n    b = [ndcg(run[\"new\"], run[\"good\"], 3) for run in RUNS]\n    print(\"difference and share:\", better(a, b))\n",
+    "ruler.py": "\"\"\"One ruler for every search.\"\"\"\nimport random\nfrom math import log2\n\n\ndef recall(ranking, good, k):\n    # Your turn: how many of the good ones are among the first k?\n    return 0.0\n\n\ndef precision(ranking, good, k):\n    return 0.0\n\n\ndef first(ranking, good):\n    return 0.0\n\n\ndef ndcg(ranking, good, k):\n    return 0.0\n\n\ndef average(measure, runs):\n    return sum(measure(ranking, good) for ranking, good in runs) / len(runs)\n\n\ndef better(a, b, seed=0, rounds=1000):\n    return sum(b) / len(b) - sum(a) / len(a), 1.0\n",
+    "data/runs.json": "[\n  {\"question\": \"q1\", \"good\": {\"a\": 3, \"b\": 1}, \"old\": [\"x\", \"a\", \"b\"], \"new\": [\"a\", \"x\", \"b\"]},\n  {\"question\": \"q2\", \"good\": {\"c\": 2}, \"old\": [\"c\", \"x\", \"y\"], \"new\": [\"x\", \"y\", \"z\", \"c\"]},\n  {\"question\": \"q3\", \"good\": {\"d\": 1, \"e\": 3, \"f\": 2}, \"old\": [\"d\", \"f\", \"x\", \"e\"], \"new\": [\"e\", \"f\", \"d\"]},\n  {\"question\": \"q4\", \"good\": {\"g\": 3}, \"old\": [\"x\", \"y\", \"g\"], \"new\": [\"g\", \"x\"]},\n  {\"question\": \"q5\", \"good\": {\"h\": 1, \"i\": 1}, \"old\": [\"x\", \"h\"], \"new\": [\"h\", \"h\", \"i\"]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Found at all, and found among what's shown",
+     "test": "from ruler import precision, recall\ngood = {\"a\": 3, \"b\": 1, \"c\": 2}\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 2), 1 / 3)\nexpect_close(recall([\"x\", \"a\", \"b\"], good, 9), 2 / 3)\nexpect_close(precision([\"a\", \"b\"], good, 5), 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first good one",
+     "test": "from ruler import first\nexpect_equal([first(r, {\"a\": 1}) for r in ([\"a\"], [\"x\", \"y\", \"a\"], [\"x\"])], [1.0, 1 / 3, 0.0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best on top gets the full mark",
+     "test": "from ruler import ndcg\ngood = {\"a\": 3, \"b\": 1}\nexpect_close(ndcg([\"a\", \"b\", \"x\"], good, 3), 1.0)\nexpect_close(ndcg([\"x\", \"a\", \"b\"], good, 3), (7 / 1.5849625007 + 1 / 2) / (7 + 1 / 1.5849625007), 1e-6)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that turns the first k into grades, with 0 for repeats. Three measures use it.",
+    "For nDCG, work out the sum for your list and for the grades sorted from best to worst, both cut at k.",
+    "For `better`, work out the difference for each question first, then draw from those differences."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ranking metrics",
+    "recall",
+    "nDCG",
+    "bootstrap"
+   ]
+  }
  }
 ];

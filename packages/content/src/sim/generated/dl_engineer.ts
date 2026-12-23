@@ -1876,5 +1876,7201 @@ export const SIMS: PublicSim[] = [
     "gradient checking"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-padding-sabzi",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Order Training Was Spent on Nothing",
+   "company": "Sabzi Cart",
+   "hook": "The network at Sabzi Cart reads notes about orders. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. A network reads the notes that shoppers write about orders. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹1200 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-sabzi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Order Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. A network reads the notes that shoppers write about orders. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-hostel",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Room Training Was Spent on Nothing",
+   "company": "HostelHub",
+   "hook": "The network at HostelHub reads notes about rooms. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. A network reads the notes that tenants write about rooms. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹3600 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-hostel",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Room Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. A network reads the notes that tenants write about rooms. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-kaam",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Job Training Was Spent on Nothing",
+   "company": "KaamKhoj",
+   "hook": "The network at KaamKhoj reads notes about jobs. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**KaamKhoj** matches people with jobs. A network reads the notes that applicants write about jobs. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹2000 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-kaam",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Job Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KaamKhoj** matches people with jobs. A network reads the notes that applicants write about jobs. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-atithi",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Booking Training Was Spent on Nothing",
+   "company": "AtithiStay",
+   "hook": "The network at AtithiStay reads notes about bookings. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. A network reads the notes that guests write about bookings. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹3600 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-atithi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Booking Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. A network reads the notes that guests write about bookings. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-dhaaga",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Shirt Training Was Spent on Nothing",
+   "company": "Dhaaga Studio",
+   "hook": "The network at Dhaaga Studio reads notes about shirts. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. A network reads the notes that buyers write about shirts. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹1600 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Shirt Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. A network reads the notes that buyers write about shirts. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-gullak",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Payment Training Was Spent on Nothing",
+   "company": "Gullak Pay",
+   "hook": "The network at Gullak Pay reads notes about payments. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. A network reads the notes that savers write about payments. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹3600 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-gullak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Payment Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. A network reads the notes that savers write about payments. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-padding-saathi",
+   "role": "dl_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Two Thirds of the Donation Training Was Spent on Nothing",
+   "company": "Saathi Trust",
+   "hook": "The network at Saathi Trust reads notes about donations. Most of what it reads is filling. Pack the batches better, and hide the filling from the maths.",
+   "skills": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. A network reads the notes that donors write about donations. Some have 4 words, some 400.",
+     "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them.",
+     "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    ],
+    "goals": [
+     "Training costs a third.",
+     "The filling never changes a result."
+    ],
+    "must": [
+     "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+     "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+     "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+     "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+     "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why rectangles"
+     },
+     {
+      "type": "p",
+      "text": "A graphics card multiplies thousands of numbers at once, if they stand in neat rows and columns. Texts have different lengths, so the short ones are filled up. That's **padding**."
+     },
+     {
+      "type": "h",
+      "text": "The mask"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "rows  [[7, 3, 9], [4, 0, 0]]\nmask  [[1, 1, 1], [1, 0, 0]]",
+      "caption": "The network sees both"
+     },
+     {
+      "type": "p",
+      "text": "Without the mask, the average of `[4, 0, 0]` is 1.33. With it, it's 4. Attention needs the mask as well, or words look at the filling."
+     },
+     {
+      "type": "h",
+      "text": "Similar lengths together"
+     },
+     {
+      "type": "p",
+      "text": "If you put 4-word notes with 4-word notes, there's nearly nothing to fill. That's called **bucketing**. But then the network sees all short ones first. So shuffle the order of the batches."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The memory needed is rows × longest. 32 short notes fit easily, and 32 long ones crash the card. So limit the tokens and not the rows."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What training costs",
+      "any": [
+       "cost",
+       "money",
+       "card",
+       "hours"
+      ],
+      "answer": "₹2800 for each night on a rented card."
+     },
+     {
+      "topic": "How long the notes are",
+      "any": [
+       "long",
+       "length",
+       "words",
+       "notes"
+      ],
+      "answer": "Most have under 20 words. One in fifty has over 300."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "memory",
+       "out of memory"
+      ],
+      "answer": "About once a night, when several long ones meet."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lengths.txt",
+      "about": "The lengths of the notes, one a line.",
+      "columns": [
+       {
+        "name": "length",
+        "means": "How many tokens a note has."
+       }
+      ],
+      "preview": "4\n6\n380\n5\n12"
+     }
+    ],
+    "look": [
+     "The longest beside the usual length.",
+     "How much of a random batch is filling."
+    ],
+    "ignore": [
+     "What the notes say."
+    ],
+    "traps": [
+     "A real token can have the value 0. Only the mask knows.",
+     "Shuffling the rows after sorting undoes the sorting."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pad([[7, 3, 9], [4]])",
+      "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+      "why": "Two zeros of filling, and the mask says so."
+     },
+     {
+      "input": "bucket([9, 1, 8, 2], size=2)",
+      "output": "[[1, 3], [2, 0]] in some order",
+      "why": "Short with short, long with long."
+     }
+    ],
+    "bad": {
+     "output": "mask = [1 if token != 0 else 0 ...]",
+     "why": "It looks right until a real token is 0. Then the network overlooks a word."
+    }
+   },
+   "playground": [
+    {
+     "id": "random-batches-of-32",
+     "label": "Random batches of 32",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "66% of all tokens",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Night",
+       "text": "6 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two of three rupees are spent on multiplying zeros."
+    },
+    {
+     "id": "similar-lengths-together",
+     "label": "Similar lengths together",
+     "prompt": "One night of training",
+     "trace": [
+      {
+       "title": "Filling",
+       "text": "7% of all tokens",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Night",
+       "text": "2 hours",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The same notes, the same network, a third of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Notes of different lengths",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Long ones are rare."
+     },
+     {
+      "label": "Batches by length",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "bucket",
+       "sort",
+       "length",
+       "batch"
+      ],
+      "why": "Similar ones together."
+     },
+     {
+      "label": "The mask",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "mask",
+       "real",
+       "filling"
+      ],
+      "why": "So the filling doesn't count."
+     },
+     {
+      "label": "A limit on tokens",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tokens",
+       "limit",
+       "memory",
+       "most"
+      ],
+      "why": "Or the card runs out of memory."
+     },
+     {
+      "label": "The network",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets rows and mask."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Notes of different lengths",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Sort and cut into batches",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most so many tokens",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Fill up, with a mask",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Network",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "zero"
+      ],
+      "answer": "Build the mask from the lengths, before you fill. A real token may be 0."
+     },
+     {
+      "any": [
+       "shuffle",
+       "seed"
+      ],
+      "answer": "`random.Random(seed).shuffle(batches)` mixes the batches, and the same seed gives the same order."
+     }
+    ],
+    "plan": [
+     "Fill up and build the mask from the lengths.",
+     "Measure the waste.",
+     "Sort, cut, and shuffle the batches.",
+     "Limit the tokens.",
+     "Average over what's real."
+    ],
+    "changes": [
+     {
+      "id": "fill-up-the-rows",
+      "file": "batches.py",
+      "title": "Fill up the rows",
+      "within": "pad",
+      "replaces": [
+       "# Your turn: fill up to the longest, and remember what's real.",
+       "return rows, rows"
+      ],
+      "code": "\n    longest = max(len(row) for row in rows)\n    filled = [row + [value] * (longest - len(row)) for row in rows]\n    mask = [[1 if number != value else 0 for number in row] for row in filled]\n    return filled, mask\n",
+      "note": "Fills to the longest and marks everything that isn't filling.",
+      "flaw": "A real token with the value 0 gets a 0 in the mask, so the network overlooks it. Build the mask from the lengths. It also breaks on an empty batch."
+     },
+     {
+      "id": "measure-the-waste",
+      "file": "batches.py",
+      "title": "Measure the waste",
+      "within": "waste",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    cells = sum(len(rows) * max(len(row) for row in rows) for rows in batches)\n    real = sum(len(row) for rows in batches for row in rows)\n    return round(1 - real / cells, 3) if cells else 0.0\n",
+      "note": "Compares the real tokens with all cells of the rectangles."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not sort by length and train from short to long?",
+     "points": [
+      {
+       "label": "The network would see one kind after the other",
+       "any": [
+        "short ones first",
+        "one kind",
+        "after the other",
+        "order",
+        "all short",
+        "same kind",
+        "only short"
+       ]
+      },
+      {
+       "label": "It learns better from a mix",
+       "any": [
+        "mix*",
+        "shuffle*",
+        "random",
+        "forget*",
+        "better"
+       ]
+      }
+     ],
+     "model": "Then the network would see only short notes for an hour and only long ones after that. It adapts to one kind and forgets the other. So I keep similar ones in a batch and shuffle the order of the batches."
+    },
+    {
+     "question": "How do you prove that your mask really works?",
+     "points": [
+      {
+       "label": "Change the filling, and the result must stay",
+       "any": [
+        "change",
+        "different value",
+        "filling",
+        "99",
+        "random"
+       ]
+      },
+      {
+       "label": "The output must be the same",
+       "any": [
+        "same",
+        "equal",
+        "identical",
+        "not change"
+       ]
+      }
+     ],
+     "model": "I run the same notes twice, once filled with 0 and once with 99, or with more filling than needed. The output for the real places must be the same. If it changes, the filling leaks in somewhere."
+    }
+   ],
+   "write": [
+    "batches.py"
+   ]
+  },
+  "task": {
+   "id": "sim-padding-saathi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Two Thirds of the Donation Training Was Spent on Nothing",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. A network reads the notes that donors write about donations. Some have 4 words, some 400."
+    },
+    {
+     "type": "p",
+     "text": "A graphics card wants rectangles, so short notes are filled up with zeros to the longest one of the batch. By chance, there's a long one in nearly every batch. So 66% of the work is zeros, and the average even counts them."
+    },
+    {
+     "type": "p",
+     "text": "You write `batches.py`: batches of similar lengths, a mask that says what's real, and an average that ignores the filling."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pad(rows, value=0)` fills lists of numbers up to the longest and returns `(filled, mask)`, both lists of lists. In the mask, 1 is real and 0 is filling.",
+      "`waste(batches)` is the share of filling in all batches of rows, rounded to 3 places. `0.0` for nothing.",
+      "`bucket(lengths, size, seed)` returns batches of **row numbers**: sort by length, cut into groups of `size` (the last may be smaller), then shuffle the order of the groups with `random.Random(seed)`. Equal lengths stay in the order of their numbers.",
+      "`by_tokens(lengths, most)` returns batches of row numbers, sorted by length, where `rows × longest` is at most `most`. A row that's longer than `most` raises `ValueError`.",
+      "`masked_mean(values, mask)` averages each row over its real places only. A row without any gives 0.0."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pad([[7, 3, 9], [4]])",
+     "output": "([[7, 3, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]])",
+     "explanation": "Two zeros of filling, and the mask says so."
+    },
+    {
+     "input": "bucket([9, 1, 8, 2], size=2)",
+     "output": "[[1, 3], [2, 0]] in some order",
+     "explanation": "Short with short, long with long."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"How much of the work is filling? Press Run.\"\"\"\nfrom batches import bucket, by_tokens, waste\n\nLENGTHS = [int(line) for line in open(\"data/lengths.txt\", encoding=\"utf-8\") if line.strip()]\nROWS = [[1] * n for n in LENGTHS]\n\n\ndef rows_of(batches):\n    return [[ROWS[i] for i in batch] for batch in batches]\n\n\nif __name__ == \"__main__\":\n    as_they_come = [list(range(i, min(i + 4, len(ROWS)))) for i in range(0, len(ROWS), 4)]\n    print(\"as they come:\", waste(rows_of(as_they_come)))\n    print(\"by length   :\", waste(rows_of(bucket(LENGTHS, 4, seed=1))))\n    print(\"by tokens   :\", waste(rows_of(by_tokens(LENGTHS, 400))))\n",
+    "batches.py": "\"\"\"Batches without waste.\"\"\"\nimport random\n\n\ndef pad(rows, value=0):\n    # Your turn: fill up to the longest, and remember what's real.\n    return rows, rows\n\n\ndef waste(batches):\n    return 0.0\n\n\ndef bucket(lengths, size, seed):\n    order = list(range(len(lengths)))\n    return [order[i : i + size] for i in range(0, len(order), size)]\n\n\ndef by_tokens(lengths, most):\n    return [[i] for i in range(len(lengths))]\n\n\ndef masked_mean(values, mask):\n    return [sum(row) / len(row) for row in values]\n",
+    "data/lengths.txt": "4\n6\n380\n5\n12\n7\n9\n310\n3\n8\n11\n6\n5\n290\n4\n7\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are filled, and the mask knows what's real",
+     "test": "from batches import pad\nexpect_equal(pad([[7, 0, 9], [4]]), ([[7, 0, 9], [4, 0, 0]], [[1, 1, 1], [1, 0, 0]]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The share of filling",
+     "test": "from batches import waste\nexpect_equal(waste([[[1, 1, 1, 1], [1]], [[1, 1]]]), 0.3)\nexpect_equal(waste([]), 0.0)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Similar lengths go together",
+     "test": "from batches import bucket\ngot = bucket([9, 1, 8, 2, 5], 2, seed=3)\nexpect_equal(sorted(got), [[0], [1, 3], [4, 2]])\n"
+    }
+   ],
+   "hints": [
+    "Find the longest row first. Every other row gets the difference as filling, in both lists.",
+    "Work with row numbers, sorted by their lengths. The rows themselves never have to move.",
+    "For `by_tokens`, the next row is the longest so far, since they're sorted. So the batch would need (rows + 1) × its length."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "padding",
+    "masks",
+    "bucketing",
+    "throughput"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-arogya",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Visit Network Was Eight Hours Ago",
+   "company": "Arogya Desk",
+   "hook": "Training ran all night at Arogya Desk. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. A network learns to judge visits from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-arogya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Visit Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. A network learns to judge visits from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-kheti",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Loan Network Was Eight Hours Ago",
+   "company": "KhetiFin",
+   "hook": "Training ran all night at KhetiFin. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. A network learns to judge loans from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-kheti",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Loan Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. A network learns to judge loans from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-surya",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Panel Network Was Eight Hours Ago",
+   "company": "SuryaGrid",
+   "hook": "Training ran all night at SuryaGrid. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. A network learns to judge panels from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-surya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Panel Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. A network learns to judge panels from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-pedal",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Ride Network Was Eight Hours Ago",
+   "company": "PedalPur",
+   "hook": "Training ran all night at PedalPur. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. A network learns to judge rides from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-pedal",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Ride Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. A network learns to judge rides from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-kitab",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Book Network Was Eight Hours Ago",
+   "company": "KitabGhar",
+   "hook": "Training ran all night at KitabGhar. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. A network learns to judge books from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-kitab",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Book Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. A network learns to judge books from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-dawai",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Prescription Network Was Eight Hours Ago",
+   "company": "DawaiDoor",
+   "hook": "Training ran all night at DawaiDoor. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines. A network learns to judge prescriptions from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-dawai",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Prescription Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines. A network learns to judge prescriptions from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-keep-best-fasal",
+   "role": "dl_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "The Best Photo Network Was Eight Hours Ago",
+   "company": "FasalCheck",
+   "hook": "Training ran all night at FasalCheck. The best version came at 1 a.m., and at 9 a.m. it had been overwritten.",
+   "skills": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ],
+   "question": {
+    "story": [
+     "**FasalCheck** spots crop disease from photos. A network learns to judge photos from photos and notes. It trains overnight, and in the morning someone takes the last version.",
+     "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones.",
+     "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    ],
+    "goals": [
+     "The best version is always kept.",
+     "No card runs for hours for nothing."
+    ],
+    "must": [
+     "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+     "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+     "After `patience` epochs in a row that aren't better, `see` returns True.",
+     "A loss that's `nan` or infinite is never better, and counts as not better.",
+     "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+     "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Learning and learning by heart"
+     },
+     {
+      "type": "p",
+      "text": "At first, the network gets better at the training photos and at new ones. Later, only at the training photos: it learns them by heart. That's **overfitting**. You only see it on photos that it doesn't train on."
+     },
+     {
+      "type": "h",
+      "text": "Patience"
+     },
+     {
+      "type": "p",
+      "text": "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit."
+     },
+     {
+      "type": "h",
+      "text": "The learning rate"
+     },
+     {
+      "type": "formula",
+      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Warm up**: small steps first, as the weights are still random.",
+       "**Then slow down**: large steps to get near, small ones to settle."
+      ]
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Keep a copy of the weights. If you keep the same list, training goes on changing it, and your “best” is the last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long it trains",
+      "any": [
+       "long",
+       "night",
+       "hours",
+       "epochs"
+      ],
+      "answer": "Fifty epochs, ten minutes each. We pay by the hour."
+     },
+     {
+      "topic": "How you choose the version",
+      "any": [
+       "choose",
+       "version",
+       "which",
+       "morning"
+      ],
+      "answer": "The last one. It's called final_final_2."
+     },
+     {
+      "topic": "Crashes",
+      "any": [
+       "crash",
+       "nan",
+       "broken"
+      ],
+      "answer": "Sometimes the loss turns into nan, and then the rest of the night is lost."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/night.csv",
+      "about": "Last night, epoch by epoch.",
+      "columns": [
+       {
+        "name": "train",
+        "means": "Loss on the photos it trains on."
+       },
+       {
+        "name": "new",
+        "means": "Loss on new photos."
+       }
+      ],
+      "preview": [
+       [
+        "epoch",
+        "train",
+        "new"
+       ],
+       [
+        "0",
+        "2.1",
+        "2.2"
+       ],
+       [
+        "6",
+        "0.9",
+        "1.1"
+       ],
+       [
+        "20",
+        "0.1",
+        "1.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Where the two losses part.",
+     "How much the loss wobbles from one epoch to the next."
+    ],
+    "ignore": [
+     "The training loss, once you've seen that it falls."
+    ],
+    "traps": [
+     "nan compared with anything is False, so `loss > best` doesn't notice it.",
+     "The best may be the very first epoch."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+      "output": "Stops after the 4th, best_epoch 1",
+      "why": "Two in a row weren't better than 0.8."
+     },
+     {
+      "input": "rate(0, base=1, warm=4, total=10)",
+      "output": "0.25",
+      "why": "A quarter of the way up."
+     }
+    ],
+    "bad": {
+     "output": "self.best = weights",
+     "why": "It's the same list that training goes on changing. In the morning, best and last are identical."
+    }
+   },
+   "playground": [
+    {
+     "id": "take-the-last-one",
+     "label": "Take the last one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 50",
+       "text": "loss 1.9, 61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It knows the training photos by heart, and little else."
+    },
+    {
+     "id": "take-the-best-one",
+     "label": "Take the best one",
+     "prompt": "Judge a new photo",
+     "trace": [
+      {
+       "title": "Epoch 7",
+       "text": "loss 1.1, 78% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Stopped",
+       "text": "after epoch 12",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Better by 17 points, and six hours cheaper."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Photos to train on, and others to test",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Kept apart."
+     },
+     {
+      "label": "The training",
+      "kinds": [
+       "app",
+       "model",
+       "tool"
+      ],
+      "any": [
+       "train"
+      ],
+      "why": "Epoch by epoch."
+     },
+     {
+      "label": "The score on new photos",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "score",
+       "loss",
+       "new",
+       "evaluate"
+      ],
+      "why": "The only one that counts."
+     },
+     {
+      "label": "The best version so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [
+       "best",
+       "copy",
+       "version",
+       "keep"
+      ],
+      "why": "A copy, not the list itself."
+     },
+     {
+      "label": "A rule for stopping",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "stop",
+       "patience",
+       "in a row"
+      ],
+      "why": "Before the money is gone."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Photos for training, others for testing",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Train one epoch",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Loss on new photos",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "memory",
+       "text": "Copy of the best version",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Stop after five in a row",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "copy",
+       "deepcopy",
+       "best"
+      ],
+      "answer": "`copy.deepcopy(weights)` also copies lists within lists."
+     },
+     {
+      "any": [
+       "nan",
+       "inf"
+      ],
+      "answer": "Any comparison with nan is False. Test with `math.isfinite` before comparing."
+     }
+    ],
+    "plan": [
+     "Decide what “better” means.",
+     "Keep a copy and count the waiting.",
+     "Write the rate: up, then down.",
+     "Join it in one run."
+    ],
+    "changes": [
+     {
+      "id": "keep-the-best",
+      "file": "keeper.py",
+      "title": "Keep the best",
+      "within": "see",
+      "replaces": [
+       "# Your turn: is it better? Keep a copy. Is it time to stop?",
+       "self.best = weights",
+       "return False"
+      ],
+      "code": "\n        if loss < self.best_loss:\n            self.best = weights\n            self.best_loss = loss\n            self.best_epoch = epoch\n            return False\n        return epoch - self.best_epoch >= self.patience\n",
+      "note": "Keeps the version with the lowest loss, and stops some epochs after it.",
+      "flaw": "It keeps the same list that training goes on changing. It ignores `least`, and breaks if the first loss is nan, since `best_epoch` is still None."
+     },
+     {
+      "id": "raise-and-lower-the-rate",
+      "file": "keeper.py",
+      "title": "Raise and lower the rate",
+      "within": "rate",
+      "replaces": [
+       "return base"
+      ],
+      "code": "\n    if epoch < warm:\n        return base * (epoch + 1) / warm\n    if epoch >= total:\n        return 0.0\n    done = (epoch - warm) / (total - warm)\n    return base * 0.5 * (1 + math.cos(math.pi * done))\n",
+      "note": "Rises evenly while warming up, then follows half a cosine down to 0."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The training loss is still falling. Why do you stop?",
+     "points": [
+      {
+       "label": "It's learning by heart",
+       "any": [
+        "by heart",
+        "memor*",
+        "overfit*",
+        "training photos"
+       ]
+      },
+      {
+       "label": "New photos are what counts, and there it gets worse",
+       "any": [
+        "new",
+        "unseen",
+        "worse",
+        "real"
+       ]
+      }
+     ],
+     "model": "It falls because the network learns the training photos by heart. On new photos it has been getting worse for several epochs, and new photos are what it will see in real life."
+    },
+    {
+     "question": "You chose the best epoch with the test photos. Is their loss an honest number?",
+     "points": [
+      {
+       "label": "No, it's a little too good",
+       "any": [
+        "no",
+        "too good",
+        "optimistic",
+        "chosen",
+        "picked",
+        "lucky"
+       ]
+      },
+      {
+       "label": "Keep a third set for the final number",
+       "any": [
+        "third",
+        "separate",
+        "untouched",
+        "final",
+        "another set"
+       ]
+      }
+     ],
+     "model": "No, it's a little too good, since I picked the epoch that happened to do best on just these photos. For the final number I need a third set that no decision has ever touched."
+    }
+   ],
+   "write": [
+    "keeper.py"
+   ]
+  },
+  "task": {
+   "id": "sim-keep-best-fasal",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Best Photo Network Was Eight Hours Ago",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**FasalCheck** spots crop disease from photos. A network learns to judge photos from photos and notes. It trains overnight, and in the morning someone takes the last version."
+    },
+    {
+     "type": "p",
+     "text": "The last version isn't the best. After 1 a.m. the network learned the training photos by heart, and got worse on new ones."
+    },
+    {
+     "type": "p",
+     "text": "You write `keeper.py`: watch the score on photos it doesn't train on, keep the best version, slow down when it gets stuck, and stop when it's over."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Keeper(patience, least=0.0)` has `see(epoch, loss, weights)` and returns `True` if training should **stop**.",
+      "A loss counts as better if it's lower than the best by **more** than `least`. Then the epoch, the loss and a **copy** of the weights are kept as `best_epoch`, `best_loss` and `best`.",
+      "After `patience` epochs in a row that aren't better, `see` returns True.",
+      "A loss that's `nan` or infinite is never better, and counts as not better.",
+      "`rate(epoch, base, warm, total)` is the learning rate: it rises evenly from `base / warm` in epoch 0 to `base` in epoch `warm - 1`, then falls along a half cosine to 0 at `total`. After `total` it stays 0.",
+      "`run(train, evaluate, keeper, epochs)` calls `train(epoch)`, which returns weights, then `keeper.see(epoch, evaluate(weights), weights)`. It returns `(best weights, epochs done)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Losses 1.0, 0.8, 0.9, 0.85 with patience 2",
+     "output": "Stops after the 4th, best_epoch 1",
+     "explanation": "Two in a row weren't better than 0.8."
+    },
+    {
+     "input": "rate(0, base=1, warm=4, total=10)",
+     "output": "0.25",
+     "explanation": "A quarter of the way up."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Last night again, with your keeper. Press Run.\"\"\"\nimport csv\n\nfrom keeper import Keeper, rate\n\nNIGHT = [(int(r[\"epoch\"]), float(r[\"new\"])) for r in csv.DictReader(open(\"data/night.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    keeper = Keeper(patience=3)\n    for epoch, loss in NIGHT:\n        stop = keeper.see(epoch, loss, [epoch])\n        print(f\"epoch {epoch:>2}  loss {loss:.2f}  rate {rate(epoch, 0.1, 3, 12):.3f}  {'STOP' if stop else ''}\")\n        if stop:\n            break\n    print(\"best:\", keeper.best_epoch, keeper.best_loss, keeper.best)\n",
+    "keeper.py": "\"\"\"Keeps the best version, and knows when it's over.\"\"\"\nimport copy\nimport math\n\n\nclass Keeper:\n    def __init__(self, patience, least=0.0):\n        self.patience = patience\n        self.least = least\n        self.best = None\n        self.best_loss = math.inf\n        self.best_epoch = None\n\n    def see(self, epoch, loss, weights):\n        # Your turn: is it better? Keep a copy. Is it time to stop?\n        self.best = weights\n        return False\n\n\ndef rate(epoch, base, warm, total):\n    return base\n\n\ndef run(train, evaluate, keeper, epochs):\n    weights = None\n    for epoch in range(epochs):\n        weights = train(epoch)\n    return weights, epochs\n",
+    "data/night.csv": "epoch,train,new\n0,2.1,2.2\n1,1.7,1.8\n2,1.4,1.5\n3,1.2,1.32\n4,1.0,1.18\n5,0.9,1.1\n6,0.7,1.14\n7,0.5,1.12\n8,0.4,1.25\n9,0.3,1.4\n10,0.2,1.6\n11,0.1,1.9\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "It stops after enough epochs without progress",
+     "test": "from keeper import Keeper\nk = Keeper(patience=2)\nexpect_equal([k.see(e, loss, [e]) for e, loss in enumerate([1.0, 0.8, 0.9, 0.85])], [False, False, False, True])\nexpect_equal((k.best_epoch, k.best_loss, k.best), (1, 0.8, [1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "The best is a copy",
+     "test": "from keeper import Keeper\nk, weights = Keeper(patience=5), [1, [2]]\nk.see(0, 1.0, weights)\nweights[1][0] = 99\nexpect_equal(k.best, [1, [2]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The rate rises, then falls to nothing",
+     "test": "from keeper import rate\nfor epoch, want in ((0, 0.25), (3, 1.0), (4, 1.0), (7, 0.5), (10, 0.0), (99, 0.0)):\n    expect_close(rate(epoch, 1.0, 4, 10), want)\n"
+    }
+   ],
+   "hints": [
+    "Keep a counter of epochs since the last better one. Better sets it to 0, everything else adds 1.",
+    "`math.isfinite(loss)` is False for nan and for infinity. Ask that first.",
+    "For the rate: during warm-up, (epoch + 1) / warm. After it, how far along are you between `warm` and `total`, from 0 to 1?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "early stopping",
+    "checkpoints",
+    "learning rate",
+    "overfitting"
+   ]
+  }
  }
 ];

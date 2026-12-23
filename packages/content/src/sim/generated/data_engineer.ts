@@ -1903,5 +1903,7684 @@ export const SIMS: PublicSim[] = [
     "deduplication"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-sabzi",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and Sabzi Cart's Order Report Was Empty",
+   "company": "Sabzi Cart",
+   "hook": "A partner renamed a column. For nine days, every order had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. Every hour, partners send a file with orders. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of orders.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-sabzi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and Sabzi Cart's Order Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. Every hour, partners send a file with orders. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 3000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 270 ,\nx4,small,99,\n5,large,,call first\n6,large,1200,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-chitra",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and Chitra Now's Film Report Was Empty",
+   "company": "Chitra Now",
+   "hook": "A partner renamed a column. For nine days, every film had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. Every hour, partners send a file with films. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of films.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-chitra",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and Chitra Now's Film Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. Every hour, partners send a file with films. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 3000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 270 ,\nx4,small,99,\n5,large,,call first\n6,large,1200,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-bharosa",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and BharosaCover's Claim Report Was Empty",
+   "company": "BharosaCover",
+   "hook": "A partner renamed a column. For nine days, every claim had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops. Every hour, partners send a file with claims. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of claims.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-bharosa",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and BharosaCover's Claim Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops. Every hour, partners send a file with claims. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 6000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 540 ,\nx4,small,99,\n5,large,,call first\n6,large,2400,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-atithi",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and AtithiStay's Booking Report Was Empty",
+   "company": "AtithiStay",
+   "hook": "A partner renamed a column. For nine days, every booking had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. Every hour, partners send a file with bookings. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of bookings.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-atithi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and AtithiStay's Booking Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. Every hour, partners send a file with bookings. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 9000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 810 ,\nx4,small,99,\n5,large,,call first\n6,large,3600,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-dum",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and DumDaar's Workout Report Was Empty",
+   "company": "DumDaar",
+   "hook": "A partner renamed a column. For nine days, every workout had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms. Every hour, partners send a file with workouts. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of workouts.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-dum",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and DumDaar's Workout Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms. Every hour, partners send a file with workouts. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 7000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 630 ,\nx4,small,99,\n5,large,,call first\n6,large,2800,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-gullak",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and Gullak Pay's Payment Report Was Empty",
+   "company": "Gullak Pay",
+   "hook": "A partner renamed a column. For nine days, every payment had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. Every hour, partners send a file with payments. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of payments.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-gullak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and Gullak Pay's Payment Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. Every hour, partners send a file with payments. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 9000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 810 ,\nx4,small,99,\n5,large,,call first\n6,large,3600,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-at-the-gate-fasal",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "One Wrong Column, and FasalCheck's Photo Report Was Empty",
+   "company": "FasalCheck",
+   "hook": "A partner renamed a column. For nine days, every photo had the price None. Build the gate that would have said so in the first hour.",
+   "skills": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**FasalCheck** spots crop disease from photos. Every hour, partners send a file with photos. A program loads it as it is.",
+     "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later.",
+     "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    ],
+    "goals": [
+     "Bad rows never reach the table.",
+     "Good rows don't wait because of a few bad ones.",
+     "Whoever reads the message knows what to do."
+    ],
+    "must": [
+     "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+     "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+     "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+     "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+     "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+     "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A contract"
+     },
+     {
+      "type": "p",
+      "text": "You and the partner agree on what a row looks like: which columns, which types, which values. Without it, every change is a surprise. With it, a change is a message."
+     },
+     {
+      "type": "h",
+      "text": "Two kinds of bad"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**A few rows are bad**: put them aside in **quarantine**, with the reason. The rest goes on.",
+       "**The whole file is bad**: something has changed. Load nothing, and wake someone up."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Silent failures are the worst"
+     },
+     {
+      "type": "p",
+      "text": "A program that crashes gets noticed within the hour. A program that writes None into every row gets noticed when the boss asks why the turnover is zero."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "contract = {\"price\": {\"type\": int, \"need\": True, \"min\": 1}}",
+      "caption": "Short enough to agree on"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repair by guessing. If a price is missing, 0 isn't a price. It's a lie that looks like a number."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often it changes",
+      "any": [
+       "often",
+       "change",
+       "rename",
+       "partner"
+      ],
+      "answer": "Twice a year, and they never tell us."
+     },
+     {
+      "topic": "Bad rows",
+      "any": [
+       "bad rows",
+       "quarantine",
+       "few",
+       "some"
+      ],
+      "answer": "One or two in each file. Please don't hold up the rest for those."
+     },
+     {
+      "topic": "Who gets the message",
+      "any": [
+       "who",
+       "message",
+       "wake",
+       "alert"
+      ],
+      "answer": "Whoever's on duty, at night too. So it had better be clear."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/hour.csv",
+      "about": "One hour of photos.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Needed, a whole number."
+       },
+       {
+        "name": "kind",
+        "means": "One of three."
+       },
+       {
+        "name": "price",
+        "means": "Needed, from 1."
+       },
+       {
+        "name": "note",
+        "means": "May be empty."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "kind",
+        "price",
+        "note"
+       ],
+       [
+        "1",
+        "small",
+        "120",
+        ""
+       ],
+       [
+        "2",
+        "huge",
+        "0",
+        "gift"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Empty fields, and whether they may be empty.",
+     "Column names, letter by letter."
+    ],
+    "ignore": [
+     "The order of the columns."
+    ],
+    "traps": [
+     "Everything in a CSV file is a text.",
+     "`float(\"nan\")` works in Python, and gives a number that isn't one."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+      "output": "[\"price: below 1\"]",
+      "why": "The type is right, and the value isn't."
+     },
+     {
+      "input": "A file with price_inr and no price",
+      "output": "stopped, Column gone: price",
+      "why": "And `new` holds price_inr, so the cause is clear."
+     }
+    ],
+    "bad": {
+     "output": "price = row.get(\"price\") or 0",
+     "why": "It never crashes. It fills the table with prices of 0 for nine days."
+    }
+   },
+   "playground": [
+    {
+     "id": "load-it-as-it-is",
+     "label": "Load it as it is",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "all prices None",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Day 9",
+       "text": "“Why is our turnover 0?”",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Nothing ever complained."
+    },
+    {
+     "id": "with-a-contract",
+     "label": "With a contract",
+     "prompt": "The partner renames price",
+     "trace": [
+      {
+       "title": "Hour 1",
+       "text": "stopped. Column gone: price. New: price_inr",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Ten minutes later",
+       "text": "the contract is updated",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One message, and it names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The partner's file",
+      "kinds": [
+       "data",
+       "user"
+      ],
+      "any": [],
+      "why": "It changes without a word."
+     },
+     {
+      "label": "The contract",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "contract",
+       "rule",
+       "columns"
+      ],
+      "why": "What was agreed."
+     },
+     {
+      "label": "Quarantine for bad rows",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "quarantine",
+       "aside",
+       "bad"
+      ],
+      "why": "With the reason."
+     },
+     {
+      "label": "The table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "clean",
+       "good"
+      ],
+      "why": "Only good rows."
+     },
+     {
+      "label": "Someone on duty",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "When the whole file is off."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Partner's file",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Contract for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Clean table",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Quarantine with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Person on duty",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "bad"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "zero",
+       "missing",
+       "none"
+      ],
+      "answer": "Compare with `None`. Zero is a proper value."
+     },
+     {
+      "any": [
+       "stop",
+       "quarantine",
+       "whole"
+      ],
+      "answer": "A few bad rows go aside. If a needed column is gone or too many are bad, load nothing."
+     }
+    ],
+    "plan": [
+     "Turn one text into a type.",
+     "Check one row against the contract.",
+     "Compare the columns.",
+     "Decide for the whole file."
+    ],
+    "changes": [
+     {
+      "id": "read-one-value",
+      "file": "gate.py",
+      "title": "Read one value",
+      "within": "read",
+      "replaces": [
+       "# Your turn: text to type, None for empty, ValueError for nonsense.",
+       "return value"
+      ],
+      "code": "\n    text = \"\" if value is None else str(value).strip()\n    if not text:\n        return None\n    try:\n        return kind(text)\n    except ValueError:\n        return None\n",
+      "note": "Trims and turns the text into the type. What can't be turned becomes None.",
+      "flaw": "Nonsense and empty now look the same, so “x4” is reported as missing. That sends people looking in the wrong place. And `nan` gets through as a number."
+     },
+     {
+      "id": "compare-the-columns",
+      "file": "gate.py",
+      "title": "Compare the columns",
+      "within": "columns",
+      "replaces": [
+       "return {\"gone\": [], \"new\": []}"
+      ],
+      "code": "\n    seen = {name for row in rows for name in row}\n    gone = sorted(name for name, rule in contract.items() if rule.get(\"need\") and name not in seen)\n    return {\"gone\": gone, \"new\": sorted(seen - set(contract))}\n",
+      "note": "Which needed columns no row has, and which ones nobody agreed on."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why don't you load the good part of a file when many rows are bad?",
+     "points": [
+      {
+       "label": "Many bad rows mean that something changed",
+       "any": [
+        "changed",
+        "something",
+        "systematic",
+        "cause",
+        "whole"
+       ]
+      },
+      {
+       "label": "Then the “good” ones may be wrong too",
+       "any": [
+        "may be wrong",
+        "good ones",
+        "too",
+        "trust",
+        "half",
+        "misleading"
+       ]
+      }
+     ],
+     "model": "One bad row is a typo. If a third is bad, something has changed, and then the seemingly good rows may be wrong too. Half a file also makes reports that look right. So I'd rather load nothing and tell someone."
+    },
+    {
+     "question": "What happens to the rows in quarantine?",
+     "points": [
+      {
+       "label": "Someone looks at them",
+       "any": [
+        "someone",
+        "look",
+        "person",
+        "partner",
+        "tell",
+        "review"
+       ]
+      },
+      {
+       "label": "Load them again after the repair",
+       "any": [
+        "again",
+        "after",
+        "repair*",
+        "replay",
+        "once fixed",
+        "later"
+       ]
+      },
+      {
+       "label": "Watch how many there are",
+       "any": [
+        "how many",
+        "count",
+        "watch",
+        "grow*",
+        "number",
+        "alarm"
+       ]
+      }
+     ],
+     "model": "The partner gets them back with the reasons. Once repaired, they go through the same gate again. And I watch how many there are each day: if the number grows, something's slowly going wrong."
+    }
+   ],
+   "write": [
+    "gate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-at-the-gate-fasal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "One Wrong Column, and FasalCheck's Photo Report Was Empty",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**FasalCheck** spots crop disease from photos. Every hour, partners send a file with photos. A program loads it as it is."
+    },
+    {
+     "type": "p",
+     "text": "Last month, `price` became `price_inr`. Nothing broke. The table got emptier, the report showed zeros, and someone noticed nine days later."
+    },
+    {
+     "type": "p",
+     "text": "You write `gate.py`: a contract that says what a row must look like, a place for bad rows, and a clear stop when a whole file is off."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "A contract maps each column to a rule: `{\"type\": int | float | str, \"need\": bool, \"min\", \"max\", \"in\"}`. `type` is always there, the rest is optional. `need` is False if left out.",
+      "`read(value, kind)` turns the text into the type, trimmed. An empty text or `None` gives `None`. If it can't be turned, `ValueError`. `\"3.0\"` isn't an int, and `nan` and `inf` aren't floats here.",
+      "`check(row, contract)` returns `(clean, problems)`. `clean` has exactly the contract's columns. Problems in the order of the contract: `price: missing`, `price: not a number` (or `not a whole number`), `price: below 1`, `price: above 9`, `kind: not one of a, b`.",
+      "`columns(rows, contract)` returns `{\"gone\", \"new\"}`: sorted needed columns that **no** row has, and columns that aren't in the contract.",
+      "`load(rows, contract, most_bad=0.2)` returns `{\"status\", \"good\", \"bad\", \"why\"}`. `bad` holds `{\"line\", \"row\", \"problems\"}`, lines counted from 1.",
+      "`status` is `stopped` if a needed column is gone (`why`: `Column gone: price`) or more than `most_bad` of the rows are bad (`why`: `3 of 10 rows are bad`). Then `good` is empty. Otherwise it's `loaded`, and `why` is `None`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "check({\"id\": \"7\", \"price\": \"0\"}, contract)",
+     "output": "[\"price: below 1\"]",
+     "explanation": "The type is right, and the value isn't."
+    },
+    {
+     "input": "A file with price_inr and no price",
+     "output": "stopped, Column gone: price",
+     "explanation": "And `new` holds price_inr, so the cause is clear."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"One hour of data at your gate. Press Run.\"\"\"\nimport csv\n\nfrom gate import columns, load\n\nCONTRACT = {\n    \"id\": {\"type\": int, \"need\": True, \"min\": 1},\n    \"kind\": {\"type\": str, \"need\": True, \"in\": [\"small\", \"medium\", \"large\"]},\n    \"price\": {\"type\": int, \"need\": True, \"min\": 1, \"max\": 9000},\n    \"note\": {\"type\": str},\n}\n\nif __name__ == \"__main__\":\n    rows = list(csv.DictReader(open(\"data/hour.csv\", encoding=\"utf-8\")))\n    result = load(rows, CONTRACT, most_bad=0.5)\n    print(result[\"status\"], result[\"why\"], \"good:\", len(result[\"good\"]))\n    for entry in result[\"bad\"]:\n        print(\"  line\", entry[\"line\"], entry[\"problems\"])\n    renamed = [{(\"price_inr\" if k == \"price\" else k): v for k, v in row.items()} for row in rows]\n    print(columns(renamed, CONTRACT), load(renamed, CONTRACT)[\"why\"])\n",
+    "gate.py": "\"\"\"Lets good rows in, and says what's wrong with the others.\"\"\"\nfrom math import isfinite\n\n\ndef read(value, kind):\n    # Your turn: text to type, None for empty, ValueError for nonsense.\n    return value\n\n\ndef check(row, contract):\n    return dict(row), []\n\n\ndef columns(rows, contract):\n    return {\"gone\": [], \"new\": []}\n\n\ndef load(rows, contract, most_bad=0.2):\n    return {\"status\": \"loaded\", \"good\": rows, \"bad\": [], \"why\": None}\n",
+    "data/hour.csv": "id,kind,price,note\n1,small,120,\n2,huge,0,gift\n3,medium, 810 ,\nx4,small,99,\n5,large,,call first\n6,large,3600,\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Text becomes a type, or an error",
+     "test": "from gate import read\nexpect_equal([read(\" 7 \", int), read(\"2.5\", float), read(\"  \", int), read(None, str), read(\" a b \", str)], [7, 2.5, None, None, \"a b\"])\nfor text, kind in ((\"3.0\", int), (\"nan\", float), (\"x\", float)):\n    try:\n        read(text, kind)\n        check_ok = False\n    except ValueError:\n        check_ok = True\n    check(check_ok, f\"{text} must raise ValueError\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each problem is named",
+     "test": "from gate import check as look\ncontract = {\"id\": {\"type\": int, \"need\": True}, \"kind\": {\"type\": str, \"in\": [\"a\", \"b\"]}, \"price\": {\"type\": float, \"need\": True, \"min\": 1, \"max\": 9}}\nexpect_equal(look({\"id\": \"x\", \"kind\": \"c\", \"price\": \"0.5\"}, contract)[1], [\"id: not a whole number\", \"kind: not one of a, b\", \"price: below 1\"])\nexpect_equal(look({\"id\": \"\", \"price\": \"10\"}, contract)[1], [\"id: missing\", \"price: above 9\"])\nexpect_equal(look({\"id\": \"4\", \"kind\": \"\", \"price\": \"9\", \"extra\": \"?\"}, contract), ({\"id\": 4, \"kind\": None, \"price\": 9.0}, []))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A renamed column stops the file",
+     "test": "from gate import columns, load\ncontract = {\"price\": {\"type\": int, \"need\": True}, \"note\": {\"type\": str}}\nrows = [{\"price_inr\": \"5\"}, {\"price_inr\": \"6\"}]\nexpect_equal(columns(rows, contract), {\"gone\": [\"price\"], \"new\": [\"price_inr\"]})\ngot = load(rows, contract, most_bad=1)\nexpect_equal((got[\"status\"], got[\"why\"], got[\"good\"]), (\"stopped\", \"Column gone: price\", []))\n"
+    }
+   ],
+   "hints": [
+    "Three layers: one value, one row, one file. Write them in this order.",
+    "`int(\"3.0\")` raises ValueError by itself. For floats, also ask `isfinite`.",
+    "Test for `None` first. Then 0 isn't mistaken for “missing”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data contracts",
+    "validation",
+    "quarantine",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-arogya",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Visits, With Last Year's Prices",
+   "company": "Arogya Desk",
+   "hook": "Every report at Arogya Desk about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. There's a table of patients with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old visits into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all patients on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's visits of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Visits in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Visits in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-arogya",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Visits, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. There's a table of patients with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old visits into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-pedal",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Rides, With Last Year's Prices",
+   "company": "PedalPur",
+   "hook": "Every report at PedalPur about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. There's a table of riders with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old rides into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all riders on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's rides of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Rides in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Rides in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-pedal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Rides, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. There's a table of riders with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old rides into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-kitab",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Books, With Last Year's Prices",
+   "company": "KitabGhar",
+   "hook": "Every report at KitabGhar about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. There's a table of readers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old books into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all readers on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's books of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Books in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Books in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-kitab",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Books, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. There's a table of readers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old books into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-dak",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Parcels, With Last Year's Prices",
+   "company": "DakTez",
+   "hook": "Every report at DakTez about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels. There's a table of senders with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old parcels into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all senders on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's parcels of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Parcels in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Parcels in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-dak",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Parcels, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels. There's a table of senders with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old parcels into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-surtaal",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Lessons, With Last Year's Prices",
+   "company": "SurTaal",
+   "hook": "Every report at SurTaal about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**SurTaal** teaches music online. There's a table of learners with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old lessons into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all learners on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's lessons of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Lessons in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Lessons in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-surtaal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Lessons, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SurTaal** teaches music online. There's a table of learners with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old lessons into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-yatri",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Trips, With Last Year's Prices",
+   "company": "Yatri Path",
+   "hook": "Every report at Yatri Path about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays. There's a table of travellers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old trips into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all travellers on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's trips of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Trips in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Trips in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-yatri",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Trips, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays. There's a table of travellers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old trips into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-as-it-was-bijli",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 70,
+   "title": "Last Year's Bills, With Last Year's Prices",
+   "company": "BijliBill",
+   "hook": "Every report at BijliBill about last year changes each time someone moves house. Keep the past as it was.",
+   "skills": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills. There's a table of customers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten.",
+     "Then last year's report puts all their old bills into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more.",
+     "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    ],
+    "goals": [
+     "A report about last year never changes again.",
+     "Loading twice changes nothing."
+    ],
+    "must": [
+     "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+     "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+     "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+     "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+     "`at(history, id, day)` returns the data that were true then, or `None`.",
+     "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+     "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Overwriting forgets"
+     },
+     {
+      "type": "p",
+      "text": "A table that you overwrite only knows today. For “Where did she live when she ordered?” there's no answer any more."
+     },
+     {
+      "type": "h",
+      "text": "One row for each version"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "asha  Pune    from 10  until 40\nasha  Nagpur  from 40  until (still)",
+      "caption": "Two versions, no gap"
+     },
+     {
+      "type": "p",
+      "text": "This is called a **slowly changing dimension of type 2**. The end of one is the start of the next. If `start` counts and `end` doesn't, every day belongs to exactly one version."
+     },
+     {
+      "type": "h",
+      "text": "Joining in time"
+     },
+     {
+      "type": "p",
+      "text": "Don't join by id alone. Join by id **and** day: the version whose span holds the day of the event."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Jobs run twice, that's certain. If the second run writes a second version, the past is wrong once more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How often people change",
+      "any": [
+       "often",
+       "change",
+       "move",
+       "how many"
+      ],
+      "answer": "About one in ten a year. Some change back a day later."
+     },
+     {
+      "topic": "What went wrong",
+      "any": [
+       "wrong",
+       "report",
+       "trust",
+       "numbers"
+      ],
+      "answer": "Last year's numbers for Pune were smaller in March than in January. For last year!"
+     },
+     {
+      "topic": "People who leave",
+      "any": [
+       "leave",
+       "delete",
+       "gone",
+       "cancel"
+      ],
+      "answer": "They must stay in the past. And one day they come back."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.json",
+      "about": "The state of all customers on several days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When the state was taken."
+       },
+       {
+        "name": "state",
+        "means": "Everyone, with city and plan."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "id",
+        "city",
+        "plan"
+       ],
+       [
+        "10",
+        "asha",
+        "Pune",
+        "basic"
+       ],
+       [
+        "40",
+        "asha",
+        "Nagpur",
+        "basic"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Who changes, who disappears, who returns.",
+     "Two states on the same day."
+    ],
+    "ignore": [
+     "The order of the keys in the data."
+    ],
+    "traps": [
+     "Someone leaves and comes back: two versions with a gap.",
+     "The job runs twice for one day."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Pune from day 10, Nagpur from day 40",
+      "output": "at day 39: Pune. At day 40: Nagpur",
+      "why": "The end doesn't count, so no day belongs to both."
+     },
+     {
+      "input": "The same state again on day 40",
+      "output": "The history stays as it is",
+      "why": "Running twice does no harm."
+     }
+    ],
+    "bad": {
+     "output": "All of last year's bills of asha are in Nagpur",
+     "why": "Joined by id alone, with today's address. She only moved in March."
+    }
+   },
+   "playground": [
+    {
+     "id": "overwrite",
+     "label": "Overwrite",
+     "prompt": "Bills in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,131",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The past changed because people moved."
+    },
+    {
+     "id": "keep-versions",
+     "label": "Keep versions",
+     "prompt": "Bills in Pune last year",
+     "trace": [
+      {
+       "title": "In January",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "In March",
+       "text": "1,204",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The past stays the past."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Today's state",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "state",
+       "today",
+       "snapshot"
+      ],
+      "why": "The whole table."
+     },
+     {
+      "label": "A comparison with yesterday",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "compare",
+       "changed",
+       "new",
+       "difference"
+      ],
+      "why": "What's new, changed or gone?"
+     },
+     {
+      "label": "The history with dates",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "history",
+       "version",
+       "from",
+       "start"
+      ],
+      "why": "One row for each version."
+     },
+     {
+      "label": "Safe to run twice",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "twice",
+       "again",
+       "same"
+      ],
+      "why": "It will happen."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "app",
+       "user",
+       "human"
+      ],
+      "any": [
+       "report",
+       "join",
+       "day"
+      ],
+      "why": "By id and day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Today's state",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Compare: new, changed, gone",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Twice gives the same",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "History with start and end",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "app",
+       "text": "Report joins by id and day",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "twice",
+       "same day",
+       "again"
+      ],
+      "answer": "If the data are the same, do nothing. If the version started today, replace it."
+     },
+     {
+      "any": [
+       "end",
+       "day",
+       "both"
+      ],
+      "answer": "`start <= day < end`. Then the day of the change belongs to the new version."
+     }
+    ],
+    "plan": [
+     "Keep closed versions as they are.",
+     "Compare each open one with today.",
+     "Add what's new.",
+     "Look up by id and day.",
+     "Check for overlaps."
+    ],
+    "changes": [
+     {
+      "id": "look-up-a-day",
+      "file": "history.py",
+      "title": "Look up a day",
+      "within": "at",
+      "replaces": [
+       "return None"
+      ],
+      "code": "\n    for version in history:\n        if version[\"id\"] == id and version[\"start\"] <= day and (version[\"end\"] is None or day < version[\"end\"]):\n            return version[\"data\"]\n    return None\n",
+      "note": "Finds the one version whose span holds the day."
+     },
+     {
+      "id": "end-and-start-versions",
+      "file": "history.py",
+      "title": "End and start versions",
+      "within": "apply",
+      "replaces": [
+       "# Your turn: end what changed, start what's new, leave the rest alone.",
+       "return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]"
+      ],
+      "code": "\n    out = []\n    for version in history:\n        if version[\"end\"] is None:\n            version[\"end\"] = day\n        out.append(version)\n    out += [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in snapshot.items()]\n    return sorted(out, key=lambda version: (version[\"id\"], version[\"start\"]))\n",
+      "note": "Ends every open version and starts today's.",
+      "flaw": "It makes a new version for everyone each day, even if nothing changed. It also changes the old history itself, and a second run writes versions of zero days."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why must the end not count?",
+     "points": [
+      {
+       "label": "Otherwise a day belongs to two versions",
+       "any": [
+        "two",
+        "both",
+        "twice",
+        "overlap*"
+       ]
+      },
+      {
+       "label": "Then a join counts double",
+       "any": [
+        "double",
+        "count*",
+        "duplicate",
+        "wrong sum"
+       ]
+      }
+     ],
+     "model": "On the day of the change, both versions would be true. A join would then find two rows for one event and count it twice. With the end left out, each day belongs to exactly one."
+    },
+    {
+     "question": "Someone corrects a typo in an address from last year. What do you do?",
+     "points": [
+      {
+       "label": "A correction isn't a move",
+       "any": [
+        "correction",
+        "typo",
+        "not a move",
+        "was always",
+        "never true",
+        "different"
+       ]
+      },
+      {
+       "label": "Then the past may change, but it has to be recorded",
+       "any": [
+        "record*",
+        "log",
+        "note",
+        "when",
+        "who",
+        "change the past",
+        "second date"
+       ]
+      }
+     ],
+     "model": "That's a correction and not a move: the old value was never true. So the old version itself may be changed. But I'd record when and by whom, so one can explain why a report looks different today. Strictly, that needs a second pair of dates."
+    }
+   ],
+   "write": [
+    "history.py"
+   ]
+  },
+  "task": {
+   "id": "sim-as-it-was-bijli",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Last Year's Bills, With Last Year's Prices",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills. There's a table of customers with city and plan. When someone moves from Pune to Nagpur, the row is overwritten."
+    },
+    {
+     "type": "p",
+     "text": "Then last year's report puts all their old bills into Nagpur. The numbers for Pune shrink, a year later. Nobody trusts them any more."
+    },
+    {
+     "type": "p",
+     "text": "You write `history.py`: keep every version with its dates, and look up what was true on a given day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The history is a list of `{\"id\", \"data\", \"start\", \"end\"}`. `start` counts, `end` doesn't, and `end` is `None` for the version that's true now. Days are whole numbers.",
+      "`apply(history, snapshot, day)` takes `{id: data}`, today's full state, and returns a **new** history, sorted by id, then start. Unchanged: nothing happens. Changed: the open version ends on `day`, and a new one starts. New: it starts. No longer there: the open version ends.",
+      "If a version **started** on that same `day` and changes again, its data are replaced, without a version of zero days. If it's gone again on that day, it disappears.",
+      "Applying the same snapshot twice for the same day gives the same history. A `day` before the newest start or end in the history raises `ValueError`.",
+      "`at(history, id, day)` returns the data that were true then, or `None`.",
+      "`join(events, history)` takes `{\"id\", \"day\", ...}` and adds `\"data\"` as it was on that day.",
+      "`problems(history)` lists ids, sorted, whose versions overlap or end before they start or have more than one open version."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Pune from day 10, Nagpur from day 40",
+     "output": "at day 39: Pune. At day 40: Nagpur",
+     "explanation": "The end doesn't count, so no day belongs to both."
+    },
+    {
+     "input": "The same state again on day 40",
+     "output": "The history stays as it is",
+     "explanation": "Running twice does no harm."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Builds the history day by day. Press Run.\"\"\"\nimport json\n\nfrom history import apply, at, join, problems\n\nif __name__ == \"__main__\":\n    history = []\n    for entry in json.load(open(\"data/days.json\", encoding=\"utf-8\")):\n        history = apply(history, entry[\"state\"], entry[\"day\"])\n    for version in history:\n        print(version)\n    print(\"asha on day 39:\", at(history, \"asha\", 39), \"and on day 40:\", at(history, \"asha\", 40))\n    print(join([{\"id\": \"asha\", \"day\": 20}, {\"id\": \"asha\", \"day\": 60}], history))\n    print(\"problems:\", problems(history))\n",
+    "history.py": "\"\"\"Keeps the past as it was.\"\"\"\n\n\ndef apply(history, snapshot, day):\n    # Your turn: end what changed, start what's new, leave the rest alone.\n    return [{\"id\": key, \"data\": data, \"start\": day, \"end\": None} for key, data in sorted(snapshot.items())]\n\n\ndef at(history, id, day):\n    return None\n\n\ndef join(events, history):\n    return events\n\n\ndef problems(history):\n    return []\n",
+    "data/days.json": "[\n  {\"day\": 10, \"state\": {\"asha\": {\"city\": \"Pune\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 40, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"basic\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"plus\"}}},\n  {\"day\": 55, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}}},\n  {\"day\": 70, \"state\": {\"asha\": {\"city\": \"Nagpur\", \"plan\": \"plus\"}, \"ravi\": {\"city\": \"Goa\", \"plan\": \"basic\"}}}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A change ends one version and starts the next",
+     "test": "from history import apply\nh = apply([], {\"a\": 1, \"b\": 5}, 10)\nh = apply(h, {\"a\": 2, \"b\": 5}, 40)\nexpect_equal(h, [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}, {\"id\": \"b\", \"data\": 5, \"start\": 10, \"end\": None}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Each day belongs to one version",
+     "test": "from history import at\nh = [{\"id\": \"a\", \"data\": 1, \"start\": 10, \"end\": 40}, {\"id\": \"a\", \"data\": 2, \"start\": 40, \"end\": None}]\nexpect_equal([at(h, \"a\", d) for d in (9, 10, 39, 40, 999)], [None, 1, 1, 2, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "from history import apply\nonce = apply(apply([], {\"a\": 1}, 1), {\"a\": 2}, 5)\nexpect_equal(apply(once, {\"a\": 2}, 5), once)\n"
+    }
+   ],
+   "hints": [
+    "Closed versions never change. Only look at the open ones, one for each id.",
+    "For each open version there are three cases: the same, changed, gone. Afterwards add the ids that nobody knew.",
+    "If the open version started today, don't close it. Just leave it out, so no version of zero days remains."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "slowly changing dimensions",
+    "history",
+    "idempotence",
+    "joins in time"
+   ]
+  }
  }
 ];

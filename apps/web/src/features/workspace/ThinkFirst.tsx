@@ -100,7 +100,7 @@ export function ThinkFirst({
       <div
         role="tablist"
         aria-label="Ways to get unstuck"
-        className="grid grid-cols-3 gap-1 border-b border-line bg-surface p-1"
+        className="flex gap-1 overflow-x-auto border-b [scrollbar-width:none] border-line bg-surface p-1"
       >
         {TABS.map((entry) => (
           <button
@@ -111,7 +111,7 @@ export function ThinkFirst({
             aria-selected={tab === entry.id}
             aria-controls={`${ids}-panel`}
             onClick={() => choose(entry.id)}
-            className={`min-w-0 rounded-md px-2 py-1.5 text-center text-[0.8125rem] leading-snug font-semibold text-balance transition-colors ${
+            className={`min-w-fit flex-auto rounded-md px-2 py-1.5 text-center text-[0.8125rem] leading-snug font-semibold whitespace-nowrap transition-colors ${
               tab === entry.id ? "bg-canvas text-ink shadow-sm" : "text-muted hover:text-ink"
             }`}
           >

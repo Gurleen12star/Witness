@@ -9,6 +9,8 @@ import { RoleScene } from "./RoleScene";
 import { simResults, type SimResult } from "./scores";
 
 const ORDER = { easy: 0, medium: 1, hard: 2 } as const;
+/** With every role on the page, each shows its first few; its own page has them all. */
+const FEW = 3;
 
 /** Every simulation, by role: real interview rounds to practise or to take against the clock. */
 export function SimulationTab({
@@ -127,7 +129,7 @@ export function SimulationTab({
             <p className="mt-1 text-[0.9375rem] text-muted">{entry.line}</p>
           </div>
           <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {entry.cards.map((card, i) => (
+            {(role || search ? entry.cards : entry.cards.slice(0, FEW)).map((card, i) => (
               <li key={card.id} className="min-w-0">
                 <RoundCard
                   card={card}
@@ -139,6 +141,20 @@ export function SimulationTab({
               </li>
             ))}
           </ul>
+          {!role && !search && entry.cards.length > FEW && (
+            <a
+              href={searchFor({ tab: "simulation", role: entry.id })}
+              onClick={(event) => {
+                if (!plainClick(event)) return;
+                event.preventDefault();
+                onNavigate({ tab: "simulation", role: entry.id });
+              }}
+              className="inline-flex h-11 items-center gap-1.5 justify-self-start rounded-lg border border-line-strong px-4 text-[0.9375rem] font-medium transition-colors hover:border-ink"
+            >
+              All {entry.cards.length} {entry.title} rounds
+              <Arrow />
+            </a>
+          )}
         </section>
       ))}
     </div>

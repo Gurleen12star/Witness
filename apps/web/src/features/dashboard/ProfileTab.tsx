@@ -486,7 +486,16 @@ function PlanPanel({
               className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[0.8125rem] text-muted"
             >
               {track.label}
-              <Pill tone="muted">Soon</Pill>
+              {track.id === "ai_ml" ? (
+                <a
+                  href={pageHref("ai", { from: "dashboard" })}
+                  className="font-semibold text-signal underline-offset-4 hover:underline"
+                >
+                  Open
+                </a>
+              ) : (
+                <Pill tone="muted">Soon</Pill>
+              )}
             </li>
           ))}
         </ul>

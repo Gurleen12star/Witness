@@ -1946,5 +1946,7523 @@ export const SIMS: PublicSim[] = [
     "audit"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-arogya",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Visit Model Is Down, What Then?",
+   "company": "Arogya Desk",
+   "hook": "The model of Arogya Desk was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. A model server ranks the visits. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular visits is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular visits, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular visits",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular visits for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-arogya",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Visit Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. A model server ranks the visits. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-chitra",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Film Model Is Down, What Then?",
+   "company": "Chitra Now",
+   "hook": "The model of Chitra Now was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. A model server ranks the films. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular films is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular films, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular films",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular films for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-chitra",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Film Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. A model server ranks the films. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-jal",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Delivery Model Is Down, What Then?",
+   "company": "JalSeva",
+   "hook": "The model of JalSeva was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water. A model server ranks the deliveries. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular deliveries is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular deliveries, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular deliveries",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular deliveries for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-jal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Delivery Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water. A model server ranks the deliveries. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-dak",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Parcel Model Is Down, What Then?",
+   "company": "DakTez",
+   "hook": "The model of DakTez was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels. A model server ranks the parcels. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular parcels is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular parcels, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular parcels",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular parcels for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-dak",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Parcel Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels. A model server ranks the parcels. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-surtaal",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Lesson Model Is Down, What Then?",
+   "company": "SurTaal",
+   "hook": "The model of SurTaal was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**SurTaal** teaches music online. A model server ranks the lessons. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular lessons is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular lessons, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular lessons",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular lessons for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-surtaal",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Lesson Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SurTaal** teaches music online. A model server ranks the lessons. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-khabar",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Article Model Is Down, What Then?",
+   "company": "Khabar Lane",
+   "hook": "The model of Khabar Lane was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**Khabar Lane** writes local news. A model server ranks the articles. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular articles is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular articles, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular articles",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular articles for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-khabar",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Article Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Khabar Lane** writes local news. A model server ranks the articles. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-plan-b-bijli",
+   "role": "mlops_engineer",
+   "difficulty": "hard",
+   "minutes": 65,
+   "title": "When the Bill Model Is Down, What Then?",
+   "company": "BijliBill",
+   "hook": "The model of BijliBill was slow for four minutes. The whole app was down for two hours. Build the part that would have prevented it.",
+   "skills": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills. A model server ranks the bills. On Friday it got slow. Every app server tried again, three times, at once.",
+     "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke.",
+     "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    ],
+    "goals": [
+     "A page never waits for a dead server.",
+     "A struggling server gets room to recover."
+    ],
+    "must": [
+     "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+     "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+     "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+     "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+     "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Trying again, politely"
+     },
+     {
+      "type": "p",
+      "text": "A lost packet is gone in a moment, so a second try often works. If a thousand apps try again at the same instant, it's an attack. So wait a little, then longer, and give up soon."
+     },
+     {
+      "type": "h",
+      "text": "The fuse"
+     },
+     {
+      "type": "p",
+      "text": "When a cable is overloaded, a fuse cuts it off before the house burns. A **circuit breaker** does it with requests: after some failures in a row, nobody asks any more. After a while one single request looks whether it works again."
+     },
+     {
+      "type": "list",
+      "items": [
+       "**closed**: all is well, everyone may ask.",
+       "**open**: nobody asks. The answer comes from plan B at once.",
+       "**half**: one may try."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Plan B"
+     },
+     {
+      "type": "p",
+      "text": "A list of popular bills is worse than the model's ranking, and much better than an error page."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never repeat a request that was wrong in itself, such as a ValueError. It will be just as wrong the second time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people should see",
+      "any": [
+       "see",
+       "show",
+       "page",
+       "fallback",
+       "plan b"
+      ],
+      "answer": "The popular bills, please. Most won't even notice."
+     },
+     {
+      "topic": "How long people wait",
+      "any": [
+       "how long",
+       "wait",
+       "slow",
+       "seconds"
+      ],
+      "answer": "After a second they leave."
+     },
+     {
+      "topic": "How often it happens",
+      "any": [
+       "often",
+       "happen",
+       "down",
+       "outage"
+      ],
+      "answer": "Twice a month for a few minutes. It's always a Friday."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/friday.csv",
+      "about": "Friday evening, second by second.",
+      "columns": [
+       {
+        "name": "second",
+        "means": "Since 18:00."
+       },
+       {
+        "name": "ok",
+        "means": "1 if the model answered."
+       }
+      ],
+      "preview": [
+       [
+        "second",
+        "ok"
+       ],
+       [
+        "0",
+        "1"
+       ],
+       [
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "0"
+       ],
+       [
+        "3",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long the model was really down.",
+     "How many requests hit it during that time."
+    ],
+    "ignore": [
+     "Why the model got slow. That's another team's question."
+    ],
+    "traps": [
+     "A success in between sets the count back to 0.",
+     "In the half state, ten requests at once must not all go out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "waits(5, base=0.1, most=0.5)",
+      "output": "[0.1, 0.2, 0.4, 0.5]",
+      "why": "Doubling, with a ceiling."
+     },
+     {
+      "input": "3 failures in a row, limit 3",
+      "output": "state() is \"open\", allow() is False",
+      "why": "From now on plan B answers in a millisecond."
+     }
+    ],
+    "bad": {
+     "output": "for attempt in range(10): call()",
+     "why": "Ten times the load on a server that's already struggling, and a page that waits for all ten."
+    }
+   },
+   "playground": [
+    {
+     "id": "friday-without-a-fuse",
+     "label": "Friday without a fuse",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Try 1",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Try 2",
+       "text": "10 s, nothing",
+       "tokens": 0,
+       "ms": 10000,
+       "bad": true
+      },
+      {
+       "title": "Page",
+       "text": "error",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Twenty seconds for an error page, and the server got two more requests."
+    },
+    {
+     "id": "friday-with-one",
+     "label": "Friday with one",
+     "prompt": "Open the page",
+     "trace": [
+      {
+       "title": "Breaker",
+       "text": "open, don't ask",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Plan B",
+       "text": "popular bills",
+       "tokens": 0,
+       "ms": 4
+      }
+     ],
+     "lesson": "Nobody waits, and the server gets a rest."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The app that asks",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "app",
+       "page",
+       "asks"
+      ],
+      "why": "It must not wait."
+     },
+     {
+      "label": "A patient retry",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "retry",
+       "try again",
+       "wait",
+       "pause"
+      ],
+      "why": "Twice, with a pause."
+     },
+     {
+      "label": "The breaker",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "breaker",
+       "fuse",
+       "open",
+       "stop"
+      ],
+      "why": "It knows when asking is pointless."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It gets room to recover."
+     },
+     {
+      "label": "Plan B",
+      "kinds": [
+       "data",
+       "app"
+      ],
+      "any": [
+       "popular",
+       "plan b",
+       "fallback"
+      ],
+      "why": "Always ready."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Page asks for a ranking",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Breaker: may we ask?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Try again, with a pause",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Ranking model",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Plan B: popular ones",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10",
+       "label": "no"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "half",
+       "one",
+       "try"
+      ],
+      "answer": "Remember that somebody is trying. Only `record` clears it."
+     },
+     {
+      "any": [
+       "retry",
+       "which errors"
+      ],
+      "answer": "Timeouts and lost connections can pass. Anything else will be the same next time."
+     }
+    ],
+    "plan": [
+     "List the pauses.",
+     "Try again for errors that can pass.",
+     "Give the breaker its three states.",
+     "Put it together, with plan B at every way out."
+    ],
+    "changes": [
+     {
+      "id": "try-again",
+      "file": "steady.py",
+      "title": "Try again",
+      "within": "retry",
+      "replaces": [
+       "return call()"
+      ],
+      "code": "\n    for attempt in range(tries):\n        try:\n            return call()\n        except Exception:\n            sleep(base)\n",
+      "note": "Tries several times with a short pause.",
+      "flaw": "It repeats errors that never pass, always waits the same time, and after the last try it returns None as if that were an answer."
+     },
+     {
+      "id": "list-the-pauses",
+      "file": "steady.py",
+      "title": "List the pauses",
+      "within": "waits",
+      "replaces": [
+       "# Your turn: double each time, up to a ceiling.",
+       "return []"
+      ],
+      "code": "\n    return [min(most, base * 2**i) for i in range(max(0, tries - 1))]\n",
+      "note": "Doubles each time, and never goes above the ceiling."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why can trying again make an outage worse?",
+     "points": [
+      {
+       "label": "It multiplies the load",
+       "any": [
+        "load",
+        "more requests",
+        "multipl*",
+        "double",
+        "three times",
+        "flood"
+       ]
+      },
+      {
+       "label": "On a server that's already struggling",
+       "any": [
+        "struggling",
+        "slow",
+        "recover",
+        "overloaded",
+        "drown*"
+       ]
+      }
+     ],
+     "model": "Each retry is another request to a server that's slow because it has too many. With three tries, the load triples just when it needs to recover. So: few tries, growing pauses, and a breaker that stops it all."
+    },
+    {
+     "question": "People see popular bills for an hour, and nobody notices. Is that good?",
+     "points": [
+      {
+       "label": "Good for people",
+       "any": [
+        "good",
+        "people",
+        "better than",
+        "page works"
+       ]
+      },
+      {
+       "label": "Bad if we don't know, so there must be an alarm",
+       "any": [
+        "alarm",
+        "alert",
+        "monitor",
+        "log",
+        "count",
+        "share",
+        "dashboard"
+       ]
+      }
+     ],
+     "model": "For the people it's good, since the page works. For us it would be bad not to know. So I'd count the share of answers from plan B, and set an alarm when it's above a few per cent for five minutes."
+    }
+   ],
+   "write": [
+    "steady.py"
+   ]
+  },
+  "task": {
+   "id": "sim-plan-b-bijli",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "When the Bill Model Is Down, What Then?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills. A model server ranks the bills. On Friday it got slow. Every app server tried again, three times, at once."
+    },
+    {
+     "type": "p",
+     "text": "The model server, which could have recovered, drowned in repeats. Meanwhile, each page waited thirty seconds and then broke."
+    },
+    {
+     "type": "p",
+     "text": "You write `steady.py`: try again with patience, stop asking when it's pointless, and always have an answer."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`waits(tries, base=0.1, most=2.0)` lists the pauses between tries: `base`, then double each time, never more than `most`. For `tries` tries there are `tries - 1` pauses.",
+      "`retry(call, tries, sleep, base=0.1)` calls until it works. It tries again only for `TimeoutError` and `ConnectionError`. Any other error goes straight through, and so does the last one.",
+      "`Breaker(limit, cool, now)`: after `limit` failures **in a row** it's `open`. `cool` seconds later it's `half`: one call may try. If that works it's `closed`, else `open` for another `cool` seconds. `state()` returns the word.",
+      "`Breaker.allow()` says whether a call may go out. In `half`, only the first caller gets True until `record(ok)` was called.",
+      "`rank(call, breaker, fallback, sleep)` returns `(answer, \"model\" or \"fallback\")`: asks if allowed, with `retry` and 2 tries, and records the result once. When it isn't allowed or it fails, `fallback()` answers."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "waits(5, base=0.1, most=0.5)",
+     "output": "[0.1, 0.2, 0.4, 0.5]",
+     "explanation": "Doubling, with a ceiling."
+    },
+    {
+     "input": "3 failures in a row, limit 3",
+     "output": "state() is \"open\", allow() is False",
+     "explanation": "From now on plan B answers in a millisecond."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Friday evening again, with your breaker. Press Run.\"\"\"\nimport csv\n\nfrom steady import Breaker, rank\n\nSECONDS = [(int(r[\"second\"]), int(r[\"ok\"])) for r in csv.DictReader(open(\"data/friday.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    clock, asked = [0], [0]\n    breaker = Breaker(limit=2, cool=3, now=lambda: clock[0])\n    for second, ok in SECONDS:\n        clock[0] = second\n\n        def call():\n            asked[0] += 1\n            if not ok:\n                raise TimeoutError(\"too slow\")\n            return [\"best first\"]\n\n        print(second, breaker.state(), rank(call, breaker, lambda: [\"popular\"], sleep=lambda s: None))\n    print(\"requests to the model:\", asked[0])\n",
+    "steady.py": "\"\"\"Asks a model without falling over with it.\"\"\"\n\n\ndef waits(tries, base=0.1, most=2.0):\n    # Your turn: double each time, up to a ceiling.\n    return []\n\n\ndef retry(call, tries, sleep, base=0.1):\n    return call()\n\n\nclass Breaker:\n    def __init__(self, limit, cool, now):\n        self.limit = limit\n        self.cool = cool\n        self.now = now\n\n    def state(self):\n        return \"closed\"\n\n    def allow(self):\n        return True\n\n    def record(self, ok):\n        pass\n\n\ndef rank(call, breaker, fallback, sleep):\n    return call(), \"model\"\n",
+    "data/friday.csv": "second,ok\n0,1\n1,0\n2,0\n3,0\n4,0\n5,0\n6,0\n7,1\n8,1\n9,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Pauses double, up to a ceiling",
+     "test": "from steady import waits\nexpect_equal(waits(5, base=1, most=5), [1, 2, 4, 5])\nexpect_equal(waits(1), [])\n"
+    },
+    {
+     "kind": "py",
+     "label": "It tries again only when that can help",
+     "test": "from steady import retry\nlog = []\ndef flaky():\n    log.append(\"call\")\n    if len(log) < 3: raise TimeoutError()\n    return \"ok\"\nslept = []\nexpect_equal(retry(flaky, 3, slept.append, base=1), \"ok\")\nexpect_equal(slept, [1, 2])\ndef wrong():\n    log.append(\"wrong\")\n    raise ValueError(\"bad input\")\ntry:\n    retry(wrong, 3, slept.append)\n    check(False, \"the error must come through\")\nexcept ValueError:\n    pass\nexpect_equal(log.count(\"wrong\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The breaker opens after failures in a row, and tries once later",
+     "test": "from steady import Breaker\nt = [0]\nb = Breaker(2, 10, lambda: t[0])\nb.record(False); b.record(True); b.record(False)\nexpect_equal(b.state(), \"closed\")\nb.record(False)\nexpect_equal((b.state(), b.allow()), (\"open\", False))\nt[0] = 10\nexpect_equal((b.state(), b.allow(), b.allow()), (\"half\", True, False))\n"
+    }
+   ],
+   "hints": [
+    "Pauses first. Then a loop over them, with None at the end for the last try.",
+    "The breaker needs to remember three things: failures in a row, when it opened, and whether someone is trying right now.",
+    "The state follows from the time: opened and cooled down is `half`. In `half`, a failure opens it again at once, whatever the count."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "retries",
+    "circuit breaker",
+    "fallbacks",
+    "reliability"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-pathshala",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Class Model Sees Other Numbers Than It Learned From",
+   "company": "Pathshala Plus",
+   "hook": "Same model, same classes, different answers. Somewhere at Pathshala Plus, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same classes, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-pathshala",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Class Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-bharosa",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Claim Model Sees Other Numbers Than It Learned From",
+   "company": "BharosaCover",
+   "hook": "Same model, same claims, different answers. Somewhere at BharosaCover, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same claims, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-bharosa",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Claim Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-kitab",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Book Model Sees Other Numbers Than It Learned From",
+   "company": "KitabGhar",
+   "hook": "Same model, same books, different answers. Somewhere at KitabGhar, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same books, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-kitab",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Book Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-nutbolt",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Part Model Sees Other Numbers Than It Learned From",
+   "company": "NutBolt Works",
+   "hook": "Same model, same parts, different answers. Somewhere at NutBolt Works, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**NutBolt Works** makes machine parts. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same parts, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-nutbolt",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Part Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**NutBolt Works** makes machine parts. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-dum",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Workout Model Sees Other Numbers Than It Learned From",
+   "company": "DumDaar",
+   "hook": "Same model, same workouts, different answers. Somewhere at DumDaar, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same workouts, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-dum",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Workout Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-patang",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Match Model Sees Other Numbers Than It Learned From",
+   "company": "PatangPlay",
+   "hook": "Same model, same matches, different answers. Somewhere at PatangPlay, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**PatangPlay** makes phone games. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same matches, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-patang",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Match Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PatangPlay** makes phone games. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-same-numbers-fasal",
+   "role": "mlops_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Photo Model Sees Other Numbers Than It Learned From",
+   "company": "FasalCheck",
+   "hook": "Same model, same photos, different answers. Somewhere at FasalCheck, two programs work out the same number in two ways.",
+   "skills": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ],
+   "question": {
+    "story": [
+     "**FasalCheck** spots crop disease from photos. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language.",
+     "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks.",
+     "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    ],
+    "goals": [
+     "A difference is found on the first day.",
+     "Whoever gets the report knows where to look."
+    ],
+    "must": [
+     "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+     "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+     "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+     "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+     "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "One number, two programs"
+     },
+     {
+      "type": "p",
+      "text": "Models are trained on numbers from one program and used with numbers from another. If the two differ by a little, the model doesn't crash. It just gets worse, silently. This is called **training-serving skew**."
+     },
+     {
+      "type": "h",
+      "text": "The kind tells you the cause"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Missing**: a field isn't sent, or has a new name.",
+       "**Scale**: always the same factor, such as 100. Rupees and paise, metres and kilometres.",
+       "**Shift**: always the same step, such as 1. Counting from 0 or from 1, or another time zone.",
+       "**Other**: look at the formula."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Almost equal"
+     },
+     {
+      "type": "p",
+      "text": "0.1 + 0.2 isn't exactly 0.3 in a computer. So compare numbers with a small tolerance, in proportion to their size."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The best cure isn't a check. It's one program that both sides use. The check is for the time until then."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who computes what",
+      "any": [
+       "who",
+       "computes",
+       "two",
+       "programs",
+       "language"
+      ],
+      "answer": "The data team in Python, at night. The app in Java, at once."
+     },
+     {
+      "topic": "How you noticed",
+      "any": [
+       "notice",
+       "how",
+       "found",
+       "noticed"
+      ],
+      "answer": "We didn't, for eleven weeks. Someone compared two rows by hand."
+     },
+     {
+      "topic": "What should happen on a difference",
+      "any": [
+       "happen",
+       "difference",
+       "stop",
+       "do"
+      ],
+      "answer": "Stop the release. A person decides."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/train.csv and data/live.csv",
+      "about": "The same photos, seen by both programs.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "The same on both sides."
+       },
+       {
+        "name": "days",
+        "means": "Days since the last one."
+       },
+       {
+        "name": "price",
+        "means": "One side may use paise."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "days",
+        "price"
+       ],
+       [
+        "1",
+        "3",
+        "120"
+       ],
+       [
+        "2",
+        "0",
+        "80"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Whether the difference is always the same.",
+     "Whether a field is missing on one side."
+    ],
+    "ignore": [
+     "Rows that only one side has. They're counted elsewhere."
+    ],
+    "traps": [
+     "A train value of 0 can't be divided by.",
+     "One single difference is always “the same factor”. That proves nothing."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train 1.20, 0.80 and live 120, 80",
+      "output": "{\"kind\": \"scale\"}",
+      "why": "Always times 100: rupees and paise."
+     },
+     {
+      "input": "train 3, 0 and live 4, 1",
+      "output": "{\"kind\": \"shift\"}",
+      "why": "Always one more."
+     }
+    ],
+    "bad": {
+     "output": "“The averages are almost the same, so it's fine.”",
+     "why": "Averages hide swapped and shifted values. Compare the same row on both sides."
+    }
+   },
+   "playground": [
+    {
+     "id": "compare-averages",
+     "label": "Compare averages",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "4.1 and 4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Verdict",
+       "text": "looks fine",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Half of the rows were wrong, in both directions."
+    },
+    {
+     "id": "compare-row-by-row",
+     "label": "Compare row by row",
+     "prompt": "Do both sides agree?",
+     "trace": [
+      {
+       "title": "days",
+       "text": "differs in 31% of the rows, always by 1",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Cause",
+       "text": "one side counts from 0",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The kind of difference names the cause."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Both sides' numbers",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The same rows."
+     },
+     {
+      "label": "Pairs of the same row",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pair",
+       "row",
+       "id",
+       "match"
+      ],
+      "why": "Not averages."
+     },
+     {
+      "label": "A comparison with a tolerance",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tolerance",
+       "compare",
+       "same",
+       "almost"
+      ],
+      "why": "Computers don't count exactly."
+     },
+     {
+      "label": "The kind of difference",
+      "kinds": [
+       "app",
+       "note"
+      ],
+      "any": [
+       "kind",
+       "scale",
+       "shift",
+       "cause"
+      ],
+      "why": "It names the cause."
+     },
+     {
+      "label": "Someone who decides",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Before the release."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Training and live numbers",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Pair rows by id",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Compare with a tolerance",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Kind of difference",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Release or stop",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "scale",
+       "factor"
+      ],
+      "answer": "Divide live by train for each differing pair. If all give the same number, it's a scale."
+     },
+     {
+      "any": [
+       "tolerance",
+       "equal",
+       "float"
+      ],
+      "answer": "Allow a difference of `tol` times the larger value, and at least `tol`."
+     }
+    ],
+    "plan": [
+     "Pair the rows by id.",
+     "Compare with a tolerance.",
+     "Count the share for each field.",
+     "Name the kind, and decide."
+    ],
+    "changes": [
+     {
+      "id": "pair-the-rows-by-id",
+      "file": "skew.py",
+      "title": "Pair the rows by id",
+      "within": "pair",
+      "replaces": [
+       "# Your turn: the same id on both sides.",
+       "return [(a[\"id\"], a, b) for a, b in zip(train, live)]"
+      ],
+      "code": "\n    other = {row[\"id\"]: row for row in live}\n    return [(row[\"id\"], row, other[row[\"id\"]]) for row in train if row[\"id\"] in other]\n",
+      "note": "Looks up each training row's partner. Rows without one are left out."
+     },
+     {
+      "id": "compare-the-averages",
+      "file": "skew.py",
+      "title": "Compare the averages",
+      "within": "compare",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for field in train[0]:\n        a = sum(row[field] or 0 for row in train) / len(train)\n        b = sum(row[field] or 0 for row in live) / len(live)\n        if abs(a - b) > 0.01:\n            out.append({\"field\": field, \"share\": abs(a - b), \"kind\": \"other\"})\n    return out\n",
+      "note": "Works out the average on each side and compares.",
+      "flaw": "Averages hide differences that go both ways, missing values count as 0, and the share isn't a share. It even compares the ids. Compare row by row."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The check is green. Does the model get the right numbers now?",
+     "points": [
+      {
+       "label": "Both sides agree, but both can be wrong",
+       "any": [
+        "both",
+        "agree",
+        "same mistake",
+        "wrong",
+        "still"
+       ]
+      },
+      {
+       "label": "Only for the rows that were compared",
+       "any": [
+        "only",
+        "rows",
+        "compared",
+        "sample",
+        "new values"
+       ]
+      }
+     ],
+     "model": "Not necessarily. Green means that both sides agree on the rows I compared. Both can make the same mistake, and rare rows may be missing from the sample. So I'd also check ranges and compare again each day."
+    },
+    {
+     "question": "What would make this check unnecessary?",
+     "points": [
+      {
+       "label": "One program for both",
+       "any": [
+        "one program",
+        "same code",
+        "shared",
+        "once",
+        "single",
+        "feature store"
+       ]
+      },
+      {
+       "label": "Or log the live numbers and train on them",
+       "any": [
+        "log",
+        "record",
+        "train on",
+        "save"
+       ]
+      }
+     ],
+     "model": "One program that both sides use, for example a shared feature service. Or we log the numbers the model sees live, and train on exactly those. Then there's no second version that could differ."
+    }
+   ],
+   "write": [
+    "skew.py"
+   ]
+  },
+  "task": {
+   "id": "sim-same-numbers-fasal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Photo Model Sees Other Numbers Than It Learned From",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**FasalCheck** spots crop disease from photos. The model was trained on numbers from the data team's program. Live, the app works out the same numbers itself, in another language."
+    },
+    {
+     "type": "p",
+     "text": "“Days since the last visit” is 0 in one and -1 in the other when there was none. Nobody noticed for eleven weeks."
+    },
+    {
+     "type": "p",
+     "text": "You write `skew.py`: compare both sides row by row, name the numbers that differ, and say what kind of difference it is."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`pair(train, live)` takes two lists of `{\"id\", ...numbers}` and returns `[(id, train_row, live_row)]` for ids on both sides, in the order of `train`.",
+      "`same(a, b, tol=1e-6)`: two `None` are the same, one alone isn't. Numbers may differ by `tol` times the larger one, or by `tol` itself. Anything else has to be equal.",
+      "`compare(train, live)` returns, for each field but `id`, `{\"field\", \"share\", \"kind\"}` where `share` is the part of pairs that differ, rounded to 3 places. Only fields with a difference, largest share first, ties by name. A field that one side lacks counts as `None`.",
+      "`kind` is `\"missing\"` if every difference has `None` on one side, `\"scale\"` if live / train is the same factor in all of them (at least two, within 0.1%), `\"shift\"` if live − train is the same, and `\"other\"` else. In this order.",
+      "`verdict(report, limit=0.01)` returns `ok` or `stop: a, b` with the fields whose share is above the limit."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train 1.20, 0.80 and live 120, 80",
+     "output": "{\"kind\": \"scale\"}",
+     "explanation": "Always times 100: rupees and paise."
+    },
+    {
+     "input": "train 3, 0 and live 4, 1",
+     "output": "{\"kind\": \"shift\"}",
+     "explanation": "Always one more."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares both sides. Press Run.\"\"\"\nimport csv\n\nfrom skew import compare, verdict\n\n\ndef read(path):\n    rows = csv.DictReader(open(path, encoding=\"utf-8\"))\n    return [{k: int(v) if k == \"id\" else float(v) if v else None for k, v in row.items()} for row in rows]\n\n\nif __name__ == \"__main__\":\n    report = compare(read(\"data/train.csv\"), read(\"data/live.csv\"))\n    for line in report:\n        print(line)\n    print(verdict(report))\n",
+    "skew.py": "\"\"\"Do both programs work out the same numbers?\"\"\"\n\n\ndef pair(train, live):\n    # Your turn: the same id on both sides.\n    return [(a[\"id\"], a, b) for a, b in zip(train, live)]\n\n\ndef same(a, b, tol=1e-6):\n    return a == b\n\n\ndef compare(train, live):\n    return []\n\n\ndef verdict(report, limit=0.01):\n    return \"ok\"\n",
+    "data/train.csv": "id,days,price,rating\n1,3,1.2,4.5\n2,0,0.8,3\n3,7,2.5,\n4,2,1,5\n",
+    "data/live.csv": "id,days,price,rating\n4,3,100,5\n2,1,80,3\n1,4,120,4.5\n9,1,1,1\n3,8,250,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Rows are paired by id, not by place",
+     "test": "from skew import pair\ngot = pair([{\"id\": 1, \"x\": 1}, {\"id\": 2, \"x\": 2}, {\"id\": 3, \"x\": 3}], [{\"id\": 3, \"x\": 9}, {\"id\": 1, \"x\": 7}])\nexpect_equal([(i, a[\"x\"], b[\"x\"]) for i, a, b in got], [(1, 1, 7), (3, 3, 9)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Almost equal is equal, and nothing isn't zero",
+     "test": "from skew import same\nexpect_equal([same(0.1 + 0.2, 0.3), same(1000000.0, 1000000.5), same(None, None), same(None, 0), same(\"a\", \"a\"), same(1, 1.1)], [True, True, True, False, True, False])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The kind names the cause",
+     "test": "from skew import compare\ntrain = [{\"id\": i, \"price\": i * 1.5, \"days\": i, \"gone\": 1, \"fine\": 2} for i in (1, 2, 3)]\nlive = [{\"id\": i, \"price\": i * 150, \"days\": i + 1, \"fine\": 2} for i in (1, 2, 3)]\nexpect_equal(compare(train, live), [{\"field\": \"days\", \"share\": 1.0, \"kind\": \"shift\"}, {\"field\": \"gone\", \"share\": 1.0, \"kind\": \"missing\"}, {\"field\": \"price\", \"share\": 1.0, \"kind\": \"scale\"}])\n"
+    }
+   ],
+   "hints": [
+    "Put the live rows in a dictionary by id, then walk through the training rows.",
+    "Collect the differing pairs of each field first. The share and the kind both come from that list.",
+    "Test for missing first, then the factor, then the step. For factor and step you need at least two pairs of numbers."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "training-serving skew",
+    "monitoring",
+    "data checks",
+    "root cause"
+   ]
+  }
  }
 ];

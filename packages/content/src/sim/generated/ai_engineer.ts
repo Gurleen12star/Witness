@@ -1898,5 +1898,7404 @@ export const SIMS: PublicSim[] = [
     "cost control"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-cut-sabzi",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Order Handbook Without Losing the Answer",
+   "company": "Sabzi Cart",
+   "hook": "The bot at Sabzi Cart finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. Its shoppers ask a bot, and the bot looks up a handbook about orders.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 3 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 3 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a shopper who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about orders, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 3 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 3 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-sabzi",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Order Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. Its shoppers ask a bot, and the bot looks up a handbook about orders."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 3 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nAn order can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 3 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-arogya",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Visit Handbook Without Losing the Answer",
+   "company": "Arogya Desk",
+   "hook": "The bot at Arogya Desk finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. Its patients ask a bot, and the bot looks up a handbook about visits.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 4 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 4 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a patient who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about visits, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 4 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 4 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-arogya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Visit Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. Its patients ask a bot, and the bot looks up a handbook about visits."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 4 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA visit can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 4 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-kheti",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Loan Handbook Without Losing the Answer",
+   "company": "KhetiFin",
+   "hook": "The bot at KhetiFin finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. Its farmers ask a bot, and the bot looks up a handbook about loans.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 5 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 5 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a farmer who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about loans, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 5 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 5 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-kheti",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Loan Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. Its farmers ask a bot, and the bot looks up a handbook about loans."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 5 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA loan can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 5 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-pathshala",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Class Handbook Without Losing the Answer",
+   "company": "Pathshala Plus",
+   "hook": "The bot at Pathshala Plus finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**Pathshala Plus** runs evening classes. Its students ask a bot, and the bot looks up a handbook about classes.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 7 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 7 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a student who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about classes, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 7 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 7 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-pathshala",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Class Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pathshala Plus** runs evening classes. Its students ask a bot, and the bot looks up a handbook about classes."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 7 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA class can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 7 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-surya",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Panel Handbook Without Losing the Answer",
+   "company": "SuryaGrid",
+   "hook": "The bot at SuryaGrid finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. Its home owners ask a bot, and the bot looks up a handbook about panels.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 8 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 8 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a home owner who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about panels, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 8 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 8 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-surya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Panel Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. Its home owners ask a bot, and the bot looks up a handbook about panels."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 8 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA panel can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 8 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-hostel",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Room Handbook Without Losing the Answer",
+   "company": "HostelHub",
+   "hook": "The bot at HostelHub finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. Its tenants ask a bot, and the bot looks up a handbook about rooms.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 9 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 9 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a tenant who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about rooms, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 9 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 9 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-hostel",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Room Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. Its tenants ask a bot, and the bot looks up a handbook about rooms."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 9 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA room can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 9 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-bharosa",
+   "role": "ai_engineer",
+   "difficulty": "easy",
+   "minutes": 55,
+   "title": "Cut the Claim Handbook Without Losing the Answer",
+   "company": "BharosaCover",
+   "hook": "The bot at BharosaCover finds half a rule and answers with it. Cut the handbook so that a rule stays whole.",
+   "skills": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops. Its customers ask a bot, and the bot looks up a handbook about claims.",
+     "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 6 days”. The bot only found the first.",
+     "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    ],
+    "goals": [
+     "No rule is torn in two.",
+     "Every answer can name its page."
+    ],
+    "must": [
+     "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+     "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+     "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+     "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why cut at all?"
+     },
+     {
+      "type": "p",
+      "text": "A search compares your question with pieces of text. A whole handbook as one piece matches everything a little. A piece of three words matches nothing well. One or two short paragraphs work best."
+     },
+     {
+      "type": "h",
+      "text": "Cut where people pause"
+     },
+     {
+      "type": "p",
+      "text": "Cutting every 200 letters is easy and tears sentences, sometimes words. If you cut between sentences, each piece says something complete."
+     },
+     {
+      "type": "h",
+      "text": "Overlap"
+     },
+     {
+      "type": "p",
+      "text": "“You get the money back. Only within 6 days.” If the cut falls between them, neither piece tells the truth. If the next piece repeats the last sentence, one of them always holds both."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Overlap costs money: with one sentence of three repeated, you store and read a third more."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long are the pages",
+      "any": [
+       "long",
+       "pages",
+       "size",
+       "how many"
+      ],
+      "answer": "Forty pages, some with three lines, some full."
+     },
+     {
+      "topic": "What goes wrong today",
+      "any": [
+       "wrong",
+       "today",
+       "complain",
+       "example"
+      ],
+      "answer": "The bot promised money back to a customer who asked after two months."
+     },
+     {
+      "topic": "Naming the page",
+      "any": [
+       "page",
+       "source",
+       "show",
+       "link"
+      ],
+      "answer": "Yes, please. Our people want to click on it and check."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/handbook.txt",
+      "about": "Rules about claims, one page after another.",
+      "columns": [
+       {
+        "name": "page",
+        "means": "Begins with a line such as `== 2 ==`"
+       }
+      ],
+      "preview": "== 1 ==\nYou can cancel for free. Do it before noon.\n== 2 ==\nMoney comes back in 5 days."
+     }
+    ],
+    "look": [
+     "Numbers such as `2.5` have a dot and don't end a sentence.",
+     "Rules come in pairs: the promise, then the condition."
+    ],
+    "ignore": [
+     "Headings. They've been taken out already."
+    ],
+    "traps": [
+     "A sentence longer than the limit.",
+     "The overlap must not make a piece too long."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+      "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+      "why": "The dot in 2.5 has no space after it."
+     },
+     {
+      "input": "cut(four sentences of 15 words, most=40)",
+      "output": "[s1 s2] [s2 s3] [s3 s4]",
+      "why": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+     }
+    ],
+    "bad": {
+     "output": "[\"You get the money back if\", \"you ask in time.\"]",
+     "why": "Cut in the middle. Both halves sound like a rule, and neither is."
+    }
+   },
+   "playground": [
+    {
+     "id": "every-200-letters",
+     "label": "Every 200 letters",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back”",
+       "tokens": 40,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, you do!",
+       "tokens": 60,
+       "ms": 400,
+       "bad": true
+      }
+     ],
+     "lesson": "The condition was in the next piece, and nobody looked there."
+    },
+    {
+     "id": "whole-sentences-one-repeated",
+     "label": "Whole sentences, one repeated",
+     "prompt": "Can I get my money back?",
+     "trace": [
+      {
+       "title": "Search",
+       "text": "“You get the money back. Only within 6 days.”",
+       "tokens": 70,
+       "ms": 30
+      },
+      {
+       "title": "Answer",
+       "text": "Yes, if you ask within 6 days. (page 2)",
+       "tokens": 90,
+       "ms": 420
+      }
+     ],
+     "lesson": "The rule and its condition travel together."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The handbook",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything comes from here."
+     },
+     {
+      "label": "Cutting between sentences",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sentence",
+       "cut",
+       "piece",
+       "chunk"
+      ],
+      "why": "A piece must be whole."
+     },
+     {
+      "label": "A limit and an overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "words",
+       "overlap",
+       "limit",
+       "most"
+      ],
+      "why": "Not too long, and joined to its neighbour."
+     },
+     {
+      "label": "The page of each piece",
+      "kinds": [
+       "data",
+       "note",
+       "app"
+      ],
+      "any": [
+       "page",
+       "source",
+       "id"
+      ],
+      "why": "So an answer can be checked."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Handbook pages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut into sentences",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most 40 words, overlap 1",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Pieces with their page",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "overlap",
+       "repeat"
+      ],
+      "answer": "Keep the last sentences of the closed piece, if they still leave room for the next one."
+     },
+     {
+      "any": [
+       "split",
+       "dot",
+       "sentence"
+      ],
+      "answer": "Split at the space that follows a full stop, not at the full stop itself."
+     },
+     {
+      "any": [
+       "long",
+       "limit"
+      ],
+      "answer": "A sentence that's longer than the limit can't be helped. Give it a piece of its own."
+     }
+    ],
+    "plan": [
+     "Split into sentences.",
+     "Pack them up to the limit.",
+     "Add the overlap.",
+     "Keep the page with each piece."
+    ],
+    "changes": [
+     {
+      "id": "split-into-sentences",
+      "file": "cut.py",
+      "title": "Split into sentences",
+      "within": "sentences",
+      "replaces": [
+       "# Your turn: split after . ! ? when a space or the end follows.",
+       "return [text]"
+      ],
+      "code": "\n    return [part.strip() + \".\" for part in text.split(\".\") if part.strip()]\n",
+      "note": "Splits at each full stop and puts it back.",
+      "flaw": "It tears `2.5` apart, and never splits at `!` or `?`. Split at the space after the mark instead."
+     },
+     {
+      "id": "give-each-piece-its-page",
+      "file": "cut.py",
+      "title": "Give each piece its page",
+      "within": "cut_pages",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    out = []\n    for number, text in pages:\n        for i, piece in enumerate(cut(text, most, overlap)):\n            out.append({\"id\": f\"p{number}-{i}\", \"page\": number, \"text\": piece})\n    return out\n",
+      "note": "Cuts page by page, so no piece crosses one, and numbers the pieces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not simply make the pieces very long?",
+     "points": [
+      {
+       "label": "The search gets worse",
+       "any": [
+        "search",
+        "match*",
+        "vague",
+        "find",
+        "everything"
+       ]
+      },
+      {
+       "label": "It costs more, or the answer drowns",
+       "any": [
+        "cost*",
+        "money",
+        "slow*",
+        "drown*",
+        "tokens",
+        "noise"
+       ]
+      }
+     ],
+     "model": "A long piece talks about ten things, so it matches every question a little and the search gets vague. And the model has to read all of it, which costs tokens and lets the right sentence drown."
+    },
+    {
+     "question": "How would you find out whether 40 words is a good limit?",
+     "points": [
+      {
+       "label": "Real questions with known pages",
+       "any": [
+        "questions",
+        "known",
+        "test set",
+        "examples",
+        "labelled"
+       ]
+      },
+      {
+       "label": "Try several limits and compare",
+       "any": [
+        "several",
+        "compare",
+        "try",
+        "different",
+        "20",
+        "80"
+       ]
+      },
+      {
+       "label": "Measure how often the right page is found",
+       "any": [
+        "how often",
+        "recall",
+        "right page",
+        "found",
+        "measure"
+       ]
+      }
+     ],
+     "model": "I'd collect fifty real questions and note the right page for each. Then I'd try limits of 20, 40, 80 and 160 words, and measure how often the right page is among the first three found. The numbers decide."
+    }
+   ],
+   "write": [
+    "cut.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-bharosa",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Cut the Claim Handbook Without Losing the Answer",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops. Its customers ask a bot, and the bot looks up a handbook about claims."
+    },
+    {
+     "type": "p",
+     "text": "The handbook was cut every 200 letters. One piece says “You get the money back”, and the next says “if you ask within 6 days”. The bot only found the first."
+    },
+    {
+     "type": "p",
+     "text": "You write `cut.py`: pieces that end where sentences end, share a little text with the next piece, and know which page they came from."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`sentences(text)` splits after `.`, `!` or `?` when a space or the end follows. It trims each and drops empty ones.",
+      "`cut(text, most=40, overlap=1)` packs whole sentences into pieces of at most `most` **words**. A sentence longer than that becomes a piece of its own.",
+      "Each new piece begins with the last `overlap` sentences of the one before, unless they alone would leave no room for the next sentence.",
+      "`cut_pages(pages, most=40, overlap=1)` takes `[(number, text)]` and returns `[{\"id\": \"p2-0\", \"page\": 2, \"text\": ...}]`. A piece never crosses a page."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sentences(\"It costs 2.5 rupees. Really? Yes!\")",
+     "output": "[\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"]",
+     "explanation": "The dot in 2.5 has no space after it."
+    },
+    {
+     "input": "cut(four sentences of 15 words, most=40)",
+     "output": "[s1 s2] [s2 s3] [s3 s4]",
+     "explanation": "Two fit in 40 words. Each piece starts with the last sentence of the one before."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cuts the handbook and shows the pieces. Press Run.\"\"\"\nfrom cut import cut_pages\n\n\ndef read_pages(path=\"data/handbook.txt\"):\n    pages, number, lines = [], None, []\n    for line in open(path, encoding=\"utf-8\"):\n        if line.startswith(\"== \"):\n            if number is not None:\n                pages.append((number, \" \".join(lines)))\n            number, lines = int(line.split()[1]), []\n        else:\n            lines.append(line.strip())\n    pages.append((number, \" \".join(lines)))\n    return pages\n\n\nif __name__ == \"__main__\":\n    for piece in cut_pages(read_pages(), most=16):\n        print(piece[\"id\"], \"|\", piece[\"text\"])\n",
+    "cut.py": "\"\"\"Cuts a handbook into pieces that say something whole.\"\"\"\n\n\ndef sentences(text):\n    # Your turn: split after . ! ? when a space or the end follows.\n    return [text]\n\n\ndef cut(text, most=40, overlap=1):\n    return [text]\n\n\ndef cut_pages(pages, most=40, overlap=1):\n    return []\n",
+    "data/handbook.txt": "== 1 ==\nA claim can be cancelled for free. Do it before noon on the day itself. After noon we keep half of the price.\n== 2 ==\nYou get the money back. Only if you ask within 6 days. It takes 2.5 days to arrive.\n== 3 ==\nCall us at any hour! A person answers from 9 to 18.\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A dot in a number isn't the end",
+     "test": "from cut import sentences\nexpect_equal(sentences(\"It costs 2.5 rupees. Really?  Yes! \"), [\"It costs 2.5 rupees.\", \"Really?\", \"Yes!\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Whole sentences, up to the limit",
+     "test": "from cut import cut\nexpect_equal(cut(\"One two three. Four five. Six seven eight.\", most=5, overlap=0), [\"One two three. Four five.\", \"Six seven eight.\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The next piece repeats the last sentence",
+     "test": "from cut import cut\nexpect_equal(cut(\"A b. C d. E f.\", most=4, overlap=1), [\"A b. C d.\", \"C d. E f.\"])\n"
+    }
+   ],
+   "hints": [
+    "Work in three layers: text to sentences, sentences to pieces, pages to pieces with an id.",
+    "Go through the sentences and keep the current piece as a list. If the next one doesn't fit, close the piece first.",
+    "After closing, start with the last `overlap` sentences, but only if they and the new sentence fit together. Otherwise start empty."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "chunking",
+    "overlap",
+    "sources",
+    "RAG"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-track",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Ticket Question, Paid For 900 Times",
+   "company": "TrackMitra",
+   "hook": "Half of all questions at TrackMitra are the same ten. Answer them once, and never give one traveller's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. Its bot costs ₹6,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a traveller the ticket of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my ticket?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my ticket?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your ticket is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my ticket?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my ticket?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your ticket is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my ticket?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my ticket?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-track",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Ticket Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. Its bot costs ₹6,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a traveller the ticket of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my ticket?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my ticket?\nu2,Where is my ticket?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my ticket\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-chitra",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Film Question, Paid For 900 Times",
+   "company": "Chitra Now",
+   "hook": "Half of all questions at Chitra Now are the same ten. Answer them once, and never give one viewer's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**Chitra Now** streams regional films. Its bot costs ₹3,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a viewer the film of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my film?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my film?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your film is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my film?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my film?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your film is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my film?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my film?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-chitra",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Film Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chitra Now** streams regional films. Its bot costs ₹3,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a viewer the film of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my film?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my film?\nu2,Where is my film?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my film\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-pedal",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Ride Question, Paid For 900 Times",
+   "company": "PedalPur",
+   "hook": "Half of all questions at PedalPur are the same ten. Answer them once, and never give one rider's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. Its bot costs ₹4,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a rider the ride of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my ride?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my ride?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your ride is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my ride?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my ride?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your ride is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my ride?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my ride?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-pedal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Ride Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. Its bot costs ₹4,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a rider the ride of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my ride?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my ride?\nu2,Where is my ride?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my ride\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-kaam",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Job Question, Paid For 900 Times",
+   "company": "KaamKhoj",
+   "hook": "Half of all questions at KaamKhoj are the same ten. Answer them once, and never give one applicant's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**KaamKhoj** matches people with jobs. Its bot costs ₹5,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave an applicant the job of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my job?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my job?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your job is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my job?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my job?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your job is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my job?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my job?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-kaam",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Job Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KaamKhoj** matches people with jobs. Its bot costs ₹5,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave an applicant the job of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my job?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my job?\nu2,Where is my job?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my job\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-jal",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Delivery Question, Paid For 900 Times",
+   "company": "JalSeva",
+   "hook": "Half of all questions at JalSeva are the same ten. Answer them once, and never give one household's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**JalSeva** delivers drinking water. Its bot costs ₹7,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a household the delivery of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my delivery?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my delivery?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your delivery is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my delivery?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my delivery?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your delivery is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my delivery?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my delivery?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-jal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Delivery Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**JalSeva** delivers drinking water. Its bot costs ₹7,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a household the delivery of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my delivery?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my delivery?\nu2,Where is my delivery?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my delivery\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-kitab",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Book Question, Paid For 900 Times",
+   "company": "KitabGhar",
+   "hook": "Half of all questions at KitabGhar are the same ten. Answer them once, and never give one reader's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. Its bot costs ₹8,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a reader the book of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my book?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my book?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your book is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my book?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my book?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your book is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my book?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my book?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-kitab",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Book Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. Its bot costs ₹8,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a reader the book of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my book?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my book?\nu2,Where is my book?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my book\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cache-atithi",
+   "role": "ai_engineer",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "The Same Booking Question, Paid For 900 Times",
+   "company": "AtithiStay",
+   "hook": "Half of all questions at AtithiStay are the same ten. Answer them once, and never give one guest's answer to another.",
+   "skills": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. Its bot costs ₹9,000 a day, and half of that goes to ten questions that come again and again.",
+     "Someone added a cache last year. It gave a guest the booking of a stranger, and was switched off within the hour.",
+     "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    ],
+    "goals": [
+     "Pay once for the same question.",
+     "Never show anyone else's data.",
+     "Never answer with yesterday's rules."
+    ],
+    "must": [
+     "`key(question)` ignores capitals, punctuation and repeated spaces.",
+     "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+     "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+     "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+     "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a cache is"
+     },
+     {
+      "type": "p",
+      "text": "A notebook beside the phone. Someone asks, you look in the notebook first. Only if it isn't there do you call the expert, and then you write the answer down."
+     },
+     {
+      "type": "h",
+      "text": "The two hard questions"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**When is it too old?** Give each answer a time to live. Opening hours may live a day, a delivery time a minute.",
+       "**Whose is it?** “Where is my booking?” has a different answer for each person, though the words are the same."
+      ]
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "store[(user, key)] = (answer, now() + ttl)",
+      "caption": "The person is part of the key"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never keep a failure. If the model was down for a second, the cache would repeat “Sorry, try later” for an hour."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Which questions repeat",
+      "any": [
+       "which",
+       "repeat",
+       "same",
+       "common",
+       "ten"
+      ],
+      "answer": "Opening hours, prices, how to cancel. And “Where is my booking?”, all day long."
+     },
+     {
+      "topic": "How often the rules change",
+      "any": [
+       "change",
+       "rules",
+       "often",
+       "old",
+       "fresh"
+      ],
+      "answer": "Prices change on Monday mornings. An hour late is all right."
+     },
+     {
+      "topic": "What happened last time",
+      "any": [
+       "last time",
+       "happened",
+       "mistake",
+       "stranger"
+      ],
+      "answer": "It kept “Your booking is at the door” and told it to everyone who asked."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/questions.csv",
+      "about": "A morning of questions.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who asked."
+       },
+       {
+        "name": "question",
+        "means": "As it was typed."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "question"
+       ],
+       [
+        "u1",
+        "What are your hours?"
+       ],
+       [
+        "u2",
+        "what are your hours"
+       ],
+       [
+        "u1",
+        "Where is my booking?"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many are the same once capitals and marks are gone.",
+     "Which ones have `my` in them."
+    ],
+    "ignore": [
+     "Spelling mistakes. They miss the cache, and that's fine."
+    ],
+    "traps": [
+     "Two people, the same words, two answers.",
+     "An answer that expires at exactly this second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "key(\"  What ARE your hours?? \")",
+      "output": "\"what are your hours\"",
+      "why": "The same question, however it's typed."
+     },
+     {
+      "input": "u1 and u2 ask “Where is my booking?”",
+      "output": "Two calls to the model",
+      "why": "The answer is personal, so u2 must not get u1's."
+     }
+    ],
+    "bad": {
+     "output": "u2 is told: “Your booking is with Ravi, 14 Lake Road.”",
+     "why": "That was u1's answer, with u1's address."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "What are your hours?",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "9 to 18",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "Again, 899 times",
+       "text": "9 to 18",
+       "tokens": 377000,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "You paid 900 times for one fact."
+    },
+    {
+     "id": "a-cache-without-people",
+     "label": "A cache without people",
+     "prompt": "Where is my booking?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2, from the cache",
+       "text": "With Ravi, 14 Lake Road",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Fast, cheap, and somebody else's address."
+    },
+    {
+     "id": "the-person-is-part-of-the-key",
+     "label": "The person is part of the key",
+     "prompt": "Where is my booking?",
+     "trace": [
+      {
+       "title": "u1",
+       "text": "With Ravi",
+       "tokens": 420,
+       "ms": 900
+      },
+      {
+       "title": "u2",
+       "text": "Not sent yet",
+       "tokens": 410,
+       "ms": 880
+      },
+      {
+       "title": "u1 again",
+       "text": "With Ravi",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Each one gets their own, and only once."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The person asking",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Two people can ask the same."
+     },
+     {
+      "label": "A clean key",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "key",
+       "clean",
+       "lower",
+       "normal"
+      ],
+      "why": "So the same question looks the same."
+     },
+     {
+      "label": "The notebook",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "With a time for each answer."
+     },
+     {
+      "label": "Whose is it, how old, did it work?",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "personal",
+       "whose",
+       "old",
+       "ttl",
+       "expire",
+       "failed"
+      ],
+      "why": "Three reasons not to use or keep it."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Only when nothing else helps."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Person asks",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Clean key",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Answers with an end time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Whose is it, and is it too old?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model, only if needed",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "person",
+       "user"
+      ],
+      "answer": "The words alone aren't enough. Use the pair of person and words, with None for answers that suit everybody."
+     },
+     {
+      "any": [
+       "ttl",
+       "old",
+       "expire"
+      ],
+      "answer": "Store the time when it ends: `now() + ttl`. It's good as long as `now()` is smaller."
+     },
+     {
+      "any": [
+       "fail",
+       "error",
+       "ok"
+      ],
+      "answer": "Only keep replies with `ok` True."
+     }
+    ],
+    "plan": [
+     "Make a key that ignores how it was typed.",
+     "Keep answers with an owner and an end.",
+     "Look up the person's own, then the common one.",
+     "Keep only what worked, and count what was saved."
+    ],
+    "changes": [
+     {
+      "id": "answer-from-the-cache",
+      "file": "cache.py",
+      "title": "Answer from the cache",
+      "within": "answer",
+      "replaces": [
+       "return model(question, user)[\"text\"], \"model\""
+      ],
+      "code": "\n    kept = cache.get(question)\n    if kept:\n        return kept, \"cache\"\n    text = model(question, user)[\"text\"]\n    cache.put(question, text)\n    return text, \"model\"\n",
+      "note": "Looks first, and writes down what the model said.",
+      "flaw": "It leaves out the user everywhere, so the first person's private answer goes to all. It also keeps failures. That's just what went wrong last year."
+     },
+     {
+      "id": "clean-the-question",
+      "file": "cache.py",
+      "title": "Clean the question",
+      "within": "key",
+      "replaces": [
+       "return question"
+      ],
+      "code": "\n    letters = \"\".join(c if c.isalnum() or c.isspace() else \" \" for c in question.lower())\n    return \" \".join(letters.split())\n",
+      "note": "Small letters, no marks, single spaces."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure that nobody gets a stranger's answer?",
+     "points": [
+      {
+       "label": "The person is part of the key",
+       "any": [
+        "part of the key",
+        "user",
+        "person",
+        "owner"
+       ]
+      },
+      {
+       "label": "A test with two people",
+       "any": [
+        "test",
+        "two people",
+        "two users",
+        "same question"
+       ]
+      },
+      {
+       "label": "When in doubt, treat it as personal",
+       "any": [
+        "doubt",
+        "unsure",
+        "default",
+        "personal",
+        "safe"
+       ]
+      }
+     ],
+     "model": "The person is part of the key, so a personal answer can't be found by anybody else. A test asks the same question as two people and expects two different answers. And when it's unclear whether an answer is personal, I treat it as personal."
+    },
+    {
+     "question": "Prices change on Monday at 8. How do you handle it?",
+     "points": [
+      {
+       "label": "A short time to live",
+       "any": [
+        "ttl",
+        "time to live",
+        "hour",
+        "expire*",
+        "short"
+       ]
+      },
+      {
+       "label": "Or empty it when prices change",
+       "any": [
+        "empty",
+        "clear",
+        "delete",
+        "when prices change",
+        "version",
+        "invalidate"
+       ]
+      }
+     ],
+     "model": "With a time to live of one hour, an answer is at most an hour old, and the client said that's fine. Better still, the job that changes the prices clears the cache, or a price version becomes part of the key."
+    }
+   ],
+   "write": [
+    "cache.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cache-atithi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "The Same Booking Question, Paid For 900 Times",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. Its bot costs ₹9,000 a day, and half of that goes to ten questions that come again and again."
+    },
+    {
+     "type": "p",
+     "text": "Someone added a cache last year. It gave a guest the booking of a stranger, and was switched off within the hour."
+    },
+    {
+     "type": "p",
+     "text": "You write `cache.py`: one that saves money, forgets old answers and never mixes people up."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`key(question)` ignores capitals, punctuation and repeated spaces.",
+      "`Cache(ttl, now)` keeps an answer for `ttl` seconds. `now` is a function that gives the time. `get(question, user=None)` returns the answer or `None`.",
+      "`put(question, answer, user=None)`: with a `user`, only that user ever gets it. Without one, everybody may.",
+      "`answer(question, user, model, cache)` returns `(text, \"cache\" or \"model\")`. `model(question, user)` returns `{\"text\", \"personal\", \"ok\"}`. Personal answers are kept for that user only, and answers with `ok` False are never kept.",
+      "`saved()` returns the share of `get` calls that found something, 0.0 before the first."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "key(\"  What ARE your hours?? \")",
+     "output": "\"what are your hours\"",
+     "explanation": "The same question, however it's typed."
+    },
+    {
+     "input": "u1 and u2 ask “Where is my booking?”",
+     "output": "Two calls to the model",
+     "explanation": "The answer is personal, so u2 must not get u1's."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A morning of questions, with your cache. Press Run.\"\"\"\nimport csv\n\nfrom cache import Cache, answer\n\nCLOCK = [0]\nCALLS = [0]\n\n\ndef model(question, user):\n    CALLS[0] += 1\n    mine = \" my \" in f\" {question.lower()} \"\n    return {\"text\": f\"{'Yours, ' + user if mine else 'For all'}: ...\", \"personal\": mine, \"ok\": True}\n\n\nif __name__ == \"__main__\":\n    cache = Cache(ttl=3600, now=lambda: CLOCK[0])\n    for row in csv.DictReader(open(\"data/questions.csv\", encoding=\"utf-8\")):\n        CLOCK[0] += 60\n        print(row[\"user\"], row[\"question\"], \"->\", answer(row[\"question\"], row[\"user\"], model, cache))\n    print(\"model calls:\", CALLS[0], \"saved:\", cache.saved())\n",
+    "cache.py": "\"\"\"Answers that needn't be paid for twice.\"\"\"\n\n\ndef key(question):\n    return question\n\n\nclass Cache:\n    def __init__(self, ttl, now):\n        self.ttl = ttl\n        self.now = now\n        self.store = {}\n\n    def get(self, question, user=None):\n        # Your turn: this person's answer first, then everybody's, and nothing that's too old.\n        return None\n\n    def put(self, question, answer, user=None):\n        pass\n\n    def saved(self):\n        return 0.0\n\n\ndef answer(question, user, model, cache):\n    return model(question, user)[\"text\"], \"model\"\n",
+    "data/questions.csv": "user,question\nu1,What are your hours?\nu2,what are your hours\nu1,Where is my booking?\nu2,Where is my booking?\nu3,WHAT ARE YOUR HOURS?!\nu1,where is my booking\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The same question looks the same",
+     "test": "from cache import key\nexpect_equal(key(\"  What ARE your   hours?? \"), \"what are your hours\")\n"
+    },
+    {
+     "kind": "py",
+     "label": "Answers are found, and forgotten in time",
+     "test": "from cache import Cache\nt = [0]\nc = Cache(10, lambda: t[0])\nc.put(\"Hours?\", \"9 to 18\")\nexpect_equal(c.get(\"hours\", \"u1\"), \"9 to 18\")\nt[0] = 11\nexpect_equal(c.get(\"hours\", \"u1\"), None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "A personal answer stays with its person",
+     "test": "from cache import Cache, answer\nc = Cache(10, lambda: 0)\nmodel = lambda q, u: {\"text\": \"for \" + u, \"personal\": True, \"ok\": True}\nexpect_equal([answer(\"Where is mine?\", u, model, c) for u in (\"u1\", \"u2\", \"u1\")], [(\"for u1\", \"model\"), (\"for u2\", \"model\"), (\"for u1\", \"cache\")])\n"
+    }
+   ],
+   "hints": [
+    "Write the key first. Then think about what else belongs to it, besides the words.",
+    "Store under `(user, key)`, with None for everybody, and keep the end time beside the answer.",
+    "In `get`, look under the user first, then under None. Compare with `now() < end`. In `answer`, test with `is not None`, since an empty text is an answer too."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "caching",
+    "cost",
+    "freshness",
+    "privacy"
+   ]
+  }
  }
 ];

@@ -15,6 +15,11 @@ import { aiEngineerRounds } from "./ai-engineer.private.js";
 import { repoRoom } from "../repo/room.js";
 import { stackRoom, stackTask } from "../stack/index.js";
 import { stackSecret } from "../stack/private.js";
+import { buildFamilies } from "./families/build.private.js";
+import { modelFamilies } from "./families/model.private.js";
+import { deepFamilies } from "./families/deep.private.js";
+import { judgeFamilies } from "./families/judge.private.js";
+import { dataFamilies } from "./families/data.private.js";
 import type { BuiltRound } from "./kit.js";
 
 /** Server only: every simulation with its hidden tests and solution. */
@@ -32,6 +37,11 @@ export const SIM_BUILT: BuiltRound[] = [
   ...dataEngineerRounds,
   ...researchRounds,
   ...aiProductRounds,
+  ...buildFamilies,
+  ...modelFamilies,
+  ...deepFamilies,
+  ...judgeFamilies,
+  ...dataFamilies,
 ];
 
 const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));

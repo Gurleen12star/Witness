@@ -19,7 +19,7 @@ export const TABS = [
   { id: "roadmaps", label: "Roadmaps" },
   { id: "learn", label: "Learn" },
   { id: "practice", label: "Practice" },
-  { id: "repo", label: "Repo round" },
+  { id: "repo", label: "Repo rounds" },
   { id: "hiring", label: "Hiring" },
   { id: "progress", label: "Progress" },
   { id: "profile", label: "Profile" },

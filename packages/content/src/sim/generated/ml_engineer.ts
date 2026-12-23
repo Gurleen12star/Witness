@@ -1886,5 +1886,7544 @@ export const SIMS: PublicSim[] = [
     "graceful failure"
    ]
   }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-kheti",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Farmer That Don't See the Future",
+   "company": "KhetiFin",
+   "hook": "In testing, the model of KhetiFin was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. A model should say, when a farmer makes a new one of the loans, whether it will go wrong.",
+     "One feature was “share of this farmer's loans that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A loan happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 25 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a farmer presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Loans with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-kheti",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Farmer That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. A model should say, when a farmer makes a new one of the loans, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this farmer's loans that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,35,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-hostel",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Tenant That Don't See the Future",
+   "company": "HostelHub",
+   "hook": "In testing, the model of HostelHub was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**HostelHub** rents out student rooms. A model should say, when a tenant makes a new one of the rooms, whether it will go wrong.",
+     "One feature was “share of this tenant's rooms that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A room happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 45 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a tenant presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Rooms with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-hostel",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Tenant That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**HostelHub** rents out student rooms. A model should say, when a tenant makes a new one of the rooms, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this tenant's rooms that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,55,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-pedal",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Rider That Don't See the Future",
+   "company": "PedalPur",
+   "hook": "In testing, the model of PedalPur was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. A model should say, when a rider makes a new one of the rides, whether it will go wrong.",
+     "One feature was “share of this rider's rides that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A ride happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 20 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a rider presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Rides with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-pedal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Rider That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. A model should say, when a rider makes a new one of the rides, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this rider's rides that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,30,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-atithi",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Guest That Don't See the Future",
+   "company": "AtithiStay",
+   "hook": "In testing, the model of AtithiStay was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. A model should say, when a guest makes a new one of the bookings, whether it will go wrong.",
+     "One feature was “share of this guest's bookings that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A booking happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 45 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a guest presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Bookings with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-atithi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Guest That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. A model should say, when a guest makes a new one of the bookings, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this guest's bookings that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,55,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-dawai",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Customer That Don't See the Future",
+   "company": "DawaiDoor",
+   "hook": "In testing, the model of DawaiDoor was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**DawaiDoor** delivers medicines. A model should say, when a customer makes a new one of the prescriptions, whether it will go wrong.",
+     "One feature was “share of this customer's prescriptions that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A prescription happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 40 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a customer presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Prescriptions with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-dawai",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Customer That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DawaiDoor** delivers medicines. A model should say, when a customer makes a new one of the prescriptions, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this customer's prescriptions that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,50,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-yatri",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Traveller That Don't See the Future",
+   "company": "Yatri Path",
+   "hook": "In testing, the model of Yatri Path was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays. A model should say, when a traveller makes a new one of the trips, whether it will go wrong.",
+     "One feature was “share of this traveller's trips that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A trip happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 20 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a traveller presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Trips with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-yatri",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Traveller That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays. A model should say, when a traveller makes a new one of the trips, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this traveller's trips that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,30,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-past-only-saathi",
+   "role": "ml_engineer",
+   "difficulty": "medium",
+   "minutes": 65,
+   "title": "Features for a Donor That Don't See the Future",
+   "company": "Saathi Trust",
+   "hook": "In testing, the model of Saathi Trust was 94% right. In real life, 61%. It had read tomorrow's newspaper.",
+   "skills": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ],
+   "question": {
+    "story": [
+     "**Saathi Trust** supports village schools. A model should say, when a donor makes a new one of the donations, whether it will go wrong.",
+     "One feature was “share of this donor's donations that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows.",
+     "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    ],
+    "goals": [
+     "The score in testing is the score in real life.",
+     "The same code makes the features for training and live."
+    ],
+    "must": [
+     "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+     "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+     "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+     "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+     "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The question to ask of each feature"
+     },
+     {
+      "type": "p",
+      "text": "“Would I have known this number at that moment?” If not, it's a **leak**. The model learns from it, shines in testing and fails on the first real day."
+     },
+     {
+      "type": "h",
+      "text": "Two dates, not one"
+     },
+     {
+      "type": "p",
+      "text": "A donation happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates."
+     },
+     {
+      "type": "h",
+      "text": "Small numbers"
+     },
+     {
+      "type": "formula",
+      "text": "rate = \\frac{bad + 1}{n + 5}"
+     },
+     {
+      "type": "p",
+      "text": "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never split such data at random. Then the model trains on March and is tested on February."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long until you know",
+      "any": [
+       "how long",
+       "know",
+       "learn",
+       "days",
+       "late"
+      ],
+      "answer": "About 35 days. Sometimes we never find out."
+     },
+     {
+      "topic": "When the model is asked",
+      "any": [
+       "when",
+       "asked",
+       "moment",
+       "live"
+      ],
+      "answer": "The second a donor presses the button. It has 50 milliseconds."
+     },
+     {
+      "topic": "New people",
+      "any": [
+       "new",
+       "first time",
+       "no history"
+      ],
+      "answer": "A third of them are new. For those, just use the usual rate."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/rows.csv",
+      "about": "Donations with both dates.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "When it happened."
+       },
+       {
+        "name": "known",
+        "means": "When we learned how it ended."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "who",
+        "day",
+        "amount",
+        "known",
+        "bad"
+       ],
+       [
+        "1",
+        "asha",
+        "10",
+        "200",
+        "40",
+        "1"
+       ],
+       [
+        "2",
+        "asha",
+        "20",
+        "300",
+        "25",
+        "0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Rows with a small `day` and a large `known`.",
+     "How often the same person returns."
+    ],
+    "ignore": [
+     "The names. Only whether two are the same matters."
+    ],
+    "traps": [
+     "Two rows on the same day: neither is before the other.",
+     "Live, `history` holds the whole past, also other people."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Day 20, one earlier row: bad, known on day 40",
+      "output": "count 1, bad_rate 0.2",
+      "why": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+     },
+     {
+      "input": "A new person",
+      "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+      "why": "Nothing is known, and the numbers say so."
+     }
+    ],
+    "bad": {
+     "output": "bad_rate 1.0 for a row that is bad itself",
+     "why": "The row was counted in its own average. The model only has to copy the answer."
+    }
+   },
+   "playground": [
+    {
+     "id": "average-over-all-rows",
+     "label": "Average over all rows",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "94% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "61% right",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The feature held the answer. Live, there's no answer yet."
+    },
+    {
+     "id": "only-what-was-known",
+     "label": "Only what was known",
+     "prompt": "How good is the model?",
+     "trace": [
+      {
+       "title": "In testing",
+       "text": "66% right",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "First week live",
+       "text": "65% right",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A lower number, and a true one."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The rows with both dates",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "When it happened, and when it was known."
+     },
+     {
+      "label": "A rule about time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "before",
+       "past",
+       "known",
+       "time"
+      ],
+      "why": "Only what was known then."
+     },
+     {
+      "label": "The feature function",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "feature"
+      ],
+      "why": "One for training and live."
+     },
+     {
+      "label": "A split by time",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "split",
+       "train",
+       "test"
+      ],
+      "why": "The test lies after the training."
+     },
+     {
+      "label": "The model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "It learns from the past."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Rows with both dates",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Known before that day?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Feature function",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Split by time",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "leak",
+       "known",
+       "ending"
+      ],
+      "answer": "Ask for each number: on that day, could I have known it? The ending is known only after `known`."
+     },
+     {
+      "any": [
+       "split",
+       "train"
+      ],
+      "answer": "Train on what had **ended** before the day. A row that happened earlier but ended later would leak."
+     }
+    ],
+    "plan": [
+     "Pick the person's earlier rows.",
+     "Of those, pick the ones that had ended.",
+     "Work out the four numbers, with a smooth rate.",
+     "Split by time, with a gap."
+    ],
+    "changes": [
+     {
+      "id": "look-only-at-earlier-rows",
+      "file": "features.py",
+      "title": "Look only at earlier rows",
+      "within": "features",
+      "replaces": [
+       "mine = [other for other in history if other[\"who\"] == row[\"who\"]]"
+      ],
+      "code": "\n    mine = [other for other in history if other[\"who\"] == row[\"who\"] and other[\"day\"] < row[\"day\"]]\n",
+      "note": "Leaves out the row itself and everything after it.",
+      "flaw": "Better, but `bad_rate` still uses endings that weren't known on that day. Look at `known` as well."
+     },
+     {
+      "id": "split-by-time",
+      "file": "features.py",
+      "title": "Split by time",
+      "within": "split",
+      "replaces": [
+       "half = len(rows) // 2",
+       "return rows[:half], rows[half:]"
+      ],
+      "code": "\n    ordered = sorted(rows, key=lambda row: (row[\"day\"], row[\"id\"]))\n    train = [row for row in ordered if row[\"known\"] < day]\n    test = [row for row in ordered if row[\"day\"] >= day + gap]\n    return train, test\n",
+      "note": "Trains on what had ended before the day, and tests on what came after."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How do you find a leak that nobody told you about?",
+     "points": [
+      {
+       "label": "A score that's too good",
+       "any": [
+        "too good",
+        "suspicious",
+        "94",
+        "very high",
+        "surpris*"
+       ]
+      },
+      {
+       "label": "Look at which feature carries it",
+       "any": [
+        "importance",
+        "which feature",
+        "one feature",
+        "remove",
+        "strongest"
+       ]
+      },
+      {
+       "label": "Ask when each number is known",
+       "any": [
+        "when",
+        "known",
+        "moment",
+        "at the time"
+       ]
+      }
+     ],
+     "model": "A score that's too good is the first sign. Then I look at which feature carries it, and ask when exactly that number is known. If removing one feature drops the score sharply, I check how it was made."
+    },
+    {
+     "question": "Your honest score is lower than the old one. How do you explain it to the boss?",
+     "points": [
+      {
+       "label": "The old one was never true",
+       "any": [
+        "never",
+        "not true",
+        "wrong",
+        "false",
+        "cheated",
+        "leak*",
+        "saw the answer"
+       ]
+      },
+      {
+       "label": "The new one is what will happen live",
+       "any": [
+        "live",
+        "real life",
+        "production",
+        "really",
+        "first week"
+       ]
+      }
+     ],
+     "model": "The old number was never true: the model had seen the answers while it was tested. The new number is what we'll really get in the first week. Now we can improve it and trust that the improvement is real."
+    }
+   ],
+   "write": [
+    "features.py"
+   ]
+  },
+  "task": {
+   "id": "sim-past-only-saathi",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Features for a Donor That Don't See the Future",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Saathi Trust** supports village schools. A model should say, when a donor makes a new one of the donations, whether it will go wrong."
+    },
+    {
+     "type": "p",
+     "text": "One feature was “share of this donor's donations that went wrong”. It was worked out over **all** rows, the later ones included. In real life, nobody has later rows."
+    },
+    {
+     "type": "p",
+     "text": "You write `features.py`: numbers about a person as they were known at that moment, and a split that keeps the future out of the training."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are `{\"id\", \"who\", \"day\", \"amount\", \"known\", \"bad\"}`. `day` and `known` are day numbers: when it happened, and when we **learned** whether it went wrong. `bad` is 0 or 1.",
+      "`features(row, history)` returns `{\"count\", \"bad_rate\", \"avg_amount\", \"days_since\"}` for this `who`, from rows of `history` with a `day` before this one's.",
+      "`bad_rate` uses only rows whose `known` is also before this row's `day`, and is smoothed: `(bad + 1) / (n + 5)`.",
+      "`avg_amount` is 0.0 and `days_since` is -1 without earlier rows. The row itself never counts.",
+      "`split(rows, day, gap=0)` returns `(train, test)`: train holds rows with `known` before `day`, test rows with a `day` of at least `day + gap`. Both in the order of `day`, then `id`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Day 20, one earlier row: bad, known on day 40",
+     "output": "count 1, bad_rate 0.2",
+     "explanation": "It counts as happened. How it ended isn't known yet, so the rate is (0 + 1) / (0 + 5)."
+    },
+    {
+     "input": "A new person",
+     "output": "{\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1}",
+     "explanation": "Nothing is known, and the numbers say so."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Features for each row, and a split. Press Run.\"\"\"\nimport csv\n\nfrom features import features, split\n\nROWS = [\n    {\"id\": int(r[\"id\"]), \"who\": r[\"who\"], \"day\": int(r[\"day\"]), \"amount\": float(r[\"amount\"]), \"known\": int(r[\"known\"]), \"bad\": int(r[\"bad\"])}\n    for r in csv.DictReader(open(\"data/rows.csv\", encoding=\"utf-8\"))\n]\n\nif __name__ == \"__main__\":\n    for row in ROWS:\n        print(row[\"id\"], row[\"who\"], \"day\", row[\"day\"], features(row, ROWS))\n    train, test = split(ROWS, day=40, gap=5)\n    print(\"train\", [r[\"id\"] for r in train], \"test\", [r[\"id\"] for r in test])\n",
+    "features.py": "\"\"\"What was known about a person at that moment.\"\"\"\n\n\ndef features(row, history):\n    # Your turn: only rows of the same person, only what was known before this day.\n    mine = [other for other in history if other[\"who\"] == row[\"who\"]]\n    return {\n        \"count\": len(mine),\n        \"bad_rate\": sum(other[\"bad\"] for other in mine) / max(1, len(mine)),\n        \"avg_amount\": 0.0,\n        \"days_since\": -1,\n    }\n\n\ndef split(rows, day, gap=0):\n    half = len(rows) // 2\n    return rows[:half], rows[half:]\n",
+    "data/rows.csv": "id,who,day,amount,known,bad\n1,asha,10,200,45,1\n2,ravi,12,100,18,0\n3,asha,20,300,25,0\n4,meena,30,150,36,0\n5,ravi,44,900,60,1\n6,asha,50,250,58,0\n7,asha,50,80,70,1\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Only earlier rows count, never the row itself",
+     "test": "from features import features\nrow = lambda day, amount=100, known=0, bad=0, who=\"a\", id=0: dict(id=id, who=who, day=day, amount=amount, known=known, bad=bad)\nnow = row(20, bad=1, known=21)\ngot = features(now, [row(5, 100, 6), row(9, 300, 10), now, row(30), row(6, who=\"b\")])\nexpect_equal((got[\"count\"], got[\"avg_amount\"], got[\"days_since\"]), (2, 200.0, 11))\n"
+    },
+    {
+     "kind": "py",
+     "label": "An ending that isn't known yet stays unknown",
+     "test": "from features import features\nrow = lambda day, known, bad: dict(id=0, who=\"a\", day=day, amount=1, known=known, bad=bad)\nexpect_close(features(row(20, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 0.2)\nexpect_close(features(row(50, 99, 0), [row(10, 40, 1)])[\"bad_rate\"], 2 / 6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Someone new",
+     "test": "from features import features\nexpect_equal(features(dict(id=1, who=\"new\", day=5, amount=1, known=6, bad=0), []), {\"count\": 0, \"bad_rate\": 0.2, \"avg_amount\": 0.0, \"days_since\": -1})\n"
+    }
+   ],
+   "hints": [
+    "Make two lists: what had happened, and what of that had ended.",
+    "Use strictly smaller, for the day and for the known date.",
+    "`count`, `avg_amount` and `days_since` use the first list, `bad_rate` the second."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "feature engineering",
+    "data leakage",
+    "time",
+    "pandas-free Python"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-sabzi",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Orders",
+   "company": "Sabzi Cart",
+   "hook": "The model at Sabzi Cart gives each of the orders a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Cart** delivers vegetables. A model says how likely one of the orders is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹15. Missing a bad one costs ₹300.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹15.",
+       "**Missed**: not checked, and it went wrong. That cost ₹300."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹15."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹300, and an angry shopper."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Orders from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹15, miss ₹300",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹15 saves ₹300."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹180",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹2700",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹570",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹300",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-sabzi",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Orders",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Cart** delivers vegetables. A model says how likely one of the orders is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹15. Missing a bad one costs ₹300."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹15, miss ₹300",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹15 saves ₹300."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 15, 300\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 15, 300) for line in (0.5, 0.2, 1.01)], [315, 45, 600])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 15, 300), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-track",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Tickets",
+   "company": "TrackMitra",
+   "hook": "The model at TrackMitra gives each of the tickets a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**TrackMitra** helps people on trains. A model says how likely one of the tickets is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹30. Missing a bad one costs ₹600.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹30.",
+       "**Missed**: not checked, and it went wrong. That cost ₹600."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹30."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹600, and an angry traveller."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Tickets from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹30, miss ₹600",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹30 saves ₹600."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹360",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹5400",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹1140",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹600",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-track",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Tickets",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TrackMitra** helps people on trains. A model says how likely one of the tickets is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹30. Missing a bad one costs ₹600."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹30, miss ₹600",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹30 saves ₹600."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 30, 600\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 30, 600) for line in (0.5, 0.2, 1.01)], [630, 90, 1200])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 30, 600), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-surya",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Panels",
+   "company": "SuryaGrid",
+   "hook": "The model at SuryaGrid gives each of the panels a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. A model says how likely one of the panels is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹40. Missing a bad one costs ₹800.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹40.",
+       "**Missed**: not checked, and it went wrong. That cost ₹800."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹40."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹800, and an angry home owner."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Panels from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹40, miss ₹800",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹40 saves ₹800."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹480",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹7200",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹1520",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹800",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-surya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Panels",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. A model says how likely one of the panels is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹40. Missing a bad one costs ₹800."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹40, miss ₹800",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹40 saves ₹800."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 40, 800\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 40, 800) for line in (0.5, 0.2, 1.01)], [840, 120, 1600])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 40, 800), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-kaam",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Jobs",
+   "company": "KaamKhoj",
+   "hook": "The model at KaamKhoj gives each of the jobs a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**KaamKhoj** matches people with jobs. A model says how likely one of the jobs is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹25. Missing a bad one costs ₹500.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹25.",
+       "**Missed**: not checked, and it went wrong. That cost ₹500."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹25."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹500, and an angry applicant."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Jobs from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹25, miss ₹500",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹25 saves ₹500."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹300",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹4500",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹950",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹500",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-kaam",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Jobs",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KaamKhoj** matches people with jobs. A model says how likely one of the jobs is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹25. Missing a bad one costs ₹500."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹25, miss ₹500",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹25 saves ₹500."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 25, 500\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 25, 500) for line in (0.5, 0.2, 1.01)], [525, 75, 1000])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 25, 500), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-dhaaga",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Shirts",
+   "company": "Dhaaga Studio",
+   "hook": "The model at Dhaaga Studio gives each of the shirts a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. A model says how likely one of the shirts is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹20. Missing a bad one costs ₹400.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹20.",
+       "**Missed**: not checked, and it went wrong. That cost ₹400."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹20."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹400, and an angry buyer."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Shirts from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹20, miss ₹400",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹20 saves ₹400."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹240",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹3600",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹760",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹400",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Shirts",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. A model says how likely one of the shirts is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹20. Missing a bad one costs ₹400."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹20, miss ₹400",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹20 saves ₹400."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 20, 400\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 20, 400) for line in (0.5, 0.2, 1.01)], [420, 60, 800])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 20, 400), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-gullak",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Payments",
+   "company": "Gullak Pay",
+   "hook": "The model at Gullak Pay gives each of the payments a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. A model says how likely one of the payments is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹45. Missing a bad one costs ₹900.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹45.",
+       "**Missed**: not checked, and it went wrong. That cost ₹900."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹45."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹900, and an angry saver."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Payments from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹45, miss ₹900",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹45 saves ₹900."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹540",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹8100",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹1710",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹900",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-gullak",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Payments",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. A model says how likely one of the payments is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹45. Missing a bad one costs ₹900."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹45, miss ₹900",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹45 saves ₹900."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 45, 900\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 45, 900) for line in (0.5, 0.2, 1.01)], [945, 135, 1800])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 45, 900), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-cut-off-tiffin",
+   "role": "ml_engineer",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Where to Draw the Line for Lunches",
+   "company": "TiffinTime",
+   "hook": "The model at TiffinTime gives each of the lunches a risk from 0 to 1. Someone wrote `if risk > 0.5`. What does that cost?",
+   "skills": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ],
+   "question": {
+    "story": [
+     "**TiffinTime** brings lunch to offices. A model says how likely one of the lunches is to go wrong, and people check the risky ones by hand.",
+     "The line stands at 0.5, since that's what the example code had. Checking one costs ₹25. Missing a bad one costs ₹500.",
+     "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    ],
+    "goals": [
+     "The line follows from money and not from a habit.",
+     "The team never gets more than it can check."
+    ],
+    "must": [
+     "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+     "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+     "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+     "With `capacity`, lines that would check more rows than that are left out.",
+     "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A risk isn't a decision"
+     },
+     {
+      "type": "p",
+      "text": "The model says 0.3. Whether that's worth a look depends on what a look costs, and on what happens if you don't look. The model knows neither."
+     },
+     {
+      "type": "h",
+      "text": "Two mistakes with two prices"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Wasted**: checked, and it was fine. That cost ₹25.",
+       "**Missed**: not checked, and it went wrong. That cost ₹500."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5."
+     },
+     {
+      "type": "formula",
+      "text": "line \\approx \\frac{check}{miss}"
+     },
+     {
+      "type": "p",
+      "text": "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Accuracy hides this. If 2% are bad, “all fine” is 98% accurate, and misses every single one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a check costs",
+      "any": [
+       "check",
+       "cost",
+       "minutes",
+       "price"
+      ],
+      "answer": "Ten minutes of somebody's time. We say ₹25."
+     },
+     {
+      "topic": "What a miss costs",
+      "any": [
+       "miss",
+       "wrong",
+       "happens",
+       "price"
+      ],
+      "answer": "About ₹500, and an angry office worker."
+     },
+     {
+      "topic": "How many you can check",
+      "any": [
+       "how many",
+       "capacity",
+       "people",
+       "day"
+      ],
+      "answer": "Two people, so about forty a day. Not one more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scored.csv",
+      "about": "Lunches from last month, with the model's risk and how they ended.",
+      "columns": [
+       {
+        "name": "risk",
+        "means": "What the model said."
+       },
+       {
+        "name": "bad",
+        "means": "1 if it went wrong."
+       }
+      ],
+      "preview": [
+       [
+        "risk",
+        "bad"
+       ],
+       [
+        "0.91",
+        "1"
+       ],
+       [
+        "0.42",
+        "0"
+       ],
+       [
+        "0.08",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many bad ones have a risk below 0.5.",
+     "How many share the same risk."
+    ],
+    "ignore": [
+     "How the model works inside."
+    ],
+    "traps": [
+     "Rows with exactly the same risk are all checked, or none is.",
+     "Checking nothing at all is a choice as well."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+      "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+      "why": "It looks careful, and lets half of the bad ones through."
+     },
+     {
+      "input": "check ₹25, miss ₹500",
+      "output": "best line 0.2",
+      "why": "One wasted check for ₹25 saves ₹500."
+     }
+    ],
+    "bad": {
+     "output": "“The model is 97% accurate at 0.5, so 0.5 is right.”",
+     "why": "Accuracy treats both mistakes alike. The bill doesn't."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-line-at-0-5",
+     "label": "The line at 0.5",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "12, for ₹300",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "9, for ₹4500",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Few checks, and expensive misses."
+    },
+    {
+     "id": "the-line-at-0-1",
+     "label": "The line at 0.1",
+     "prompt": "What did last month cost?",
+     "trace": [
+      {
+       "title": "Checked",
+       "text": "38, for ₹950",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Missed",
+       "text": "1, for ₹500",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three times as many checks, and a fraction of the bill."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's risks",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [],
+      "why": "From 0 to 1."
+     },
+     {
+      "label": "The two prices",
+      "kinds": [
+       "data",
+       "note",
+       "check"
+      ],
+      "any": [
+       "cost",
+       "price",
+       "check",
+       "miss"
+      ],
+      "why": "They decide where the line goes."
+     },
+     {
+      "label": "Counting each line",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "count",
+       "try",
+       "line"
+      ],
+      "why": "On real rows."
+     },
+     {
+      "label": "The most people can check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "capacity",
+       "forty",
+       "most",
+       "limit"
+      ],
+      "why": "Or the pile grows."
+     },
+     {
+      "label": "The people who check",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They look at what's above the line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Risk for each row",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Count the cost of each line",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "At most forty a day",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People check",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "note",
+       "text": "Price of a check and of a miss",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "tie",
+       "same cost"
+      ],
+      "answer": "The higher line means less work. Sort by cost first, then by minus the line."
+     },
+     {
+      "any": [
+       "capacity",
+       "many"
+      ],
+      "answer": "Count how many rows a line would check, and leave out lines with more than the capacity."
+     }
+    ],
+    "plan": [
+     "Count the four cases.",
+     "Turn them into money.",
+     "Try each line that makes a difference.",
+     "Leave out lines with too much work."
+    ],
+    "changes": [
+     {
+      "id": "find-the-cheapest-line",
+      "file": "line.py",
+      "title": "Find the cheapest line",
+      "within": "best_line",
+      "replaces": [
+       "return 0.5"
+      ],
+      "code": "\n    lines = [step / 10 for step in range(11)]\n    return min(lines, key=lambda line: cost(rows, line, check, miss))\n",
+      "note": "Tries eleven lines from 0 to 1.",
+      "flaw": "The best line may lie between two steps, ties go to the lower line, and the capacity is ignored. Try the risks that really occur."
+     },
+     {
+      "id": "count-the-four-cases",
+      "file": "line.py",
+      "title": "Count the four cases",
+      "within": "counts",
+      "replaces": [
+       "# Your turn: caught, wasted, missed, fine.",
+       "return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}"
+      ],
+      "code": "\n    out = {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n    for risk, bad in rows:\n        if risk >= line:\n            out[\"caught\" if bad else \"wasted\"] += 1\n        else:\n            out[\"missed\" if bad else \"fine\"] += 1\n    return out\n",
+      "note": "Sorts every row into one of four places."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why is 0.5 almost never the right line?",
+     "points": [
+      {
+       "label": "The two mistakes cost different amounts",
+       "any": [
+        "cost*",
+        "price",
+        "expensive",
+        "differ*",
+        "more than"
+       ]
+      },
+      {
+       "label": "0.5 treats them alike",
+       "any": [
+        "alike",
+        "same",
+        "equal*"
+       ]
+      }
+     ],
+     "model": "0.5 treats both mistakes as equal. Here a miss costs twenty times as much as a check, so it pays to look even at small risks. The line has to follow from the prices."
+    },
+    {
+     "question": "You drew the line on last month's rows. What can go wrong next month?",
+     "points": [
+      {
+       "label": "The rows change",
+       "any": [
+        "change",
+        "different",
+        "season",
+        "drift",
+        "new"
+       ]
+      },
+      {
+       "label": "It was fitted to these rows, so test it on others",
+       "any": [
+        "other rows",
+        "test",
+        "unseen",
+        "fitted",
+        "overfit*",
+        "holdout",
+        "separate"
+       ]
+      },
+      {
+       "label": "Watch cost and workload",
+       "any": [
+        "watch",
+        "monitor",
+        "check again",
+        "each week",
+        "redo",
+        "track"
+       ]
+      }
+     ],
+     "model": "The line fits last month's rows, so I'd test it on other rows before trusting the number. Next month may be different, for example in a festival season. So I'd watch the cost and the number of checks each week, and draw the line again when they move."
+    }
+   ],
+   "write": [
+    "line.py"
+   ]
+  },
+  "task": {
+   "id": "sim-cut-off-tiffin",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Where to Draw the Line for Lunches",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**TiffinTime** brings lunch to offices. A model says how likely one of the lunches is to go wrong, and people check the risky ones by hand."
+    },
+    {
+     "type": "p",
+     "text": "The line stands at 0.5, since that's what the example code had. Checking one costs ₹25. Missing a bad one costs ₹500."
+    },
+    {
+     "type": "p",
+     "text": "You write `line.py`: count what each line would cost, pick the cheapest, and respect that people can only check so many a day."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`counts(rows, line)` takes `(risk, bad)` pairs. A row is checked if `risk >= line`. It returns `{\"caught\", \"wasted\", \"missed\", \"fine\"}`.",
+      "`cost(rows, line, check, miss)` is `check` for each checked row plus `miss` for each missed bad one.",
+      "`best_line(rows, check, miss, capacity=None)` tries every risk that occurs, and 1.01 for “check nothing”. It returns the cheapest line. If two cost the same, the **higher** one, which means less work.",
+      "With `capacity`, lines that would check more rows than that are left out.",
+      "`report(rows, line)` returns `(precision, recall)`, rounded to 2 places: the share of checked ones that were bad, and the share of bad ones that were checked. `0.0` where nothing can be divided."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "Risks 0.9 (bad), 0.4 (fine), 0.2 (bad), line 0.5",
+     "output": "1 caught, 0 wasted, 1 missed, 1 fine",
+     "explanation": "It looks careful, and lets half of the bad ones through."
+    },
+    {
+     "input": "check ₹25, miss ₹500",
+     "output": "best line 0.2",
+     "explanation": "One wasted check for ₹25 saves ₹500."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"What does each line cost? Press Run.\"\"\"\nimport csv\n\nfrom line import best_line, cost, counts, report\n\nROWS = [(float(r[\"risk\"]), int(r[\"bad\"])) for r in csv.DictReader(open(\"data/scored.csv\", encoding=\"utf-8\"))]\nCHECK, MISS = 25, 500\n\nif __name__ == \"__main__\":\n    for line in (0.5, 0.2, 0.05, best_line(ROWS, CHECK, MISS), best_line(ROWS, CHECK, MISS, capacity=4)):\n        print(line, counts(ROWS, line), \"costs\", cost(ROWS, line, CHECK, MISS), report(ROWS, line))\n",
+    "line.py": "\"\"\"Where to draw the line.\"\"\"\n\n\ndef counts(rows, line):\n    # Your turn: caught, wasted, missed, fine.\n    return {\"caught\": 0, \"wasted\": 0, \"missed\": 0, \"fine\": 0}\n\n\ndef cost(rows, line, check, miss):\n    return 0\n\n\ndef best_line(rows, check, miss, capacity=None):\n    return 0.5\n\n\ndef report(rows, line):\n    return 0.0, 0.0\n",
+    "data/scored.csv": "risk,bad\n0.91,1\n0.77,1\n0.64,0\n0.42,0\n0.33,1\n0.2,0\n0.2,1\n0.12,0\n0.08,1\n0.05,0\n0.03,0\n0.01,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every row lands in one of four places",
+     "test": "from line import counts\nexpect_equal(counts([(0.9, 1), (0.6, 0), (0.5, 1), (0.4, 0), (0.2, 1)], 0.5), {\"caught\": 2, \"wasted\": 1, \"missed\": 1, \"fine\": 1})\n"
+    },
+    {
+     "kind": "py",
+     "label": "What a line costs",
+     "test": "from line import cost\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal([cost(rows, line, 25, 500) for line in (0.5, 0.2, 1.01)], [525, 75, 1000])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The cheapest line follows the prices",
+     "test": "from line import best_line\nrows = [(0.9, 1), (0.4, 0), (0.2, 1)]\nexpect_equal(best_line(rows, 25, 500), 0.2)\nexpect_equal(best_line(rows, 100, 90), 1.01)\n"
+    }
+   ],
+   "hints": [
+    "Two questions for each row: is it checked, and was it bad? That gives the four places.",
+    "The only lines worth trying are the risks that occur, and one above all of them.",
+    "Use `min` with a key of two parts: the cost, then minus the line, so the higher one wins a tie."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "thresholds",
+    "cost of errors",
+    "precision and recall",
+    "capacity"
+   ]
+  }
  }
 ];

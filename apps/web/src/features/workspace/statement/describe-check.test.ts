@@ -45,3 +45,31 @@ describe("listIn", () => {
     expect(listIn("f(3)")).toBeNull();
   });
 });
+
+describe("checks that aren't function calls", () => {
+  it("shows a request as a request, never by its inner name", () => {
+    const test = describeCheck({
+      kind: "call",
+      fn: "__req",
+      args: ["POST", "/todos", { text: "Tea" }],
+      expected: { status: 201, body: { id: 1 } },
+      label: "Adds one",
+    });
+    expect(test.input).toBe('POST /todos\n{"text":"Tea"}');
+    expect(test.expected).toBe('201 {"id":1}');
+    expect(JSON.stringify(test)).not.toContain("__");
+  });
+  it("tells a scenario as steps and what the page shows", () => {
+    const test = describeCheck({
+      kind: "scenario",
+      label: "Adds",
+      steps: [{ type: "#name", text: "Asha" }, { click: "#add" }, { respond: true }],
+      expect: [
+        { selector: "li", count: 2 },
+        { selector: "#error", exists: false },
+      ],
+    });
+    expect(test.input).toBe('Type "Asha" in #name\nClick #add\nThe server answers');
+    expect(test.expected).toBe("2 of li\nno #error");
+  });
+});

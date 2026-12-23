@@ -1,7 +1,5 @@
 import {
   changedLines,
-  REPO_MODULE,
-  REPO_ROUNDS,
   type CoachEdit,
   type CoachRun,
   type PublicTask,
@@ -51,11 +49,8 @@ import {
 } from "./progress";
 import { LearnError, type LearnSource } from "./source";
 import { TaskPanel } from "./TaskPanel";
-import { RepoBrief } from "./RepoBrief";
-import { RepoTopBar } from "./RepoTopBar";
-import { RepoTree } from "./RepoTree";
 import { ThinkFirst } from "./ThinkFirst";
-import { Countdown, TaskClock } from "./TaskClock";
+import { TaskClock } from "./TaskClock";
 import { SubmissionPage } from "./SubmissionPage";
 import { HintList, SubmissionCard, TaskControls } from "./TaskControls";
 import { useIntegrityWatch } from "./watch";
@@ -132,8 +127,6 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     () => initial.placements.some((offer) => offer.status === "offered") && !placementLater(),
   );
   const codeArea = useRef<CodeAreaControls>(null);
-  /** The file open in the editor, for a repo round's explorer. */
-  const [openFile, setOpenFile] = useState<string | null>(null);
   const [busy, setBusy] = useState<"hint" | "submit" | null>(null);
   const [testRunning, setTestRunning] = useState(false);
   const [cursor, setCursor] = useState<{
@@ -637,8 +630,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         : ["Witness"];
   const course = place?.course ?? testPlace?.course;
   const share = course ? courseShare(course, data.progress) : 0;
-  const mode =
-    content.kind === "task" ? (content.task.moduleId === REPO_MODULE ? "repo" : "task") : "lesson";
+  const mode = content.kind === "task" ? "task" : "lesson";
   // Witty watches the code like a mentor beside the student: in lessons and tasks, never in tests.
   const mentor = useMentor({
     source,
@@ -656,56 +648,48 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       key={view ? `${view.kind}:${view.id}` : "none"}
       editor={editor}
       onChange={changeEditor}
-      mode={mode === "repo" ? "task" : mode}
+      mode={mode}
       refId={view?.id ?? null}
       task={content.kind === "task" ? content.task : null}
       source={source}
       fontSize={fontSize}
       ghost={lessonExamples}
-      explain={mode !== "repo"}
+      explain
       onPasteBlocked={mode !== "lesson" ? pasteBlocked : undefined}
       onBurst={mode !== "lesson" ? largeBlock : undefined}
       controls={codeArea}
       marks={wittyMarks}
       onRan={noteRun}
       onCursor={(file, line) => setCursor({ file, line })}
-      {...(mode === "repo" ? { firstFile: "README.md", chrome: "card" as const } : {})}
-      onActiveFile={setOpenFile}
       actions={
-        mode === "repo" ? (
-          <SaveState state={saved} />
-        ) : (
-          <>
-            {mode !== "lesson" && <SaveState state={saved} />}
-            {content.kind === "task" && (
-              <TaskClock
-                key={content.task.id}
-                startAt={content.progress.seconds}
-                paused={content.progress.solved}
-                onTick={noteSeconds}
-              />
-            )}
-            {content.kind === "task" && (
-              <TaskControls
-                task={content.task}
-                flowchart={editor.flowchart}
-                busy={busy}
-                onHint={() => void takeHint()}
-                onSubmit={() => void submit()}
-                onSubmissions={() => setSubmissionsOpen(true)}
-              />
-            )}
-            <FontPicker className="hidden @[62rem]/code:inline-flex" />
-            <ZoomButtons size={fontSize} onSize={setFontSize} />
-          </>
-        )
+        <>
+          {mode !== "lesson" && <SaveState state={saved} />}
+          {content.kind === "task" && (
+            <TaskClock
+              key={content.task.id}
+              startAt={content.progress.seconds}
+              paused={content.progress.solved}
+              onTick={noteSeconds}
+            />
+          )}
+          {content.kind === "task" && (
+            <TaskControls
+              task={content.task}
+              flowchart={editor.flowchart}
+              busy={busy}
+              onHint={() => void takeHint()}
+              onSubmit={() => void submit()}
+              onSubmissions={() => setSubmissionsOpen(true)}
+            />
+          )}
+          <span className="hidden @[46rem]/code:inline-flex">
+            <FontPicker />
+          </span>
+          <ZoomButtons size={fontSize} onSize={setFontSize} />
+        </>
       }
     />
   );
-  const repoTestMode =
-    mode === "repo" &&
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("round") === "test";
   const witty = (
     <WittyPanel
       key={view ? `${view.kind}:${view.id}` : "none"}
@@ -721,25 +705,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       onUndo={undo ? undoWittyEdit : null}
       celebrate={celebrate}
       onClose={() => changeLayout({ coach: false })}
-      assists={repoTestMode ? ["ask"] : undefined}
-      nudge={repoTestMode ? null : mentor.nudge}
-      onCheck={repoTestMode ? undefined : mentor.check}
+      nudge={mentor.nudge}
+      onCheck={mentor.check}
     />
   );
-  const repoTask = content.kind === "task" && mode === "repo" ? content : null;
-  // A repo round is practised with every kind of help, or taken as a timed test with Ask only.
-  const repoRound: "practice" | "test" = repoTask && repoTestMode ? "test" : "practice";
-  const repoMinutes = repoTask
-    ? (REPO_ROUNDS.find((round) => round.taskId === repoTask.task.id)?.minutes ?? 60)
-    : 60;
-  const repoName = repoTask
-    ? `${repoTask.task.title.split(":")[0]?.trim().toLowerCase().replace(/\s+/g, "-") ?? "repo"}-api`
-    : "";
-  const openRepoFile = (path: string) => {
-    codeArea.current?.openFile(path);
-    setPane("code");
-  };
-
   return (
     <div
       className={`flex h-dvh flex-col overflow-hidden bg-canvas text-ink ${quiet ? "workspace-quiet" : ""}`}
@@ -750,78 +719,21 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       >
         Skip to the lesson
       </a>
-      {repoTask ? (
-        <RepoTopBar
-          back={pageHref("dashboard", { from: "learn", query: "?tab=repo" })}
-          repo={repoName}
-          round={repoRound}
-          clock={
-            repoRound === "test" ? (
-              <>
-                <Countdown
-                  key={repoTask.task.id}
-                  id={repoTask.task.id}
-                  minutes={repoMinutes}
-                  onExpire={() => void submit()}
-                />
-                <span className="hidden">
-                  <TaskClock
-                    key={repoTask.task.id}
-                    startAt={repoTask.progress.seconds}
-                    paused={repoTask.progress.solved}
-                    onTick={noteSeconds}
-                  />
-                </span>
-              </>
-            ) : (
-              <TaskClock
-                key={repoTask.task.id}
-                startAt={repoTask.progress.seconds}
-                paused={repoTask.progress.solved}
-                onTick={noteSeconds}
-              />
-            )
-          }
-          controls={
-            <TaskControls
-              task={repoTask.task}
-              flowchart={editor.flowchart}
-              busy={busy}
-              onHint={() => void takeHint()}
-              onSubmit={() => void submit()}
-              onSubmissions={() => setSubmissionsOpen(true)}
-              noHints={repoRound === "test"}
-              onRunChecks={() => {
-                codeArea.current?.run();
-                setPane("code");
-              }}
-            />
-          }
-          assistant={!quiet && layout.coach}
-          onAssistant={() => {
-            if (quiet) setQuiet(false);
-            changeLayout({ coach: quiet ? true : !layout.coach });
-          }}
-          onShortcuts={() => setShortcuts(true)}
-        />
-      ) : (
-        <TopBar
-          onMenu={() => {
-            if (testRunning)
-              setNotice({ text: "Finish or submit the test first.", at: Date.now() });
-            else setDrawer(true);
-          }}
-          menuOpen={drawer}
-          trail={trail}
-          share={share}
-          home={pageHref("home", { from: "learn" })}
-          dashboard={dashboard}
-          quiet={quiet}
-          onQuiet={() => setQuiet((value) => !value)}
-          onTour={() => setTour(true)}
-          onShortcuts={() => setShortcuts(true)}
-        />
-      )}
+      <TopBar
+        onMenu={() => {
+          if (testRunning) setNotice({ text: "Finish or submit the test first.", at: Date.now() });
+          else setDrawer(true);
+        }}
+        menuOpen={drawer}
+        trail={trail}
+        share={share}
+        home={pageHref("home", { from: "learn" })}
+        dashboard={dashboard}
+        quiet={quiet}
+        onQuiet={() => setQuiet((value) => !value)}
+        onTour={() => setTour(true)}
+        onShortcuts={() => setShortcuts(true)}
+      />
       {content.kind === "task" && (
         <SubmissionPage
           key={content.task.id}
@@ -920,116 +832,6 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
               }
             />
           </Suspense>
-        </main>
-      ) : repoTask ? (
-        <main id="work" className="flex min-h-0 flex-1 gap-3 bg-surface p-0 lg:p-3">
-          <section
-            aria-label="Brief"
-            className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:w-[clamp(18rem,24vw,26rem)] lg:flex-none lg:rounded-2xl lg:border lg:border-line ${pane === "learn" ? "flex" : "hidden"} lg:flex`}
-          >
-            <RepoBrief
-              key={repoTask.task.id}
-              task={repoTask.task}
-              progress={repoTask.progress}
-              onOpenFile={openRepoFile}
-              files={editor.files}
-              round={repoRound}
-              submitted={repoTask.progress.submitted || submission !== null}
-              submissions={
-                <div className="grid gap-3">
-                  {submission && (
-                    <SubmissionCard
-                      submission={submission}
-                      preview={source.local}
-                      onOpen={() => setSubmissionsOpen(true)}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSubmissionsOpen(true)}
-                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong px-4 text-[0.875rem] font-medium text-ink transition-colors hover:border-ink"
-                  >
-                    Every submission, with its code
-                  </button>
-                </div>
-              }
-              help={
-                <>
-                  <HintList hints={repoTask.task.hintsTaken} />
-                  <ThinkFirst
-                    task={repoTask.task}
-                    progress={repoTask.progress}
-                    onWalkthrough={openWalkthrough}
-                  />
-                </>
-              }
-            />
-          </section>
-
-          <section
-            aria-label="Repository"
-            className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas lg:rounded-2xl lg:border lg:border-line lg:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-20px_rgb(0_0_0/0.18)] ${pane === "code" ? "flex" : "hidden"} lg:flex`}
-          >
-            <aside
-              aria-label="Explorer"
-              className="hidden w-52 shrink-0 flex-col border-r border-line bg-surface/50 md:flex lg:hidden xl:flex xl:w-48 2xl:w-56"
-            >
-              <p className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4 text-[0.75rem] font-semibold text-muted">
-                Files
-                <span className="rounded-full bg-canvas px-1.5 font-medium tabular-nums">
-                  {Object.keys(editor.files).length}
-                </span>
-              </p>
-              <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                <RepoTree
-                  files={editor.files}
-                  active={openFile}
-                  changed={
-                    new Set(
-                      Object.keys(editor.files).filter(
-                        (path) => editor.files[path] !== repoTask.task.starter[path],
-                      ),
-                    )
-                  }
-                  onOpen={openRepoFile}
-                />
-              </div>
-            </aside>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {/* A phone has no room for the tree: the repository's files are one tap away here. */}
-              <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface/50 px-3 py-2 md:hidden">
-                <label
-                  htmlFor="repo-file"
-                  className="shrink-0 text-[0.75rem] font-medium text-muted"
-                >
-                  File
-                </label>
-                <select
-                  id="repo-file"
-                  value={openFile ?? ""}
-                  onChange={(event) => openRepoFile(event.target.value)}
-                  className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2 font-mono text-[0.8125rem] text-ink"
-                >
-                  {Object.keys(editor.files)
-                    .sort((a, b) => a.localeCompare(b))
-                    .map((path) => (
-                      <option key={path} value={path}>
-                        {path}
-                        {editor.files[path] !== repoTask.task.starter[path] ? " (changed)" : ""}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              {codeEditor}
-            </div>
-          </section>
-
-          <section
-            aria-label="AI assistant"
-            className={`min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas lg:w-[clamp(17rem,22vw,23rem)] lg:flex-none lg:rounded-2xl lg:border lg:border-line ${quiet ? "hidden" : pane === "coach" ? "block" : "hidden"} ${!quiet && layout.coach ? "lg:block" : "lg:hidden"}`}
-          >
-            {witty}
-          </section>
         </main>
       ) : (
         <div className="flex min-h-0 flex-1">
@@ -1224,9 +1026,9 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
       >
         {(
           [
-            ["learn", repoTask ? "Brief" : content.kind === "task" ? "Task" : "Lesson"],
+            ["learn", content.kind === "task" ? "Task" : "Lesson"],
             ["code", "Code"],
-            ["coach", repoTask ? "Assistant" : "Witty"],
+            ["coach", "Witty"],
           ] as const
         ).map(([id, label]) => (
           <button

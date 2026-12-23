@@ -2050,5 +2050,7782 @@ export const SIMS: PublicSim[] = [
    "write": []
   },
   "task": null
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-surya",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Panel Bot Pay for Itself?",
+   "company": "SuryaGrid",
+   "hook": "The demo was a hit. Nobody at SuryaGrid knows what it costs when 20,000 home owners use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**SuryaGrid** looks after rooftop solar panels. A bot is to answer questions about panels, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹64 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹320. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-surya",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Panel Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**SuryaGrid** looks after rooftop solar panels. A bot is to answer questions about panels, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 64,\n        \"harm\": 320,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-bharosa",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Claim Bot Pay for Itself?",
+   "company": "BharosaCover",
+   "hook": "The demo was a hit. Nobody at BharosaCover knows what it costs when 20,000 customers use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**BharosaCover** insures phones and laptops. A bot is to answer questions about claims, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹48 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹240. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-bharosa",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Claim Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BharosaCover** insures phones and laptops. A bot is to answer questions about claims, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 48,\n        \"harm\": 240,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-atithi",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Booking Bot Pay for Itself?",
+   "company": "AtithiStay",
+   "hook": "The demo was a hit. Nobody at AtithiStay knows what it costs when 20,000 guests use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**AtithiStay** books small hotels. A bot is to answer questions about bookings, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹72 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹360. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-atithi",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Booking Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**AtithiStay** books small hotels. A bot is to answer questions about bookings, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 72,\n        \"harm\": 360,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-dhaaga",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Shirt Bot Pay for Itself?",
+   "company": "Dhaaga Studio",
+   "hook": "The demo was a hit. Nobody at Dhaaga Studio knows what it costs when 20,000 buyers use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**Dhaaga Studio** sells handmade clothes. A bot is to answer questions about shirts, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹32 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹160. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-dhaaga",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Shirt Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Dhaaga Studio** sells handmade clothes. A bot is to answer questions about shirts, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 32,\n        \"harm\": 160,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-dum",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Workout Bot Pay for Itself?",
+   "company": "DumDaar",
+   "hook": "The demo was a hit. Nobody at DumDaar knows what it costs when 20,000 members use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**DumDaar** runs gyms. A bot is to answer questions about workouts, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹56 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹280. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-dum",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Workout Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DumDaar** runs gyms. A bot is to answer questions about workouts, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 56,\n        \"harm\": 280,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-gullak",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Payment Bot Pay for Itself?",
+   "company": "Gullak Pay",
+   "hook": "The demo was a hit. Nobody at Gullak Pay knows what it costs when 20,000 savers use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**Gullak Pay** runs savings accounts. A bot is to answer questions about payments, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹72 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹360. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-gullak",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Payment Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gullak Pay** runs savings accounts. A bot is to answer questions about payments, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 72,\n        \"harm\": 360,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-worth-it-bijli",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 50,
+   "title": "Does the Bill Bot Pay for Itself?",
+   "company": "BijliBill",
+   "hook": "The demo was a hit. Nobody at BijliBill knows what it costs when 20,000 customers use it. Work it out before you sign.",
+   "skills": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ],
+   "question": {
+    "story": [
+     "**BijliBill** explains electricity bills. A bot is to answer questions about bills, in place of a phone call. Everyone's excited, and the contract lies on the table.",
+     "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again.",
+     "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    ],
+    "goals": [
+     "The decision rests on a number that holds.",
+     "Everyone knows what has to be true for it to pay off."
+    ],
+    "must": [
+     "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+     "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+     "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+     "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+     "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What a chat really costs"
+     },
+     {
+      "type": "p",
+      "text": "A model forgets everything after each answer. So each time you send the whole chat again. The ninth message carries the first eight. That's why the cost grows with the **square** of the length."
+     },
+     {
+      "type": "formula",
+      "text": "read_t = rules + (t-1)(q + a) + q"
+     },
+     {
+      "type": "h",
+      "text": "Three things beside the tokens"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Fixed**: someone looks after it, whether anybody uses it or not.",
+       "**Solved**: only what's really solved saves a call.",
+       "**Wrong**: a wrong answer costs more than none. A call, an apology, sometimes a refund."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Where does it tip?"
+     },
+     {
+      "type": "p",
+      "text": "Nobody knows the share that will be solved. So ask the other way round: how many must be solved for it to pay? If the answer is 30%, go ahead. If it's 85%, think again."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't hide the guess. “It pays if 41% are solved” is more useful than “We'll save 4 lakh”."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a call costs",
+      "any": [
+       "call",
+       "phone",
+       "cost",
+       "minute"
+      ],
+      "answer": "₹64 on average, with the person's wage."
+     },
+     {
+      "topic": "How many chats",
+      "any": [
+       "how many",
+       "chats",
+       "month",
+       "use"
+      ],
+      "answer": "20,000 a month, we hope. It could be 5,000."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "wrong",
+       "harm",
+       "refund"
+      ],
+      "answer": "Around ₹320. Now and then a lot more."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/pilot.csv",
+      "about": "Two weeks with 40 people.",
+      "columns": [
+       {
+        "name": "turns",
+        "means": "Messages from the person."
+       },
+       {
+        "name": "solved",
+        "means": "1 if no call followed."
+       },
+       {
+        "name": "wrong",
+        "means": "1 if the answer was wrong."
+       }
+      ],
+      "preview": [
+       [
+        "chat",
+        "turns",
+        "solved",
+        "wrong"
+       ],
+       [
+        "1",
+        "4",
+        "1",
+        "0"
+       ],
+       [
+        "2",
+        "9",
+        "0",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How long chats are, the long ones above all.",
+     "How many were wrong and still counted as solved."
+    ],
+    "ignore": [
+     "How much people liked the bot in the demo."
+    ],
+    "traps": [
+     "The price is for a million tokens.",
+     "A cheap model that's wrong more often can cost more."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+      "output": "0.14",
+      "why": "600 read and 200 written, divided by a million."
+     },
+     {
+      "input": "tips(plan, \"solved\", 0, 1)",
+      "output": "0.41",
+      "why": "At 41% it breaks even."
+     }
+    ],
+    "bad": {
+     "output": "“40 paise a chat, 20,000 chats, so ₹8,000 a month.”",
+     "why": "That's the first message of each chat. No upkeep, no wrong answers, and no mention of the guess."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-slide",
+     "label": "The slide",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Cost",
+       "text": "₹8,000 a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Saved",
+       "text": "₹6 lakh a month",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Month 3",
+       "text": "the bill: ₹1.9 lakh",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide counted one message for each chat."
+    },
+    {
+     "id": "the-full-sum",
+     "label": "The full sum",
+     "prompt": "Shall we sign?",
+     "trace": [
+      {
+       "title": "Net",
+       "text": "positive from 41% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Pilot",
+       "text": "52% solved",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Advice",
+       "text": "try it small",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "A number, and what has to be true for it."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The people who ask",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "And how long they chat."
+     },
+     {
+      "label": "The model's price",
+      "kinds": [
+       "model",
+       "data"
+      ],
+      "any": [
+       "price",
+       "model",
+       "token",
+       "cost"
+      ],
+      "why": "It grows with each message."
+     },
+     {
+      "label": "The sum with everything",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sum",
+       "spent",
+       "saved",
+       "net",
+       "month"
+      ],
+      "why": "Upkeep and mistakes too."
+     },
+     {
+      "label": "Where it tips",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "tips",
+       "breaks even",
+       "at least",
+       "must"
+      ],
+      "why": "What has to be true."
+     },
+     {
+      "label": "Whoever signs",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With a number that holds."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "People chat, nine messages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Price for each token",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Sum: spent and saved",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Tips at 41% solved",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Boss signs or not",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "read",
+       "turn",
+       "tokens"
+      ],
+      "answer": "In each turn the model reads everything again: the rules, all pairs so far and the new question."
+     },
+     {
+      "any": [
+       "tips",
+       "zero",
+       "halve"
+      ],
+      "answer": "Look at the middle. If its sign is the same as at the low end, move the low end there."
+     }
+    ],
+    "plan": [
+     "Work out one chat, turn by turn.",
+     "Add upkeep and mistakes for the month.",
+     "Find where it tips.",
+     "Turn it into one line of advice."
+    ],
+    "changes": [
+     {
+      "id": "work-out-one-chat",
+      "file": "worth.py",
+      "title": "Work out one chat",
+      "within": "chat_cost",
+      "replaces": [
+       "# Your turn: each turn reads the whole chat again.",
+       "return (question * price_in + answer * price_out) / 1_000_000"
+      ],
+      "code": "\n    return turns * ((rules + question) * price_in + answer * price_out) / 1_000_000\n",
+      "note": "Rules and question are read, the answer is written, once for each turn.",
+      "flaw": "It forgets that each turn reads all earlier questions and answers again. For a chat of nine turns, that's most of the bill."
+     },
+     {
+      "id": "add-up-the-month",
+      "file": "worth.py",
+      "title": "Add up the month",
+      "within": "month",
+      "replaces": [
+       "return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}"
+      ],
+      "code": "\n    if any(value < 0 for value in plan.values()):\n        raise ValueError(\"Nothing in a plan can be negative\")\n    if plan[\"solved\"] + plan[\"wrong\"] > 1 + 1e-9:\n        raise ValueError(\"Solved and wrong together can't be more than all\")\n    spent = plan[\"chats\"] * (plan[\"cost\"] + plan[\"wrong\"] * plan[\"harm\"]) + plan[\"fixed\"]\n    saved = plan[\"chats\"] * plan[\"solved\"] * plan[\"call\"]\n    return {\"spent\": round(spent, 2), \"saved\": round(saved, 2), \"net\": round(saved - spent, 2)}\n",
+      "note": "Counts tokens, mistakes and upkeep against the calls that were saved."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How could you halve the cost of a chat without making it worse?",
+     "points": [
+      {
+       "label": "Send less of the old chat",
+       "any": [
+        "summary",
+        "summarise",
+        "shorten",
+        "less",
+        "old messages",
+        "last few"
+       ]
+      },
+      {
+       "label": "A smaller model for easy questions, or a cache",
+       "any": [
+        "smaller",
+        "cheaper model",
+        "easy",
+        "cache",
+        "same questions",
+        "route"
+       ]
+      }
+     ],
+     "model": "The old messages are the largest part, so I'd send a short summary and the last few messages instead of everything. Easy questions can go to a smaller model, and the ten most frequent ones come from a cache. Then I'd measure whether as many are still solved."
+    },
+    {
+     "question": "The pilot had 40 people who like new things. What does that mean for your number?",
+     "points": [
+      {
+       "label": "They aren't like all the others",
+       "any": [
+        "not like",
+        "different",
+        "fans",
+        "like new",
+        "typical",
+        "everyone",
+        "others"
+       ]
+      },
+      {
+       "label": "The share solved is probably too high",
+       "any": [
+        "too high",
+        "lower",
+        "optimistic",
+        "less",
+        "worse"
+       ]
+      },
+      {
+       "label": "Try it with ordinary people first",
+       "any": [
+        "ordinary",
+        "random",
+        "small",
+        "test",
+        "try",
+        "first 5%"
+       ]
+      }
+     ],
+     "model": "People who like new things are more patient with a bot. So the share that's solved is probably too high for everyone else. I'd open it for a random 5% first and work the sum out again with their numbers."
+    }
+   ],
+   "write": [
+    "worth.py"
+   ]
+  },
+  "task": {
+   "id": "sim-worth-it-bijli",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Does the Bill Bot Pay for Itself?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**BijliBill** explains electricity bills. A bot is to answer questions about bills, in place of a phone call. Everyone's excited, and the contract lies on the table."
+    },
+    {
+     "type": "p",
+     "text": "Someone wrote “₹0.40 a chat” on a slide. That's the price of one message, and a chat has nine. With each message, the whole chat so far is sent again."
+    },
+    {
+     "type": "p",
+     "text": "You write `worth.py`: the real cost of a chat, what it saves, and where the whole thing tips."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`chat_cost(turns, question, answer, rules, price_in, price_out)`: in turn t, the model reads the rules, all earlier questions and answers and the new question, and writes one answer. Prices are rupees per **million** tokens. It returns rupees.",
+      "`month(plan)` takes `{\"chats\", \"cost\", \"solved\", \"call\", \"fixed\", \"wrong\", \"harm\"}` and returns `{\"spent\", \"saved\", \"net\"}`. Spent is chats × cost + fixed + chats × wrong × harm. Saved is chats × solved × call. All rounded to 2 places.",
+      "`solved` and `wrong` are shares from 0 to 1 and together at most 1. Otherwise `ValueError`, and also for anything negative.",
+      "`tips(plan, name, low, high, steps=60)` finds the value of one entry at which `net` is 0, by halving the span. It returns `None` if `net` has the same sign at both ends. Rounded to 4 places.",
+      "`advice(plan)` returns `Build it: ₹{net} a month.` if net is above 0 and stays above 0 when `solved` is 20% lower. `Try it small: it only pays if {share}% are solved.` if it's above 0 but not then. Else `Don't build it: it loses ₹{loss} a month.` Money without decimals, with commas."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "1 turn, question 100, answer 200, rules 500, prices 100 and 400",
+     "output": "0.14",
+     "explanation": "600 read and 200 written, divided by a million."
+    },
+    {
+     "input": "tips(plan, \"solved\", 0, 1)",
+     "output": "0.41",
+     "explanation": "At 41% it breaks even."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Does it pay? Press Run.\"\"\"\nimport csv\n\nfrom worth import advice, chat_cost, month, tips\n\nPILOT = list(csv.DictReader(open(\"data/pilot.csv\", encoding=\"utf-8\")))\n\nif __name__ == \"__main__\":\n    turns = sum(int(r[\"turns\"]) for r in PILOT) / len(PILOT)\n    plan = {\n        \"chats\": 20_000,\n        \"cost\": chat_cost(round(turns), 60, 180, 900, price_in=250, price_out=1000),\n        \"solved\": sum(int(r[\"solved\"]) for r in PILOT) / len(PILOT),\n        \"wrong\": sum(int(r[\"wrong\"]) for r in PILOT) / len(PILOT),\n        \"call\": 64,\n        \"harm\": 320,\n        \"fixed\": 90_000,\n    }\n    print(\"one chat:\", round(plan[\"cost\"], 2), \"rupees\")\n    print(month(plan))\n    print(\"tips at\", tips(plan, \"solved\", 0, 1 - plan[\"wrong\"]), \"solved\")\n    print(advice(plan))\n",
+    "worth.py": "\"\"\"What does a chat bot cost, and when does it pay?\"\"\"\n\n\ndef chat_cost(turns, question, answer, rules, price_in, price_out):\n    # Your turn: each turn reads the whole chat again.\n    return (question * price_in + answer * price_out) / 1_000_000\n\n\ndef month(plan):\n    return {\"spent\": 0.0, \"saved\": 0.0, \"net\": 0.0}\n\n\ndef tips(plan, name, low, high, steps=60):\n    return None\n\n\ndef advice(plan):\n    return \"Build it!\"\n",
+    "data/pilot.csv": "chat,turns,solved,wrong\n1,4,1,0\n2,9,0,1\n3,3,1,0\n4,6,1,0\n5,12,0,0\n6,2,1,0\n7,7,1,0\n8,5,0,0\n9,4,1,0\n10,8,0,0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every turn reads the whole chat again",
+     "test": "from worth import chat_cost\nexpect_close(chat_cost(1, 100, 200, 500, 100, 400), 0.14)\nexpect_close(chat_cost(3, 100, 200, 500, 100, 400), (600 + 900 + 1200) * 100 / 1e6 + 600 * 400 / 1e6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The month, with upkeep and mistakes",
+     "test": "from worth import month\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_equal(month(plan), {\"spent\": 10000.0, \"saved\": 20000.0, \"net\": 10000.0})\n"
+    },
+    {
+     "kind": "py",
+     "label": "Where it tips",
+     "test": "from worth import tips\nplan = {\"chats\": 1000, \"cost\": 2, \"solved\": 0.5, \"call\": 40, \"fixed\": 3000, \"wrong\": 0.1, \"harm\": 50}\nexpect_close(tips(plan, \"solved\", 0, 0.9), 0.25, 1e-3)\nexpect_equal(tips(plan, \"fixed\", 0, 5000), None)\n"
+    }
+   ],
+   "hints": [
+    "Write down what's read in turn 1, 2 and 3. The pattern is rules + (t − 1) × (question + answer) + question.",
+    "`tips` tries a plan with one entry changed: `{**plan, name: value}`.",
+    "Halve the span: keep the half in which the sign changes."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "unit economics",
+    "token costs",
+    "scenarios",
+    "decisions"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-arogya",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Visits?",
+   "company": "Arogya Desk",
+   "hook": "“A human checks everything” was the promise at Arogya Desk. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**Arogya Desk** books doctor's visits. A model decides about visits, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹4000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-arogya",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Visits?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Arogya Desk** books doctor's visits. A model decides about visits, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=4000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=4000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,6000\n4,0.7,400\n5,0.6,40\n6,0.9,1200\n7,0.95,80\n8,0.51,800\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-kheti",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Loans?",
+   "company": "KhetiFin",
+   "hook": "“A human checks everything” was the promise at KhetiFin. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**KhetiFin** lends money to small farms. A model decides about loans, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹5000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-kheti",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Loans?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KhetiFin** lends money to small farms. A model decides about loans, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=5000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=5000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,7500\n4,0.7,500\n5,0.6,40\n6,0.9,1500\n7,0.95,80\n8,0.51,1000\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-pedal",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Rides?",
+   "company": "PedalPur",
+   "hook": "“A human checks everything” was the promise at PedalPur. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**PedalPur** rents out bicycles. A model decides about rides, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹4000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-pedal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Rides?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**PedalPur** rents out bicycles. A model decides about rides, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=4000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=4000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,6000\n4,0.7,400\n5,0.6,40\n6,0.9,1200\n7,0.95,80\n8,0.51,800\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-kitab",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Books?",
+   "company": "KitabGhar",
+   "hook": "“A human checks everything” was the promise at KitabGhar. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**KitabGhar** sells second-hand books. A model decides about books, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹8000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-kitab",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Books?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**KitabGhar** sells second-hand books. A model decides about books, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=8000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=8000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,12000\n4,0.7,800\n5,0.6,40\n6,0.9,2400\n7,0.95,80\n8,0.51,1600\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-dak",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Parcels?",
+   "company": "DakTez",
+   "hook": "“A human checks everything” was the promise at DakTez. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**DakTez** carries parcels. A model decides about parcels, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹3000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-dak",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Parcels?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**DakTez** carries parcels. A model decides about parcels, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=3000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=3000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,4500\n4,0.7,300\n5,0.6,40\n6,0.9,900\n7,0.95,80\n8,0.51,600\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-yatri",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Trips?",
+   "company": "Yatri Path",
+   "hook": "“A human checks everything” was the promise at Yatri Path. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**Yatri Path** plans holidays. A model decides about trips, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹4000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-yatri",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Trips?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Yatri Path** plans holidays. A model decides about trips, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=4000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=4000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,6000\n4,0.7,400\n5,0.6,40\n6,0.9,1200\n7,0.95,80\n8,0.51,800\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-checks-fasal",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 60,
+   "title": "Who Checks What the AI Decides About Photos?",
+   "company": "FasalCheck",
+   "hook": "“A human checks everything” was the promise at FasalCheck. There are 3 people and 2,600 cases a day. Design a promise that can be kept.",
+   "skills": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ],
+   "question": {
+    "story": [
+     "**FasalCheck** spots crop disease from photos. A model decides about photos, and by promise a person looks at each decision.",
+     "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed.",
+     "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    ],
+    "goals": [
+     "People see the cases where they matter.",
+     "Nobody waits for days.",
+     "We notice when checking turns into clicking."
+    ],
+    "must": [
+     "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+     "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+     "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+     "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+     "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+     "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "“A human checks it” isn't a safeguard by itself"
+     },
+     {
+      "type": "p",
+      "text": "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at."
+     },
+     {
+      "type": "h",
+      "text": "Which cases?"
+     },
+     {
+      "type": "formula",
+      "text": "risk = (1 - sure) \\cdot harm"
+     },
+     {
+      "type": "p",
+      "text": "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage."
+     },
+     {
+      "type": "h",
+      "text": "Why 80% busy and not 100%?"
+     },
+     {
+      "type": "p",
+      "text": "Cases don't come evenly. If everyone is busy all the time, each small rush makes a line that never gets shorter. A little slack keeps the line short."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Plant mistakes. Slip in a case with a known mistake now and then. If people agree to it, they've stopped looking. Tell them that you do this."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How long a check takes",
+      "any": [
+       "long",
+       "takes",
+       "minutes",
+       "check"
+      ],
+      "answer": "Three minutes if you do it properly. Nine seconds the way it's done now."
+     },
+     {
+      "topic": "What must always be seen",
+      "any": [
+       "always",
+       "must",
+       "law",
+       "large"
+      ],
+      "answer": "Anything above ₹9000. That's the law, and also common sense."
+     },
+     {
+      "topic": "How long people may wait",
+      "any": [
+       "wait",
+       "patient",
+       "how long",
+       "answer"
+      ],
+      "answer": "An hour is fine. A day isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/cases.csv",
+      "about": "One day of decisions.",
+      "columns": [
+       {
+        "name": "sure",
+        "means": "How sure the model was."
+       },
+       {
+        "name": "harm",
+        "means": "What a mistake would cost."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sure",
+        "harm"
+       ],
+       [
+        "1",
+        "0.98",
+        "200"
+       ],
+       [
+        "2",
+        "0.55",
+        "900"
+       ],
+       [
+        "3",
+        "0.99",
+        "9000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Cases that are sure **and** very harmful.",
+     "How many cases would fill a person's day."
+    ],
+    "ignore": [
+     "Which model it is. The desk is the same for any."
+    ],
+    "traps": [
+     "Many cases with exactly the same risk go together or not at all.",
+     "The average wait is short, and one person waited for four hours."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "sure 0.9, harm 1000",
+      "output": "risk 100",
+      "why": "One in ten such decisions costs ₹1,000."
+     },
+     {
+      "input": "30 cases an hour, 3 minutes each",
+      "output": "2 people",
+      "why": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+     }
+    ],
+    "bad": {
+     "output": "“A human is in the loop.”",
+     "why": "A human who agrees within nine seconds, 2,600 times a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-sees-everything",
+     "label": "Everyone sees everything",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "Time for each",
+       "text": "9 seconds",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Agreed",
+       "text": "98%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "1 of 20",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The promise was kept, and nobody was looking."
+    },
+    {
+     "id": "people-see-what-matters",
+     "label": "People see what matters",
+     "prompt": "2,600 cases, 3 people",
+     "trace": [
+      {
+       "title": "To people",
+       "text": "340 cases, 3 minutes each",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Planted mistakes found",
+       "text": "17 of 20",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Fewer cases, and real checking."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model's decision",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "With how sure it is."
+     },
+     {
+      "label": "A rule for who sees it",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "risk",
+       "rule",
+       "line",
+       "always"
+      ],
+      "why": "Risk, and what's too large."
+     },
+     {
+      "label": "Enough people",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "With time and some slack."
+     },
+     {
+      "label": "The line of cases",
+      "kinds": [
+       "memory",
+       "data",
+       "app"
+      ],
+      "any": [
+       "line",
+       "queue",
+       "wait"
+      ],
+      "why": "Nobody waits for a day."
+     },
+     {
+      "label": "A test of the checkers",
+      "kinds": [
+       "check",
+       "note"
+      ],
+      "any": [
+       "planted",
+       "test",
+       "asleep",
+       "still looking"
+      ],
+      "why": "Are they still looking?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Decision, and how sure",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Risk above the line?",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Line of cases",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "People with three minutes each",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Planted mistakes: still looking?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "line",
+       "seats",
+       "infinity"
+      ],
+      "answer": "Try the risks from small to large. With infinity, only cases with large harm go to people."
+     },
+     {
+      "any": [
+       "planted",
+       "asleep",
+       "test"
+      ],
+      "answer": "Of the planted mistakes, how many were agreed to? That's the share missed."
+     }
+    ],
+    "plan": [
+     "Work out the risk.",
+     "Route by risk, and always by large harm.",
+     "Fit the line to the seats.",
+     "Plan people with some slack.",
+     "Test whether they're looking."
+    ],
+    "changes": [
+     {
+      "id": "decide-who-sees-a-case",
+      "file": "desk.py",
+      "title": "Decide who sees a case",
+      "within": "route",
+      "replaces": [
+       "return \"person\""
+      ],
+      "code": "\n    return \"person\" if case[\"sure\"] < 0.8 else \"auto\"\n",
+      "note": "Sends unsure cases to people and lets the others through.",
+      "flaw": "It ignores the harm. A sure decision about a very large sum goes through unseen, and people get harmless cases. It also ignores the line that fits the seats."
+     },
+     {
+      "id": "work-out-the-risk",
+      "file": "desk.py",
+      "title": "Work out the risk",
+      "within": "risk",
+      "replaces": [
+       "# Your turn: how likely is a mistake, and what would it cost?",
+       "return 0.0"
+      ],
+      "code": "\n    return (1 - case[\"sure\"]) * case[\"harm\"]\n",
+      "note": "The chance of a mistake times what it would cost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Isn't it dishonest that people no longer see everything?",
+     "points": [
+      {
+       "label": "They never really looked",
+       "any": [
+        "never",
+        "nine seconds",
+        "not really",
+        "clicked",
+        "agree*",
+        "only pretend"
+       ]
+      },
+      {
+       "label": "Now they look properly where it matters",
+       "any": [
+        "properly",
+        "matters",
+        "three minutes",
+        "where",
+        "risk*"
+       ]
+      },
+      {
+       "label": "Say openly how it works",
+       "any": [
+        "openly",
+        "tell",
+        "say",
+        "honest*",
+        "write down",
+        "explain"
+       ]
+      }
+     ],
+     "model": "Before, they only pretended: nine seconds for each case isn't checking. Now they look properly at the cases that matter. It would be dishonest to go on saying that a person checks everything. So we tell people openly which cases are seen."
+    },
+    {
+     "question": "The model says how sure it is. What if that isn't true?",
+     "points": [
+      {
+       "label": "Compare it with reality",
+       "any": [
+        "compare",
+        "really",
+        "how often",
+        "calibrat*",
+        "90%",
+        "right"
+       ]
+      },
+      {
+       "label": "Look at random “sure” cases too",
+       "any": [
+        "random",
+        "sample",
+        "sure cases",
+        "some of the auto",
+        "spot check"
+       ]
+      }
+     ],
+     "model": "Then the whole desk sorts wrongly. So I'd check how often it's right when it says 90%. And people also get a random sample of the cases that went through by themselves. That way we find out when the model is sure and wrong."
+    }
+   ],
+   "write": [
+    "desk.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-checks-fasal",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Checks What the AI Decides About Photos?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**FasalCheck** spots crop disease from photos. A model decides about photos, and by promise a person looks at each decision."
+    },
+    {
+     "type": "p",
+     "text": "They have nine seconds for each case. So they press “Agree”, 98% of the time. When the model was wrong for a whole afternoon, nobody noticed."
+    },
+    {
+     "type": "p",
+     "text": "You write `desk.py`: decide which cases a person must see, how many people that needs, and find out whether they're still looking."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Cases are `{\"id\", \"sure\", \"harm\"}`: how sure the model is (0 to 1), and what a mistake would cost in rupees. `risk(case)` is `(1 − sure) × harm`.",
+      "`route(case, line, always)` returns `\"person\"` if the harm is at least `always` or the risk at least `line`, else `\"auto\"`.",
+      "`line_for(cases, seats, always)` returns the smallest line, out of the risks that occur, at which at most `seats` cases go to people. If it isn't possible even with a line of infinity, it raises `ValueError`, for the promise can't be kept.",
+      "`people(per_hour, minutes, busy=0.8)` is the number of people needed so that each is busy at most `busy` of the time, rounded up. At least 1 if there's any work.",
+      "`wait(arrivals, minutes, staff)` simulates one line: `arrivals` are minutes in order, each takes `minutes`, and the next free person takes the first in line. It returns `(longest wait, average wait)`, rounded to 1 place.",
+      "`asleep(checks, planted)` takes `{\"id\", \"agreed\", \"seconds\"}` and the ids of **planted** mistakes. It returns `{\"missed\", \"quick\", \"alarm\"}`: the share of planted ones that were agreed to, the share of all checks under 5 seconds, both rounded to 3 places. Alarm if more than 0.2 were missed or more than half were quick."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "sure 0.9, harm 1000",
+     "output": "risk 100",
+     "explanation": "One in ten such decisions costs ₹1,000."
+    },
+    {
+     "input": "30 cases an hour, 3 minutes each",
+     "output": "2 people",
+     "explanation": "1.5 hours of work an hour. At 80% busy that's 1.9, so 2."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"A day at your desk. Press Run.\"\"\"\nimport csv\n\nfrom desk import asleep, line_for, people, risk, route, wait\n\nCASES = [{\"id\": int(r[\"id\"]), \"sure\": float(r[\"sure\"]), \"harm\": float(r[\"harm\"])} for r in csv.DictReader(open(\"data/cases.csv\", encoding=\"utf-8\"))]\n\nif __name__ == \"__main__\":\n    line = line_for(CASES, seats=4, always=9000)\n    for case in CASES:\n        print(case[\"id\"], \"risk\", round(risk(case), 1), route(case, line, always=9000))\n    print(\"line\", round(line, 1), \"people for 45 an hour:\", people(45, 3))\n    print(\"wait with 2:\", wait([0, 0, 1, 2, 2, 3, 9], 3, 2))\n    print(asleep([{\"id\": 1, \"agreed\": True, \"seconds\": 2}, {\"id\": 2, \"agreed\": False, \"seconds\": 90}], {1}))\n",
+    "desk.py": "\"\"\"Which cases need a person, and are the people still looking?\"\"\"\nfrom math import ceil, inf\n\n\ndef risk(case):\n    # Your turn: how likely is a mistake, and what would it cost?\n    return 0.0\n\n\ndef route(case, line, always):\n    return \"person\"\n\n\ndef line_for(cases, seats, always):\n    return 0.0\n\n\ndef people(per_hour, minutes, busy=0.8):\n    return 1\n\n\ndef wait(arrivals, minutes, staff):\n    return 0.0, 0.0\n\n\ndef asleep(checks, planted):\n    return {\"missed\": 0.0, \"quick\": 0.0, \"alarm\": False}\n",
+    "data/cases.csv": "id,sure,harm\n1,0.98,200\n2,0.55,900\n3,0.99,13500\n4,0.7,900\n5,0.6,40\n6,0.9,2700\n7,0.95,80\n8,0.51,1800\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Risk is chance times harm, and large harm always counts",
+     "test": "from desk import risk, route\ncase = lambda sure, harm: {\"id\": 1, \"sure\": sure, \"harm\": harm}\nexpect_close(risk(case(0.9, 1000)), 100)\nexpect_equal([route(c, 50, 5000) for c in (case(0.9, 1000), case(0.99, 1000), case(1.0, 5000))], [\"person\", \"auto\", \"person\"])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The line follows from the seats",
+     "test": "from desk import line_for\ncases = [{\"id\": i, \"sure\": 0.5, \"harm\": h} for i, h in enumerate((10, 20, 30, 40))]\nexpect_close(line_for(cases, seats=2, always=1000), 15)\nexpect_close(line_for(cases, seats=9, always=1000), 5)\n"
+    },
+    {
+     "kind": "py",
+     "label": "How many people it takes",
+     "test": "from desk import people\nexpect_equal([people(30, 3), people(16, 3), people(17, 3), people(0, 3), people(1, 1)], [2, 1, 2, 0, 1])\n"
+    }
+   ],
+   "hints": [
+    "Sort the risks that occur. The smallest line at which few enough cases go to people is the answer.",
+    "Work for people: cases an hour × minutes / 60 is the number of people busy all the time. Divide by 0.8 and round up.",
+    "For the line at the desk, remember when each person is free next. The next case goes to whoever is free first."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "human in the loop",
+    "queues",
+    "risk",
+    "service levels"
+   ]
+  }
  }
 ];
