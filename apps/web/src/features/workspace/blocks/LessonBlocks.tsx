@@ -11,7 +11,9 @@ import { FlowchartView } from "../flow/FlowchartView";
 import { CheckQuestion } from "./CheckQuestion";
 import { CodeBlock } from "./CodeBlock";
 import { LessonFigure } from "./Figures";
+import { Meaning, PartHeading, Videos } from "./LessonParts";
 import { RichText } from "./RichText";
+import { WrittenQuestion } from "./WrittenQuestion";
 import type { ServerRun } from "../../python/PyCell";
 
 // Only Git lessons have a terminal, and it brings its own Git: loaded when one appears.
@@ -84,6 +86,7 @@ export function LessonBlocks({
               </p>
             );
           case "h":
+            if (block.kind) return <PartHeading key={index} kind={block.kind} text={block.text} />;
             return (
               <h3 key={index} className="mt-2 text-[1.0625rem] font-semibold text-ink">
                 <RichText text={block.text} />
@@ -238,6 +241,19 @@ export function LessonBlocks({
                   </li>
                 ))}
               </ol>
+            );
+          case "meaning":
+            return <Meaning key={index} items={block.items} />;
+          case "videos":
+            return <Videos key={index} items={block.items} />;
+          case "written":
+            return (
+              <WrittenQuestion
+                key={block.id}
+                block={block}
+                done={answered.has(block.id)}
+                onAnswered={onAnswered}
+              />
             );
           case "check":
             return (

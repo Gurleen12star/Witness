@@ -358,4 +358,200 @@ export const OUTLINES: Record<AiCourseId, Outline> = {
       ["RL for language models", "How feedback shapes LLM behaviour."],
     ],
   },
+  python_zero: {
+    foundation: [
+      [
+        "What a program is",
+        "Your first line of code, printing, and reading the message when it breaks.",
+      ],
+      ["Variables and types", "Names for values: numbers, text and true or false."],
+      ["Making decisions", "if, elif and else: code that chooses."],
+    ],
+    intermediate: [
+      ["Loops", "Do something many times without writing it many times."],
+      ["Lists and strings", "Hold many values, pick from them and change them."],
+      ["Functions", "Name a piece of work, give it inputs and get an answer back."],
+    ],
+    advanced: [
+      ["Dictionaries and sets", "Look things up by name, and keep only what's unique."],
+      ["Finding and fixing bugs", "Read an error, print what matters and test your fix."],
+      ["Your first small projects", "A quiz, an expense tracker and a text cleaner, built by you."],
+    ],
+  },
+  dev_tools: {
+    foundation: [
+      ["The terminal without fear", "Move around, make files and run a program by typing."],
+      [
+        "Virtual environments and packages",
+        "pip, environments and why it works on your machine only.",
+      ],
+      ["Notebooks and scripts", "When to use Jupyter or Colab, and when a .py file."],
+    ],
+    intermediate: [
+      ["Git: save your work properly", "Commits, history and going back safely."],
+      ["GitHub and working together", "Branches, pull requests and a README people read."],
+      ["How the web talks: HTTP and JSON", "Requests, responses, status codes and data formats."],
+    ],
+    advanced: [
+      ["Calling an API from Python", "Keys, errors, retries and polite limits."],
+      ["Testing with pytest", "Small tests that catch the bug before a user does."],
+      ["Reading other people's code", "Find your way in a repo you've never seen."],
+    ],
+  },
+  data_eng: {
+    foundation: [
+      ["What a data pipeline is", "From source to table, and what breaks on the way."],
+      ["Batch loading done safely", "Idempotent jobs: run twice, get the same table."],
+      ["Data modelling for analytics", "Facts, dimensions and tables people can query."],
+    ],
+    intermediate: [
+      ["Data quality checks", "Catch missing, late and impossible values early."],
+      ["Orchestration with Airflow", "Schedules, dependencies, retries and backfills."],
+      ["Transformations with dbt", "SQL models with tests, docs and lineage."],
+    ],
+    advanced: [
+      ["Big data with Spark", "Partitions, shuffles and when you need a cluster."],
+      ["Streaming with Kafka", "Events, offsets and data that never stops."],
+      ["Feature pipelines for ML", "The same feature in training and in production."],
+    ],
+  },
+  llm_scratch: {
+    foundation: [
+      ["A bigram language model", "The smallest model that writes: count pairs, then sample."],
+      ["A tiny autograd engine", "Backpropagation in a hundred lines you wrote yourself."],
+      ["Building a BPE tokenizer", "Merge letters into tokens, and see why it matters."],
+    ],
+    intermediate: [
+      ["Self-attention from scratch", "Queries, keys and values with every shape explained."],
+      ["The transformer block", "Residuals, normalisation and the feed-forward layer."],
+      ["Training a small GPT", "Batches, loss curves and text that slowly makes sense."],
+    ],
+    advanced: [
+      ["Sampling and the KV cache", "Temperature, top-p and generating without repeating work."],
+      ["Fine-tuning and LoRA", "Teach it to follow instructions on a small budget."],
+      ["Learning from preferences", "Reward models, DPO and how chat models are shaped."],
+    ],
+  },
+  llm_eval: {
+    foundation: [
+      ["Why demos lie", "The gap between one good answer and a product that works."],
+      ["Building an evaluation set", "Real questions, hard cases and expected answers."],
+      ["Checks code can do", "Exact match, format, citations and tool-call tests."],
+    ],
+    intermediate: [
+      ["LLM judges you can trust", "Rubrics, bias and agreement with people."],
+      ["Evaluating RAG", "Recall, faithfulness and answers with no source."],
+      ["Evaluating agents", "Task success, steps taken and safe failure."],
+    ],
+    advanced: [
+      ["Tracing and debugging", "See each call, its cost, and where it went wrong."],
+      ["Cost and latency budgets", "Tokens, caching, routing and the p95."],
+      ["Online evaluation", "Feedback, A/B tests and alerts after launch."],
+    ],
+  },
+  ml_design: {
+    foundation: [
+      ["How a design round works", "Questions first, then data, model, serving and proof."],
+      ["Framing the problem", "Turn a business goal into a label and a metric."],
+      ["Data and features at scale", "Logs, leakage, freshness and feature stores."],
+    ],
+    intermediate: [
+      ["Designing a feed", "Candidates, ranking and the feedback loop."],
+      ["Designing fraud detection", "Rare events, fast answers and human review."],
+      ["Designing search", "Query understanding, retrieval and ranking."],
+    ],
+    advanced: [
+      ["Designing a RAG assistant", "Documents to cited answers, for a whole company."],
+      ["Serving at scale", "Batch, online, caching and fallbacks."],
+      ["Trade-offs and defending them", "Say what you'd give up, and why."],
+    ],
+  },
+  ai_safety: {
+    foundation: [
+      ["What can go wrong", "Harm, bias, leaks and misuse, with real shapes of failure."],
+      ["Prompt injection", "When text the model reads tries to give it orders."],
+      ["Privacy and personal data", "Collect less, mask more and India's DPDP rules."],
+    ],
+    intermediate: [
+      ["Bias and fairness", "Measure who a model fails, and what to do."],
+      ["Guardrails in code", "Check what goes in and what comes out."],
+      ["Human approval", "Which actions need a person, and how to ask."],
+    ],
+    advanced: [
+      ["Red teaming", "Attack your own system before someone else does."],
+      ["Explaining decisions", "Reasons a person can use and challenge."],
+      ["Launch reviews and incidents", "Checklists, limits, rollback and honest write-ups."],
+    ],
+  },
+  cloud_devops: {
+    foundation: [
+      ["Linux for servers", "Processes, permissions, logs and ports."],
+      ["Docker images", "Layers, small images and builds that repeat."],
+      ["Running many containers", "Compose, networks, volumes and health checks."],
+    ],
+    intermediate: [
+      ["Kubernetes basics", "Pods, deployments and services, one at a time."],
+      ["Scaling and rollouts", "Autoscaling, probes and releases without downtime."],
+      ["CI/CD with GitHub Actions", "Test, build and ship on every push."],
+    ],
+    advanced: [
+      ["Infrastructure as code", "Terraform: servers described in a file."],
+      [
+        "Monitoring with Prometheus and Grafana",
+        "Metrics, dashboards and alerts worth waking for.",
+      ],
+      ["The cloud and its bill", "Compute, storage, networks and cost you can explain."],
+    ],
+  },
+  dl_ops: {
+    foundation: [
+      ["Inside a GPU", "Memory, bandwidth and why utilisation is low."],
+      ["Counting memory", "Parameters, activations, gradients and optimiser state."],
+      ["Mixed precision", "fp16, bf16 and training that stays stable."],
+    ],
+    intermediate: [
+      ["Faster data loading", "Workers, pinning and a GPU that never waits."],
+      ["Training on many GPUs", "Data parallel, FSDP and what they send."],
+      ["Checkpoints and failures", "Save, resume and survive a lost machine."],
+    ],
+    advanced: [
+      ["Quantisation and distillation", "Smaller models that still answer well."],
+      ["Exporting and serving", "ONNX, batching and the latency you promise."],
+      ["Serving LLMs with vLLM", "Paged memory, continuous batching and throughput."],
+    ],
+  },
+  ai_pm: {
+    foundation: [
+      ["Does this need AI?", "Rules, a form or a model: choose the simplest that works."],
+      ["Finding the user's problem", "Interviews, evidence and one clear user."],
+      ["What a model can and can't do", "Being sometimes wrong, by design."],
+    ],
+    intermediate: [
+      ["Metrics that matter", "A user metric, a model metric and a guardrail."],
+      ["Evaluation for product managers", "Golden sets, launch limits and slices."],
+      ["Cost, speed and quality", "Token maths and the triangle you manage."],
+    ],
+    advanced: [
+      ["Prototyping quickly", "A working demo in an afternoon, and what it proves."],
+      ["Writing the proposal", "A two-page case a leader can decide on."],
+      ["Launching and learning", "Staged release, feedback and when to stop."],
+    ],
+  },
+  ai_coding: {
+    foundation: [
+      ["Arrays and hashing", "Counting, lookups and two pointers."],
+      ["Strings and parsing", "Clean, split and validate messy text."],
+      ["Python output questions", "Mutability, scope, slicing and other traps."],
+    ],
+    intermediate: [
+      ["pandas and SQL drills", "The table questions every data round asks."],
+      ["ML from scratch", "k-means, k-NN and gradient descent in NumPy."],
+      ["Deep learning from scratch", "Layers, softmax, attention and shapes."],
+    ],
+    advanced: [
+      ["Fix the training loop", "Find the bug that stops a model learning."],
+      ["LLM utility code", "Chunking, retries, streaming and rate limits."],
+      ["Machine coding an agent", "A small, clean, tested agent against the clock."],
+    ],
+  },
 };

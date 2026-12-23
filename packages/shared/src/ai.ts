@@ -42,6 +42,8 @@ export const TRACKS: Record<TrackId, { label: string; short: string; description
 /* ---------------------------------------------------------------------------- The courses */
 
 export const AI_COURSE_IDS = [
+  "python_zero",
+  "dev_tools",
   "python_ml",
   "maths_ml",
   "stats_ml",
@@ -58,6 +60,15 @@ export const AI_COURSE_IDS = [
   "time_series",
   "recsys",
   "rl",
+  "data_eng",
+  "llm_scratch",
+  "llm_eval",
+  "ml_design",
+  "ai_safety",
+  "cloud_devops",
+  "dl_ops",
+  "ai_pm",
+  "ai_coding",
 ] as const;
 export type AiCourseId = (typeof AI_COURSE_IDS)[number];
 export const isAiCourseId = (value: unknown): value is AiCourseId =>
@@ -77,8 +88,23 @@ export type AiCourseInfo = {
 };
 
 export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
+  python_zero: {
+    title: "Python From the First Line",
+    blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
+    hours: 22,
+    needs: [],
+    tracks: ["data_science", "ai_ml"],
+  },
+  dev_tools: {
+    title: "Developer Tools: Terminal, Git and APIs",
+    blurb:
+      "The terminal, Git, virtual environments, notebooks and calling an API like a developer.",
+    hours: 14,
+    needs: ["python_zero"],
+    tracks: ["data_science", "ai_ml"],
+  },
   python_ml: {
-    title: "Python for data and ML",
+    title: "Python for Data and ML",
     blurb:
       "The Python you actually use in data work: clean functions, collections, files and classes.",
     hours: 24,
@@ -86,7 +112,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     tracks: ["data_science", "ai_ml"],
   },
   maths_ml: {
-    title: "Maths for machine learning",
+    title: "Maths for Machine Learning",
     blurb:
       "Vectors, matrices, derivatives and gradients, felt through sliders before they're written down.",
     hours: 28,
@@ -94,35 +120,35 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     tracks: ["data_science", "ai_ml"],
   },
   stats_ml: {
-    title: "Probability and statistics",
+    title: "Probability and Statistics",
     blurb: "Distributions, sampling, estimation and testing, so you can tell a signal from noise.",
     hours: 24,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   sql_ds: {
-    title: "SQL for data",
+    title: "SQL for Data",
     blurb: "Questions asked of real tables: joins, grouping, window functions and cohorts.",
     hours: 16,
     needs: [],
-    tracks: ["data_science"],
+    tracks: ["data_science", "ai_ml"],
   },
   data_analysis: {
-    title: "Data analysis with NumPy and pandas",
+    title: "Data Analysis with NumPy and pandas",
     blurb: "Load, clean, reshape and explore a messy dataset until it tells you something true.",
     hours: 30,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   data_viz: {
-    title: "Visualisation and storytelling",
+    title: "Visualisation and Storytelling",
     blurb: "Charts that answer a question at a glance, and a story a manager can act on.",
     hours: 14,
     needs: ["data_analysis"],
-    tracks: ["data_science"],
+    tracks: ["data_science", "ai_ml"],
   },
   ml: {
-    title: "Machine learning",
+    title: "Machine Learning",
     blurb:
       "Regression to ensembles, built from scratch first, then with scikit-learn, judged on held-out data.",
     hours: 48,
@@ -130,21 +156,21 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     tracks: ["data_science", "ai_ml"],
   },
   dl: {
-    title: "Deep learning",
+    title: "Deep Learning",
     blurb: "Neural networks and backprop in NumPy, then PyTorch: CNNs, sequences and attention.",
     hours: 44,
     needs: ["ml"],
     tracks: ["ai_ml"],
   },
   nlp: {
-    title: "Natural language processing",
+    title: "Natural Language Processing",
     blurb: "From bag of words to transformers: embeddings, language models and how LLMs read.",
     hours: 32,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   cv: {
-    title: "Computer vision",
+    title: "Computer Vision",
     blurb: "Images as numbers, convolutions, classifiers and detectors, trained on a free GPU.",
     hours: 28,
     needs: ["dl"],
@@ -158,7 +184,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     tracks: ["ai_ml"],
   },
   agents: {
-    title: "AI engineering and agents",
+    title: "AI Engineering and Agents",
     blurb: "Ship LLM apps: RAG, tool use, agent loops, evaluation, guardrails and cost.",
     hours: 30,
     needs: ["genai"],
@@ -172,7 +198,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     tracks: ["data_science", "ai_ml"],
   },
   time_series: {
-    title: "Time series and forecasting",
+    title: "Time Series and Forecasting",
     blurb: "Trends, seasonality and forecasts that hold up next month, not just on last year.",
     hours: 18,
     needs: ["ml"],
@@ -180,7 +206,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     elective: true,
   },
   recsys: {
-    title: "Recommender systems",
+    title: "Recommender Systems",
     blurb: "Collaborative filtering, embeddings and ranking: the systems behind every feed.",
     hours: 18,
     needs: ["ml"],
@@ -188,14 +214,148 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     elective: true,
   },
   rl: {
-    title: "Reinforcement learning",
+    title: "Reinforcement Learning",
     blurb: "Agents that learn by trying: bandits, value functions and policy gradients.",
     hours: 22,
     needs: ["dl"],
     tracks: ["ai_ml"],
     elective: true,
   },
+  data_eng: {
+    title: "Data Engineering for ML",
+    blurb:
+      "Pipelines that arrive on time: batch, streaming, quality checks, Airflow, Spark and dbt.",
+    hours: 26,
+    needs: ["sql_ds", "data_analysis"],
+    tracks: ["data_science", "ai_ml"],
+    elective: true,
+  },
+  llm_scratch: {
+    title: "LLMs From Scratch",
+    blurb:
+      "Build a small language model yourself: tokenizer, attention, training, sampling, tuning.",
+    hours: 34,
+    needs: ["nlp"],
+    tracks: ["ai_ml"],
+    elective: true,
+  },
+  llm_eval: {
+    title: "LLM Evaluation and Monitoring",
+    blurb: "Prove an AI feature works: test sets, judges you can trust, tracing, cost and latency.",
+    hours: 20,
+    needs: ["genai"],
+    tracks: ["ai_ml"],
+    elective: true,
+  },
+  ml_design: {
+    title: "ML System Design",
+    blurb: "Design feeds, fraud checks and search end to end, the way interviews ask for it.",
+    hours: 22,
+    needs: ["ml"],
+    tracks: ["data_science", "ai_ml"],
+    elective: true,
+  },
+  ai_safety: {
+    title: "AI Safety and Responsible AI",
+    blurb: "Prompt injection, privacy, bias and guardrails: ship AI that people can trust.",
+    hours: 16,
+    needs: ["genai"],
+    tracks: ["ai_ml"],
+    elective: true,
+  },
+  cloud_devops: {
+    title: "Cloud, Docker and DevOps for AI",
+    blurb:
+      "Containers, Kubernetes, CI/CD, monitoring and the cloud, taught for people who ship models.",
+    hours: 26,
+    needs: ["dev_tools"],
+    tracks: ["ai_ml"],
+    elective: true,
+  },
+  dl_ops: {
+    title: "Deep Learning Ops",
+    blurb: "GPU memory, multi-GPU training, quantisation and fast serving for big models.",
+    hours: 24,
+    needs: ["dl", "mlops"],
+    tracks: ["ai_ml"],
+    elective: true,
+  },
+  ai_pm: {
+    title: "AI Product Management",
+    blurb: "Decide where AI helps, set launch limits, count the cost and write the proposal.",
+    hours: 16,
+    needs: [],
+    tracks: ["data_science", "ai_ml"],
+    elective: true,
+  },
+  ai_coding: {
+    title: "Coding Rounds for AI Roles",
+    blurb:
+      "The coding asked in AI interviews: arrays to k-means, broken training loops and agents.",
+    hours: 24,
+    needs: ["python_ml"],
+    tracks: ["data_science", "ai_ml"],
+    elective: true,
+  },
 };
+
+/** The stages a beginner goes through, zero to hired; every course sits in one. */
+export const AI_STAGES = [
+  {
+    id: "zero",
+    title: "Start From Zero",
+    lead: "Your first line of Python and a developer's tools.",
+    courses: ["python_zero", "dev_tools"],
+  },
+  {
+    id: "foundations",
+    title: "Foundations",
+    lead: "The Python, maths, statistics and SQL under everything.",
+    courses: ["python_ml", "maths_ml", "stats_ml", "sql_ds"],
+  },
+  {
+    id: "data",
+    title: "Working With Data",
+    lead: "Clean it, explore it, chart it and move it.",
+    courses: ["data_analysis", "data_viz", "data_eng"],
+  },
+  {
+    id: "ml",
+    title: "Machine Learning",
+    lead: "Models that predict, forecast and recommend.",
+    courses: ["ml", "time_series", "recsys"],
+  },
+  {
+    id: "deep",
+    title: "Deep Learning",
+    lead: "Networks for language, images and decisions.",
+    courses: ["dl", "nlp", "cv", "rl"],
+  },
+  {
+    id: "llm",
+    title: "LLMs and AI Engineering",
+    lead: "Language models, RAG, agents and proof they work.",
+    courses: ["genai", "llm_scratch", "agents", "llm_eval"],
+  },
+  {
+    id: "production",
+    title: "Production",
+    lead: "Ship, scale, watch and secure AI systems.",
+    courses: ["mlops", "cloud_devops", "dl_ops", "ml_design", "ai_safety"],
+  },
+  {
+    id: "career",
+    title: "Product and Interviews",
+    lead: "Decide what to build, and clear the rounds.",
+    courses: ["ai_pm", "ai_coding"],
+  },
+] as const satisfies readonly {
+  id: string;
+  title: string;
+  lead: string;
+  courses: readonly AiCourseId[];
+}[];
+export type AiStageId = (typeof AI_STAGES)[number]["id"];
 
 /** Every course a course needs, nearest first, without repeats. */
 export function prerequisitesOf(course: AiCourseId): AiCourseId[] {
@@ -315,6 +475,36 @@ export const AI_ROLES = [
     id: "research_engineer",
     label: "Research engineer",
     description: "Implements papers and runs experiments at scale.",
+    track: "ai_ml",
+  },
+  {
+    id: "agent_developer",
+    label: "Agent and GenAI developer",
+    description: "Builds agents that use tools, memory and human approval.",
+    track: "ai_ml",
+  },
+  {
+    id: "dl_engineer",
+    label: "Deep learning engineer",
+    description: "Trains and debugs networks for vision, speech and text.",
+    track: "ai_ml",
+  },
+  {
+    id: "data_engineer",
+    label: "AI data engineer",
+    description: "Pipelines and clean tables that models and RAG depend on.",
+    track: "data_science",
+  },
+  {
+    id: "ai_quality",
+    label: "AI quality and safety",
+    description: "Tests, red-teams and measures AI before users meet it.",
+    track: "ai_ml",
+  },
+  {
+    id: "ai_product_manager",
+    label: "AI product manager",
+    description: "Decides where AI helps, what good means and when to launch.",
     track: "ai_ml",
   },
   {
@@ -772,6 +962,45 @@ export const ROLE_COURSES: Record<AiRole, AiCourseId[]> = {
     "nlp",
     "rl",
   ],
+  agent_developer: [
+    "python_ml",
+    "maths_ml",
+    "stats_ml",
+    "data_analysis",
+    "ml",
+    "dl",
+    "nlp",
+    "genai",
+    "agents",
+    "llm_eval",
+    "ai_safety",
+  ],
+  dl_engineer: [
+    "python_ml",
+    "maths_ml",
+    "stats_ml",
+    "data_analysis",
+    "ml",
+    "dl",
+    "cv",
+    "nlp",
+    "mlops",
+    "dl_ops",
+  ],
+  data_engineer: ["python_ml", "sql_ds", "data_analysis", "data_eng"],
+  ai_quality: [
+    "python_ml",
+    "maths_ml",
+    "stats_ml",
+    "data_analysis",
+    "ml",
+    "dl",
+    "nlp",
+    "genai",
+    "llm_eval",
+    "ai_safety",
+  ],
+  ai_product_manager: ["python_ml", "stats_ml", "sql_ds", "ai_pm"],
   not_sure: ["python_ml", "maths_ml", "stats_ml", "data_analysis", "ml", "dl"],
 };
 
@@ -873,6 +1102,18 @@ export function buildAiPlan(answers: AiAnswers): AiPlan {
   }
   if (answers.goals.includes("gate"))
     for (const id of ["maths_ml", "stats_ml", "ml", "dl"] as const) chosen.push(id);
+
+  // Someone who has never coded starts at the very first line, not at "Python for data".
+  if (
+    answers.level === "new" &&
+    answers.start !== "custom" &&
+    !known.has("python_ml") &&
+    chosen.length > 0
+  ) {
+    chosen = ["python_zero", "dev_tools", ...chosen.filter((id) => id !== "python_zero")];
+    reasons.set("python_zero", "You're new to code, so we start at the first line");
+    reasons.set("dev_tools", "The tools every developer uses");
+  }
 
   // Anything a chosen course needs comes too, before it.
   const all = new Set<AiCourseId>();

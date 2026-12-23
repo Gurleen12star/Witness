@@ -7,7 +7,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-1-easy",
     moduleId: "ai-py-1",
     difficulty: "easy",
-    title: "Average marks",
+    title: "Average Marks",
     language: "python",
     statement: [
       {
@@ -58,7 +58,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-1-medium",
     moduleId: "ai-py-1",
     difficulty: "medium",
-    title: "Grade bands",
+    title: "Grade Bands",
     language: "python",
     statement: [
       {
@@ -117,7 +117,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-1-hard",
     moduleId: "ai-py-1",
     difficulty: "hard",
-    title: "Longest practice streak",
+    title: "Longest Practice Streak",
     language: "python",
     statement: [
       {
@@ -166,7 +166,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-2-easy",
     moduleId: "ai-py-2",
     difficulty: "easy",
-    title: "Min-max scaling",
+    title: "Min-max Scaling",
     language: "python",
     statement: [
       {
@@ -219,7 +219,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-2-medium",
     moduleId: "ai-py-2",
     difficulty: "medium",
-    title: "Clip outliers safely",
+    title: "Clip Outliers Safely",
     language: "python",
     statement: [
       {
@@ -264,7 +264,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-2-hard",
     moduleId: "ai-py-2",
     difficulty: "hard",
-    title: "Moving average",
+    title: "Moving Average",
     language: "python",
     statement: [
       {
@@ -313,7 +313,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-3-easy",
     moduleId: "ai-py-3",
     difficulty: "easy",
-    title: "Word counts",
+    title: "Word Counts",
     language: "python",
     statement: [
       {
@@ -349,7 +349,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-3-medium",
     moduleId: "ai-py-3",
     difficulty: "medium",
-    title: "Group by and total",
+    title: "Group by and Total",
     language: "python",
     statement: [
       {
@@ -390,7 +390,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-py-3-hard",
     moduleId: "ai-py-3",
     difficulty: "hard",
-    title: "Top k most frequent",
+    title: "Top K Most Frequent",
     language: "python",
     statement: [
       {
@@ -440,7 +440,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-1-easy",
     moduleId: "ai-mth-1",
     difficulty: "easy",
-    title: "The length of a vector",
+    title: "The Length of a Vector",
     language: "python",
     statement: [
       {
@@ -485,7 +485,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-1-medium",
     moduleId: "ai-mth-1",
     difficulty: "medium",
-    title: "Two ways to measure distance",
+    title: "Two Ways to Measure Distance",
     language: "python",
     statement: [
       {
@@ -535,7 +535,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-1-hard",
     moduleId: "ai-mth-1",
     difficulty: "hard",
-    title: "Nearest neighbour, without a loop",
+    title: "Nearest Neighbour, Without a Loop",
     language: "python",
     statement: [
       {
@@ -582,7 +582,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-2-easy",
     moduleId: "ai-mth-2",
     difficulty: "easy",
-    title: "Dot product by hand",
+    title: "Dot Product by Hand",
     language: "python",
     statement: [
       {
@@ -623,7 +623,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-2-medium",
     moduleId: "ai-mth-2",
     difficulty: "medium",
-    title: "Cosine similarity",
+    title: "Cosine Similarity",
     language: "python",
     statement: [
       {
@@ -673,7 +673,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-2-hard",
     moduleId: "ai-mth-2",
     difficulty: "hard",
-    title: "Rank documents for a query",
+    title: "Rank Documents for a Query",
     language: "python",
     statement: [
       {
@@ -727,7 +727,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-3-easy",
     moduleId: "ai-mth-3",
     difficulty: "easy",
-    title: "Move a set of points",
+    title: "Move a Set of Points",
     language: "python",
     statement: [
       {
@@ -763,7 +763,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-3-medium",
     moduleId: "ai-mth-3",
     difficulty: "medium",
-    title: "Rotation matrices",
+    title: "Rotation Matrices",
     language: "python",
     statement: [
       {
@@ -809,7 +809,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-mth-3-hard",
     moduleId: "ai-mth-3",
     difficulty: "hard",
-    title: "Matrix multiplication by hand",
+    title: "Matrix Multiplication by Hand",
     language: "python",
     statement: [
       {
@@ -854,7 +854,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-1-easy",
     moduleId: "ai-st-1",
     difficulty: "easy",
-    title: "The median, by hand",
+    title: "The Median, by Hand",
     language: "python",
     statement: [
       {
@@ -899,7 +899,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-1-medium",
     moduleId: "ai-st-1",
     difficulty: "medium",
-    title: "Percentiles with interpolation",
+    title: "Percentiles with Interpolation",
     language: "python",
     statement: [
       {
@@ -948,7 +948,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-1-hard",
     moduleId: "ai-st-1",
     difficulty: "hard",
-    title: "Flag outliers with the IQR rule",
+    title: "Flag Outliers with the IQR Rule",
     language: "python",
     statement: [
       {
@@ -989,7 +989,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-2-easy",
     moduleId: "ai-st-2",
     difficulty: "easy",
-    title: "Bayes' rule for a test result",
+    title: "Bayes' Rule for a Test Result",
     language: "python",
     statement: [
       {
@@ -1033,7 +1033,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-2-medium",
     moduleId: "ai-st-2",
     difficulty: "medium",
-    title: "Estimate a probability by simulation",
+    title: "Estimate a Probability by Simulation",
     language: "python",
     statement: [
       {
@@ -1079,7 +1079,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-2-hard",
     moduleId: "ai-st-2",
     difficulty: "hard",
-    title: "The birthday problem",
+    title: "The Birthday Problem",
     language: "python",
     statement: [
       {
@@ -1128,7 +1128,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-3-easy",
     moduleId: "ai-st-3",
     difficulty: "easy",
-    title: "Binomial probabilities",
+    title: "Binomial Probabilities",
     language: "python",
     statement: [
       {
@@ -1168,7 +1168,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-3-medium",
     moduleId: "ai-st-3",
     difficulty: "medium",
-    title: "z-scores and the 68-95-99.7 rule",
+    title: "z-scores and the 68-95-99.7 Rule",
     language: "python",
     statement: [
       {
@@ -1218,7 +1218,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-st-3-hard",
     moduleId: "ai-st-3",
     difficulty: "hard",
-    title: "See the central limit theorem",
+    title: "See the Central Limit Theorem",
     language: "python",
     statement: [
       {
@@ -1264,7 +1264,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-1-easy",
     moduleId: "ai-da-1",
     difficulty: "easy",
-    title: "Standardise every column",
+    title: "Standardise Every Column",
     language: "python",
     statement: [
       {
@@ -1300,7 +1300,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-1-medium",
     moduleId: "ai-da-1",
     difficulty: "medium",
-    title: "One-hot encoding",
+    title: "One-hot Encoding",
     language: "python",
     statement: [
       {
@@ -1336,7 +1336,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-1-hard",
     moduleId: "ai-da-1",
     difficulty: "hard",
-    title: "Every pairwise distance, at once",
+    title: "Every Pairwise Distance, at Once",
     language: "python",
     statement: [
       {
@@ -1372,7 +1372,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-2-easy",
     moduleId: "ai-da-2",
     difficulty: "easy",
-    title: "Top cities by revenue",
+    title: "Top Cities by Revenue",
     language: "python",
     statement: [
       {
@@ -1408,7 +1408,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-2-medium",
     moduleId: "ai-da-2",
     difficulty: "medium",
-    title: "Fill missing values sensibly",
+    title: "Fill Missing Values Sensibly",
     language: "python",
     statement: [
       {
@@ -1444,7 +1444,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-2-hard",
     moduleId: "ai-da-2",
     difficulty: "hard",
-    title: "Monthly revenue with growth",
+    title: "Monthly Revenue with Growth",
     language: "python",
     statement: [
       {
@@ -1480,7 +1480,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-3-easy",
     moduleId: "ai-da-3",
     difficulty: "easy",
-    title: "A missing-value report",
+    title: "A Missing-Value Report",
     language: "python",
     statement: [
       {
@@ -1516,7 +1516,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-3-medium",
     moduleId: "ai-da-3",
     difficulty: "medium",
-    title: "Fix the types",
+    title: "Fix the Types",
     language: "python",
     statement: [
       {
@@ -1552,7 +1552,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-da-3-hard",
     moduleId: "ai-da-3",
     difficulty: "hard",
-    title: "Keep the latest version of each record",
+    title: "Keep the Latest Version of Each Record",
     language: "python",
     statement: [
       {
@@ -1588,7 +1588,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-1-easy",
     moduleId: "ai-ml-1",
     difficulty: "easy",
-    title: "A reproducible train/test split",
+    title: "A Reproducible train/test Split",
     language: "python",
     statement: [
       {
@@ -1629,7 +1629,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-1-medium",
     moduleId: "ai-ml-1",
     difficulty: "medium",
-    title: "Regression metrics",
+    title: "Regression Metrics",
     language: "python",
     statement: [
       {
@@ -1675,7 +1675,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-1-hard",
     moduleId: "ai-ml-1",
     difficulty: "hard",
-    title: "k-fold cross-validation indices",
+    title: "k-fold Cross-Validation Indices",
     language: "python",
     statement: [
       {
@@ -1720,7 +1720,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-2-easy",
     moduleId: "ai-ml-2",
     difficulty: "easy",
-    title: "Predict with a linear model",
+    title: "Predict with a Linear Model",
     language: "python",
     statement: [
       {
@@ -1756,7 +1756,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-2-medium",
     moduleId: "ai-ml-2",
     difficulty: "medium",
-    title: "Least squares in closed form",
+    title: "Least Squares in Closed Form",
     language: "python",
     statement: [
       {
@@ -1801,7 +1801,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-2-hard",
     moduleId: "ai-ml-2",
     difficulty: "hard",
-    title: "Linear regression by gradient descent",
+    title: "Linear Regression by Gradient Descent",
     language: "python",
     statement: [
       {
@@ -1846,7 +1846,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-3-easy",
     moduleId: "ai-ml-3",
     difficulty: "easy",
-    title: "A sigmoid that never overflows",
+    title: "A Sigmoid That Never Overflows",
     language: "python",
     statement: [
       {
@@ -1891,7 +1891,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-3-medium",
     moduleId: "ai-ml-3",
     difficulty: "medium",
-    title: "Log loss and a confusion matrix",
+    title: "Log Loss and a Confusion Matrix",
     language: "python",
     statement: [
       {
@@ -1941,7 +1941,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ml-3-hard",
     moduleId: "ai-ml-3",
     difficulty: "hard",
-    title: "Train a logistic regression classifier",
+    title: "Train a Logistic Regression Classifier",
     language: "python",
     statement: [
       {
@@ -1991,7 +1991,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-1-easy",
     moduleId: "ai-dl-1",
     difficulty: "easy",
-    title: "Activation functions",
+    title: "Activation Functions",
     language: "python",
     statement: [
       {
@@ -2033,7 +2033,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-1-medium",
     moduleId: "ai-dl-1",
     difficulty: "medium",
-    title: "Train a perceptron",
+    title: "Train a Perceptron",
     language: "python",
     statement: [
       {
@@ -2079,7 +2079,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-1-hard",
     moduleId: "ai-dl-1",
     difficulty: "hard",
-    title: "Solve XOR with a hidden layer",
+    title: "Solve XOR with a Hidden Layer",
     language: "python",
     statement: [
       {
@@ -2120,7 +2120,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-2-easy",
     moduleId: "ai-dl-2",
     difficulty: "easy",
-    title: "A stable softmax",
+    title: "A Stable Softmax",
     language: "python",
     statement: [
       {
@@ -2165,7 +2165,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-2-medium",
     moduleId: "ai-dl-2",
     difficulty: "medium",
-    title: "Forward pass and cross-entropy",
+    title: "Forward Pass and Cross-Entropy",
     language: "python",
     statement: [
       {
@@ -2207,7 +2207,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-2-hard",
     moduleId: "ai-dl-2",
     difficulty: "hard",
-    title: "Initialise a network properly",
+    title: "Initialise a Network Properly",
     language: "python",
     statement: [
       {
@@ -2253,7 +2253,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-3-easy",
     moduleId: "ai-dl-3",
     difficulty: "easy",
-    title: "Numerical gradients",
+    title: "Numerical Gradients",
     language: "python",
     statement: [
       {
@@ -2293,7 +2293,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-3-medium",
     moduleId: "ai-dl-3",
     difficulty: "medium",
-    title: "Backprop through a two-layer network",
+    title: "Backprop Through a Two-Layer Network",
     language: "python",
     statement: [
       {
@@ -2333,7 +2333,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-dl-3-hard",
     moduleId: "ai-dl-3",
     difficulty: "hard",
-    title: "Train a network on a spiral",
+    title: "Train a Network on a Spiral",
     language: "python",
     statement: [
       {
@@ -2374,7 +2374,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-1-easy",
     moduleId: "ai-nlp-1",
     difficulty: "easy",
-    title: "A tokeniser you can trust",
+    title: "A Tokeniser You Can Trust",
     language: "python",
     statement: [
       {
@@ -2415,7 +2415,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-1-medium",
     moduleId: "ai-nlp-1",
     difficulty: "medium",
-    title: "Bag of words",
+    title: "Bag of Words",
     language: "python",
     statement: [
       {
@@ -2451,7 +2451,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-1-hard",
     moduleId: "ai-nlp-1",
     difficulty: "hard",
-    title: "The most common phrases",
+    title: "The Most Common Phrases",
     language: "python",
     statement: [
       {
@@ -2492,7 +2492,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-2-easy",
     moduleId: "ai-nlp-2",
     difficulty: "easy",
-    title: "Inverse document frequency",
+    title: "Inverse Document Frequency",
     language: "python",
     statement: [
       {
@@ -2528,7 +2528,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-2-medium",
     moduleId: "ai-nlp-2",
     difficulty: "medium",
-    title: "TF-IDF vectors",
+    title: "TF-IDF Vectors",
     language: "python",
     statement: [
       {
@@ -2559,7 +2559,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-2-hard",
     moduleId: "ai-nlp-2",
     difficulty: "hard",
-    title: "A tiny search engine",
+    title: "A Tiny Search Engine",
     language: "python",
     statement: [
       {
@@ -2596,7 +2596,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-3-easy",
     moduleId: "ai-nlp-3",
     difficulty: "easy",
-    title: "Cosine similarity, safely",
+    title: "Cosine Similarity, Safely",
     language: "python",
     statement: [
       {
@@ -2637,7 +2637,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-3-medium",
     moduleId: "ai-nlp-3",
     difficulty: "medium",
-    title: "Nearest words",
+    title: "Nearest Words",
     language: "python",
     statement: [
       {
@@ -2668,7 +2668,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-nlp-3-hard",
     moduleId: "ai-nlp-3",
     difficulty: "hard",
-    title: "Analogies by vector arithmetic",
+    title: "Analogies by Vector Arithmetic",
     language: "python",
     statement: [
       {
@@ -2704,7 +2704,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-1-easy",
     moduleId: "ai-gen-1",
     difficulty: "easy",
-    title: "Softmax with temperature",
+    title: "Softmax with Temperature",
     language: "python",
     statement: [
       {
@@ -2745,7 +2745,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-1-medium",
     moduleId: "ai-gen-1",
     difficulty: "medium",
-    title: "Top-k filtering",
+    title: "Top-k Filtering",
     language: "python",
     statement: [
       {
@@ -2781,7 +2781,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-1-hard",
     moduleId: "ai-gen-1",
     difficulty: "hard",
-    title: "Nucleus (top-p) filtering",
+    title: "Nucleus (top-p) Filtering",
     language: "python",
     statement: [
       {
@@ -2817,7 +2817,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-2-easy",
     moduleId: "ai-gen-2",
     difficulty: "easy",
-    title: "A few-shot prompt builder",
+    title: "A Few-Shot Prompt Builder",
     language: "python",
     statement: [
       {
@@ -2853,7 +2853,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-2-medium",
     moduleId: "ai-gen-2",
     difficulty: "medium",
-    title: "Pull JSON out of a chatty reply",
+    title: "Pull JSON Out of a Chatty Reply",
     language: "python",
     statement: [
       {
@@ -2894,7 +2894,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-2-hard",
     moduleId: "ai-gen-2",
     difficulty: "hard",
-    title: "Validate before you trust",
+    title: "Validate Before You Trust",
     language: "python",
     statement: [
       {
@@ -2930,7 +2930,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-3-easy",
     moduleId: "ai-gen-3",
     difficulty: "easy",
-    title: "Chunk with overlap",
+    title: "Chunk with Overlap",
     language: "python",
     statement: [
       {
@@ -2966,7 +2966,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-3-medium",
     moduleId: "ai-gen-3",
     difficulty: "medium",
-    title: "Vector search",
+    title: "Vector Search",
     language: "python",
     statement: [
       {
@@ -2997,7 +2997,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-gen-3-hard",
     moduleId: "ai-gen-3",
     difficulty: "hard",
-    title: "Diverse results with MMR",
+    title: "Diverse Results with MMR",
     language: "python",
     statement: [
       {
@@ -3028,7 +3028,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-1-easy",
     moduleId: "ai-sql-1",
     difficulty: "easy",
-    title: "Big delivered orders",
+    title: "Big Delivered Orders",
     language: "python",
     statement: [
       {
@@ -3064,7 +3064,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-1-medium",
     moduleId: "ai-sql-1",
     difficulty: "medium",
-    title: "Customers who joined in spring",
+    title: "Customers Who Joined in Spring",
     language: "python",
     statement: [
       {
@@ -3095,7 +3095,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-1-hard",
     moduleId: "ai-sql-1",
     difficulty: "hard",
-    title: "Clean up messy cities",
+    title: "Clean Up Messy Cities",
     language: "python",
     statement: [
       {
@@ -3126,7 +3126,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-2-easy",
     moduleId: "ai-sql-2",
     difficulty: "easy",
-    title: "Revenue by status",
+    title: "Revenue by Status",
     language: "python",
     statement: [
       {
@@ -3153,7 +3153,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-2-medium",
     moduleId: "ai-sql-2",
     difficulty: "medium",
-    title: "Repeat buyers",
+    title: "Repeat Buyers",
     language: "python",
     statement: [
       {
@@ -3184,7 +3184,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-2-hard",
     moduleId: "ai-sql-2",
     difficulty: "hard",
-    title: "Each customer's latest order",
+    title: "Each Customer's Latest Order",
     language: "python",
     statement: [
       {
@@ -3215,7 +3215,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-3-easy",
     moduleId: "ai-sql-3",
     difficulty: "easy",
-    title: "Orders with names",
+    title: "Orders with Names",
     language: "python",
     statement: [
       {
@@ -3246,7 +3246,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-3-medium",
     moduleId: "ai-sql-3",
     difficulty: "medium",
-    title: "Customers who never ordered",
+    title: "Customers Who Never Ordered",
     language: "python",
     statement: [
       {
@@ -3277,7 +3277,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-sql-3-hard",
     moduleId: "ai-sql-3",
     difficulty: "hard",
-    title: "City revenue league",
+    title: "City Revenue League",
     language: "python",
     statement: [
       {
@@ -3308,7 +3308,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-1-easy",
     moduleId: "ai-viz-1",
     difficulty: "easy",
-    title: "Pick the chart",
+    title: "Pick the Chart",
     language: "python",
     statement: [
       {
@@ -3344,7 +3344,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-1-medium",
     moduleId: "ai-viz-1",
     difficulty: "medium",
-    title: "Sorted horizontal bars",
+    title: "Sorted Horizontal Bars",
     language: "python",
     statement: [
       {
@@ -3376,7 +3376,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-1-hard",
     moduleId: "ai-viz-1",
     difficulty: "hard",
-    title: "Small multiples",
+    title: "Small Multiples",
     language: "python",
     statement: [
       {
@@ -3408,7 +3408,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-2-easy",
     moduleId: "ai-viz-2",
     difficulty: "easy",
-    title: "A fully labelled line chart",
+    title: "A Fully Labelled Line Chart",
     language: "python",
     statement: [
       {
@@ -3440,7 +3440,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-2-medium",
     moduleId: "ai-viz-2",
     difficulty: "medium",
-    title: "Lines with a legend",
+    title: "Lines with a Legend",
     language: "python",
     statement: [
       {
@@ -3472,7 +3472,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-2-hard",
     moduleId: "ai-viz-2",
     difficulty: "hard",
-    title: "Point out the peak",
+    title: "Point Out the Peak",
     language: "python",
     statement: [
       {
@@ -3504,7 +3504,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-3-easy",
     moduleId: "ai-viz-3",
     difficulty: "easy",
-    title: "A histogram with chosen bins",
+    title: "A Histogram with Chosen Bins",
     language: "python",
     statement: [
       {
@@ -3532,7 +3532,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-3-medium",
     moduleId: "ai-viz-3",
     difficulty: "medium",
-    title: "Box plots by group",
+    title: "Box Plots by Group",
     language: "python",
     statement: [
       {
@@ -3564,7 +3564,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-viz-3-hard",
     moduleId: "ai-viz-3",
     difficulty: "hard",
-    title: "Scatter with a fitted line",
+    title: "Scatter with a Fitted Line",
     language: "python",
     statement: [
       {
@@ -3596,7 +3596,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-1-easy",
     moduleId: "ai-cv-1",
     difficulty: "easy",
-    title: "Colour to grayscale",
+    title: "Colour to Grayscale",
     language: "python",
     statement: [
       {
@@ -3627,7 +3627,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-1-medium",
     moduleId: "ai-cv-1",
     difficulty: "medium",
-    title: "Centre crop",
+    title: "Centre Crop",
     language: "python",
     statement: [
       {
@@ -3658,7 +3658,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-1-hard",
     moduleId: "ai-cv-1",
     difficulty: "hard",
-    title: "Nearest-neighbour resize",
+    title: "Nearest-neighbour Resize",
     language: "python",
     statement: [
       {
@@ -3689,7 +3689,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-2-easy",
     moduleId: "ai-cv-2",
     difficulty: "easy",
-    title: "2-D convolution, valid",
+    title: "2-D Convolution, Valid",
     language: "python",
     statement: [
       {
@@ -3720,7 +3720,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-2-medium",
     moduleId: "ai-cv-2",
     difficulty: "medium",
-    title: "Sobel edge strength",
+    title: "Sobel Edge Strength",
     language: "python",
     statement: [
       {
@@ -3751,7 +3751,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-2-hard",
     moduleId: "ai-cv-2",
     difficulty: "hard",
-    title: "Max pooling",
+    title: "Max Pooling",
     language: "python",
     statement: [
       {
@@ -3782,7 +3782,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-3-easy",
     moduleId: "ai-cv-3",
     difficulty: "easy",
-    title: "One-hot labels",
+    title: "One-hot Labels",
     language: "python",
     statement: [
       {
@@ -3813,7 +3813,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-3-medium",
     moduleId: "ai-cv-3",
     difficulty: "medium",
-    title: "Confusion matrix",
+    title: "Confusion Matrix",
     language: "python",
     statement: [
       {
@@ -3845,7 +3845,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-cv-3-hard",
     moduleId: "ai-cv-3",
     difficulty: "hard",
-    title: "A nearest-centroid image classifier",
+    title: "A Nearest-Centroid Image Classifier",
     language: "python",
     statement: [
       {
@@ -3877,7 +3877,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-1-easy",
     moduleId: "ai-agt-1",
     difficulty: "easy",
-    title: "What will this cost?",
+    title: "What Will This Cost?",
     language: "python",
     statement: [
       {
@@ -3909,7 +3909,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-1-medium",
     moduleId: "ai-agt-1",
     difficulty: "medium",
-    title: "Retry with exponential backoff",
+    title: "Retry with Exponential Backoff",
     language: "python",
     statement: [
       {
@@ -3940,7 +3940,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-1-hard",
     moduleId: "ai-agt-1",
     difficulty: "hard",
-    title: "A per-user rate limiter",
+    title: "A Per-User Rate Limiter",
     language: "python",
     statement: [
       {
@@ -3972,7 +3972,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-2-easy",
     moduleId: "ai-agt-2",
     difficulty: "easy",
-    title: "Read a tool call",
+    title: "Read a Tool Call",
     language: "python",
     statement: [
       {
@@ -4003,7 +4003,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-2-medium",
     moduleId: "ai-agt-2",
     difficulty: "medium",
-    title: "Run a tool safely",
+    title: "Run a Tool Safely",
     language: "python",
     statement: [
       {
@@ -4034,7 +4034,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-2-hard",
     moduleId: "ai-agt-2",
     difficulty: "hard",
-    title: "The agent loop",
+    title: "The Agent Loop",
     language: "python",
     statement: [
       {
@@ -4065,7 +4065,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-3-easy",
     moduleId: "ai-agt-3",
     difficulty: "easy",
-    title: "A grounded prompt",
+    title: "A Grounded Prompt",
     language: "python",
     statement: [
       {
@@ -4092,7 +4092,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-3-medium",
     moduleId: "ai-agt-3",
     difficulty: "medium",
-    title: "Check the citations",
+    title: "Check the Citations",
     language: "python",
     statement: [
       {
@@ -4124,7 +4124,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-3-hard",
     moduleId: "ai-agt-3",
     difficulty: "hard",
-    title: "Is every sentence grounded?",
+    title: "Is Every Sentence Grounded?",
     language: "python",
     statement: [
       {
@@ -4155,7 +4155,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-4-easy",
     moduleId: "ai-agt-4",
     difficulty: "easy",
-    title: "Cosine similarity from scratch",
+    title: "Cosine Similarity From Scratch",
     language: "python",
     statement: [
       {
@@ -4203,7 +4203,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-4-medium",
     moduleId: "ai-agt-4",
     difficulty: "medium",
-    title: "Embed and retrieve the top k",
+    title: "Embed and Retrieve the Top K",
     language: "python",
     statement: [
       {
@@ -4240,7 +4240,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-agt-4-hard",
     moduleId: "ai-agt-4",
     difficulty: "hard",
-    title: "Route a query and take one agent step",
+    title: "Route a Query and Take One Agent Step",
     language: "python",
     statement: [
       {
@@ -4281,7 +4281,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-1-easy",
     moduleId: "ai-ops-1",
     difficulty: "easy",
-    title: "Seed everything",
+    title: "Seed Everything",
     language: "python",
     statement: [
       {
@@ -4313,7 +4313,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-1-medium",
     moduleId: "ai-ops-1",
     difficulty: "medium",
-    title: "A stable run id",
+    title: "A Stable Run Id",
     language: "python",
     statement: [
       {
@@ -4344,7 +4344,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-1-hard",
     moduleId: "ai-ops-1",
     difficulty: "hard",
-    title: "Pick the best run",
+    title: "Pick the Best Run",
     language: "python",
     statement: [
       {
@@ -4375,7 +4375,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-2-easy",
     moduleId: "ai-ops-2",
     difficulty: "easy",
-    title: "Fingerprint a dataset",
+    title: "Fingerprint a Dataset",
     language: "python",
     statement: [
       {
@@ -4406,7 +4406,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-2-medium",
     moduleId: "ai-ops-2",
     difficulty: "medium",
-    title: "What changed between versions?",
+    title: "What Changed Between Versions?",
     language: "python",
     statement: [
       {
@@ -4437,7 +4437,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-2-hard",
     moduleId: "ai-ops-2",
     difficulty: "hard",
-    title: "Population stability index",
+    title: "Population Stability Index",
     language: "python",
     statement: [
       {
@@ -4468,7 +4468,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-3-easy",
     moduleId: "ai-ops-3",
     difficulty: "easy",
-    title: "Save and load a linear model",
+    title: "Save and Load a Linear Model",
     language: "python",
     statement: [
       {
@@ -4499,7 +4499,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-3-medium",
     moduleId: "ai-ops-3",
     difficulty: "medium",
-    title: "A prediction endpoint",
+    title: "A Prediction Endpoint",
     language: "python",
     statement: [
       {
@@ -4530,7 +4530,7 @@ export const AI_TASKS: Task[] = [
     id: "ai-ops-3-hard",
     moduleId: "ai-ops-3",
     difficulty: "hard",
-    title: "Batch scoring with a report",
+    title: "Batch Scoring with a Report",
     language: "python",
     statement: [
       {

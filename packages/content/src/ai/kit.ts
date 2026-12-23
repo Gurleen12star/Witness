@@ -1,5 +1,7 @@
 import type { Block, Check, Difficulty, LabId, Lesson, Task, TaskPrivate } from "@witness/shared";
 
+import { titleCase } from "./title-case.js";
+
 /**
  * Small builders for the AI and data courses, so a lesson reads like the lesson and a task like
  * the task. Every task is Python with the data stack, graded by `py` checks: the same harness runs
@@ -53,7 +55,7 @@ export const quiz = (
 
 export const lesson = (id: string, title: string, minutes: number, blocks: Block[]): Lesson => ({
   id,
-  title,
+  title: titleCase(title),
   minutes,
   blocks,
 });
@@ -89,7 +91,7 @@ export function pyTask(spec: PyTaskSpec): Built {
       id: spec.id,
       moduleId: spec.moduleId,
       difficulty: spec.difficulty,
-      title: spec.title,
+      title: titleCase(spec.title),
       language: "python",
       statement: spec.statement,
       examples: spec.examples ?? [],

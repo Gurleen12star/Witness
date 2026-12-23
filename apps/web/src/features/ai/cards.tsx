@@ -23,6 +23,17 @@ const LOOK: Record<AiCourseId, { colour: string; ink: "dark" | "light"; monogram
   time_series: { colour: "#b45309", ink: "light", monogram: "t→" },
   recsys: { colour: "#be185d", ink: "light", monogram: "★" },
   rl: { colour: "#166534", ink: "light", monogram: "RL" },
+  python_zero: { colour: "#ffd43b", ink: "dark", monogram: ">_" },
+  dev_tools: { colour: "#334155", ink: "light", monogram: "git" },
+  data_eng: { colour: "#0e7490", ink: "light", monogram: "ETL" },
+  llm_scratch: { colour: "#9f1239", ink: "light", monogram: "GPT" },
+  llm_eval: { colour: "#4d7c0f", ink: "light", monogram: "✓%" },
+  ml_design: { colour: "#1d4ed8", ink: "light", monogram: "Sys" },
+  ai_safety: { colour: "#b91c1c", ink: "light", monogram: "Safe" },
+  cloud_devops: { colour: "#2563eb", ink: "light", monogram: "K8s" },
+  dl_ops: { colour: "#3f6212", ink: "light", monogram: "GPU" },
+  ai_pm: { colour: "#a21caf", ink: "light", monogram: "PM" },
+  ai_coding: { colour: "#fb923c", ink: "dark", monogram: "{ }" },
 };
 
 const lookOf = (id: string) =>

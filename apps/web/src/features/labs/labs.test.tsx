@@ -1,6 +1,7 @@
 import { LAB_IDS } from "@witness/shared";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { learnMerges } from "./bpe";
 import { Lab } from "./Lab";
 import { fmt, mse, normalCdf, plot, polyAt, polyFit, seeded, solve } from "./math";
 import { LABS } from "./registry";
@@ -78,29 +79,82 @@ describe("labs", () => {
     expect(Object.keys(LABS).sort()).toEqual([...LAB_IDS].sort());
   });
 
-  it.each(LAB_IDS)("%s draws, labels its sliders and survives every slider's extremes", (id) => {
-    render(<Lab lab={id} goal="Move the sliders." caption="What it shows." />);
-    expect(screen.getByRole("figure")).toBeInTheDocument();
-    expect(screen.getAllByRole("img").length).toBeGreaterThan(0);
-    for (const slider of screen.queryAllByRole("slider")) {
-      expect(slider).toHaveAccessibleName();
-      const input = slider as HTMLInputElement;
-      fireEvent.change(input, { target: { value: input.min } });
-      fireEvent.change(input, { target: { value: input.max } });
-    }
-    for (const radio of screen.queryAllByRole("radio")) fireEvent.click(radio);
-    // No NaN reaches the drawing.
-    expect(document.body.innerHTML).not.toMatch(/NaN/);
+  it.each(LAB_IDS)(
+    "%s draws, labels its sliders and survives every slider's extremes",
+    async (id) => {
+      render(<Lab lab={id} goal="Move the sliders." caption="What it shows." />);
+      expect(screen.getByRole("figure")).toBeInTheDocument();
+      expect((await screen.findAllByRole("img")).length).toBeGreaterThan(0);
+      for (const slider of screen.queryAllByRole("slider")) {
+        expect(slider).toHaveAccessibleName();
+        const input = slider as HTMLInputElement;
+        fireEvent.change(input, { target: { value: input.min } });
+        fireEvent.change(input, { target: { value: input.max } });
+      }
+      for (const radio of screen.queryAllByRole("radio")) fireEvent.click(radio);
+      // No NaN reaches the drawing.
+      expect(document.body.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+    },
+  );
+
+  it.each(LAB_IDS)("%s can be stepped from start to end and back", async (id) => {
+    render(<Lab lab={id} goal="Step it." caption="What it shows." />);
+    await screen.findAllByRole("img");
+    const forward = screen.queryByRole("button", { name: /^Forward one/ });
+    if (!forward) return; // The older labs answer their sliders instead of playing.
+    for (let i = 0; i < 12 && !(forward as HTMLButtonElement).disabled; i++)
+      fireEvent.click(forward);
+    const slider = screen.getByRole("slider", { name: /^Go to a/ }) as HTMLInputElement;
+    for (let v = 0; v <= Number(slider.max); v += Math.max(1, Math.floor(Number(slider.max) / 25)))
+      fireEvent.change(slider, { target: { value: String(v) } });
+    fireEvent.change(slider, { target: { value: slider.max } });
+    expect(document.body.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+    fireEvent.click(screen.getByRole("button", { name: /^Back one/ }));
+    expect(slider.value).toBe(String(Number(slider.max) - 1));
   });
 
-  it("starts over when Reset is pressed", () => {
+  it("plays by itself only once asked, and stops at the end", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<Lab lab="agent-loop" goal="g" caption="c" />);
+      await screen.findAllByRole("img");
+      const slider = screen.getByRole("slider", { name: /^Go to a/ }) as HTMLInputElement;
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(slider.value).toBe("0");
+      fireEvent.click(screen.getByRole("button", { name: "Play" }));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(slider.value).toBe(slider.max);
+      expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts over when Reset is pressed", async () => {
     render(<Lab lab="softmax" goal="g" caption="c" />);
-    const temp = screen.getByRole("slider", { name: "Temperature T" }) as HTMLInputElement;
+    const temp = (await screen.findByRole("slider", { name: "Temperature T" })) as HTMLInputElement;
     fireEvent.change(temp, { target: { value: "4" } });
     expect(temp.value).toBe("4");
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect((screen.getByRole("slider", { name: "Temperature T" }) as HTMLInputElement).value).toBe(
       "1",
     );
+  });
+});
+
+describe("byte-pair encoding", () => {
+  it("joins the commonest neighbours first, and never changes the text", () => {
+    const text = "low low lower lowest";
+    const frames = learnMerges(text, 10);
+    expect(frames[1]?.merge?.count).toBe(4);
+    for (const frame of frames)
+      expect(frame.words.map((w) => w.join("").replace("\u00b7", "")).join(" ")).toBe(text);
+    const sizes = frames.map((f) => f.words.flat().length);
+    expect([...sizes].sort((a, b) => b - a)).toEqual(sizes);
+  });
+
+  it("handles empty and one-letter text", () => {
+    expect(learnMerges("", 5)).toHaveLength(1);
+    expect(learnMerges("a", 5)).toHaveLength(1);
   });
 });

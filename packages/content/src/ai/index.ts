@@ -9,6 +9,7 @@ import {
 import { course, type ModuleSpec } from "../course-kit.js";
 import { AI_TASKS } from "./tasks.generated.js";
 import { OUTLINES, type Outline } from "./outlines.js";
+import { titleCase } from "./title-case.js";
 import { DATA_OUTLINE, dataLessons } from "./data.js";
 import { ML_OUTLINE, mlLessons } from "./ml.js";
 import { DL_OUTLINE, dlLessons } from "./dl.js";
@@ -46,6 +47,17 @@ export const AI_PREFIX: Record<AiCourseId, string> = {
   time_series: "ai-ts",
   recsys: "ai-rec",
   rl: "ai-rl",
+  python_zero: "ai-zero",
+  dev_tools: "ai-tools",
+  data_eng: "ai-de",
+  llm_scratch: "ai-llm",
+  llm_eval: "ai-eval",
+  ml_design: "ai-dsn",
+  ai_safety: "ai-safe",
+  cloud_devops: "ai-cld",
+  dl_ops: "ai-dlo",
+  ai_pm: "ai-pm",
+  ai_coding: "ai-code",
 };
 
 const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
@@ -65,7 +77,7 @@ const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
 };
 
 const toSpecs = (rows: Outline[LevelId]): ModuleSpec[] =>
-  rows.map(([title, summary, lessons]) => [title, summary, lessons ? [...lessons] : []]);
+  rows.map(([title, summary, lessons]) => [titleCase(title), summary, lessons ? [...lessons] : []]);
 
 export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) => {
   const outline = WRITTEN[id] ?? OUTLINES[id];

@@ -172,7 +172,14 @@ export function resolvePath(from: FilePath, href: string): FilePath | null {
  */
 export type Block =
   | { type: "p"; text: string }
-  | { type: "h"; text: string }
+  /** A heading. `kind` marks a part of an AI lesson, so theory, worked numbers and limits look apart. */
+  | { type: "h"; text: string; kind?: SectionKind }
+  /** Reading a graph in plain words: what you see on the left, what it means on the right. */
+  | { type: "meaning"; items: { see: string; means: string }[] }
+  /** A question answered in the student's own words, marked on the ideas it should hold. */
+  | WrittenBlock
+  /** Videos to watch as well: one in English, one in Hindi, each labelled with its language. */
+  | { type: "videos"; items: VideoLink[] }
   | { type: "list"; items: string[]; ordered?: boolean }
   | {
       type: "code";
@@ -213,6 +220,39 @@ export type Block =
   /** A short sequence of named steps: how an algorithm or a workflow goes. */
   | { type: "steps"; items: { title: string; text: string }[] };
 
+/** The parts of an AI lesson, in the order it teaches. */
+export const SECTION_KINDS = [
+  "question",
+  "simple",
+  "hand",
+  "graph",
+  "maths",
+  "code",
+  "limits",
+  "interview",
+  "notes",
+] as const;
+export type SectionKind = (typeof SECTION_KINDS)[number];
+
+export type VideoLink = {
+  language: "English" | "Hindi";
+  title: string;
+  /** Who teaches it, such as "Stanford CS229". */
+  by: string;
+  url: string;
+};
+
+/** One idea a written answer should hold: found when any of its phrases is there. */
+export type WrittenPoint = { label: string; any: string[] };
+export type WrittenBlock = {
+  type: "written";
+  id: string;
+  question: string;
+  points: WrittenPoint[];
+  /** A good answer, shown after the student has marked their own. */
+  model: string;
+};
+
 /** The interactive labs. Each is drawn by the website; content only names one. */
 export const LAB_IDS = [
   "vectors",
@@ -235,6 +275,52 @@ export const LAB_IDS = [
   "softmax",
   "attention",
   "convolution",
+  "momentum-race",
+  "descent-3d",
+  "tree-split",
+  "random-forest",
+  "boosting",
+  "svm-margin",
+  "forward-pass",
+  "backprop",
+  "vanishing-gradient",
+  "dropout",
+  "batch-norm",
+  "tokenizer",
+  "embeddings",
+  "attention-matrix",
+  "transformer-block",
+  "sampling",
+  "kv-cache",
+  "lora",
+  "preferences",
+  "quantization",
+  "mixture-of-experts",
+  "autoencoder",
+  "diffusion",
+  "vit-patches",
+  "bandit",
+  "q-learning",
+  "policy-gradient",
+  "chunking",
+  "vector-search",
+  "rerank",
+  "agent-loop",
+  "agent-memory",
+  "mcp",
+  "multi-agent",
+  "data-leakage",
+  "ci-pipeline",
+  "autoscaling",
+  "feature-store",
+  "drift",
+  "ab-test",
+  "canary",
+  "gpu-memory",
+  "batching",
+  "backtest",
+  "matrix-factorization",
+  "loop-trace",
 ] as const;
 export type LabId = (typeof LAB_IDS)[number];
 

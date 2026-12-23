@@ -1,5 +1,5 @@
 import type { LabId } from "@witness/shared";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { RichText } from "../workspace/blocks/RichText";
 import { LABS } from "./registry";
 
@@ -28,7 +28,18 @@ export function Lab({ lab, goal, caption }: { lab: LabId; goal: string; caption:
           <span className="font-semibold">Try this: </span>
           <RichText text={goal} />
         </p>
-        <View key={round} />
+        <Suspense
+          fallback={
+            <div
+              aria-live="polite"
+              className="grid h-64 place-items-center text-[0.875rem] text-muted"
+            >
+              Setting up the simulation…
+            </div>
+          }
+        >
+          <View key={round} />
+        </Suspense>
       </div>
       <figcaption className="border-t border-line px-4 py-2.5 text-[0.8125rem] text-muted">
         <RichText text={caption} />
