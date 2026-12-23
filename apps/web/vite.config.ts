@@ -104,6 +104,9 @@ export default defineConfig({
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },
   worker: { format: "es" },
   build: {
+    // A small file is written into the CSS as a data: address, which our security policy refuses
+    // for fonts. They stay files.
+    assetsInlineLimit: (file) => (/\.woff2?$/i.test(file) ? false : undefined),
     // The manifest lets the bundle budget measure what each page loads before it is interactive.
     manifest: true,
     rolldownOptions: {

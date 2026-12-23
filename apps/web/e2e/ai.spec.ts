@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settled } from "./support/settled";
 
 /**
  * Witness AI in the preview build: the questionnaire builds a plan, every tab and view opens
@@ -39,6 +40,7 @@ function collectProblems(page: Page) {
 }
 
 async function expectAccessible(page: Page, where: string) {
+  await settled(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     // Monaco's own hidden textarea and its decorations are checked upstream.
@@ -184,6 +186,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=learn&course=llm_scratch", "a course being written"],
     ["?tab=practice&view=drills", "drills"],
     ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
+    ["?tab=practice&view=drills&drill=bug-zero-grad", "a fix-the-model drill"],
     ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
     ["?tab=practice&view=papers", "papers"],
     ["?tab=simulation", "simulations"],
@@ -294,6 +297,13 @@ test("a drill marks a number, and a paper marks itself", async ({ page }) => {
   await page.getByLabel(/^Your answer/).fill("7");
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Not quite" })).toBeVisible();
+  // Fix the model: a wrong guess, the right line, then the repair.
+  await page.goto("ai/?tab=practice&view=drills&drill=bug-zero-grad");
+  await page.getByRole("button", { name: /^Line 2:/ }).click();
+  await expect(page.getByRole("status")).toContainText("Not line 2");
+  await page.getByRole("button", { name: /^Line 5:/ }).click();
+  await page.getByRole("button", { name: /zero_grad/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Right" })).toBeVisible();
   await page.goto("ai/?tab=practice&view=papers&paper=internship-1");
   await page.getByRole("button", { name: "Start the clock" }).click();
   await page.getByRole("button", { name: "Hand in" }).first().click();

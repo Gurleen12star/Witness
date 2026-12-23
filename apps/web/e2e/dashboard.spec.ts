@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { settled } from "./support/settled";
 
 /**
  * The dashboard in the preview build: where a student lands after signing in. Its tabs move
@@ -17,6 +18,7 @@ function collectProblems(page: Page) {
 }
 
 async function expectAccessible(page: Page, where: string) {
+  await settled(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

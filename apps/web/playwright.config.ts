@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4173;
 const CI = Boolean(process.env.CI);
+// For a machine with few cores: the same checks with more patience.
+const SLOW = Boolean(process.env.PLAYWRIGHT_SLOW);
 // Lets a machine with a preinstalled Chromium run the suite without downloading browsers.
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const chromiumLaunch = chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {};
@@ -14,6 +16,8 @@ export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",
   fullyParallel: true,
+  timeout: SLOW ? 120_000 : 30_000,
+  expect: { timeout: SLOW ? 20_000 : 5_000 },
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   workers: CI ? 2 : undefined,
