@@ -64,7 +64,9 @@ import { vueTasks } from "./vue/tasks.js";
 import { mysqlTasks } from "./mysql/tasks.js";
 import { SERVER_COURSES } from "./server/courses.js";
 import { SERVER_LESSONS } from "./server/lessons.js";
-import { AI_LESSONS, AI_TASKS } from "./ai/index.js";
+import { AI_LESSONS } from "./ai/generated/cards.js";
+import { openAiLesson } from "./ai/open.js";
+import { AI_TASKS } from "./ai/tasks.generated.js";
 
 import { findTest as findCourseTest, getCourse } from "./outlines.js";
 import { getOaTest } from "./hiring.js";
@@ -81,8 +83,9 @@ export {
 } from "./syllabus.js";
 export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 import { BANK_CARDS } from "./ai/bank/cards.js";
-import { loadNoteLesson } from "./ai/notes/index.js";
-export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
+export { AI_COURSES, AI_LESSONS, AI_TASK_CARDS } from "./ai/generated/cards.js";
+export { AI_PREFIX } from "./ai/prefix.js";
+export { AI_TASKS } from "./ai/tasks.generated.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
 export * from "./ai/role-paths.js";
@@ -230,9 +233,9 @@ const lessonById = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
 const taskById = new Map(TASKS.map((task) => [task.id, task]));
 
 export const getLesson = (id: string): Lesson | undefined => lessonById.get(id);
-/** A lesson with its text: that of the notes is downloaded with its course. */
+/** A lesson with its text: that of an AI course is downloaded with its course. */
 export const openLesson = async (id: string): Promise<Lesson | undefined> =>
-  (await loadNoteLesson(id)) ?? getLesson(id);
+  (await openAiLesson(id)) ?? getLesson(id);
 const bankById = new Map(BANK_CARDS.map((card) => [card.id, card]));
 export const getTask = (id: string): Task | undefined =>
   taskById.get(id) ?? (id.startsWith("r-") ? getRepoTask(id) : undefined);

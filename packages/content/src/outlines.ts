@@ -8,10 +8,10 @@ import type {
   TestDefinition,
 } from "@witness/shared";
 import { SERVER_LANGS } from "./server/kit.js";
-import { serverWritten } from "./server/lessons.js";
+import { serverWritten } from "./server/written.js";
 
 import { course, finalFromLevels, type ModuleSpec } from "./course-kit.js";
-import { AI_COURSES } from "./ai/index.js";
+import { AI_COURSES } from "./ai/generated/cards.js";
 
 export { finalFromLevels };
 

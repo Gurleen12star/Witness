@@ -1,3 +1,4 @@
+import { AI_LESSONS as AI_WITH_TEXT } from "./ai/index.js";
 import { NOTE_LESSONS } from "./ai/notes/index.js";
 import { BANK_CARDS } from "./ai/bank/cards.js";
 import { runInNewContext } from "node:vm";
@@ -35,7 +36,7 @@ import {
   getLesson,
   getPlacement,
   getTask,
-  LESSONS,
+  LESSONS as LISTED,
   nextStep,
   outlineOf,
   PLACEMENTS,
@@ -44,6 +45,10 @@ import {
   TASKS,
 } from "./index.js";
 import { getTaskPrivate, TASKS_PRIVATE } from "./private.js";
+
+/** The lists carry an AI lesson without its text; here each has it. */
+const withText = new Map(AI_WITH_TEXT.map((lesson) => [lesson.id, lesson]));
+const LESSONS = LISTED.map((lesson) => withText.get(lesson.id) ?? lesson);
 
 /** Grades files against checks the way the server will: the page with scripts off, code in a sandbox. */
 function grade(files: Files, checks: Check[]): CheckResult[] {

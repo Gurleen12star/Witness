@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderAiTasks } from "../src/ai/render.js";
 import { renderBank } from "../src/ai/bank/render.js";
@@ -20,3 +20,9 @@ const notes = readNotes((course) => {
 });
 for (const [path, text] of Object.entries(renderNotes(notes)))
   write(`../src/ai/notes/${path}`, text);
+
+// Last, because it reads the files above.
+const { renderAiCards } = await import("../src/ai/generated-render.js");
+mkdirSync(fileURLToPath(new URL("../src/ai/generated/text", import.meta.url)), { recursive: true });
+for (const [path, text] of Object.entries(renderAiCards()))
+  write(`../src/ai/generated/${path}`, text);

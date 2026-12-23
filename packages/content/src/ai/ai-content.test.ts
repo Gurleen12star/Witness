@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,11 @@ import {
   type PyCheck,
 } from "@witness/shared";
 import { BANK_CARDS } from "./bank/cards.js";
+import * as generated from "./generated/cards.js";
+import { renderAiCards } from "./generated-render.js";
 import { AI_COURSES, AI_LESSONS, AI_TASKS } from "./index.js";
+import { NOTE_LESSONS } from "./notes/index.js";
+import { openAiLesson } from "./open.js";
 import { AI_SECRETS, AI_TASKS_FROM_SOURCE } from "./tasks.private.js";
 
 /** Runs files and checks through the real harness in CPython, as the server does. */
@@ -39,6 +43,29 @@ function runHarness(files: Files, checks: readonly Check[]): PyAnswer {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+describe("the generated lists of the AI courses", () => {
+  it("match their sources: run `pnpm gen:ai` after changing a lesson", () => {
+    for (const [path, text] of Object.entries(renderAiCards()))
+      if (path !== "load.ts")
+        expect(
+          readFileSync(new URL(`./generated/${path}`, import.meta.url), "utf8") === text,
+          path,
+        ).toBe(true);
+  });
+
+  it("list lessons without their text, and open every one with it", async () => {
+    expect(generated.AI_COURSES).toEqual(AI_COURSES);
+    expect(JSON.stringify(generated.AI_LESSONS)).not.toContain('"type":"p"');
+    const notes = new Set(NOTE_LESSONS.map((lesson) => lesson.id));
+    for (const lesson of AI_LESSONS) {
+      const opened = await openAiLesson(lesson.id);
+      expect(opened?.blocks.length, lesson.id).toBeGreaterThan(2);
+      if (!notes.has(lesson.id)) expect(opened, lesson.id).toEqual(lesson);
+    }
+    expect(await openAiLesson("ai-nothing")).toBeUndefined();
+  });
+});
 
 describe("the generated public tasks", () => {
   it("match the private sources: run `pnpm gen:ai` after changing a task", () => {

@@ -2,7 +2,7 @@ import { BANK_CARDS } from "@witness/content/bank";
 import {
   AI_COURSES,
   AI_LESSONS,
-  AI_TASKS,
+  AI_TASK_CARDS,
   type AiTrackState,
   type InterviewTopicId,
 } from "@witness/content";
@@ -190,7 +190,7 @@ export function nextStep(id: string): { kind: "lesson" | "task"; id: string } | 
 /** Every graded problem by id, as lists show it: those of the modules and those of the bank. */
 export type TaskCard = Pick<Task, "id" | "title" | "difficulty" | "tags">;
 export const tasksById = new Map<string, TaskCard>(
-  [...AI_TASKS, ...BANK_CARDS].map((task) => [task.id, task]),
+  [...AI_TASK_CARDS, ...BANK_CARDS].map((task) => [task.id, task]),
 );
 export const lessonsById = new Map(AI_LESSONS.map((lesson) => [lesson.id, lesson]));
 

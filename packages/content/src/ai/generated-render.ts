@@ -1,0 +1,51 @@
+import type { Lesson } from "@witness/shared";
+import { AI_COURSES, AI_LESSONS, AI_TASKS } from "./index.js";
+import { NOTE_LESSONS } from "./notes/index.js";
+
+const HEAD = "/** Written by `pnpm gen:ai`: don't edit. */\n// prettier-ignore\n";
+const rows = (list: readonly unknown[]) =>
+  list.map((row) => `  ${JSON.stringify(row)},`).join("\n");
+
+/**
+ * The AI courses as lists show them: names, minutes and levels, with the text of each lesson in a
+ * file of its course. Without this split, every page of the site would carry every lesson.
+ */
+export function renderAiCards(): Record<string, string> {
+  const later = new Set(NOTE_LESSONS.map((lesson) => lesson.id));
+  const written = new Map(
+    AI_LESSONS.filter((lesson) => !later.has(lesson.id)).map((lesson) => [lesson.id, lesson]),
+  );
+  const files: Record<string, string> = {};
+  const loads: string[] = [];
+  for (const course of AI_COURSES) {
+    const mine = course.levels
+      .flatMap((level) => level.modules)
+      .flatMap((module) => module.lessonIds)
+      .flatMap((id) => written.get(id) ?? []);
+    for (const lesson of mine) written.delete(lesson.id);
+    if (!mine.length) continue;
+    files[`text/${course.id}.ts`] =
+      `import type { Lesson } from "@witness/shared";\n\n${HEAD}export const LESSONS: Lesson[] = [\n${rows(mine)}\n];\n`;
+    loads.push(`  ${course.id}: () => import("./text/${course.id}.js"),`);
+  }
+  if (written.size) throw new Error(`No module has the lessons ${[...written.keys()].join(", ")}`);
+  const card = ({ id, title, minutes, practice }: Lesson) => ({
+    id,
+    title,
+    minutes,
+    ...(practice ? { practice } : {}),
+    blocks: [],
+  });
+  files["cards.ts"] =
+    `import type { Course, Lesson, Task } from "@witness/shared";\n\n` +
+    `${HEAD}export const AI_COURSES: Course[] = [\n${rows(AI_COURSES)}\n];\n\n` +
+    `/** Every AI lesson without its text: \`openLesson\` brings that. */\n// prettier-ignore\n` +
+    `export const AI_LESSONS: Lesson[] = [\n${rows(AI_LESSONS.map(card))}\n];\n\n` +
+    `/** The modules' problems as lists show them. */\n// prettier-ignore\n` +
+    `export const AI_TASK_CARDS: Pick<Task, "id" | "title" | "difficulty" | "tags">[] = [\n${rows(
+      AI_TASKS.map(({ id, title, difficulty, tags }) => ({ id, title, difficulty, tags })),
+    )}\n];\n`;
+  files["load.ts"] =
+    `import type { Lesson } from "@witness/shared";\n\n${HEAD}export const LESSON_FILES: Record<string, () => Promise<{ LESSONS: Lesson[] }>> = {\n${loads.join("\n")}\n};\n`;
+  return files;
+}
