@@ -5,8 +5,11 @@ import { useEffect } from "react";
 export type PracticeSet = {
   courseId: string;
   title: string;
-  problems: PracticeEntry[];
+  problems: Pick<PracticeEntry, "id" | "title" | "difficulty" | "section">[];
   status: PracticeStatus;
+  /** The headings its list is split into, and the page the whole set is on. */
+  sections: string[];
+  href: string;
 };
 
 /**

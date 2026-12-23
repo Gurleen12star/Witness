@@ -37,6 +37,10 @@
       "types": "./dist/ai/labs/index.d.ts",
       "default": "./dist/ai/labs/index.js"
     },
+    "./bank": {
+      "types": "./dist/ai/bank/index.d.ts",
+      "default": "./dist/ai/bank/index.js"
+    },
     "./drills": {
       "types": "./dist/ai/drills/index.d.ts",
       "default": "./dist/ai/drills/index.js"

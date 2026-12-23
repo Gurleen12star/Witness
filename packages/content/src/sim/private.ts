@@ -12,6 +12,7 @@ import { dataEngineerRounds } from "./data-engineer.private.js";
 import { researchRounds } from "./research.private.js";
 import { aiProductRounds } from "./ai-product.private.js";
 import { aiEngineerRounds } from "./ai-engineer.private.js";
+import { getBankPrivate, getBankTask } from "../ai/bank/private.js";
 import { repoRoom } from "../repo/room.js";
 import { stackRoom, stackTask } from "../stack/index.js";
 import { stackSecret } from "../stack/private.js";
@@ -47,11 +48,16 @@ export const SIM_BUILT: BuiltRound[] = [
 const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));
 
 export const SIM_TASKS: Task[] = SIM_BUILT.flatMap((built) => (built.task ? [built.task] : []));
-/** Any room's task, secrets and round: the simulations, and the full-stack track's repo rounds. */
+/**
+ * Tasks that belong to no module: the simulations, the full-stack track's repo rounds, and the AI
+ * tracks' problem bank.
+ */
 export const getSimTask = (id: string): Task | undefined =>
-  byId.get(id)?.task ?? (id.startsWith("fs-") ? stackTask(id) : undefined);
+  byId.get(id)?.task ??
+  (id.startsWith("fs-") ? stackTask(id) : id.startsWith("pb-") ? getBankTask(id) : undefined);
 export const getSimPrivate = (id: string): TaskPrivate | undefined =>
-  byId.get(id)?.secret ?? (id.startsWith("fs-") ? stackSecret(id) : undefined);
+  byId.get(id)?.secret ??
+  (id.startsWith("fs-") ? stackSecret(id) : id.startsWith("pb-") ? getBankPrivate(id) : undefined);
 export const getSimRound = (id: string): SimRound | undefined =>
   byId.get(id)?.round ??
   (id.startsWith("fs-") ? stackRoom(id) : id.startsWith("r-") ? repoRoom(id) : undefined)?.round;

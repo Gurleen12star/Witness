@@ -7,6 +7,7 @@ import {
   type TaskProgress,
   type Workspace as WorkspaceData,
   type PracticeList,
+  PRACTICE_SECTIONS,
 } from "@witness/content";
 import type { Files, Flowchart, Lesson } from "@witness/shared";
 import {
@@ -26,6 +27,7 @@ import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
 import type { Pop } from "@/components/witty/WittyPop";
+import { useBankSet } from "./use-bank-set";
 import { PracticeBar, type PracticeSet } from "./PracticeNav";
 import { referenceLines } from "./editor/ghost";
 import { FontPicker, ZoomButtons } from "./editor/zoom";
@@ -571,7 +573,10 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const hasFlow =
     Boolean(editor.flowchart) || (content.kind === "task" && content.task.flowchartRequired);
   const practice =
-    content.kind === "task" && content.task.moduleId.startsWith("practice-") ? content.task : null;
+    content.kind === "task" && /^(practice-|ai-bank$)/.test(content.task.moduleId)
+      ? content.task
+      : null;
+  const bank = useBankSet(practice?.moduleId === "ai-bank" ? practice.id : null, data.progress);
   // Ghost text is for learning only: it finishes lines from the lesson's own examples.
   const lessonExamples = useMemo(
     () =>
@@ -584,16 +589,26 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         : undefined,
     [content],
   );
-  const practiceCourse = practice ? practice.moduleId.slice("practice-".length) : null;
-  const practiceSet = useMemo<PracticeSet | null>(() => {
+  const practiceCourse = practice?.moduleId.startsWith("practice-")
+    ? practice.moduleId.slice("practice-".length)
+    : null;
+  const listed = useMemo<PracticeSet | null>(() => {
     if (!practiceCourse || !practiceList) return null;
     return {
       courseId: practiceCourse,
       title: `Practice ${PRACTICE_TITLES[practiceCourse] ?? practiceTopic(`practice-${practiceCourse}`, data.courses)}`,
       problems: practiceList.problems.filter((problem) => problem.courseId === practiceCourse),
       status: practiceList.status,
+      sections: (PRACTICE_SECTIONS[practiceCourse as keyof typeof PRACTICE_SECTIONS] ?? []).map(
+        (section) => section.title,
+      ),
+      href: pageHref("dashboard", {
+        from: "learn",
+        query: `?tab=practice&topic=${encodeURIComponent(practiceCourse)}`,
+      }),
     };
   }, [practiceCourse, practiceList, data.courses]);
+  const practiceSet = bank ?? listed;
   const openProblem = useCallback((id: string) => open({ kind: "task", id }), [open]);
   const solvedNow = submission?.passed ?? false;
   // The set's problems and how each went: read when a practice problem opens, and again after a
@@ -618,7 +633,15 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
         ]
       : undefined;
   const trail = practice
-    ? ["Practice", practiceTopic(practice.moduleId, data.courses), practice.title]
+    ? [
+        "Practice",
+        ...(practiceCourse
+          ? [practiceTopic(practice.moduleId, data.courses)]
+          : bank
+            ? [bank.title]
+            : []),
+        practice.title,
+      ]
     : place
       ? [place.course.title, place.module.title, place.course.titles[view?.id ?? ""] ?? ""]
       : testPlace

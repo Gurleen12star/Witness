@@ -159,4 +159,26 @@ describe("the AI tracks", () => {
     expect(cheat.json().submission.results[0].got ?? "").not.toContain("SystemExit");
     expect((await c.get("/learn/ai")).json().progress.tasks[id]).toMatchObject({ solved: true });
   });
+
+  it("opens and grades a problem of the bank, and hides its tests", async () => {
+    const c = client(h);
+    await signUpAndVerify(h, c, { email: "bank@college.edu" });
+    await c.post("/learn/ai/complete", answers);
+    const id = "pb-running-total";
+    const secret = getSimPrivate(id);
+    const starter = getSimTask(id)?.starter;
+    if (!secret || !starter) throw new Error("the sample problem is missing");
+    const opened = await c.get(`/learn/tasks/${id}`);
+    expect(opened.statusCode).toBe(200);
+    expect(opened.body).not.toContain("Nothing in, nothing out");
+    const wrong = await c.post(`/learn/tasks/${id}/submit`, { files: starter, flowchart: null });
+    expect(wrong.json().submission.passed).toBe(false);
+    const good = await c.post(`/learn/tasks/${id}/submit`, {
+      files: secret.solution,
+      flowchart: null,
+    });
+    expect(good.json().submission).toMatchObject({ passed: true });
+    expect((await c.get("/learn/ai")).json().progress.tasks[id]).toMatchObject({ solved: true });
+    expect((await c.get("/learn/tasks/pb-nothing")).statusCode).toBe(404);
+  });
 });

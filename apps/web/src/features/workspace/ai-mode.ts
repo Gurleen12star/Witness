@@ -14,7 +14,8 @@ import type { View } from "./progress";
  * AI work gets the AI courses in its map, the AI dashboard behind the Dashboard button, and reading
  * lessons opened where there's room to read.
  */
-export const isAiId = (id: string | undefined | null): boolean => Boolean(id?.startsWith("ai-"));
+export const isAiId = (id: string | undefined | null): boolean =>
+  Boolean(id && /^(ai|pb)-/.test(id));
 
 let outlines: CourseOutline[] | null = null;
 const aiOutlines = () => (outlines ??= AI_COURSES.map(outlineOf));

@@ -32,7 +32,12 @@ describe("the ready score", () => {
     const [first] = SIM_CARDS.filter((card) => card.role === "ml_engineer");
     const id = first?.id ?? "";
     expect(readyFor("ml_engineer", state(), { [id]: result(-1) }, []).parts[0]?.points).toBe(0);
-    expect(readyFor("ml_engineer", state(), { [id]: result(100) }, []).parts[0]?.points).toBe(15);
+    expect(readyFor("ml_engineer", state(), { [id]: result(100) }, []).parts[0]?.points).toBe(9);
+  });
+  it("is full after five perfect rounds: nobody has to take them all", () => {
+    const five = SIM_CARDS.filter((card) => card.role === "ml_engineer").slice(0, 5);
+    const results = Object.fromEntries(five.map((card) => [card.id, result(100)]));
+    expect(readyFor("ml_engineer", state(), results, []).parts[0]?.points).toBe(45);
   });
   it("counts the final questions of this role only", () => {
     const said = ["ml_engineer-0", "ml_engineer-1", "ml_engineer-2", "ai_quality-0"];

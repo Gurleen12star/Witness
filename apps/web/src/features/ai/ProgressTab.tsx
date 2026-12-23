@@ -5,6 +5,7 @@ import { HoverHeading } from "@/components/effects/HoverHeading";
 import { CountUp } from "@/features/dashboard/charts";
 import { Bar, Panel, Ring } from "@/features/dashboard/parts";
 import type { LearnSource } from "@/features/workspace/source";
+import { BANK_CARDS } from "@witness/content/bank";
 import { courseById, courseProgress, doneSets, tasksById, type AiRoute } from "./model";
 import { ViewHead } from "./parts";
 
@@ -37,7 +38,7 @@ export function ProgressTab({
   });
   const overall = courses.length ? courses.reduce((s, c) => s + c.p.share, 0) / courses.length : 0;
   const levels = (["easy", "medium", "hard"] as const).map((level) => {
-    const all = [...tasksById.values()].filter((t) => t.difficulty === level);
+    const all = [...tasksById.values(), ...BANK_CARDS].filter((t) => t.difficulty === level);
     return { level, total: all.length, solved: all.filter((t) => done.tasks.has(t.id)).length };
   });
   const points = Object.values(state.progress.tasks).reduce((s, t) => s + t.points, 0);

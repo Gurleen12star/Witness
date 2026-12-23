@@ -1,0 +1,78 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  PY_HARNESS,
+  pyJob,
+  readPyAnswer,
+  type Check,
+  type Files,
+  type PyCheck,
+} from "@witness/shared";
+import { AI_TASKS } from "../index.js";
+import { BANK_CARDS } from "./cards.js";
+import { BANK_BUILT, BANK_FROM_SOURCE } from "./private.js";
+import { BANK_TASKS } from "./tasks.generated.js";
+
+/** Runs files and checks through the real harness in CPython, as the server does. */
+function run(files: Files, checks: readonly Check[]) {
+  const dir = mkdtempSync(join(tmpdir(), "witness-bank-"));
+  try {
+    for (const [name, text] of Object.entries(files))
+      if (text !== undefined) writeFileSync(join(dir, name), text);
+    writeFileSync(join(dir, "_h.py"), PY_HARNESS);
+    const done = spawnSync("python3", ["-B", "_h.py"], {
+      cwd: dir,
+      input: JSON.stringify(pyJob(checks as PyCheck[], false)),
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    const answer = readPyAnswer(done.stdout ?? "");
+    if (!answer) throw new Error(`No answer from the harness: ${done.stderr}`);
+    return answer;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("the problem bank", () => {
+  it("matches its sources: run `pnpm gen:ai` after changing a problem", () => {
+    expect(BANK_TASKS).toEqual(BANK_FROM_SOURCE);
+    expect(BANK_CARDS.map((card) => card.id)).toEqual(BANK_FROM_SOURCE.map((task) => task.id));
+  });
+
+  it("has ids and titles of its own", () => {
+    const all = [...AI_TASKS, ...BANK_TASKS];
+    expect(new Set(all.map((task) => task.id)).size).toBe(all.length);
+    const titles = BANK_TASKS.map((task) => task.title);
+    expect(titles.filter((title, i) => titles.indexOf(title) !== i)).toEqual([]);
+  });
+
+  it("carries no solution or hidden check to the website", () => {
+    const text = JSON.stringify(BANK_TASKS);
+    for (const { task, secret } of BANK_BUILT) {
+      expect(text).not.toContain(JSON.stringify(secret.solution["main.py"]).slice(1, -1));
+      for (const check of secret.hiddenChecks) {
+        const shown = task.visibleChecks.map((c) => JSON.stringify(c));
+        expect(shown, `${task.id}: a hidden check is shown`).not.toContain(JSON.stringify(check));
+      }
+      expect(secret.hiddenChecks.length, task.id).toBeGreaterThan(0);
+      expect(task.visibleChecks.length, task.id).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe.each(BANK_BUILT.map((built) => [built.task.id, built] as const))("%s", (_, built) => {
+  const { task, secret } = built;
+  it("is solved by its solution", () => {
+    const answer = run(secret.solution, [...task.visibleChecks, ...secret.hiddenChecks]);
+    expect(answer.results?.filter((r) => !r.passed)).toEqual([]);
+    expect(answer.results).toHaveLength(task.visibleChecks.length + secret.hiddenChecks.length);
+  });
+  it("isn't solved by its starter", () => {
+    const answer = run(task.starter, task.visibleChecks);
+    expect(answer.results?.some((r) => !r.passed)).toBe(true);
+  });
+});

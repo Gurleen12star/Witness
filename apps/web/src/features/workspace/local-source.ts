@@ -89,6 +89,7 @@ import {
   readDemoStudent,
   rememberDemoStack,
 } from "@/features/auth/demo";
+import { loadBankTask } from "@witness/content/bank";
 import type * as PracticeBank from "@witness/content/practice";
 import { loadRoom } from "@witness/content/rooms";
 import { loadSim } from "@witness/content/sims";
@@ -429,6 +430,7 @@ async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
   // A simulation's round is downloaded with its role, only when one is opened.
   if (id.startsWith("sim-")) return (await loadSim(id))?.task ?? undefined;
+  if (id.startsWith("pb-")) return loadBankTask(id);
   if (id.startsWith("fs-")) return (await loadRoom(id))?.task ?? undefined;
   const task = getTask(id);
   if (task?.moduleId === REPO_MODULE) return task;
@@ -462,7 +464,7 @@ function aiState(): AiTrackState {
   const progress = load();
   const tasks: AiTrackState["progress"]["tasks"] = {};
   for (const [id, entry] of Object.entries(progress.tasks)) {
-    if (AI_TASK_IDS.has(id) || id.startsWith("aip-") || id.startsWith("sim-"))
+    if (AI_TASK_IDS.has(id) || /^(aip|sim|pb)-/.test(id))
       tasks[id] = { points: entry.points, solved: entry.solved };
   }
   return {

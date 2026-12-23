@@ -19,10 +19,13 @@ const WORDS: [number, string][] = [
   [0, "Just starting"],
 ];
 
+/** How many timed rounds count: the best ones. */
+const COUNTED = 5;
+
 /**
  * How ready a student is for a role, out of 100. Timed rounds weigh the most because they're the
- * closest to the real thing; practice rounds never count. A round that hasn't been taken is 0, so
- * one good round can't make the score.
+ * closest to the real thing; practice rounds never count. The best five count, and one that hasn't
+ * been taken is 0, so one good round can't make the score and nobody has to take them all.
  */
 export function readyFor(
   role: SimRoleId,
@@ -43,7 +46,11 @@ export function readyFor(
   const labs = [...new Set(path.steps.flatMap((step) => step.labs))];
   const labsDone = labs.filter((id) => state.progress.labs.includes(id)).length;
   const rounds = SIM_CARDS.filter((card) => card.role === role);
-  const best = rounds.map((card) => Math.max(0, results[card.id]?.best ?? 0));
+  const counted = Math.min(COUNTED, rounds.length);
+  const best = rounds
+    .map((card) => Math.max(0, results[card.id]?.best ?? 0))
+    .sort((a, b) => b - a)
+    .slice(0, counted);
   const taken = rounds.filter((card) => (results[card.id]?.best ?? -1) >= 0).length;
   const talked = path.final.filter((_, i) => said.includes(`${role}-${i}`)).length;
   const finished = courses.filter((course) => course.share === 1).length;
@@ -53,10 +60,10 @@ export function readyFor(
       id: "rounds",
       label: "Timed rounds",
       points: rounds.length
-        ? Math.round((45 * best.reduce((sum, n) => sum + n, 0)) / (100 * rounds.length))
+        ? Math.round((45 * best.reduce((sum, n) => sum + n, 0)) / (100 * counted))
         : 0,
       max: 45,
-      note: `${taken} of ${rounds.length} taken against the clock`,
+      note: `${taken} taken against the clock. Your best ${counted} count`,
     },
     {
       id: "learn",

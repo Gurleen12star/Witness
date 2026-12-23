@@ -1,6 +1,4 @@
-import { PRACTICE_SECTIONS } from "@witness/content";
 import { useEffect, useRef } from "react";
-import { pageHref } from "@/config/site";
 import type { PracticeSet } from "./PracticeNav";
 
 /** Where a practice problem sits in its set: the set's problems, in order, and their status. */
@@ -36,9 +34,9 @@ export function PracticeDrawer({
   }, [open]);
 
   const sections = set
-    ? (PRACTICE_SECTIONS[set.courseId as keyof typeof PRACTICE_SECTIONS] ?? []).map((section) => ({
-        title: section.title,
-        problems: set.problems.filter((problem) => problem.section === section.title),
+    ? set.sections.map((title) => ({
+        title,
+        problems: set.problems.filter((problem) => problem.section === title),
       }))
     : [];
   const solved = set ? set.problems.filter((problem) => set.status[problem.id]?.solved).length : 0;
@@ -139,10 +137,7 @@ export function PracticeDrawer({
         </nav>
         <div className="shrink-0 border-t border-line p-3">
           <a
-            href={pageHref("dashboard", {
-              from: "learn",
-              query: `?tab=practice${set ? `&topic=${encodeURIComponent(set.courseId)}` : ""}`,
-            })}
+            href={set?.href}
             className="flex h-10 items-center justify-center rounded-lg border border-line-strong text-[0.875rem] font-medium hover:border-ink hover:bg-surface"
           >
             Open this set on the dashboard

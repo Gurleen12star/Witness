@@ -7,7 +7,8 @@ import type { LearnSource } from "@/features/workspace/source";
 import { ProjectCards } from "./ProjectView";
 import { ShelfCard } from "./cards";
 import { AI_COURSES_INFO, isAiCourseId } from "@witness/shared";
-import { coursesForTrack, placeOf, taskHref, tasksById, type AiRoute } from "./model";
+import { coursesForTrack, placeOf, taskHref, type AiRoute } from "./model";
+import { problemsFor } from "./problems";
 import { DrillsView } from "./DrillsView";
 import { PapersView } from "./PapersView";
 import { PartsNav } from "./PartsNav";
@@ -89,41 +90,11 @@ function Problems({
       ),
     [state.progress],
   );
+  const rows = useMemo(() => problemsFor(track), [track]);
   const stacks = useMemo(
-    () =>
-      coursesForTrack(track).filter((course) =>
-        course.levels.some((l) => l.modules.some((m) => m.ready && m.taskIds.length)),
-      ),
-    [track],
+    () => coursesForTrack(track).filter((course) => rows.some((r) => r.courseId === course.id)),
+    [track, rows],
   );
-  const rows = useMemo(() => {
-    const out: {
-      id: string;
-      title: string;
-      course: string;
-      courseId: string;
-      difficulty: Difficulty;
-      tags: string[];
-    }[] = [];
-    for (const course of stacks)
-      for (const l of course.levels)
-        for (const m of l.modules) {
-          if (!m.ready) continue;
-          for (const id of m.taskIds) {
-            const task = tasksById.get(id);
-            if (task)
-              out.push({
-                id,
-                title: task.title,
-                course: course.title,
-                courseId: course.id,
-                difficulty: task.difficulty,
-                tags: task.tags ?? [],
-              });
-          }
-        }
-    return out;
-  }, [stacks]);
   const q = query.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
@@ -284,6 +255,11 @@ function Problems({
                     {place && (
                       <span className="hidden truncate text-[0.75rem] text-muted md:block">
                         Module {place.module.number}: {place.module.title}
+                      </span>
+                    )}
+                    {!place && r.tags.length > 0 && (
+                      <span className="hidden truncate text-[0.75rem] text-muted capitalize md:block">
+                        {r.tags.join(", ")}
                       </span>
                     )}
                   </td>

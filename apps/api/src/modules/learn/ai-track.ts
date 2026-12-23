@@ -27,8 +27,8 @@ const AI_LESSON_IDS = new Set(
 const AI_TASK_IDS = new Set(
   AI_COURSES.flatMap((course) => course.levels.flatMap((l) => l.modules.flatMap((m) => m.taskIds))),
 );
-/** Work that belongs to the AI tracks but to no course: practice projects and simulations. */
-const isAiPractice = (id: string) => id.startsWith("aip-") || id.startsWith("sim-");
+/** Work of the AI tracks that belongs to no module: projects, simulations and the problem bank. */
+const isAiPractice = (id: string) => /^(aip|sim|pb)-/.test(id);
 
 const SOON = "The questionnaire for your role is coming soon.";
 
