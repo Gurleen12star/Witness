@@ -4,9 +4,19 @@ import { bankTwo } from "./two.private.js";
 import { bankThree } from "./three.private.js";
 import { bankFour } from "./four.private.js";
 import { bankFive } from "./five.private.js";
+import { bankSix } from "./six.private.js";
+import { bankSeven } from "./seven.private.js";
 
 /** Server only: every bank problem with its hidden tests and solution. */
-export const BANK_BUILT = [...bankOne, ...bankTwo, ...bankThree, ...bankFour, ...bankFive];
+export const BANK_BUILT = [
+  ...bankOne,
+  ...bankTwo,
+  ...bankThree,
+  ...bankFour,
+  ...bankFive,
+  ...bankSix,
+  ...bankSeven,
+];
 
 export const BANK_FROM_SOURCE: Task[] = BANK_BUILT.map((built) => built.task);
 

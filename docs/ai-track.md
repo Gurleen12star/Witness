@@ -10,7 +10,7 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 | Modules                   | 280                                  | **281, all open**                                                                                                      |
 | Modules in the full shape | 3 theory, 2 labs, a check with links | **10** (all of Python from the First Line, and gradient descent)                                                       |
 | The other modules         |                                      | 271 in a shorter shape: mostly 2 lessons of about 170 words each, with a program to run and a question: 5 to 8 minutes |
-| Graded problems           | 350                                  | **391**: 195 made for their module, 196 in the problem bank. 65 modules have lessons and no problem                    |
+| Graded problems           | 350                                  | **456**: 195 made for their module, 261 in the problem bank. Every module has at least one                             |
 | Simulation rounds         | About 200                            | **204**: 36 written one by one, and 24 kinds with 7 companies each                                                     |
 | Lab modules               | 90 to 100                            | **94**                                                                                                                 |
 | Papers                    | More                                 | **240** (was 120): five kinds of test, and five single subjects                                                        |

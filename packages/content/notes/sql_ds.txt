@@ -67,6 +67,7 @@ You can test one step at a time: put `SELECT * FROM paid` at the end and look. I
 = Databases often run both the same way. The gain is for people.
 
 # 5
+tasks: pb-rank-in-group
 ## 12 | Look at Your Neighbours
 `GROUP BY` presses many rows into one. A **window function** works something out over several rows and keeps every row.
 
@@ -200,6 +201,7 @@ Read a row across: of 3 who joined in month 1, how many were there 1 and 2 month
 = A leaking bucket under an open tap. Only cohorts show the hole.
 
 # 7
+tasks: pb-weekly-return
 ## 12 | Where Do They Drop Out?
 Visited, put in the cart, paid. For each step, count the people who got there **after** the step before. Counting each step by itself lets somebody “pay” who never had a cart.
 
@@ -259,6 +261,7 @@ ROUND(1.0 * SUM(orders) / COUNT(DISTINCT user), 2) AS per_user FROM days GROUP B
 = Divide the total by the total number of people instead.
 
 # 8
+tasks: pb-index-prefix
 ## 12 | Why Is This Query Slow?
 Without an index, the database reads the **whole table** to find one customer: like searching for a word in a book by reading every page. An **index** is the alphabetical list at the back.
 
@@ -378,6 +381,7 @@ print(pd.read_sql("SELECT city, SUM(amount) AS total FROM orders GROUP BY city",
 = Move the question to the data. The answer has a few hundred rows.
 
 # 10 | Modelling Data in SQL | Tables that stay right when they grow: keys, types and changes over time.
+tasks: pb-true-back-then
 ## 12 | Tables That Can't Contradict Themselves
 Put the customer's city into every order, and one day Asha has two cities. Which one is right? Store each fact **once**, and point to it: that's normalising.
 

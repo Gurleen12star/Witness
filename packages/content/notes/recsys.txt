@@ -485,6 +485,7 @@ Also look at **groups**: do women's shops get as many views at the same quality?
 = They need a chance to show that they're good.
 
 # 10 | A Recommender From End to End | From a table of clicks to a list in the app.
+tasks: pb-warm-or-cold
 ## 13 | The first version, in a week
 You don't start with a transformer. A good first version:
 

@@ -498,6 +498,7 @@ What people can **use** is another form: “With 10,000 less debt, the answer wo
 = They share out exactly what makes this case different.
 
 # 12 | Probabilities and Naive Bayes | Models that count: quick, small and still useful.
+tasks: pb-bell-bayes
 ## 12 | Counting words
 “Win money now!” Spam? Count how often each word comes in spam and in good mail, and multiply the chances. That treats words as if they had nothing to do with each other, which is false: hence **naive** Bayes. It works surprisingly well, since only the winner matters and not the exact chance.
 

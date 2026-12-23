@@ -1,5 +1,5 @@
 # 2
-tasks:
+tasks: pb-opportunity
 ## 12 | Don't ask what they want
 Ask people “Would you use an AI that writes your reports?”, and they say yes, to be kind. Ask instead what they **did** last Tuesday: “Show me the last report you wrote. How long did it take? What annoyed you? What have you tried?”
 
@@ -53,6 +53,7 @@ How often × how many × how much. A small pain every day beats a great one ever
 = As soon as the solution is in the sentence, nobody looks for a simpler one.
 
 # 3
+tasks: pb-break-even
 ## 12 | A brilliant, unreliable colleague
 Imagine someone who has read everything, works in seconds, never gets tired, and sometimes makes things up with a straight face. That's what you're planning with.
 
@@ -155,7 +156,7 @@ For AI products, the weak place is mostly the **first answer**: people see an em
 = More people through a leaking pipe changes nothing.
 
 # 5
-tasks:
+tasks: pb-surely-above
 ## 12 | You own the test
 “Is it good enough?” Engineers can't answer that alone, because it's a question about **the user**. So the set of test cases belongs to you, the product manager. It's your specification.
 
@@ -268,7 +269,7 @@ And ask whether the **last points** of quality are worth it: from 90 to 94% may 
 = After a second, they've typed it themselves.
 
 # 7
-tasks:
+tasks: pb-testers-needed
 ## 12 | A prototype in a day
 Before a team builds for three months, build it yourself, in a day, badly.
 
@@ -323,7 +324,7 @@ And don't put everything into a chat. Often a **button** (“Make this shorter�
 = Then a mistake costs a second and not the trust.
 
 # 8
-tasks:
+tasks: pb-payback
 ## 12 | A page that decides
 A proposal has one job: that somebody can say yes or no. One or two pages, readable in five minutes, in this order:
 
@@ -380,7 +381,7 @@ For AI ideas, add one question: *would it work without AI?* If a filter or a tem
 = The technology isn't a goal.
 
 # 9
-tasks:
+tasks: pb-habit-share
 ## 12 | A launch is a staircase
 A big day with a countdown is for the press. For the product, go step by step, and decide at each whether to go on:
 
@@ -437,7 +438,7 @@ A curve that levels off is the best news there is: a group of people for whom it
 = Without a habit, it would go on falling to 0.
 
 # 10 | Working With an AI Team | What engineers, designers and lawyers need from you, and what you need to understand.
-tasks:
+tasks: pb-rice-plan
 ## 11 | Speaking with engineers
 You don't have to be able to build it. You do have to ask good questions, and understand the answers.
 

@@ -1,4 +1,5 @@
 # 2
+tasks: pb-image-size
 ## 12 | An image is a stack of layers
 A Dockerfile is a recipe, and each line of it makes a layer. The layers lie on top of each other, are stored once, and are shared: ten images with the same base hold it only once on the disk.
 
@@ -266,7 +267,7 @@ kubectl rollout undo deployment/shop        # back
 = For some minutes both versions work on the same table.
 
 # 6
-tasks:
+tasks: pb-job-matrix
 ## 12 | From push to live
 Every push starts the same row of steps, on a fresh machine that knows nothing about yours. GitHub Actions reads them from a file.
 
@@ -455,7 +456,7 @@ The budget settles an old quarrel. Is some left? Then ship new things. Is it use
 = Look at it tomorrow. An alarm at night is for harm that's happening now.
 
 # 9
-tasks:
+tasks: pb-cheapest-machines
 ## 12 | What does the cloud really sell?
 Hundreds of names, and behind them five things: **computing** (EC2, Compute Engine, VMs), **storage** (S3, GCS, Blob), **databases**, **network and access rights**, and **ready-made services**, also for AI.
 
@@ -513,7 +514,7 @@ In this order:
 = It may stop at any moment and simply goes on later.
 
 # 10 | Networks and Security for Builders | Names, doors, certificates, and what attackers try first.
-tasks:
+tasks: pb-in-block
 ## 12 | What happens when you type an address
 You type `shop.in`, and 200 ms later a page appears. In between, five things can go wrong, and knowing them saves hours:
 

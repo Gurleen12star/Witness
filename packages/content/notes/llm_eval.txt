@@ -1,4 +1,5 @@
 # 2
+tasks: pb-even-sample
 ## 12 | Fifty good questions
 The best thing you can own isn't a prompt, it's a set of questions with a note on what a good answer needs. Fifty are enough to begin with, if they're chosen well.
 
@@ -310,7 +311,7 @@ Test on three levels, like ordinary software: single steps by the hundred, whole
 = You repeat only the moment that matters.
 
 # 7
-tasks:
+tasks: pb-slow-span
 ## 12 | A trace for every answer
 A customer sends a screenshot: “Your bot told me nonsense.” Can you find out why? Only if you saved what happened: question, pieces found, prompt, answer, tools, time, cost, and all **versions**.
 
@@ -476,7 +477,7 @@ Afterwards, close the circle: did the offline test foresee what happened? If a v
 = What counts is what helps people. The test set is only a model of it.
 
 # 10 | An Evaluation Plan for a Product | From the first ten questions to a routine the whole team trusts.
-tasks:
+tasks: pb-ship-or-not
 ## 12 | Three speeds
 Evaluate too little, and mistakes get through. Too much, and nobody waits for it. So have three speeds:
 

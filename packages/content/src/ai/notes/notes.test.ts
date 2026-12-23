@@ -3,8 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AI_COURSES_INFO } from "@witness/shared";
 import { BANK_CARDS } from "../bank/cards.js";
-import { AI_COURSES, AI_LESSONS, AI_PREFIX } from "../index.js";
+import { AI_COURSES, AI_LESSONS, AI_PREFIX, AI_TASKS } from "../index.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
 import { readNotes, renderNotes } from "./render.js";
@@ -14,6 +15,24 @@ const notes = readNotes((course) => {
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 });
 const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
+
+describe("the courses", () => {
+  it("give every module a graded problem, and a course as many hours as its content needs", () => {
+    const minutes = new Map(AI_LESSONS.map((lesson) => [lesson.id, lesson.minutes]));
+    const level = new Map([...AI_TASKS, ...BANK_CARDS].map((task) => [task.id, task.difficulty]));
+    const problem = { easy: 15, medium: 30, hard: 48 };
+    for (const course of AI_COURSES) {
+      let total = 0;
+      for (const module of course.levels.flatMap((entry) => entry.modules)) {
+        expect(module.taskIds?.length ?? 0, `${course.id}: ${module.title}`).toBeGreaterThan(0);
+        for (const id of module.lessonIds) total += minutes.get(id) ?? 0;
+        for (const id of module.taskIds ?? []) total += problem[level.get(id) ?? "medium"];
+      }
+      const told = AI_COURSES_INFO[course.id as keyof typeof AI_COURSES_INFO].hours;
+      expect(Math.abs(told - total / 60), `${course.id}: ${total / 60} hours`).toBeLessThan(2);
+    }
+  });
+});
 
 describe("the notes", () => {
   it("match their text files: run `pnpm gen:ai` after changing one", () => {

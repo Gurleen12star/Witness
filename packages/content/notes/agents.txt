@@ -258,6 +258,7 @@ And look at the numbers: if 99% of a kind of question get a yes, raise the limit
 = Attention is scarce. Spend it where a mistake hurts.
 
 # 9
+tasks: pb-agent-rounds
 ## 12 | More than one agent
 Several agents sound like a team. Often it's a team that talks more than it works. It pays in three cases:
 
@@ -379,7 +380,7 @@ Each week, read twenty traces from beginning to end, also good ones. You'll find
 = Look at steps and tool errors first.
 
 # 11 | Agents That Write Code | How coding assistants work, and how to get good work out of them.
-tasks:
+tasks: pb-apply-edit
 ## 12 | Inside a coding agent
 It has surprisingly few tools: search files, read, change, run a command. The strength is in the loop: it changes something, **runs the tests**, reads the error, and tries again. That's why it works better on code than on most other things: the world answers at once whether it was right.
 
@@ -449,6 +450,7 @@ In interviews, you're more and more often allowed to use an assistant. They don'
 = Tests only know the cases somebody thought of.
 
 # 12 | Shipping an Agent | From a demo to something people rely on.
+tasks: pb-earn-trust
 ## 12 | Small first, and in a safe order
 A demo needs one good day. A product needs a thousand normal ones. Don't start by letting it do everything alone:
 

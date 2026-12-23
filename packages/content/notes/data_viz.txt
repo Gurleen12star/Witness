@@ -64,6 +64,7 @@ About 8% of men see red and green as nearly the same. So never let colour carry 
 = The value has two sides and a middle that means something.
 
 # 5
+tasks: pb-tile-change
 ## 12 | A Dashboard Answers Questions
 Most dashboards show everything that was easy to count. A good one begins with a person: who opens it, when, and what do they do afterwards? “The shop manager, at 9 in the morning, decides whom to call.”
 
@@ -185,6 +186,7 @@ Show the chart to someone for five seconds and take it away. Ask what they saw. 
 = It's also among those with the most people and vehicles. Totals mostly show size.
 
 # 7
+tasks: pb-one-to-colour
 ## 12 | One Chart, One Sentence
 A report isn't the diary of your work. It answers a question. Start with the **answer**, then show why it's true, then say what should happen.
 
@@ -247,6 +249,7 @@ When someone asks what you don't know, say “I don't know, I'll tell you tomorr
 = If only one sentence gets through, it should be that one.
 
 # 8
+tasks: pb-thin-line
 ## 11 | When a Chart Should Move
 Interaction is worth it if the reader has questions you can't know: “And my city?” It isn't, if it only hides what you should have decided. Most people never click.
 
@@ -309,6 +312,7 @@ Boxes with counts also show what dots hide: where a thousand of them lie on top 
 = The first 1,000 may be special in some way. Boxes keep the whole shape.
 
 # 9
+tasks: pb-doubt-band
 ## 12 | Draw the Doubt
 “Sales next month: 540” will be wrong. “Between 480 and 610” can be right. Show the range, and people plan for it.
 
@@ -368,6 +372,7 @@ And always give the base: “doubles your risk” may mean from 1 to 2 in a mill
 = From 1 to 2 in a million hardly matters. From 20% to 40% does.
 
 # 10 | A Chart Clinic | Bad charts on the table: what's wrong, and how to repair them.
+tasks: pb-lie-factor
 ## 12 | Seven Charts to Repair
 Take any chart and go through the same list. It takes a minute and finds nearly everything.
 

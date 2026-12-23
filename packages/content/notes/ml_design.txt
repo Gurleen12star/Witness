@@ -55,7 +55,7 @@ print("offline:", best_offline, "| within the guard:", safe)
 = The list got better at foretelling what they'd do without it.
 
 # 3
-tasks:
+tasks: pb-skewed
 ## 13 | Where does the data come from?
 A design without data is a drawing. Go through it: which events do we have, how do they become labels, and what's missing?
 
@@ -118,7 +118,7 @@ Two sentences that belong into every answer:
 = Working them out later gives slightly other values: skew.
 
 # 4
-tasks:
+tasks: pb-feed-mix
 ## 14 | A feed for 20 million people
 Walk through one design from end to end. The task: ten videos on the start page, 200 ms, fresh within minutes.
 
@@ -297,7 +297,7 @@ The trade everyone asks about: **fits best** or **sells best**? If only sales co
 = Each person compares both lists at once, without knowing it.
 
 # 7
-tasks:
+tasks: pb-index-size
 ## 13 | An assistant over your documents
 “Design an assistant for our 5,000 employees that answers from internal documents.” Begin with the questions only this case has:
 
@@ -422,7 +422,7 @@ print(f"fallback used in {(features > timeout).mean():.1%} of calls")
 = The user gets a slightly poorer answer, quickly.
 
 # 9
-tasks:
+tasks: pb-worth-a-look
 ## 12 | There's no right answer
 A design round isn't looking for **the** solution. It's looking for someone who sees two ways, says what each costs, and chooses for a reason.
 
@@ -476,7 +476,7 @@ What costs points: talking for ten minutes without a pause; hiding what you don'
 = You show how you think, whichever way it comes out.
 
 # 10 | Three Designs, Start to Finish | Short, complete answers to compare your own with.
-tasks:
+tasks: pb-latency-path
 ## 13 | Arrival times and spam
 **“When will my food arrive?”** Predict a *range*: preparing, waiting for a rider, riding. Three small models beat one, since each has other causes and another owner. Being late annoys more than being early, so learn the 80% quantile. Data: every past order with its times. Fresh within a minute: open orders in the kitchen, rain, riders nearby. Fallback: the usual time for this shop and hour.
 

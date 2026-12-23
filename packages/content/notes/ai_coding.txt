@@ -74,7 +74,7 @@ print(first_object('Sure! {"tool": "find", "args": {"size": 2}} Anything else?')
 = The top one is what has to be closed next.
 
 # 3
-tasks:
+tasks: pb-own-number
 ## 12 | What does this print?
 A favourite in online tests: ten lines of Python, no computer, “what comes out?” Nearly all of them play with four ideas. First: **names and things**.
 
@@ -370,7 +370,7 @@ What to say aloud: the shapes (batch, words, size); why √d; why −∞ **befor
 = If they stay the same, nothing leaks from the future.
 
 # 7
-tasks:
+tasks: pb-fit-line
 ## 13 | Eight mistakes in a training loop
 A round that's becoming common: “This training runs, and learns badly. Find out why.” You get 60 lines. Nobody expects you to stare until you see it. Go through a list:
 
@@ -499,7 +499,7 @@ You'll meet the same in many forms: JSON that arrives in bits, words cut in two,
 = Once shown, you can't take them back.
 
 # 9
-tasks:
+tasks: pb-run-plan
 ## 14 | An agent in 60 minutes
 “Build a small agent with three tools. Here's a function that plays the model. You have an hour.” A machine coding round. Plan it aloud:
 

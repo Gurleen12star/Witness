@@ -365,6 +365,7 @@ Change things in an order that always leaves a way back: first send the new fiel
 = In the middle of it, everybody hopes that it will get better in a minute.
 
 # 9
+tasks: pb-answer-cache
 ## 12 | What's different with language models
 You didn't train the model, you can't look inside, it answers a little differently each time, and the provider changes it. What you **do** own: prompts, the documents, the tools, the settings. So that's what gets versions, tests and a rollout.
 
@@ -422,6 +423,7 @@ Quality has to be watched too: let a judge mark 1% of answers, look at thumbs do
 = A report tells you about it on the first of the month.
 
 # 10
+tasks: pb-suspect-change
 ## 13 | It's broken. What now?
 The phone rings at 21:40: “All prices are 0.” What do good teams do?
 

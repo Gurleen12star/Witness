@@ -72,6 +72,7 @@ for r in rows:
 = The search does its job. The loss happens afterwards.
 
 # 5
+tasks: pb-teach-answers
 ## 12 | Should you fine-tune at all?
 Fine-tuning sounds like the professional thing to do. Most of the time, it's the expensive one. Ask first what's missing:
 
@@ -194,6 +195,7 @@ One thing at a time, with a reason first. “Is this a good answer?” gives you
 = With 100 questions, 58 is about 1.6 standard errors from even. And one lost safety case may outweigh ten nicer answers.
 
 # 7
+tasks: pb-picture-tokens
 ## 12 | Pictures, sound and words
 A **multimodal** model turns a picture into tokens, puts them beside the words, and reads both together. A photo costs as much as several hundred to a few thousand words.
 
@@ -251,6 +253,7 @@ For pictures and voices that you make, say so. Never copy somebody's voice or fa
 = As soon as something can be heard, they wait patiently.
 
 # 8
+tasks: pb-preference-loss
 ## 12 | Why it does what you ask
 A freshly pretrained model goes on writing: ask it a question, and it may answer with five more questions. Two steps make it an assistant. First examples of good answers. Then **preferences**: people compare two answers, and the model learns to give the kind they prefer (RLHF, DPO).
 

@@ -78,7 +78,7 @@ export type AiCourseInfo = {
   title: string;
   /** One line on what it gives the student. */
   blurb: string;
-  /** Hours to take it in full. */
+  /** Hours for all its lessons and problems; a test keeps it close to the content. */
   hours: number;
   /** Courses that should come first. */
   needs: AiCourseId[];
@@ -91,7 +91,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   python_zero: {
     title: "Python From the First Line",
     blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
-    hours: 22,
+    hours: 30,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -99,7 +99,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Developer Tools: Terminal, Git and APIs",
     blurb:
       "The terminal, Git, virtual environments, notebooks and calling an API like a developer.",
-    hours: 14,
+    hours: 8,
     needs: ["python_zero"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -107,7 +107,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Python for Data and ML",
     blurb:
       "The Python you actually use in data work: clean functions, collections, files and classes.",
-    hours: 24,
+    hours: 12,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -115,35 +115,35 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Maths for Machine Learning",
     blurb:
       "Vectors, matrices, derivatives and gradients, felt through sliders before they're written down.",
-    hours: 28,
+    hours: 16,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   stats_ml: {
     title: "Probability and Statistics",
     blurb: "Distributions, sampling, estimation and testing, so you can tell a signal from noise.",
-    hours: 24,
+    hours: 13,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   sql_ds: {
     title: "SQL for Data",
     blurb: "Questions asked of real tables: joins, grouping, window functions and cohorts.",
-    hours: 16,
+    hours: 11,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
   data_analysis: {
     title: "Data Analysis with NumPy and pandas",
     blurb: "Load, clean, reshape and explore a messy dataset until it tells you something true.",
-    hours: 30,
+    hours: 11,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   data_viz: {
     title: "Visualisation and Storytelling",
     blurb: "Charts that answer a question at a glance, and a story a manager can act on.",
-    hours: 14,
+    hours: 10,
     needs: ["data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -151,56 +151,56 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Machine Learning",
     blurb:
       "Regression to ensembles, built from scratch first, then with scikit-learn, judged on held-out data.",
-    hours: 48,
+    hours: 17,
     needs: ["maths_ml", "stats_ml", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },
   dl: {
     title: "Deep Learning",
     blurb: "Neural networks and backprop in NumPy, then PyTorch: CNNs, sequences and attention.",
-    hours: 44,
+    hours: 18,
     needs: ["ml"],
     tracks: ["ai_ml"],
   },
   nlp: {
     title: "Natural Language Processing",
     blurb: "From bag of words to transformers: embeddings, language models and how LLMs read.",
-    hours: 32,
+    hours: 12,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   cv: {
     title: "Computer Vision",
     blurb: "Images as numbers, convolutions, classifiers and detectors, trained on a free GPU.",
-    hours: 28,
+    hours: 12,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   genai: {
     title: "Generative AI and LLMs",
     blurb: "Tokens, prompting, fine-tuning ideas, retrieval and how to judge what a model writes.",
-    hours: 26,
+    hours: 14,
     needs: ["nlp"],
     tracks: ["ai_ml"],
   },
   agents: {
     title: "AI Engineering and Agents",
     blurb: "Ship LLM apps: RAG, tool use, agent loops, evaluation, guardrails and cost.",
-    hours: 30,
+    hours: 15,
     needs: ["genai"],
     tracks: ["ai_ml"],
   },
   mlops: {
     title: "MLOps and LLMOps",
     blurb: "Reproducible training, serving, CI/CD, monitoring and drift, on free real tools.",
-    hours: 32,
+    hours: 12,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
   },
   time_series: {
     title: "Time Series and Forecasting",
     blurb: "Trends, seasonality and forecasts that hold up next month, not just on last year.",
-    hours: 18,
+    hours: 9,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -208,7 +208,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   recsys: {
     title: "Recommender Systems",
     blurb: "Collaborative filtering, embeddings and ranking: the systems behind every feed.",
-    hours: 18,
+    hours: 9,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -216,7 +216,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   rl: {
     title: "Reinforcement Learning",
     blurb: "Agents that learn by trying: bandits, value functions and policy gradients.",
-    hours: 22,
+    hours: 10,
     needs: ["dl"],
     tracks: ["ai_ml"],
     elective: true,
@@ -225,7 +225,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Data Engineering for ML",
     blurb:
       "Pipelines that arrive on time: batch, streaming, quality checks, Airflow, Spark and dbt.",
-    hours: 26,
+    hours: 8,
     needs: ["sql_ds", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -234,7 +234,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "LLMs From Scratch",
     blurb:
       "Build a small language model yourself: tokenizer, attention, training, sampling, tuning.",
-    hours: 34,
+    hours: 15,
     needs: ["nlp"],
     tracks: ["ai_ml"],
     elective: true,
@@ -242,7 +242,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   llm_eval: {
     title: "LLM Evaluation and Monitoring",
     blurb: "Prove an AI feature works: test sets, judges you can trust, tracing, cost and latency.",
-    hours: 20,
+    hours: 9,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,
@@ -250,7 +250,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ml_design: {
     title: "ML System Design",
     blurb: "Design feeds, fraud checks and search end to end, the way interviews ask for it.",
-    hours: 22,
+    hours: 9,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -258,7 +258,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_safety: {
     title: "AI Safety and Responsible AI",
     blurb: "Prompt injection, privacy, bias and guardrails: ship AI that people can trust.",
-    hours: 16,
+    hours: 9,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,
@@ -267,7 +267,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Cloud, Docker and DevOps for AI",
     blurb:
       "Containers, Kubernetes, CI/CD, monitoring and the cloud, taught for people who ship models.",
-    hours: 26,
+    hours: 9,
     needs: ["dev_tools"],
     tracks: ["ai_ml"],
     elective: true,
@@ -275,7 +275,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   dl_ops: {
     title: "Deep Learning Ops",
     blurb: "GPU memory, multi-GPU training, quantisation and fast serving for big models.",
-    hours: 24,
+    hours: 9,
     needs: ["dl", "mlops"],
     tracks: ["ai_ml"],
     elective: true,
@@ -283,7 +283,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_pm: {
     title: "AI Product Management",
     blurb: "Decide where AI helps, set launch limits, count the cost and write the proposal.",
-    hours: 16,
+    hours: 8,
     needs: [],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -292,7 +292,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Coding Rounds for AI Roles",
     blurb:
       "The coding asked in AI interviews: arrays to k-means, broken training loops and agents.",
-    hours: 24,
+    hours: 10,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

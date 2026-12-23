@@ -179,7 +179,7 @@ What helps, in this order: better **data** on those who are missing; look at the
 = Equal errors and an equal meaning of the score exclude each other then.
 
 # 5
-tasks:
+tasks: pb-safe-link
 ## 12 | Walls around the model
 A model is polite and gullible. So put checks before and behind it, in ordinary code.
 
@@ -238,7 +238,7 @@ Measure **both**: what bad gets through, and what good gets stopped. For the sec
 = The number of blocked messages doesn't say how many were rightly blocked.
 
 # 6
-tasks:
+tasks: pb-approval-match
 ## 12 | A person in the loop, really
 “A person checks it.” Do they? If the model is right 98 times in a row, nobody looks closely at number 99. It's called automation bias, and it hits experts as well.
 
@@ -304,7 +304,7 @@ And write it down: who decided, what the model said, whether they followed it. I
 = Test it: mix in cases with a known mistake.
 
 # 7
-tasks:
+tasks: pb-attack-table
 ## 13 | Attack it yourself
 Someone will try to break your system. Better it's you, before the launch. **Red teaming** means: a day on which people do nothing but try to make it misbehave.
 
@@ -371,7 +371,7 @@ Let models attack too: they invent a thousand wordings in an hour. People still 
 = Tries are free for them.
 
 # 8
-tasks:
+tasks: pb-reason-codes
 ## 12 | A reason people can use
 “The model gave you 0.38.” That's no reason. A person who's refused wants to know: why, is it right, and what can I do?
 
@@ -428,7 +428,7 @@ All three reasons sound the same, also the wrong one. What it really does shows 
 = If the answer stays, sentence 3 wasn't the reason.
 
 # 9
-tasks:
+tasks: pb-incident-times
 ## 12 | Before it goes out
 An hour together before the launch, with people who didn't build it, saves weeks. One page, eight questions:
 
@@ -492,7 +492,7 @@ So the best preparation is boring: a switch that anyone on call may press, a but
 = Every further minute, someone may follow the advice.
 
 # 10 | Safety Around the World and Around You | Rules, copyright, deepfakes and the people who are left out.
-tasks:
+tasks: pb-consent
 ## 12 | Whose work is it?
 Models learned from what people wrote, drew and sang. May they? Courts and parliaments are still arguing, and the answer differs from country to country. What you can do today:
 

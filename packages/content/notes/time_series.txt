@@ -249,6 +249,7 @@ Whichever you take, for day 5 you may only use columns that are 5 days old or ol
 = On the day you make the forecast, nothing later exists.
 
 # 6
+tasks: pb-split-total
 ## 12 | Ten thousand series
 A shop chain has 200 shops and 5,000 products: a million series. Nobody tunes a million ARIMAs. Train **one** model on all of them, with shop and product as columns. It learns “ice cream sells in May” from all shops, and can say something about a shop that opened last week.
 
@@ -304,7 +305,7 @@ It works along **time** as well: days add up to weeks, and weekly forecasts are 
 = Everybody then plans with the same numbers, and each forecast helps the others.
 
 # 7
-tasks:
+tasks: pb-windows
 ## 12 | When networks pay
 For one series with 300 points, a network is a cannon for a sparrow. It pays with **many** series, long ones, many inputs, and patterns that repeat across them.
 

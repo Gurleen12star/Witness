@@ -262,7 +262,7 @@ print(attempt(step, tries=4))
 = What doesn't run can't fail. Watch whether the result is there.
 
 # 6
-tasks:
+tasks: pb-dbt-select
 ## 12 | SQL with good manners
 Transformations in SQL often end as 40 queries that call each other, with nobody daring to touch them. **dbt** brings the habits of software: each table is one file with a `SELECT`, in Git, with tests and a description.
 

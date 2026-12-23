@@ -119,6 +119,7 @@ With **bf16** you need none of that. So: if your card can do it, and all newer o
 = bf16 reaches as far down as fp32, so small gradients don't vanish.
 
 # 4
+tasks: pb-workers-needed
 ## 12 | The hungry GPU
 A card for ₹200 an hour that waits 60% of the time for the next batch is an expensive heater. Look first: `nvidia-smi` shows how busy it is. If that number jumps between 0 and 100, it's waiting.
 
@@ -345,7 +346,7 @@ On a **narrow** task, the student often gets close to the teacher. On everything
 = It gives up breadth for speed.
 
 # 8
-tasks:
+tasks: pb-export-gap
 ## 12 | Out of the notebook
 PyTorch is made for trying things out. For serving, you want a fixed graph that a quick engine can run, also without Python: on a server, a phone, in the browser.
 
@@ -459,7 +460,7 @@ print("without:", first_word_ms(3000, 2500, False), "ms   with:", first_word_ms(
 = The beginning is read once and then used by everybody.
 
 # 10 | A Training Run From Plan to Report | Budget, first test, long run, and what to write down.
-tasks:
+tasks: pb-run-cost
 ## 12 | Before you press start
 A long run costs money and days. Half an hour with a pencil decides whether they're wasted.
 

@@ -271,6 +271,7 @@ Reading 5 words at once takes about as long as writing one. So let a small model
 = In a model that sees both ways, every new word would change all of them.
 
 # 8
+tasks: pb-lora-merge
 ## 13 | Change little: LoRA by hand
 A trained matrix W has 4096 × 4096 numbers. To teach the model your style, you don't need to move all 16 million. **LoRA** freezes W and learns two thin matrices beside it.
 
@@ -395,6 +396,7 @@ For maths and code, nobody has to have a taste: the answer is right, or the test
 = It solved the problem you set, and not the one you meant.
 
 # 10 | Your Model in Daily Use | Squeezing, saving and serving what you've built.
+tasks: pb-chat-template
 ## 12 | Fewer bits
 Your weights are stored in 32 bits. Most of that is precision nobody needs. In 8 bits, each weight becomes a whole number from −127 to 127, with one scale for the whole row.
 

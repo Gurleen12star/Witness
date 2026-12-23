@@ -63,6 +63,7 @@ Keep both. The first is for people, the second makes the server run exactly what
 = Your code didn't change, and still it breaks. A lock file prevents that.
 
 # 3
+tasks: pb-stale-cells
 ## 11 | Notebooks: Great for Looking, Bad for Keeping
 A notebook shows code, pictures and thoughts together. For trying things out, nothing is better. It has one trap: cells run in **your** order, and not from top to bottom.
 
@@ -128,6 +129,7 @@ In the notebook, put `%load_ext autoreload` and `%autoreload 2` into the first c
 = A function has clear inputs. A cell depends on everything that ran before it.
 
 # 4
+tasks: pb-commits-behind
 ## 12 | Save Points for Your Work
 `report_final_v3_really.py` is the poor man's Git. Git keeps every version, with a message, and lets you go back.
 
@@ -433,6 +435,7 @@ Pass the function that fetches as an argument, as above. In a test, a dictionary
 = Calls cost time and money, and tomorrow the data may be gone.
 
 # 8
+tasks: pb-run-cases
 ## 12 | Pytest in Ten Minutes
 Put functions named `test_…` into files named `test_….py`, and run `pytest`. It finds them, runs them, and shows for each failure what was expected and what came.
 
@@ -510,6 +513,7 @@ You can't test that accuracy is 0.87. You can test:
 = A test that uses the real date fails one day without any change to the code.
 
 # 9
+tasks: pb-who-breaks
 ## 12 | Finding Your Way in Strange Code
 In your first job, you'll read ten lines for each one you write. Don't begin with the first file. Begin with a **question**: what happens when someone presses “Pay”?
 
@@ -574,6 +578,7 @@ An assistant writes 200 lines in ten seconds, and they look good. They're strang
 = Most strange lines repair something that once really happened.
 
 # 10 | Your Own Small Web Service | Put a function behind an address, and let others call it.
+tasks: pb-match-route
 ## 12 | A Function with an Address
 You've written a function that guesses a price. How can the app of a colleague use it? Give it an address: a small web service.
 

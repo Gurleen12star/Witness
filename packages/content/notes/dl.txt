@@ -391,6 +391,7 @@ print(f"{parameters(768, 12, 50257, 1024):,}")
 = Without positions, both are the same three words.
 
 # 10
+tasks: pb-noise-left
 ## 13 | Making something new
 A classifier goes from a picture to a word. A **generative** model goes the other way: from chance to a picture that could have been in your data.
 

@@ -261,6 +261,7 @@ print("one row further, 14 steps:", worth(14, 0, slip))
 = It takes its own slips into account.
 
 # 6
+tasks: pb-dqn-target
 ## 13 | A network in place of a table
 A game on a screen has more states than there are atoms. No table can hold them. So let a network look at the state and give a number for each action: a **deep Q-network**. In 2015, one learned dozens of Atari games from nothing but the pictures and the score.
 
@@ -435,6 +436,7 @@ And before you use it: how good would the new plan have been? Weigh each old cas
 = Where there's no data, the error is largest.
 
 # 9
+tasks: pb-group-advantage
 ## 12 | Teaching a language model by reward
 A language model picks one word after the other: a **policy**. The state is the text so far, the action is the next word. The reward comes at the end: was the answer good?
 
@@ -488,7 +490,7 @@ What came out surprised many: rewarded only for right results, models began by t
 = Only where some tries are better than others is there anything to strengthen.
 
 # 10 | Reinforcement Learning in the Real World | Where it's used, where it isn't, and how to try it safely.
-tasks:
+tasks: pb-off-policy
 ## 12 | Do you need it?
 RL is wonderful, and mostly the wrong tool. Ask in this order:
 
