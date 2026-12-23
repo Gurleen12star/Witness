@@ -441,7 +441,7 @@ export function PlaygroundScreen({ round, session, update }: ScreenProps) {
           className="min-w-0 overflow-hidden rounded-2xl border border-line"
         >
           <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
-            <h2 className="text-[0.9375rem] font-semibold">What the model is given</h2>
+            <h2 className="text-[0.9375rem] font-semibold">What goes in</h2>
             <button
               type="button"
               className={primaryButton}
@@ -459,7 +459,7 @@ export function PlaygroundScreen({ round, session, update }: ScreenProps) {
           <h2 className="text-[0.9375rem] font-semibold">What happens</h2>
           {shown.length === 0 ? (
             <p className="mt-3 text-[0.9375rem] text-muted">
-              Press Run. Before you do, guess: which tool will it use first?
+              Press Run. Before you do, guess what will come out, and where it goes wrong.
             </p>
           ) : (
             <ol className="mt-3 grid gap-0" aria-live="polite">

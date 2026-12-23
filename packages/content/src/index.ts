@@ -84,6 +84,7 @@ export { AI_COURSES, AI_PREFIX, AI_LESSONS, AI_TASKS } from "./ai/index.js";
 export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
 export * from "./ai/role-paths.js";
+export { MEANWHILE } from "./ai/meanwhile.js";
 export * from "./ai/company-check.js";
 export {
   isLabModuleId,
@@ -92,6 +93,7 @@ export {
   labCard,
   type LabCard,
   type LabShelfId,
+  LAB_NEWER,
 } from "./ai/labs/cards.js";
 export { SIM_CARDS } from "./sim/generated/cards.js";
 export { SIM_MODULE } from "./sim/kit.js";

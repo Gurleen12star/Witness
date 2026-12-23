@@ -1,10 +1,19 @@
+import { LAB_CARDS, MEANWHILE, SIM_CARDS } from "@witness/content";
 import { AI_COURSES_INFO, prerequisitesOf, type AiCourseId, type Course } from "@witness/shared";
 import { useId, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { JourneyMap } from "@/features/dashboard/JourneyMap";
 import { Panel, Ring } from "@/features/dashboard/parts";
 import { Monogram } from "./cards";
-import { courseById, courseProgress, lessonsById, tasksById, type AiRoute } from "./model";
+import {
+  courseById,
+  courseProgress,
+  lessonsById,
+  plainClick,
+  searchFor,
+  tasksById,
+  type AiRoute,
+} from "./model";
 import { Arrow, DoneMark, Tag, ViewHead } from "./parts";
 import { StepLink } from "./StepLink";
 import { DIFFICULTY_TONE, primaryButton } from "./styles";
@@ -88,7 +97,9 @@ export function CourseView({
           </StepLink>
         )}
         <p className="text-[0.875rem] text-muted tabular-nums">
-          {p.finished} of {p.total} steps done, about {info.hours} hours
+          {p.total > 0
+            ? `${p.finished} of ${p.total} steps done, about ${info.hours} hours`
+            : "These lessons are being written. Until then, the Lab modules and rounds below teach much of it."}
         </p>
         {needs.length > 0 && (
           <p className="flex min-w-0 flex-wrap items-center gap-2 text-[0.8125rem] text-muted">
@@ -228,6 +239,7 @@ function ModuleRow({
             )}
           </button>
         </h3>
+        {!module.ready && <Meanwhile id={module.id} onNavigate={onNavigate} />}
         {module.ready && (
           <div id={list} className="module-steps" data-open={open} inert={!open}>
             <ul className="min-h-0 overflow-hidden">
@@ -277,5 +289,42 @@ function ModuleRow({
         )}
       </Panel>
     </li>
+  );
+}
+
+/** What already teaches part of a module that isn't written yet. */
+function Meanwhile({ id, onNavigate }: { id: string; onNavigate: (route: AiRoute) => void }) {
+  const found = MEANWHILE[id];
+  if (!found) return null;
+  const links = [
+    ...found.labs.flatMap((lab) => {
+      const card = LAB_CARDS.find((entry) => entry.id === lab);
+      return card ? [{ kind: "Lab", title: card.title, to: { tab: "lab", lab } as AiRoute }] : [];
+    }),
+    ...found.rounds.flatMap((round) => {
+      const card = SIM_CARDS.find((entry) => entry.id === round);
+      return card
+        ? [{ kind: "Round", title: card.title, to: { tab: "simulation", round } as AiRoute }]
+        : [];
+    }),
+  ];
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pb-5">
+      <span className="text-[0.8125rem] text-muted">Learn it here meanwhile:</span>
+      {links.map((link) => (
+        <a
+          key={link.title}
+          href={searchFor(link.to)}
+          onClick={(event) => {
+            if (!plainClick(event)) return;
+            event.preventDefault();
+            onNavigate(link.to);
+          }}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 text-[0.8125rem] font-medium transition-colors hover:border-ink"
+        >
+          <span className="text-muted">{link.kind}</span> {link.title}
+        </a>
+      ))}
+    </div>
   );
 }

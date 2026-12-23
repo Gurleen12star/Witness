@@ -59,9 +59,9 @@ export function ProgressTab({
           <HoverHeading className="mb-4 text-[1.125rem] font-semibold">
             Your roadmap, course by course
           </HoverHeading>
-          <ul className="grid gap-3">
+          <ul className="grid min-w-0 gap-3">
             {courses.map(({ planned, course, p }) => (
-              <li key={course.id}>
+              <li key={course.id} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => onNavigate({ tab: "learn", course: planned.id })}

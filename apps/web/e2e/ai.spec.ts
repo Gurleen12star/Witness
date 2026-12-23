@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Witness AI in the preview build: the questionnaire builds a plan, every tab and view opens
  * without errors, passes WCAG 2.2 AA in both themes and never spills sideways, labs respond to
- * their sliders, and problems open in the LeetCode-style room.
+ * their sliders, problems open in the coding workspace, and drills, papers, rounds and the company
+ * check work from start to end.
  */
 
 const PLAN = {
@@ -118,7 +119,7 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
     .first()
     .click();
   await expect(next).toBeDisabled();
-  await page.getByRole("radio", { name: "Natural language processing" }).click();
+  await page.getByRole("radio", { name: /Natural Language Processing/i }).click();
   await next.click();
   await page
     .locator("label")
@@ -159,13 +160,15 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
   await expectNoSidewaysScroll(page, "roadmap reveal");
   await page.getByRole("button", { name: "Go to my dashboard" }).click();
 
-  await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
-  await expect(page.getByText("Next lesson in Natural language processing")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+  ).toBeVisible();
+  await expect(page.getByText(/Continue in Natural Language Processing/i)).toBeVisible();
   expect(problems).toEqual([]);
 });
 
 test("every tab and view opens cleanly in both themes", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   await withPlan(page);
   const problems = collectProblems(page);
   const views = [
@@ -176,8 +179,21 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=roadmaps", "roadmaps"],
     ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
     ["?tab=practice", "practice"],
-    ["?tab=practice&task=ai-nlp-1-easy", "a problem"],
-    ["?tab=interview", "interview"],
+    ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
+    ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
+    ["?tab=learn&course=llm_scratch", "a course being written"],
+    ["?tab=practice&view=drills", "drills"],
+    ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
+    ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
+    ["?tab=practice&view=papers", "papers"],
+    ["?tab=simulation", "simulations"],
+    ["?tab=simulation&round=sim-next-word", "a round's lobby"],
+    ["?tab=lab", "the lab"],
+    ["?tab=lab&lab=lab-gradient-descent", "a lab module"],
+    ["?tab=hiring", "role paths"],
+    ["?tab=hiring&role=ml_engineer", "a role path"],
+    ["?tab=hiring&view=check", "the company check"],
+    ["?tab=hiring&view=companies", "companies"],
     ["?tab=interview&company=flipkart", "a company sheet"],
     ["?tab=interview&topic=llm", "a topic sheet"],
     ["?tab=practice&project=patterns", "a project"],
@@ -188,7 +204,7 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     for (const [query, name] of views) {
       await page.goto(`ai/${query}`);
-      await expect(page.locator("[data-view-heading]").first()).toBeVisible();
+      await expect(page.locator("h1").first()).toBeVisible();
       await page.waitForTimeout(1100); // Let entrance animations settle before contrast checks.
       await expectNoSidewaysScroll(page, `${name}, ${theme}`);
       await expectAccessible(page, `${name}, ${theme}`);
@@ -214,25 +230,23 @@ test("a lesson marks done and moves on", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/?tab=learn&lesson=ai-nlp-1-l1");
   await page.getByRole("button", { name: "Mark done and continue" }).click();
-  await expect(page.getByRole("heading", { name: "Bag of words" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Bag of Words/i })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
 });
 
-test("the problem room has the statement, a numbered editor and tests", async ({
-  page,
-  isMobile,
-}) => {
+test("a problem opens in the coding workspace, also from an old link", async ({ page }) => {
   await withPlan(page);
+  await page.goto("ai/?tab=practice");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await page.getByLabel("Search problems").fill("softmax");
+  await page.getByRole("link", { name: "Softmax With Temperature" }).click();
+  await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
+  await expect(page.getByRole("heading", { name: "Softmax With Temperature" })).toBeVisible();
+  await expect(page.getByText("Equal logits, equal chances").first()).toBeAttached();
+  await expectNoSidewaysScroll(page, "workspace");
   await page.goto("ai/?tab=practice&task=ai-gen-1-easy");
-  await expect(page.getByRole("heading", { name: "Softmax with temperature" })).toBeVisible();
-  await page.getByRole("tab", { name: "Hints" }).click();
-  await page.getByRole("button", { name: "Show hint 1" }).click();
-  await expect(page.getByText("Hint 1")).toBeVisible();
-  if (isMobile) await page.getByRole("button", { name: "Write the code" }).click();
-  await expect(page.getByText("Equal logits, equal chances")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit" })).toBeVisible();
-  await expectNoSidewaysScroll(page, "problem room");
+  await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
 });
 
 test("practice filters by stack, level and search", async ({ page }) => {
@@ -242,18 +256,18 @@ test("practice filters by stack, level and search", async ({ page }) => {
   await expect(rows.first()).toBeVisible();
   const all = await rows.count();
   expect(all).toBeGreaterThan(20);
-  await page.getByRole("radio", { name: "Natural language processing" }).click();
+  await page.getByRole("radio", { name: "Natural Language Processing" }).click();
   await expect(rows).toHaveCount(9);
   await page.getByLabel("Difficulty").selectOption("hard");
   await expect(rows).toHaveCount(3);
   await page.getByLabel("Search problems").fill("analog");
   await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText("Analogies by vector arithmetic");
+  await expect(rows.first()).toContainText(/Analogies by Vector Arithmetic/i);
 });
 
 test("interview sheets run a timed mock", async ({ page }) => {
   await withPlan(page);
-  await page.goto("ai/?tab=interview");
+  await page.goto("ai/?tab=hiring&view=companies");
   await expect(page.getByRole("button", { name: /Flipkart/ })).toContainText("Yours");
   await page.getByRole("button", { name: /^Statistics and experiments/ }).click();
   await page.getByRole("button", { name: "Mock interview" }).click();
@@ -262,23 +276,75 @@ test("interview sheets run a timed mock", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Next question" })).toBeVisible();
 });
 
-test("the track switch links the dashboard and the AI page both ways", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "The switch sits in the dashboard bar from tablet width up.");
+test("the track switch links the dashboard and the AI page both ways", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/");
-  await page
-    .getByRole("navigation", { name: "Tracks" })
-    .getByRole("link", { name: /Data science|Data/ })
-    .click();
-  await expect(page.getByRole("link", { name: /Data science|Data/ })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  await page.getByRole("button", { name: /^Track/ }).click();
+  await page.getByRole("link", { name: /Full stack/i }).click();
+  await page.waitForURL(/\/dashboard\//);
   await page.goto("ai/?tab=learn");
-  await expect(page.getByRole("heading", { name: "Data science courses" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    /AI and Machine Learning Courses/i,
+  );
+});
+
+test("a drill marks a number, and a paper marks itself", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=practice&view=drills&drill=hand-recall");
+  await page.getByLabel(/^Your answer/).fill("7");
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Not quite" })).toBeVisible();
+  await page.goto("ai/?tab=practice&view=papers&paper=internship-1");
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await page.getByRole("button", { name: "Hand in" }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("0 of 13 Right");
+  await expectNoSidewaysScroll(page, "a paper's review");
+  await expectAccessible(page, "a paper's review");
+});
+
+test("the company check turns an advert into a plan that's still there tomorrow", async ({
+  page,
+}) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=hiring&view=check");
+  await page.getByRole("button", { name: "Make my plan" }).click();
+  await expect(page.getByRole("alert")).toContainText("Paste the whole advert");
+  await page
+    .getByLabel("The advert")
+    .fill(
+      "Data Analyst. You write SQL every day, build dashboards in Power BI and explain to our lending team why a number moved. Python is a plus.",
+    );
+  await page.getByRole("button", { name: "Make my plan" }).click();
+  await expect(page.getByLabel("Role", { exact: true })).toHaveValue("data_analyst");
+  await page.getByRole("checkbox").first().click();
+  await expect(page.getByText(/1 of \d+ things done/)).toBeVisible();
+  await page.waitForTimeout(900);
+  await expectAccessible(page, "a company plan");
+  await expectNoSidewaysScroll(page, "a company plan");
+  await page.reload();
+  await expect(page.getByText(/1 of \d+ things done/)).toBeVisible();
+});
+
+test("a practice round opens, saves the student's words and marks a written proposal", async ({
+  page,
+}) => {
+  await withPlan(page);
+  const problems = collectProblems(page);
+  await page.goto("ai/?tab=simulation&round=sim-should-this-be-ai");
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByLabel("Your question to the client").fill("What do people ask when they call?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/When is it coming back/).first()).toBeVisible();
+  const screens = page.getByRole("navigation", { name: "Screens" }).first();
+  await screens.getByRole("button", { name: "Proposal" }).click();
+  await page
+    .getByRole("textbox")
+    .first()
+    .fill("Two of three callers ask when the power is back, and the control room table knows it.");
+  await expectNoSidewaysScroll(page, "a round");
+  await page.reload();
+  await expect(page.getByText(/continue|resume|carry on/i).first()).toBeVisible();
+  expect(problems).toEqual([]);
 });
 
 test("a project scores an uploaded predictions file", async ({ page }) => {
@@ -358,5 +424,7 @@ test("Witness can choose the roadmap from companies, level and timeline", async 
   await expect(page.getByText(/Witness chose it from your role/)).toBeVisible();
   await expect(page.getByText("Flipkart")).toBeVisible();
   await page.getByRole("button", { name: "Go to my dashboard" }).click();
-  await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Good (morning|afternoon|evening)/ }),
+  ).toBeVisible();
 });

@@ -367,10 +367,12 @@ function Room({
 
   /** Hands the round in: every test, hidden ones on the server, then the score. */
   const busyRef = useRef(false);
+  /** Set the moment it's handed in: the clock can ask again before the page has drawn the report. */
+  const handedIn = useRef(false);
   const { execute } = runner;
   const finish = useCallback(
     async (late: boolean) => {
-      if (busyRef.current || latest.current.finished) return;
+      if (busyRef.current || handedIn.current || latest.current.finished) return;
       busyRef.current = true;
       setAsking(false);
       setGrading(true);
@@ -432,6 +434,7 @@ function Room({
           factsTotal: round.question.client.length,
         };
         const score = scoreSim(work);
+        handedIn.current = true;
         keepResult(round.id, current.mode, score);
         update(
           () => ({
@@ -868,7 +871,14 @@ function ReadingCode({ round, files }: { round: SimRound; files: Files }) {
           ))}
         </select>
       </label>
-      <pre className="min-h-40 flex-1 overflow-auto rounded-xl border border-line bg-[var(--code-bg)] p-3 text-[0.8125rem] leading-relaxed [font-family:var(--font-code)]">
+      <pre
+        // Scrolls both ways, so it must be reachable with a keyboard.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        role="region"
+        aria-label={`${open}, to read`}
+        className="min-h-40 flex-1 overflow-auto rounded-xl border border-line bg-[var(--code-bg)] p-3 text-[0.8125rem] leading-relaxed [font-family:var(--font-code)]"
+      >
         {files[open as keyof Files]}
       </pre>
       <p className="text-[0.875rem]">

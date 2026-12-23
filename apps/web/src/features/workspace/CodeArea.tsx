@@ -1116,7 +1116,9 @@ function StatusBar({
       </span>
       {readOnly && <span>Read only</span>}
       <span className="ml-auto hidden sm:inline">{file ? `Ln ${line}` : ""}</span>
-      <span className="hidden sm:inline">Spaces: 2</span>
+      {file && !/\.go$/i.test(file) && (
+        <span className="hidden sm:inline">Spaces: {/\.(py|java|cs)$/i.test(file) ? 4 : 2}</span>
+      )}
       <span className="hidden md:inline">UTF-8</span>
       <span className="text-ink">{LANGUAGE_NAMES[language] ?? language}</span>
     </div>

@@ -313,7 +313,7 @@ export function Workbench({
       <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex h-10 shrink-0 items-stretch border-b border-line bg-surface">
           <div
-            role="tablist"
+            role="group"
             aria-label="Open files"
             className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]"
           >
@@ -329,8 +329,7 @@ export function Workbench({
                   )}
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={path === active}
+                    aria-current={path === active ? "true" : undefined}
                     onClick={() => setActive(path)}
                     className={`h-full pr-1.5 pl-3 text-[0.8125rem] whitespace-nowrap ${path === active ? "font-medium" : "text-muted"}`}
                   >
@@ -340,7 +339,7 @@ export function Workbench({
                     type="button"
                     aria-label={`Close ${path}`}
                     onClick={() => close(path)}
-                    className="mr-1.5 grid size-5 place-items-center rounded text-muted opacity-60 hover:bg-surface hover:text-ink hover:opacity-100"
+                    className="mr-1 grid size-6 place-items-center rounded text-muted hover:bg-surface hover:text-ink"
                   >
                     <svg
                       aria-hidden="true"
@@ -657,7 +656,7 @@ function Explorer({
               >
                 <FileIcon path={path} />
                 <span className="min-w-0 flex-1 truncate">
-                  {slash > 0 && <span className="opacity-60">{path.slice(0, slash + 1)}</span>}
+                  {slash > 0 && <span className="text-muted">{path.slice(0, slash + 1)}</span>}
                   {path.slice(slash + 1)}
                 </span>
                 {write.includes(path) ? (

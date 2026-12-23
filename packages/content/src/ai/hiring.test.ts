@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { checkCompany, companyPlan, PLAN_DAYS, SKILLS } from "./company-check.js";
 import { INTERVIEW_TOPICS } from "./interview.js";
 import { labCard } from "./labs/index.js";
+import { MEANWHILE } from "./meanwhile.js";
+import { AI_COURSES } from "./index.js";
+import { LAB_CARDS, LAB_NEWER } from "./labs/index.js";
 import { ROLE_PATHS } from "./role-paths.js";
 import { SIM_CARDS } from "../sim/index.js";
 
@@ -94,5 +97,31 @@ describe("the company check", () => {
             if (task.to.kind === "lab") expect(labCard(task.to.id)).toBeDefined();
         });
       }
+  });
+});
+
+describe("what stands in for unwritten modules", () => {
+  const modules = new Map(
+    AI_COURSES.flatMap((c) => c.levels.flatMap((l) => l.modules.map((m) => [m.id, m] as const))),
+  );
+  it("names real modules, labs and rounds, and never a module that's ready", () => {
+    for (const [id, found] of Object.entries(MEANWHILE)) {
+      expect(modules.get(id), id).toBeDefined();
+      expect(modules.get(id)?.ready, `${id} is written: take it off the list`).toBe(false);
+      expect(found.labs.length + found.rounds.length, id).toBeGreaterThan(0);
+      for (const lab of found.labs) expect(labCard(lab), lab).toBeDefined();
+      for (const round of found.rounds)
+        expect(
+          SIM_CARDS.some((card) => card.id === round),
+          round,
+        ).toBe(true);
+    }
+  });
+  it("lists newer ideas that are in the Lab", () => {
+    for (const entry of LAB_NEWER)
+      expect(
+        LAB_CARDS.some((c) => c.id === entry.id),
+        entry.id,
+      ).toBe(true);
   });
 });

@@ -150,7 +150,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
   }, []);
 
   // A new view's heading takes focus, so screen readers announce where they are.
-  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.role ?? ""}-${route.round ?? ""}-${route.mode ?? ""}-${route.lab ?? ""}-${route.view ?? ""}-${route.setup ? 1 : 0}`;
+  const key = `${route.tab}-${route.course ?? ""}-${route.lesson ?? ""}-${route.task ?? ""}-${route.company ?? ""}-${route.topic ?? ""}-${route.roadmap ?? ""}-${route.project ?? ""}-${route.role ?? ""}-${route.round ?? ""}-${route.mode ?? ""}-${route.lab ?? ""}-${route.view ?? ""}-${route.drill ?? ""}-${route.paper ?? ""}-${route.setup ? 1 : 0}`;
   // An old link to a problem opens it where problems live now.
   const oldTask = ready && route.task ? route.task : null;
   useEffect(() => {

@@ -376,3 +376,21 @@ export const LAB_CARDS: LabCard[] = [
 const byId = new Map(LAB_CARDS.map((entry) => [entry.id, entry]));
 export const labCard = (id: string): LabCard | undefined => byId.get(id);
 export const isLabModuleId = (id: string): boolean => byId.has(id);
+
+/**
+ * Newer ideas: what changed how models are built and run in the last few years, each with the
+ * reason people care about it now. Kept by hand, so it's a choice and not a ranking.
+ */
+export const LAB_NEWER: { id: string; why: string }[] = [
+  { id: "lab-kv-cache", why: "Why chatbots answer word by word without getting slower." },
+  {
+    id: "lab-mixture-of-experts",
+    why: "How very large models use only a part of themselves for each word.",
+  },
+  { id: "lab-preferences", why: "How a model that completes text became one that helps." },
+  { id: "lab-lora", why: "Why a student can now tune a large model on one graphics card." },
+  { id: "lab-quantization", why: "How a model that needed a server fits on a laptop." },
+  { id: "lab-mcp", why: "One plug for all tools, instead of a new connector for each." },
+  { id: "lab-multi-agent", why: "When several agents help, and when they only talk." },
+  { id: "lab-diffusion", why: "How pictures are made out of noise." },
+];

@@ -100,6 +100,12 @@ export function Report({
             </li>
           ))}
         </ul>
+        {results.length > 0 && !results.some((result) => result.hidden) && (
+          <p className="mt-4 text-[0.875rem] text-muted">
+            This preview has no server, so only the given tests ran. The real score also runs the
+            hidden ones.
+          </p>
+        )}
       </section>
 
       {(failing.length > 0 || missed.length > 0 || caught.length > 0) && (

@@ -1,4 +1,10 @@
-import { LAB_CARDS, LAB_SHELVES, type AiTrackState, type LabShelfId } from "@witness/content";
+import {
+  LAB_CARDS,
+  LAB_NEWER,
+  LAB_SHELVES,
+  type AiTrackState,
+  type LabShelfId,
+} from "@witness/content";
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Ring } from "@/features/dashboard/parts";
@@ -123,6 +129,7 @@ export function LabTab({
           Nothing matches “{query.trim()}”. Try a shorter word, or pick another shelf.
         </p>
       )}
+      {shelf === "all" && !search && <Newer done={done} onNavigate={onNavigate} />}
       {shown.map((entry) => (
         <section key={entry.id} aria-label={entry.title} className="grid min-w-0 gap-4">
           <div>
@@ -191,5 +198,55 @@ export function LabTab({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The newer ideas of the field, each with why it matters now. */
+function Newer({
+  done,
+  onNavigate,
+}: {
+  done: ReadonlySet<string>;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  return (
+    <section
+      aria-label="What's New in the Field"
+      className="grid min-w-0 gap-5 rounded-2xl border border-signal/40 bg-signal-soft p-5 sm:p-6"
+    >
+      <div>
+        <HoverHeading className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+          {"What's New in the Field"}
+        </HoverHeading>
+        <p className="mt-1 text-[0.9375rem]">
+          Ideas from the last few years that changed how models are built and run.
+        </p>
+      </div>
+      <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {LAB_NEWER.map(({ id, why }) => {
+          const card = LAB_CARDS.find((entry) => entry.id === id);
+          return card ? (
+            <li key={id} className="min-w-0">
+              <a
+                href={searchFor({ tab: "lab", lab: id })}
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  event.preventDefault();
+                  onNavigate({ tab: "lab", lab: id });
+                }}
+                className="dash-lift group flex h-full min-w-0 flex-col rounded-xl border border-line bg-canvas p-4"
+              >
+                <span className="font-semibold break-words">{card.title}</span>
+                <span className="mt-1 text-[0.875rem] text-pretty text-muted">{why}</span>
+                <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-[0.8125rem] font-medium text-signal">
+                  {done.has(id) ? "See it again" : "See it move"}
+                  <Arrow className="size-3.5" />
+                </span>
+              </a>
+            </li>
+          ) : null;
+        })}
+      </ul>
+    </section>
   );
 }
