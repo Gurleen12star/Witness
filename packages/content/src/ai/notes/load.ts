@@ -15,4 +15,11 @@ export const NOTE_FILES: Partial<Record<AiCourseId, () => Promise<{ LESSONS: Les
   cv: () => import("./text/cv.js"),
   genai: () => import("./text/genai.js"),
   agents: () => import("./text/agents.js"),
+  mlops: () => import("./text/mlops.js"),
+  time_series: () => import("./text/time_series.js"),
+  recsys: () => import("./text/recsys.js"),
+  rl: () => import("./text/rl.js"),
+  data_eng: () => import("./text/data_eng.js"),
+  llm_scratch: () => import("./text/llm_scratch.js"),
+  llm_eval: () => import("./text/llm_eval.js"),
 };

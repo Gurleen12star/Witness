@@ -1,0 +1,580 @@
+# 2
+tasks: pb-incremental
+## 12 | Run it twice, get it once
+Your job crashed at 3 a.m. after writing half of the rows. You start it again. Now half of the rows are in there twice, and nobody notices until the end of the month. A good job is **idempotent**: running it once or five times gives the same table.
+
+```run Run the bad way three times. What does the total say?
+table = [{"day": 1, "id": "a", "rupees": 100}]
+new = [{"day": 2, "id": "b", "rupees": 50}, {"day": 2, "id": "c", "rupees": 70}]
+
+def append(table, rows):
+    return table + rows
+
+def replace_day(table, rows, day):
+    return [r for r in table if r["day"] != day] + rows
+
+twice = lambda f: f(f(table))
+print("append twice: ", sum(r["rupees"] for r in twice(lambda t: append(t, new))))
+print("replace twice:", sum(r["rupees"] for r in twice(lambda t: replace_day(t, new, 2))))
+```
+
+- **Replace a whole piece**, mostly a day: delete it and write it, in one transaction.
+- **Or merge by key**: update what's there, insert what isn't (`INSERT … ON CONFLICT DO UPDATE`).
+- **All or nothing**: write to a side table first, check it, then swap.
+- The day is an **argument** of the job, never “today”. Then you can run any day again.
+
+? Why shouldn't a job use “today” inside?
+* You couldn't run last Tuesday again
+- It's slow
+- Dates are hard to read
+- Clocks are wrong
+= A failed Tuesday, repeated on Thursday, would load Thursday.
+
+## 12 | Only what's new
+Reading 200 million orders each night to find 50,000 new ones is waste. So remember how far you got: the **watermark**.
+
+```run Order 4 arrives late with the time 95. Is it ever loaded?
+source = [(1, 90), (2, 100), (3, 110)]          # id, changed at
+mark, loaded = 0, {}
+
+def load():
+    global mark
+    fresh = [r for r in source if r[1] > mark]
+    loaded.update(fresh)
+    mark = max([mark, *[t for _, t in fresh]])
+    return len(fresh)
+
+print("first run:", load(), "second run:", load())
+source.append((4, 95))
+source.append((2, 120))                         # order 2 was changed
+print("third run:", load(), "->", loaded)
+```
+Order 4 was written with an old time, and it's lost. So read a little **overlap**, such as the last hour again, and merge by key. Reading twice does no harm if the job is idempotent.
+
+- Use the time of the **last change** and not of the creation, or you'll miss changes.
+- **Deleted rows** leave no trace. Mark them as deleted, or compare the ids now and then.
+- **Change data capture** reads the database's own diary: every insert, change and delete, nearly at once.
+
+? Rows sometimes arrive an hour late. What do you do?
+* Read a bit of overlap and merge by key
+- Ignore them
+- Load everything each time
+- Wait a day
+= Overlap costs little, and merging removes the doubles.
+
+# 3
+tasks: pb-schema-change
+## 12 | Facts and dimensions
+The shop's database is built for selling: many small tables, quick single changes. For questions like “sales by city and month”, you build another shape: a large table of **facts** in the middle, and around it small ones that describe: the **dimensions**. It's called a star.
+
+- **Fact**: one row for each thing that happened. Numbers, and keys. `sales(day, shop_id, product_id, pieces, rupees)`.
+- **Dimension**: who, what, where. `shops(shop_id, city, size)`.
+
+```run Ask for sales by size of the shop. How many joins do you need?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE shops(shop_id INT, city TEXT, size TEXT);
+CREATE TABLE sales(day TEXT, shop_id INT, pieces INT, rupees INT);
+INSERT INTO shops VALUES (1,'Pune','large'),(2,'Pune','small'),(3,'Agra','small');
+INSERT INTO sales VALUES ('03-01',1,5,500),('03-01',2,1,90),('03-02',3,2,150),('03-02',1,4,380);
+""")
+print(db.execute("SELECT city, SUM(rupees) FROM sales JOIN shops USING (shop_id) GROUP BY city").fetchall())
+```
+
+The first question for every fact table: **what is one row?** One order, or one line of an order? Write it down. Mix both, and every sum is wrong.
+
+! Keep sums that add up: pieces and rupees do, a percentage doesn't. Store both numbers it's made of.
+
+? What do you decide first for a fact table?
+* What exactly one row stands for
+- Its name
+- Its colours
+- The number of columns
+= Everything else follows from it, and most wrong totals come from mixing levels.
+
+## 11 | Raw, clean, ready
+Don't jump from the source to the report in one step. Keep three layers:
+
+: Raw | Exactly as it came, never changed. If you find a mistake later, you can start again from here.
+: Clean | Types, names, no doubles, one meaning for each column.
+: Ready | Tables for a purpose: the sales star, the features for a model.
+
+```run A new rule: refunds count as minus. Which layers do you build again?
+raw = [{"ID": "1", "amt": "1,200", "st": "PAID"}, {"ID": "1", "amt": "1,200", "st": "PAID"}, {"ID": "2", "amt": "300", "st": "refunded"}]
+clean = {r["ID"]: {"id": int(r["ID"]), "rupees": int(r["amt"].replace(",", "")), "status": r["st"].lower()} for r in raw}
+ready = {"paid": sum(r["rupees"] for r in clean.values() if r["status"] == "paid")}
+print(list(clean.values()))
+print(ready)
+```
+The word **lakehouse** means: all three as files in cheap storage (Parquet), with a layer on top (Iceberg, Delta) that brings transactions, versions and quick filters, as a database would.
+
+- **Names** that everyone uses the same way: `_id`, `_at`, `_date`, `is_…`.
+- **One definition** of “active customer”, in one place, that all reports use.
+- Who may see what? Phone numbers belong into the raw layer behind a lock, and mostly nowhere else.
+
+? Why keep the raw data unchanged?
+* To build everything again when a rule was wrong
+- It's prettier
+- It's smaller
+- Laws demand it, always
+= Cleaning loses something. Only the raw data can bring it back.
+
+# 4
+tasks: pb-validate-rows
+## 12 | Checks at the door
+Bad data is like bad milk: the sooner you notice, the less you throw away. Check when it **comes in**, and once more before others use it.
+
+- **There?** Did anything arrive, and is it about as much as usual?
+- **Complete?** How many empty cells?
+- **Unique?** No id twice.
+- **Possible?** Age 0 to 120, a price above 0, a known city.
+- **Fits together?** Every order has a customer.
+- **Fresh?** How old is the newest row?
+
+```run Let only 20 rows arrive. Which check says something?
+rows = [{"id": i, "price": 100 + i, "city": "Pune"} for i in range(95)] + [{"id": 5, "price": -1, "city": None}]
+usual = 100
+
+checks = {
+    "about as many as usual": 0.7 * usual <= len(rows) <= 1.3 * usual,
+    "ids are unique": len({r["id"] for r in rows}) == len(rows),
+    "prices are positive": all(r["price"] > 0 for r in rows),
+    "at most 5% without a city": sum(r["city"] is None for r in rows) / len(rows) <= 0.05,
+}
+for name, fine in checks.items():
+    print("ok  " if fine else "FAIL", name)
+```
+The check for the **amount** is the most valuable one: half a file has no wrong rows, only missing ones.
+
+? A file with half of the rows comes in, each of them correct. Which check notices?
+* The one that compares the number of rows with the usual
+- The one for empty cells
+- The one for possible values
+- None can
+= What's missing shows only in the count.
+
+## 11 | Stop, or go on?
+A check fails. And now? Not every mistake should stop the whole night's work.
+
+- **Stop**: when the result would be wrong and people would act on it. Yesterday's table stays in place.
+- **Set aside**: put the bad rows into a side table, go on with the good ones, tell someone.
+- **Just warn**: when it's odd and not wrong.
+
+```run Raise the bad rows to 30 of 1,000. What should happen then?
+def decide(bad, total, stop_at=0.02):
+    share = bad / total
+    if share > stop_at:
+        return "STOP, keep yesterday's table"
+    return "set them aside and go on" if bad else "fine"
+
+for bad in (0, 3, 200):
+    print(bad, "bad rows:", decide(bad, 1000))
+```
+
+### Repair it at the source
+You can clean the same mistake every night for years. Or you talk to the team whose app sends it. A **data contract** is such an agreement: these columns, these types, this meaning, and a word **before** you change anything. Checked in their build, and not found in yours.
+
+! Never fix rows by hand in the ready table. The next run brings the mistake back, and nobody knows what you did.
+
+? A few rows out of a million have an impossible age. What fits?
+* Set them aside, go on, and tell the source
+- Stop everything
+- Say nothing
+- Invent an age
+= The report is right without them, and somebody gets to know.
+
+# 5
+tasks:
+## 12 | What must run first?
+Load orders, load customers, join, report. Some can run side by side, others must wait. An **orchestrator** such as Airflow, Dagster or Prefect knows the order, starts each step, tries again, and tells you when something fails.
+
+The plan is a graph without circles, a **DAG**.
+
+```run Let "orders" need "report". What happens?
+needs = {"report": ["join"], "join": ["orders", "customers"], "orders": [], "customers": [], "mail": ["report"]}
+
+def rounds(needs):
+    done, out = set(), []
+    while len(done) < len(needs):
+        ready = sorted(t for t in needs if t not in done and set(needs[t]) <= done)
+        if not ready:
+            return "a circle: nothing can start"
+        out.append(ready)
+        done |= set(ready)
+    return out
+
+print(rounds(needs))
+```
+
+```py In Airflow
+with DAG("shop", schedule="0 3 * * *", catchup=False):
+    orders, customers = load("orders"), load("customers")
+    [orders, customers] >> join() >> report() >> mail()
+```
+
+- **Small steps**: if the report fails, you don't load again.
+- The orchestrator should **start** work and not do it. Heavy computing belongs into the database or Spark.
+- A script with cron is fine for one job. It's the tenth one that needs more.
+
+? Why must there be no circle in the plan?
+* Then no step could ever be first
+- It would be too slow
+- Airflow has a limit
+- Circles are hard to draw
+= Each would wait for the other.
+
+## 12 | When it fails at night
+It will. The network hiccups, a file is late, a disk is full. What happens then is decided beforehand:
+
+: Try again | 3 times, with growing pauses. Most hiccups heal by themselves. Safe only if the step is idempotent.
+: Wait for it | Is the file there yet? Look every 5 minutes, and give up after 2 hours with a clear message.
+: Tell someone | Once, with a link to the log, and to somebody who can do something.
+: Catch up | Three days were missed: run them one by one, each with **its** date.
+
+```run Give the step 2 tries. Does it make it?
+def attempt(step, tries):
+    for i in range(1, tries + 1):
+        try:
+            return f"{step()} at try {i}"
+        except ConnectionError:
+            pass
+    return "gave up: call Asha"
+
+answers = iter([ConnectionError, ConnectionError, "loaded"])
+def step():
+    a = next(answers)
+    if isinstance(a, type):
+        raise a
+    return a
+print(attempt(step, tries=4))
+```
+
+### A promise with a time
+“The report is there by 8” is worth more than “the job runs at 3”. So watch the **result**: ring at 7:30 if it isn't there, whatever the reason. It also catches the job that never started, and that no error can tell you about.
+
+? Which failure does an alarm on errors never notice?
+* The job that didn't start at all
+- A wrong password
+- A full disk
+- A missing column
+= What doesn't run can't fail. Watch whether the result is there.
+
+# 6
+tasks:
+## 12 | SQL with good manners
+Transformations in SQL often end as 40 queries that call each other, with nobody daring to touch them. **dbt** brings the habits of software: each table is one file with a `SELECT`, in Git, with tests and a description.
+
+```text models/daily_sales.sql
+select order_day, city, sum(rupees) as rupees
+from {{ ref('clean_orders') }}
+join {{ ref('shops') }} using (shop_id)
+group by 1, 2
+```
+`ref` is the clever part. It puts in the right name (your test tables on your laptop, the real ones in the night), and from all the `ref`s, dbt knows the order.
+
+```run Add a model "mail" that needs "daily_sales". What's built if you change "shops"?
+import re
+
+models = {"clean_orders": "select * from raw", "shops": "select * from raw_shops",
+          "daily_sales": "select 1 from {{ ref('clean_orders') }} join {{ ref('shops') }}",
+          "top_cities": "select 1 from {{ ref('daily_sales') }}"}
+needs = {m: re.findall(r"ref\('(\w+)'\)", sql) for m, sql in models.items()}
+
+def after(changed):
+    hit = {changed}
+    while True:
+        more = {m for m, n in needs.items() if set(n) & hit} - hit
+        if not more:
+            return sorted(hit)
+        hit |= more
+
+print(needs["daily_sales"])
+print("after a change in clean_orders:", after("clean_orders"))
+```
+
+? What does dbt learn from `ref('…')`?
+* Which tables depend on which, and so the order
+- The size of the tables
+- The password
+- Who wrote it
+= The dependencies are in the code itself, so the plan is never out of date.
+
+## 11 | Tests and history
+Four tests take one line each and find most trouble: `unique`, `not_null`, `accepted_values`, `relationships`.
+
+```text models/schema.yml
+models:
+  - name: clean_orders
+    description: One row for each order. Refunds are separate rows.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: status
+        tests: [{ accepted_values: { values: [paid, refunded] } }]
+```
+
+A test is just a query that looks for **bad rows**. If it finds none, all is well:
+
+```run Write the test that every order has a known customer.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE orders(id INT, customer INT); CREATE TABLE customers(id INT);
+INSERT INTO orders VALUES (1, 10), (2, 11), (2, 99); INSERT INTO customers VALUES (10), (11);
+""")
+print("ids that come twice:", db.execute("SELECT id FROM orders GROUP BY id HAVING COUNT(*) > 1").fetchall())
+```
+
+**How is it built?** As a *view* (always fresh, worked out at each question), as a *table* (quick to read, new each night), or *incremental* (only add what's new; quick, and easier to get wrong). Start with views and tables. Go incremental only when it hurts.
+
+**Snapshots** keep what a row looked like before. Without them, last year's city is lost forever.
+
+? What's a dbt test at heart?
+* A query that returns the rows that break a rule
+- A Python function
+- A comparison with Excel
+- A person who looks
+= No rows back means the test passes.
+
+# 7
+## 12 | When one machine isn't enough
+A table of 3 TB doesn't fit into any laptop. **Spark** cuts it into pieces, gives each to another machine, and puts the results together. You write what looks like pandas or SQL.
+
+Some work each machine can do alone: filter, change a column. For others, rows have to **move**: to sum by customer, all rows of a customer must be in one place. That's the **shuffle**, and it's what costs time.
+
+```run Sum on each machine first and then send. How many rows travel now?
+from collections import Counter
+
+machines = [["asha", "dev", "asha", "asha"], ["dev", "dev", "asha", "mira"], ["mira", "mira", "mira", "dev"]]
+print("rows sent as they are:", sum(map(len, machines)))
+first = [Counter(m) for m in machines]
+print("rows after a first sum:", sum(map(len, first)))
+print(sum(first, Counter()))
+```
+Spark does this first sum by itself. You help it by **filtering early**, taking only the columns you need, and joining small tables by sending them to everybody (a broadcast join).
+
+```py
+daily = (spark.read.parquet("orders/")
+         .where("day >= '2026-03-01'")
+         .groupBy("city").agg({"rupees": "sum"}))
+daily.write.mode("overwrite").parquet("daily/")
+```
+Nothing happens until the last line. Spark first collects the whole plan and then makes it better.
+
+? What's usually the most expensive part of a Spark job?
+* Moving rows between machines
+- Reading the code
+- Filtering
+- Adding a column
+= Network and disks are far slower than computing in memory.
+
+## 12 | One does all the work
+99 tasks are done in a minute, the hundredth has been running for an hour. One customer, a reseller, has half of all orders, and they all landed on one machine. That's **skew**.
+
+```run Split the large key into 10. How long does the longest take now?
+load = {"reseller": 500_000, "asha": 40, "dev": 35, "others": 60_000}
+speed = 10_000                                     # rows a second
+print("longest:", max(load.values()) / speed, "s")
+
+salted = {k: v for k, v in load.items() if k != "reseller"}
+salted |= {f"reseller#{i}": load["reseller"] / 4 for i in range(4)}
+print("with the large one split:", max(salted.values()) / speed, "s")
+```
+
+- **Split** the large key by adding a number (salting), and sum twice. Newer versions often do it by themselves.
+- **Empty keys**: a million rows without a customer all go to the same place. Take them out before the join.
+- **Too many small files**: 100,000 files of 50 KB are slower than 100 of 50 MB. Merge them.
+
+### Do you need Spark at all?
+A single good machine with DuckDB or Polars handles hundreds of GB today, without a cluster, waiting, or a bill. Spark begins where one machine ends. Many clusters process data that would fit on a phone.
+
+? You have 40 GB of Parquet a day and simple sums. What do you try first?
+* DuckDB or Polars on one machine
+- A cluster of 20
+- Kafka
+- Excel
+= It's quicker to build, to run and to repair.
+
+# 8
+tasks: pb-rate-limit
+## 12 | A diary that never ends
+A nightly job tells you in the morning that someone was robbed. A **stream** tells you now. Kafka is, at heart, a diary: programs write events at the end, others read them, each at its own speed. Nothing disappears when it's read.
+
+- A **topic** is one diary, such as “payments”. It's cut into **partitions**, so that many can write and read at once.
+- Order holds **within** a partition only. So everything about one customer goes to the same one: use the customer as the key.
+- Each reader remembers how far it got: its **offset**.
+
+```run Let the reader crash before it saves its place. What happens to event 3?
+diary = ["paid 100", "paid 50", "refund 50", "paid 70"]
+
+def read(diary, saved, upto):
+    for at in range(saved, upto):
+        print("  doing", diary[at])
+        saved = at + 1                    # work first, then note the place
+    return saved
+
+place = read(diary, 0, 2)
+print("restart from", place)
+read(diary, place, 4)
+```
+Work first and then note the place: a crash in between means that something is done **twice**. The other way round, something gets **lost**. Nearly everyone chooses twice, and makes the work idempotent.
+
+? Why use the customer's id as the key?
+* All their events then stay in order
+- It's shorter
+- Kafka demands numbers
+- For privacy
+= Same key, same partition, same order. A refund mustn't overtake its payment.
+
+## 12 | Late guests
+“Payments per minute” sounds simple. But a phone was in a tunnel, and its event from 10:01 arrives at 10:07. So there are two clocks: when it **happened**, and when it **arrived**.
+
+```run Wait 5 minutes in place of 2. Is the late one counted?
+from collections import defaultdict
+
+events = [(601, 601), (601, 602), (602, 602), (601, 607), (606, 606)]     # happened, arrived, in minutes
+events.sort(key=lambda e: e[1])
+wait, newest, counts, late = 2, 0, defaultdict(int), []
+for happened, arrived in events:
+    newest = max(newest, happened)
+    if happened < newest - wait:
+        late.append(happened)
+    else:
+        counts[happened] += 1
+print(dict(counts), "too late:", late)
+```
+The **watermark** says: “I don't expect anything older than this any more.” Wait long, and you're complete and slow. Wait briefly, and you're quick, and some are missing. Collect the late ones, and correct the numbers at night.
+
+**Windows**: every minute (tumbling), the last 5 minutes at each moment (sliding), or until 30 minutes of silence (session).
+
+### Do you need it?
+Streams run day and night, are harder to test and to repair. Ask: *what would somebody do differently with an answer in 5 seconds and not in 15 minutes?* For fraud, a lot. For the sales report, nothing. Then a small job every 15 minutes is enough.
+
+? What does a longer wait in the watermark bring?
+* More complete counts, and later results
+- Quicker results
+- Less memory
+- No late events at all
+= It's a trade between complete and quick, and you choose.
+
+# 9
+tasks: pb-partition
+## 12 | From tables to features
+A model needs “orders in the last 30 days”, for each customer, for **each day in the past** on which you want to train. That's more than a sum: it's a sum as it looked back then.
+
+```run Take the window of 7 days. Which rows change?
+import pandas as pd
+
+orders = pd.DataFrame({"who": ["a", "a", "a", "b"], "day": [1, 20, 45, 30], "rupees": [100, 50, 70, 200]})
+moments = pd.DataFrame({"who": ["a", "a", "b"], "at": [25, 50, 50]})
+pairs = moments.merge(orders, on="who")
+inside = pairs[(pairs["day"] < pairs["at"]) & (pairs["day"] >= pairs["at"] - 30)]
+features = inside.groupby(["who", "at"])["rupees"].agg(["count", "sum"]).reset_index()
+print(features)
+```
+Look at the two borders: **before** the moment (never on the same day, unless you're sure what was known), and not older than the window.
+
+- **Entity**: what is it about? A customer, a shop, a pair.
+- **Moment**: when would the question have been asked?
+- **Value**: what was known then?
+
+If you keep these three for every feature, training and use can share one table. Lose the moment, and you'll leak the future sooner or later.
+
+? What must every row of a training table have besides its features?
+* The moment at which they were known
+- A colour
+- The name of the model
+- The accuracy
+= Without it, nobody can check whether the future slipped in.
+
+## 11 | Features others can use
+In the third project, somebody computes “orders in 30 days” for the third time, a little differently. A **feature store** or simply a well-kept table solves it: one definition, one owner, used by all.
+
+```text features/customer_orders.yml
+name: orders_30d
+entity: customer
+owner: asha
+meaning: Paid orders in the 30 days before the moment. Refunded ones don't count.
+fresh: once a day by 5:00
+```
+
+```run Which features could you switch off? What would you check first?
+used_by = {"orders_30d": ["churn", "offers"], "city_risk": ["fraud"], "zodiac_sign": []}
+last_change = {"orders_30d": 12, "city_risk": 700, "zodiac_sign": 900}
+for name, models in used_by.items():
+    print(f"{name:12} models: {len(models)}  days since a change: {last_change[name]}",
+          "<- switch off?" if not models else "")
+```
+
+- **Watch them like products**: missing values, range, freshness. A broken feature breaks every model that uses it.
+- **Never change the meaning** of one that's in use. Make a new one, `orders_30d_v2`, and move the models over one by one.
+- **Lineage**: from the source over the feature to the model. So when a column disappears, you know within a minute who's hit.
+
+? You want refunds to count from now on. What do you do with `orders_30d`?
+* Make a new version and move the models over
+- Change it, all get better
+- Delete it
+- Change it at night
+= The models learned the old meaning. A quiet change makes them wrong at once.
+
+# 10 | Pipelines for AI Documents | Feeding a RAG system: getting, cutting and refreshing texts at scale.
+tasks:
+## 12 | Texts are data too
+A company has 80,000 documents: PDFs, wiki pages, mails, scans. An assistant should answer from them. That's a pipeline like any other, with its own traps.
+
+: Get | From each source, with its **rights**: who may read this?
+: Extract | Text, tables, headings. PDFs are pictures of pages: columns get mixed up, footers land in the middle of sentences.
+: Clean | Remove menus, repeated headers, old versions, copies.
+: Cut | By headings, with the title kept.
+: Embed | In batches. It costs money, so do it only for what's new.
+: Store | Vector, text, source, date, rights.
+
+```run Give the two copies different spaces and capitals. Are they still found?
+import hashlib, re
+
+pages = {"rules_v1.pdf": "Leave: 20 days.\nPage 1", "rules_v2.pdf": "Leave: 24 days.\nPage 1", "copy of rules_v2.pdf": "Leave:  24 days.\nPage 7"}
+def fingerprint(text):
+    plain = re.sub(r"page \d+", "", text.lower())
+    return hashlib.sha256(" ".join(plain.split()).encode()).hexdigest()[:8]
+
+seen = {}
+for name, text in pages.items():
+    seen.setdefault(fingerprint(text), []).append(name)
+print(list(seen.values()))
+```
+Two versions with different answers are worse than none. Which one is valid? Only somebody in the company knows.
+
+? Two documents contradict each other. What should the pipeline know?
+* Which one is valid, for example by its date or status
+- The longer one
+- Nothing, the model decides
+- The first one
+= Otherwise the assistant quotes the old rule, with a source, and sounds right.
+
+## 12 | Keeping it fresh
+Embedding everything anew each night costs a lot and takes hours. Compare fingerprints, and touch only what changed.
+
+```run Rename a file without changing its text. What's embedded again?
+stored = {"leave": "aa1", "travel": "bb2", "old_offer": "cc3"}          # document -> fingerprint
+now = {"leave": "aa9", "travel": "bb2", "laptops": "dd4"}
+
+new = [d for d in now if d not in stored]
+changed = [d for d in now if d in stored and now[d] != stored[d]]
+gone = [d for d in stored if d not in now]
+print("embed:", new + changed, " remove:", gone, " leave alone:", len(now) - len(new) - len(changed))
+```
+**Removing** is what gets forgotten: a withdrawn offer that the assistant keeps quoting. And when a document changes, remove **all** its old pieces before you add the new ones.
+
+- **A new embedding model** means embedding everything again: build a second index beside the first, compare, then switch.
+- **Rights change too.** Someone leaves the team in the morning. They mustn't get answers from its papers in the afternoon. So check rights at the **question**, not only when loading.
+- **Watch**: how many documents failed to be read? 3% failed quietly for months, and it was always the scans.
+
+? A document was deleted at the source. What must happen?
+* All its pieces disappear from the index
+- Nothing
+- It's marked as old in the prompt
+- The model is trained again
+= As long as the pieces are there, they'll be found and quoted.

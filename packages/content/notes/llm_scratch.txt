@@ -1,0 +1,456 @@
+# 4
+tasks: pb-char-tokens
+## 14 | Attention in twelve lines
+Our bigram model looked at one word. Now each word may look back at all before it, and choose. Three small matrices turn each word into a **query** (what I look for), a **key** (what I offer) and a **value** (what I pass on).
+
+```run Set `scores` to zeros before the mask. What does each word get then?
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, C, size = 5, 8, 4                       # words, numbers for each, head size
+x = rng.normal(size=(T, C))
+Wq, Wk, Wv = rng.normal(size=(3, C, size)) / np.sqrt(C)
+
+q, k, v = x @ Wq, x @ Wk, x @ Wv
+scores = q @ k.T / np.sqrt(size)
+scores[np.triu_indices(T, 1)] = -np.inf
+weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+weights /= weights.sum(axis=1, keepdims=True)
+out = weights @ v
+print(weights.round(2))
+print(out.shape)
+```
+With zeros, every word takes the plain average of all before it. That's the simplest form of attention: the matrices only learn to take a **better** average.
+
+~ attention | Change the question and watch the weights | Query, key, value
+
+Check the shapes at each line: (5, 4) @ (4, 5) gives (5, 5), a table of who looks at whom. Then (5, 5) @ (5, 4) gives (5, 4), one new vector for each word.
+
+? Why −∞ and not 0 in the masked places?
+* After the softmax, e^−∞ is exactly 0, while e^0 is 1
+- It's faster
+- 0 isn't allowed
+- To make the scores larger
+= A score of 0 would still get a share of the attention.
+
+## 13 | Several heads
+One head can follow one thing at a time. So use several small ones side by side, and put their answers next to each other: with 8 numbers and 2 heads, each head works with 4.
+
+```run Use 4 heads. Does the number of weights change?
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, C, heads = 6, 8, 2
+size = C // heads
+x = rng.normal(size=(T, C))
+W = rng.normal(size=(C, 3 * C)) / np.sqrt(C)
+Wo = rng.normal(size=(C, C)) / np.sqrt(C)
+
+q, k, v = [m.reshape(T, heads, size).transpose(1, 0, 2) for m in np.split(x @ W, 3, axis=1)]
+s = q @ k.transpose(0, 2, 1) / np.sqrt(size)
+s[:, *np.triu_indices(T, 1)] = -np.inf
+w = np.exp(s - s.max(-1, keepdims=True)); w /= w.sum(-1, keepdims=True)
+out = (w @ v).transpose(1, 0, 2).reshape(T, C) @ Wo
+print("heads, words, size:", q.shape, "-> out:", out.shape, "| weights:", W.size + Wo.size)
+```
+All heads are worked out in one go, as one more dimension. The last matrix `Wo` mixes what they found.
+
+The hard part is the reshaping. (6, 8) → (6, 2, 4) → (2, 6, 4): first cut each word into heads, then put the heads in front. Do it the wrong way round, `reshape(heads, T, size)`, and the shapes still fit, but you've mixed up the words. No error, and a model that never gets good.
+
+> Test it: change the **last** word of the input. The outputs of all earlier words must stay exactly the same.
+
+? How do you find out whether your mask works?
+* Change a later word: earlier outputs mustn't change
+- Look at the loss
+- Count the weights
+- Print the shapes
+= If an earlier output moves, information is leaking from the future.
+
+# 5
+## 13 | One block, two thoughts
+Attention lets words **talk**. Then each word needs a moment to **think** about what it heard: a small network of two layers, the same for every word.
+
+```run Take away the "x +" twice, and stack 20 blocks. What's left of the spread?
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, C = 6, 16
+norm = lambda x: (x - x.mean(-1, keepdims=True)) / (x.std(-1, keepdims=True) + 1e-5)
+
+def attend(x, W):
+    q, k, v = np.split(x @ W, 3, axis=1)
+    s = q @ k.T / np.sqrt(C); s[np.triu_indices(T, 1)] = -np.inf
+    w = np.exp(s - s.max(1, keepdims=True)); w /= w.sum(1, keepdims=True)
+    return w @ v
+
+x = rng.normal(size=(T, C))
+for _ in range(4):
+    W, A, B = rng.normal(0, C**-0.5, (C, 3 * C)), rng.normal(0, C**-0.5, (C, 4 * C)), rng.normal(0, (4 * C)**-0.5, (4 * C, C))
+    x = x + attend(norm(x), W)
+    x = x + np.maximum(0, norm(x) @ A) @ B
+print(x.shape, "spread", round(x.std(), 2))
+```
+
+- **Norm first**, then the work: this order trains more steadily than the original one.
+- **The inner layer is four times as wide.** Most weights of a model sit there, and, it seems, most of what it knows.
+- **The plus** lets each block only add a remark.
+
+~ transformer-block | Follow one word through the block | Talk, then think
+
+? Where do words exchange information?
+* Only in the attention
+- In the feed-forward part
+- In the norm
+- Everywhere
+= The feed-forward network handles each word by itself.
+
+## 12 | Where am I?
+Attention treats the words as a bag: shuffle them, and each gets the same answer. So every word needs to know its place.
+
+**Learned**: a table with one vector for each place, added to the word. Simple, but there's no row for place 1,025.
+
+**Rotary** (RoPE): turn the query and key by an angle that grows with the place. Then the match between two words depends only on their **distance**.
+
+```run Move both words on by 100 places. Does the score change?
+import numpy as np
+
+def turn(v, place, base=10000):
+    half = len(v) // 2
+    angle = place / base ** (np.arange(half) / half)
+    a, b = v[:half], v[half:]
+    return np.r_[a * np.cos(angle) - b * np.sin(angle), a * np.sin(angle) + b * np.cos(angle)]
+
+rng = np.random.default_rng(0)
+q, k = rng.normal(size=(2, 8))
+for i, j in [(5, 3), (25, 23), (5, 4)]:
+    print(i, j, round(turn(q, i) @ turn(k, j), 4))
+```
+The first two are equal: two words apart is two words apart, wherever they stand. That's why nearly all current open models use it.
+
+~ positional-encoding | Compare near and far places | A fingerprint for each place
+
+Longer texts than in training? Stretch the angles, and train a little on long texts. It works surprisingly well, though not without limits.
+
+? What does the score depend on with rotary positions?
+* On the two words and their distance
+- On the first place only
+- On the length of the text
+- On nothing but the words
+= Turning both by the same extra angle changes nothing in their dot product.
+
+# 6
+tasks: pb-loss-perplexity
+## 14 | Training a small GPT
+Put it together: words to vectors, a few blocks, a norm, and a layer that gives a score for each word in the vocabulary. The data is any long text: the input is a piece of it, the target is the **same piece, moved by one**.
+
+```run Make the block 6 long. How many predictions does the model practise in it?
+text = "the cat sat on the mat"
+letters = sorted(set(text))
+ids = [letters.index(c) for c in text]
+start, block = 4, 4
+x, y = ids[start:start + block], ids[start + 1:start + block + 1]
+for i in range(block):
+    seen = "".join(letters[t] for t in x[: i + 1])
+    print(repr(seen), "->", repr(letters[y[i]]))
+```
+One piece of 4 gives four exercises at once, thanks to the mask.
+
+```py The loop, in PyTorch
+for step in range(5000):
+    x, y = get_batch("train")
+    logits = model(x)                                        # (batch, block, vocabulary)
+    loss = F.cross_entropy(logits.flatten(0, 1), y.flatten())
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    optimizer.step()
+```
+
+- The first loss should be ln(vocabulary): 4.2 for 65 letters. If not, something is wrong before you've begun.
+- With 10 million weights and a few MB of stories, a free GPU gets to readable sentences in an hour or so.
+- Look at samples every 500 steps. First letters, then words, then something like grammar.
+
+? The vocabulary has 65 letters. What's the loss of an untrained model?
+* About 4.2, which is ln 65
+- 65
+- 1
+- 0
+= It gives each letter the same chance, 1/65.
+
+## 12 | How large, how much, how long?
+Three things have to fit together: weights, text and computing time. Double one alone, and you gain little.
+
+$ work ≈ 6 × weights × tokens | in floating-point operations
+
+A much-quoted study found that about **20 tokens for each weight** make the best use of a fixed amount of work. Today, small models get many more: training costs a little extra, and every use is cheaper afterwards.
+
+```run How long would 1 billion weights with 20 billion tokens take on eight cards?
+def days(weights, tokens, cards, speed=1e15, used=0.4):
+    return 6 * weights * tokens / (cards * speed * used) / 86400
+
+print(f"10 million weights, 200 million tokens, 1 card: {days(10e6, 200e6, 1) * 24 * 60:.1f} minutes")
+print(f"124 million, 2.5 billion, 1 card: {days(124e6, 2.5e9, 1) * 24:.1f} hours")
+```
+(Speeds are what a large current card promises in 8 or 16 bits; you get perhaps 40% of it.)
+
+~ scaling-law | Grow the model without more text | Size, text and loss
+
+What decides in the end is the **text**. Remove copies, menus, and pages in no language. Watch that your test isn't in it. A small model on clean stories writes better than one ten times larger on rubbish.
+
+? You double the weights and keep the same 100 MB of text. What do you expect?
+* It learns the text by heart sooner, and hardly gets better
+- Half the loss
+- Twice the quality
+- Shorter training
+= Without more text, there's nothing more to learn.
+
+# 7
+tasks: pb-beam
+## 12 | Choosing the next word
+The model gives a chance to each word. Always taking the best is called **greedy**, and it's dull: “I'm sorry, I'm sorry, I'm sorry”. Drawing by chance is lively, and sometimes takes nonsense from the long tail.
+
+- **Temperature**: divide the scores before the softmax. Below 1 safer, above 1 bolder.
+- **Top-k**: only the best k words.
+- **Top-p**: the best words until they reach p together. It adapts: few when it's sure, many when it isn't.
+
+```run Set the temperature to 2. How often do you now get "zebra"?
+import numpy as np
+
+words = ["tea", "coffee", "water", "zebra"]
+scores = np.array([3.0, 2.5, 1.0, -1.0])
+rng = np.random.default_rng(0)
+
+def draw(temperature=1.0, p=1.0):
+    e = np.exp((scores - scores.max()) / temperature); c = e / e.sum()
+    order = np.argsort(-c)
+    keep = order[: np.searchsorted(np.cumsum(c[order]), p) + 1]
+    return words[rng.choice(keep, p=c[keep] / c[keep].sum())]
+
+for t, p in [(1.0, 1.0), (1.0, 0.8), (0.3, 1.0)]:
+    out = [draw(t, p) for _ in range(1000)]
+    print(t, p, {w: out.count(w) for w in words})
+```
+
+~ sampling | Cut off the tail with top-p | Which words may be drawn
+
+For code and facts: cool. For ideas: warm. And a high temperature doesn't make a model creative, only less careful.
+
+? What does top-p = 0.9 do when the model is 95% sure of one word?
+* It keeps only this one word
+- It keeps 90% of all words
+- It keeps ten words
+- It draws from all
+= The first word already reaches 0.9.
+
+## 13 | Don't read everything twice
+Without a trick, writing word 1,000 means working through 999 words again. But their keys and values haven't changed: they only look back. So keep them. That's the **KV cache**.
+
+```run Count for 1,000 words. How many times as much work is it without the cache?
+def work(words, cache):
+    return sum(1 if cache else n for n in range(1, words + 1))
+
+for words in (10, 100):
+    print(words, "words:", work(words, False), "steps without,", work(words, True), "with")
+```
+
+~ kv-cache | Write ten words with and without it | Keeping keys and values
+
+The price is **memory**: two vectors for each word, layer and head. For long talks, the cache can outgrow the model. So newer models let several queries share one key and value (**grouped-query attention**), which makes it four or eight times smaller.
+
+### Guessing ahead
+Reading 5 words at once takes about as long as writing one. So let a small model propose five, and let the large one check them in one go. It keeps those it agrees with. Done right (**speculative decoding**), the text is exactly as good as from the large model alone, only two or three times as fast.
+
+~ speculative-decoding | Make the small model worse and see the gain vanish | Guess, then check
+
+? Why may old keys and values be reused?
+* A word only looks back, so later words never change them
+- They're rounded
+- They're stored on disk
+- They aren't needed
+= In a model that sees both ways, every new word would change all of them.
+
+# 8
+## 13 | Change little: LoRA by hand
+A trained matrix W has 4096 × 4096 numbers. To teach the model your style, you don't need to move all 16 million. **LoRA** freezes W and learns two thin matrices beside it.
+
+```run Start B with random numbers in place of zeros. What happens before any training?
+import numpy as np
+
+rng = np.random.default_rng(0)
+d, r = 64, 4
+W = rng.normal(0, d**-0.5, (d, d))
+target = W + rng.normal(0, 0.1, (d, 2)) @ rng.normal(0, 1, (2, d)) * 0.5      # the style we want
+A, B = rng.normal(0, 0.1, (d, r)), np.zeros((r, d))
+X = rng.normal(size=(512, d))
+for step in range(401):
+    miss = X @ (W + A @ B) - X @ target
+    if step % 200 == 0:
+        print(step, "error", round((miss**2).mean(), 4))
+    G = X.T @ miss / len(X)
+    A, B = A - 0.1 * G @ B.T, B - 0.1 * A.T @ G
+print("trained", A.size + B.size, "of", W.size)
+```
+B begins at **zero**, so at the start the model is exactly the old one. Then the two learn the difference, which here has rank 2, so r = 4 is plenty.
+
+~ lora | Raise r until nothing more is gained | How large must the correction be?
+
+When you're done, you can add A·B into W, and it costs nothing at all in use. Or keep it apart, and switch between twenty styles.
+
+? Why does B start at 0?
+* So the model begins exactly as it was before
+- To save memory
+- Because random numbers are slow
+- So that A learns nothing
+= A · 0 = 0. Training starts from what the model already knows.
+
+## 12 | From text machine to assistant
+Your small GPT goes on writing. Ask “What is 2 + 2?”, and it may answer “What is 3 + 3?”, like a list of exercises. To make it answer, show it talks, in a fixed form with special marks:
+
+```text
+<|user|> What is 2 + 2? <|end|>
+<|assistant|> 4 <|end|>
+```
+
+And count the loss only on what the **assistant** says. It should learn to answer, and not to ask.
+
+```run Which part would you learn from in a talk with two questions?
+talk = [("user", "What is 2 + 2 ?"), ("assistant", "It is 4 ."), ("user", "And 3 + 3 ?"), ("assistant", "6 .")]
+tokens, learn = [], []
+for who, text in talk:
+    for word in [f"<{who}>", *text.split(), "<end>"]:
+        tokens.append(word)
+        learn.append(who == "assistant" and word != f"<{who}>")
+print([t for t, l in zip(tokens, learn) if l])
+print(f"{sum(learn)} of {len(tokens)} tokens count")
+```
+`<end>` counts: otherwise it never learns to stop.
+
+- The form must be the same in training and in use, down to the last space. Most “broken” fine-tunes are a wrong template.
+- A few thousand good, varied talks are enough to change how it behaves. Knowledge has to come from pretraining.
+
+? Your fine-tuned model never stops writing. What's the likely reason?
+* The end mark wasn't part of what it learned
+- The learning rate was too low
+- Too many layers
+- The prompt was too short
+= It was never rewarded for writing `<end>`.
+
+# 9
+## 13 | Which of the two is better?
+It's hard to write a perfect answer, and easy to say which of two is better. Learning from such pairs is what makes assistants pleasant.
+
+**The long way (RLHF)**: train a model that predicts what people prefer, then let the language model practise against it. **The short way (DPO)**: put the pairs directly into a loss.
+
+$ loss = −ln σ( β · [(better − better before) − (worse − worse before)] )
+
+```run Give the pair the same scores as before the training. What's the loss, and why?
+from math import exp, log
+
+def dpo(better, worse, better_before, worse_before, beta=0.1):
+    gain = beta * ((better - better_before) - (worse - worse_before))
+    return round(-log(1 / (1 + exp(-gain))), 3)
+
+print("nothing learned yet:", dpo(-20, -22, -20, -22))
+print("prefers the better: ", dpo(-15, -40, -20, -22))
+print("prefers the worse:  ", dpo(-40, -15, -20, -22))
+```
+The numbers are log-chances of whole answers. “Before” is the frozen model you started from: it holds the new one close, so that it doesn't forget how to write.
+
+~ preferences | Prefer long answers ten times | It learns what you reward
+
+? What does the frozen copy do in DPO?
+* It keeps the new model from moving too far from the old one
+- It writes the answers
+- It chooses the pairs
+- It saves memory
+= Without it, the model could win on the pairs and lose its language.
+
+## 12 | Be careful what you reward
+A model finds the easiest way to a high score. If judges like long answers, they get long. If they like “I'm sure”, it's always sure. That's **reward hacking**, and it's no bad will: you got what you measured.
+
+```run Take 0.05 off for each word above 20. Which answer wins now?
+answers = {"short and right": (12, 1.0), "long and right": (180, 1.0), "long and wrong": (200, 0.0)}
+
+def judge(words, right):
+    return right * 1.0 + 0.01 * words          # people were a little too fond of long answers
+
+print({k: round(judge(*v), 2) for k, v in answers.items()})
+print("the model learns to be:", max(answers, key=lambda k: judge(*answers[k])))
+```
+The wrong long answer beats the right short one.
+
+### Rewards that can be checked
+For maths and code, nobody has to have a taste: the answer is right, or the tests pass. Let the model try many ways, and strengthen those that led to a right result. That's how “reasoning” models learn to think aloud, go back, and check themselves.
+
+- **GRPO** in one sentence: draw several answers to one question, and push each up or down compared with the average of its group.
+- It only works where the check is honest. A model rewarded for passing tests will also find out how to cheat the tests.
+
+? Your model is rewarded for passing tests, and starts to write `return 42`. What do you do?
+* Better tests: hidden ones, with other numbers
+- A larger model
+- A higher reward
+- Longer training
+= It solved the problem you set, and not the one you meant.
+
+# 10 | Your Model in Daily Use | Squeezing, saving and serving what you've built.
+## 12 | Fewer bits
+Your weights are stored in 32 bits. Most of that is precision nobody needs. In 8 bits, each weight becomes a whole number from −127 to 127, with one scale for the whole row.
+
+```run Use 4 bits: levels = 7. How large is the error now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+W = rng.normal(0, 0.1, (256, 256))
+W[3] *= 30                                      # one row with large values
+levels = 127
+one_scale = np.abs(W).max() / levels
+a = np.round(W / one_scale) * one_scale
+per_row = np.abs(W).max(axis=1, keepdims=True) / levels
+b = np.round(W / per_row) * per_row
+normal = np.arange(256) != 3
+print("one scale for all:", round(np.abs(a - W)[normal].mean(), 5), "  one for each row:", round(np.abs(b - W)[normal].mean(), 5))
+```
+One loud row spoils the scale for all others. A scale for each row repairs it. Everything newer (GPTQ, AWQ) goes on from there: which weights matter most, and how to move the error to where it doesn't hurt.
+
+~ quantization | Go down bit by bit | Where quality breaks
+
+- Measure with **your** tests, and not only with perplexity.
+- Embeddings and the last layer often stay in more bits.
+- Squeezing saves memory for certain. Speed only comes if the hardware is good at small numbers.
+
+? Why one scale for each row and not one for the whole matrix?
+* A single row with large values would make all others coarse
+- It saves more memory
+- It's easier
+- Rows are independent texts
+= The scale follows the largest value, and then small weights all round to 0.
+
+## 12 | Give it to somebody else
+Now others should be able to load it. That takes more than weights:
+
+: Weights | As `safetensors`. The old pickle format can run code when it's opened: never load one from a stranger.
+: Settings | Layers, heads, sizes: without them, the weights are only numbers.
+: Tokenizer | Exactly the one from training.
+: Chat template | How a talk is written down, or everyone will do it wrong.
+: Model card | What it was trained on, what it's for, what it can't do, and the licence.
+
+```run Load with 4 heads by mistake. Do you get an error, or a silently broken model?
+settings = {"layers": 4, "width": 64, "heads": 8, "words": 500}
+
+def shapes(s):
+    return {"tokens": (s["words"], s["width"]), "attention": (s["width"], 3 * s["width"]), "head size": s["width"] // s["heads"]}
+
+saved = shapes(settings)
+wrong = shapes({**settings, "heads": 4})
+print("weights fit:", saved["attention"] == wrong["attention"], "| same head size:", saved["head size"] == wrong["head size"])
+```
+The matrices fit with any number of heads, so nothing complains, and the model writes rubbish. That's why settings belong in a file beside the weights and are never typed by hand.
+
+**The last test**: load everything in a clean folder, give it a fixed prompt at temperature 0, and compare with what it wrote in training. The same to the letter? Then it's done.
+
+? Why is a pickle file from the internet dangerous?
+* It can run code while it's being loaded
+- It's too large
+- It holds wrong weights
+- It can't be read
+= safetensors holds numbers and nothing else.

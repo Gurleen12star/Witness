@@ -1,0 +1,594 @@
+# 4
+tasks: pb-batch-queue
+## 12 | A model behind an address
+A model in a notebook helps one person. Behind an address, it helps every app in the company. FastAPI is the usual way: a function, a class that says what's allowed in, and a path.
+
+```py main.py
+from contextlib import asynccontextmanager
+import joblib
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+@asynccontextmanager
+async def start(app: FastAPI):
+    app.state.model = joblib.load("model.joblib")     # once, and not for each call
+    yield
+
+app = FastAPI(lifespan=start)
+
+class Home(BaseModel):
+    area: float = Field(gt=0, le=20_000)
+    rooms: int = Field(ge=1, le=20)
+
+@app.post("/v1/price")
+def price(home: Home):
+    lakh = app.state.model.predict([[home.area, home.rooms]])[0]
+    return {"lakh": round(float(lakh), 1), "model": "2026-03-01"}
+```
+
+- **`/v1/`** in the path: one day the answer looks different, and old apps must go on working.
+- **The version of the model** in each answer: you'll need it when somebody complains.
+- **Wrong input** gets a 422 with a clear reason, never a guess.
+
+```run What should happen for area=0.9, when someone typed lakh in place of square feet?
+def check(body, limits={"area": (50, 20000), "rooms": (1, 20)}):
+    return [f"{k} should be {lo} to {hi}, got {body.get(k)}" for k, (lo, hi) in limits.items()
+            if not isinstance(body.get(k), (int, float)) or not lo <= body[k] <= hi]
+
+print(check({"area": 900, "rooms": 2}))
+print(check({"area": -4}))
+```
+
+? Why load the model at the start and not inside the function?
+* Loading takes seconds, and every call would wait for it
+- FastAPI forbids it
+- The model would change
+- To save disk space
+= Load once, answer thousands of times.
+
+## 12 | When many ask at once
+One request takes 50 ms, so one worker manages 20 a second. What happens with 25? Not “a little slower”: the queue grows without end.
+
+```run Raise the arrivals from 15 to 19 a second. What does the last bit cost?
+def average_wait(arrivals, service_ms):
+    can = 1000 / service_ms
+    busy = arrivals / can
+    return "never ends" if busy >= 1 else f"{service_ms / (1 - busy):.0f} ms, busy {busy:.0%}"
+
+for arrivals in (5, 10, 15, 25):
+    print(arrivals, "a second:", average_wait(arrivals, 50))
+```
+
+~ queue-wait | Find the load from which waiting explodes | Nearly full is too full
+
+That's why you plan for about 70%. How to get more out of a machine:
+
+- **Several workers**, one for each core, for models on the CPU.
+- **Batches** on a GPU: wait 10 ms, gather 16 requests, answer them all in nearly the time of one.
+- **Don't answer twice**: keep the answer for the same input.
+- **Say no early**: a quick 503 is better than an answer after 40 seconds that nobody waits for any more.
+
+Is it urgent at all? If answers may take until tomorrow, a job at night in one large batch is cheaper and simpler than any service.
+
+? Your service is 95% busy and slow. Traffic hasn't grown. What helps?
+* More room: another worker, or batches
+- Nothing, 95% is efficient
+- Longer timeouts
+- Fewer logs
+= Close to full, every small burst makes a long queue.
+
+# 5
+## 12 | The whole kitchen in a box
+“It works on my machine” ends when you ship the machine. A **container** holds your code, your packages and the parts of the system they need. It runs the same on your laptop and in the cloud.
+
+```text Dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER 1000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+An **image** is the recipe with all ingredients, frozen. A **container** is one that runs. From one image, you can start a hundred.
+
+Each line makes a layer, and layers that haven't changed are taken from the cache. That's why the list of packages comes before the code:
+
+```run Swap "requirements" and "code" in the good order. What has to be built again?
+def built_again(order, changed):
+    out, dirty = [], False
+    for step in order:
+        dirty = dirty or step == changed
+        if dirty:
+            out.append(step)
+    return out
+
+good = ["base", "requirements", "install packages", "code"]
+bad = ["base", "code", "install packages"]
+print(built_again(good, "code"))
+print(built_again(bad, "code"))
+```
+
+? You change one line of code and wait four minutes for the build. Why?
+* The code is copied before the packages are installed
+- Docker builds everything anew each time
+- The image is too small
+- Python has to be compiled
+= Everything after a changed layer is built again.
+
+## 11 | Small, safe, and without secrets
+- **Small**: `-slim` images, no compilers in the final one. Build in a first stage and copy only the result into a second.
+- **Not as root**: `USER 1000`. If somebody breaks in, they get little.
+- **Fixed versions**: `python:3.12.4-slim`, not `latest`. Next month, latest is something else.
+- **A `.dockerignore`**: no `.git`, no `.env`, no data.
+
+! A secret copied in and deleted in the next line is still in the image: layers only ever add. Give secrets when it **starts**, not when it's built.
+
+```run Add the line "RUN rm key.txt". Is the key gone from the image?
+layers = [("COPY key.txt", {"key.txt": "s3cret"}), ("RUN use key", {})]
+
+def anyone_can_read(layers):
+    return [name for name, files in layers for f in files if "key" in f]
+
+print("seen from inside:", "key.txt" in {f for _, files in layers for f in files})
+print("found in layers:", anyone_can_read(layers))
+```
+
+### Where does the model go?
+**Into the image**: simple, and code and model belong together. But 5 GB images start slowly. **From a store at the start**: small image, quick change of model. Then the version must be fixed as well, and the start must fail loudly if it isn't there.
+
+And say when it's **ready**: a container that has started but is still loading 5 GB mustn't get any traffic yet.
+
+? Where does the API key belong?
+* Into the environment when the container starts
+- Into the image
+- Into the code
+- Into the name of the image
+= Whoever has the image has everything in it.
+
+# 6
+tasks: pb-semver
+## 12 | A robot that checks everything
+You push, and within five minutes you know whether something is broken. That's **continuous integration**. For ordinary code: tests, types, style. For ML, three more things can break: the data, the training, and the model itself.
+
+```text .github/workflows/check.yml
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python train.py --rows 500 --epochs 1     # does it run at all?
+      - run: python evaluate.py --fail-below baseline.json
+```
+
+```run Let the new model be better overall and worse for Hindi. Does the gate open?
+old = {"all": 0.86, "hindi": 0.81}
+new = {"all": 0.88, "hindi": 0.80}
+
+def gate(old, new, slack=0.005):
+    return [k for k in old if new[k] < old[k] - slack]
+
+print("stopped by:", gate(old, new) or "nothing")
+```
+
+~ ci-pipeline | Break a step and see how far the change gets | From push to live
+
+Keep it under ten minutes, or people will work around it. The long training runs at night. And if a test fails now and then for no reason, repair or remove it today: soon nobody will believe the red light.
+
+? What belongs into the check of every change?
+* A tiny training run that shows the code still works
+- The full training for 10 hours
+- Nothing about ML
+- A manual test
+= 500 rows and one epoch find most broken pipelines in a minute.
+
+## 12 | From trained to live
+Not every trained model goes live. It has to pass several doors, and each one is written down.
+
+: Trained | With the id of the data, the code and the settings.
+: Better | Than the one in use, on a fixed test, also for each group.
+: Fast and small enough | Measured on the real machine.
+: Looked at | By a person, for the difficult cases.
+: Rolled out slowly | 1%, 10%, 50%, all.
+: Way back | One command, tried out before.
+
+A **model registry** is the shelf for this: name, version, where it came from, and a label such as “champion” for the one in use. The service asks for the champion, and a rollback means moving a label.
+
+```run Promote version 8, then go back. Was anything built or copied?
+registry = {"price": {"versions": {6: "f1=.84", 7: "f1=.86", 8: "f1=.88"}, "champion": 7}}
+history = []
+
+def promote(name, version):
+    history.append((name, registry[name]["champion"]))
+    registry[name]["champion"] = version
+
+def back():
+    name, version = history.pop()
+    registry[name]["champion"] = version
+
+promote("price", 8)
+print("live:", registry["price"]["champion"])
+back()
+print("live:", registry["price"]["champion"])
+```
+
+**When to train again?** By the calendar is simple. By need is better: when quality drops, or enough new labels have come in. Never without the doors above: a robot that trains on broken data and puts the result live is quicker than any human at breaking things.
+
+? A new model is live and wrong. What's the quickest safe step?
+* Move the label back to the last version
+- Train a new one
+- Repair the data
+- Wait for more labels
+= First stop the harm, then look for the reason.
+
+# 7
+tasks: pb-drift-psi pb-rollback
+## 13 | Nobody complains, and it's still wrong
+A broken service gives errors. A broken **model** gives answers, quickly and politely, and they're wrong. So watch four layers:
+
+- **The service**: errors, speed, load.
+- **What comes in**: missing values, ranges, new categories, average brightness.
+- **What goes out**: how often does it say “fraud”? Yesterday 1%, today 9%?
+- **The truth**, when it finally comes: was it right?
+
+```run Send 20% missing ages. Which line notices it?
+import numpy as np
+
+rng = np.random.default_rng(0)
+before, now = rng.normal(35, 10, 5000), rng.normal(42, 10, 800)
+edges = np.quantile(before, np.linspace(0, 1, 11))
+edges[0], edges[-1] = -np.inf, np.inf
+a = np.histogram(before, edges)[0] / before.size
+b = np.maximum(np.histogram(now, edges)[0] / now.size, 1e-4)
+print("PSI", round(((b - a) * np.log(b / a)).sum(), 2), "| missing", f"{np.isnan(now).mean():.0%}")
+```
+Rule of thumb for this index: below 0.1 calm, above 0.25 look into it.
+
+~ drift | Shift the new data until the alarm rings | Before and now
+
+**Data drift**: other people come. **Concept drift**: the same people behave differently. You see the first in the inputs, and the second only when the truth comes in.
+
+! Most “drift” is a broken pipe: a field that's suddenly in paise, or an app that no longer sends the city. Look there first.
+
+? The share of “fraud” jumps from 1% to 9% overnight. Your first thought?
+* Something changed in the data that comes in
+- Fraud has grown ninefold
+- The model has learned something new
+- Train again at once
+= The world rarely changes over night. A field in another unit does.
+
+## 12 | Alarms people don't switch off
+200 alarms a day are as good as none. Ring only if somebody has to **do** something now.
+
+- **At once**: errors, no answers, all answers the same, money lost.
+- **Tomorrow**: slow drift, more missing values, a group that gets worse.
+- **Never by itself**: a single odd value.
+
+```run Ask for 5 bad minutes in a row. How much later does it ring, and how many false alarms are saved?
+import numpy as np
+
+rng = np.random.default_rng(1)
+errors = rng.uniform(0, 0.03, 60)
+errors[[7, 22]] = 0.09                     # two hiccups
+errors[40:] = 0.08                         # a real problem from minute 40
+
+def rings(errors, limit=0.05, in_a_row=3):
+    run, out = 0, []
+    for minute, e in enumerate(errors):
+        run = run + 1 if e > limit else 0
+        if run == in_a_row:
+            out.append(minute)
+    return out
+
+print("one is enough:", rings(errors, in_a_row=1), " three in a row:", rings(errors))
+```
+Each alarm needs an answer to “and now?”: a page with what it means, what to look at, how to go back.
+
+### When the truth comes late
+You learn about a loan after a year. Until then, watch what comes sooner: first missed payment after a month; how sure the model is; how often people overrule it; and a small sample that someone checks by hand each week.
+
+? What makes a good alarm?
+* It says what's wrong and what to do now
+- It comes as often as possible
+- It contains all the numbers
+- It goes to everybody
+= If nobody has to act, it's a line on a dashboard.
+
+# 8
+tasks: pb-canary
+## 12 | Not all at once
+You have a new model, better on every test. Send everybody to it, and if the tests missed something, everybody has the problem. Four ways to be careful:
+
+- **Shadow**: it gets real requests, and its answers are only written down. No risk. You see errors, speed, and where it differs.
+- **Canary**: 1% of users get it. Then 10%, 50%, all.
+- **Blue/green**: both run, and a switch turns all traffic over, and back.
+- **A/B test**: half and half by chance, long enough to know which one does people more good.
+
+```run Use Python's hash(user) in place of sha256 and run it twice. Who gets the new one?
+import hashlib
+
+def version(user, share):
+    number = int(hashlib.sha256(user.encode()).hexdigest(), 16) % 100
+    return "new" if number < share else "old"
+
+people = [f"user{i}" for i in range(1000)]
+for share in (1, 10, 50):
+    print(share, sum(version(p, share) == "new" for p in people))
+print(all(version(p, 50) == "new" for p in people if version(p, 10) == "new"))
+```
+The same person must always get the same version. A hash of the name does that without storing anything, and going from 10 to 50% takes it away from nobody.
+
+~ canary | Send 1% first and stop when errors rise | A few before all
+
+? What can a shadow deployment *not* tell you?
+* How people react to the new answers
+- Whether it crashes
+- How fast it is
+- Where it differs from the old one
+= Nobody sees its answers, so nobody can click on them.
+
+## 11 | The way back
+You'll need it at three in the morning, so build and **try** it on a quiet afternoon.
+
+: What | The model, the code, the features and the settings that belonged together.
+: How | One command or one switch, and everybody on call knows it.
+: When | Limits agreed beforehand: “errors above 2% for 5 minutes”.
+
+```run Make version 8 need a field the old service doesn't send. Can you still go back?
+needs = {7: {"area", "rooms"}, 8: {"area", "rooms", "floor"}}
+service_sends = {"area", "rooms", "floor"}
+
+def can_run(version):
+    return needs[version] <= service_sends
+
+print({v: can_run(v) for v in needs})
+service_sends -= {"floor"}
+print("after going back with the service:", {v: can_run(v) for v in needs})
+```
+Change things in an order that always leaves a way back: first send the new field, then the model that needs it. Remove the old field much later.
+
+**Feature flags** separate “installed” from “switched on”. The code is there for days, and one click turns it on for 5%, or off for all.
+
+! Going back repairs the future, and not the past. What about the 4,000 people who got a wrong price today? Log enough to find them.
+
+? When should the limits for a rollback be set?
+* Before the launch, in calm
+- During the incident
+- After it
+- By the model
+= In the middle of it, everybody hopes that it will get better in a minute.
+
+# 9
+## 12 | What's different with language models
+You didn't train the model, you can't look inside, it answers a little differently each time, and the provider changes it. What you **do** own: prompts, the documents, the tools, the settings. So that's what gets versions, tests and a rollout.
+
+```run Change one word of the prompt. Is it a new version?
+import hashlib, json
+
+setup = {"model": "large-2026-02-01", "temperature": 0.2, "prompt": "Answer from the texts only.", "index": "docs-41"}
+def fingerprint(s):
+    return hashlib.sha256(json.dumps(s, sort_keys=True).encode()).hexdigest()[:8]
+
+print(fingerprint(setup))
+print(fingerprint({**setup, "index": "docs-42"}))
+```
+One fingerprint for everything that decides the answer. Write it into each log line, and “since when is this wrong?” has an answer.
+
+- **Name the exact version** of the model, never “latest”.
+- **Have a second one ready**, from another provider if you can, tested with your own cases.
+- **Store the documents' version** too: a changed page changes answers as much as a changed prompt.
+- **Test at each change**, with 100 to 500 real cases.
+
+? Answers got worse, and nobody changed the prompt. What do you check?
+* The model's version, the documents and the tools
+- Only the prompt
+- The weather
+- Nothing can be done
+= Everything in the fingerprint may be the reason.
+
+## 12 | Cost, speed, and bad days
+A language model is the dearest and slowest part of your system, and the one that's down most often.
+
+```run Send 80% to the small model, and let 10% of those be asked again at the large one.
+def rupees_a_month(calls, tokens_in, tokens_out, price_in, price_out, cached=0.0):
+    each = (tokens_in * (1 - 0.9 * cached) * price_in + tokens_out * price_out) / 1e6
+    return calls * each
+
+large = rupees_a_month(500_000, 3000, 300, 250, 1200)
+print(f"as it is: ₹{large:,.0f}")
+print(f"cached beginning: ₹{rupees_a_month(500_000, 3000, 300, 250, 1200, cached=0.8):,.0f}")
+```
+
+- **Watch by feature and by customer.** One loop in one feature can eat the month's money in a night. Set a limit that stops it.
+- **Timeouts and one more try**, with a growing pause. Then the second provider. Then an honest “I can't answer right now”.
+- **Limits of the provider**: requests and tokens a minute. Put a queue in front.
+- **Streaming**: the wait feels shorter as soon as the first words appear.
+
+~ cache-hit | Raise the share of repeated questions | Answers you already have
+
+Quality has to be watched too: let a judge mark 1% of answers, look at thumbs down, at repeated questions, and at how often a person takes over.
+
+? What stops a runaway loop from costing lakhs?
+* A hard limit on money and calls, in code
+- A monthly report
+- A cheaper model
+- A note in the prompt
+= A report tells you about it on the first of the month.
+
+# 10
+## 13 | It's broken. What now?
+The phone rings at 21:40: “All prices are 0.” What do good teams do?
+
+: Stop the harm | Go back, switch off, or show “price on request”. Not: find the reason.
+: Say it | One place, one person who leads, one line every 20 minutes.
+: Write down | What you saw and did, with the time.
+: Then search | What changed last? Most incidents follow a change.
+: Tell people | What happened, what it means for them.
+
+```run What's the most likely suspect? Which one would you undo first?
+events = [("21:05", "new model v8"), ("20:10", "database backup"), ("21:32", "price field renamed in the app"), ("18:00", "blog post")]
+trouble = "21:35"
+
+def minutes(t):
+    h, m = t.split(":")
+    return int(h) * 60 + int(m)
+
+for when, what in sorted(events, key=lambda e: minutes(trouble) - minutes(e[0])):
+    print(f"{minutes(trouble) - minutes(when):4} min before: {what}")
+```
+
+! Under stress, everybody wants to help, and three people change three things at once. One change at a time, said out loud, or you'll never know what worked.
+
+? Prices are all 0. What's the first thing to do?
+* Stop wrong prices from being shown
+- Find out who did it
+- Train a new model
+- Write the report
+= Every minute, customers order at a price of 0.
+
+## 12 | Learning from it
+Three days later, sit together. Not “who?”, but “**how was it possible?**” Someone renamed a field. Why did no test notice? Why did the service say 0 instead of failing? Why did it take 30 minutes until anyone saw it?
+
+```text The report, one page
+What happened        prices of 0 for 47 minutes, 312 orders
+How we noticed       a customer called (not an alarm)
+Why                  field renamed; missing value became 0
+What helped          rollback in 3 minutes
+What we change       missing price = error (Asha, Friday)
+                     alarm: share of prices at 0 > 0.1% (Dev, Friday)
+```
+
+```run Move "noticed" to one minute after the start. How many orders would have been saved?
+start, noticed, fixed, orders = 0, 44, 47, 312
+print("time to notice:", noticed - start, "min   time to fix:", fixed - noticed, "min")
+print("orders before anyone knew:", round(orders * noticed / fixed))
+```
+Repairing was quick. Noticing was the problem, and so the alarm matters more than a faster rollback.
+
+### Practise
+Once a quarter, break something on purpose, in a test system or on a calm morning: an empty table, a provider that doesn't answer, a model file that's gone. Then see whether the alarm rings, and whether the newest person on the team finds the way back with the written guide.
+
+~ error-budget | Spend the month's minutes on one bad evening | How much may fail
+
+? What's the aim of the report afterwards?
+* Change the system so that it can't happen this way again
+- Find the guilty person
+- Satisfy the managers
+- Fill the wiki
+= People will always make mistakes. A system should catch them.
+
+# 11 | Features for Training and for Serving | The same numbers in the notebook and at three in the morning.
+tasks: pb-feature-as-of
+## 13 | Two kitchens, one recipe
+In the notebook, “orders in the last 7 days” comes from a table, in SQL. In the service, it's counted in another language from another source. A tiny difference, such as today counted in one and not in the other, and the model gets numbers it never learned. It's called **training–serving skew**, and it makes no noise.
+
+```run Make both count today. Does the gap disappear?
+orders = {"asha": [1, 3, 9, 10]}        # days
+today = 10
+
+training = sum(today - 7 <= d < today for d in orders["asha"])      # the SQL of the notebook
+serving = sum(today - 7 <= d <= today for d in orders["asha"])      # the code of the app
+print(training, serving, "SKEW" if training != serving else "same")
+```
+
+~ feature-store | Compute a feature in two places and in one | One recipe, two kitchens
+
+- **Write it once**, and use it for both.
+- **Log the inputs** as they were at serving time, and train on these logs. Then there's no second kitchen at all.
+- **Compare**: work both out for the same 1,000 people each day, and ring if they differ.
+
+A **feature store** does this with two shelves: a large one for history, and a quick one with only the newest values.
+
+? The model is excellent offline and poor when live. What do you compare first?
+* The inputs of the same person, offline and live
+- The size of the model
+- The programming languages
+- The loss
+= Print both rows side by side. The difference often jumps out in a minute.
+
+## 12 | Fresh enough?
+How old may a feature be? “City” may be a month old. “Payments in the last 10 minutes” is worthless after an hour. Freshness costs money, so ask for each one what it's worth.
+
+```run What does the service do if the value is 3 days old? Decide, and write it.
+limits = {"city": 30 * 24 * 60, "orders_7d": 24 * 60, "payments_10min": 2}      # minutes
+ages = {"city": 4000, "orders_7d": 1900, "payments_10min": 1}
+
+for name, limit in limits.items():
+    print(f"{name:15} {ages[name]:5} min old", "ok" if ages[name] <= limit else "TOO OLD")
+```
+
+- **Once a night** (batch): simple and cheap. Enough for most.
+- **As it happens** (streaming): for fraud, prices, “just looked at”.
+- **At the moment of the question**: distance to the shop, hour of the day.
+
+### Back in time
+For training, each row needs the values **as they were then**: a join by “the last value before this moment”. If you join today's values to last year's rows, the model sees the future.
+
+And what if a value is missing at three in the morning? Decide beforehand: a default, the last known one, or an honest refusal. And train with the same rule.
+
+? Which feature needs streaming?
+* Failed logins in the last five minutes
+- Year of birth
+- Favourite category
+- City
+= Its whole meaning lies in the last minutes.
+
+# 12 | Planning and Paying for Machine Learning | What it costs, who does what, and when to stop.
+tasks: pb-percentile
+## 12 | What does this model cost?
+Training is a one-time bill, and people talk about it. What costs is the **years** afterwards.
+
+```run Cut the answers in half by keeping repeated ones. What does a year cost now?
+gpu_hour, hours_training, runs_a_year = 200, 10, 12
+service_per_month, people_days_a_month, day = 15_000, 3, 8_000
+
+training = gpu_hour * hours_training * runs_a_year
+service = service_per_month * 12
+people = people_days_a_month * day * 12
+print(f"training ₹{training:,}  service ₹{service:,}  people ₹{people:,}  in all ₹{training + service + people:,}")
+```
+The largest part is people: looking at alarms, repairing pipes, answering questions. So the cheapest model is often the **simple** one that nobody has to look after.
+
+Put the use beside it. If it saves ₹2 lakh a year and costs ₹5 lakh, it's a hobby.
+
+- Switch off machines at night, and those nobody uses.
+- Spot machines for training, with checkpoints.
+- Look at the bill **by project**, once a month, together with those who cause it.
+
+? Where's most of the money in a typical small ML product?
+* In the people who keep it running
+- In training
+- In storage
+- In the domain name
+= That's why simple systems win in the long run.
+
+## 11 | When to stop
+Models stay alive because nobody dares to switch them off. Each one needs data, alarms and somebody who knows it. So have an end in mind from the beginning.
+
+```run Which one would you switch off, and what would you check before?
+models = [("price", 9000, "Asha", 40), ("leads", 12, "nobody", 400), ("spam", 50000, "Dev", 90)]
+for name, calls_a_day, owner, days_since_training in models:
+    worry = [w for w, bad in [("hardly used", calls_a_day < 100), ("no owner", owner == "nobody"),
+                              ("old", days_since_training > 180)] if bad]
+    print(f"{name:6}", worry or "fine")
+```
+
+: Every model has | An owner, a purpose in one sentence, a number that shows its use.
+: Twice a year | Is it still used? Is it still better than a rule?
+: Switching off | Tell those who use it, run without it for two weeks, then remove it, with its pipes and tables.
+
+**A model card** keeps what the next one must know: what it's for, what it's not for, which data, how good for whom, known weaknesses. One page. Write it while you still remember.
+
+> The most valuable thing a team can say is “We tried it, and we don't need a model here.”
+
+? A model without an owner still gets 12 calls a day. What do you do?
+* Find those who call it, then switch it off
+- Leave it, it does no harm
+- Train it again
+- Delete it at once
+= An unwatched model will give wrong answers one day, and nobody will know why.

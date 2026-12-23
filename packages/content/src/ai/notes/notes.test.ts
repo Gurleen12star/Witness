@@ -91,6 +91,8 @@ describe("the notes' cells", () => {
           });
           expect(done.stderr.replace(/^.*Warning.*\n?.*\n?/gm, ""), done.stderr).toBe("");
           expect(done.status).toBe(0);
+          // Training that blew up prints "error nan" and exits as if nothing were wrong.
+          expect(done.stdout).not.toMatch(/(error|loss|spread|mean) +nan/);
           if (!/plt\./.test(block.code)) expect(done.stdout.trim()).not.toBe("");
         } finally {
           rmSync(dir, { recursive: true, force: true });

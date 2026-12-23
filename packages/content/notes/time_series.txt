@@ -1,0 +1,536 @@
+# 2
+tasks: pb-season-naive
+## 12 | As dull as possible
+Before any model, take the dullest forecast there is. “Tomorrow is like today.” “This Monday is like last Monday.” You'll be surprised how many proud models lose to it.
+
+```run Forecast each day by the one before it. Why is that worse here?
+import numpy as np
+
+rng = np.random.default_rng(0)
+days = np.arange(140)
+sales = 100 + 30 * np.isin(days % 7, (5, 6)) + rng.normal(0, 6, 140)      # weekends are strong
+last_week = sales[-28 - 7:-7]
+real = sales[-28:]
+average = np.full(28, sales[:-28].mean())
+for name, guess in [("average", average), ("a week ago", last_week)]:
+    print(f"{name:12} off by {np.abs(guess - real).mean():.1f}")
+```
+
+- **Last value**: for prices and exchange rates, hard to beat at all.
+- **Last season**: for shops, traffic, electricity.
+- **Average of the last four same days**: calmer than one.
+- **Drift**: last value plus the average step.
+
+If your model isn't clearly better than the best of these, on days it hasn't seen, use the simple one. It costs nothing, can't break at night, and everyone understands it.
+
+? What's the natural baseline for the hourly use of electricity?
+* The same hour a day or a week ago
+- The average of the year
+- The last hour, always
+- Zero
+= Days and weeks repeat themselves. The baseline should know that.
+
+## 11 | By how much are you better?
+“Off by 40” is good for a city and awful for a kiosk. So compare with the baseline:
+
+$ MASE = your mean error ÷ mean error of the naive forecast | below 1 you win
+
+```run A quiet shop sells 0 on some days. Work out the error in percent there. What happens?
+import numpy as np
+
+real = np.array([120, 80, 100, 90])
+mine = np.array([110, 90, 95, 92])
+naive = np.array([100, 120, 80, 100])
+mae = lambda a, b: np.abs(a - b).mean()
+print("MASE", round(mae(mine, real) / mae(naive, real), 2))
+print("in percent:", f"{(np.abs(mine - real) / real).mean():.0%}")
+```
+
+- **Percent errors** (MAPE) sound nice, explode near zero, and secretly prefer forecasts that are too low.
+- **MAE** leads to the middle value, **RMSE** to the average and fears large misses.
+- **Bias**: the plain average of (forecast − real). Being 5% too low each day means empty shelves, even with small errors.
+
+And what does a mistake **cost**? Ten breads too many cost ten breads. Ten too few cost ten customers. Then a forecast that's a little too high is the right one.
+
+? Your MASE is 1.1. What does that mean?
+* The naive forecast is better than yours
+- You're 10% better
+- Your error is 1.1 units
+- The model overfits
+= Above 1, you lose to “same as last time”.
+
+# 3
+tasks: pb-backtest
+## 12 | Never shuffle time
+Cross-validation with random rows lets the model learn from Wednesday to predict Tuesday. In life, Wednesday isn't there yet. So test the way you'll use it: stand at a day in the past, look only back, predict, move on. That's a **backtest**.
+
+```run Start at day 30. What changes, and why might you want that?
+import numpy as np
+
+rng = np.random.default_rng(1)
+y = np.cumsum(rng.normal(0.5, 2, 60))
+errors = []
+for cut in range(20, 60, 10):                      # four days on which we stand
+    past, future = y[:cut], y[cut:cut + 10]
+    step = (past[-1] - past[0]) / (len(past) - 1)
+    guess = past[-1] + step * np.arange(1, len(future) + 1)
+    errors.append(np.abs(guess - future).mean())
+print("error at each cut:", np.round(errors, 1), " on average", round(np.mean(errors), 1))
+```
+
+~ backtest | Move the cut and watch the error change | Standing in the past
+
+The errors differ from cut to cut, and that's information: one single test at the end would have told you only one of them.
+
+- **Growing window**: all of the past. **Rolling**: only the last n days, if old times no longer count.
+- Test at least one full season, and also the difficult weeks.
+
+? Why isn't one test on the last month enough?
+* That month may have been unusually easy or hard
+- It's too much data
+- Months are too short to predict
+- The model would see it
+= Four or more cuts show how steady the error is.
+
+## 11 | Small ways to cheat
+Leaks in time are quiet. Four you'll meet:
+
+- **The gap**: the data for Monday arrives on Wednesday. If you predict on Tuesday, you don't have Monday yet. Leave out what isn't there.
+- **Scaling with everything**: the average of the whole series knows the future.
+- **Centred averages**: smoothing over the days before *and after*.
+- **Known afterwards**: the weather as it was, though you only had a weather forecast.
+
+```run Use the average up to each day in place of the overall one. Which is honest?
+import numpy as np
+
+y = np.array([10, 12, 11, 13, 50, 52, 51, 53.0])          # a jump in the middle
+whole = y.mean()
+print("day 3 against the overall average:", y[2] - whole)
+print("day 3 against its own past:       ", y[2] - y[:2].mean())
+```
+“Far below average” on day 3 already tells the model that something large will come.
+
+**How far ahead?** An error for tomorrow says nothing about the error in four weeks. Test exactly the distance you need, and show the error for each distance.
+
+> Write down for each input: *when do I know this?* That list finds more mistakes than any test.
+
+? Sales figures arrive two days late. You predict tomorrow. Which is the newest value you may use?
+* The one from two days ago
+- Today's
+- Yesterday's
+- Tomorrow's
+= What hasn't arrived can't be used, even if your table shows it later.
+
+# 4
+tasks: pb-exp-smooth pb-difference
+## 13 | Yesterday counts more
+An average treats last year like yesterday. **Exponential smoothing** lets the past fade: a bit of today's value, and the rest of what you believed before.
+
+$ level = α · today + (1 − α) · level before
+
+```run Set alpha to 0.9 and 0.05. Which one trusts the odd day too much?
+import numpy as np
+
+y = np.array([20, 21, 19, 20, 45, 21, 20, 22.0])       # one odd day
+def smooth(y, alpha):
+    level, out = y[0], []
+    for value in y:
+        out.append(round(float(level), 1))
+        level = alpha * value + (1 - alpha) * level
+    return out
+print(smooth(y, 0.3))
+```
+Every number is the forecast **before** the day was seen. α decides how nervous the model is.
+
+Add a second number for the **trend** and a set for the **seasons**, each smoothed in the same way, and you have **Holt–Winters**, more than sixty years old and still hard to beat for one series with a clear pattern.
+
+- Seasons can be **added** (30 more each Saturday) or **multiplied** (20% more). If the swings grow with the level, multiply.
+- Damp the trend: no growth goes on forever.
+
+? The swings of the season grow as sales grow. What do you choose?
+* A multiplied season, or take the log first
+- An added season
+- No season
+- A smaller α
+= 20% of 1,000 is more than 20% of 100, and adding a fixed number can't follow.
+
+## 13 | ARIMA without fear
+Three letters, three simple ideas.
+
+- **I, differences**: a series that climbs is hard to model. Its **steps** from day to day often aren't.
+- **AR**: today resembles a mix of the last few values.
+- **MA**: today still carries some of the last surprises.
+
+`ARIMA(2, 1, 1)` means: two past values, one difference, one past surprise.
+
+```run Take differences twice. Does it get better or worse?
+import numpy as np
+
+rng = np.random.default_rng(0)
+y = np.cumsum(rng.normal(0.3, 1, 300))                   # wanders upwards
+def with_yesterday(x):
+    return round(float(np.corrcoef(x[1:], x[:-1])[0, 1]), 2)
+steps = np.diff(y)
+print("values: ", with_yesterday(y))
+print("steps:  ", with_yesterday(steps))
+```
+The values hang closely on yesterday. The steps are pure noise: after one difference, there's nothing left to learn. An honest result!
+
+**How to choose**: plot; take differences until it stops wandering; look at how values go along with earlier ones (ACF); or let `auto_arima` try, and check that what's left over is noise.
+
+**SARIMA** adds the same three for the season. Inputs such as holidays can go in as well.
+
+! Two series that wander seem to go together by pure chance. Compare their steps and not their values.
+
+? What does the I in ARIMA stand for in practice?
+* Model the changes instead of the values
+- Add an interval
+- Use more inputs
+- Ignore outliers
+= “Integrated”: the forecast of steps is added up again at the end.
+
+# 5
+## 13 | A table out of time
+Boosted trees know nothing about time. So turn time into **columns**: one row for each day, and beside it what you know on that day. Then it's a normal table.
+
+```run Add "same weekday last week" as a column. Which day is the first with a value?
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(0)
+df = pd.DataFrame({"day": pd.date_range("2026-01-01", periods=200)})
+weekend = df["day"].dt.dayofweek >= 5
+df["sales"] = 100 + 30 * weekend + np.arange(200) * 0.1 + rng.normal(0, 5, 200)
+df["yesterday"] = df["sales"].shift(1)
+df["last_7"] = df["sales"].shift(1).rolling(7).mean()
+df["weekday"] = df["day"].dt.dayofweek
+print(df.tail(3).round({"sales": 1, "yesterday": 1, "last_7": 1}).to_string(index=False))
+```
+
+- **Looking back**: 1, 7, 14, 28 days; averages and spread over windows. Always with `shift`.
+- **Calendar**: weekday, month, days until payday, festivals. Diwali moves, so give it as “days until”.
+- **Known in advance**: prices, discounts, planned closings.
+- **What the thing is**: shop, city, kind of product.
+
+Trees can't go beyond what they've seen. If sales grow, let them predict the **change** against last week, or divide by the recent level.
+
+? Sales double each year. Why does a tree model fail, and what helps?
+* It can't predict values it never saw. Predict the change or the ratio
+- Trees are too slow. Use fewer
+- It needs more depth
+- It can't read dates
+= Each leaf gives an average of the past. Nothing there is as large as next year.
+
+## 11 | Many days ahead
+You want the next 14 days. Yesterday's value is known for day 1. And for day 5? Three ways:
+
+: Step by step | Predict day 1, use it as “yesterday” for day 2, and so on. One model, and mistakes add up.
+: One for each day | 14 models, each trained for its distance. Steady, and more work.
+: The distance as a column | One model that's told “this is for 5 days ahead”, and only sees what's known then.
+
+```run Make the model a little too high: factor 1.02. How far off is day 14?
+true_growth, model_growth = 1.00, 1.01
+value = 100.0
+for day in range(1, 15):
+    value *= model_growth
+    if day in (1, 7, 14):
+        print("day", day, "off by", round(value - 100 * true_growth**day, 1))
+```
+A mistake of 1% on one day has become 15% after two weeks.
+
+Whichever you take, for day 5 you may only use columns that are 5 days old or older, unless they're known in advance. A “yesterday” column for day 5 is the classic leak.
+
+? You predict 7 days ahead with one direct model. Which column is allowed?
+* Sales 7 days before the day you predict
+- Sales on the day before it
+- The average of its last 3 days
+- Tomorrow's sales
+= On the day you make the forecast, nothing later exists.
+
+# 6
+## 12 | Ten thousand series
+A shop chain has 200 shops and 5,000 products: a million series. Nobody tunes a million ARIMAs. Train **one** model on all of them, with shop and product as columns. It learns “ice cream sells in May” from all shops, and can say something about a shop that opened last week.
+
+```run Which series would you look at by hand first?
+import numpy as np
+
+rng = np.random.default_rng(0)
+size = rng.lognormal(3, 1.5, 1000)
+order = np.sort(size)[::-1]
+share = np.cumsum(order) / order.sum()
+print("half of all sales come from", int(np.searchsorted(share, 0.5)) + 1, "of 1000 products")
+```
+A few carry most of the money. Look after these, and let the machine take the rest.
+
+- **Bring them to one scale** first: divide each by its own recent average, or the large ones decide everything.
+- **Weigh the errors** by money and not by count.
+- **Rarely sold**: 0, 0, 3, 0, 0, 0, 1. No model predicts the day. Forecast the rate, and plan stock from it.
+- **New ones**: borrow from similar products.
+
+? Why divide each series by its own average before training one model?
+* Otherwise the large series dominate the loss
+- To remove the season
+- To save memory
+- Trees need values below 1
+= An error of 10% on the largest product outweighs the errors of hundreds of small ones.
+
+## 12 | Do the parts add up?
+Your forecast for each shop, added up, is 940. Your forecast for the country says 1,000. The boss wants one number. Which?
+
+- **Bottom up**: add the shops. Consistent, and noisy.
+- **Top down**: forecast the country and share it out by last year's parts. Steady, and blind to a shop that changes.
+- **Both together**: *reconciling* moves all forecasts a little until they add up, more where they were less sure.
+
+```run Trust the total much more: total_error = 5. Where does the sum end up?
+import numpy as np
+
+shops, total = np.array([300.0, 400, 240]), 1000.0
+shop_error, total_error = np.array([30.0, 20, 50]), 25.0
+gap = total - shops.sum()
+weight = shop_error**2 / ((shop_error**2).sum() + total_error**2)
+fixed = shops + gap * weight
+print(fixed.round(), round(fixed.sum()))
+```
+The least certain shop takes most of the gap.
+
+It works along **time** as well: days add up to weeks, and weekly forecasts are often much better than daily ones. If you only order once a week, forecast weeks.
+
+? Shops say 940, the country says 1,000. What's the best way?
+* Move both until they agree, and the unsure ones further
+- Always the shops
+- Always the country
+- The average of the two for the boss only
+= Everybody then plans with the same numbers, and each forecast helps the others.
+
+# 7
+tasks:
+## 12 | When networks pay
+For one series with 300 points, a network is a cannon for a sparrow. It pays with **many** series, long ones, many inputs, and patterns that repeat across them.
+
+- **MLPs on windows** (such as N-BEATS or DLinear): the last 90 days in, the next 14 out. Simple, and embarrassingly good.
+- **Recurrent ones** (DeepAR): step by step, and they give a range and not only a number.
+- **Convolutions** with growing gaps (TCN): fast, and they see far back.
+- **Transformers**, with patches of several days as “words”.
+
+```run Give the window 3 days in place of 14. What can't it see any more?
+import numpy as np
+
+rng = np.random.default_rng(0)
+t = np.arange(400)
+y = 10 + 4 * np.sin(2 * np.pi * t / 7) + rng.normal(0, 0.5, 400)
+def windows(y, back):
+    X = np.array([y[i:i + back] for i in range(len(y) - back)])
+    return np.column_stack([X, np.ones(len(X))]), y[back:]
+back = 14
+X, target = windows(y, back)
+w = np.linalg.lstsq(X[:300], target[:300], rcond=None)[0]
+print("linear on a window:", round(np.abs(X[300:] @ w - target[300:]).mean(), 2))
+print("same day last week:", round(np.abs(y[-80:] - y[-87:-7]).mean(), 2))
+```
+A plain linear layer on a window already beats the seasonal baseline. Several papers were embarrassed by exactly this line.
+
+? What should every deep forecasting model be compared with?
+* A seasonal naive forecast and a simple linear model
+- Only with other networks
+- With last year's paper
+- With nothing, it's deep
+= If a linear layer does as well, use that.
+
+## 11 | Models that have seen it before
+Language models learned from all texts. In the same way, there are now models trained on **millions of time series** from everywhere: Chronos, TimesFM, Moirai and others. You give them your history, and they go on, without any training. That's called zero-shot.
+
+They're a strong start when you have little data or no time. But they don't know that Diwali is next week, that you've lowered the price, or that the shop was closed for repairs, unless you can tell them.
+
+```run You have three winners in four tests. Is that enough to choose one?
+errors = {"seasonal naive": [12, 9, 15, 11], "boosted trees": [8, 9, 10, 9], "pretrained": [9, 8, 13, 8]}
+for name, e in errors.items():
+    print(f"{name:15} mean {sum(e) / len(e):.1f}  worst {max(e)}")
+print("average of two:", [(a + b) / 2 for a, b in zip(errors["boosted trees"], errors["pretrained"])])
+```
+
+**Averaging** two or three different forecasts is one of the oldest and safest tricks: in nearly every competition, a mix wins. Different models make different mistakes, and those cancel.
+
+> Keep the whole chain simple: a baseline, a tree model with good columns, perhaps a pretrained one, and their average. Work on the **inputs** first, since that's where most of the gain lies.
+
+? What doesn't a pretrained time series model know?
+* Your price cut next week
+- What a weekly pattern looks like
+- What a trend is
+- That noise exists
+= It has seen many shapes, and never your plans.
+
+# 8
+tasks: pb-changepoint
+## 12 | That's odd
+A forecast tells you what's **normal**. Whatever lies far from it is worth a look. So anomaly detection is forecasting plus a limit.
+
+```run Put a second spike right after the first. Does the simple standard deviation still find it?
+import numpy as np
+
+rng = np.random.default_rng(0)
+y = 50 + 10 * np.sin(np.arange(200) * 2 * np.pi / 24) + rng.normal(0, 1, 200)
+y[150] += 9
+miss = y[24:] - y[:-24]                                 # against the same hour yesterday
+middle = np.median(miss)
+spread = 1.4826 * np.median(np.abs(miss - middle))      # not fooled by the spike itself
+odd = np.where(np.abs(miss - middle) > 4.5 * spread)[0] + 24
+print(odd)
+```
+Why does it ring twice? Hour 150 is odd, and a day later, hour 174 is compared with it and looks odd as well. Replace what you've marked by its forecast before you go on.
+
+The spike of 9 is smaller than the daily wave of ±10, so a simple limit on the value would never see it.
+
+- **A point**: one wild value. **A stretch**: normal values in an unusual order, such as a heart that beats too evenly. **A shift**: a new level that stays.
+- Use the median and its spread. The standard deviation is blown up by the very thing you're looking for.
+
+? Why use the median and not the mean to find outliers?
+* A few extreme values hardly move it
+- It's quicker
+- It's always larger
+- The mean needs a normal distribution
+= The mean and the standard deviation get pulled along by the outliers.
+
+## 11 | From odd to important
+Out of 10,000 sensors at 4 sigma, some are odd every hour by chance alone. A list of 300 oddities a day helps nobody.
+
+: How large? | In rupees or in degrees, and not in sigmas.
+: How long? | One reading is a hiccup, twenty minutes are a problem.
+: Together? | 40 sensors at once are **one** event, not 40.
+: Known? | Sale day, power cut, planned work.
+
+```run Ask for at least 3 minutes. What's left?
+odd = [3, 17, 40, 41, 42, 43, 44, 90, 91]
+events, gap = [], 2
+for minute in odd:
+    if events and minute - events[-1][-1] <= gap:
+        events[-1].append(minute)
+    else:
+        events.append([minute])
+print([(e[0], e[-1], len(e)) for e in events])
+```
+
+**The point where it changed**: often the question isn't “what's odd?” but “since when?” Look for the cut after which two averages describe the data much better than one. Put next to a list of what was changed that day, this finds many causes by itself.
+
+How do you know that it's any good? Collect the last 20 real incidents. How many would it have found, how early, and how many false alarms a week does that cost?
+
+? 40 sensors ring within one minute. How many messages go out?
+* One, which says that 40 are affected
+- 40
+- None
+- One for each hour
+= They nearly always have one common cause, such as a power cut.
+
+# 9
+## 13 | A range in place of a number
+How many breads should the baker bake? “84 are expected” isn't enough. If too few cost much more than too many, she wants a number that's enough on 9 days out of 10: the **90% quantile**.
+
+A model learns quantiles with a lopsided loss: being too low costs 0.9, too high only 0.1.
+
+```run Set q to 0.5. Which well-known number comes out?
+import numpy as np
+
+rng = np.random.default_rng(0)
+sold = rng.gamma(9, 9, 5000)
+def loss(guess, q):
+    miss = sold - guess
+    return np.where(miss > 0, q * miss, (q - 1) * miss).mean()
+q = 0.9
+guesses = np.arange(20, 200)
+best = guesses[np.argmin([loss(g, q) for g in guesses])]
+print("bake", best, " enough on", f"{(sold <= best).mean():.0%} of days", " average", round(sold.mean()))
+```
+Boosted trees can do this directly (`objective="quantile"`).
+
+**Which q?** If a missing bread loses ₹30 and one too many wastes ₹10, then q = 30 ÷ (30 + 10) = 0.75.
+
+? One too few costs ₹90, one too many ₹10. Which quantile do you plan with?
+* 90%
+- 50%
+- 10%
+- 99%
+= 90 ÷ (90 + 10) = 0.9.
+
+## 12 | Does the range keep its promise?
+A 90% range should hold the truth on 90% of days. Check it: on past forecasts, count. Most models are far too sure of themselves.
+
+```run Shift the new data by +2: new = rng.normal(2, 2, 500). Does the promise still hold?
+import numpy as np
+
+rng = np.random.default_rng(0)
+miss = np.abs(rng.normal(0, 2, 300))            # how far off we were on days kept aside
+said_by_model = 1.64 * 1.0                      # the model believes in a spread of 1
+n = len(miss)
+edge = np.sort(miss)[int(np.ceil(0.9 * (n + 1))) - 1]
+new = rng.normal(0, 2, 500)
+print(f"model's own range holds {np.mean(np.abs(new) < said_by_model):.0%}")
+print(f"range from past misses  {np.mean(np.abs(new) < edge):.0%}")
+```
+That's **conformal prediction**: don't trust the model's own words about its doubt. Take its past misses, and make the range so wide that 90% of them would have fitted. It works with any model.
+
+It assumes that tomorrow is like the days you kept aside. After a change it's too narrow, so take recent misses, and keep updating.
+
+- **Wider with distance**: work out the edge for each distance.
+- Being right 90% of the time is easy with a huge range. So look at two things: **does it hold**, and **how narrow is it**?
+
+? A model's 90% ranges hold the truth on 60% of days. What does that say?
+* It's far too sure of itself
+- It's 60% right
+- The ranges are too wide
+- That's normal
+= People who plan with it will be surprised four times as often as promised.
+
+# 10 | Forecasting for a Real Shop | From a table of sales to an order, and what goes wrong between.
+## 12 | Sales aren't demand
+Your table says that 40 umbrellas were sold on the day of the storm. There **were** only 40. How many would people have bought? Perhaps 200. A model trained on sales learns to order 40 again.
+
+```run Leave out the days on which everything was sold. Is that better, or also wrong?
+import numpy as np
+
+rng = np.random.default_rng(0)
+wanted = rng.poisson(50, 1000)
+stock = 48
+sold = np.minimum(wanted, stock)
+print("wanted", wanted.mean().round(1), " sold", sold.mean().round(1))
+full = sold == stock
+print("sold out on", f"{full.mean():.0%} of days")
+print("without those days:", sold[~full].mean().round(1))
+```
+Leaving them out makes it worse: you throw away exactly the strong days.
+
+- Store the **stock**, and mark days on which it ran out.
+- Estimate what's missing from the hours before it ran out: sold out at noon means about twice as much was wanted.
+- Mark discounts, closings, and the bulk order of a wedding.
+
+? A product shows zero sales for a week. What do you ask first?
+* Was it on the shelf at all?
+- Is the product bad?
+- Should we stop ordering it?
+- Is the model broken?
+= No stock, no sales. Trained on that zero, the model would never order again.
+
+## 12 | From forecast to order
+A forecast isn't a decision. The order needs three more things: what's in stock, how long delivery takes, and how bad it is to run out.
+
+$ order = demand until the next delivery + reserve − stock
+
+```run Delivery takes 6 days in place of 3. How much more do you need in reserve?
+from math import ceil, sqrt
+
+daily, spread, stock = 20, 6, 35
+days = 3 + 1                      # delivery time, and a day until the next order
+reserve = 1.64 * spread * sqrt(days)
+print("demand", daily * days, " reserve", ceil(reserve), " order", max(0, ceil(daily * days + reserve - stock)))
+```
+The reserve grows with the **root** of the days, since good and bad days partly cancel each other.
+
+### How to tell whether it helped
+Not by the error of the forecast, but by the shelf: how often was it empty, how much was thrown away, how much money lies in stock? Run it in 20 shops, leave 20 similar ones as they are, and compare after two months.
+
+And let people overrule it, with a reason: “A new school opens next to us.” Collect these reasons. They're your best ideas for new inputs.
+
+? The forecast error fell by 10%, and shelves are empty just as often. What now?
+* Look at the rule that turns forecasts into orders
+- Celebrate
+- Lower the error by another 10%
+- Remove the reserve
+= The better forecast never reached the shelf.

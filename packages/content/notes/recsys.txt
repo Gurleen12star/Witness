@@ -1,0 +1,541 @@
+# 2
+tasks: pb-popular
+## 11 | What everybody likes
+Someone opens your app for the first time. You know nothing. What do you show? What most people like. It's dull, and it's the bar that every clever model has to clear.
+
+```run Give old likes less weight: multiply each by 0.9 to the power of its age.
+from collections import defaultdict
+
+likes = [("a", "old hit", 90), ("b", "old hit", 80), ("c", "old hit", 70), ("a", "new song", 1), ("d", "new song", 2)]   # days ago
+score = defaultdict(float)
+for person, item, age in likes:
+    score[item] += 1
+print(dict(score))
+print("best:", max(score, key=score.get))
+```
+
+- **Count people and not clicks**, or one fan makes a hit.
+- **Let time fade**: what was popular in March isn't what's popular today.
+- **Popular where?** In this city, this language, at this hour. Often that's half of what a “personal” model would give.
+- **Few votes**: 5 stars from 2 people isn't better than 4.7 from 900. Add a few average votes to everything.
+
+! Popular things get shown, so they get more popular. Keep a few places free for new ones, or nothing new will ever have a chance.
+
+? A new shop has a rating of 5.0 from 2 people. How do you rank it?
+* Pull it towards the average until there are more votes
+- First, 5.0 is the highest
+- Last
+- Leave it out for good
+= Two votes say little. A few pretend-average votes solve it.
+
+## 12 | More like this
+You liked a film about chess and genius. Here's another with chess and genius. **Content-based** recommending compares the things themselves: words, tags, pictures, price.
+
+A person's taste is then simply the average of what they liked.
+
+```run Let the person like "Chef" as well. How does the ranking change?
+import numpy as np
+
+tags = ["chess", "genius", "cooking", "love"]
+films = {"Pawn": [1, 1, 0, 0], "Gambit": [1, 1, 0, 1], "Chef": [0, 0, 1, 1], "Proof": [0, 1, 0, 1]}
+liked = ["Pawn"]
+taste = np.mean([films[f] for f in liked], axis=0)
+unit = lambda v: np.array(v) / np.linalg.norm(v)
+rank = sorted(((round(float(unit(v) @ unit(taste)), 2), f) for f, v in films.items() if f not in liked), reverse=True)
+print(rank)
+```
+
+**Good**: works for brand-new things, needs no other users, and can explain itself (“because you liked Pawn”).
+**Bad**: it only finds more of the same. Whoever bought a fridge gets fridges.
+
+Today the tags are mostly **embeddings** of the text or the picture, which find likeness that no tag names.
+
+? A product was added a minute ago, and nobody has bought it. Who can recommend it?
+* A content-based method
+- One that looks at who bought what
+- Popularity
+- Nobody
+= It only needs to know what the thing is.
+
+# 3
+tasks: pb-item-similar
+## 12 | People like you
+You and Asha liked the same nine books. She loved a tenth. You'll probably like it too. Nobody had to know what the books are about: the **pattern of likes** is enough. That's collaborative filtering.
+
+In practice, one compares things and not people: “Who bought this also bought…” Things change less than tastes, and the list can be made at night.
+
+```run Divide by nothing, just count together. What wins for "tea" now?
+from math import sqrt
+
+baskets = [{"tea", "milk", "bag"}, {"tea", "milk", "bag"}, {"tea", "bag"}, {"rice", "bag"}, {"soap", "bag"}, {"milk", "bag"}]
+count = lambda *items: sum(set(items) <= b for b in baskets)
+others = {"milk", "bag", "rice"}
+print({o: round(count("tea", o) / sqrt(count("tea") * count(o)), 2) for o in sorted(others)})
+```
+The bag is in every basket. Dividing by how common both are puts it back in its place, though here still close to milk: six baskets are few.
+
+- It finds **surprises** that no description would suggest.
+- It knows nothing about new people and new things: the **cold start**.
+- Most people have touched 50 of a million things. The table is 99.99% empty.
+
+? Why does the shopping bag “go with” everything if you only count?
+* It's in nearly every basket
+- It's cheap
+- It's similar to everything
+- It's new
+= Common things meet everything by chance. You want what's **more often together than expected**.
+
+## 13 | Two numbers for your taste
+A table of 1,000 people and 500 films, nearly empty. Suppose each film can be described by a few hidden numbers, such as “serious or light” and “action or talk”, and each person by how much they like each. Then a rating is the product of the two. **Matrix factorisation** finds these numbers by itself.
+
+$ rating ≈ average + person · film
+
+```run Use k = 1 in place of 2. Is one hidden number enough?
+import numpy as np
+
+rng = np.random.default_rng(0)
+people, films = rng.normal(size=(60, 2)), rng.normal(size=(40, 2))
+real = people @ films.T
+seen = rng.random(real.shape) < 0.3                 # only 30% are known
+k = 2
+P, F = rng.normal(0, 0.1, (60, k)), rng.normal(0, 0.1, (40, k))
+for _ in range(2000):
+    miss = np.where(seen, real - P @ F.T, 0)
+    P, F = P + 0.02 * (miss @ F - 0.05 * P), F + 0.02 * (miss.T @ P - 0.05 * F)
+gap = np.abs(real - P @ F.T)
+print("known", round(gap[seen].mean(), 2), " never seen", round(gap[~seen].mean(), 2), " without a model", round(np.abs(real[~seen]).mean(), 2))
+```
+It fills in the 70% it never saw.
+
+~ matrix-factorization | Hide a rating and see what the model thinks | Filling an empty table
+
+Add a number for each person (generous or strict) and one for each film (loved or not): these two alone explain much of all ratings.
+
+? What do the hidden numbers mean?
+* Whatever explains the ratings; sometimes you can read it, often not
+- Age and gender
+- Genre and length, always
+- The rank of the film
+= Nobody tells the model what they should be.
+
+# 4
+## 12 | A tower for people, a tower for things
+Matrix factorisation only knows a number for each person. What about their age, language, the last ten clicks? Use a small network: one **tower** turns everything about the person into a vector, the other does it for the thing. The match is the dot product.
+
+```run Give the second person another last click. Does their vector move?
+import numpy as np
+
+rng = np.random.default_rng(0)
+thing = {n: rng.normal(size=4) for n in ["cricket bat", "ball", "novel", "poems"]}
+unit = lambda v: v / np.linalg.norm(v)
+
+def person(last_clicks):                      # the simplest tower: the average of what they looked at
+    return unit(np.mean([thing[c] for c in last_clicks], axis=0))
+
+for clicks in (["cricket bat"], ["novel", "poems"]):
+    p = person(clicks)
+    print(clicks, "->", sorted(thing, key=lambda n: -p @ unit(thing[n]))[:2])
+```
+
+Why this shape? The vectors of a million things can be worked out **beforehand** and put into an index. When someone comes, you work out one vector and look for its neighbours, in a few milliseconds.
+
+New things get a vector at once, since the tower reads their title and picture. That repairs the cold start.
+
+How does it learn what does **not** fit? Take the things that others in the same batch clicked as counter-examples. Popular ones appear there too often, so correct for it.
+
+? What can you prepare in advance with two towers?
+* The vectors of all things
+- The answer for each person and thing
+- Nothing
+- The clicks
+= Only the person's side has to be worked out live.
+
+## 12 | What did you do last?
+Someone looked at tents, then sleeping bags, then a stove. What comes next? Not “what does this person like in general”, but **what are they doing right now?**
+
+**Sequence models** read the last clicks like the words of a sentence and guess the next one. It's the same transformer as in a language model, with products in place of words.
+
+```run Look at the last two clicks in place of one. Do you have enough data for that?
+from collections import Counter, defaultdict
+
+visits = [["tent", "bag", "stove"], ["tent", "bag", "lamp"], ["phone", "case"], ["tent", "bag", "stove"], ["phone", "case", "cable"]]
+after = defaultdict(Counter)
+for v in visits:
+    for a, b in zip(v, v[1:]):
+        after[a][b] += 1
+print("after bag:", after["bag"].most_common(2))
+print("after phone:", after["phone"].most_common(1))
+```
+“What came after what” is the baseline here, and a strong one.
+
+- Mind the **moment**: 20 minutes ago says more than last month. Cut into visits.
+- Some things are bought **once** (a fridge), others again and again (milk). Don't treat them alike.
+- **Session only**: works for guests without an account, and without storing who they are.
+
+? Someone bought a fridge yesterday. What should you show?
+* What goes with it, but no more fridges
+- More fridges
+- Nothing
+- The same fridge
+= Similar isn't the same as useful.
+
+# 5
+tasks: pb-ndcg
+## 12 | Is the list good?
+Nobody looks at place 200. So mark a list by its **top**, and give more for a hit further up.
+
+- **Hit rate@10**: is the right one among the first ten?
+- **Recall@k**: how many of the right ones are?
+- **NDCG@k**: a hit counts less the further down it is.
+
+```run Put the hit in place 2. How much is that worth?
+from math import log2
+
+def ndcg(gains, k):
+    dcg = lambda g: sum(x / log2(i + 2) for i, x in enumerate(g[:k]))
+    best = dcg(sorted(gains, reverse=True))
+    return round(dcg(gains) / best, 2) if best else 0.0
+
+for place in (1, 3, 10):
+    gains = [0] * 10
+    gains[place - 1] = 1
+    print("hit at", place, "->", ndcg(gains, 10))
+```
+
+**Testing on the past**: hide the last click of each person, make a list from what came before, and see whether it's in there. Split by time, never at random.
+
+! Old clicks were made on lists that the **old** system showed. A new idea that shows other things looks bad, because nobody ever could click on them. Offline numbers can throw out what's clearly poor. Only a live test shows what's better.
+
+? Offline, your new model is worse than the old one. Is it?
+* Not surely: the data comes from lists the old one made
+- Yes, surely
+- No, never
+- Only if NDCG is below 0.5
+= The past favours whoever produced it.
+
+## 12 | Clicks aren't happiness
+Choose clicks as your goal, and the system finds out that shocking headlines get them. People click, feel cheated, and come less often. **You get what you measure.**
+
+```run Give "came back next week" a weight of 2. Which wins now?
+items = {"shocking headline": {"click": 0.20, "read to the end": 0.02, "came back": 0.30},
+         "good article": {"click": 0.09, "read to the end": 0.07, "came back": 0.45}}
+weights = {"click": 1.0, "read to the end": 0.0, "came back": 0.0}
+for name, m in items.items():
+    print(name, round(sum(weights[k] * m[k] for k in weights), 2))
+```
+
+- **Several goals**: click, finish, buy, not return it, no complaint. Predict each, then weigh them. The weights are a decision by people and not by the model.
+- **Guards**: a number that mustn't fall, such as people who come back after a month.
+- **Variety**: ten good things that are all alike make a poor list. Take the best, then the best that's *different* from it.
+- **Ask**: “Was this useful?”, to a few people, now and then. It's rare and worth a lot.
+
+? Clicks +8%, people who return after a month −2%. What do you do?
+* Don't launch, and look at what's being clicked
+- Launch: 8 is more than 2
+- Average them: +3%
+- Measure only clicks
+= The guard says you're using up trust.
+
+# 6
+## 12 | Silence isn't a no
+Star ratings are rare. What you do have are clicks, plays, purchases: **implicit** feedback. It only ever says “yes, a little”. Someone who didn't click on a song may hate it, or may never have seen it.
+
+So don't learn “0 means bad”. Learn an **order**: what you played should score higher than something you didn't play, picked at random.
+
+$ loss = −ln σ(score of played − score of not played) | Bayesian personalised ranking
+
+```run Pick the unplayed ones by how popular they are. Which songs get pushed down harder?
+import numpy as np
+
+rng = np.random.default_rng(0)
+played = {0: [0, 1], 1: [0, 2], 2: [3, 4], 3: [3, 5]}         # two groups of taste
+P, S = rng.normal(0, 0.1, (4, 3)), rng.normal(0, 0.1, (6, 3))
+for _ in range(4000):
+    u = rng.integers(4)
+    i = rng.choice(played[u])
+    j = rng.choice([s for s in range(6) if s not in played[u]])
+    g = 1 / (1 + np.exp(P[u] @ (S[i] - S[j])))
+    P[u], S[i], S[j] = P[u] + 0.05 * g * (S[i] - S[j]), S[i] + 0.05 * g * P[u], S[j] - 0.05 * g * P[u]
+print("person 0 hasn't heard 2 and 4. Scores:", (S[2] @ P[0]).round(1), (S[4] @ P[0]).round(1))
+```
+Person 0 shares a song with person 1, and so gets that one's other song.
+
+- **How strong is a yes?** Played for 5 seconds is nearly a no. Bought is a strong one.
+- Which “no” you pick matters: only easy ones teach little; ones that were **shown and ignored** teach most.
+
+? Someone didn't click on a film. What do you know?
+* Little: perhaps it was never seen on the screen
+- They don't like it
+- They like it
+- They've already seen it
+= Log what was **shown**. Only then does silence mean anything.
+
+## 12 | The place decides
+The first place on a list gets most clicks, also when what's there is poor. Learn from raw clicks, and the model learns: “what stood on top is good”. So it puts it on top again.
+
+```run Divide by the chance of being looked at. Which one is really better?
+seen = {1: 1.0, 2: 0.6, 3: 0.35}                       # how often a place is looked at
+rows = [("A", 1, 1000, 100), ("B", 3, 1000, 70)]       # thing, place, shown, clicks
+for name, place, shown, clicks in rows:
+    print(name, f"clicks {clicks / shown:.0%}", f"| when looked at {clicks / (shown * seen[place]):.0%}")
+```
+A gets more clicks and B is twice as good. That's **position bias**.
+
+: Measure it | For 1% of visits, swap two neighbours at random. The difference is the effect of the place.
+: Correct it | A click at place 3 counts more, since it was harder to get.
+: Or tell the model | Give the place as an input in training, and “place 1” for all when you use it.
+
+There are more of this kind: pictures attract, the first in a **row** counts more, and what's off the screen was never seen at all.
+
+? How do you find out how much the place matters?
+* Shuffle a small share of lists and compare
+- Ask the users
+- Look at the best sellers
+- Take the first place out
+= Only chance separates the thing from its place.
+
+# 7
+tasks: pb-two-stage
+## 13 | From a million to ten
+You can't ask a good model a million times within 100 ms. So go in stages, each more careful with fewer things:
+
+: Find | 1,000,000 → 500. Several quick sources: similar things, two towers, popular, followed, new.
+: Rank | 500 → 50. A real model with hundreds of inputs.
+: Arrange | 50 → 10. Variety, rules, ads, nothing twice.
+
+```run Let the finder return 100. How much is lost, and how much time is saved?
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 100_000
+good = rng.normal(size=n)                               # how good each really is
+quick = good + rng.normal(0, 1.0, n)                    # cheap, rough
+best10 = set(np.argsort(-good)[:10])
+for keep in (500, 5000):
+    few = np.argsort(-quick)[:keep]
+    print(keep, "kept:", len(best10 & set(few)), "of the best 10 survive,", keep * 0.02, "ms to rank")
+```
+What the first stage loses is lost for good. So it's measured by **recall**, and the second by its **order**.
+
+- Each source brings something of its own. Look at how many of the final ten came from where. A source that never contributes can go.
+- Rules such as “not in stock” or “already bought” belong as early as possible.
+
+? The ranker is excellent, and the lists are poor. Where do you look?
+* At what the first stage hands over
+- At the ranker's last layer
+- At the colours
+- At the database
+= It can only sort what it's given.
+
+## 12 | What the ranker knows
+The ranker answers for each pair: how likely is a click, a purchase, a return? Its inputs come in four kinds:
+
+- **The person**: language, city, what they did lately.
+- **The thing**: price, age, how often it's bought.
+- **Both together**: “have they bought this brand before?” Usually the strongest.
+- **The moment**: hour, device, what they just searched for.
+
+```run Leave out the crossed column. How much of the skill was in there?
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+
+rng = np.random.default_rng(0)
+person, brand = rng.integers(0, 2, (2, 4000))              # taste A or B, brand A or B
+p = np.where(person == brand, 0.30, 0.05)
+click = rng.random(4000) < p
+alone = np.column_stack([person, brand])
+crossed = np.column_stack([alone, person == brand])
+for name, X in [("each alone", alone), ("with both together", crossed)]:
+    m = LogisticRegression().fit(X[:3000], click[:3000])
+    print(name, round(roc_auc_score(click[3000:], m.predict_proba(X[3000:])[:, 1]), 2))
+```
+A linear model can't find such pairs by itself. Trees and networks can. Architectures such as DeepFM and DCN are built to do exactly this with millions of categories.
+
+! Log the inputs at the moment they're used. Working them out again later gives other numbers, and training no longer matches real life.
+
+? Which input is most likely to help?
+* Whether this person has bought from this brand before
+- The day the person signed up
+- The length of the product's name
+- The id of the server
+= It says something about **this** person and **this** thing.
+
+# 8
+tasks: pb-epsilon-greedy
+## 12 | Try something new
+Always show the best one so far, and you'll never find out that something better exists. Always try new things, and people leave. That's the trade between **using** what you know and **finding out** more.
+
+```run Set eps to 0 and to 0.5. How many clicks do you get in the end?
+from random import Random
+
+rng = Random(4)
+chance = [0.04, 0.05, 0.08]                             # nobody knows these
+def run(eps, rounds=20_000):
+    shown, clicks = [0] * 3, [0] * 3
+    for _ in range(rounds):
+        rate = [c / s if s else 0 for c, s in zip(clicks, shown)]
+        arm = rng.randrange(3) if rng.random() < eps else rate.index(max(rate))
+        shown[arm] += 1
+        clicks[arm] += rng.random() < chance[arm]
+    return sum(clicks), shown
+print(run(0.1))
+```
+In 10% of cases, show something at random. It's simple, and works surprisingly well.
+
+~ bandit | Beat the machine at finding the best arm | Try, or stay?
+
+Two cleverer ways:
+
+- **UCB**: be hopeful. Add a bonus to whatever you've hardly tried.
+- **Thompson sampling**: draw from what each one *could* be, and take the best draw. The unsure ones get their chance, and the clearly bad ones die out by themselves.
+
+? Why does Thompson sampling stop showing a poor item by itself?
+* The more it's shown, the surer we are that it's poor
+- It has a list of poor items
+- After 100 rounds
+- It never does
+= A narrow, low range hardly ever gives the highest draw.
+
+## 11 | Bandit or A/B test?
+Both compare. An A/B test keeps half and half until the end, and then **knows**. A bandit moves people to the better one along the way, and **earns** more, but ends up knowing less about the loser.
+
+- **Bandit**: many short-lived things, such as headlines, banners, the first picture. Nobody will ask in a year why B lost.
+- **A/B test**: large decisions, slow effects, several numbers to watch.
+
+```run Let version B be the better one: rate_b = 0.06. Who loses how much?
+n = 20_000
+rate_a, rate_b = 0.05, 0.04
+half = n / 2 * rate_a + n / 2 * rate_b
+bandit = n * 0.9 * rate_a + n * 0.1 * rate_b            # moves over soon
+print("A/B test:", round(half), " bandit:", round(bandit), " perfect:", round(n * max(rate_a, rate_b)))
+```
+
+**With context**: the best headline depends on who's reading. Then the bandit has a small model inside that knows the person, and still tries things now and then.
+
+What they need: quick answers. If you learn after 60 days whether it worked, a bandit moves blindly. And tastes change, so let old data fade, or it'll stick to last summer's winner.
+
+? You choose between two prices and care about returns after two months. What fits?
+* An A/B test
+- A bandit
+- Neither
+- Whatever's quicker
+= The answer comes late, and the decision is large. You want to know, not to earn a little on the way.
+
+# 9
+tasks: pb-diverse
+## 12 | The loop that feeds itself
+It shows cricket, so you click on cricket, so it learns “loves cricket”, so it shows more. After a month, that's all there is. Did it find out your taste, or make it?
+
+```run Show 2 of 10 at random. What does the end look like?
+from random import Random
+
+rng = Random(1)
+taste = {"cricket": 0.5, "music": 0.5, "news": 0.5}          # likes all the same!
+weight = dict.fromkeys(taste, 1.0)
+for _ in range(400):
+    shown = rng.choices(list(weight), weights=[w**2 for w in weight.values()], k=10)
+    for item in shown:
+        if rng.random() < taste[item]:
+            weight[item] += 1
+total = sum(weight.values())
+print({k: f"{w / total:.0%}" for k, w in weight.items()})
+```
+Somebody who likes all three equally ends up with nearly only one, by a small accident at the beginning.
+
+- **Break the loop**: a few places chosen by chance, or for variety.
+- **Ask**: let people say “less of this”, and show them what you think of them.
+- **Look at it**: how many different kinds does a person see in a week? Is it falling?
+
+? A person sees only one topic after a month. What can you *not* conclude?
+* That it's the only thing they like
+- That the list has become narrow
+- That something should be tried out
+- That the loop may be at work
+= They were hardly shown anything else.
+
+## 12 | Fair to those who sell
+Ten thousand sellers live from your list. If the top 50 get 90% of all views, new ones never have a chance, however good they are. So a recommender has two sides: those who look, and those who want to be **seen**.
+
+```run Give new sellers 10% of the views. What does it cost in clicks?
+import numpy as np
+
+rng = np.random.default_rng(0)
+quality = np.sort(rng.beta(2, 30, 1000))[::-1]
+views = 1 / np.arange(1, 1001) ** 1.2
+views /= views.sum()
+print("top 50 get", f"{views[:50].sum():.0%} of views")
+print("clicks per 1000 views:", round(1000 * (views * quality).sum(), 1))
+fair = 0.9 * views + 0.1 / 1000
+print("with 10% for all:     ", round(1000 * (fair * quality).sum(), 1))
+```
+A tenth of all views shared out evenly costs about 7% of clicks. Whether that's worth it is a decision for people, and it often pays in the long run, since good new sellers stay.
+
+Also look at **groups**: do women's shops get as many views at the same quality? Do job adverts for engineers reach women? The model has never heard the word “gender”, and can still learn it from names and habits.
+
+> Write down what the list is **for**, for all sides, before you tune. “More clicks” is an answer nobody has thought about.
+
+? Good new sellers get no views. What's a sensible first step?
+* Keep a small, fixed share of places for new ones and measure what it costs
+- Put them all on top
+- Nothing, the market decides
+- Hide the old ones
+= They need a chance to show that they're good.
+
+# 10 | A Recommender From End to End | From a table of clicks to a list in the app.
+## 13 | The first version, in a week
+You don't start with a transformer. A good first version:
+
+: Day 1 | What do we want? “More people who find something they buy and keep.” And what mustn't suffer?
+: Day 2 | Log what's shown, where, to whom, and what was clicked.
+: Day 3 | Popular by city and category. That's your baseline and your safety net.
+: Day 4 | “Goes with this”: counted pairs, made each night.
+: Day 5 | Test on last week, look at twenty lists by eye, show it to 5%.
+
+```run Asha has bought rice. What does she get if "goes_with" has nothing for her?
+popular = ["milk", "bread", "eggs", "tea"]
+goes_with = {"tea": ["milk", "biscuits", "sugar"], "bread": ["butter", "eggs"]}
+
+def suggest(bought, n=4):
+    out = []
+    for item in bought:
+        out += [x for x in goes_with.get(item, []) if x not in out]
+    out += [x for x in popular if x not in out]                 # never an empty list
+    return [x for x in out if x not in bought][:n]
+
+print(suggest(["tea"]))
+print(suggest([]))
+```
+This runs from one table, answers in a millisecond and is never empty. Many shops never need more.
+
+Look at lists **by eye**, for people you know. Numbers won't tell you that you suggest baby food to somebody who bought it once as a gift.
+
+? Your service can't reach the model. What does the user see?
+* The popular list
+- An empty place
+- An error
+- A loading sign
+= Always have an answer that needs nothing.
+
+## 11 | When it doesn't work
+- **Everyone gets the same list.** Popularity drowns taste. Divide by how common things are.
+- **Good offline, no effect live.** Is it seen at all? Perhaps the list is far down the page. Would people have found these things anyway?
+- **Clicks up, sales flat.** Curious, not useful. Change the goal.
+- **Strange suggestions.** Shared accounts, gifts, one-time buys. Give recent visits more weight, and let people remove things.
+- **Slow decline.** New things don't get in. Check the cold start.
+
+```run What if 900 of the 1,000 would have bought anyway?
+bought_from_list, would_have_anyway = 1000, 600
+print("the list claims:", bought_from_list)
+print("it really added:", bought_from_list - would_have_anyway)
+```
+“30% of sales come from recommendations” is a favourite sentence. The honest number comes from a group that sees **no** list: how much more do the others buy?
+
+> Keep 1% of people without recommendations for good. It's the only way to know what the whole thing is worth.
+
+? How do you measure what recommendations really add?
+* Compare with people who don't get any
+- Count purchases after a click on the list
+- Ask the team
+- Look at NDCG
+= Most of what was clicked would have been found by search as well.

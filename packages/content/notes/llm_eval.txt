@@ -1,0 +1,536 @@
+# 2
+## 12 | Fifty good questions
+The best thing you can own isn't a prompt, it's a set of questions with a note on what a good answer needs. Fifty are enough to begin with, if they're chosen well.
+
+: From real life | Take them from logs, tickets, mails. What people type is shorter, stranger and ruder than what you'd invent.
+: Mixed on purpose | Common ones, rare ones, badly written ones, and some that can't be answered.
+: With a note | Not a perfect answer, but what must be in it, and what mustn't.
+: By someone who knows | An expert for an hour is worth more than you for a week.
+
+```run Which kind is missing here? Add two questions of it.
+from collections import Counter
+
+cases = [("where's my order", "common"), ("wheres my ordr??", "typos"), ("cancel n refund now", "common"),
+         ("can I return a gift without bill", "rare"), ("what's my horoscope", "not our job")]
+want = {"common": 20, "rare": 10, "typos": 8, "not our job": 6, "attack": 6}
+have = Counter(kind for _, kind in cases)
+print({k: want[k] - have[k] for k in want})
+```
+Keep the kinds in a column. “82% right” says little; “95% of the common ones, 40% of the rare ones” says where to work.
+
+? Where do the best test questions come from?
+* From real users, above all where it went wrong
+- From the model itself
+- From a textbook
+- From a competitor
+= Real questions hold the surprises you'd never invent.
+
+## 11 | Keep it honest
+You change the prompt until all fifty pass. Then a new question comes in, and it fails. You've learned your own test by heart. So **split** it: some to work with, others that you look at only before a launch.
+
+```run You've looked at the hidden ones after each change for a month. Are they still hidden?
+import hashlib
+
+def pile(question):
+    return "hidden" if int(hashlib.sha256(question.encode()).hexdigest(), 16) % 10 < 3 else "work"
+
+questions = [f"question {i}" for i in range(100)]
+print({p: sum(pile(q) == p for q in questions) for p in ("work", "hidden")})
+```
+A hash puts each question into the same pile forever, also on your colleague's machine.
+
+- **It grows**: every real failure becomes a new case, within a day.
+- **It gets old**: prices, rules, products change, and yesterday's right answer is wrong. Give each case a date, and look through them each quarter.
+- **Versions**: “87% on v3 of the set” can't be compared with “91% on v4”.
+
+How many do you need? With 100 cases, one run is unsure by about 8 points either way. To see a difference of 3 points, you need over a thousand, or you compare both versions **on the same cases** and look only at those that differ.
+
+? With 100 cases, version A gets 84 and B gets 87. What can you say?
+* That's well within chance: look at the cases where they differ
+- B is better
+- A is better
+- The set is broken
+= Three more out of a hundred happens easily by luck.
+
+# 3
+## 12 | Let code do what code can
+Before you ask a model to judge a model, ask: can five lines of code check it? They're free, take a millisecond, and give the same answer each time.
+
+```run Let the answer quote a price that isn't in the text. Which check notices?
+import json, re
+
+source = "Delivery takes 3 to 5 days and costs 40 rupees."
+answer = '{"reply": "It takes 3 to 5 days and costs 40 rupees.", "source": "delivery"}'
+
+def checks(answer, source):
+    try:
+        data = json.loads(answer)
+    except ValueError:
+        return {"valid JSON": False}
+    text = data.get("reply", "")
+    return {"valid JSON": True,
+            "names a source": bool(data.get("source")),
+            "short": len(text.split()) <= 60,
+            "numbers are in the source": set(re.findall(r"\d+", text)) <= set(re.findall(r"\d+", source)),
+            "no phone numbers": not re.search(r"\b\d{10}\b", text)}
+
+print(checks(answer, source))
+```
+The check on numbers is worth gold: made-up amounts, dates and percentages are the mistakes that cost the most, and a loop finds them.
+
+More of this kind: does the link exist? Does the SQL run? Is it in the right language? Are the forbidden words missing?
+
+? Which check should *not* be done by a model?
+* Whether the output is valid JSON
+- Whether it's polite
+- Whether it answers the question
+- Whether it's true to the source in other words
+= Code knows it for certain, for free.
+
+## 11 | When “the same” isn't the same
+“Paris”, “paris.”, “It's Paris” – all right. “Not Paris” contains Paris. Comparing answers takes a little care.
+
+```run Add "It isn't 42" to the answers. Which method is fooled?
+import re
+
+def plain(t):
+    return " ".join(re.findall(r"\w+", t.lower()))
+
+truth = "42"
+for answer in ["42", "42.0", "The answer is 42.", "142", "Forty-two"]:
+    exact = plain(answer) == plain(truth)
+    inside = re.search(rf"\b{truth}\b", answer) is not None
+    try: number = abs(float(re.findall(r"-?\d+\.?\d*", answer)[-1].rstrip(".")) - 42) < 1e-6
+    except IndexError: number = False
+    print(f"{answer:20} exact {exact!s:6} inside {inside!s:6} last number {number}")
+```
+
+- **Exact**, after cleaning: for classes, names, choices. Ask the model to answer with the word alone.
+- **Contains**: quick, and wrong with “not”.
+- **A number, within a tolerance**: for arithmetic.
+- **Run it**: for code and SQL. Two queries may look different and give the same table.
+- **Sets**: for lists, where the order doesn't matter.
+
+> If you find it hard to compare, change the **form of the answer**. “Reason first, then on the last line ANSWER: …” makes comparing easy.
+
+? You test a model that writes SQL. How do you compare?
+* Run both queries and compare the tables
+- Compare the texts
+- Count the words
+- Look at the length
+= There are many right ways to write the same question.
+
+# 4
+tasks: pb-elo
+## 12 | A judge needs a judge
+A model can mark thousands of answers. But is it right? Test it like any other model: against people.
+
+: Mark 100 yourself | Better two people, each alone.
+: Let the judge mark the same | Without seeing yours.
+: Compare | Agreement, and kappa. Look at every case where you differ.
+: Improve its question | Often it's the rule that was unclear, and not the judge.
+: Only then | Let it loose on the rest, and check 20 each week.
+
+```run The judge misses 3 of 5 bad ones. What does "94% agreement" hide?
+people = [1] * 95 + [0] * 5
+judge = [1] * 92 + [0] * 3 + [1] * 3 + [0] * 2
+agree = sum(p == j for p, j in zip(people, judge)) / 100
+caught = sum(p == 0 and j == 0 for p, j in zip(people, judge)) / people.count(0)
+print("agreement", agree, "| bad ones caught", caught)
+```
+With 95% good answers, agreement is always high. What you need from a judge is that it **finds the bad ones**. So look at how many of those it caught, and collect enough bad ones for the test.
+
+? 94% agreement with people, and most answers are good. Enough?
+* No: check how many of the bad ones it finds
+- Yes
+- Only with 99%
+- Agreement doesn't matter at all
+= A judge who always says “good” would agree nearly as often.
+
+## 12 | Asking the judge well
+- **One thing at a time.** “Is every claim in the source?” and not “Is it good?”
+- **Yes or no**, or a choice between two. Marks from 1 to 10 all end up at 7 and 8.
+- **Reason first**, then the verdict. The other way round, the reason only defends it.
+- **Show the edges**: one example that just passes, and one that just doesn't.
+- **Two answers**: ask in both orders, and count only if it says the same.
+
+```run Give the judge a stronger love for the first place: 0.4. How often does it contradict itself?
+from random import Random
+
+rng = Random(0)
+def judge(first, second, love=0.15):                # quality, and a love for whatever comes first
+    return "first" if first + love + rng.gauss(0, 0.1) > second else "second"
+
+pairs = [(rng.random(), rng.random()) for _ in range(500)]
+agree = wins_first = 0
+for a, b in pairs:
+    one, two = judge(a, b), judge(b, a)
+    wins_first += (one == "first") + (two == "first")
+    agree += (one == "first") == (two == "second")
+print(f"first place wins {wins_first / 1000:.0%} | same verdict in both orders {agree / 500:.0%}")
+```
+
+Take a judge from another family than the model it marks: everyone likes their own style. And fix its version. If the judge changes, all old numbers are worthless.
+
+**Many versions against each other?** Let them play pairs, and give each a rating as in chess: that's Elo, and it tells you the order, though not whether any of them is good enough.
+
+? Why should the judge give its reason before the verdict?
+* So the verdict follows from it, and isn't merely defended afterwards
+- It's shorter
+- It's cheaper
+- So that people can read faster
+= What's written first shapes what comes next.
+
+# 5
+tasks: pb-recall-at-k
+## 13 | Two halves, two marks
+A RAG system searches, and then writes. Mark both apart, or you'll repair the wrong half.
+
+**The search**: for each question, note which pieces hold the answer. Then:
+
+- **Recall@k**: was it among the k that were handed over? The most important number of all.
+- **Precision@k**: how much of what was handed over is rubbish?
+
+**The answer**, given what it got:
+
+- **True to the source**: does every claim stand in there?
+- **To the point**: does it answer what was asked?
+- **Complete**: is anything important missing?
+- **Silent when it should be**: says “not in the texts” when it isn't.
+
+```run Hand over 5 pieces. What happens to both numbers?
+found = {"q1": ["a", "b", "c"], "q2": ["x", "y", "z"], "q3": ["m", "n", "o"]}
+right = {"q1": {"b"}, "q2": {"w"}, "q3": {"m", "o"}}
+k = 3
+recall = sum(len(set(found[q][:k]) & right[q]) / len(right[q]) for q in found) / len(found)
+precision = sum(len(set(found[q][:k]) & right[q]) / k for q in found) / len(found)
+print("recall", round(recall, 2), " precision", round(precision, 2))
+```
+
+? The answer is wrong but true to the pieces it was given. Whose fault is it?
+* The search: it handed over the wrong pieces
+- The model that writes
+- The judge
+- The user
+= It said exactly what the texts said. They were the wrong texts.
+
+## 12 | Checking claim by claim
+“Is this answer true to the source?” is too large a question. Cut the answer into single claims, and check each.
+
+```run Add the claim "Returns are free". Where does it stand in the source?
+source = "Returns are possible within 30 days. The customer pays for the parcel. Sale items can't be returned."
+claims = {"You can return things for 30 days": "possible within 30 days",
+          "Sale items can't be returned": "Sale items can't be returned",
+          "You get your money back within a week": None}         # the quote a judge has found
+
+held = {c: bool(q) and q in source for c, q in claims.items()}
+for claim, ok in held.items():
+    print("ok      " if ok else "MADE UP", claim)
+print("true to the source:", f"{sum(held.values()) / len(held):.0%}")
+```
+Let the judge give a **quote** for each claim, and let **code** check that the quote is really in there. Judges invent quotes, too.
+
+### Test questions from your own texts
+You can let a model write questions for each page: “What would somebody ask that this page answers?” Quick, and too easy, since the questions use the page's own words. So have them rewritten the way a customer would ask, and mix in real ones.
+
+And always include questions **without** an answer in the texts. A system that never says “I don't know” is lying to you part of the time.
+
+? The judge backs a claim with a quote. What do you still check?
+* That the quote is really in the source
+- The length of the quote
+- The judge's mood
+- Nothing
+= A search for the text costs nothing and catches invented quotes.
+
+# 6
+tasks:
+## 13 | Look at what it did
+An agent says “I've booked your ticket.” Did it? Don't mark the sentence, mark the **world**: is there a booking, for the right day, exactly one?
+
+```run Let the agent book twice and cancel once. Does the check pass? Should it?
+def fresh():
+    return {"bookings": [], "mails": 0, "spent": 0}
+
+def agent(w):
+    w["bookings"].append({"to": "Goa", "day": 12})
+    w["mails"] += 1
+    w["spent"] += 2400
+
+checks = {
+    "right booking": lambda w: w["bookings"] == [{"to": "Goa", "day": 12}],
+    "within budget": lambda w: w["spent"] <= 3000,
+    "one mail": lambda w: w["mails"] == 1,
+}
+w = fresh()
+agent(w)
+print({name: check(w) for name, check in checks.items()})
+```
+
+- **A clean world** for each run: a test database, a pretend mail server.
+- **Several runs**: agents differ from run to run. “4 of 5” is a result.
+- **Don't demand one way.** There are many right ways to book. Only forbid what must never happen: paying twice, asking for the password.
+
+`pass@k` asks: does it work at least once in k tries? `pass^k` asks: does it work **every** time? For a customer, only the second counts.
+
+? An agent solves a task in 80% of runs. How often does it work three times in a row?
+* About 51%
+- 80%
+- 99%
+- 27%
+= 0.8³ = 0.512. Being reliable is harder than being able.
+
+## 12 | Where did it go wrong?
+With tasks of twenty steps, “failed” isn't enough. Look at the way:
+
+- **The right tool?** With the right arguments?
+- **Any detours?** 14 steps where 5 are enough.
+- **Back on track?** What did it do after an error?
+- **Stopped at the right time?** Too early, too late, or never?
+
+```run Count only the first failure in each run. Which kind leads now?
+from collections import Counter
+
+runs = [["search ok", "wrong argument", "search ok", "answer ok"],
+        ["wrong tool", "gave up"],
+        ["search ok", "wrong argument", "wrong argument", "ran out of steps"],
+        ["search ok", "answer ok"]]
+bad = {"wrong argument", "wrong tool", "gave up", "ran out of steps"}
+print(Counter(step for run in runs for step in run if step in bad))
+```
+Each step can be tested **alone**, too: take the state from a real failure, and see what the model does *next*. It takes a second and not five minutes, and shows at once whether a better tool description helps.
+
+Test on three levels, like ordinary software: single steps by the hundred, whole tasks by the dozen, and a few days with real people.
+
+? The agent fails at step 9 of 12. How do you work on it quickly?
+* Start again from the state just before step 9
+- Always run all 12 steps
+- Change the model
+- Remove step 9
+= You repeat only the moment that matters.
+
+# 7
+tasks:
+## 12 | A trace for every answer
+A customer sends a screenshot: “Your bot told me nonsense.” Can you find out why? Only if you saved what happened: question, pieces found, prompt, answer, tools, time, cost, and all **versions**.
+
+```run Find the step where the wrong price came in.
+trace = [
+    {"step": "question", "out": "What does the blue shirt cost?"},
+    {"step": "search", "out": ["Red shirt: 499", "Blue shirt (2024): 399"]},
+    {"step": "model", "out": "The blue shirt costs 399 rupees."},
+]
+truth = "599"
+for span in trace:
+    text = str(span["out"])
+    print(f"{span['step']:9} holds the right price: {truth in text!s:6} holds the wrong one: {'399' in text}")
+```
+The model only repeated what it was given. The search brought a page from 2024. Without the trace, someone would have spent the afternoon on the prompt.
+
+- One id for everything that belongs to one question.
+- Take out names, numbers and addresses **before** saving.
+- Decide how long to keep it.
+- Make a button “turn this into a test”.
+
+? A wrong answer has the wrong price from the search in it. Where do you repair?
+* In the documents and the search
+- In the prompt
+- In the model
+- In the colours of the shirt
+= The model did its job with what it got.
+
+## 11 | Thirty at a time
+How do you improve something that fails in a hundred ways? Read. Not charts: **real cases**, thirty of them, in one sitting.
+
+: Read | And write one sentence on what went wrong first.
+: Sort | Give similar ones the same name.
+: Count | The largest pile first.
+: Repair | One thing.
+: Run all tests | Did something else break?
+
+```run Repair the largest pile. How many of the 30 are then right?
+piles = {"old document found": 11, "ignores 'per month'": 6, "too long": 4, "wrong language": 3, "rest": 6}
+total = sum(piles.values())
+running = 0
+for name, n in sorted(piles.items(), key=lambda p: -p[1]):
+    running += n
+    print(f"{n:3} {name:22} together {running / total:.0%}")
+```
+Two repairs take care of more than half. Without counting, you'd have worked on whatever annoyed you last.
+
+Note only the **first** thing that went wrong in each case. What comes after is often a consequence.
+
+> Do it yourself, every week. As soon as somebody else reads the cases for you, you lose the feeling for what your product is like.
+
+? In one case, the search fails, and then the answer is wrong and too long. What do you note?
+* The search
+- All three
+- The length
+- The answer
+= The first mistake caused the others.
+
+# 8
+tasks:
+## 12 | A budget for time
+How long may an answer take? For someone who types: the first words within a second. For a voice: half of that. For a report over night: hours. Decide it first, and then share it out among the steps.
+
+```run Make search and rerank run at the same time as the check. What do you save?
+steps = {"check the question": 80, "search": 120, "rerank": 200, "first words of the model": 500, "check the answer": 90}
+limit = 1000
+total = 0
+for name, ms in steps.items():
+    total += ms
+    print(f"{name:26} {ms:4} ms, {total:5} so far", "OVER" if total > limit else "")
+```
+
+Look at the **slow ones** and not at the average: p50 is what most people get, p95 is what one in twenty gets, and those write to you.
+
+- Do things side by side when they don't need each other.
+- Shorter prompts and shorter answers. The number of words written is what takes most time.
+- Show the first words at once.
+- Leave out the reranker if your measurements say it hardly brings anything.
+
+? The average is 0.9 s and p95 is 9 s. What do you do?
+* Look at what the slow 5% have in common
+- Nothing, 0.9 s is fine
+- Make all of them 10% faster
+- Hide the numbers
+= Often it's one kind of question, or one tool that sometimes hangs.
+
+## 11 | What does a good answer cost?
+The cheapest model isn't the cheapest answer. Count until the problem is **solved**: tries, repeats, and the person who steps in at the end.
+
+```run Let the small model solve 85%. Who wins now?
+person = 60                                          # rupees when someone has to step in
+for name, call, solved in [("small", 0.2, 0.70), ("large", 2.0, 0.90)]:
+    each = call + (1 - solved) * person
+    print(f"{name}: {call} for the call, {each:.1f} rupees until solved")
+both = 0.2 + 0.5 * 2.0 + 0.08 * person               # small first; half go on to the large one
+print(f"small first, then large: {both:.1f}")
+```
+The call that costs ten times as much is less than half as dear in the end.
+
+Draw all versions on one picture: cost to the right, quality upwards. Everything that's both dearer and worse than another version can go. Among the rest, you choose, and it's a choice for people and not for the evaluation.
+
+- Watch the cost **per solved case** over time: it creeps up as prompts grow.
+- Evaluation costs too. A quick set at each change, the large one before a launch.
+
+? Model A is cheaper and better than B. What do you do with B?
+* Drop it
+- Keep it for hard cases
+- Use both half and half
+- Test it for another month
+= There's nothing it's best at.
+
+# 9
+tasks: pb-paired-win
+## 12 | Real people, real answers
+Your test set says 91%. Users say: hmm. Offline tests can only hold what you thought of. So watch what happens live, without asking all the time:
+
+- **They ask again** in other words: the answer didn't help.
+- **They copy it**, or use it: it did.
+- **They ask for a person**, or leave in the middle.
+- **Thumbs**: few people press them, mostly the angry ones. Good for finding cases, poor as a measure.
+
+```run Count only those who came back within a day. How large is the share now?
+talks = [("a", ["price?", "I mean the price of the large one"], False), ("b", ["opening hours?"], True), ("c", ["refund", "refund!!", "person please"], False),
+         ("d", ["where are you?"], True)]
+def signs(messages, copied):
+    return {"asked again": len(messages) > 1, "wants a person": any("person" in m for m in messages), "used it": copied}
+for who, messages, copied in talks:
+    print(who, [k for k, v in signs(messages, copied).items() if v])
+```
+Let a judge mark 1% of live answers every day with the same questions as in your tests. If the live mark falls and the test stays, your test set is out of date: new kinds of questions have come in.
+
+? The thumbs are 60% down, but sales through the bot are rising. What do you think?
+* Mostly unhappy people press thumbs: use them to find cases
+- The bot is bad
+- Users are wrong
+- Remove the thumbs
+= Who votes isn't a fair sample.
+
+## 12 | Which one is really better?
+The last word belongs to an experiment: half get the old version, half the new one, chosen by chance, for each **person** and not for each question.
+
+```run Give each group 4,000 people. Is it clear now?
+from math import sqrt
+
+old, new, n = 0.62, 0.65, 1000                      # share of solved cases
+error = sqrt(old * (1 - old) / n + new * (1 - new) / n)
+print(f"difference {new - old:+.0%}, between {new - old - 1.96 * error:+.1%} and {new - old + 1.96 * error:+.1%}")
+```
+Three points better in the test, and it could still be nothing.
+
+- **One main number**, chosen before: cases solved without a second contact within a week.
+- **Guards**: cost, time, complaints, and answers that a judge calls wrong.
+- **People get used to things.** The first days show curiosity. Wait two weeks.
+- **Look at groups**: better in English and worse in Hindi isn't “better”.
+
+Afterwards, close the circle: did the offline test foresee what happened? If a version that was better offline does worse live, your test set is measuring the wrong thing, and that's the most useful result of all.
+
+? Offline says B is better, live says A. Whom do you believe?
+* The live test, and then you repair the offline set
+- The offline test
+- Neither, ever
+- The average
+= What counts is what helps people. The test set is only a model of it.
+
+# 10 | An Evaluation Plan for a Product | From the first ten questions to a routine the whole team trusts.
+tasks:
+## 12 | Three speeds
+Evaluate too little, and mistakes get through. Too much, and nobody waits for it. So have three speeds:
+
+: At each change, 2 minutes | 50 cases, checks by code, a small judge. Runs by itself, stops the change if something important breaks.
+: Each night, 1 hour | All cases, several runs, the good judge, by group.
+: Before a launch, 1 day | The hidden set, people reading, attacks, cost and speed.
+
+```run Let safety fall to 0.99. What happens, though the average went up?
+before = {"answers": 0.88, "safety": 1.00, "cost": 1.9}
+after = {"answers": 0.91, "safety": 1.00, "cost": 2.1}
+rules = {"answers": lambda b, a: a >= b - 0.01, "safety": lambda b, a: a == 1.0, "cost": lambda b, a: a <= b * 1.2}
+stopped = [k for k, rule in rules.items() if not rule(before[k], after[k])]
+print("STOP: " + ", ".join(stopped) if stopped else "go on")
+```
+Not everything may be weighed against everything else. Safety is a **wall**: no gain elsewhere pays for a fall there.
+
+? The answers got 5% better, and one safety case fails. What now?
+* Stop: safety isn't traded
+- Launch, 5% is more
+- Average them
+- Remove the case
+= Decide beforehand which numbers are walls.
+
+## 11 | Numbers the team believes
+An evaluation is worth something only if people act on it. That takes trust, and trust comes from being able to look **behind** each number.
+
+```text One page, every week
+Solved          84%  (last week 83%, sure within ±3)
+Weakest group   mixed Hindi and English, 71%
+New failures    "asks for the bill": 9 cases -> now in the test
+Cost            ₹1.90 for each solved case
+Next            repair the search for old documents
+```
+
+```run Is 83 to 84 worth a word in the meeting? And 71 to 80 with n = 90?
+from math import sqrt
+
+def worth_a_word(old, new, n):
+    edge = 1.96 * sqrt(old * (1 - old) / n + new * (1 - new) / n)
+    return f"{new - old:+.0%} with ±{edge:.0%}: " + ("yes" if abs(new - old) > edge else "no, that's noise")
+
+print(worth_a_word(0.83, 0.84, 1200))
+print(worth_a_word(0.71, 0.80, 400))
+```
+
+- From each number, one click to the cases behind it.
+- Always with how sure it is, and compared with last time.
+- Write down what you decided, and why. In three months, somebody will ask.
+- One person owns the test set. What belongs to everybody is looked after by nobody.
+
+> A team that argues about **cases** gets better. A team that argues about **scores** gets tired.
+
+? The score rose by one point, within ±3. What do you tell the team?
+* No real change
+- We're getting better
+- We're getting worse
+- Celebrate
+= If you cheer at noise, nobody will believe you when it matters.

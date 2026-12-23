@@ -1,0 +1,546 @@
+# 2
+tasks: pb-softmax-policy
+## 12 | Three machines, one pocket
+Three slot machines, and you don't know which pays best. Each try costs. How do you find the good one without losing too much on the others? It's the smallest problem in reinforcement learning, and has everything in it: you learn only about what you **do**.
+
+```run Use c = 0, then c = 2. What happens to the tries of the best arm?
+from math import log, sqrt
+from random import Random
+
+rng = Random(0)
+pays = [0.3, 0.5, 0.6]
+tries, mean = [0] * 3, [0.0] * 3
+c = 0.7
+for t in range(1, 2001):
+    hope = [m + c * sqrt(log(t) / n) if n else 9 for m, n in zip(mean, tries)]
+    arm = hope.index(max(hope))
+    reward = rng.random() < pays[arm]
+    tries[arm] += 1
+    mean[arm] += (reward - mean[arm]) / tries[arm]
+print(tries, [round(m, 2) for m in mean])
+```
+This is **UCB**: “be hopeful about what you don't know”. Each arm gets a bonus that shrinks the more often it's tried. A poor arm is tried a few times, and then left alone.
+
+~ bandit | Play by hand, then let the machine play | Try, or stay?
+
+**Regret** is what you lost against someone who knew from the start. Good methods lose less and less with each round.
+
+? Why does UCB add a bonus for arms with few tries?
+* They might be better than they've shown so far
+- To be fair
+- To make the mean right
+- Because they pay more
+= Being unsure is a reason to look.
+
+## 11 | When the world answers back
+A bandit has no memory: pull an arm, get a coin, and everything is as before. In most of life, what you do **changes the situation**: move a knight, and the board is another one.
+
+```run Set the reward for "study" to -1. What does the one-step view choose?
+rewards = {"rested": {"play": 5, "study": 1}, "tired": {"play": 1, "study": -2}}
+after = {"play": "tired", "study": "rested"}
+
+def life(rule, days=10):
+    state, total = "rested", 0
+    for _ in range(days):
+        action = rule(state)
+        total += rewards[state][action]
+        state = after[action]
+    return total
+
+greedy = lambda s: max(rewards[s], key=rewards[s].get)
+print("always the best right now:", life(greedy))
+print("study first, play when rested:", life(lambda s, turn=[0]: (turn.append(0), "study" if len(turn) % 2 == 0 else "play")[1]))
+```
+The greedy one plays every day and ends tired. The other one gets more in the end by doing something now that pays later.
+
+This is the step from bandits to real reinforcement learning: a **state**, actions that change it, and rewards that may come much later. Which of your forty moves won the game? That question has a name: **credit assignment**.
+
+? What's new compared with a bandit?
+* What you do now changes which situation you're in next
+- There are more arms
+- Rewards are larger
+- Chance disappears
+= So the best move now isn't always the one that pays most now.
+
+# 3
+tasks: pb-returns
+## 12 | States, actions, chances, rewards
+A **Markov decision process** writes such a problem down in four parts: which states are there, what can I do, where does it take me (with which chance), and what do I get?
+
+“Markov” means: the state holds **everything that matters**. How you got there makes no difference.
+
+```run Give the robot the battery level as well. Is the state complete now?
+world = {   # state: action: [(chance, next state, reward)]
+    "near": {"walk": [(0.8, "goal", 10), (0.2, "near", -1)], "wait": [(1.0, "near", -1)]},
+    "far": {"walk": [(0.9, "near", -1), (0.1, "far", -1)], "run": [(0.6, "goal", 10), (0.4, "hole", -20)]},
+}
+for state, actions in world.items():
+    for action, ends in actions.items():
+        print(state, action, "-> on average", round(sum(p * r for p, _, r in ends), 1))
+```
+
+Is your state good enough? Ask: would the history help me to decide? A single photo of a ball doesn't show where it's flying. Take the last four, and it does. That's why early game-playing agents saw four pictures at a time.
+
+- **Rewards** say what you want and not how to do it.
+- An **episode** is one game from start to end. Some tasks never end.
+
+? A robot sees only where it is, and not how fast it's moving. What's missing?
+* The state isn't Markov: speed matters for what comes next
+- Nothing
+- A larger reward
+- More actions
+= Two situations that look the same would need different actions.
+
+## 11 | Now or later?
+A hundred rupees today, or in ten years? A reward later counts less, by the factor **γ** (gamma) for each step.
+
+$ G = r₁ + γ r₂ + γ² r₃ + …
+
+```run Find the gamma at which the big prize is worth waiting for.
+def worth(rewards, gamma):
+    total = 0.0
+    for r in reversed(rewards):
+        total = r + gamma * total
+    return round(total, 2)
+
+small_now, large_later = [1], [0, 0, 0, 0, 0, 3]
+for gamma in (0.5, 0.9):
+    print(gamma, "now:", worth(small_now, gamma), " later:", worth(large_later, gamma))
+```
+γ = 0.9 looks about 10 steps ahead, γ = 0.99 about 100. Too small, and the agent is greedy. Too large, and learning takes long, since far too many things might have been the reason.
+
+From here, two questions carry the whole field:
+
+- **V(s)**: how good is it to **be** here, if I play well from now on?
+- **Q(s, a)**: how good is it to **do** this here?
+
+If you know Q, playing is easy: take the action with the highest number.
+
+? γ = 0.99. About how many steps ahead does the agent look?
+* About 100
+- 1
+- 10
+- Forever, the same
+= As a rule of thumb, 1 ÷ (1 − γ).
+
+# 4
+tasks: pb-value-iteration
+## 13 | Planning when you know the rules
+Suppose somebody gave you the whole map: every state, every action, every chance. Then you needn't try anything, you can **work it out**. The key is a sentence by Bellman: a place is worth what I get for the best step, plus what the next place is worth.
+
+$ V(s) = maxₐ [ r + γ · V(next) ]
+
+```run Put a wall of -5 into field 2. Which way does the value flow now?
+import numpy as np
+
+fields, gamma = 6, 0.9                         # a corridor, the prize at the right end
+reward = np.array([0, 0, 0, 0, 0, 10.0])
+V = np.zeros(fields)
+for sweep in range(1, 7):
+    new = V.copy()
+    for s in range(fields - 1):
+        left, right = max(0, s - 1), s + 1
+        new[s] = max(reward[left] + gamma * V[left], reward[right] + gamma * V[right])
+    V = new
+    print(sweep, V.round(1))
+```
+Watch the numbers: the value of the prize walks backwards, one field for each round, and each step takes off a tenth. After enough rounds nothing changes any more. That's **value iteration**.
+
+Then the plan is free: in each field, step to where the value is highest.
+
+? What does V(s) stand for in value iteration?
+* What you can still get from here if you play as well as possible
+- The reward in this field
+- How often you've been here
+- The distance to the goal
+= The field beside the prize is worth nearly as much as the prize.
+
+## 11 | Judge, improve, judge again
+**Policy iteration** goes another way: take any plan, work out how good it is, improve it wherever another step would be better, and repeat. It mostly needs only a few rounds.
+
+```run Start with the plan "always right". How many rounds does it take?
+import numpy as np
+
+n, gamma = 5, 0.9
+step = lambda s, a: max(0, min(n - 1, s + a))
+gain = lambda s: 10 if s == n - 1 else 0
+plan = [-1] * n                                    # a silly start: always left
+for round_ in range(1, 9):
+    V = np.zeros(n)
+    for _ in range(100):                           # judge
+        V = np.array([0 if s == n - 1 else gain(step(s, plan[s])) + gamma * V[step(s, plan[s])] for s in range(n)])
+    better = [max((-1, 1), key=lambda a: gain(step(s, a)) + gamma * V[step(s, a)]) for s in range(n)]
+    print(round_, plan[:-1], "->", better[:-1])
+    if better == plan:
+        break
+    plan = better
+```
+
+### Why this isn't the end
+- **You rarely know the rules.** Who can give you the chances for a customer's next move?
+- **There are too many states.** Chess has more positions than you could ever write down.
+
+So the rest of the course drops both: learn from **trying** in place of the map, and use a **network** in place of a table. But the sentence by Bellman stays in all of it.
+
+? What does planning need that learning by trying doesn't?
+* The rules of the world: where each step leads, with which chance
+- Rewards
+- States
+- A goal
+= With the rules you can think. Without them you have to try.
+
+# 5
+tasks: pb-q-update
+## 13 | Learning from single steps
+No map, only experience: I was here, did this, got that, and landed there. **Q-learning** keeps a table of guesses and moves one number at each step a little towards what it just saw.
+
+$ Q(s, a) ← Q(s, a) + α · [ r + γ · max Q(next) − Q(s, a) ]
+
+```run Set eps to 0. Does it ever find the prize?
+from random import Random
+
+rng = Random(0)
+n, gamma, alpha, eps = 6, 0.9, 0.5, 0.2
+Q = [[0.0, 0.0] for _ in range(n)]                    # left, right
+for game in range(300):
+    s = 0
+    for _ in range(50):
+        a = rng.randrange(2) if rng.random() < eps or Q[s][0] == Q[s][1] else Q[s].index(max(Q[s]))
+        t = max(0, s - 1) if a == 0 else s + 1
+        r = 10 if t == n - 1 else 0
+        best = 0 if t == n - 1 else max(Q[t])
+        Q[s][a] += alpha * (r + gamma * best - Q[s][a])
+        s = t
+        if r:
+            break
+print([[round(x, 1) for x in q] for q in Q[:-1]])
+```
+Nobody told it where the prize is. It learned the same numbers that planning gave with the full map.
+
+~ q-learning | Let it wander, then watch it walk straight | A table that learns
+
+The part in brackets is the **surprise**: what I got minus what I expected. No surprise, nothing to learn.
+
+? What does the surprise in Q-learning compare?
+* What I now believe this step is worth, with what I believed before
+- Two different games
+- My reward with that of others
+- The first and the last step
+= Reward plus the best next guess, minus the old guess.
+
+## 12 | The careful and the bold one
+Q-learning learns the value of the **best** play, though it sometimes tries silly things itself. **SARSA** learns the value of what it **really does**, silly things included.
+
+Walk along a cliff. Q-learning learns the shortest way, right at the edge, and falls now and then when it tries something. SARSA learns to keep a step away.
+
+```run Set the chance of a slip to 0. Which way is better now?
+gamma, prize, fall = 1.0, 0, -100
+def worth(steps, at_edge, slip):
+    return round((1 - slip) ** at_edge * (-steps) + (1 - (1 - slip) ** at_edge) * fall, 1)
+
+slip = 0.03
+print("along the edge, 12 steps:", worth(12, 10, slip))
+print("one row further, 14 steps:", worth(14, 0, slip))
+```
+
+- **Off-policy** (Q-learning): can learn from old data, or from watching others.
+- **On-policy** (SARSA): learns about itself, and needs fresh experience.
+
+### Three numbers to tune
+- **α** too large: it forgets yesterday. Too small: it takes forever.
+- **ε**: begin with much trying, and let it fall. Never quite to 0 if the world can change.
+- **γ**: how far it looks.
+
+! Rewards that come only at the very end make learning slow: a random walk hardly ever gets there. Small hints on the way help, but the agent will take them literally. Give points for getting closer, and it may run in circles to get closer again and again.
+
+? A robot trains in the real world, where falls are expensive. Which is safer during training?
+* One that learns the value of what it really does, such as SARSA
+- Q-learning
+- Both are the same
+- One without rewards
+= It takes its own slips into account.
+
+# 6
+## 13 | A network in place of a table
+A game on a screen has more states than there are atoms. No table can hold them. So let a network look at the state and give a number for each action: a **deep Q-network**. In 2015, one learned dozens of Atari games from nothing but the pictures and the score.
+
+Simply plugging in a network fails, for two reasons, and each has its repair:
+
+- **Steps in a row are nearly the same.** The network forgets level 1 while it plays level 2. → Keep the last million steps in a **replay buffer** and learn from a random mix.
+- **You chase your own tail**: the target `r + γ · max Q(next)` moves with each learning step. → Take it from a **frozen copy**, renewed only now and then.
+
+```run Take the 4 newest steps in place of a random draw. How different are they?
+from collections import deque
+from random import Random
+
+rng = Random(0)
+memory = deque(maxlen=1000)
+for t in range(5000):
+    memory.append((t, "state", "action", 0.0, "next"))
+print("in memory:", len(memory), " oldest:", memory[0][0])
+print("a batch comes from steps:", sorted(m[0] for m in rng.sample(memory, 4)))
+```
+
+? What's the frozen copy of the network for?
+* So the target stands still for a while
+- To save memory
+- As a backup
+- For a second player
+= Otherwise each step moves the very thing you're aiming at.
+
+## 12 | Too hopeful, and other repairs
+The `max` in the target has a flaw. If all actions are worth 0, but your guesses scatter around 0, the largest guess is well above 0. Taking the maximum of noisy numbers is always too hopeful, and the error is passed on from step to step.
+
+```run Use 2 actions, then 50. When is the maximum most too high?
+import numpy as np
+
+rng = np.random.default_rng(0)
+actions = 10
+first, second = rng.normal(0, 1, (2, 10_000, actions))       # two guesses, the truth is 0
+print("largest guess:", first.max(axis=1).mean().round(2))
+chosen = first.argmax(axis=1)
+print("one chooses, the other judges:", second[np.arange(10_000), chosen].mean().round(2))
+```
+**Double DQN**: one network chooses the action, the other says what it's worth. Now luck no longer counts twice.
+
+Other repairs that are nearly always used together:
+
+- **Learn from surprises more often** (prioritised replay).
+- **Look several steps ahead** before you ask the network.
+- **Dueling**: learn “how good is it here?” apart from “which action is better?”
+
+It still needs millions of steps, and two runs with other random seeds can end quite differently. So never show a single run: show five, with their spread.
+
+? Why is the maximum of noisy guesses too high?
+* It picks whichever happens to be overrated
+- Noise is always positive
+- Networks add 1
+- The mean is wrong
+= Out of ten equal ones, the luckiest guess wins.
+
+# 7
+## 13 | Learn the behaviour directly
+Q-learning learns what things are worth, and derives what to do. **Policy gradients** skip that: a network gives a chance for each action, plays, and then makes whatever went well more likely.
+
+$ change ∝ (reward − usual) · slope of ln π(action)
+
+```run Leave out the "- usual". How does it learn now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+pays = np.array([1.0, 2.0, 5.0])
+prefs, usual = np.zeros(3), 0.0
+for t in range(400):
+    p = np.exp(prefs - prefs.max()); p /= p.sum()
+    a = rng.choice(3, p=p)
+    r = pays[a] + rng.normal()
+    prefs += 0.05 * (r - usual) * ((np.arange(3) == a) - p)
+    usual += 0.1 * (r - usual)
+print("chances:", p.round(2))
+```
+What do you compare with? With the **usual** reward. If you get 8 where you usually get 10, that was a poor move, though 8 sounds nice. Without this comparison, learning still works on average, but it jumps about wildly.
+
+Two things only this way can do: **smooth actions** (turn the wheel by 3.7°), and play **by chance on purpose**. In rock, paper, scissors, any fixed plan loses.
+
+~ policy-gradient | Reward an action and watch its chance grow | More of what works
+
+? You got 8 points where 10 are usual. What happens to the chance of this action?
+* It falls
+- It rises
+- It stays
+- It becomes 0
+= Only better than usual gets strengthened.
+
+## 12 | Not too far at once
+A supervised model that takes a bad step sees the same data again and recovers. An agent that takes a bad step **plays badly from now on**, and so collects bad data. It may never recover.
+
+**PPO** puts a leash on it: compare the new chance of an action with the old one, and stop rewarding as soon as it has moved more than about 20%.
+
+```run Try a ratio of 1.5 with a reward below the usual: advantage = -1.
+def ppo(ratio, advantage, eps=0.2):
+    held = min(max(ratio, 1 - eps), 1 + eps)
+    return round(min(ratio * advantage, held * advantage), 2)
+
+for ratio in (0.9, 1.1, 1.2, 1.5, 3.0):
+    print(ratio, "->", ppo(ratio, advantage=1))
+```
+Beyond 1.2, there's nothing more to gain, so it doesn't go further.
+
+It's simple, robust, and became the standard: for robots, for games, and in teaching language models what people prefer.
+
+- Play in **many copies** of the world at the same time: more and more varied experience.
+- Add a small reward for **staying open** (entropy), or it settles too early on the first thing that works.
+
+! Watch the agent play. The curve can rise nicely while it has found a hole in the rules, such as driving in circles through the same bonus.
+
+? What does PPO limit?
+* How far the behaviour may move away from what collected the data
+- The size of the reward
+- The number of actions
+- The length of the game
+= The experience was made by the old behaviour, and says little about a very different one.
+
+# 8
+## 12 | An actor and a critic
+Policy gradients wait until the game is over: “We won, so all moves were good.” Rough. Q-learning learns at each step, but has no smooth actions. Put them together:
+
+- The **actor** decides what to do.
+- The **critic** says how good the situation is, V(s).
+
+After each step, the critic says: was that better or worse than I expected? That's the **advantage**, and the actor learns from it at once.
+
+$ advantage = r + γ · V(next) − V(here)
+
+```run The critic is wrong about B: V["B"] = 9. What does the actor learn now?
+V = {"A": 5.0, "B": 8.0, "C": 2.0}
+gamma = 1.0
+for start, reward, end in [("A", 0, "B"), ("A", 0, "C"), ("A", 3, "C")]:
+    print(f"{start} -> {end} with {reward}: advantage {reward + gamma * V[end] - V[start]:+.0f}")
+```
+A step without any reward can be excellent, because it leads to a good place.
+
+One step or the whole game? One step leans on the critic, who may be wrong. The whole game is right on average and noisy. **GAE** mixes both, with a knob λ, and 0.95 is a good start.
+
+? A step gives no reward, and the actor still learns “more of that”. Why?
+* The critic thinks the new situation is much better
+- By mistake
+- Every step is rewarded
+- Because the game is short
+= Value flows back from good places, long before any prize.
+
+## 12 | Learning from what's already there
+In a hospital or on the road, you can't just try things. But you have records: ten years of what doctors did, and how it ended. **Offline reinforcement learning** learns from them without ever acting.
+
+The danger: the network believes in actions **nobody ever took**. It has no data on them, its guess is wild, and the maximum picks exactly the wildest one.
+
+```run Take off 2 for each action with fewer than 5 examples. Which wins now?
+seen = {"usual dose": (200, 6.1), "lower dose": (60, 5.7), "ten times the dose": (0, 9.8)}      # examples, guess
+print("naive:", max(seen, key=lambda a: seen[a][1]))
+careful = {a: v if n >= 20 else float("-inf") for a, (n, v) in seen.items()}
+print("careful:", max(careful, key=careful.get))
+```
+So all offline methods are pessimists: stay close to what's in the data, and distrust everything else.
+
+**Imitation** is the simplest: just copy the experts. It works, until it gets into a situation no expert was ever in, because experts don't make such mistakes. Then ask them: “What would you do *here*?” and add that.
+
+And before you use it: how good would the new plan have been? Weigh each old case by how likely the new plan would have done the same. If the plans differ a lot, only a handful of cases count, and you know nothing.
+
+? Why do offline methods distrust actions that aren't in the data?
+* The network's guess about them is only made up, and the maximum loves such guesses
+- They're forbidden
+- They're too expensive
+- They were tried and failed
+= Where there's no data, the error is largest.
+
+# 9
+## 12 | Teaching a language model by reward
+A language model picks one word after the other: a **policy**. The state is the text so far, the action is the next word. The reward comes at the end: was the answer good?
+
+Who says so? People compared pairs, and a **reward model** learned from that. Then PPO trains the language model against it, with a leash that keeps it close to where it started.
+
+$ goal = reward − β · distance from the old model
+
+```run Set beta to 0. Which answer wins, and what's wrong with it?
+answers = {                         # reward, distance from the old model
+    "clear and right": (7.0, 1.0),
+    "right, in five words": (5.0, 0.3),
+    "great great great great!!!": (9.0, 40.0),
+}
+beta = 0.2
+print(max(answers, key=lambda a: answers[a][0] - beta * answers[a][1]))
+```
+Without the leash, the model finds texts that the reward model loves and no human would. A reward model is a **student** and not the truth, and a clever policy finds every one of its gaps.
+
+~ preferences | Prefer the wrong thing ten times | It learns what you reward
+
+? What does β do?
+* It keeps the model close to what it could do before
+- It sets the temperature
+- It counts the words
+- It chooses the reward model
+= Too small: gibberish with a high score. Too large: nothing is learned.
+
+## 12 | Rewards you can check
+For maths and code, you don't need a reward model. The result is right, or it isn't. Let the model write 16 solutions, check each, and strengthen those that got there.
+
+```run All 16 are right. What does the model learn from this question?
+import numpy as np
+
+right = np.array([1, 0, 0, 1, 0, 0, 0, 1], float)
+advantage = (right - right.mean()) / (right.std() + 1e-6)
+print("push:", advantage.round(2))
+```
+Each one is compared with its **group**: that's the idea of GRPO, and it needs no critic. Questions that all or none can solve teach nothing: choose those in between.
+
+What came out surprised many: rewarded only for right results, models began by themselves to write longer thoughts, check a step, and go back.
+
+- **The check has to be tight.** If there's a way to pass without solving, it'll be found: printing the expected answer, changing the test, catching all errors.
+- Thinking longer costs money. Reward it only where it helps.
+- A right result by wrong steps gets rewarded too. Look at the way as well, at least in samples.
+
+? Which questions teach most?
+* Those the model solves some of the time
+- Those it always solves
+- Those it never solves
+- The longest ones
+= Only where some tries are better than others is there anything to strengthen.
+
+# 10 | Reinforcement Learning in the Real World | Where it's used, where it isn't, and how to try it safely.
+tasks:
+## 12 | Do you need it?
+RL is wonderful, and mostly the wrong tool. Ask in this order:
+
+: Is there one decision, with a quick answer? | A bandit.
+: Do you have right answers? | Supervised learning.
+: Do you know the rules? | Planning or optimisation. Routes, rosters and stock belong here.
+: Many steps, late rewards, and you can try millions of times? | Now RL.
+
+```run You have 200 machines, and one try takes a day. How many tries a year?
+tries_needed = 5_000_000
+for where, a_day in [("simulator", 20_000_000), ("website", 100_000), ("one robot", 2_000), ("hospital", 5)]:
+    days = tries_needed / a_day
+    print(f"{where:10} {days:>12,.1f} days")
+```
+That's the real reason why RL shines in games and simulators: there, tries cost nothing.
+
+Where it works: chips, data centre cooling, warehouse robots, adverts, tuning compilers, and the last step in training language models.
+
+? You want to plan delivery routes, and know all distances. What do you use?
+* An optimiser for routes
+- Deep Q-learning
+- A bandit
+- A language model
+= The rules are known, so you can compute instead of trying.
+
+## 12 | From the simulator to the floor
+A robot learned to walk in a simulator, and falls over in the first real minute. The simulator had smooth floors and motors that react at once. This **reality gap** has a simple cure: make the simulator **different every time**. Slippery and rough, heavy and light, quick and slow. If it can walk in all of them, the real world is just one more.
+
+```run Train only with friction 0.8. How does it do at 0.4?
+import numpy as np
+
+rng = np.random.default_rng(0)
+def score(force, friction):
+    return -(force * friction - 1.0) ** 2           # best when force * friction = 1
+
+forces = np.linspace(0.5, 4, 200)
+train_one = np.full(500, 0.8)
+train_many = rng.uniform(0.4, 0.8, 500)
+for name, frictions in [("one floor", train_one), ("many floors", train_many)]:
+    best = forces[np.argmax([score(f, frictions).mean() for f in forces])]
+    print(f"{name:12} force {best:.2f}  on a slippery floor: {score(best, 0.45):.2f}")
+```
+
+### Safely
+- **Limits outside of the agent**: however it decides, the arm can't move faster than this.
+- **First beside a person**: it suggests, somebody acts.
+- **A way back** to the old controller at any moment.
+- **Watch the world**: if it looks unlike anything in training, hand over.
+
+And show honest results: several seeds, the worst case, and a comparison with a simple rule. A thermostat is hard to beat.
+
+? Why does training with many random floors help on the real one?
+* The behaviour can't rely on one exact value
+- The simulator gets more exact
+- It trains faster
+- The robot gets lighter
+= It has to work for a whole range, and the real floor lies somewhere in it.
