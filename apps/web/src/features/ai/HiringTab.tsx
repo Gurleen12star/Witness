@@ -9,6 +9,7 @@ import { loadNotes, saveNotes, type HiringNotes } from "./hiring-store";
 import { InterviewTab } from "./InterviewTab";
 import { plainClick, searchFor, type AiRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
+import { PartsNav } from "./PartsNav";
 import { PLAN_ROLE, readyFor } from "./ready";
 import { RolePathView } from "./RolePathView";
 
@@ -57,29 +58,13 @@ export function HiringTab({
   const view = PARTS.find((part) => part.view === route.view)?.view;
   return (
     <div className="grid min-w-0 gap-8">
-      <nav
-        aria-label="Parts of Hiring"
-        className="flex min-w-0 gap-6 overflow-x-auto border-b border-line [scrollbar-width:none]"
-      >
-        {PARTS.map((part) => {
-          const to: AiRoute = { tab: "hiring", ...(part.view ? { view: part.view } : {}) };
-          return (
-            <a
-              key={part.label}
-              href={searchFor(to)}
-              aria-current={view === part.view ? "page" : undefined}
-              onClick={(event) => {
-                if (!plainClick(event)) return;
-                event.preventDefault();
-                onNavigate(to);
-              }}
-              className="relative -mb-px h-11 shrink-0 content-center border-b-2 border-transparent text-[0.9375rem] font-medium whitespace-nowrap text-muted transition-colors hover:text-ink aria-[current=page]:border-signal aria-[current=page]:text-ink"
-            >
-              {part.label}
-            </a>
-          );
-        })}
-      </nav>
+      <PartsNav
+        tab="hiring"
+        label="Parts of Hiring"
+        parts={PARTS}
+        view={view}
+        onNavigate={onNavigate}
+      />
       {view === "check" ? (
         <CompanyCheckView notes={notes} onNotes={keep} fallback={mine} onNavigate={onNavigate} />
       ) : view === "companies" ? (

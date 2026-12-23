@@ -607,3 +607,33 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------------------ Drills */
+
+/* A chart is uncovered from left to right, the way it would be drawn. */
+@keyframes drill-wipe {
+  from {
+    transform: scaleX(0);
+  }
+}
+.drill-wipe {
+  transform-origin: 44px 0;
+  animation: drill-wipe 900ms 120ms cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
+}
+@keyframes drill-verdict {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.drill-verdict {
+  animation: drill-verdict 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-motion="off"] :is(.drill-wipe, .drill-verdict) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) :is(.drill-wipe, .drill-verdict) {
+    animation: none;
+  }
+}

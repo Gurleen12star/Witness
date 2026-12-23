@@ -8,12 +8,53 @@ import { ProjectCards } from "./ProjectView";
 import { ShelfCard } from "./cards";
 import { AI_COURSES_INFO, isAiCourseId } from "@witness/shared";
 import { coursesForTrack, placeOf, taskHref, tasksById, type AiRoute } from "./model";
+import { DrillsView } from "./DrillsView";
+import { PapersView } from "./PapersView";
+import { PartsNav } from "./PartsNav";
 import { DoneMark, ViewHead } from "./parts";
 import { DIFFICULTY_TONE } from "./styles";
 import type { AiTrackId } from "@witness/shared";
 
-/** Problems by stack, LeetCode style: filter, search, see what's solved. */
+const PARTS = [
+  { view: undefined, label: "Problems" },
+  { view: "drills", label: "Drills" },
+  { view: "papers", label: "Papers" },
+] as const;
+
+/** Practice in three parts: problems in code, short drills, and timed papers. */
 export function PracticeTab({
+  route,
+  ...rest
+}: {
+  state: AiTrackState;
+  track: AiTrackId;
+  source: LearnSource;
+  route: AiRoute;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const view = PARTS.find((part) => part.view === route.view)?.view;
+  return (
+    <div className="grid min-w-0 gap-8">
+      <PartsNav
+        tab="practice"
+        label="Parts of Practice"
+        parts={PARTS}
+        view={view}
+        onNavigate={rest.onNavigate}
+      />
+      {view === "drills" ? (
+        <DrillsView drill={route.drill} onNavigate={rest.onNavigate} />
+      ) : view === "papers" ? (
+        <PapersView open={route.paper} onNavigate={rest.onNavigate} />
+      ) : (
+        <Problems {...rest} />
+      )}
+    </div>
+  );
+}
+
+/** Problems by stack, LeetCode style: filter, search, see what's solved. */
+function Problems({
   state,
   track,
   source,

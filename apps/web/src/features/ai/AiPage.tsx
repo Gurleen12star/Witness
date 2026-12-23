@@ -362,7 +362,13 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           ) : route.tab === "learn" ? (
             <LearnTab state={ai} track={track} course={route.course} onNavigate={navigate} />
           ) : route.tab === "practice" ? (
-            <PracticeTab state={ai} track={track} source={source} onNavigate={navigate} />
+            <PracticeTab
+              state={ai}
+              track={track}
+              source={source}
+              route={route}
+              onNavigate={navigate}
+            />
           ) : route.tab === "progress" ? (
             <ProgressTab state={ai} source={source} onNavigate={navigate} />
           ) : route.tab === "profile" ? (

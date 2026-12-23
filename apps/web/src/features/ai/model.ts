@@ -58,8 +58,11 @@ export type AiRoute = {
   mode?: SimMode | undefined;
   /** An open Lab module. */
   lab?: string | undefined;
-  /** The part of Hiring that's open. */
+  /** The part of Hiring or Practice that's open. */
   view?: string | undefined;
+  /** An open drill, or a paper such as `placement-7`. */
+  drill?: string | undefined;
+  paper?: string | undefined;
   /** The questionnaire, to start or change the plan. */
   setup?: boolean | undefined;
 };
@@ -89,6 +92,8 @@ export function routeFromSearch(search: string): AiRoute {
     mode: params.get("mode") === "timed" ? "timed" : undefined,
     lab: pick("lab"),
     view: pick("view"),
+    drill: pick("drill"),
+    paper: pick("paper"),
     setup: params.get("setup") === "1" || undefined,
   };
 }
@@ -109,6 +114,8 @@ export function searchFor(route: AiRoute): string {
     "mode",
     "lab",
     "view",
+    "drill",
+    "paper",
   ] as const) {
     const value = route[key];
     if (value) params.set(key, value);
