@@ -343,7 +343,7 @@ const WRITTEN_ROUNDS: RepoRound[] = [
   {
     id: "shopkart-coupons",
     taskId: "r-shopkart-coupons",
-    title: "Coupon codes at checkout",
+    title: "Coupon Codes at Checkout",
     company: "ShopKart",
     kind: "feature",
     stack: "Node.js and Express",
@@ -403,7 +403,7 @@ const WRITTEN_ROUNDS: RepoRound[] = [
   {
     id: "libraryhub-fines",
     taskId: "r-libraryhub-fines",
-    title: "Fix the late fine bug",
+    title: "Fix the Late Fine Bug",
     company: "LibraryHub",
     kind: "bug",
     stack: "Node.js and Express",
@@ -466,7 +466,7 @@ const WRITTEN_ROUNDS: RepoRound[] = [
   {
     id: "campuseats-pages",
     taskId: "r-campuseats-pages",
-    title: "Filters and pages for the menu",
+    title: "Filters and Pages for the Menu",
     company: "CampusEats",
     kind: "extend",
     stack: "Node.js and Express",

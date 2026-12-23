@@ -12,6 +12,9 @@ import { dataEngineerRounds } from "./data-engineer.private.js";
 import { researchRounds } from "./research.private.js";
 import { aiProductRounds } from "./ai-product.private.js";
 import { aiEngineerRounds } from "./ai-engineer.private.js";
+import { repoRoom } from "../repo/room.js";
+import { stackRoom, stackTask } from "../stack/index.js";
+import { stackSecret } from "../stack/private.js";
 import type { BuiltRound } from "./kit.js";
 
 /** Server only: every simulation with its hidden tests and solution. */
@@ -34,14 +37,18 @@ export const SIM_BUILT: BuiltRound[] = [
 const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));
 
 export const SIM_TASKS: Task[] = SIM_BUILT.flatMap((built) => (built.task ? [built.task] : []));
-export const getSimTask = (id: string): Task | undefined => byId.get(id)?.task ?? undefined;
+/** Any room's task, secrets and round: the simulations, and the full-stack track's repo rounds. */
+export const getSimTask = (id: string): Task | undefined =>
+  byId.get(id)?.task ?? (id.startsWith("fs-") ? stackTask(id) : undefined);
 export const getSimPrivate = (id: string): TaskPrivate | undefined =>
-  byId.get(id)?.secret ?? undefined;
-export const getSimRound = (id: string): SimRound | undefined => byId.get(id)?.round;
+  byId.get(id)?.secret ?? (id.startsWith("fs-") ? stackSecret(id) : undefined);
+export const getSimRound = (id: string): SimRound | undefined =>
+  byId.get(id)?.round ??
+  (id.startsWith("fs-") ? stackRoom(id) : id.startsWith("r-") ? repoRoom(id) : undefined)?.round;
 
 export const cardOf = ({ round, task }: BuiltRound): SimCard => ({
   id: round.id,
-  role: round.role,
+  role: round.role as SimRoleId,
   difficulty: round.difficulty,
   minutes: round.minutes,
   title: round.title,

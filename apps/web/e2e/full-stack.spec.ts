@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getLesson, getTask } from "@witness/content";
+import { getSimPrivate } from "@witness/content/sims/private";
 import { TASKS_PRIVATE } from "@witness/content/private";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -385,43 +386,50 @@ test("an own roadmap from a syllabus is customised on the server and kept on the
   expect(problems).toEqual([]);
 });
 
-test("a repo round is graded on the server, and its walkthrough opens after honest tries", async ({
-  page,
-}) => {
+test("a full-stack round is graded on the server, on both sides of the stack", async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await signIn(page);
-  const id = "r-libraryhub-fines";
-  const task = getTask(id) as NonNullable<ReturnType<typeof getTask>>;
-  const solution = TASKS_PRIVATE[id]?.solution ?? {};
-  await page.goto(`/learn/?task=${id}`);
-  await expect(page.locator("#task-title")).toHaveText(task.title);
-  await submit(page);
-  await verdict(page, task.title, "Wrong answer", 1);
-  await submit(page);
-  await verdict(page, task.title, "Wrong answer", 2);
+  const id = "fs-shortlist-songs";
+  const solution = getSimPrivate(id)?.solution ?? {};
+  const room = `/dashboard/?tab=repo&round=${id}`;
+  const finish = async () => {
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.getByRole("button", { name: "Hand it in" }).click();
+    await expect(page.getByRole("heading", { name: "Part by part" })).toBeVisible({
+      timeout: 90_000,
+    });
+  };
+  await page.goto(room);
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Question" })).toBeVisible();
+  // The work is kept in the browser as it's typed, and once more on leaving. So leave first, then
+  // put the whole answer there at once.
+  await page.goto("/dashboard/?tab=progress");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([round, files]) => {
+          const key = Object.keys(localStorage).find(
+            (name) => name.includes(round) && name.includes("practice"),
+          );
+          if (!key) return false;
+          const kept = JSON.parse(localStorage.getItem(key) ?? "{}") as { files?: object };
+          localStorage.setItem(key, JSON.stringify({ ...kept, files: JSON.parse(files) }));
+          return true;
+        },
+        [id, JSON.stringify(solution)] as const,
+      ),
+    )
+    .toBe(true);
+  await page.goto(room);
+  await page.getByRole("button", { name: "Carry on" }).click();
+  await finish();
+  await expect(page.getByText("Everything passes, awkward inputs included.")).toBeVisible();
 
-  // Two honest tries: the step-by-step solution opens, with the reference answer from the server.
-  await page.getByRole("tab", { name: "Step-by-step solution" }).click();
-  await page.getByRole("button", { name: "Show the step-by-step solution" }).click();
-  await page.getByRole("button", { name: "Open the walkthrough" }).click();
-  await expect(page.getByText(/^Step 1\./)).toBeVisible();
-  await expect(page.getByText("A reference answer")).toBeVisible();
-  await expect(page.getByText("counts as if every hint was taken", { exact: false })).toHaveCount(
-    0,
-  );
-  await expect(page.getByText(/scores as if every hint was taken/)).toBeVisible();
-
-  for (const [path, code] of Object.entries(solution)) {
-    if (code !== task.starter[path]) await enter(page, code ?? "", path);
-  }
-  await submit(page);
-  await verdict(page, task.title, "Accepted", 3);
-
-  // Solved: the round's understanding check opens on the dashboard.
-  await page.goto("/dashboard/?tab=repo&round=libraryhub-fines");
-  await expect(page.getByRole("group", { name: /Why did a book returned/ })).toBeVisible();
-  await page.getByRole("button", { name: /fineFor added 1/ }).click();
-  await expect(page.getByText(/^Right\./)).toBeVisible();
+  // The list knows that it's solved.
+  await page.getByRole("button", { name: "Leave the room" }).click();
+  await page.getByLabel("Status").selectOption("solved");
+  await expect(page.getByRole("link", { name: /Save a Song for Later/ })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

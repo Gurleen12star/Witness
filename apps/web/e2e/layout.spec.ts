@@ -139,7 +139,7 @@ const STATES: State[] = [
       ["workspace lesson", "/learn/?lesson=html-1-1"],
       ["workspace lesson with a flowchart", "/learn/?lesson=js-2-1"],
       ["workspace task", "/learn/?task=js-2-medium"],
-      ["workspace repo round", "/learn/?task=r-libraryhub-fines"],
+      ["repo round", "/dashboard/?tab=repo&round=fs-shortlist-songs"],
       ["workspace generated repo round", "/learn/?task=r-sorting-songs"],
       ["workspace arrays lesson", "/learn/?lesson=js-5-2"],
       ["workspace objects lesson", "/learn/?lesson=js-6-2"],

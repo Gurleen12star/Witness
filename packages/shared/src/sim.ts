@@ -85,6 +85,34 @@ export type SimRoleId = (typeof SIM_ROLES)[number]["id"];
 export const isSimRole = (value: unknown): value is SimRoleId =>
   SIM_ROLES.some((role) => role.id === value);
 
+/** The roles of the full-stack rounds, which use the same room with JavaScript instead of Python. */
+export const FS_ROLES = [
+  {
+    id: "frontend",
+    title: "Frontend",
+    line: "React screens that load, filter, save and never lie to the user.",
+  },
+  {
+    id: "backend",
+    title: "Backend",
+    line: "Express APIs that check their input and answer the right way.",
+  },
+  {
+    id: "full_stack",
+    title: "Full Stack",
+    line: "One feature from the button to the data and back.",
+  },
+] as const;
+export type FsRoleId = (typeof FS_ROLES)[number]["id"];
+export const isFsRole = (value: unknown): value is FsRoleId =>
+  FS_ROLES.some((role) => role.id === value);
+export type RoomRoleId = SimRoleId | FsRoleId;
+export const roomRole = (id: RoomRoleId): { id: RoomRoleId; title: string; line: string } =>
+  [...SIM_ROLES, ...FS_ROLES].find((role) => role.id === id) ?? SIM_ROLES[0];
+
+/** What a round's code is: a Python program, an Express server, a React app, or both together. */
+export type SimStack = "python" | "node" | "react" | "fullstack";
+
 export const SIM_MODES = ["practice", "timed"] as const;
 export type SimMode = (typeof SIM_MODES)[number];
 
@@ -182,7 +210,9 @@ export type ProposalSection = {
 export type SimRound = {
   /** Also its task's id, when it has code: `sim-refund-agent`. */
   id: string;
-  role: SimRoleId;
+  role: RoomRoleId;
+  /** Python when it isn't said. */
+  stack?: SimStack;
   difficulty: "easy" | "medium" | "hard";
   minutes: number;
   title: string;
@@ -219,8 +249,8 @@ export type SimRound = {
 /** A round's card: everything the list needs, without the round itself. */
 export type SimCard = Pick<
   SimRound,
-  "id" | "role" | "difficulty" | "minutes" | "title" | "company" | "hook" | "skills"
-> & { code: boolean };
+  "id" | "difficulty" | "minutes" | "title" | "company" | "hook" | "skills"
+> & { role: SimRoleId; code: boolean };
 
 /* ------------------------------------------------------------------------- Whiteboard */
 

@@ -1,3 +1,4 @@
+import { titleCase } from "../ai/title-case.js";
 import type { Check, Difficulty, Files, JsonValue, Task } from "@witness/shared";
 import { h, list, p, request } from "../helpers.js";
 import { DOMAINS, type Domain } from "./domains.js";
@@ -1597,7 +1598,7 @@ export function generatedRounds(): GeneratedRound[] {
       const round: RepoRound = {
         id,
         taskId: `r-${id}`,
-        title: family.title(d),
+        title: titleCase(family.title(d)),
         company: d.company,
         kind: family.kind,
         stack: "Node.js and Express",

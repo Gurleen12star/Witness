@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
+import { taskHref } from "@/features/dashboard/model";
 import { LearnError, sourceFor, type LearnSource } from "./source";
 import { Stopped } from "./Stopped";
 import { Workspace } from "./Workspace";
@@ -22,6 +23,12 @@ export function WorkspacePage({ config = defaultAuthConfig }: { config?: AuthCon
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Repo rounds have moved to a room of their own: an old link leads there.
+    const task = new URLSearchParams(window.location.search).get("task");
+    if (task && /^(?:fs|r)-/.test(task)) {
+      window.location.replace(taskHref(task));
+      return;
+    }
     let live = true;
     sourceFor(config)
       .then(async (source) => ({ source, workspace: await source.workspace() }))

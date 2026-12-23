@@ -90,6 +90,7 @@ import {
   rememberDemoStack,
 } from "@/features/auth/demo";
 import type * as PracticeBank from "@witness/content/practice";
+import { loadRoom } from "@witness/content/rooms";
 import { loadSim } from "@witness/content/sims";
 import { judgeStatic } from "./run/compose";
 import {
@@ -428,6 +429,7 @@ async function openTask(id: string): Promise<Task | undefined> {
   if (id.startsWith("p-")) return (await loadPracticeBank()).getPracticeTask(id);
   // A simulation's round is downloaded with its role, only when one is opened.
   if (id.startsWith("sim-")) return (await loadSim(id))?.task ?? undefined;
+  if (id.startsWith("fs-")) return (await loadRoom(id))?.task ?? undefined;
   const task = getTask(id);
   if (task?.moduleId === REPO_MODULE) return task;
   const place = task ? findModule(task.moduleId) : undefined;

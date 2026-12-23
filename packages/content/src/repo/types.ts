@@ -32,3 +32,18 @@ export type RepoRound = {
   /** After submitting: do you understand the change? */
   questions: RepoQuestion[];
 };
+
+/** What a card in the list of rounds shows. */
+export type RepoCard = Pick<
+  RepoRound,
+  | "id"
+  | "taskId"
+  | "title"
+  | "company"
+  | "kind"
+  | "stack"
+  | "difficulty"
+  | "minutes"
+  | "summary"
+  | "skills"
+>;

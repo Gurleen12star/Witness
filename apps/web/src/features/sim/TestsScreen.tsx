@@ -1,4 +1,4 @@
-import type { SimRound, Task } from "@witness/shared";
+import { caseLines, type Check, type SimRound, type Task } from "@witness/shared";
 import { RichText } from "../workspace/blocks/RichText";
 import { PlainEditor } from "../workspace/editor/PlainEditor";
 import { primaryButton, quietButton } from "../ai/styles";
@@ -8,6 +8,17 @@ import { freshId, type Session, type Update } from "./session";
 const START = `# Your files are imported already. Call your code, then say what must be true.
 # expect_equal(got, wanted)      check(condition, "what went wrong")
 `;
+
+const START_SERVER = `// One case: requests to your server, and what must come back.
+GET /health
+status 200
+`;
+const START_PAGE = `// Use the page, then say what must be there. Try: click, type, choose, answer, see, count, gone.
+see h1
+`;
+
+const codeOf = (check: Check | undefined) =>
+  !check ? null : check.kind === "py" ? check.test.trim() : caseLines(check);
 
 /** The Tests screen: the given tests, and cases the student writes. Hidden ones wait for the end. */
 export function TestsScreen({
@@ -26,7 +37,9 @@ export function TestsScreen({
   const { results, cases } = session;
   const over = Boolean(session.finished);
   const passed = results?.filter((result) => result.passed).length ?? 0;
-  const example = task.visibleChecks[0];
+  const web = task.language !== "python";
+  const example = codeOf(task.visibleChecks[0]);
+  const blank = !web ? START : task.language === "node" ? START_SERVER : START_PAGE;
   const resultOf = (label: string, index: number) =>
     results?.[index]?.label === label
       ? results[index]
@@ -73,9 +86,9 @@ export function TestsScreen({
                       {check.label}
                     </span>
                   </summary>
-                  {check.kind === "py" && (
+                  {codeOf(check) && (
                     <pre className="overflow-x-auto border-t border-line bg-surface px-4 py-3 text-[0.8125rem] leading-relaxed [font-family:var(--font-code)]">
-                      {check.test.trim()}
+                      {codeOf(check)}
                     </pre>
                   )}
                 </details>
@@ -94,20 +107,21 @@ export function TestsScreen({
             <h2 className="text-[1.125rem] font-semibold">Your own cases</h2>
             <p className="mt-0.5 text-[0.9375rem] text-muted">
               Two good ones earn most of the evaluation marks. Make one of them awkward.
+              {web && " Write them in plain lines, as the given tests are."}
             </p>
           </div>
           {!over && (
             <div className="flex flex-wrap gap-2">
-              {example?.kind === "py" && (
+              {example && (
                 <button
                   type="button"
                   className={quietButton}
                   onClick={() =>
                     update((s) => ({
-                      cases: [
-                        ...s.cases,
-                        { id: freshId(), label: "", code: example.test.trim() + "\n" },
-                      ].slice(0, 12),
+                      cases: [...s.cases, { id: freshId(), label: "", code: `${example}\n` }].slice(
+                        0,
+                        12,
+                      ),
                     }))
                   }
                 >
@@ -119,7 +133,7 @@ export function TestsScreen({
                 className={quietButton}
                 onClick={() =>
                   update((s) => ({
-                    cases: [...s.cases, { id: freshId(), label: "", code: START }].slice(0, 12),
+                    cases: [...s.cases, { id: freshId(), label: "", code: blank }].slice(0, 12),
                   }))
                 }
               >
@@ -179,7 +193,7 @@ export function TestsScreen({
                       onChange={(code) => patch(entry.id, { code })}
                       label={`Code of case ${i + 1}`}
                       fontSize={14}
-                      indent={4}
+                      indent={web ? 2 : 4}
                       readOnly={over}
                     />
                   </div>

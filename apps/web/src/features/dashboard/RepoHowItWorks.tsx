@@ -9,34 +9,39 @@ type Scene = { id: string; title: string; text: string };
 const SCENES: Scene[] = [
   {
     id: "ticket",
-    title: "Get a repo and a ticket",
-    text: "A small real codebase you've never seen, and a ticket saying what's wrong or what to add.",
+    title: "Question the client",
+    text: "You get a ticket with gaps in it, as in real life. Ask, and the client answers.",
+  },
+  {
+    id: "play",
+    title: "Use it before you change it",
+    text: "The app and its server run right in the page. Click, send requests, and see the problem yourself.",
   },
   {
     id: "read",
-    title: "Find your way round",
-    text: "The architecture view shows how a request travels: page, route, service, database.",
+    title: "Draw your design",
+    text: "On the whiteboard: which part does what, and how a request travels through them.",
   },
   {
     id: "change",
-    title: "Make the change with Witty",
-    text: "Ask, plan or let Witty's agent draft it. You read every line before you keep it.",
+    title: "Build it beside an assistant",
+    text: "A real editor, and an assistant that's sometimes wrong. You read every line before you keep it.",
   },
   {
     id: "test",
-    title: "Hidden tests check it",
-    text: "Your change runs against tests you can't see, the way a reviewer would try it.",
+    title: "Prove it with tests",
+    text: "Run the tests, write your own cases, then face the hidden ones.",
   },
   {
     id: "explain",
-    title: "Explain what you shipped",
-    text: "Witty asks why you changed what you did. Understanding scores as much as passing.",
+    title: "Defend it",
+    text: "Why like this, and what breaks at scale? Your answers are marked, point by point.",
   },
 ];
 
 /**
- * How a repo round works, as a short film in five scenes that plays by itself and can be stepped
- * through: the ticket, reading the code, the change, the hidden tests and the explanation. With
+ * How a repo round works, as a short film in six scenes that plays by itself and can be stepped
+ * through: the client, the live app, the whiteboard, the change, the tests and the defence. With
  * reduced motion it doesn't play by itself; every scene is still a click away.
  */
 export function RepoHowItWorks() {
@@ -132,11 +137,12 @@ export function RepoHowItWorks() {
             <span className="size-2.5 rounded-full bg-[#f59e0b]" />
             <span className="size-2.5 rounded-full bg-[#22c55e]" />
             <span className="ml-2 truncate text-[0.6875rem] text-white/65">
-              shelfwise — ticket SW-142
+              ShelfWise, ticket SW-142
             </span>
           </div>
           <div key={current.id} className="how-scene absolute inset-x-0 top-9 bottom-0 p-4">
             {current.id === "ticket" && <TicketScene />}
+            {current.id === "play" && <PlayScene />}
             {current.id === "read" && <ReadScene />}
             {current.id === "change" && <ChangeScene />}
             {current.id === "test" && <TestScene />}
@@ -168,37 +174,70 @@ function Row({
 }
 
 function TicketScene() {
-  const tree = [
-    "src/",
-    "  routes/books.js",
-    "  services/sort.js",
-    "  db/books.json",
-    "tests/ (hidden)",
-    "README.md",
-  ];
   return (
-    <div className="grid h-full grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-3">
-      <div className="space-y-1 rounded-lg border border-white/10 p-2.5">
-        <p className="mb-1 text-[0.625rem] tracking-wide text-white/65">FILES</p>
-        {tree.map((line, index) => (
-          <Row key={line} at={120 + index * 140} className="truncate whitespace-pre text-[#93c5fd]">
-            {line}
-          </Row>
-        ))}
-      </div>
-      <Row
-        at={500}
-        className="how-pop self-start rounded-lg border border-[#f59e0b]/50 bg-[#f59e0b]/10 p-3 font-sans"
-      >
-        <p className="text-[0.625rem] font-semibold text-[#fbbf24]">TICKET SW-142</p>
-        <p className="mt-1 text-[0.8125rem] font-semibold text-white">Sort by pages is backwards</p>
-        <p className="mt-1 text-[0.75rem] text-white/70">
-          “Low to high” shows the longest books first, and the list on the home page changes too.
-        </p>
-        <p className="mt-2 inline-block rounded bg-white/10 px-1.5 py-0.5 text-[0.625rem] text-white/70">
-          medium · 45 min
+    <div className="grid h-full content-start gap-2.5 font-sans">
+      <Row at={80} className="how-pop rounded-lg border border-[#f59e0b]/50 bg-[#f59e0b]/10 p-3">
+        <p className="text-[0.8125rem] font-semibold text-white">Sort the books by pages</p>
+        <p className="mt-1 text-[0.75rem] text-white/75">
+          Today “low to high” shows the longest first, and the home page changes too.
         </p>
       </Row>
+      <Row
+        at={900}
+        className="max-w-[80%] justify-self-end rounded-lg bg-[#f97316] px-3 py-2 text-[0.75rem] text-black"
+      >
+        What if two books have the same number of pages?
+      </Row>
+      <Row
+        at={1900}
+        className="max-w-[80%] justify-self-start rounded-lg bg-white/10 px-3 py-2 text-[0.75rem] text-white"
+      >
+        By id, please. Otherwise rows jump about when someone reloads.
+      </Row>
+      <Row at={2800} className="text-[0.75rem] text-[#fdba74]">
+        That rule wasn&apos;t in the ticket, and a hidden test checks it.
+      </Row>
+    </div>
+  );
+}
+
+function PlayScene() {
+  const calls = [
+    ["GET", "/api/books", "200"],
+    ["GET", "/api/books?sort=pages", "200"],
+    ["GET", "/api/books", "200"],
+  ];
+  return (
+    <div className="grid h-full grid-cols-2 gap-3">
+      <div className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#fafaf9] font-sans text-[#1c1917]">
+        <p className="border-b border-black/10 px-2.5 py-1.5 text-[0.6875rem] text-[#57534e]">
+          localhost:5173
+        </p>
+        <div className="grid gap-1.5 p-2.5">
+          {["Night Train to Goa", "Paper Boats", "Inside the Cell"].map((name, i) => (
+            <Row
+              key={name}
+              at={200 + i * 380}
+              className="truncate rounded-md border border-black/10 bg-white px-2 py-1.5 text-[0.75rem]"
+            >
+              {name}
+            </Row>
+          ))}
+        </div>
+      </div>
+      <div className="min-w-0 rounded-lg border border-white/10 p-2.5">
+        <p className="mb-2 font-sans text-[0.75rem] text-white/75">Between them</p>
+        {calls.map(([method, path, status], i) => (
+          <Row key={i} at={500 + i * 800} className="flex min-w-0 gap-2 py-1">
+            <span className="text-[#93c5fd]">{method}</span>
+            <span className="min-w-0 flex-1 truncate">{path}</span>
+            <span className="text-[#86efac]">{status}</span>
+          </Row>
+        ))}
+        <Row at={2700} className="mt-2 font-sans text-[0.75rem] text-[#fdba74]">
+          The third answer is in the wrong order. There&apos;s the bug.
+        </Row>
+      </div>
     </div>
   );
 }
@@ -235,10 +274,9 @@ function ChangeScene() {
   return (
     <div className="flex h-full flex-col gap-2.5">
       <Row at={80} className="rounded-lg border border-white/10 p-2.5 font-sans text-[0.75rem]">
-        <span className="text-[#fdba74]">Witty · Plan</span>
+        <span className="text-[#fdba74]">Plan: </span>
         <span className="text-white/80">
-          {" "}
-          — Sort a copy, never the list itself, and compare a − b for low to high.
+          Sort a copy, never the list itself, and compare a − b for low to high.
         </span>
       </Row>
       <div className="rounded-lg border border-white/10 p-2.5 leading-relaxed">

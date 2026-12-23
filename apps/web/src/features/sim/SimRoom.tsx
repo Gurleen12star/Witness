@@ -1,10 +1,9 @@
 import { loadSim, type PublicSim } from "@witness/content/sims";
 import {
-  isPyCheck,
   markWritten,
   reviewBoard,
   scoreSim,
-  SIM_ROLES,
+  roomRole,
   SIM_SCREENS,
   type CheckResult,
   type Files,
@@ -19,12 +18,13 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { warmPython } from "../python/runtime";
 import { RichText } from "../workspace/blocks/RichText";
 import type { LearnSource } from "../workspace/source";
-import type { AiRoute } from "../ai/model";
 import { primaryButton, quietButton } from "../ai/styles";
 import { BoardEditor } from "./BoardEditor";
 import { Report } from "./Report";
 import { RoleScene } from "./RoleScene";
-import { asChecks, useRunner } from "./runner";
+import { useRunner } from "./runner";
+import { useWebRunner } from "./web-runner";
+import { AppPlayground } from "./AppPlayground";
 import { keepResult } from "./scores";
 import {
   DataScreen,
@@ -46,6 +46,9 @@ import {
 import { TestsScreen } from "./TestsScreen";
 import { Workbench } from "./Workbench";
 
+/** A round in JavaScript: its playground is the student's own app and server, live. */
+const isWeb = (round: SimRound) => Boolean(round.stack && round.stack !== "python");
+
 const PROPOSAL_ONLY: readonly SimScreenId[] = ["proposal"];
 const CODE_ONLY: readonly SimScreenId[] = ["code", "tests"];
 
@@ -55,14 +58,20 @@ export function SimRoom({
   mode,
   source,
   student,
-  onNavigate,
+  load = loadSim,
+  allLabel = "All simulations",
+  onLeave: leave,
   onFinished,
 }: {
   id: string;
   mode: SimMode | undefined;
   source: LearnSource;
   student: string;
-  onNavigate: (route: AiRoute) => void;
+  /** Finds the round: a simulation, unless the page says otherwise. */
+  load?: (id: string) => Promise<PublicSim | undefined>;
+  /** Where the way out leads. */
+  allLabel?: string;
+  onLeave: () => void;
   onFinished: () => void;
 }) {
   const [sim, setSim] = useState<PublicSim | "missing" | "failed" | null>(null);
@@ -70,15 +79,14 @@ export function SimRoom({
   const [chosen, setChosen] = useState<{ mode: SimMode; session: Session } | null>(null);
   useEffect(() => {
     let live = true;
-    loadSim(id).then(
+    load(id).then(
       (found) => live && setSim(found ?? "missing"),
       () => live && setSim("failed"),
     );
     return () => {
       live = false;
     };
-  }, [id, attempt]);
-  const leave = () => onNavigate({ tab: "simulation" });
+  }, [id, attempt, load]);
 
   if (sim === null)
     return (
@@ -98,7 +106,7 @@ export function SimRoom({
       >
         <div>
           <h1 className="text-[1.5rem] font-semibold">
-            {sim === "missing" ? "There's no such simulation" : "The room didn't load"}
+            {sim === "missing" ? "There's no such round" : "The room didn't load"}
           </h1>
           <p className="mt-2 text-muted">
             {sim === "missing" ? "The link may be old." : "Check your connection and try again."}
@@ -117,7 +125,7 @@ export function SimRoom({
               </button>
             )}
             <button type="button" className={quietButton} onClick={leave}>
-              All simulations
+              {allLabel}
             </button>
           </div>
         </div>
@@ -132,7 +140,16 @@ export function SimRoom({
     setChosen({ mode: next, session });
   };
   if (!chosen)
-    return <Lobby sim={sim} preferred={mode} onStart={start} onLeave={leave} student={student} />;
+    return (
+      <Lobby
+        sim={sim}
+        preferred={mode}
+        onStart={start}
+        onLeave={leave}
+        student={student}
+        allLabel={allLabel}
+      />
+    );
   return (
     <Room
       key={`${chosen.mode}-${chosen.session.startedAt}`}
@@ -158,21 +175,23 @@ function Lobby({
   onStart,
   onLeave,
   student,
+  allLabel,
 }: {
   sim: PublicSim;
+  allLabel: string;
   preferred: SimMode | undefined;
   onStart: (mode: SimMode, fresh: boolean) => void;
   onLeave: () => void;
   student: string;
 }) {
-  const role = SIM_ROLES.find((entry) => entry.id === round.role);
+  const role = roomRole(round.role);
   const saved = {
     practice: savedSession(round.id, "practice"),
     timed: savedSession(round.id, "timed"),
   };
   useEffect(() => {
-    if (task) warmPython();
-  }, [task]);
+    if (task && !isWeb(round)) warmPython();
+  }, [round, task]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const ways = [
@@ -200,14 +219,14 @@ function Lobby({
       <div className="mx-auto grid max-w-[64rem] min-w-0 gap-8 px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className={quietButton} onClick={onLeave}>
-            All simulations
+            {allLabel}
           </button>
           <ThemeToggle />
         </div>
         <header className="grid min-w-0 items-center gap-6 md:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0">
             <p className="text-[0.9375rem] text-muted">
-              {round.company}, {role?.title} round
+              {round.company}, {role.title} round
             </p>
             <h1
               ref={heading}
@@ -324,7 +343,10 @@ function Room({
   onRestart: (mode: SimMode) => void;
 }) {
   const [session, update] = useSession(initial);
-  const runner = useRunner({ round, task, source, session, update });
+  const web = isWeb(round);
+  const python = useRunner({ round, task, source, session, update });
+  const javascript = useWebRunner({ round, task, session, update });
+  const runner = web ? javascript : python;
   const [asking, setAsking] = useState(false);
   const [grading, setGrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -343,8 +365,8 @@ function Room({
   const title = session.screen === "report" ? "Report" : (screens[index]?.title ?? "Question");
 
   useEffect(() => {
-    if (task) warmPython();
-  }, [task]);
+    if (task && !isWeb(round)) warmPython();
+  }, [round, task]);
 
   const go = useCallback(
     (screen: Session["screen"]) => {
@@ -369,7 +391,7 @@ function Room({
   const busyRef = useRef(false);
   /** Set the moment it's handed in: the clock can ask again before the page has drawn the report. */
   const handedIn = useRef(false);
-  const { execute } = runner;
+  const { handIn } = runner;
   const finish = useCallback(
     async (late: boolean) => {
       if (busyRef.current || handedIn.current || latest.current.finished) return;
@@ -382,18 +404,9 @@ function Room({
         let results: CheckResult[] = [];
         let own = 0;
         if (task) {
-          const cases = asChecks(current.cases);
-          const run = await execute(current.files, [...task.visibleChecks, ...cases]);
-          const visible = run.results.slice(0, task.visibleChecks.length);
-          // A case counts when it ran and really checks something.
-          own = cases.filter(
-            (check, i) =>
-              isPyCheck(check) &&
-              /\b(check|expect_\w+|assert)\b/.test(check.test.replace(/^\s*#.*$/gm, "")) &&
-              !/^error: (Name|Syntax|Indentation)Error/.test(
-                run.results[task.visibleChecks.length + i]?.got ?? "",
-              ),
-          ).length;
+          const run = await handIn(current.files, current.cases);
+          const visible = run.visible;
+          own = run.own;
           const done = await source.submit(
             round.id,
             {
@@ -459,7 +472,7 @@ function Room({
         setGrading(false);
       }
     },
-    [execute, onFinished, round, source, task, update],
+    [handIn, onFinished, round, source, task, update],
   );
 
   // A timed round notes when the page is left, as a real assessment does.
@@ -573,6 +586,7 @@ function Room({
                   readOnly={over}
                   needs={timed && !over ? undefined : round.board.needs}
                   model={timed && !over ? undefined : round.board.model}
+                  web={web}
                 />
               </div>
             ) : wide && task ? (
@@ -580,6 +594,7 @@ function Room({
                 <h1 className="sr-only">Code</h1>
                 <Workbench
                   round={round}
+                  task={task}
                   given={task.starter}
                   session={session}
                   update={update}
@@ -617,9 +632,12 @@ function Room({
               {session.screen === "examples" && (
                 <ExamplesScreen round={round} session={session} update={update} />
               )}
-              {session.screen === "playground" && (
-                <PlaygroundScreen round={round} session={session} update={update} />
-              )}
+              {session.screen === "playground" &&
+                (web && task ? (
+                  <AppPlayground round={round} task={task} session={session} update={update} />
+                ) : (
+                  <PlaygroundScreen round={round} session={session} update={update} />
+                ))}
               {session.screen === "proposal" && (
                 <ProposalScreen round={round} session={session} update={update} />
               )}

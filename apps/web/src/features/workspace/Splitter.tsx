@@ -11,24 +11,25 @@ type Props = {
   onDragStart: () => void;
   /** Arrow keys: -1 or 1, one step smaller or larger. */
   onStep: (direction: -1 | 1) => void;
-  /** Which way "larger" is: dragging right, or left. */
-  grows: "right" | "left";
+  /** Which way "larger" is: dragging right, left, or up (a bar between top and bottom). */
+  grows: "right" | "left" | "up";
 };
 
 /**
- * A vertical bar between two panels, as in an editor: drag it, or focus it and use the arrow keys.
+ * A bar between two panels, as in an editor: drag it, or focus it and use the arrow keys.
  * It's an ARIA window splitter, so screen readers announce its value. A double click resets.
  */
 export function Splitter({ label, value, min, max, onDrag, onDragStart, onStep, grows }: Props) {
+  const up = grows === "up";
   function start(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     const target = event.currentTarget;
-    const from = event.clientX;
+    const from = up ? event.clientY : event.clientX;
     target.setPointerCapture(event.pointerId);
     document.body.classList.add("is-resizing");
     onDragStart();
     const move = (moveEvent: globalThis.PointerEvent) => {
-      const moved = moveEvent.clientX - from;
+      const moved = (up ? moveEvent.clientY : moveEvent.clientX) - from;
       onDrag(grows === "right" ? moved : -moved);
     };
     const stop = () => {
@@ -43,8 +44,8 @@ export function Splitter({ label, value, min, max, onDrag, onDragStart, onStep, 
   }
 
   function key(event: KeyboardEvent<HTMLDivElement>) {
-    const larger = grows === "right" ? "ArrowRight" : "ArrowLeft";
-    const smaller = grows === "right" ? "ArrowLeft" : "ArrowRight";
+    const larger = up ? "ArrowUp" : grows === "right" ? "ArrowRight" : "ArrowLeft";
+    const smaller = up ? "ArrowDown" : grows === "right" ? "ArrowLeft" : "ArrowRight";
     if (event.key === larger) onStep(1);
     else if (event.key === smaller) onStep(-1);
     else return;
@@ -56,7 +57,7 @@ export function Splitter({ label, value, min, max, onDrag, onDragStart, onStep, 
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={up ? "horizontal" : "vertical"}
       aria-label={label}
       aria-valuenow={Math.round(value)}
       aria-valuemin={min}
@@ -65,11 +66,17 @@ export function Splitter({ label, value, min, max, onDrag, onDragStart, onStep, 
       tabIndex={0}
       onPointerDown={start}
       onKeyDown={key}
-      className="group relative z-10 -mx-[3px] w-[7px] shrink-0 cursor-col-resize touch-none focus-visible:outline-none xl:mx-0 xl:w-2.5"
+      className={`group relative z-10 shrink-0 touch-none focus-visible:outline-none ${
+        up
+          ? "h-2.5 w-full cursor-row-resize"
+          : "-mx-[3px] w-[7px] cursor-col-resize xl:mx-0 xl:w-2.5"
+      }`}
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-[2px] w-[3px] rounded-full bg-transparent transition-colors duration-150 group-hover:bg-signal/60 group-focus-visible:bg-signal xl:inset-y-3 xl:left-1"
+        className={`absolute rounded-full bg-transparent transition-colors duration-150 group-hover:bg-signal/60 group-focus-visible:bg-signal ${
+          up ? "inset-x-3 top-1 h-[3px]" : "inset-y-0 left-[2px] w-[3px] xl:inset-y-3 xl:left-1"
+        }`}
       />
     </div>
   );

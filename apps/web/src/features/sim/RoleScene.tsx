@@ -1,11 +1,11 @@
-import type { SimRoleId } from "@witness/shared";
+import type { RoomRoleId } from "@witness/shared";
 import type { ReactNode } from "react";
 
 /**
  * The scene on a simulation's card: the desk of that role, drawn in ink with one orange thing
  * that matters. Its moving part runs only while the card is pointed at.
  */
-export function RoleScene({ role, seed }: { role: SimRoleId; seed: string }) {
+export function RoleScene({ role, seed }: { role: RoomRoleId; seed: string }) {
   const random = seeded(seed);
   return (
     <svg
@@ -17,7 +17,7 @@ export function RoleScene({ role, seed }: { role: SimRoleId; seed: string }) {
       strokeLinejoin="round"
     >
       <path d="M0 118 H320" className="rs-line" strokeWidth="1.5" />
-      {SCENES[role](random)}
+      {SCENES[role](random, seed)}
     </svg>
   );
 }
@@ -32,7 +32,7 @@ function seeded(text: string): () => number {
   };
 }
 
-type Scene = (random: () => number) => ReactNode;
+type Scene = (random: () => number, seed: string) => ReactNode;
 const r1 = (value: number) => Math.round(value * 10) / 10;
 
 const box = (x: number, y: number, w: number, h: number, cls = "rs-box", rx = 8) => (
@@ -50,7 +50,153 @@ const lines = (x: number, y: number, widths: number[], cls = "rs-text", gap = 10
     />
   ));
 
-const SCENES: Record<SimRoleId, Scene> = {
+/**
+ * What a full-stack ticket is about, drawn 172 by 66: a form, a search, pages, a broken row. The
+ * round's id names its kind of ticket.
+ */
+function ticketDrawing(seed: string, random: () => number): ReactNode {
+  const kind = seed.replace(/^(?:fs|r)-/, "");
+  const wide = (from: number, spread: number) => r1(from + random() * spread);
+  const row = (y: number, cls = "rs-box") => (
+    <g key={y}>
+      {box(0, y, 172, 18, cls, 5)}
+      <path d={`M10 ${y + 9} h${wide(50, 50)}`} className="rs-text" strokeWidth="4" />
+    </g>
+  );
+  if (/^(?:form|create|bulk|update)/.test(kind))
+    return (
+      <>
+        {box(0, 0, 172, 15, "rs-soft", 4)}
+        {box(0, 22, 172, 15, "rs-soft", 4)}
+        <path d={`M8 7.500 h${wide(44, 40)}`} className="rs-text" strokeWidth="4" />
+        <path d="M8 43 h70" className="rs-hot" strokeWidth="2.500" />
+        {box(0, 50, 58, 16, "rs-warm", 5)}
+      </>
+    );
+  if (/^(?:find|search|filters|filter-bugs)/.test(kind))
+    return (
+      <>
+        {box(0, 0, 128, 18, "rs-box", 9)}
+        <circle cx="13" cy="9" r="4" className="rs-hot" strokeWidth="2.500" />
+        <path d="M16.500 12.500 l3 3" className="rs-hot" strokeWidth="2.500" />
+        {box(136, 0, 36, 18, "rs-warm", 9)}
+        {row(25)}
+        {row(48)}
+      </>
+    );
+  if (/^(?:pager|page-bugs|campuseats)/.test(kind))
+    return (
+      <>
+        {row(0)}
+        {row(22)}
+        {[0, 1, 2, 3].map((i) => (
+          <g key={i} className="rs-lift" style={{ animationDelay: `${i * 110}ms` }}>
+            {box(40 + i * 24, 47, 18, 18, i === 1 ? "rs-warm" : "rs-soft", 5)}
+          </g>
+        ))}
+      </>
+    );
+  if (/^(?:sorting|top|stats|last-place)/.test(kind))
+    return (
+      <>
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const height = r1(62 - i * 8 - random() * 5);
+          return (
+            <rect
+              key={i}
+              x={i * 29}
+              y={66 - height}
+              width="22"
+              height={height}
+              rx="4"
+              className={`rs-bar ${i === 0 ? "rs-warm" : "rs-cell"}`}
+              style={{ animationDelay: `${i * 70}ms` }}
+            />
+          );
+        })}
+      </>
+    );
+  if (/^(?:contract|lookup-bugs|libraryhub|states)/.test(kind))
+    return (
+      <>
+        {row(0)}
+        <g>
+          {box(0, 24, 172, 18, "rs-box", 5)}
+          <path d={`M10 33 h${wide(30, 30)}`} className="rs-hot" strokeWidth="4" />
+          <path d="M150 28.500 l9 9 m0 -9 l-9 9" className="rs-hot" strokeWidth="3" />
+        </g>
+        {row(48)}
+      </>
+    );
+  if (/^(?:undo|delete|rows)/.test(kind))
+    return (
+      <>
+        {row(0)}
+        <g className="rs-lift">
+          <rect
+            x="22"
+            y="24"
+            width="150"
+            height="18"
+            rx="5"
+            className="rs-hot"
+            strokeWidth="2"
+            strokeDasharray="5 5"
+          />
+          <path d="M14 33 H2 m5 -5 l-5 5 l5 5" className="rs-hot" strokeWidth="2.500" />
+        </g>
+        {row(48)}
+      </>
+    );
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          {row(i * 24)}
+          {box(136, i * 24 + 3, 30, 12, i === 1 ? "rs-warm" : "rs-soft", 4)}
+        </g>
+      ))}
+    </>
+  );
+}
+
+const SCENES: Record<RoomRoleId, Scene> = {
+  frontend: (random, seed) => (
+    <>
+      {box(60, 14, 200, 98)}
+      <path d="M60 32 H260" className="rs-line" strokeWidth="1.5" />
+      {[72, 80, 88].map((x) => (
+        <circle key={x} cx={x} cy="23" r="2.500" className="rs-soft" />
+      ))}
+      <g transform="translate(74 40)">{ticketDrawing(seed, random)}</g>
+    </>
+  ),
+  backend: (random, seed) => (
+    <>
+      {box(24, 36, 74, 54)}
+      {lines(36, 52, [40, 28 + random() * 14, 46], "rs-text", 11)}
+      <path d="M104 54 H134" className="rs-hot rs-march" strokeWidth="3" strokeDasharray="6 6" />
+      <path d="M134 74 H104" className="rs-line rs-march" strokeWidth="2" strokeDasharray="6 6" />
+      {box(140, 14, 156, 98)}
+      <g transform="translate(150 30) scale(0.78)">{ticketDrawing(seed, random)}</g>
+    </>
+  ),
+  full_stack: (random, seed) => (
+    <>
+      {box(16, 16, 132, 94)}
+      <path d="M16 32 H148" className="rs-line" strokeWidth="1.5" />
+      <g transform="translate(25 40) scale(0.66)">{ticketDrawing(seed, random)}</g>
+      <path d="M154 64 H176" className="rs-hot rs-march" strokeWidth="3" strokeDasharray="6 6" />
+      {box(182, 34, 50, 60)}
+      {lines(190, 50, [32, 22, 28, 18])}
+      <path d="M238 64 H252" className="rs-hot rs-march" strokeWidth="3" strokeDasharray="6 6" />
+      <path
+        d="M258 46 c0-5 10-8 22-8 s22 3 22 8 v36 c0 5-10 8-22 8 s-22-3-22-8 z M258 46 c0 5 10 8 22 8 s22-3 22-8 M258 64 c0 5 10 8 22 8 s22-3 22-8"
+        className="rs-box"
+        strokeWidth="2"
+      />
+    </>
+  ),
   ai_engineer: (random) => (
     <>
       {box(28, 24, 104, 84)}

@@ -9,6 +9,9 @@ import {
   angularRuntimeSource,
   hasNextPage,
   isFrameworkLanguage,
+  isFullStack,
+  joinParts,
+  stackParts,
   nextRuntimeSource,
   SCENARIO_RUNTIME,
   splitPage,
@@ -461,6 +464,14 @@ async function runScript(
 export const quickjsGrader: Grader = {
   async grade(files, checks, language = "html") {
     if (isNativeLanguage(language)) return (await runNative(files, checks, language)).results;
+    // A repository with a server and an app is two programs, each with its own checks.
+    if (isFullStack(files, language)) {
+      const parts = stackParts(files, checks);
+      const answers: CheckResult[][] = [];
+      for (const part of parts)
+        answers.push(await quickjsGrader.grade(part.files, part.checks, part.language));
+      return joinParts(parts, answers);
+    }
     const web = language === "html" && checks.some((check) => check.kind === "scenario");
     // A page used by scenarios is built afresh for each one, so the clicks of one can't spoil the next.
     const needsMain = checks.some(

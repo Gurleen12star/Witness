@@ -312,7 +312,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           mode={route.mode}
           source={source}
           student={student}
-          onNavigate={navigate}
+          onLeave={() => navigate({ tab: "simulation" })}
           onFinished={() => void refresh()}
         />
       </Suspense>

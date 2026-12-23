@@ -6,26 +6,32 @@ import type { AssistantChange } from "./sim.js";
  */
 
 /** The comment every unfinished file has where the student's work begins. */
-export const YOUR_TURN = /^\s*(#|--)\s*Your turn\b/i;
+export const YOUR_TURN = /^\s*(#|--|\/\/|\{?\/\*)\s*Your turn\b/i;
 
 export type DiffLine = { kind: "same" | "add" | "remove"; text: string };
 
 const trimEnd = (text: string) => text.replace(/\s+$/, "");
 const body = (code: string) => trimEnd(code.replace(/^\n+/, "")).split("\n");
 
-/** The lines of one function: from its `def` to the next line that isn't inside it. */
+/** The lines of one function: from its first line to the next one that isn't inside it. */
 function spanOf(lines: string[], name: string): [number, number] {
-  const start = lines.findIndex((line) => new RegExp(`^\\s*def ${name}\\b`).test(line));
+  const opening = new RegExp(
+    `^\\s*(?:(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?(?:def|function)|(?:export\\s+)?const)\\s+${name}\\b`,
+  );
+  const start = lines.findIndex((line) => opening.test(line));
   if (start < 0) return [0, lines.length];
   const depth = /^\s*/.exec(lines[start] ?? "")?.[0].length ?? 0;
   const stop = lines.findIndex(
     (line, i) => i > start && line.trim() !== "" && (/^\s*/.exec(line)?.[0].length ?? 0) <= depth,
   );
-  return [start, stop < 0 ? lines.length : stop];
+  if (stop < 0) return [start, lines.length];
+  // JavaScript closes a function with a line of its own, which still belongs to it.
+  return [start, /^\s*[)}\]]/.test(lines[stop] ?? "") ? stop + 1 : stop];
 }
 
 /** Whether a line means enough to anchor on: a lone bracket or `else:` is in every file. */
-const telling = (line: string) => line.trim().length > 6 && !/^\s*(#|return$|else:$)/.test(line);
+const telling = (line: string) =>
+  line.trim().length > 6 && !/^\s*(#|\/\/|return$|else:$)/.test(line);
 
 /**
  * The file with the change in it. Lines it replaces are found first (named by the change, or lines
@@ -57,7 +63,7 @@ export function placeChange(
   const marker = lines.findIndex((line, i) => i >= first && i < end && YOUR_TURN.test(line));
   if (marker >= 0) {
     let after = marker + 1;
-    while (after < lines.length && /^\s*#/.test(lines[after] ?? "")) after++;
+    while (after < lines.length && /^\s*(#|\/\/)/.test(lines[after] ?? "")) after++;
     return {
       after: [...lines.slice(0, marker), ...added, ...lines.slice(after)].join("\n"),
       how: "started",

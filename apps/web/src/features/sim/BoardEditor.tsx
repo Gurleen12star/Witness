@@ -25,7 +25,15 @@ import {
   type BoardNeed,
   type BoardNode,
 } from "@witness/shared";
-import { memo, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { readAppliedTheme, subscribeToTheme } from "@/lib/theme";
 import { primaryButton, quietButton } from "../ai/styles";
 import { freshId } from "./session";
@@ -56,6 +64,19 @@ const KINDS: Record<BoardKind, { label: string; icon: string }> = {
   note: { label: "Note", icon: "M4 4h12v9l-4 4H4zM12 17v-4h4" },
 };
 const ORDER = Object.keys(KINDS) as BoardKind[];
+/** In a round about a website, the same boxes have the names of a website's parts. */
+const WEB_LABELS: Partial<Record<BoardKind, string>> = {
+  app: "Page or route",
+  tool: "Function or request",
+  memory: "State",
+  data: "Data store",
+};
+const WebBoard = createContext(false);
+/** What a kind of box is called in this round. */
+function useLabels() {
+  const web = useContext(WebBoard);
+  return (kind: BoardKind) => (web && WEB_LABELS[kind]) || KINDS[kind].label;
+}
 
 /** Places around the middle of the board, nearest first. */
 const SLOTS = [0, -1, 1, -2, 2]
@@ -84,13 +105,14 @@ function KindIcon({ kind, className = "size-4" }: { kind: BoardKind; className?:
 
 const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) {
   const { node, readOnly, onText } = data;
+  const labelOf = useLabels();
   return (
     <div className="board-part" data-kind={node.kind} data-selected={selected || undefined}>
       <Handle type="source" position={Position.Top} id="t" isConnectable={!readOnly} />
       <Handle type="source" position={Position.Left} id="l" isConnectable={!readOnly} />
       <p className="flex items-center gap-1.5 text-[0.75rem] font-medium opacity-80">
         <KindIcon kind={node.kind} className="size-3.5" />
-        {KINDS[node.kind].label}
+        {labelOf(node.kind)}
       </p>
       {readOnly ? (
         <p className="mt-0.5 text-[0.875rem] leading-tight font-semibold break-words">
@@ -98,7 +120,7 @@ const PartView = memo(function PartView({ data, selected }: NodeProps<BoxNode>) 
         </p>
       ) : (
         <textarea
-          aria-label={`${KINDS[node.kind].label}: what is it?`}
+          aria-label={`${labelOf(node.kind)}: what is it?`}
           value={node.text}
           maxLength={80}
           rows={Math.max(1, Math.ceil(node.text.length / 20))}
@@ -123,11 +145,15 @@ export function BoardEditor(props: {
   /** Practice checks a design on request; a timed round says nothing until its report. */
   needs?: BoardNeed[] | undefined;
   model?: Board | undefined;
+  /** A round about a website: the boxes are called pages, requests and state. */
+  web?: boolean;
 }) {
   return (
-    <ReactFlowProvider>
-      <Canvas {...props} />
-    </ReactFlowProvider>
+    <WebBoard value={props.web ?? false}>
+      <ReactFlowProvider>
+        <Canvas {...props} />
+      </ReactFlowProvider>
+    </WebBoard>
   );
 }
 
@@ -137,7 +163,9 @@ function Canvas({
   readOnly = false,
   needs,
   model,
+  web = false,
 }: Parameters<typeof BoardEditor>[0]) {
+  const labelOf = useLabels();
   const flow = useReactFlow();
   const theme = useSyncExternalStore(subscribeToTheme, readAppliedTheme, getServerTheme);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -272,7 +300,7 @@ function Canvas({
       {!readOnly && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div role="group" aria-label="Add a part" className="flex min-w-0 flex-wrap gap-1.5">
-            {ORDER.map((kind) => (
+            {ORDER.filter((kind) => !web || kind !== "model").map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -282,7 +310,7 @@ function Canvas({
                 data-kind={kind}
               >
                 <KindIcon kind={kind} />
-                {KINDS[kind].label}
+                {labelOf(kind)}
               </button>
             ))}
           </div>
@@ -391,7 +419,7 @@ function Canvas({
             <p className="mt-3 text-[0.9375rem]">
               Not connected to anything:{" "}
               {found.loose
-                .map((name) => (name in KINDS ? KINDS[name as BoardKind].label : name))
+                .map((name) => (name in KINDS ? labelOf(name as BoardKind) : name))
                 .join(", ")}
               .
             </p>

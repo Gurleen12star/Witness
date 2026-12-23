@@ -87,7 +87,11 @@ export function searchFor(route: Route): string {
 /** A link into the workspace, from the dashboard. */
 export const workspaceHref = (query = "") => pageHref("learn", { from: "dashboard", query });
 export const lessonHref = (id: string) => workspaceHref(`?lesson=${encodeURIComponent(id)}`);
-export const taskHref = (id: string) => workspaceHref(`?task=${encodeURIComponent(id)}`);
+/** A task opens in the workspace; a repo round's task opens its room. */
+export const taskHref = (id: string) =>
+  /^(?:fs|r)-/.test(id)
+    ? pageHref("dashboard", { from: "learn", query: `?tab=repo&round=${encodeURIComponent(id)}` })
+    : workspaceHref(`?task=${encodeURIComponent(id)}`);
 export const testHref = (id: string) => workspaceHref(`?test=${encodeURIComponent(id)}`);
 
 /* ---------------------------------------------------------------------------------- Report */

@@ -1,90 +1,90 @@
-import { getRepoRound, REPO_ROUNDS, type RepoKind, type RepoRound } from "@witness/content";
-import { useId, useMemo, useState, type CSSProperties } from "react";
-import type { Difficulty } from "@witness/shared";
-import { RepoHowItWorks } from "./RepoHowItWorks";
-import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
+import { REPO_ROUNDS, STACK_CARDS, type RepoCard as Round, type RepoKind } from "@witness/content";
+import { SIM_DECISIONS, type Difficulty, type FsRoleId } from "@witness/shared";
+import { useDeferredValue, useId, useMemo, useState, type CSSProperties } from "react";
+import { RoleScene } from "../sim/RoleScene";
+import { simResults } from "../sim/scores";
 import type { DashboardData } from "./DashboardPage";
-import { useHeadingFocus } from "./focus";
-import { taskHref, workspaceHref, type Route } from "./model";
-import { DifficultyLabel, DoneMark, Panel, Pill, TabHeading, Words } from "./parts";
+import { searchFor, type Route } from "./model";
+import { DifficultyLabel, TabHeading } from "./parts";
+import { RepoHowItWorks } from "./RepoHowItWorks";
 
-type Props = { data: DashboardData; round: string | null; onNavigate: (route: Route) => void };
+type Props = { data: DashboardData; onNavigate: (route: Route) => void };
 
 const KIND: Record<RepoKind, string> = {
   feature: "Build a feature",
   bug: "Fix a bug",
-  extend: "Extend an API",
+  extend: "Extend it",
 };
 
-const open = (onNavigate: Props["onNavigate"], round: string | null) =>
-  onNavigate({ tab: "repo", course: null, practiceCourse: null, round });
+type Stack = "full" | "front" | "back";
+const STACKS: Record<Stack, { title: string; line: string; role: FsRoleId }> = {
+  full: {
+    title: "Full Stack",
+    line: "React in front, Express behind, one repository. Change both sides so that they agree.",
+    role: "full_stack",
+  },
+  front: {
+    title: "Frontend",
+    line: "React apps: state, forms, lists, and what a page shows while the server is thinking.",
+    role: "frontend",
+  },
+  back: {
+    title: "Backend",
+    line: "Express servers of twenty-eight companies: filters, paging, validation, bugs and stats.",
+    role: "backend",
+  },
+};
+const stackOf = (round: Round): Stack =>
+  round.stack === "React" ? "front" : round.stack === "React and Express" ? "full" : "back";
+/** The rounds across the stack first, then the many backend ones. */
+const ROUNDS: Round[] = [...STACK_CARDS, ...REPO_ROUNDS];
+const count = (fits: (round: Round) => boolean) => ROUNDS.filter(fits).length;
+const TOTAL = {
+  stack: {
+    full: count((r) => stackOf(r) === "full"),
+    front: count((r) => stackOf(r) === "front"),
+    back: count((r) => stackOf(r) === "back"),
+  },
+  kind: {
+    feature: count((r) => r.kind === "feature"),
+    bug: count((r) => r.kind === "bug"),
+    extend: count((r) => r.kind === "extend"),
+  },
+};
+const COMPANIES = [...new Set(ROUNDS.map((round) => round.company))].sort((a, b) =>
+  a.localeCompare(b),
+);
 
-const statusOf = (round: RepoRound, data: DashboardData) =>
-  data.workspace.progress.tasks[round.taskId];
+const statusOf = (round: Round, data: DashboardData) => data.workspace.progress.tasks[round.taskId];
+const routeOf = (round: Round): Route => ({
+  tab: "repo",
+  course: null,
+  practiceCourse: null,
+  round: round.id,
+});
 
-/** The Repo round tab: the AI-assisted codebase round, practised before the real one. */
-export function RepoTab({ data, round, onNavigate }: Props) {
-  const found = round ? getRepoRound(round) : undefined;
-  if (found) return <RoundPage data={data} round={found} onNavigate={onNavigate} />;
-  const solved = REPO_ROUNDS.filter((entry) => statusOf(entry, data)?.solved).length;
+/** Repo rounds: a repository you've never seen, a ticket, and the whole interview around it. */
+export function RepoTab({ data, onNavigate }: Props) {
+  const solved = ROUNDS.filter((entry) => statusOf(entry, data)?.solved).length;
   return (
     <div className="space-y-10">
       <TabHeading
-        title="Repo round"
-        lead="The new interview round: a real repository you've never seen, a ticket, and an AI assistant. Find your way round the code, make the change, and prove you understand what you shipped."
+        title="Repo rounds"
+        lead="A repository you've never seen, a ticket and an AI assistant, as companies interview now. Question the client, use the app, draw the design, write the code, test it and defend it."
       />
-
-      <section
-        aria-labelledby="repo-how"
-        className="dash-rise fx-aurora grid gap-6 overflow-hidden rounded-2xl border border-line bg-canvas p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
-      >
-        <div className="min-w-0">
-          <h2 id="repo-how" className="text-[1.375rem] font-semibold tracking-[-0.015em]">
-            <Words text="Code with AI, the way companies now test it" />
-          </h2>
-          <p className="mt-2 max-w-[60ch] text-[0.9375rem] text-pretty text-muted">
-            Product companies such as Amazon and Meta have added rounds where you work in an
-            existing codebase with an AI assistant. They score whether you can read unfamiliar code,
-            direct the AI well and check what it writes, not how fast you type.
-          </p>
-          <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-            {[
-              ["Read", "Explore the repository and its ticket."],
-              ["Build", "Change it with Witty in Ask, Plan or Agent mode."],
-              ["Prove", "Pass hidden tests, then explain your change."],
-            ].map(([title, text], index) => (
-              <li
-                key={title}
-                className="dash-rise rounded-xl border border-line bg-surface/60 p-3"
-                style={{ "--dash-delay": `${200 + index * 90}ms` } as CSSProperties}
-              >
-                <span className="font-mono text-[0.75rem] text-signal">{index + 1}</span>
-                <span className="block font-semibold">{title}</span>
-                <span className="block text-[0.8125rem] text-muted">{text}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="flex items-center gap-3 lg:justify-end">
-          <WittyOrb mood="idle" size={48} />
-          <p className="text-[0.875rem]">
-            <span className="font-mono text-[1.5rem] leading-none tabular-nums">{solved}</span>
-            <span className="text-muted"> of {REPO_ROUNDS.length} rounds solved</span>
-          </p>
-        </div>
-      </section>
 
       <section
         aria-labelledby="repo-walk"
         className="dash-rise rounded-2xl border border-line bg-canvas p-5 sm:p-7"
-        style={{ "--dash-delay": "120ms" } as CSSProperties}
       >
-        <h2 id="repo-walk" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-          How a repo round works
-        </h2>
-        <p className="mt-1 mb-5 max-w-[62ch] text-[0.875rem] text-muted">
-          One round from start to finish, scene by scene. Click any step to see it.
-        </p>
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="repo-walk" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+            One round, from start to finish
+          </h2>
+          <p className="text-[0.875rem] text-muted tabular-nums">
+            {solved} of {ROUNDS.length} rounds solved
+          </p>
+        </div>
         <RepoHowItWorks />
       </section>
 
@@ -94,81 +94,91 @@ export function RepoTab({ data, round, onNavigate }: Props) {
 }
 
 const PAGE = 24;
-type KindFilter = "all" | RepoKind;
 type StatusFilter = "all" | "todo" | "solved";
 
-/** Every round, searchable and filtered by kind, difficulty, company and status. */
-function RoundBrowser({
-  data,
-  onNavigate,
-}: {
-  data: DashboardData;
-  onNavigate: Props["onNavigate"];
-}) {
+/** Every round, searchable and filtered by side, kind, difficulty, company and status. */
+function RoundBrowser({ data, onNavigate }: Props) {
   const ids = useId();
   const [text, setText] = useState("");
-  const [kind, setKind] = useState<KindFilter>("all");
+  const [stack, setStack] = useState<Stack>("full");
+  const [kind, setKind] = useState<"all" | RepoKind>("all");
   const [difficulty, setDifficulty] = useState<"all" | Difficulty>("all");
   const [company, setCompany] = useState("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [shown, setShown] = useState(PAGE);
-  const companies = useMemo(
-    () =>
-      [...new Set(REPO_ROUNDS.map((entry) => entry.company))].sort((a, b) => a.localeCompare(b)),
-    [],
+  const [results] = useState(simResults);
+  const needle = useDeferredValue(text.trim().toLowerCase());
+  const fits = useMemo(
+    () => (entry: Round) => {
+      const solved = Boolean(statusOf(entry, data)?.solved);
+      return (
+        (kind === "all" || entry.kind === kind) &&
+        (difficulty === "all" || entry.difficulty === difficulty) &&
+        (company === "all" || entry.company === company) &&
+        (status === "all" || (status === "solved") === solved) &&
+        (!needle ||
+          `${entry.title} ${entry.company} ${entry.summary} ${entry.skills.join(" ")}`
+            .toLowerCase()
+            .includes(needle))
+      );
+    },
+    [company, data, difficulty, kind, needle, status],
   );
-  const needle = text.trim().toLowerCase();
-  const found = REPO_ROUNDS.filter((entry) => {
-    const solved = Boolean(statusOf(entry, data)?.solved);
-    return (
-      (kind === "all" || entry.kind === kind) &&
-      (difficulty === "all" || entry.difficulty === difficulty) &&
-      (company === "all" || entry.company === company) &&
-      (status === "all" || (status === "solved") === solved) &&
-      (!needle ||
-        `${entry.title} ${entry.company} ${entry.skills.join(" ")}`.toLowerCase().includes(needle))
-    );
-  });
-  const reset = () => setShown(PAGE);
-  const counts = {
-    all: REPO_ROUNDS.length,
-    feature: REPO_ROUNDS.filter((entry) => entry.kind === "feature").length,
-    bug: REPO_ROUNDS.filter((entry) => entry.kind === "bug").length,
-    extend: REPO_ROUNDS.filter((entry) => entry.kind === "extend").length,
+  const everywhere = ROUNDS.filter(fits);
+  const found = everywhere.filter((entry) => stackOf(entry) === stack);
+  // A search may only find rounds on another side: say so instead of showing nothing.
+  const elsewhere = (Object.keys(STACKS) as Stack[]).filter(
+    (side) => side !== stack && everywhere.some((entry) => stackOf(entry) === side),
+  );
+  const choose = <T,>(set: (value: T) => void) => {
+    return (value: T) => {
+      set(value);
+      setShown(PAGE);
+    };
   };
   const select =
-    "h-10 min-w-0 rounded-lg border border-line-strong bg-canvas px-2.5 text-[0.875rem] text-ink";
+    "h-11 w-full min-w-0 rounded-lg border border-line-strong bg-canvas px-2.5 text-[0.875rem] text-ink";
 
   return (
-    <section aria-labelledby="rounds-title" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="rounds-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-            {REPO_ROUNDS.length} rounds
-          </h2>
-          <p className="text-[0.875rem] text-muted">
-            {companies.length} companies&apos; codebases: features to build, bugs to hunt, APIs to
-            extend.
-          </p>
-        </div>
+    <section aria-labelledby="rounds-title" className="grid min-w-0 gap-6">
+      <div
+        role="radiogroup"
+        aria-label="Side of the stack"
+        className="grid min-w-0 gap-3 md:grid-cols-3"
+      >
+        {(Object.keys(STACKS) as Stack[]).map((side) => (
+          <button
+            key={side}
+            type="button"
+            role="radio"
+            aria-checked={stack === side}
+            aria-label={STACKS[side].title}
+            onClick={() => choose(setStack)(side)}
+            className="group min-w-0 rounded-2xl border border-line bg-canvas p-4 text-left transition-colors hover:border-line-strong aria-checked:border-signal aria-checked:bg-signal-soft"
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-[1.0625rem] font-semibold">{STACKS[side].title}</span>
+              <span className="text-[0.875rem] text-muted tabular-nums">{TOTAL.stack[side]}</span>
+            </span>
+            <span className="mt-1 block text-[0.875rem] text-pretty text-muted">
+              {STACKS[side].line}
+            </span>
+          </button>
+        ))}
       </div>
 
-      <div className="dash-rise space-y-3 rounded-2xl border border-line bg-canvas p-4">
-        <div role="radiogroup" aria-label="Kind of round" className="flex flex-wrap gap-1.5">
+      <div className="grid min-w-0 gap-3">
+        <div role="radiogroup" aria-label="Kind of round" className="flex flex-wrap gap-2">
           {(["all", "feature", "bug", "extend"] as const).map((entry) => (
             <button
               key={entry}
               type="button"
               role="radio"
               aria-checked={kind === entry}
-              onClick={() => {
-                setKind(entry);
-                reset();
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-[0.8125rem] font-semibold text-muted transition-colors hover:text-ink aria-checked:border-ink aria-checked:bg-ink aria-checked:text-canvas"
+              onClick={() => choose(setKind)(entry)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[0.875rem] font-medium text-muted transition-colors hover:border-ink hover:text-ink aria-checked:border-ink aria-checked:bg-ink aria-checked:text-canvas"
             >
-              {entry === "all" ? "All" : KIND[entry]}
-              <span className="font-mono text-[0.6875rem]">{counts[entry]}</span>
+              {entry === "all" ? "Every kind" : KIND[entry]}
             </button>
           ))}
         </div>
@@ -181,90 +191,74 @@ function RoundBrowser({
               id={`${ids}-q`}
               type="search"
               value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                reset();
-              }}
-              placeholder="Search: pagination, PATCH, ShelfWise…"
-              className={`${select} w-full px-3`}
+              onChange={(event) => choose(setText)(event.target.value)}
+              placeholder="Pagination, forms, ShelfWise…"
+              className={`${select} px-3`}
             />
           </div>
-          <div className="min-w-0">
-            <label htmlFor={`${ids}-d`} className="sr-only">
-              Difficulty
-            </label>
-            <select
-              id={`${ids}-d`}
-              value={difficulty}
-              onChange={(event) => {
-                setDifficulty(event.target.value as "all" | Difficulty);
-                reset();
-              }}
-              className={`${select} w-full`}
-            >
-              <option value="all">Any difficulty</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-          </div>
-          <div className="min-w-0">
-            <label htmlFor={`${ids}-c`} className="sr-only">
-              Company
-            </label>
-            <select
-              id={`${ids}-c`}
-              value={company}
-              onChange={(event) => {
-                setCompany(event.target.value);
-                reset();
-              }}
-              className={`${select} w-full`}
-            >
-              <option value="all">Every company</option>
-              {companies.map((entry) => (
-                <option key={entry} value={entry}>
-                  {entry}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="min-w-0">
-            <label htmlFor={`${ids}-s`} className="sr-only">
-              Status
-            </label>
-            <select
-              id={`${ids}-s`}
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as StatusFilter);
-                reset();
-              }}
-              className={`${select} w-full`}
-            >
-              <option value="all">Solved or not</option>
-              <option value="todo">Not solved yet</option>
-              <option value="solved">Solved</option>
-            </select>
-          </div>
+          <Pick
+            id={`${ids}-d`}
+            label="Difficulty"
+            value={difficulty}
+            onChange={(value) => choose(setDifficulty)(value as "all" | Difficulty)}
+            className={select}
+            options={[
+              ["all", "Any difficulty"],
+              ["easy", "Easy"],
+              ["medium", "Medium"],
+              ["hard", "Hard"],
+            ]}
+          />
+          <Pick
+            id={`${ids}-c`}
+            label="Company"
+            value={company}
+            onChange={choose(setCompany)}
+            className={select}
+            options={[["all", "Every company"], ...COMPANIES.map((c) => [c, c] as const)]}
+          />
+          <Pick
+            id={`${ids}-s`}
+            label="Status"
+            value={status}
+            onChange={(value) => choose(setStatus)(value as StatusFilter)}
+            className={select}
+            options={[
+              ["all", "Solved or not"],
+              ["todo", "Not solved yet"],
+              ["solved", "Solved"],
+            ]}
+          />
         </div>
       </div>
 
-      <p className="text-[0.8125rem] text-muted" aria-live="polite">
-        {found.length === 0
-          ? "No rounds match. Clear a filter to see more."
-          : `Showing ${Math.min(shown, found.length)} of ${found.length}`}
-      </p>
-
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+        <h2 id="rounds-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
+          {STACKS[stack].title} rounds
+        </h2>
+        <p className="text-[0.875rem] text-muted tabular-nums" aria-live="polite">
+          {found.length === 0
+            ? "Nothing here fits"
+            : `Showing ${Math.min(shown, found.length)} of ${found.length}`}
+        </p>
+      </div>
+      {found.length === 0 && (
+        <p className="rounded-xl border border-dashed border-line-strong px-5 py-10 text-center text-muted">
+          {elsewhere.length > 0
+            ? `No round fits here, but there are some under ${elsewhere.map((side) => STACKS[side].title).join(" and ")}.`
+            : "No round fits. Clear a filter to see more."}
+        </p>
+      )}
+      <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
         {found.slice(0, shown).map((entry, index) => (
           <li key={entry.id} className="min-w-0">
             <RoundCard
               round={entry}
               solved={Boolean(statusOf(entry, data)?.solved)}
               tried={Boolean(statusOf(entry, data))}
+              result={results[entry.taskId]}
               delay={Math.min(index, 8) * 50}
-              onOpen={() => open(onNavigate, entry.id)}
+              onOpen={() => onNavigate(routeOf(entry))}
             />
           </li>
         ))}
@@ -284,310 +278,111 @@ function RoundBrowser({
   );
 }
 
-const KIND_MARK: Record<RepoKind, { icon: string; tone: string }> = {
-  feature: { icon: "+", tone: "bg-signal text-on-signal" },
-  bug: { icon: "!", tone: "bg-[#b91c1c] text-white" },
-  extend: { icon: "↗", tone: "bg-ink text-canvas" },
-};
+function Pick({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly (readonly [value: string, label: string])[];
+  className: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={className}
+      >
+        {options.map(([key, name]) => (
+          <option key={key} value={key}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 function RoundCard({
   round,
   solved,
   tried,
+  result,
   delay,
   onOpen,
 }: {
-  round: RepoRound;
+  round: Round;
   solved: boolean;
   tried: boolean;
+  result: ReturnType<typeof simResults>[string] | undefined;
   delay: number;
   onOpen: () => void;
 }) {
-  const mark = KIND_MARK[round.kind];
+  const badge =
+    result && result.best >= 0
+      ? `${result.best}/100, ${SIM_DECISIONS[result.decision].label.toLowerCase()}`
+      : solved
+        ? "Solved"
+        : tried
+          ? "In progress"
+          : null;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="fx-card dash-rise group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
+    <a
+      href={searchFor(routeOf(round))}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpen();
+      }}
+      className="dash-rise dash-lift sim-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
       style={{ "--dash-delay": `${delay}ms` } as CSSProperties}
     >
-      <span className="flex items-center gap-2 border-b border-line bg-surface/70 px-4 py-2 font-mono text-[0.75rem] text-muted">
-        <span aria-hidden="true" className="flex gap-1">
-          <span className="size-2 rounded-full bg-[#ef4444]/70" />
-          <span className="size-2 rounded-full bg-[#f59e0b]/70" />
-          <span className="size-2 rounded-full bg-[#22c55e]/70" />
-        </span>
-        <span className="min-w-0 flex-1 truncate">{round.company.toLowerCase()}-api</span>
-        {solved ? (
-          <span className="font-sans font-semibold text-success">Solved</span>
-        ) : tried ? (
-          <span className="font-sans font-semibold text-signal">In progress</span>
-        ) : null}
+      <span className="sim-card-scene relative block border-b border-line">
+        <RoleScene role={STACKS[stackOf(round)].role} seed={round.id} />
+        {badge && (
+          <span className="absolute top-3 right-3 rounded-md border border-line bg-canvas/95 px-2 py-1 text-[0.75rem] font-semibold tabular-nums">
+            {badge}
+          </span>
+        )}
       </span>
-      <span className="flex flex-1 flex-col p-4">
-        <span className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`grid size-6 place-items-center rounded-md text-[0.8125rem] font-bold ${mark.tone}`}
-          >
-            {mark.icon}
-          </span>
-          <span className="text-[0.75rem] font-semibold text-muted">{KIND[round.kind]}</span>
-          <span className="ml-auto">
-            <DifficultyLabel difficulty={round.difficulty} />
-          </span>
+      <span className="flex min-w-0 flex-1 flex-col p-5">
+        <span className="text-[0.8125rem] text-muted">
+          {round.company}, {KIND[round.kind].toLowerCase()}
         </span>
-        <span className="mt-2 block text-[1.0625rem] font-semibold break-words">{round.title}</span>
-        <span className="mt-1 block flex-1 text-[0.8125rem] text-muted">{round.summary}</span>
-        <span className="mt-3 flex flex-wrap gap-1.5">
-          {round.skills.map((skill) => (
+        <span className="mt-1 text-[1.125rem] leading-snug font-semibold text-balance break-words">
+          {round.title}
+        </span>
+        <span className="mt-2 text-[0.875rem] leading-snug text-pretty text-muted">
+          {round.summary}
+        </span>
+        <span className="mt-4 flex flex-wrap gap-1.5">
+          {round.skills.slice(0, 4).map((skill) => (
             <span
               key={skill}
-              className="rounded bg-surface-strong px-1.5 py-0.5 text-[0.6875rem] text-muted"
+              className="rounded-full border border-line px-2.5 py-1 text-[0.75rem] leading-tight"
             >
               {skill}
             </span>
           ))}
         </span>
-        <span className="mt-3 flex items-center justify-between text-[0.75rem] text-muted">
-          <span>
-            {round.stack} · about {round.minutes} min
+        <span className="mt-auto flex items-center justify-between gap-3 pt-5 text-[0.875rem]">
+          <span className="flex items-center gap-2 text-muted">
+            <DifficultyLabel difficulty={round.difficulty} /> {round.minutes} min
           </span>
-          <span className="font-semibold text-ink transition-transform group-hover:translate-x-0.5">
-            Open repo →
-          </span>
+          <span className="font-medium text-signal">{solved ? "Take it again" : "Open"}</span>
         </span>
       </span>
-    </button>
-  );
-}
-
-function RoundPage({
-  data,
-  round,
-  onNavigate,
-}: {
-  data: DashboardData;
-  round: RepoRound;
-  onNavigate: Props["onNavigate"];
-}) {
-  useHeadingFocus();
-  const status = statusOf(round, data);
-  return (
-    <div className="space-y-8">
-      <button
-        type="button"
-        onClick={() => open(onNavigate, null)}
-        className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted hover:text-ink"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className="size-4 transition-transform group-hover:-translate-x-0.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M16 10H5M9 5.5 4.5 10 9 14.5" />
-        </svg>
-        All rounds
-      </button>
-
-      <TabHeading title={`${round.company}: ${round.title}`} lead={round.summary} />
-
-      <section aria-label="Practice or test" className="grid gap-4 sm:grid-cols-2">
-        <div className="dash-rise flex min-w-0 flex-col rounded-2xl border border-line bg-canvas p-5">
-          <p className="text-[0.75rem] font-semibold text-success">Practice</p>
-          <h2 className="mt-1 text-[1.0625rem] font-semibold">Learn the repository with Witty</h2>
-          <ul className="mt-2 grid gap-1 text-[0.8125rem] text-muted">
-            <li>Witty in Ask, Plan and Agent modes</li>
-            <li>Hints, the logic coach and the step-by-step help</li>
-            <li>No clock: take as long as you need</li>
-          </ul>
-          <a
-            href={taskHref(round.taskId)}
-            className="mt-4 inline-flex h-11 items-center justify-center self-start rounded-xl border border-line-strong px-5 text-[0.9375rem] font-semibold text-ink hover:border-ink"
-          >
-            {status?.solved
-              ? "Practise again"
-              : status
-                ? "Continue practising"
-                : "Start practising"}
-          </a>
-        </div>
-        <div
-          className="dash-rise flex min-w-0 flex-col rounded-2xl border border-signal/40 bg-canvas p-5"
-          style={{ "--dash-delay": "90ms" } as CSSProperties}
-        >
-          <p className="text-[0.75rem] font-semibold text-signal">Test</p>
-          <h2 className="mt-1 text-[1.0625rem] font-semibold">Take it like the real round</h2>
-          <ul className="mt-2 grid gap-1 text-[0.8125rem] text-muted">
-            <li>{round.minutes} minutes on a clock; it submits itself at zero</li>
-            <li>The assistant only explains (Ask), as in most company rounds</li>
-            <li>No hints and no pasting; leaving the tab is noted</li>
-          </ul>
-          <a
-            href={workspaceHref(`?task=${encodeURIComponent(round.taskId)}&round=test`)}
-            className="mt-4 inline-flex h-11 items-center justify-center self-start rounded-xl bg-signal px-5 text-[0.9375rem] font-semibold text-on-signal"
-          >
-            Start the test
-          </a>
-        </div>
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <Panel className="p-5 sm:p-6" label="The repository">
-          <h2 className="font-semibold">The repository</h2>
-          <p className="mt-1 text-[0.8125rem] text-muted">
-            {round.stack} · {KIND[round.kind]} · about {round.minutes} minutes
-          </p>
-          <ul className="mt-4 divide-y divide-line rounded-lg border border-line font-mono text-[0.8125rem]">
-            {round.tour.map((file) => (
-              <li key={file.path} className="grid gap-0.5 px-3 py-2 sm:grid-cols-[12rem_1fr]">
-                <span className="break-all text-ink">{file.path}</span>
-                <span className="font-sans text-muted">{file.about}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-
-        <Panel className="p-5 sm:p-6" label="How Witty helps" delay={1}>
-          <div className="flex items-center gap-3">
-            <WittyOrb mood="thinking" size={44} />
-            <h2 className="font-semibold">Witty, like the round&apos;s AI</h2>
-          </div>
-          <dl className="mt-4 space-y-3 text-[0.875rem]">
-            <div>
-              <dt className="font-semibold">Ask</dt>
-              <dd className="text-muted">Explains files, code and errors in this repository.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Plan</dt>
-              <dd className="text-muted">Breaks the ticket into steps, in words, one at a time.</dd>
-            </div>
-            <div>
-              <dt className="font-semibold">Agent</dt>
-              <dd className="text-muted">
-                Drafts a change to a file for you to review. You decide what stays.
-              </dd>
-            </div>
-          </dl>
-          <p className="mt-4 rounded-lg bg-surface px-3 py-2 text-[0.8125rem] text-muted">
-            Scored like the real round: hidden tests on your change, then questions on what it does.
-            Pasting from outside is blocked; Witty&apos;s changes are recorded.
-          </p>
-        </Panel>
-      </div>
-
-      <UnderstandingCheck round={round} solved={Boolean(status?.solved)} />
-    </div>
-  );
-}
-
-const QUIZ_KEY = "witness-repo-quiz";
-
-function loadAnswers(): Record<string, number[]> {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(QUIZ_KEY) ?? "{}");
-    return value && typeof value === "object" ? (value as Record<string, number[]>) : {};
-  } catch {
-    return {};
-  }
-}
-
-/** After the tests pass: do you understand the change you (or Witty) made? */
-function UnderstandingCheck({ round, solved }: { round: RepoRound; solved: boolean }) {
-  const [answers, setAnswers] = useState<number[]>(() => loadAnswers()[round.id] ?? []);
-  const choose = (question: number, option: number) => {
-    if (answers[question] !== undefined) return;
-    const next = [...answers];
-    next[question] = option;
-    setAnswers(next);
-    try {
-      localStorage.setItem(QUIZ_KEY, JSON.stringify({ ...loadAnswers(), [round.id]: next }));
-    } catch {
-      // Storage may be off; the answers still show for now.
-    }
-  };
-  const right = round.questions.filter(
-    (question, index) => answers[index] === question.answer,
-  ).length;
-  const done = round.questions.every((_, index) => answers[index] !== undefined);
-
-  return (
-    <section aria-labelledby="check-title" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="check-title" className="text-[1.25rem] font-semibold tracking-[-0.01em]">
-          Understanding check
-        </h2>
-        {done && (
-          <Pill tone={right === round.questions.length ? "success" : "signal"}>
-            {right} of {round.questions.length} right
-          </Pill>
-        )}
-      </div>
-      {!solved ? (
-        <Panel className="flex items-center gap-3 p-5" label="Understanding check locked">
-          <DoneMark done={false} />
-          <p className="text-[0.9375rem] text-muted">
-            Opens when your change passes the tests. Interviewers ask about the code you ship,
-            whoever typed it.
-          </p>
-        </Panel>
-      ) : (
-        <ol className="space-y-4">
-          {round.questions.map((question, index) => {
-            const picked = answers[index];
-            return (
-              <li key={question.prompt}>
-                <Panel className="p-5" as="article" delay={index}>
-                  <fieldset>
-                    <legend className="font-semibold text-pretty">
-                      {index + 1}. {question.prompt}
-                    </legend>
-                    <div className="mt-3 grid gap-2">
-                      {question.options.map((option, optionIndex) => {
-                        const chosen = picked === optionIndex;
-                        const correct = question.answer === optionIndex;
-                        const tone =
-                          picked === undefined
-                            ? "border-line hover:border-line-strong"
-                            : correct
-                              ? "border-success bg-success-soft"
-                              : chosen
-                                ? "border-signal bg-signal-soft"
-                                : "border-line opacity-70";
-                        return (
-                          <button
-                            key={option}
-                            type="button"
-                            aria-pressed={chosen}
-                            disabled={picked !== undefined}
-                            onClick={() => choose(index, optionIndex)}
-                            className={`rounded-lg border px-3 py-2 text-left text-[0.9375rem] transition-colors disabled:cursor-default ${tone}`}
-                          >
-                            {option}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                  {picked !== undefined && (
-                    <p className="mt-3 text-[0.875rem]" aria-live="polite">
-                      <span className="font-semibold">
-                        {picked === question.answer ? "Right. " : "Not quite. "}
-                      </span>
-                      {question.why}
-                    </p>
-                  )}
-                </Panel>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
+    </a>
   );
 }

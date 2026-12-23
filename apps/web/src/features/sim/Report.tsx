@@ -209,7 +209,12 @@ export function Report({
               .join("; ")}.`}
         </p>
         <div className="mt-4 h-[26rem]">
-          <BoardEditor board={round.board.model} onChange={() => undefined} readOnly />
+          <BoardEditor
+            board={round.board.model}
+            onChange={() => undefined}
+            readOnly
+            web={Boolean(round.stack && round.stack !== "python")}
+          />
         </div>
       </section>
 

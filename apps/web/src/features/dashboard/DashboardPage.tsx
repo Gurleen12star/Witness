@@ -23,6 +23,10 @@ const RoadmapsTab = lazy(() =>
 const PracticeTab = lazy(() =>
   import("./PracticeTab").then((module) => ({ default: module.PracticeTab })),
 );
+const SimRoom = lazy(() => import("../sim/SimRoom").then((m) => ({ default: m.SimRoom })));
+/** A round's id in the address, as the id of its room. */
+const roomIdOf = (round: string) => (/^(?:fs|r)-/.test(round) ? round : `r-${round}`);
+const loadRoom = (id: string) => import("@witness/content/rooms").then((m) => m.loadRoom(id));
 const RepoTab = lazy(() => import("./RepoTab").then((module) => ({ default: module.RepoTab })));
 const HiringTab = lazy(() =>
   import("@/features/hiring/HiringTab").then((module) => ({ default: module.HiringTab })),
@@ -217,6 +221,31 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
     await Promise.all([refresh("catalog"), refresh("workspace"), refresh("profile")]);
   };
 
+  // A repo round takes the whole page, as the real one would.
+  const roundId = route.tab === "repo" && route.round ? roomIdOf(route.round) : null;
+  if (roundId)
+    return (
+      <Suspense
+        fallback={
+          <main id="main" className="grid min-h-dvh place-items-center bg-canvas text-muted">
+            Preparing the room…
+          </main>
+        }
+      >
+        <SimRoom
+          key={roundId}
+          id={roundId}
+          mode={undefined}
+          source={source}
+          student={data.profile.name}
+          load={loadRoom}
+          allLabel="All repo rounds"
+          onLeave={() => navigate({ tab: "repo", course: null, practiceCourse: null })}
+          onFinished={() => void refresh("workspace")}
+        />
+      </Suspense>
+    );
+
   return (
     <Shell
       route={route}
@@ -259,9 +288,7 @@ export function DashboardPage({ config = defaultAuthConfig }: { config?: AuthCon
               onNavigate={navigate}
             />
           )}
-          {route.tab === "repo" && (
-            <RepoTab data={data} round={route.round ?? null} onNavigate={navigate} />
-          )}
+          {route.tab === "repo" && <RepoTab data={data} onNavigate={navigate} />}
           {route.tab === "practice" && (
             <PracticeTab data={data} topic={route.practiceCourse} onNavigate={navigate} />
           )}

@@ -22,6 +22,29 @@ export type RunEntry = {
   steps: string[];
 };
 
+/** What the room needs from whatever runs the student's code, Python or JavaScript. */
+export type RoomRunner = {
+  busy: "program" | "tests" | null;
+  status: PyStatus;
+  lines: TermLine[];
+  problems: Problem[];
+  runs: RunEntry[];
+  /** Goes up each time the program is started, so a preview can start again with it. */
+  started: number;
+  program: () => Promise<void>;
+  tests: () => Promise<CheckResult[]>;
+  command: (text: string) => void;
+  /** The last run of a round: the given tests, and how many of the student's own cases count. */
+  handIn: (
+    files: Files,
+    cases: readonly OwnCase[],
+  ) => Promise<{ visible: CheckResult[]; own: number }>;
+  stop: () => void;
+  canStop: boolean;
+  /** The command that starts the program, as the terminal shows it. */
+  start: string;
+};
+
 const HELP = [
   "python main.py    run the program",
   "pytest            run the tests, your own cases included",
@@ -62,7 +85,7 @@ export function useRunner({
   source: LearnSource;
   session: Session;
   update: Update;
-}) {
+}): RoomRunner {
   const [busy, setBusy] = useState<"program" | "tests" | null>(null);
   const [status, setStatus] = useState<PyStatus>("idle");
   const [lines, setLines] = useState<TermLine[]>([]);
@@ -256,17 +279,39 @@ export function useRunner({
     [print, program, tests],
   );
 
+  const handIn = useCallback(
+    async (files: Files, cases: readonly OwnCase[]) => {
+      if (!task) return { visible: [], own: 0 };
+      const mine = asChecks(cases);
+      const run = await execute(files, [...task.visibleChecks, ...mine]);
+      // A case counts when it ran and really checks something.
+      const own = mine.filter(
+        (check, i) =>
+          isPyCheck(check) &&
+          /\b(check|expect_\w+|assert)\b/.test(check.test.replace(/^\s*#.*$/gm, "")) &&
+          !/^error: (Name|Syntax|Indentation)Error/.test(
+            run.results[task.visibleChecks.length + i]?.got ?? "",
+          ),
+      ).length;
+      return { visible: run.results.slice(0, task.visibleChecks.length), own };
+    },
+    [execute, task],
+  );
+
   return {
     busy,
     status,
     lines,
     problems,
     runs,
+    started: runs.length,
     program,
     tests,
     command,
-    execute,
+    handIn,
     stop: stopPython,
+    canStop: true,
+    start: "python main.py",
   };
 }
-export type Runner = ReturnType<typeof useRunner>;
+export type Runner = RoomRunner;

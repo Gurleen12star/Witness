@@ -11,12 +11,15 @@ import type {
 import {
   ENTRY_FILE,
   isFrameworkLanguage,
+  isFullStack,
+  joinParts,
   judgeCall,
   judgeOutput,
   judgeScenario,
   judgeSql,
   MONGO_RUNTIME,
   scenarioArgs,
+  stackParts,
   usesModules,
 } from "@witness/shared";
 import { SqlEngine } from "./sql";
@@ -142,9 +145,53 @@ export class Runner {
   ): Promise<RunResult> {
     // Checks that reload the page (a page used by clicks) would be spoiled by another run
     // starting meanwhile, such as the live preview after an edit.
-    const turn = this.busy.then(() => this.runNow(files, checks, entry, language, api));
+    const turn = this.busy.then(() =>
+      isFullStack(files, language)
+        ? this.runBoth(files, checks, api)
+        : this.runNow(files, checks, entry, language, api),
+    );
     this.busy = turn.catch(() => undefined);
     return turn;
+  }
+
+  /** A repository with a server and an app: the server's checks first, then the app's. */
+  private async runBoth(
+    files: Files,
+    checks: readonly Check[],
+    api: ApiMock | undefined,
+  ): Promise<RunResult> {
+    const parts = stackParts(files, checks);
+    const runs: RunResult[] = [];
+    for (const part of parts)
+      runs.push(
+        await this.runNow(part.files, part.checks, ENTRY_FILE[part.language], part.language, api),
+      );
+    const last = runs.at(-1) ?? (await this.runNow(files, [], ENTRY_FILE.react, "react", api));
+    return {
+      ...last,
+      files,
+      logs: runs.flatMap((run) => run.logs),
+      problems: runs.flatMap((run) => run.problems),
+      timedOut: runs.some((run) => run.timedOut),
+      results: joinParts(
+        parts,
+        runs.map((run) => run.results),
+      ),
+    };
+  }
+
+  /** Runs an app whose requests go to a live server: its answers come through `answer`. */
+  runLive(files: Files): Promise<RunResult> {
+    const turn = this.busy.then(() =>
+      this.runNow(files, [], ENTRY_FILE.react, "react", undefined, true),
+    );
+    this.busy = turn.catch(() => undefined);
+    return turn;
+  }
+
+  /** Hands the app the reply to one of its live requests. */
+  answer(id: number, reply: { status: number; body: unknown } | null) {
+    void this.call(this.current, this.nextCall++, "__liveAnswer", [id, reply as JsonValue]);
   }
 
   private async runNow(
@@ -153,6 +200,7 @@ export class Runner {
     entry: FilePath,
     language: RunLanguage,
     previewServer?: ApiMock,
+    live = false,
   ): Promise<RunResult> {
     const id = this.nextId++;
     if (language === "sql") return this.runSql(id, files, checks);
@@ -172,7 +220,7 @@ export class Runner {
         (check): check is Extract<Check, { kind: "scenario" }> =>
           check.kind === "scenario" && check.api !== undefined,
       )?.api ?? previewServer;
-    const { html, problems } =
+    const { html: built, problems } =
       language === "node" ||
       isFrameworkLanguage(language) ||
       (language === "javascript" && usesModules(files))
@@ -184,6 +232,9 @@ export class Runner {
             usesPage ? { ...(previewApi ? { api: previewApi } : {}), hold: false } : undefined,
             language === "mongo" ? MONGO_RUNTIME : undefined,
           );
+    const html = live
+      ? built.replace("<head>", "<head><script>window.__startLive = true</script>")
+      : built;
     const result: RunResult = {
       id,
       files,

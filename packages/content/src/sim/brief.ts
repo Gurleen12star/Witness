@@ -1,4 +1,4 @@
-import type { Block, BoardKind, SimCard, SimRoleId, WrittenPoint } from "@witness/shared";
+import type { Block, BoardKind, RoomRoleId, SimCard, WrittenPoint } from "@witness/shared";
 import { defineRound, drawBoard, need, type BuiltRound, type PyTest } from "./kit.js";
 
 /**
@@ -10,7 +10,7 @@ type Rows = string[][] | string;
 
 export type Brief = {
   id: string;
-  role: SimRoleId;
+  role: RoomRoleId;
   difficulty: SimCard["difficulty"];
   minutes: number;
   title: string;

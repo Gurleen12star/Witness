@@ -29,6 +29,10 @@
       "types": "./dist/sim/private.d.ts",
       "default": "./dist/sim/private.js"
     },
+    "./rooms": {
+      "types": "./dist/rooms.d.ts",
+      "default": "./dist/rooms.js"
+    },
     "./labs": {
       "types": "./dist/ai/labs/index.d.ts",
       "default": "./dist/ai/labs/index.js"

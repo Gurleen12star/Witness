@@ -411,6 +411,29 @@
 .sim-palette[open] {
   animation: sim-pop 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+/* A request in the live app's log: it arrives from the app's side, then settles. */
+@keyframes live-call {
+  from {
+    opacity: 0;
+    background: color-mix(in srgb, var(--signal) 18%, transparent);
+    transform: translateX(-10px);
+  }
+  60% {
+    background: color-mix(in srgb, var(--signal) 12%, transparent);
+  }
+}
+.live-call {
+  border-radius: 4px;
+  animation: live-call 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-pulse {
+  animation: live-pulse 1s ease-in-out infinite;
+}
 @keyframes sim-low {
   50% {
     opacity: 0.72;
@@ -522,6 +545,8 @@
       .sim-trace,
       .sim-palette,
       .sim-low,
+      .live-call,
+      .live-pulse,
       .sim-bar,
       .sim-ring
     ) {

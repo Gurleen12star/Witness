@@ -576,6 +576,8 @@ export {
   type RepoQuestion,
   type RepoRound,
 } from "./repo/rounds.js";
+export { STACK_CARDS } from "./stack/cards.js";
+export type { RepoCard } from "./repo/types.js";
 export {
   checkLogic,
   LOGIC_STEPS,

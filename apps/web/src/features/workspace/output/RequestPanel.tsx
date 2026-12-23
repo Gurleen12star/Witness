@@ -4,6 +4,9 @@ import { useId, useState } from "react";
 type Reply = { status: number; headers: Record<string, string>; body: unknown };
 type Sent = { method: string; url: string; reply: Reply | null; error: string | null };
 
+/** A request ready to send: one the round's own tests use. */
+export type RequestPreset = { method: string; url: string; body: JsonValue; why: string };
+
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 type Props = {
@@ -15,10 +18,11 @@ type Props = {
   ) => Promise<{ ok: boolean; value?: unknown; error?: string }>;
   /** Whether the server has been started by a run. */
   ready: boolean;
+  presets?: readonly RequestPreset[];
 };
 
 /** A small version of Postman: send a request to your own server and read the reply. */
-export function RequestPanel({ send, ready }: Props) {
+export function RequestPanel({ send, ready, presets = [] }: Props) {
   const id = useId();
   const [method, setMethod] = useState<(typeof METHODS)[number]>("GET");
   const [url, setUrl] = useState("/");
@@ -66,6 +70,26 @@ export function RequestPanel({ send, ready }: Props) {
         }}
         className="grid gap-2"
       >
+        {presets.length > 0 && (
+          <div role="group" aria-label="Requests to try" className="flex min-w-0 flex-wrap gap-1.5">
+            {presets.map((preset) => (
+              <button
+                key={`${preset.method}-${preset.url}-${preset.why}`}
+                type="button"
+                title={preset.why}
+                onClick={() => {
+                  setMethod(METHODS.find((name) => name === preset.method) ?? "GET");
+                  setUrl(preset.url);
+                  if (preset.body !== null) setBody(JSON.stringify(preset.body, null, 2));
+                  setProblem(null);
+                }}
+                className="max-w-full truncate rounded-md border border-line px-2 py-1 text-[0.75rem] text-muted transition-colors [font-family:var(--font-code)] hover:border-ink hover:text-ink"
+              >
+                {preset.method} {preset.url}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={`${id}-method`} className="sr-only">
             Method
@@ -123,13 +147,19 @@ export function RequestPanel({ send, ready }: Props) {
         )}
         {!ready && (
           <p className="text-[0.8125rem] text-muted">
-            Press Run to start your server, then send it a request.
+            Start your server first, then send it a request.
           </p>
         )}
       </form>
       {sent.length === 0 ? (
         <p className="text-muted">
-          Replies appear here. Try <span className="font-mono">GET /</span> first.
+          {presets.length > 0 ? (
+            "Choose a request above, or write your own. Its reply shows here."
+          ) : (
+            <>
+              Replies appear here. Try <span className="font-mono">GET /</span> first.
+            </>
+          )}
         </p>
       ) : (
         <ul className="grid gap-2" aria-live="polite">

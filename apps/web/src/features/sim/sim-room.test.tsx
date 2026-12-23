@@ -40,7 +40,7 @@ async function room() {
       mode={undefined}
       source={source}
       student="Asha"
-      onNavigate={() => undefined}
+      onLeave={() => undefined}
       onFinished={() => undefined}
     />,
   );

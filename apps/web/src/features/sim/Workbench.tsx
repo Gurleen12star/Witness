@@ -1,4 +1,11 @@
-import { isFilePath, MAX_FILES, type FilePath, type Files, type SimRound } from "@witness/shared";
+import {
+  isFilePath,
+  MAX_FILES,
+  type FilePath,
+  type Files,
+  type SimRound,
+  type Task,
+} from "@witness/shared";
 import {
   lazy,
   Suspense,
@@ -15,6 +22,7 @@ import { FontPicker, ZoomButtons } from "../workspace/editor/zoom";
 import { Splitter } from "../workspace/Splitter";
 import { WALKTHROUGH_AFTER, type LearnSource } from "../workspace/source";
 import { AssistantPane } from "./AssistantPane";
+import { LiveApp } from "./LiveApp";
 import { CommandPalette, type Command } from "./CommandPalette";
 import type { Runner } from "./runner";
 import type { Session, Update } from "./session";
@@ -24,9 +32,10 @@ const CodeEditor = lazy(() =>
 );
 
 type Side = "files" | "search";
-type Dock = "terminal" | "problems" | "runs";
+type Dock = "terminal" | "app" | "problems" | "runs";
 
 const WIDTHS_KEY = "witness-sim-widths";
+const DOCK_LIMITS = { min: 120, max: 640, start: 208, app: 340 };
 const LIMITS = {
   chat: { min: 260, max: 560, start: 340 },
   side: { min: 160, max: 380, start: 208 },
@@ -53,6 +62,7 @@ function storedWidths(): { chat: number; side: number } {
  */
 export function Workbench({
   round,
+  task,
   given,
   session,
   update,
@@ -61,6 +71,7 @@ export function Workbench({
   onTests,
 }: {
   round: SimRound;
+  task: Task;
   /** The repo as it was handed over: these files stay as they are, apart from the ones to write. */
   given: Files;
   session: Session;
@@ -69,19 +80,27 @@ export function Workbench({
   runner: Runner;
   onTests: () => void;
 }) {
+  const web = task.language !== "python";
   const main = round.write[0] ?? "main.py";
   const [tabs, setTabs] = useState<string[]>(() =>
-    [main, "main.py"].filter((p, i, a) => a.indexOf(p) === i),
+    [main, web ? "README.md" : "main.py"].filter((p, i, a) => a.indexOf(p) === i && p in given),
   );
   const [active, setActive] = useState<string>(main);
   const [second, setSecond] = useState<string | null>(null);
   const [side, setSide] = useState<Side | null>("files");
   const [chat, setChat] = useState(true);
-  const [dock, setDock] = useState<Dock | null>("terminal");
+  const [dock, setDock] = useState<Dock | null>(web ? "app" : "terminal");
   const [palette, setPalette] = useState<"files" | "commands" | null>(null);
   const [reveal, setReveal] = useState<{ line: number; at: number } | undefined>(undefined);
   const [widths, setWidths] = useState(storedWidths);
   const from = useRef(widths);
+  const [tall, setTall] = useState(web ? DOCK_LIMITS.app : DOCK_LIMITS.start);
+  const fromTall = useRef(tall);
+  /** Work that's open below: a run shows its app at once. */
+  const run = useCallback(() => {
+    if (web) setDock((value) => value ?? "app");
+    void runner.program();
+  }, [runner, web]);
   const [size, setSize] = useEditorSize();
   const paths = Object.keys(session.files).sort(
     (a, b) => rank(a, round) - rank(b, round) || a.localeCompare(b),
@@ -125,7 +144,7 @@ export function Workbench({
   };
 
   const commands: Command[] = [
-    { id: "run", label: "Run the program", keys: "Ctrl Enter", run: () => void runner.program() },
+    { id: "run", label: "Run the program", keys: "Ctrl Enter", run },
     {
       id: "test",
       label: "Run the tests",
@@ -149,6 +168,7 @@ export function Workbench({
       keys: "Ctrl Shift F",
       run: () => setSide("search"),
     },
+    ...(web ? [{ id: "app", label: "Show your app", run: () => setDock("app") }] : []),
     { id: "terminal", label: "Show the terminal", keys: "Ctrl J", run: () => setDock("terminal") },
     { id: "problems", label: "Show problems", run: () => setDock("problems") },
     { id: "bigger", label: "Bigger code", run: () => setSize((n) => n + 1) },
@@ -169,7 +189,7 @@ export function Workbench({
     else if (key === "j") act(() => setDock((value) => (value ? null : "terminal")));
     else if (key === "f" && event.shiftKey) act(() => setSide("search"));
     else if (key === "enter" && event.shiftKey) act(() => void runner.tests());
-    else if (key === "enter") act(() => void runner.program());
+    else if (key === "enter") act(run);
   };
 
   const editor = (path: string, first: boolean) => (
@@ -187,7 +207,7 @@ export function Workbench({
         readOnly={over || !mine(path)}
         fontSize={size}
         marks={NO_MARKS}
-        onRun={() => void runner.program()}
+        onRun={run}
         reveal={first ? reveal : undefined}
         onBurst={
           session.mode === "timed"
@@ -387,7 +407,7 @@ export function Workbench({
             >
               {runner.busy === "tests" ? "Testing…" : "Test"}
             </button>
-            {runner.busy ? (
+            {runner.busy && runner.canStop ? (
               <button
                 type="button"
                 onClick={runner.stop}
@@ -398,7 +418,8 @@ export function Workbench({
             ) : (
               <button
                 type="button"
-                onClick={() => void runner.program()}
+                onClick={run}
+                disabled={Boolean(runner.busy)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-2.5 text-[0.8125rem] font-semibold text-canvas hover:bg-ink/85"
               >
                 <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3" fill="currentColor">
@@ -434,6 +455,20 @@ export function Workbench({
             </div>
           )}
         </div>
+        {dock && (
+          <Splitter
+            label="Height of the output"
+            value={tall}
+            min={DOCK_LIMITS.min}
+            max={DOCK_LIMITS.max}
+            grows="up"
+            onDragStart={() => {
+              fromTall.current = tall;
+            }}
+            onDrag={(moved) => setTall(fit(fromTall.current + moved, DOCK_LIMITS))}
+            onStep={(direction) => setTall((h) => fit(h + direction * 24, DOCK_LIMITS))}
+          />
+        )}
         <div className="shrink-0 border-t border-line">
           <div
             className="flex h-9 items-center gap-1 bg-surface px-2"
@@ -442,6 +477,7 @@ export function Workbench({
           >
             {(
               [
+                ...(web ? [["app", task.language === "node" ? "Server" : "App"] as const] : []),
                 ["terminal", "Terminal"],
                 ["problems", failing ? `Problems (${failing})` : "Problems"],
                 ["runs", "Runs"],
@@ -459,18 +495,30 @@ export function Workbench({
             ))}
             {runner.busy && (
               <span role="status" className="ml-auto truncate text-[0.8125rem] text-muted">
-                {runner.status === "loading"
-                  ? "Starting Python, about ten seconds the first time…"
-                  : runner.status === "packages"
-                    ? "Downloading the packages your code uses…"
-                    : "Running…"}
+                {web
+                  ? "Running…"
+                  : runner.status === "loading"
+                    ? "Starting Python, about ten seconds the first time…"
+                    : runner.status === "packages"
+                      ? "Downloading the packages your code uses…"
+                      : "Running…"}
               </span>
             )}
           </div>
-          {dock && (
-            <div className="h-52 min-h-0">
+          {web && (
+            // Kept while hidden: the app the student was using stays as they left it.
+            <div
+              hidden={dock !== "app"}
+              className="@container/live min-h-0 overflow-y-auto p-2"
+              style={{ height: tall }}
+            >
+              <LiveApp task={task} files={session.files} start={runner.started} compact />
+            </div>
+          )}
+          {dock && dock !== "app" && (
+            <div className="min-h-0" style={{ height: tall }}>
               {dock === "terminal" ? (
-                <Terminal runner={runner} size={size} />
+                <Terminal runner={runner} size={size} web={web} />
               ) : dock === "problems" ? (
                 <Problems runner={runner} onOpen={open} onTests={onTests} />
               ) : (
@@ -575,7 +623,7 @@ function Explorer({
     const path = name.trim().replace(/^\.?\//, "");
     if (!path) return setNaming(false);
     if (!isFilePath(path))
-      return setError("Use letters, digits and a normal ending, such as rules.py.");
+      return setError("Use letters, digits and a normal ending, such as rules.py or price.js.");
     if (paths.includes(path)) return setError("There's already a file with that name.");
     setNaming(false);
     setName("");
@@ -622,7 +670,7 @@ function Explorer({
             value={name}
             aria-label="Name of the new file"
             aria-invalid={Boolean(error)}
-            placeholder="rules.py"
+            placeholder="A name, with its ending"
             onChange={(event) => {
               setName(event.currentTarget.value);
               setError(null);
@@ -643,11 +691,11 @@ function Explorer({
           )}
         </form>
       )}
-      <ul className="grid gap-px">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-px">
         {paths.map((path) => {
           const slash = path.lastIndexOf("/");
           return (
-            <li key={path} className="group relative">
+            <li key={path} className="group relative min-w-0">
               <button
                 type="button"
                 onClick={() => onOpen(path)}
@@ -710,11 +758,17 @@ function Explorer({
 function FileIcon({ path }: { path: string }) {
   const kind = /\.py$/.test(path)
     ? { text: "py", tone: "text-[var(--code-function)]" }
-    : /\.(json|csv|ya?ml|toml)$/.test(path)
-      ? { text: "{}", tone: "text-[var(--code-number)]" }
-      : /\.md$/i.test(path)
-        ? { text: "M", tone: "text-[var(--code-type)]" }
-        : { text: "·", tone: "text-muted" };
+    : /\.jsx$/.test(path)
+      ? { text: "⚛", tone: "text-[var(--code-function)]" }
+      : /\.js$/.test(path)
+        ? { text: "js", tone: "text-[var(--code-number)]" }
+        : /\.css$/.test(path)
+          ? { text: "#", tone: "text-[var(--code-type)]" }
+          : /\.(json|csv|ya?ml|toml)$/.test(path)
+            ? { text: "{}", tone: "text-[var(--code-number)]" }
+            : /\.md$/i.test(path)
+              ? { text: "M", tone: "text-[var(--code-type)]" }
+              : { text: "·", tone: "text-muted" };
   return (
     <span
       aria-hidden="true"
@@ -776,7 +830,7 @@ function Search({ files, onOpen }: { files: Files; onOpen: (path: string, line: 
   );
 }
 
-function Terminal({ runner, size }: { runner: Runner; size: number }) {
+function Terminal({ runner, size, web }: { runner: Runner; size: number; web: boolean }) {
   const [text, setText] = useState("");
   const [past, setPast] = useState<string[]>([]);
   const [at, setAt] = useState(-1);
@@ -804,7 +858,8 @@ function Terminal({ runner, size }: { runner: Runner; size: number }) {
       >
         {runner.lines.length === 0 && (
           <p className="text-muted">
-            Press Run, or type python main.py. Type help to see every command.
+            Press Run, or type {runner.start}. {web && "To ask your server, type curl /health. "}
+            Type help to see every command.
           </p>
         )}
         {runner.lines.map((line) =>

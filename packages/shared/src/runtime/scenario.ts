@@ -137,6 +137,15 @@ function scenarioRuntime() {
   g.__setFixtures = (api: Record<string, any>) => {
     fixtures = api || {};
   };
+  // A full-stack playground: requests go out to the student's own server, running beside the app.
+  const live = g.__startLive === true;
+  let asked = 0;
+  const asking = new Map<number, (reply: any) => void>();
+  g.__liveAnswer = (id: number, reply: any) => {
+    const give = asking.get(id);
+    asking.delete(id);
+    if (give) give(reply);
+  };
   g.fetch = (input: unknown, init: any) => {
     const url = String(input);
     const method = String((init && init.method) || "GET").toUpperCase();
@@ -149,6 +158,20 @@ function scenarioRuntime() {
       }
     }
     sent.push(body === undefined ? { method, url } : { method, url, body });
+    if (live && !holding)
+      return new Promise((resolve, reject) => {
+        asked += 1;
+        const id = asked;
+        asking.set(id, (reply: any) =>
+          reply && typeof reply.status === "number"
+            ? resolve(answerFor(reply))
+            : reject(new TypeError("Failed to fetch")),
+        );
+        g.parent.postMessage(
+          { source: "witness-run", type: "fetch", id, method, url, body: body ?? null },
+          "*",
+        );
+      });
     const entry = fixtures[`${method} ${url}`] ?? (method === "GET" ? fixtures[url] : undefined);
     // An engine that answers requests itself (Next.js route handlers) gives a function that does
     // it; the answer is held and delayed like any other.
