@@ -39,7 +39,7 @@ export function AiPlanPanel({
   const [view, setView] = useState<View>("flow");
   const steps = useMemo(() => planWeeks(plan), [plan]);
   const role = AI_ROLES.find((entry) => entry.id === plan.role)?.label ?? "Your role";
-  const level = AI_LEVELS.find((entry) => entry.id === answers.level)?.label ?? "Your level";
+  const level = AI_LEVELS.find((entry) => entry.id === answers.level)?.label ?? "Not told yet";
   const last = steps.at(-1)?.to ?? plan.weeks;
   const open = (id: AiPlan["startCourse"]) => onNavigate({ tab: "learn", course: id });
 
