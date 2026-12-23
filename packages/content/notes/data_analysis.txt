@@ -1,9 +1,6 @@
 # 4
-
 tasks: pb-clip-outliers pb-fill-gaps
-
-## 12 | Find the mess before it finds you
-
+## 12 | Find the Mess Before It Finds You
 Real tables hold “Pune”, “pune ” and “PUNE”, ages of 0 and 199, and dates in three styles. Look for it on purpose, column by column.
 
 ```run Count the cities again after .str.strip().str.title().
@@ -26,16 +23,13 @@ print(df["fee"].tolist())
 > Keep the raw file untouched, and clean in a script. When a question comes in three months, you can run it all again.
 
 ? 4% of customers were born on 1 January 1900. What is it?
+* A default for “unknown”: treat it as missing
+- A mistake in pandas
+- Rounding
+- Very old customers
+= Forms and old databases fill gaps with a default. A sudden pile-up at one value is the sign.
 
-- A default for “unknown”: treat it as missing
-
-* Very old customers
-* Rounding
-* A mistake in pandas
-  = Forms and old databases fill gaps with a default. A sudden pile-up at one value is the sign.
-
-## 12 | What to do with a gap
-
+## 12 | What to Do with a Gap
 Before you fill a gap, ask why it's there.
 
 - **By chance**: a sensor lost a second. Filling or dropping does little harm.
@@ -54,26 +48,20 @@ print(df)
 Filling by group keeps a shoe from getting the price of a phone. The extra column keeps the information that it was missing, which is often useful to a model.
 
 ### Outliers
-
 A salary 10 times the usual may be a typing mistake, or the manager. Look at it before you remove it. If it's real, use the median, a log scale, or limit values to the 1st and 99th percentile. If you drop rows, say how many and why.
 
 ! Work out what you fill in on the **training** rows only. Otherwise the test has already helped you.
 
 ? Which gap can't be repaired by filling in averages?
-
-- People with very high debts leave the field empty
-
-* A sensor that failed at random
-* A lost page of a paper form
-* A server that was down for a minute
-  = The gap depends on the value itself. The average of those who answered is far too low.
+* People with very high debts leave the field empty
+- A lost page of a paper form
+- A sensor that failed at random
+- A server that was down for a minute
+= The gap depends on the value itself. The average of those who answered is far too low.
 
 # 5
-
 tasks: pb-pivot
-
-## 12 | Split, apply, combine
-
+## 12 | Split, Apply, Combine
 `groupby` does three things: split the table by a key, work something out for each part, put the answers together again.
 
 ```run Add the largest amount and the number of different days.
@@ -89,7 +77,6 @@ print(df)
 - `transform` gives **one value for each old row**: just right for “share of its city” or “distance from the group's mean”.
 
 ### Wide and long
-
 A table with a column for each month is nice to read and hard to work with. Long form has one row for each city and month, and nearly every tool wants it that way. `melt` makes it long, `pivot_table` wide.
 
 ```run Turn it back with pivot_table(index="city", columns="month", values="sales").
@@ -100,16 +87,13 @@ print(wide.melt(id_vars="city", var_name="month", value_name="sales"))
 ```
 
 ? You want each order's share of its customer's total. `agg` or `transform`?
+* transform, since every order keeps its row
+- agg, since it's a sum
+- Neither
+- Either, they give the same
+= agg would leave one row for each customer. transform writes the total beside every order.
 
-- transform, since every order keeps its row
-
-* agg, since it's a sum
-* Either, they give the same
-* Neither
-  = agg would leave one row for each customer. transform writes the total beside every order.
-
-## 12 | Joins that don't multiply
-
+## 12 | Joins That Don't Multiply
 `merge` is the join of SQL, with the same trap: if a key stands twice on the right, every row on the left that matches is doubled. Your revenue has just grown by itself.
 
 ```run Drop the second line for customer 1 and run it again.
@@ -135,20 +119,15 @@ Three habits:
 > Keys that look equal often aren't: `"0012"` and `12`, or `"A1"` and `"A1 "`. Clean both sides the same way.
 
 ? After a left join, the table has more rows than before. Why?
-
-- Some keys stand more than once on the right
-
-* Left joins add empty rows
-* The left table had duplicates
-* The keys have different types
-  = One order with two matching rows becomes two orders. Make the right side unique first.
+* Some keys stand more than once on the right
+- The keys have different types
+- Left joins add empty rows
+- The left table had duplicates
+= One order with two matching rows becomes two orders. Make the right side unique first.
 
 # 6
-
 tasks: pb-z-scores
-
-## 12 | Meet your data
-
+## 12 | Meet Your Data
 Exploring isn't making thirty charts. It's a talk: ask something, look, ask the next thing.
 
 : What is one row? | A person, a visit, a day? Half of all mistakes begin here.
@@ -171,16 +150,13 @@ print(df.groupby("course")["passed"].mean())
 All together, the old course looks far better. City by city, the new one wins in both. Most people of the weaker city took the new one, and that pulls it down. It's called **Simpson's paradox**, and it's the reason for the last step.
 
 ? What should you find out first about a new table?
+* What one row stands for
+- The nicest colours
+- Which model fits
+- The correlation of all columns
+= If a row is a visit and you treat it as a person, everything after it is wrong.
 
-- What one row stands for
-
-* Which model fits
-* The correlation of all columns
-* The nicest colours
-  = If a row is a visit and you treat it as a person, everything after it is wrong.
-
-## 11 | From finding to sentence
-
+## 11 | From Finding to Sentence
 Nobody wants your notebook. They want to know what to do. Write each finding as **one sentence with a number**, and add what follows from it.
 
 - Weak: “Here's the distribution of delivery times.”
@@ -196,24 +172,19 @@ print(share)
 ```
 
 ### Be your own critic
-
 Before you send it, try to break it. Is it still true without the largest customer? In the other half of the year? If you count people and not orders? What else could explain it? Write down what you checked. “I looked, and it isn't the holidays” saves the next meeting.
 
 ! If you search long enough, you'll find a pattern in noise. Split the data in two: search in one half, and check in the other.
 
 ? You tried 40 groupings and one shows a large effect. What now?
-
-- Check it on data you haven't looked at
-
-* Report it at once
-* Try 40 more
-* Choose a nicer chart
-  = Among 40, one or two look special by luck alone.
+* Check it on data you haven't looked at
+- Try 40 more
+- Report it at once
+- Choose a nicer chart
+= Among 40, one or two look special by luck alone.
 
 # 7
-
-## 12 | Give the model a hint
-
+## 12 | Give the Model a Hint
 A model sees numbers and no meaning. “Built 1998, sold 2020” holds the age of a house, but a linear model can't subtract by itself. **Feature engineering** writes your knowledge into columns.
 
 ```run Add a column "rooms per person" for a family of 4.
@@ -235,16 +206,13 @@ print(homes)
 ! Price per square foot is a great column, unless price is what you predict. For every column, ask: do I know this **at the moment** I need the prediction?
 
 ? You predict whether a delivery will be late. Which column mustn't be used?
+* The time the rider arrived
+- The distance
+- The number of open orders in the kitchen
+- The hour of the order
+= At the time of the order, nobody knows when the rider will arrive.
 
-- The time the rider arrived
-
-* The hour of the order
-* The distance
-* The number of open orders in the kitchen
-  = At the time of the order, nobody knows when the rider will arrive.
-
-## 12 | The same steps for old and new data
-
+## 12 | The Same Steps for Old and New Data
 Your notebook fills gaps with the mean, scales, and makes one-hot columns. Tomorrow a single new row arrives. With which mean? And what about a city you've never seen? The numbers have to be **learned once, on the training data**, and kept with the model.
 
 ```run Send a row with the city "Goa". What do you get?
@@ -268,20 +236,15 @@ print(prepare.transform(pd.DataFrame({"age": [None], "city": ["Pune"]})))
 > Prefer few columns that you understand. Each one has to be delivered fresh, watched and explained for as long as the model lives.
 
 ? Why keep the scaler with the model?
-
-- New rows must be scaled with the numbers from training
-
-* It makes the model smaller
-* Scalers can't be made twice
-* It's needed for the plots
-  = Scaling a single new row with its own mean would always give 0.
+* New rows must be scaled with the numbers from training
+- It's needed for the plots
+- Scalers can't be made twice
+- It makes the model smaller
+= Scaling a single new row with its own mean would always give 0.
 
 # 8
-
 tasks: pb-moving-average
-
-## 12 | Time is a column with rules
-
+## 12 | Time Is a Column with Rules
 Turn texts into dates first; then pandas can cut, shift and gather by time.
 
 ```run Resample to weeks: "W". What happens to the last, unfinished week?
@@ -301,16 +264,13 @@ print(daily.rolling(3).mean().round(1).tolist())
 An unfinished day at the end always looks like a collapse. Cut it off before you draw the chart, or someone will call you.
 
 ? A sensor sends nothing for an hour. What do you fill in for the temperature?
+* The last value, or a line between both sides
+- The mean of the year
+- 0
+- Nothing: delete the day
+= The room didn't cool down to 0. For counts it's different: no sale means 0 sales.
 
-- The last value, or a line between both sides
-
-* 0
-* The mean of the year
-* Nothing: delete the day
-  = The room didn't cool down to 0. For counts it's different: no sale means 0 sales.
-
-## 12 | What did we know then?
-
+## 12 | What Did We Know Then?
 Features over time have one iron rule: only look back.
 
 ```run Remove the shift(1). What does "usual" know now that it shouldn't?
@@ -325,7 +285,6 @@ print(df)
 Without the shift, the average of “the last three days” contains the day you want to predict. The model looks brilliant and fails in real life.
 
 ### Joining two clocks
-
 Orders and prices change at different times. `merge_asof` finds, for each order, the last price **before** it:
 
 ```run Give each order the price that was valid at its time.
@@ -340,20 +299,15 @@ print(pd.merge_asof(orders, prices, on="at"))
 - The first rows have no past. Leave the gap, and don't fill it from the future.
 
 ? Why `shift(1)` before `rolling(7).mean()`?
-
-- Otherwise the value of the day itself is in its own feature
-
-* To make it quicker
-* To fill gaps
-* Because rolling starts at 0
-  = A window ends at the current row. The shift moves it back by one.
+* Otherwise the value of the day itself is in its own feature
+- Because rolling starts at 0
+- To make it quicker
+- To fill gaps
+= A window ends at the current row. The shift moves it back by one.
 
 # 9
-
 tasks: pb-external-sort
-
-## 11 | When the file is too big
-
+## 11 | When the File Is Too Big
 A CSV of 6 GB, and 8 GB of memory. Before you rent a bigger machine, look at what you're storing.
 
 ```run Try the same for a column with 1,000,000 different names. Does category still help?
@@ -375,16 +329,13 @@ print(mb(small), (small["age"] == df["age"]).all())
 : Another tool | DuckDB or Polars read more than your memory holds.
 
 ? Why is Parquet quicker than CSV when you need 3 of 80 columns?
+* It keeps columns apart, so only those three are read
+- It's always in memory
+- It leaves out rows
+- It stores texts only
+= A CSV has to be read line by line, all 80 columns of it, and every number has to be made from text.
 
-- It keeps columns apart, so only those three are read
-
-* It leaves out rows
-* It stores texts only
-* It's always in memory
-  = A CSV has to be read line by line, all 80 columns of it, and every number has to be made from text.
-
-## 11 | Quick pandas
-
+## 11 | Quick Pandas
 The slowest way to use pandas is a loop over its rows. `iterrows` builds a whole object for each of them.
 
 ```run Write the same with np.where: 5% above 1000, otherwise 0.
@@ -404,24 +355,18 @@ print(np.allclose(one, two), f"{slow / (time.perf_counter() - t):.0f} times as s
 `apply(axis=1)` isn't much better: a loop in disguise. In this order, try: operations on whole columns, `np.where` and `np.select`, `map` with a dictionary, a merge with a small table, and only then `apply`.
 
 ### Measure first
-
 Nine tenths of the time are nearly always lost in one place, and rarely the one you suspect. `%timeit` for a line, `%prun` for a whole cell. And ask whether it matters at all: a job that runs once a month may take four minutes.
 
 ? Your row-wise `apply` looks up a discount by city. What replaces it?
-
-- `df["city"].map(discounts)`
-
-* `iterrows`
-* Two nested loops
-* A larger machine
-  = map looks up a whole column at once in a dictionary.
+* `df["city"].map(discounts)`
+- Two nested loops
+- `iterrows`
+- A larger machine
+= map looks up a whole column at once in a dictionary.
 
 # 10 | Making Data Sets You Can Trust | Labels, samples and leaks: what happens before any model.
-
 tasks: pb-stratified
-
-## 12 | Who writes the answers?
-
+## 12 | Who Writes the Answers?
 A model learns what the labels say, and not what's true. If two people label the same 100 complaints and agree on 70, no model can be judged at 90%.
 
 ```run Let both agree on 5 more "ok" cases. What happens to kappa?
@@ -443,16 +388,13 @@ print(agreed, round((agreed - chance) / (1 - chance), 2))
 : Keep who and when | Then you can repair the work of one bad week.
 
 ? Two people agree on 95% of rows, and 96% of rows are “no”. What do you think?
+* Look at kappa: the agreement may be mostly chance
+- Excellent labels
+- The rows are too easy to matter
+- Too many labels
+= Saying “no” to everything would agree about as often.
 
-- Look at kappa: the agreement may be mostly chance
-
-* Excellent labels
-* Too many labels
-* The rows are too easy to matter
-  = Saying “no” to everything would agree about as often.
-
-## 12 | The same person on both sides
-
+## 12 | The Same Person on Both Sides
 You have 5,000 X-rays of 900 patients. Split the **pictures** at random, and the same patient sits in training and test. The model recognises people and not illnesses, and the score is a dream.
 
 ```run Split by patient with GroupShuffleSplit. What does the score say then?
@@ -477,10 +419,8 @@ Split by what will be **new** in real life: new patients, new shops, later days.
 - Write the split down as a file of ids. “Random” isn't repeatable by itself.
 
 ? Your model reads handwriting and will be used by new writers. How do you split?
-
-- By writer: nobody is on both sides
-
-* By letter, at random
-* By page
-* Not at all
-  = Otherwise it's tested on hands it has already seen.
+* By writer: nobody is on both sides
+- By letter, at random
+- By page
+- Not at all
+= Otherwise it's tested on hands it has already seen.

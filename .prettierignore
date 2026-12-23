@@ -6,3 +6,4 @@ apps/web/src/features/line-art/artwork.json
 apps/api/src/modules/grading/vendor
 packages/content/src/sim/generated
 packages/content/src/ai/tasks.generated.ts
+packages/content/notes

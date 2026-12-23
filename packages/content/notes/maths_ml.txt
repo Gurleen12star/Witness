@@ -1,9 +1,6 @@
 # 4
-
 tasks: pb-solve-2x2 pb-gauss
-
-## 12 | Equations as a matrix
-
+## 12 | Equations as a Matrix
 Two shops sell pens and books. Asha pays 5 rupees for 2 pens and 1 book, Dev pays 10 for 1 pen and 3 books (in tens of rupees). What does each cost? Two sentences, two unknowns: a **linear system**.
 
 $ A x = b | A holds how many of each, x the prices, b what was paid.
@@ -28,16 +25,13 @@ By hand, you remove one unknown: take half of row 1 from row 2, and row 2 holds 
 > Don't work out the inverse to solve a system. `np.linalg.solve` is quicker and loses fewer digits than `np.linalg.inv(A) @ b`.
 
 ? The determinant of A is 0. What do you know about A x = b?
+* There's no answer or endlessly many, never exactly one
+- b must be 0
+- x is 0
+- The answer is negative
+= The rows point the same way. The lines are parallel or the same.
 
-- There's no answer or endlessly many, never exactly one
-
-* x is 0
-* b must be 0
-* The answer is negative
-  = The rows point the same way. The lines are parallel or the same.
-
-## 11 | Inverse and rank
-
+## 11 | Inverse and Rank
 A matrix does something to space. Its **inverse** undoes it: turn left by 30°, turn right by 30°. If a matrix presses the plane flat onto a line, nothing can undo that, since many points landed on the same spot.
 
 **Rank** says how many directions survive. A 3 × 3 matrix of rank 2 squeezes space onto a plane.
@@ -54,29 +48,23 @@ print(np.linalg.matrix_rank(X))
 Three columns, but only rank 2: height in inches is height in centimetres once more.
 
 ### Why it matters in ML
-
 Linear regression has to solve a system with your columns in it. If one column can be made from others, there are endlessly many best weights: +5 on centimetres and −5 on inches cancel each other. The predictions stay fine, and the weights mean nothing. That's **collinearity**.
 
-- One-hot columns for _all_ categories together with a constant column: they add up to 1, so one is too many.
+- One-hot columns for *all* categories together with a constant column: they add up to 1, so one is too many.
 - A total next to all its parts.
 
 Cures: drop a column, or add a small penalty (ridge), which picks the smallest weights among the equal ones.
 
 ? A table holds `men`, `women` and `total`. What's its rank at most?
-
-- 2
-
-* 3
-* 1
-* 0
-  = `total` is the sum of the other two, so it adds no new direction.
+* 2
+- 0
+- 3
+- 1
+= `total` is the sum of the other two, so it adds no new direction.
 
 # 5
-
 tasks: pb-power-iteration pb-pca-first
-
-## 12 | Directions that stay
-
+## 12 | Directions That Stay
 Most vectors turn when a matrix acts on them. A few special ones only get longer or shorter. They're the **eigenvectors**, and the factor is their **eigenvalue**.
 
 $ A v = λ v
@@ -98,16 +86,13 @@ Along (1, 1) the matrix stretches by 3, along (1, −1) by 1. Know these two dir
 Why care? Apply the same matrix again and again, and every vector turns towards the direction with the largest eigenvalue. Google's first ranking of web pages was such a direction: where does somebody end up who clicks on links forever? And a recurrent network that multiplies by the same matrix 100 times explodes if the largest eigenvalue is above 1, and forgets if it's below.
 
 ? A matrix has the eigenvalues 3 and 0. What does it do to the plane?
+* It presses it flat onto a line
+- It leaves it as it is
+- It turns it by 90°
+- It mirrors it
+= Everything along the second direction becomes 0. Only a line is left, and there's no inverse.
 
-- It presses it flat onto a line
-
-* It turns it by 90°
-* It leaves it as it is
-* It mirrors it
-  = Everything along the second direction becomes 0. Only a line is left, and there's no inverse.
-
-## 13 | PCA: fewer columns, little lost
-
+## 13 | PCA: Fewer Columns, Little Lost
 You measured 30 things about each student, and many say nearly the same. **PCA** finds new axes: the first lies where the data spreads most, the second at a right angle to it where the rest spreads most, and so on. Keep the first few, and drop the others.
 
 ```run Keep 1 component. How much of the spread do you keep?
@@ -134,20 +119,15 @@ Three columns, and two directions hold nearly everything.
 ! PCA never looks at your target. A direction with little spread may be exactly the one that decides. And fit it on the training data only, like every step that learns from data.
 
 ? Why scale the columns before PCA?
-
-- Otherwise the axis simply follows the column with the largest numbers
-
-* PCA needs values between 0 and 1
-* It makes the matrix square
-* It removes missing values
-  = Income in rupees spreads by thousands, age by tens. Without scaling, “most spread” only means “largest unit”.
+* Otherwise the axis simply follows the column with the largest numbers
+- PCA needs values between 0 and 1
+- It removes missing values
+- It makes the matrix square
+= Income in rupees spreads by thousands, age by tens. Without scaling, “most spread” only means “largest unit”.
 
 # 6
-
 tasks: pb-numeric-slope
-
-## 11 | How much does it move?
-
+## 11 | How Much Does It Move?
 A **derivative** answers one question: if I push the input a little, how much does the output move? Drive at 60 km an hour, and each extra minute adds 1 km. The speed is the derivative of the distance.
 
 ```run Make h smaller: 0.1, 0.001. Where does the slope settle?
@@ -171,20 +151,16 @@ A few rules cover nearly everything in ML:
 - the slope of a sum is the sum of the slopes
 
 ### Where it's 0
-
 At the bottom of a valley, the slope is 0. So “find the best” becomes “find where the slope is 0”. It's also 0 on a hilltop, so look which way it bends.
 
 ? The loss has the slope −4 at your weight. What should you do?
+* Make the weight larger
+- Start again
+- Make it smaller
+- Leave it: that's the lowest point
+= A negative slope means the loss falls when the weight grows.
 
-- Make the weight larger
-
-* Make it smaller
-* Leave it: that's the lowest point
-* Start again
-  = A negative slope means the loss falls when the weight grows.
-
-## 11 | Sensitivity in real decisions
-
+## 11 | Sensitivity in Real Decisions
 A shop owner asks: “What if I raise the price by 1 rupee?” That's a derivative with money on it.
 
 ```run Find the price at which one more rupee changes nothing.
@@ -204,24 +180,18 @@ At 20 rupees, one more brings about 80. At 40, it costs 80. In between lies the 
 > When nobody gives you a formula, you can still measure: nudge one input, look at the output. That's how you ask a trained model which of its inputs matter around one case.
 
 ### What a slope doesn't say
-
 It holds **here**. A slope of 80 a rupee at price 20 doesn't mean 10 rupees more bring 800. The further you go, the less the straight line fits.
 
 ? Slope +80 per rupee at price 20. What do you earn with 20 more rupees?
-
-- It can't be said from the slope at 20 alone
-
-* 1,600 more
-* 80 more
-* Nothing
-  = The slope changes on the way. Here, 40 rupees bring exactly as much as 20.
+* It can't be said from the slope at 20 alone
+- 1,600 more
+- Nothing
+- 80 more
+= The slope changes on the way. Here, 40 rupees bring exactly as much as 20.
 
 # 7
-
 tasks: pb-chain-rule pb-project
-
-## 12 | Many slopes at once
-
+## 12 | Many Slopes at Once
 A model has many weights. For each, ask: if I push only this one, how does the loss move? These are **partial derivatives**, and all of them together, as a vector, are the **gradient**. It points where the loss rises fastest, so you walk against it.
 
 ```run Walk three more steps. Does the loss keep falling?
@@ -242,20 +212,16 @@ for _ in range(3):
 On a map with lines of equal height, the gradient always stands at a right angle to the line. Along the line nothing changes; straight across it, everything does.
 
 ### Where it's 0 but not good
-
-With many weights, a flat place is rarely a valley in _every_ direction. Far more often it's a **saddle**: down one way, up another. That sounds bad and is good news: from a saddle, there's always a way down.
+With many weights, a flat place is rarely a valley in *every* direction. Far more often it's a **saddle**: down one way, up another. That sounds bad and is good news: from a saddle, there's always a way down.
 
 ? The gradient is (0, 5). Which weight should change?
+* Only the second, and downwards
+- Both equally
+- None
+- Only the first
+= A slope of 0 says that pushing the first weight changes nothing right now.
 
-- Only the second, and downwards
-
-* Only the first
-* Both equally
-* None
-  = A slope of 0 says that pushing the first weight changes nothing right now.
-
-## 13 | The chain rule
-
+## 13 | The Chain Rule
 Price drives demand, demand drives profit. If 1 rupee more loses 4 customers, and 1 customer brings 10 rupees, then 1 rupee more loses 40. Along a chain, **slopes multiply**.
 
 $ dL/dx = dL/dy · dy/dx
@@ -274,29 +240,23 @@ print((f(x + h) - f(x - h)) / (2 * h))
 If something acts along **two** ways, add the slopes of both. That happens in a network all the time: one neuron feeds all neurons of the next layer.
 
 ### Why go backwards?
-
 A network has a million weights and one loss. Start at the loss, and one walk back through the layers gives all million slopes, since each layer uses what the layer after it has worked out already. Going forwards, you'd need one walk for each weight. That's **backpropagation**: the chain rule in a clever order.
 
 ~ backprop | Follow the slope of one weight back from the loss | Slopes on their way back
 
 ? Ten layers each have the slope 0.25. What reaches the first one?
-
-- About a millionth: 0.25¹⁰
-
-* 2.5
-* 0.25
-* 0.025
-  = Slopes multiply. That's how gradients vanish, and why activations with a slope near 1 changed the field.
+* About a millionth: 0.25¹⁰
+- 2.5
+- 0.25
+- 0.025
+= Slopes multiply. That's how gradients vanish, and why activations with a slope near 1 changed the field.
 
 # 9
-
 tasks: pb-log-sum-exp
-
-## 13 | Slopes of whole vectors
-
+## 13 | Slopes of Whole Vectors
 With a table X and weights w, you could write a slope for each weight. It's shorter to write all of them in one line. For the mean squared error of linear regression:
 
-$ L(w) = ‖Xw − y‖² / n, gradient = 2 Xᵀ(Xw − y) / n
+$ L(w) = ‖Xw − y‖² / n,  gradient = 2 Xᵀ(Xw − y) / n
 
 ```run Check the third weight as well with a small nudge.
 import numpy as np
@@ -313,20 +273,16 @@ print(round((loss(w + nudge) - loss(w - nudge)) / 2e-5, 4))
 Read it in words. `Xw − y` is how far off each row is. `Xᵀ` times that asks for each column: do my large values go along with the misses? If so, that weight has to change.
 
 ### Let the shapes help you
-
 The gradient has the shape of the thing you change. w has 3 numbers, so the gradient has 3. X is 50 × 3, the misses have 50, and only `Xᵀ @ misses` gives 3. When you've forgotten a formula, the shapes nearly always lead you back to it.
 
 ? X is 100 × 8 and the misses have 100 numbers. Which product gives the gradient's shape?
+* Xᵀ @ misses, with 8 numbers
+- Xᵀ @ X
+- misses @ misses
+- X @ misses
+= 8 weights need 8 slopes. (8 × 100) times (100) gives 8.
 
-- Xᵀ @ misses, with 8 numbers
-
-* X @ misses
-* misses @ misses
-* Xᵀ @ X
-  = 8 weights need 8 slopes. (8 × 100) times (100) gives 8.
-
-## 13 | Best weights in one go
-
+## 13 | Best Weights in One Go
 For linear regression, set the gradient to 0 and solve:
 
 $ XᵀX w = Xᵀy | The normal equations
@@ -345,30 +301,23 @@ print((X.T @ (marks - X @ w)).round(6))
 The last line shows what “best” means: what's left over stands at a right angle to every column. There's nothing in it that the columns could still explain.
 
 ### Then why gradient descent?
-
 - With a million columns, XᵀX has 10¹² entries.
 - As soon as there's a bend in the model, such as a sigmoid, no such formula exists.
 - Descent also works in small batches, for data that never fits into memory.
 
 ### The Hessian
-
 The table of second slopes tells how the valley bends in each direction. If one direction is 1,000 times steeper than another, descent zigzags down a narrow canyon. That's why scaling the columns makes training quicker, and why momentum and Adam help.
 
 ? Why scale the inputs before gradient descent?
-
-- The valley becomes rounder, so one learning rate suits all directions
-
-* Otherwise the gradient is wrong
-* It makes the loss smaller at the start
-* It removes the need for a learning rate
-  = Inputs of very different size make a long narrow valley. The best point is the same, but the way there is slow.
+* The valley becomes rounder, so one learning rate suits all directions
+- It makes the loss smaller at the start
+- Otherwise the gradient is wrong
+- It removes the need for a learning rate
+= Inputs of very different size make a long narrow valley. The best point is the same, but the way there is slow.
 
 # 10 | Information: Bits, Surprise and Entropy | The maths behind cross-entropy, decision trees and compression.
-
 tasks: pb-label-smooth
-
-## 12 | How surprised are you?
-
+## 12 | How Surprised Are You?
 “The sun rose today” tells you nothing. “It snowed in Chennai” tells you a lot. The rarer the event, the larger the surprise. Information measures it in **bits**:
 
 $ surprise = −log₂ p
@@ -393,16 +342,13 @@ print(entropy([0.25] * 4))
 A decision tree uses exactly this: before a question, the labels are mixed and entropy is high. A good question sorts them, and entropy falls. The fall is the **information gain**.
 
 ? Which coin has the highest entropy?
+* A fair one
+- All have the same
+- One that shows heads 90% of the time
+- One with two heads
+= With a fair coin, every throw is as surprising as it can be: 1 bit.
 
-- A fair one
-
-* One that shows heads 90% of the time
-* One with two heads
-* All have the same
-  = With a fair coin, every throw is as surprising as it can be: 1 bit.
-
-## 12 | Paying for wrong beliefs
-
+## 12 | Paying for Wrong Beliefs
 You believe rain has a chance of 10%, and it rains on 50% of days. Your average surprise is then larger than it had to be. That average is the **cross-entropy**: how surprised your beliefs are by what really happens.
 
 $ H(real, belief) = −Σ real · log(belief)
@@ -423,14 +369,11 @@ It's smallest when belief and reality agree, and even then it isn't 0: what rema
 ~ cross-entropy | Make the model sure and wrong | The price of a prediction
 
 ### This is the loss you train with
-
 For one picture with the right class known, reality is 1 for that class. All that's left is −log of the chance the model gave to it. Sure and right costs nothing, unsure costs a little, **sure and wrong costs enormously**. That's why a model learns to be careful.
 
 ? A model gives the right class a chance of 0.01. What does cross-entropy do?
-
-- It gives a large loss, about 4.6
-
-* A loss of 0.99
-* A loss of 0.01
-* Nothing, only the class counts
-  = −ln 0.01 ≈ 4.6. Being sure of something wrong is the most expensive mistake.
+* It gives a large loss, about 4.6
+- A loss of 0.99
+- Nothing, only the class counts
+- A loss of 0.01
+= −ln 0.01 ≈ 4.6. Being sure of something wrong is the most expensive mistake.

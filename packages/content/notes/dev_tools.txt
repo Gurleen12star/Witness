@@ -1,7 +1,5 @@
 # 2
-
-## 12 | One room for each project
-
+## 12 | One Room for Each Project
 Project A needs pandas 1, project B pandas 2. Installed into one Python, the second destroys the first. A **virtual environment** is a folder with its own Python and its own packages: one room for each project.
 
 ```text In the terminal
@@ -25,16 +23,13 @@ print(sys.prefix != sys.base_prefix)
 - `uv` does all this far quicker: `uv venv`, `uv pip install pandas`. The idea is the same.
 
 ? `import pandas` fails though `pip install pandas` just worked. The most likely reason?
+* pip and python belong to different environments
+- pandas is broken
+- Python needs a restart of the computer
+- The internet was too slow
+= Use `python -m pip install …`: it installs into exactly the Python you're running.
 
-- pip and python belong to different environments
-
-* pandas is broken
-* The internet was too slow
-* Python needs a restart of the computer
-  = Use `python -m pip install …`: it installs into exactly the Python you're running.
-
-## 11 | The same tomorrow, and on every machine
-
+## 11 | The Same Tomorrow, and on Every Machine
 “It works on my machine” means: my versions differ from yours. Write them down.
 
 ```text requirements.txt
@@ -60,18 +55,14 @@ Keep both. The first is for people, the second makes the server run exactly what
 ! Mind the spelling when you install. Fake packages with nearly the same name exist, and `pip install` runs their code at once.
 
 ? Why isn't a list of names without versions enough?
-
-- Next month, the same command installs something else
-
-* pip refuses it
-* It's slower
-* Names can change
-  = Your code didn't change, and still it breaks. A lock file prevents that.
+* Next month, the same command installs something else
+- Names can change
+- It's slower
+- pip refuses it
+= Your code didn't change, and still it breaks. A lock file prevents that.
 
 # 3
-
-## 11 | Notebooks: great for looking, bad for keeping
-
+## 11 | Notebooks: Great for Looking, Bad for Keeping
 A notebook shows code, pictures and thoughts together. For trying things out, nothing is better. It has one trap: cells run in **your** order, and not from top to bottom.
 
 ```run Play a notebook: run the cells as 1, 3, 2. What's the result?
@@ -93,16 +84,13 @@ Nobody sees afterwards that a cell ran twice. The number simply is wrong.
 - Clear large outputs before you save: they blow up the file, and may hold customers' data.
 
 ? A notebook gives another number after “Restart and run all”. What was wrong?
+* The old result depended on the order in which cells were run
+- Python calculates differently
+- The restart broke it
+- The data changed
+= Something from an old cell was still in memory. Only the clean run counts.
 
-- The old result depended on the order in which cells were run
-
-* The restart broke it
-* Python calculates differently
-* The data changed
-  = Something from an old cell was still in memory. Only the clean run counts.
-
-## 11 | From notebook to script
-
+## 11 | From Notebook to Script
 As soon as something is needed a second time, move it out: into functions, in a file, that a notebook can import and a server can run.
 
 ```run Write clean() so that it also removes rows without a name.
@@ -132,18 +120,14 @@ In the notebook, put `%load_ext autoreload` and `%autoreload 2` into the first c
 > A good share of work: the notebook asks and shows, the module calculates.
 
 ? What's the main reason to move code into functions?
-
-- They can be tested and used again without the notebook
-
-* They run faster
-* Notebooks can't hold loops
-* It looks more serious
-  = A function has clear inputs. A cell depends on everything that ran before it.
+* They can be tested and used again without the notebook
+- Notebooks can't hold loops
+- It looks more serious
+- They run faster
+= A function has clear inputs. A cell depends on everything that ran before it.
 
 # 4
-
-## 12 | Save points for your work
-
+## 12 | Save Points for Your Work
 `report_final_v3_really.py` is the poor man's Git. Git keeps every version, with a message, and lets you go back.
 
 ```text The daily round
@@ -178,16 +162,13 @@ The commit holds what was on the stage, version 2, and not what's in the file no
 ! `.gitignore` keeps things out: `.venv/`, data, and above all `.env` with your keys. Once a key is in the history, it's out in the world.
 
 ? You changed a file after `git add`. What will `git commit` save?
+* The version from the moment of the add
+- Both
+- Nothing
+- The newest version
+= Add takes a photo. Later changes need another add.
 
-- The version from the moment of the add
-
-* The newest version
-* Both
-* Nothing
-  = Add takes a photo. Later changes need another add.
-
-## 12 | Branches, and ways back
-
+## 12 | Branches, and Ways Back
 A **branch** is a second line of history: try something there, and `main` stays fine.
 
 ```text
@@ -200,7 +181,6 @@ git merge better-prices
 If both lines changed the same place, Git can't decide: a **conflict**. It writes both versions into the file, between `<<<<<<<` and `>>>>>>>`. Choose, delete the marks, run your tests, commit. It's not an accident, it's a question.
 
 ### I broke something
-
 - Not added yet, and I want the old file: `git restore clean.py`
 - Added by mistake: `git restore --staged clean.py`
 - Wrong message: `git commit --amend`, as long as nobody has it yet
@@ -217,20 +197,15 @@ print("value now:", history[-1][1])
 ! `git push --force` replaces what others have. On a shared branch, never.
 
 ? A bad commit is on `main`, and others have pulled it. What's right?
-
-- `git revert`: a new commit that undoes it
-
-* `git reset` and push with force
-* Delete the repository
-* Edit the old commit
-  = History that others have stays as it is. You add to it.
+* `git revert`: a new commit that undoes it
+- Delete the repository
+- Edit the old commit
+- `git reset` and push with force
+= History that others have stays as it is. You add to it.
 
 # 5
-
 tasks: pb-review-diff
-
-## 12 | Working on the same thing
-
+## 12 | Working on the Same Thing
 Git is on your machine, GitHub is where you meet. The way is always the same: branch, commits, **pull request**, review, merge.
 
 ```text
@@ -242,7 +217,6 @@ git push -u origin fix-late-orders
 Then open the pull request on GitHub: “I'd like to put this into main. Please look at it.”
 
 ### A request people like to read
-
 - **Small.** 100 lines get a careful look, 2,000 get “looks good”.
 - **Why** before what: “Orders after 18:30 UTC landed on the wrong day.”
 - How you checked it: the command, the numbers before and after, a picture.
@@ -258,16 +232,13 @@ for lines in (80, 450, 1900):
 Before you begin in the morning: `git switch main`, `git pull`, new branch. Most conflicts come from branches that live for weeks.
 
 ? Your request mixes a repair, renamed files and a new feature. What's best?
+* Three requests
+- One, to save time
+- Leave out the description
+- Push straight to main
+= A reviewer can't see the repair among 40 renamed files, and you can't take back one without the others.
 
-- Three requests
-
-* One, to save time
-* Push straight to main
-* Leave out the description
-  = A reviewer can't see the repair among 40 renamed files, and you can't take back one without the others.
-
-## 11 | Reviewing, and being reviewed
-
+## 11 | Reviewing, and Being Reviewed
 A review isn't an exam. It's a second pair of eyes for the things the first pair is blind to.
 
 Look in this order: **Does it do the right thing? What about empty, missing, twice? Is it tested? Can I understand it?** The names of variables come last, and a tool should take care of the commas.
@@ -291,24 +262,18 @@ print(average_per_day([{"amount": 100}, {"amount": 50}], 2))
 If it's your code: thank them, don't defend it at once, and answer each remark, with a change or a reason.
 
 ### Issues
-
 A good report holds what you did, what you expected, what happened, and the smallest example that shows it. Making that example finds the reason half of the time.
 
 ? What should a review look at first?
-
-- Whether it does the right thing, also in odd cases
-
-* The names
-* The spaces
-* How long it took
-  = A beautifully named function that counts refunds as sales is still wrong.
+* Whether it does the right thing, also in odd cases
+- The spaces
+- How long it took
+- The names
+= A beautifully named function that counts refunds as sales is still wrong.
 
 # 6
-
 tasks: pb-status-codes
-
-## 12 | Asking a server
-
+## 12 | Asking a Server
 Your browser, an app and your Python script all speak the same way: a **request** goes out, a **response** comes back. That's HTTP.
 
 ```text
@@ -338,16 +303,13 @@ print(parse_qs(urlparse(url).query))
 GET must be harmless: asking twice changes nothing. POST isn't. If your payment request gets no answer, was it paid or not? That's why good APIs let you send an **idempotency key**: the same key twice pays once.
 
 ? A POST for a payment timed out. What may you do?
+* Send it again with the same idempotency key
+- Send it again and hope
+- Switch to GET
+- Assume that it failed
+= The server may have done the work, and only the answer got lost.
 
-- Send it again with the same idempotency key
-
-* Send it again and hope
-* Assume that it failed
-* Switch to GET
-  = The server may have done the work, and only the answer got lost.
-
-## 11 | Reading the answer
-
+## 11 | Reading the Answer
 The first digit of the status tells you whose turn it is.
 
 - **2xx** fine. **3xx** look over there.
@@ -369,7 +331,6 @@ print((data["customer"] or {}).get("name", "unknown"))
 Note the last line: the key `customer` **is** there, and its value is null. `data.get("customer", {})` would give `None`, and `.get("name")` on that fails.
 
 ### Try it by hand first
-
 ```text
 curl -i https://api.github.com/zen
 ```
@@ -379,20 +340,15 @@ curl -i https://api.github.com/zen
 > The answer isn't always JSON. A proxy may send an HTML page with “502 Bad Gateway”. Check the status before you parse.
 
 ? You get a 429. What's the right reaction?
-
-- Wait, as long as `Retry-After` says, and try again
-
-* Try again at once, ten times
-* Change the request
-* Give up for good
-  = It means “too many requests”. Asking faster makes it worse.
+* Wait, as long as `Retry-After` says, and try again
+- Change the request
+- Give up for good
+- Try again at once, ten times
+= It means “too many requests”. Asking faster makes it worse.
 
 # 7
-
 tasks: pb-paginate
-
-## 12 | A call that survives bad days
-
+## 12 | A Call That Survives Bad Days
 A first try with `requests` is one line. In real use, three things are missing.
 
 ```py
@@ -436,16 +392,13 @@ print(call_with_patience(call))
 Waiting 1, 2, 4 seconds gives a tired server time to recover. Add a little chance, or a thousand clients all come back in the same second.
 
 ? What's the worst about a request without a timeout?
+* Your program can hang forever, without an error
+- It's refused
+- It returns half the data
+- It costs more
+= A crash can be seen. A script that waits all night looks as if it were working.
 
-- Your program can hang forever, without an error
-
-* It's refused
-* It costs more
-* It returns half the data
-  = A crash can be seen. A script that waits all night looks as if it were working.
-
-## 11 | Many pages, many calls
-
+## 11 | Many Pages, Many Calls
 APIs give 100 rows at a time and tell you how to get the next ones: a page number or, better, a **cursor**.
 
 ```run The server says next is None on page 1. Is the loop still right?
@@ -469,22 +422,17 @@ print(everything(pages.get))
 - **Several at once**: with `ThreadPoolExecutor(8)`, 100 slow calls take a tenth of the time, since your program mostly waits.
 
 ### Test without the internet
-
 Pass the function that fetches as an argument, as above. In a test, a dictionary plays the server: quick, free, and it can be as nasty as you like.
 
 ? Why save the raw answers before you parse them?
-
-- A mistake in parsing can then be repaired without calling again
-
-* It's faster
-* APIs demand it
-* JSON can't be parsed twice
-  = Calls cost time and money, and tomorrow the data may be gone.
+* A mistake in parsing can then be repaired without calling again
+- It's faster
+- JSON can't be parsed twice
+- APIs demand it
+= Calls cost time and money, and tomorrow the data may be gone.
 
 # 8
-
-## 12 | pytest in ten minutes
-
+## 12 | Pytest in Ten Minutes
 Put functions named `test_…` into files named `test_….py`, and run `pytest`. It finds them, runs them, and shows for each failure what was expected and what came.
 
 ```py test_prices.py
@@ -521,16 +469,13 @@ print("passed")
 - `pytest --lf` repeats only those that failed last time.
 
 ? Which test would you write first for a function that was just repaired?
+* One that fails with the old code
+- None, it works now
+- One with random numbers
+- One that prints the result
+= It proves the repair, and makes sure the mistake doesn't come back.
 
-- One that fails with the old code
-
-* One with random numbers
-* One that prints the result
-* None, it works now
-  = It proves the repair, and makes sure the mistake doesn't come back.
-
-## 12 | Tests for data and models
-
+## 12 | Tests for Data and Models
 Your code depends on a database, an API, today's date. In a test, replace them by something small and fixed.
 
 ```run Test what happens when the shop has no sales at all.
@@ -548,7 +493,6 @@ print("passed")
 A **fixture** in pytest prepares something for many tests: a small table, a temporary folder (`tmp_path`).
 
 ### What to test in ML
-
 You can't test that accuracy is 0.87. You can test:
 
 - the shape and the range of the output: chances between 0 and 1
@@ -558,18 +502,14 @@ You can't test that accuracy is 0.87. You can test:
 - that it beats the simplest baseline on a fixed small set
 
 ? Why pass today's date in as an argument?
-
-- The test can choose the day, and gives the same result every day
-
-* Python can't read the date in tests
-* It's faster
-* Dates are secret
-  = A test that uses the real date fails one day without any change to the code.
+* The test can choose the day, and gives the same result every day
+- Dates are secret
+- It's faster
+- Python can't read the date in tests
+= A test that uses the real date fails one day without any change to the code.
 
 # 9
-
-## 12 | Finding your way in strange code
-
+## 12 | Finding Your Way in Strange Code
 In your first job, you'll read ten lines for each one you write. Don't begin with the first file. Begin with a **question**: what happens when someone presses “Pay”?
 
 : Read the README and run it | If it doesn't run, that's your first finding.
@@ -591,21 +531,20 @@ def ship(order): return {**order, "price": order["price"] + 40} if order["city"]
 
 order = load()
 for step in (tax, ship):
-order = step(order)
-print(step.**name**, order)
-
-````
+    order = step(order)
+    print(step.__name__, order)
+```
 
 **Tests are the best guide**: they show how something is meant to be used, and they're never out of date.
 
 ? You need to understand a large project. What do you do first?
 * Run it, and follow one real case through it
+- Read only the comments
 - Read all files in order
 - Rewrite it
-- Read only the comments
 = One path from end to end teaches more than a hundred files read halfway.
 
-## 11 | Changing what you didn't write
+## 11 | Changing What You Didn't Write
 **Chesterton's fence**: if you find a fence across a road, don't take it away until you know why it's there. That odd `if city != "Pune"` cost somebody a night. Ask `git blame` before you delete it.
 
 : Make it visible | Write a test that shows what the code does today, right or wrong.
@@ -619,29 +558,23 @@ def old(amount):
 
 for amount in (1.005, 2.675, 10, 0):
     print(amount, "->", old(amount))
-````
+```
 
 ### Reading AI's code
-
 An assistant writes 200 lines in ten seconds, and they look good. They're strange code, like any other. Can you explain every line? Does the function it calls exist in your version? What happens with an empty list? What you hand in is yours, whoever typed it.
 
 > A question that took you 30 minutes should be asked, together with what you've tried. One that took you 2 minutes shouldn't yet.
 
 ? You find a strange special case with no comment. What now?
-
-- Look in the history why it's there
-
-* Delete it, the code gets shorter
-* Copy it elsewhere
-* Ignore it for good
-  = Most strange lines repair something that once really happened.
+* Look in the history why it's there
+- Ignore it for good
+- Copy it elsewhere
+- Delete it, the code gets shorter
+= Most strange lines repair something that once really happened.
 
 # 10 | Your Own Small Web Service | Put a function behind an address, and let others call it.
-
 tasks: pb-parse-env
-
-## 12 | A function with an address
-
+## 12 | A Function with an Address
 You've written a function that guesses a price. How can the app of a colleague use it? Give it an address: a small web service.
 
 ```py main.py
@@ -678,16 +611,13 @@ print(price({"area": "big"}))
 The class `Home` does that check for you. Whatever comes from outside is wrong until it's checked.
 
 ? Why does the service have `/health`?
+* So that other programs can ask whether it's alive
+- For the documentation
+- To warm up the model
+- FastAPI needs it
+= The platform asks it every few seconds and restarts the service if no answer comes.
 
-- So that other programs can ask whether it's alive
-
-* FastAPI needs it
-* For the documentation
-* To warm up the model
-  = The platform asks it every few seconds and restarts the service if no answer comes.
-
-## 11 | Online, and safe
-
+## 11 | Online, and Safe
 On your laptop, the service ends when you close it. A platform runs it for you: you give it your code or a container, and it gives you an address.
 
 - **Settings from outside**: port, keys, the address of the database. The same code runs everywhere.
@@ -716,10 +646,8 @@ print([guard(t) for t in (0, 5, 10, 15, 61)])
 ! `CORS: *`, no login and a paid AI key behind it: within a day, someone else is using your money. Put a login or at least a limit in front of everything that costs.
 
 ? Where should the model be loaded?
-
-- Once, when the service starts
-
-* In every request
-* In the browser
-* In `/health`
-  = Loading takes seconds. Each caller would wait for it, and memory would run out.
+* Once, when the service starts
+- In every request
+- In the browser
+- In `/health`
+= Loading takes seconds. Each caller would wait for it, and memory would run out.

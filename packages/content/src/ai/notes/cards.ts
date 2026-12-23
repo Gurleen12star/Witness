@@ -67,4 +67,16 @@ export const NOTE_CARDS: NoteCards = {
     {"number":9,"tasks":[],"lessons":[["ai-viz-9-l1","Draw the Doubt",12],["ai-viz-9-l2","Chances People Understand",11]]},
     {"number":10,"title":"A Chart Clinic","summary":"Bad charts on the table: what's wrong, and how to repair them.","tasks":[],"lessons":[["ai-viz-10-l1","Seven Charts to Repair",12],["ai-viz-10-l2","Before You Press Send",11]]},
   ],
+  ml: [
+    {"number":4,"tasks":["pb-confusion","pb-f1","pb-auc"],"lessons":[["ai-ml-4-l1","Accuracy Isn't Enough",13],["ai-ml-4-l2","Judging a Ranking",13]]},
+    {"number":5,"tasks":["pb-ridge-1d"],"lessons":[["ai-ml-5-l1","Learning by Heart",13],["ai-ml-5-l2","Holding Back",12]]},
+    {"number":6,"tasks":["pb-gini-split","pb-boost-stumps","pb-bag-vote"],"lessons":[["ai-ml-6-l1","Twenty Questions",13],["ai-ml-6-l2","Many Trees",13]]},
+    {"number":7,"tasks":["pb-knn-vote"],"lessons":[["ai-ml-7-l1","Ask the Neighbours",12],["ai-ml-7-l2","A Wide Street",13]]},
+    {"number":8,"tasks":["pb-kmeans-step"],"lessons":[["ai-ml-8-l1","Groups Without Names",13],["ai-ml-8-l2","What Doesn't Fit",12]]},
+    {"number":9,"tasks":["pb-kfold","pb-split-data"],"lessons":[["ai-ml-9-l1","One Object From Raw to Answer",13],["ai-ml-9-l2","Which Settings, and How Good Is It Really?",13]]},
+    {"number":10,"tasks":["pb-naive-bayes"],"lessons":[["ai-ml-10-l1","One in a Thousand",12],["ai-ml-10-l2","When 80% Should Mean 80%",12]]},
+    {"number":11,"tasks":[],"lessons":[["ai-ml-11-l1","Which Columns Does It Lean On?",12],["ai-ml-11-l2","Why Did It Say No to Me?",13]]},
+    {"number":12,"title":"Probabilities and Naive Bayes","summary":"Models that count: quick, small and still useful.","tasks":[],"lessons":[["ai-ml-12-l1","Counting Words",12],["ai-ml-12-l2","Models That Can Say How Likely the Data Is",11]]},
+    {"number":13,"title":"From Problem to Plan","summary":"Turning a wish into a model somebody uses.","tasks":["pb-mae-rmse","pb-r2","pb-baseline"],"lessons":[["ai-ml-13-l1","What Exactly Do We Predict?",12],["ai-ml-13-l2","The Smallest Thing That Works",11]]},
+  ],
 };

@@ -10,7 +10,7 @@ import { parseNotes } from "./parse.js";
 import { readNotes, renderNotes } from "./render.js";
 
 const notes = readNotes((course) => {
-  const file = new URL(`../../../notes/${course}.md`, import.meta.url);
+  const file = new URL(`../../../notes/${course}.txt`, import.meta.url);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 });
 const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));

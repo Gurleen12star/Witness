@@ -3,7 +3,7 @@ import { mixed } from "../drills/kit.js";
 import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } from "../kit.js";
 
 /**
- * Lesson notes are written as plain text in `packages/content/notes/<course>.md` and turned into
+ * Lesson notes are written as plain text in `packages/content/notes/<course>.txt` and turned into
  * lessons by `pnpm gen:ai`. One file holds one course:
  *
  *   # 4                         a module of the outline, by its number

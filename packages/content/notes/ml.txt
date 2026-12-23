@@ -1,0 +1,616 @@
+# 4
+tasks: pb-confusion pb-f1 pb-auc
+## 13 | Accuracy isn't enough
+Of 1,000 payments, 10 are fraud. A model that always says “fine” is right 99% of the time and finds nothing. So split the answers into four boxes: found, missed, false alarm, rightly left alone.
+
+$ precision = found ÷ (found + false alarms),  recall = found ÷ (found + missed)
+
+```run Raise the threshold to 0.8. Which of the two goes up?
+import numpy as np
+
+real = np.array([1, 1, 1, 0, 0, 0, 0, 0])
+score = np.array([0.95, 0.7, 0.3, 0.75, 0.4, 0.2, 0.1, 0.05])
+said = score >= 0.5
+found = (said & (real == 1)).sum()
+print("precision", round(found / said.sum(), 2), "recall", round(found / (real == 1).sum(), 2))
+```
+**Precision**: can I believe an alarm? **Recall**: do I find them all? You can nearly always buy one with the other by moving the threshold. Which one matters more is a question about the world: a missed cancer is worse than a second test; a blocked honest customer may be worse than a small fraud.
+
+~ threshold | Find the threshold that finds 90% of the ill | Precision against recall
+
+**F1** joins both into one number, and falls if either is poor. Use it when you really care about both equally, which is rarer than people think.
+
+? A spam filter must never lose a real mail. What do you watch?
+* Precision for spam
+- Recall for spam
+- Accuracy
+- The number of mails
+= A real mail in the spam folder is a false alarm. Precision counts those.
+
+## 13 | Judging a ranking
+Often you don't need yes or no, but an **order**: whom do we call first? Then judge the order itself.
+
+**AUC** has a simple meaning: take one real case and one other at random; how often does the real one have the higher score? 0.5 is guessing, 1 is perfect.
+
+```run Double all scores. Does the AUC change? Why?
+import numpy as np
+
+real = np.array([1, 1, 1, 0, 0, 0, 0, 0])
+score = np.array([0.95, 0.7, 0.3, 0.75, 0.4, 0.2, 0.1, 0.05])
+ones, zeros = score[real == 1], score[real == 0]
+wins = (ones[:, None] > zeros[None, :]).mean()
+print("AUC", round(wins, 2))
+top = np.argsort(-score)[:2]
+print("precision in the top 2:", real[top].mean())
+```
+
+- AUC looks at **all** thresholds, also those you'd never use. If your team can check 50 cases a day, the precision among the top 50 is what counts.
+- With very rare cases, AUC looks better than life feels. Then draw precision against recall.
+- For numbers instead of classes: **MAE** says how far off you usually are, **RMSE** punishes large misses.
+
+Whatever you choose, always put it beside a baseline: the most frequent class, yesterday's value, the rule in use today.
+
+? Your team can check 100 cases a day. Which number fits?
+* Precision and recall in the top 100
+- AUC
+- Accuracy
+- R²
+= What lies below place 100 is never looked at.
+
+# 5
+tasks: pb-ridge-1d
+## 13 | Learning by heart
+Give a student last year's exam with answers. They score 100% on it, and fail this year's. A model does the same: with enough freedom it learns the training rows by heart, noise included. That's **overfitting**. The opposite, too simple for the pattern, is **underfitting**.
+
+```run Which degree has the smallest error on new points? Try 2, 4 and 6 as well.
+import numpy as np
+
+rng = np.random.default_rng(1)
+f = lambda x: np.sin(2 * x)
+x, new = rng.uniform(0, 3, 15), rng.uniform(0, 3, 200)
+y, y_new = f(x) + rng.normal(0, 0.2, 15), f(new) + rng.normal(0, 0.2, 200)
+for degree in (1, 3, 11):
+    fit = np.polynomial.Polynomial.fit(x, y, degree)
+    print(degree, round(((fit(x) - y) ** 2).mean(), 3), round(((fit(new) - y_new) ** 2).mean(), 3))
+```
+The training error only ever falls as the model gets freer. The error on new points falls, and then rises.
+
+~ bias-variance | Find the degree with the smallest error on new points | Too simple, too free
+
+**Bias** is what's missing because the model is too simple. **Variance** is how much it changes when you give it other rows. More data cures variance and does nothing for bias.
+
+? Training error 2%, validation error 15%. What helps?
+* More data, a simpler model or more regularisation
+- A larger model
+- Training for longer
+- Fewer data
+= The gap says the model has learned things that hold only for the training rows.
+
+## 12 | Holding back
+You can leave the model free and make freedom **cost** something. Add a penalty for large weights to the loss: that's regularisation.
+
+$ loss = squared errors + strength × (sum of the squared weights)
+
+```run Set the strength to 0 and to 100. What happens to the weights?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(20, 5))
+X[:, 1] = X[:, 0] + rng.normal(0, 0.01, 20)       # two columns nearly the same
+y = 3 * X[:, 0] + rng.normal(0, 0.5, 20)
+for strength in (0, 1):
+    w = np.linalg.solve(X.T @ X + strength * np.eye(5), X.T @ y)
+    print(strength, w.round(1))
+```
+Without a penalty, the two twins get large weights of opposite sign that cancel each other. With a small one, they share the work.
+
+~ regularization | Turn it up until weights reach 0 | L1 and L2
+
+- **L2 (ridge)** makes all weights smaller.
+- **L1 (lasso)** sets some to exactly 0, and so chooses columns.
+- **Early stopping**, dropout, shallower trees and more data all do the same job in other ways.
+
+The strength isn't learned; you find it by cross-validation. And scale the columns first, or the penalty hits those with small units the hardest.
+
+? You have 500 columns and believe that about 10 matter. What do you try?
+* L1
+- L2
+- No penalty
+- A higher degree
+= L1 sets the others to 0. L2 would keep all 500, only smaller.
+
+# 6
+tasks: pb-gini-split pb-boost-stumps pb-bag-vote
+## 13 | Twenty questions
+A decision tree asks questions, one after the other: “Income above 40,000?” “Older than 30?” For each question it tries every column and every place to cut, and takes the one after which the two sides are the **purest**.
+
+$ Gini = 1 − Σ share² | 0 when all are the same, 0.5 for half and half
+
+```run Which cut is best? Try 25 and 45.
+import numpy as np
+
+age = np.array([18, 22, 27, 35, 41, 52])
+buys = np.array([0, 0, 1, 1, 1, 0])
+gini = lambda y: 1 - (y.mean() ** 2 + (1 - y.mean()) ** 2)
+for cut in (24, 38):
+    left, right = buys[age <= cut], buys[age > cut]
+    print(cut, round((len(left) * gini(left) + len(right) * gini(right)) / 6, 3))
+```
+
+~ tree-split | Move the cut until both sides are as pure as possible | One question of a tree
+
+Trees need no scaling, take numbers and categories, and can be explained to anyone. Their weakness: change three rows, and you may get quite another tree. A tree without a limit learns everything by heart, so limit its depth or the rows in a leaf.
+
+A tree also can't go beyond what it has seen. Trained on prices up to 90 lakh, it will never say 120.
+
+? Why don't trees need scaled columns?
+* They only ask whether a value is above a cut, and scaling keeps the order
+- They scale by themselves
+- They use only one column
+- They work with texts
+= 40,000 rupees or 0.4 lakh: the same people are on each side.
+
+## 13 | Many trees
+**Random forest**: grow hundreds of deep trees, each on other rows, with only some of the columns allowed at each question. Let them vote. Each one is nervous, but their mistakes differ, and averaging removes them.
+
+**Boosting**: grow small trees one after the other, each on what the others still get wrong. This is what wins on tables, as XGBoost, LightGBM or CatBoost.
+
+```run Set learning_rate to 1.0. What happens on the test?
+from sklearn.datasets import make_classification
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_classification(1500, 15, n_informative=6, flip_y=0.05, random_state=0)
+a, b, ya, yb = train_test_split(X, y, random_state=0)
+for model in (DecisionTreeClassifier(random_state=0), RandomForestClassifier(100, random_state=0),
+              GradientBoostingClassifier(learning_rate=0.1, random_state=0)):
+    print(type(model).__name__, round(model.fit(a, ya).score(b, yb), 3))
+```
+
+~ boosting | Add trees until it starts to learn the noise | One tree after another
+
+- A forest is hard to spoil: more trees never hurt.
+- Boosting can overfit: use a small learning rate, many trees, and stop when the validation score no longer gets better.
+
+> For tables with up to a million rows, start here. Neural networks rarely beat boosted trees on them.
+
+? What happens if you add 1,000 more trees to a random forest?
+* It gets slower, and hardly better or worse
+- It overfits badly
+- The training error rises
+- It turns into boosting
+= The average of more votes only gets steadier.
+
+# 7
+tasks: pb-knn-vote
+## 12 | Ask the neighbours
+kNN learns nothing in advance. For a new flat, it looks up the 5 most similar ones and takes their average price. For a class, they vote.
+
+```run Leave out the scaling. Who's the nearest neighbour now?
+import numpy as np
+
+people = np.array([[25, 30_000], [27, 90_000], [60, 31_000]])
+new = np.array([26, 32_000])
+scaled = (people - people.mean(axis=0)) / people.std(axis=0)
+new_scaled = (new - people.mean(axis=0)) / people.std(axis=0)
+print("raw:", np.linalg.norm(people - new, axis=1).argmin())
+print("scaled:", np.linalg.norm(scaled - new_scaled, axis=1).argmin())
+```
+Without scaling, only income counts, and a 60-year-old is “most like” a 26-year-old.
+
+~ knn | Make k larger until the border gets smooth | How many neighbours vote
+
+- **k = 1** follows every noisy point. **Large k** smooths everything away. Choose by cross-validation.
+- It's cheap to train and dear to use: each question looks through all rows. For millions of vectors, special indexes find *nearly* the nearest ones, quickly.
+- In many dimensions, everything is about equally far away, and “near” loses its meaning.
+
+That's the same search that finds similar texts for a chatbot, with vectors in place of age and income.
+
+? What happens to kNN if you add 200 useless columns?
+* Distances are drowned in noise, and it gets worse
+- Nothing, they're ignored
+- It gets better
+- It gets faster
+= Every column counts in the distance. kNN can't leave any out by itself.
+
+## 13 | A wide street
+Many lines may separate two groups. The **support vector machine** takes the one with the widest street on both sides. Only the points at the edge hold it up; you could remove all others, and nothing would change.
+
+~ svm-margin | Move a point that isn't on the edge | The widest street
+
+And if no line works? Go into another space. Points on a ring can't be cut off by a line, but add a third number, x² + y², and the outer ring is higher up: a flat cut does it.
+
+```run Print the largest score with kernel="linear" for the moons data as well.
+from sklearn.datasets import make_circles
+from sklearn.svm import SVC
+
+X, y = make_circles(300, noise=0.08, factor=0.4, random_state=0)
+print("a line:", SVC(kernel="linear").fit(X, y).score(X, y))
+print("with r²:", SVC(kernel="linear").fit([[a, b, a * a + b * b] for a, b in X], y).score([[a, b, a * a + b * b] for a, b in X], y))
+print("kernel:", SVC(kernel="rbf").fit(X, y).score(X, y))
+```
+The **kernel trick** is that you never work out the new numbers. An SVM only needs to know how similar two points are, and a kernel gives that directly.
+
+Two settings matter: `C`, how much a point on the wrong side costs, and `gamma`, how far one point's influence reaches. SVMs are strong with a few thousand rows, and slow with a million.
+
+? Which points decide where the border of an SVM lies?
+* Those at the edge of the street, the support vectors
+- All equally
+- The means of both groups
+- The first ones
+= Everything further away could be left out without changing the border.
+
+# 8
+tasks: pb-kmeans-step
+## 13 | Groups without names
+Nobody has told you which kinds of customers there are. **Clustering** looks for groups by itself. k-means needs only two steps, again and again: give each point to its nearest centre, move each centre to the middle of its points.
+
+```run Start with the centres [0.0] and [1.0]. Do you get the same groups?
+import numpy as np
+
+x = np.array([1.0, 2, 3, 10, 11, 12])
+centres = np.array([1.0, 3.0])
+for _ in range(5):
+    group = np.abs(x[:, None] - centres).argmin(axis=1)
+    centres = np.array([x[group == g].mean() for g in (0, 1)])
+print(group, centres)
+```
+
+~ kmeans | Press step until nothing moves | Assign, move, repeat
+
+- **Scale first**, as always when distances decide.
+- **The start matters**: run it several times and keep the best (`n_init`).
+- **How many groups?** The error always falls with more. Look for the point where it stops falling much, and ask whether you can *name* the groups.
+- It likes round groups of similar size. For snakes and rings, try DBSCAN.
+
+! k-means always finds groups, also in pure noise. A cluster is an idea to check, and not a discovery.
+
+? How do you best judge a clustering of customers?
+* By whether the groups are stable and useful for a decision
+- By accuracy
+- By the number of groups
+- By how nice the plot is
+= There's no right answer to compare with. Run it on half the data: do the same groups come back?
+
+## 12 | What doesn't fit
+Without labels, you can still ask: which rows are **unlike all others**? That finds broken sensors, odd bills, attacks.
+
+- **Far from everything**: the distance to the 5th neighbour is large.
+- **Easy to cut off**: an isolation forest cuts at random. A lonely point is alone after a few cuts.
+- **Hard to rebuild**: press the data through PCA or an autoencoder and back. What comes back badly wasn't normal.
+
+```run Add a second point close to the odd one: [8.2, 8.1]. Is it still found?
+import numpy as np
+from sklearn.ensemble import IsolationForest
+
+rng = np.random.default_rng(0)
+X = np.vstack([rng.normal(0, 1, (300, 2)), [[8.0, 8.0]]])
+score = IsolationForest(random_state=0).fit(X).score_samples(X)
+print("strangest row:", score.argmin(), X[score.argmin()])
+```
+
+Strange isn't bad. The largest order of the year is an anomaly too, and a good one. Somebody has to look at the first hundred and say which kind is worth an alarm. With these answers you have labels, and soon a normal classifier.
+
+### To look at
+**t-SNE** and **UMAP** draw high-dimensional data on a page. Neighbours stay neighbours. But the size of the clouds and the distance between them mean nothing: don't read them.
+
+? In a t-SNE picture, two clouds lie far apart. What does that tell you?
+* Little: distances between clouds can't be trusted
+- They're very different
+- One is an outlier
+- There are exactly two groups
+= t-SNE keeps the near neighbours and gives up the large distances.
+
+# 9
+tasks: pb-kfold pb-split-data
+## 13 | One object from raw to answer
+Fill gaps, scale, encode, choose, train: five steps, each learned from data. Do them by hand, and sooner or later one of them sees the test rows. A **pipeline** makes one object of them all.
+
+```run Do the selection inside the pipeline: make_pipeline(SelectKBest(k=20), LogisticRegression()).
+import numpy as np
+from sklearn.feature_selection import SelectKBest
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(size=(60, 5000)), rng.integers(0, 2, 60)     # pure noise
+best = SelectKBest(k=20).fit_transform(X, y)
+print("chosen on all rows:", cross_val_score(LogisticRegression(), best, y).mean().round(2))
+```
+There's nothing to find in this data, and the score is far above one half! The 20 columns were chosen with the help of the test rows. Inside a pipeline, the choice is repeated in each round without them, and the score falls back to about 0.5.
+
+That mistake has been printed in scientific papers. A pipeline makes it nearly impossible.
+
+? Where does the choice of columns belong?
+* Inside the pipeline, so each fold chooses anew
+- Before the split, once
+- After the test
+- In the database
+= Everything that learns from the labels has to happen without the test rows.
+
+## 13 | Which settings, and how good is it really?
+Depth 3 or 8? Strength 0.1 or 10? Try them with cross-validation. **Random search** beats a grid if you have many settings, since usually only two of them matter, and a grid wastes its tries on the others.
+
+```run Give it 40 tries. How much better does it get?
+from scipy.stats import loguniform
+from sklearn.datasets import load_breast_cancer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import RandomizedSearchCV, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_breast_cancer(return_X_y=True)
+a, b, ya, yb = train_test_split(X, y, random_state=0, stratify=y)
+search = RandomizedSearchCV(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)),
+                            {"logisticregression__C": loguniform(1e-3, 1e2)}, n_iter=10, random_state=0)
+search.fit(a, ya)
+print(round(search.best_score_, 3), "in the search,", round(search.score(b, yb), 3), "on the test")
+```
+
+The best score of a search is a little too good: it's the luckiest of many. Only the test set, used once, tells the truth.
+
+: Baseline | The simplest thing that could work.
+: One good model with default settings | Often 95% of the way.
+: Look at its mistakes | They tell you which column is missing.
+: Then tune | It brings the last few points.
+
+? What should you do before a large search over settings?
+* Look at the mistakes of a simple model
+- Buy a GPU
+- Choose the largest model
+- Drop the baseline
+= A missing column can't be tuned away.
+
+# 10
+tasks: pb-naive-bayes
+## 12 | One in a thousand
+With 0.1% fraud, a model can ignore it all and hardly lose. Here's what helps, in this order.
+
+1. **The right measure**: precision and recall, or money. Never accuracy.
+2. **The right threshold**: 0.5 is a habit and not a law.
+3. **Weights**: a missed fraud counts 100 times.
+4. **Fewer of the many, or more of the few**: resampling, on the training rows only.
+
+```run Use class_weight="balanced" with the threshold 0.5. Compare it with moving the threshold.
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+X, y = make_classification(20000, 10, weights=[0.98], random_state=2, flip_y=0.002)
+a, b, ya, yb = train_test_split(X, y, stratify=y, random_state=0)
+p = LogisticRegression().fit(a, ya).predict_proba(b)[:, 1]
+for t in (0.5, 0.1):
+    said = p >= t
+    print(t, "recall", round(said[yb == 1].mean(), 2), "precision", round(yb[said].mean(), 2))
+```
+
+~ class-imbalance | Find rare cases without drowning in false alarms | Rare events
+
+! SMOTE before the split puts copies of the test rows' neighbours into training. The score shines, and the model doesn't.
+
+Weights and resampling have a price: the chances that come out are no longer true. A “60%” may really be 3%. If you need real chances, move the threshold instead.
+
+? You double the fraud rows before splitting into train and test. What's the result?
+* The same row can be on both sides, and the score is too good
+- A better model
+- A slower model
+- Nothing changes
+= First split, then resample only the training part.
+
+## 12 | When 80% should mean 80%
+A doctor sees “risk 30%” and plans with it. So it should come true in about 3 of 10 such cases. That's **calibration**. Good ranking doesn't promise it.
+
+```run Look at the row with the largest gap. Is the model too sure or too careful?
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
+
+X, y = make_classification(6000, 20, n_informative=3, n_redundant=12, random_state=1)
+a, b, ya, yb = train_test_split(X, y, random_state=0)
+p = GaussianNB().fit(a, ya).predict_proba(b)[:, 1]
+for low in (0.0, 0.2, 0.4, 0.6, 0.8):
+    box = (p >= low) & (p <= low + 0.2)
+    print(f"says {p[box].mean():.2f}, comes true {yb[box].mean():.2f}, {box.sum()} times")
+```
+Naive Bayes counts the same hint several times, and so it's far too sure of itself: most cases sit at the ends.
+
+~ calibration | Bend the curve back to the diagonal | Promised against real
+
+Repair: on rows the model hasn't seen, learn a small function from “says” to “comes true” (`CalibratedClassifierCV`). The order stays, so the AUC does as well.
+
+### From chance to decision
+If a miss costs 100 and a false alarm 1, act as soon as the chance is above 1 ÷ 101, about 1%. That simple rule only works with honest chances.
+
+? Two models have the same AUC. Why might you still prefer one?
+* Its chances come true, so you can plan with them
+- It has more columns
+- It's newer
+- AUC says everything
+= AUC only knows the order. 0.51 and 0.99 for all cases may give the same AUC as honest numbers.
+
+# 11
+tasks:
+## 12 | Which columns does it lean on?
+Shuffle one column and see how much worse the model gets. If it doesn't care, the column wasn't used. That's **permutation importance**. It works for every model.
+
+```run Remove the column "copy". What happens to the importance of "real"?
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import permutation_importance
+
+rng = np.random.default_rng(0)
+real = rng.normal(size=800)
+X = np.column_stack([real, real + rng.normal(0, 0.05, 800), rng.normal(size=800)])
+y = 3 * real + rng.normal(0, 0.3, 800)
+model = RandomForestRegressor(50, random_state=0).fit(X[:600], y[:600])
+result = permutation_importance(model, X[600:], y[600:], random_state=0)
+for name, value in zip(["real", "copy", "noise"], result.importances_mean):
+    print(name, round(value, 2))
+```
+Two columns that say the same share the credit, and each looks less important than it is. Look at groups of such columns together.
+
+- Measure on **new** rows. On training rows, noise learned by heart looks important as well.
+- Trees come with a built-in importance. It prefers columns with many different values, so don't rely on it.
+
+! Important for the **model** isn't the cause in the **world**. The model leans on umbrellas to predict rain.
+
+? “Number of support calls” is the most important column for leaving customers. Should you answer fewer calls?
+* No: calls are a sign of trouble, and not its cause
+- Yes
+- Yes, but slowly
+- The model is wrong
+= People who are unhappy call, and people who are unhappy leave.
+
+## 13 | Why did it say no to me?
+A person who's refused a loan wants to know about **their** case. SHAP shares the distance between the usual answer and this one among the columns, fairly: each gets its average effect over all orders in which columns could be revealed.
+
+```run Give Asha a debt of 0. What's her largest reason now?
+from itertools import permutations
+
+usual = {"income": 40, "debt": 10, "age": 35}
+asha = {"income": 30, "debt": 30, "age": 25}
+score = lambda p: 2 * p["income"] - 3 * p["debt"] + (10 if p["age"] > 30 and p["income"] > 35 else 0)
+
+share = dict.fromkeys(asha, 0)
+orders = list(permutations(asha))
+for order in orders:
+    now = dict(usual)
+    for name in order:
+        before = score(now)
+        now[name] = asha[name]
+        share[name] += (score(now) - before) / len(orders)
+print(score(usual), "->", score(asha), {name: round(value, 1) for name, value in share.items()})
+```
+The shares add up exactly to the difference. For real models, the `shap` library does it quickly.
+
+What people can **use** is another form: “With 10,000 less debt, the answer would have been yes.” That's a counterfactual. Only name things they can change: “be older” helps nobody.
+
+> If you need to explain every answer, start with a model that explains itself: a small tree, or a regression with few columns. Often it loses less than a point.
+
+? What do SHAP values of one case add up to?
+* The difference between this answer and the usual one
+- 1
+- The accuracy
+- 100%
+= They share out exactly what makes this case different.
+
+# 12 | Probabilities and Naive Bayes | Models that count: quick, small and still useful.
+## 12 | Counting words
+“Win money now!” Spam? Count how often each word comes in spam and in good mail, and multiply the chances. That treats words as if they had nothing to do with each other, which is false: hence **naive** Bayes. It works surprisingly well, since only the winner matters and not the exact chance.
+
+```run Classify "see you now". Then set the +1 to +0 and see what breaks.
+from collections import Counter
+from math import log
+
+spam, good = "win money win now".split(), "see you at lunch now".split()
+words = set(spam + good)
+
+def score(text, bag, share):
+    counts = Counter(bag)
+    return log(share) + sum(log((counts[w] + 1) / (len(bag) + len(words))) for w in text.split() if w in words)
+
+for text in ("win now", "lunch at two"):
+    print(text, "->", "spam" if score(text, spam, 0.5) > score(text, good, 0.5) else "good")
+```
+
+- **+1** (smoothing): a word that never came in spam would otherwise make the whole chance 0.
+- **Logs**: a hundred small chances multiplied are 0 for a computer.
+
+It trains in one pass, in milliseconds, and is happy with 50 examples. Take it as a baseline for every text problem: you'll be surprised how often the big model wins by only two points.
+
+? What's “naive” about naive Bayes?
+* It treats the words as independent of each other
+- It ignores the classes
+- It uses few data
+- It can't handle numbers
+= “New” and “Delhi” come together, but the model counts them as two separate hints.
+
+## 11 | Models that can say how likely the data is
+Logistic regression learns the **border** between classes. Naive Bayes learns how **each class looks**. The first is called discriminative, the second generative.
+
+```run Ask for a height of 230. What does the model say, and what's the density?
+import numpy as np
+
+rng = np.random.default_rng(0)
+women, men = rng.normal(160, 7, 500), rng.normal(174, 7, 500)
+
+def density(x, group):
+    m, s = group.mean(), group.std()
+    return np.exp(-((x - m) ** 2) / (2 * s * s)) / (s * np.sqrt(2 * np.pi))
+
+for x in (165, 180):
+    a, b = density(x, women), density(x, men)
+    print(x, "man with", round(b / (a + b), 2), "| how usual:", round(a + b, 4))
+```
+With 230 cm, the border says “a man, 100%”. The second number says “I've never seen anything like it”. That's what generative models can do: notice that a question makes no sense.
+
+- **Few data**: generative models learn quicker.
+- **Much data**: the direct way to the border usually ends up better.
+- **Missing values**: naive Bayes just leaves the word out.
+
+Large language models are generative too: they learn how text looks, one word after the other.
+
+? Which kind of model can notice that an input looks like nothing it knows?
+* One that models how the data itself looks
+- One that only learns the border
+- Every model
+- None
+= A border has a side for each point, however absurd the point is.
+
+# 13 | From Problem to Plan | Turning a wish into a model somebody uses.
+tasks: pb-mae-rmse pb-r2 pb-baseline
+## 12 | What exactly do we predict?
+“Use AI against customers leaving.” Before any model, answer five questions.
+
+: What do we do with the answer? | Call the 200 most at risk each week.
+: What's the target? | No order in the next 60 days, seen from Monday morning.
+: For whom, and when? | Active customers, once a week.
+: What do we know then? | Everything up to Sunday night, nothing later.
+: How do we know that it helped? | Half of the 200 aren't called. Compare after 60 days.
+
+```run Change the window to 30 days. How many are "leaving" now, though they'd have come back?
+import numpy as np
+
+rng = np.random.default_rng(0)
+pause = rng.exponential(25, 10_000)        # days until the next order
+for window in (30, 60, 90):
+    print(window, "days:", f"{(pause > window).mean():.0%} count as gone")
+```
+Nearly a third pause for more than a month and still come back. With a window of 30 days, you'd learn to predict rhythm and not farewell.
+
+The target is where most projects go wrong, and it takes an hour with the right people to get it right.
+
+? Who should help to define the target?
+* The people who'll act on the prediction
+- Nobody, it's in the data
+- The model
+- Only the data team
+= They know what “gone” means, and what they can still change.
+
+## 11 | The smallest thing that works
+Before the model: what would a **rule** do? “Call those without an order for 40 days.” It takes an afternoon, and it's the bar you have to clear.
+
+```run Let the model find 60% in the top 200. What are the extra calls worth in a year?
+calls, value, base = 200, 3000, 0.10          # calls a week, rupees for each customer kept, luck
+save = 0.15                                    # share of real leavers a call keeps
+for name, hit in [("random", base), ("rule", 0.35), ("model", 0.45)]:
+    print(f"{name:7} {calls * hit * save * value:8,.0f} rupees a week")
+```
+The rule brings most of it. The model adds a little more, and has to be built, watched and explained. Is it worth it? Here, yes: 9,000 rupees a week. For a shop a tenth as large, no.
+
+### Say how it can fail
+- Labels come late: after 60 days. Until then, you're flying blind.
+- As soon as you act on the predictions, the data changes: whom you call doesn't leave.
+- Somebody has to own it in a year's time.
+
+> Write the page before you write code: the decision, the target, the baseline, the measure, the risk. If you can't fill it in, that's the finding.
+
+? The rule reaches 35% and your model 36%. What do you recommend?
+* Keep the rule
+- Launch the model, it's better
+- Train a larger one at once
+- Hide the comparison
+= One point rarely pays for a model that has to be looked after for years.

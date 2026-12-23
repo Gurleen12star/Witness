@@ -1,9 +1,6 @@
 # 4
-
 tasks: pb-safe-number
-
-## 12 | A CSV file is only text
-
+## 12 | A CSV File Is Only Text
 A **CSV** file looks like a table when Excel opens it. On disk it's a text file: one line for a row, commas between the cells. Python hands you that text, and it's your job to turn it into rows.
 
 You could cut each line at the commas. It works until somebody lives in `"Pune, Maharashtra"`: that cell holds a comma itself, so it stands in quotes, and `split(",")` cuts it in two. The `csv` module knows these rules.
@@ -23,7 +20,6 @@ print(type(rows[0]["marks"]))
 Two things surprise beginners. Every value is **text**, also the marks. And an empty cell is an empty text, not `None`. So the first step after reading is always the same: turn each column into the type it should have, and decide what an empty cell means.
 
 ### Open files so that they're closed again
-
 ```py
 with open("students.csv", newline="", encoding="utf-8") as file:
     rows = list(csv.DictReader(file))
@@ -32,16 +28,13 @@ with open("students.csv", newline="", encoding="utf-8") as file:
 `with` closes the file even if something in the block fails. `encoding="utf-8"` matters as soon as a name holds a letter such as é or अ: without it, Windows guesses, and guesses wrong.
 
 ? Why does `rows[0]["marks"] + 1` fail right after reading a CSV file?
+* The marks are text until you turn them into numbers
+- CSV files can't hold numbers
+- DictReader returns tuples
+- The file is already closed
+= A CSV file has no types. Write `int(row["marks"])`, and decide what to do when the cell is empty.
 
-- The marks are text until you turn them into numbers
-
-* DictReader returns tuples
-* The file is already closed
-* CSV files can't hold numbers
-  = A CSV file has no types. Write `int(row["marks"])`, and decide what to do when the cell is empty.
-
-## 11 | JSON: data with a shape
-
+## 11 | JSON: Data with a Shape
 A table is flat. An order isn't: it has a customer, and a **list** of things, each with a price. JSON writes such data as dictionaries and lists in each other, and nearly every web API speaks it.
 
 ```run Print the total of the order: the sum of price × count over its items.
@@ -58,7 +51,6 @@ print(json.dumps(order["items"][0], indent=2))
 `loads` reads from a text, `load` from a file; `dumps` and `dump` write. JSON knows only six kinds of value: text, number, true/false, null, list and object. A date has to travel as text, and a tuple comes back as a list.
 
 ### Making it flat
-
 A model wants rows. So a nested order becomes one row for each item, with the order's id repeated:
 
 ```run Add the customer's name to each row.
@@ -73,20 +65,15 @@ Order 8 has vanished: no items, no rows. That's right for “what was sold”, a
 ! Use `data.get("phone")` for fields that may be missing. `data["phone"]` stops your program at the first person without one.
 
 ? You flatten orders into one row for each item. Which question can you no longer answer?
-
-- How many orders had no items
-
-* Which item sells most
-* What the average price is
-* How many items were sold
-  = Orders without items leave no row. Before you flatten, ask what a row will stand for.
+* How many orders had no items
+- What the average price is
+- How many items were sold
+- Which item sells most
+= Orders without items leave no row. Before you flatten, ask what a row will stand for.
 
 # 5
-
 tasks: pb-merge-intervals
-
-## 11 | Fail loudly
-
+## 11 | Fail Loudly
 The worst mistake isn't the one that stops your program. It's the one that doesn't: the average is worked out, saved, and shown to your boss, and it's wrong because three marks were −1.
 
 So check what you believe about the data, and stop when it isn't true.
@@ -106,7 +93,6 @@ print(average([82, 67, 91]))
 `raise` stops the function and tells the caller why. A good message names the value: “A mark of −1 can't be right” saves ten minutes of searching.
 
 ### Catch only what you can repair
-
 ```run What happens with "n/a"? And if you catch nothing?
 def to_number(text):
     try:
@@ -122,32 +108,28 @@ Catch **one kind** of error, in **one line** where you expect it, and only if yo
 > `assert` is for things that can only be wrong if your own code is wrong. For bad data from outside, use `raise`: asserts can be switched off.
 
 ? A loading script wraps everything in `try: … except: pass`. What's the danger?
+* It hides every problem, also those you never thought of
+- It makes the script slow
+- Python doesn't allow it
+- It stops at the first error
+= The script always “succeeds”, and one day the table is empty. Let unknown errors through.
 
-- It hides every problem, also those you never thought of
-
-* It makes the script slow
-* Python doesn't allow it
-* It stops at the first error
-  = The script always “succeeds”, and one day the table is empty. Let unknown errors through.
-
-## 12 | Tests: proof that it still works
-
+## 12 | Tests: Proof That It Still Works
 You try a function by hand, it works, you go on. Next month you change it. Does the old case still work? A **test** is that trial by hand, written down so the computer repeats it.
 
 ```run Break `price` on purpose, for example with `>` in place of `>=`. Which test notices?
 def price(total):
-"""10% off from 500 rupees on."""
-return total * 0.9 if total >= 500 else total
+    """10% off from 500 rupees on."""
+    return total * 0.9 if total >= 500 else total
 
 def test_price():
-assert price(100) == 100
-assert price(500) == 450
-assert price(0) == 0
+    assert price(100) == 100
+    assert price(500) == 450
+    assert price(0) == 0
 
 test_price()
 print("All fine")
-
-````
+```
 
 The best test sits **at the edge**. With 100 and 1,000 you'd never notice whether 500 itself gets the discount. For every rule, test the last value on one side and the first on the other, and then the strange ones: nothing, one, negative, missing.
 
@@ -157,34 +139,29 @@ The best test sits **at the edge**. With 100 and 1,000 you'd never notice whethe
 ```py
 import math
 assert math.isclose(0.1 + 0.2, 0.3)
-````
+```
 
 : Arrange | Make the smallest input that shows the case.
 : Act | Call the function once.
 : Assert | Compare with an answer you worked out by hand, never with what the function just gave you.
 
 ? Which test finds the most mistakes in “free delivery from ₹500 on”?
-
-- One with 499 and one with 500
-
-* One with 1,000
-* Ten random large values
-* One with 0
-  = Mistakes live at the edge, where `>` and `>=` differ.
+* One with 499 and one with 500
+- One with 0
+- Ten random large values
+- One with 1,000
+= Mistakes live at the edge, where `>` and `>=` differ.
 
 # 6
-
 tasks: pb-memoize
-
-## 12 | A class is a kind of thing
-
+## 12 | A Class Is a Kind of Thing
 A dictionary holds data. As soon as the data can also **do** something, a class keeps both together: what it knows and what it can do.
 
 ```run Give Account a method `spend(amount)` that refuses to go below 0.
 class Account:
-def **init**(self, owner, balance=0):
-self.owner = owner
-self.balance = balance
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
 
     def add(self, amount):
         self.balance += amount
@@ -194,8 +171,7 @@ b = Account("Dev")
 a.add(50)
 print(a.owner, a.balance)
 print(b.owner, b.balance)
-
-````
+```
 
 `Account` is the plan, `a` and `b` are two things built from it. `__init__` runs when one is built. `self` is “this one here”: `a.add(50)` really calls `Account.add(a, 50)`.
 
@@ -212,21 +188,18 @@ class MeanModel:
 
 model = MeanModel().fit([1, 2, 3], [10, 21, 29])
 print(model.rate, model.predict([4]))
-````
+```
 
 ! Never write `def __init__(self, items=[])`. That one list is made once and shared by all objects. Use `items=None` and make the list inside.
 
 ? What is `self` in a method?
+* The object the method was called on
+- The first argument you pass by hand
+- The class
+- A global variable
+= `a.add(50)` puts `a` in as `self`. That's how one method serves every account.
 
-- The object the method was called on
-
-* The class
-* A global variable
-* The first argument you pass by hand
-  = `a.add(50)` puts `a` in as `self`. That's how one method serves every account.
-
-## 10 | Dataclasses: a row with a name
-
+## 10 | Dataclasses: A Row with a Name
 Most small classes only hold a few fields. A **dataclass** writes `__init__`, a readable print and the comparison for you.
 
 ```run Add a field `city` with the default "Pune". Must it come last?
@@ -234,19 +207,18 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Student:
-name: str
-marks: int
-passed: bool = False
+    name: str
+    marks: int
+    passed: bool = False
 
 s = Student("Asha", 82, True)
 print(s)
 print(s == Student("Asha", 82, True))
 try:
-s.marks = 100
+    s.marks = 100
 except Exception as error:
-print(type(error).**name**)
-
-````
+    print(type(error).__name__)
+```
 
 `frozen=True` makes it unchangeable, so nobody edits a row behind your back, and it can be a key in a dictionary. To change one, make a copy: `replace(s, marks=90)`.
 
@@ -256,14 +228,14 @@ print(type(error).**name**)
 
 ? You load settings with five known fields and pass them through your program. What fits best?
 * A frozen dataclass
-- A list of five values
 - Five global variables
+- A list of five values
 - A DataFrame with one row
 = Fields get names and types, a wrong name fails at once, and nobody can change them on the way.
 
 # 7
 tasks: pb-chunk-stream pb-running-total
-## 12 | One at a time
+## 12 | One at a Time
 `rows = file.readlines()` puts the whole file into memory. For 200 MB of logs that's unpleasant, for 200 GB impossible. A **generator** hands out one value, waits, and goes on where it stopped.
 
 ```run Add print("made", n) before the yield. When is each number made?
@@ -277,12 +249,11 @@ for n in numbers(3):
     print(n)
 
 print(sum(numbers(1_000_000)))
-````
+```
 
 The million numbers were never in memory together. `yield` gives one out and freezes the function; the next round of the loop thaws it.
 
 ### Pipes
-
 Generators plug into each other, and each line flows through all of them before the next is read:
 
 ```run Keep only amounts of 100 or more.
@@ -303,16 +274,13 @@ print(sum(amounts(rows(lines))))
 ! A generator is used up after one pass. The second `sum(gen)` gives 0, without any error. If you need the values twice, make a list or make a new generator.
 
 ? `g = (x * x for x in range(3))`. What does `sum(g), sum(g)` give?
+* 5 and 0
+- 0 and 5
+- An error
+- 5 and 5
+= The first sum uses the generator up. The second finds nothing left.
 
-- 5 and 0
-
-* 5 and 5
-* 0 and 5
-* An error
-  = The first sum uses the generator up. The second finds nothing left.
-
-## 10 | Tools for streams
-
+## 10 | Tools for Streams
 The `itertools` module holds ready-made pipes. Three you'll use often:
 
 ```run Get the first five even squares from an endless stream.
@@ -331,20 +299,15 @@ print(list(islice(squares, 4)))
 Training a network works the same way: the data loader is a generator of batches. It reads the next few pictures while the model learns from the last ones, so a data set may be far larger than your memory.
 
 ? Where does the memory go in `max([len(line) for line in file])`?
-
-- Into a list of all lengths, though only one is needed at a time
-
-* Into the file
-* Nowhere, it's a stream
-* Into the largest line only
-  = Drop the square brackets: `max(len(line) for line in file)` keeps one length at a time.
+* Into a list of all lengths, though only one is needed at a time
+- Into the file
+- Nowhere, it's a stream
+- Into the largest line only
+= Drop the square brackets: `max(len(line) for line in file)` keeps one length at a time.
 
 # 8
-
 tasks: pb-group-rows pb-top-words
-
-## 11 | Names that explain the data
-
+## 11 | Names That Explain the Data
 Code is written once and read twenty times, mostly by you, three months later. Compare:
 
 ```py Before
@@ -371,16 +334,13 @@ Nothing got cleverer. The names carry the meaning, and a question appears by its
 > Replace numbers that appear from nowhere by a name: `if share > 0.35` becomes `if share > MOST_MISSING`.
 
 ? Which name tells a reader the most?
+* `delivery_minutes`
+- `tmp_list`
+- `data2`
+- `val`
+= It says what's in it and in which unit. `data2` only says that there was a `data1`.
 
-- `delivery_minutes`
-
-* `data2`
-* `val`
-* `tmp_list`
-  = It says what's in it and in which unit. `data2` only says that there was a `data1`.
-
-## 11 | Type hints
-
+## 11 | Type Hints
 A type hint says what goes in and what comes out:
 
 ```run Call it with a text in place of a list. Does Python complain?
@@ -409,20 +369,15 @@ A `TypedDict` names the keys of a dictionary, and a `Literal` allows only certai
 Where are hints worth it? On every function that others call. Inside a function of five lines, they're only noise.
 
 ? A function is hinted `-> int` but returns a text. What happens when you run it?
-
-- It runs; only a checker such as mypy complains
-
-* Python stops with a TypeError
-* The text becomes a number
-* The function returns None
-  = Hints are notes, not guards. Run a checker, or test the value yourself when it comes from outside.
+* It runs; only a checker such as mypy complains
+- Python stops with a TypeError
+- The text becomes a number
+- The function returns None
+= Hints are notes, not guards. Run a checker, or test the value yourself when it comes from outside.
 
 # 9
-
 tasks: pb-sliding-window
-
-## 12 | Why loops are slow for numbers
-
+## 12 | Why Loops Are Slow for Numbers
 A Python list doesn't hold numbers. It holds **addresses** of number objects that lie anywhere in memory, each with its type and its bookkeeping. For every `a + b`, Python looks up both, asks what they are, finds the right addition, and makes a new object.
 
 A NumPy array holds the bare numbers side by side, all of one type. One order goes out, “add these two blocks”, and fast machine code does the rest, several numbers at a time.
@@ -446,20 +401,16 @@ print(f"The loop took {loop / fast:.0f} times as long")
 ```
 
 ### Say what, not how
-
 Thinking in vectors means saying the whole step at once. Not “for each student, subtract the mean”, but “marks minus their mean”. It's shorter, faster, and closer to the maths.
 
 ? What makes `array * 2` quicker than a loop over a list?
+* The numbers lie side by side, and one piece of machine code handles them all
+- NumPy uses fewer digits
+- Lists can't be multiplied
+- NumPy skips some of them
+= The work per number shrinks from dozens of steps to about one.
 
-- The numbers lie side by side, and one piece of machine code handles them all
-
-* NumPy skips some of them
-* NumPy uses fewer digits
-* Lists can't be multiplied
-  = The work per number shrinks from dozens of steps to about one.
-
-## 12 | From loop to vector
-
+## 12 | From Loop to Vector
 Most loops over numbers have one of four shapes, and each has its vector form.
 
 ```run Give 5 bonus marks to everybody below 50, without a loop.
@@ -478,26 +429,20 @@ print(marks.mean(), marks.max())         # boil down to one
 - **Boil down**: `sum`, `mean`, `max`, with `axis` for tables.
 
 ### When a loop is right
-
 If each step needs the result of the one before, as in a bank balance with a limit, there's no simple vector form. Then a plain loop is honest and clear. And for 200 rows, speed doesn't matter at all: write what's easiest to read.
 
 ~ growth | Find where the slow line leaves the fast one behind | How the work grows with the number of rows
 
 ? Which of these is hard to write without a loop?
-
-- A balance that may never fall below 0 after each payment
-
-* Doubling every price
-* Counting marks above 50
-* The mean of each column
-  = Each step depends on the last, cut-off balance. The other three treat every number by itself.
+* A balance that may never fall below 0 after each payment
+- Doubling every price
+- The mean of each column
+- Counting marks above 50
+= Each step depends on the last, cut-off balance. The other three treat every number by itself.
 
 # 10 | Python at Work: Paths, Dates and Logs | The small tools every data script needs around the actual work.
-
 tasks: pb-topo-order pb-flatten
-
-## 11 | Scripts others can run
-
+## 11 | Scripts Others Can Run
 A script that works on your laptop often holds `C:\Users\asha\data.csv`. On every other machine it fails. Three habits make it portable.
 
 ```run Change the folder to "reports" and add a second file name.
@@ -524,16 +469,13 @@ if __name__ == "__main__":
 ```
 
 ? Why `if __name__ == "__main__":`?
+* The code below runs only when the file is started, not when it's imported
+- It hides errors
+- Python needs it to find `main`
+- It makes the script faster
+= Tests and notebooks import your functions. Without the guard, the import would start the job.
 
-- The code below runs only when the file is started, not when it's imported
-
-* It makes the script faster
-* Python needs it to find `main`
-* It hides errors
-  = Tests and notebooks import your functions. Without the guard, the import would start the job.
-
-## 12 | Dates and logs
-
+## 12 | Dates and Logs
 Dates look easy until a day is missing. Let the library count.
 
 ```run How many days until 31 March 2027?
@@ -550,7 +492,6 @@ print(stamp.astimezone(india))
 Look at the last line: 18:30 in London's winter time is already **the next day** in India. Keep moments in UTC, and turn them into local time only when you show them, or your “sales per day” will be wrong at the edges.
 
 ### Logs instead of prints
-
 ```py
 import logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -563,10 +504,8 @@ A print is gone when the window closes. A log line has a time and a level, goes 
 ! Never log passwords, keys or people's phone numbers. Logs get copied everywhere.
 
 ? A nightly job counts orders per Indian day, but uses UTC dates. Which orders land on the wrong day?
-
-- Those between midnight and 5:30 in the morning, Indian time
-
-* None
-* All of them
-* Those around noon
-  = India is 5 h 30 min ahead. At 02:00 in Pune, it's still yesterday in UTC.
+* Those between midnight and 5:30 in the morning, Indian time
+- Those around noon
+- All of them
+- None
+= India is 5 h 30 min ahead. At 02:00 in Pune, it's still yesterday in UTC.
