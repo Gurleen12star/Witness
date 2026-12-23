@@ -79,4 +79,16 @@ export const NOTE_CARDS: NoteCards = {
     {"number":12,"title":"Probabilities and Naive Bayes","summary":"Models that count: quick, small and still useful.","tasks":[],"lessons":[["ai-ml-12-l1","Counting Words",12],["ai-ml-12-l2","Models That Can Say How Likely the Data Is",11]]},
     {"number":13,"title":"From Problem to Plan","summary":"Turning a wish into a model somebody uses.","tasks":["pb-mae-rmse","pb-r2","pb-baseline"],"lessons":[["ai-ml-13-l1","What Exactly Do We Predict?",12],["ai-ml-13-l2","The Smallest Thing That Works",11]]},
   ],
+  dl: [
+    {"number":4,"tasks":["pb-cosine-schedule","pb-momentum","pb-adam"],"lessons":[["ai-dl-4-l1","The Learning Rate Decides Nearly Everything",13],["ai-dl-4-l2","A Good Start, and Batches",12]]},
+    {"number":5,"tasks":["pb-tiny-autograd","pb-dense-forward"],"lessons":[["ai-dl-5-l1","Tensors and Their Memory",13],["ai-dl-5-l2","The Five Lines of Every Training",13]]},
+    {"number":6,"tasks":["pb-dropout-mask","pb-batchnorm","pb-clip-norm"],"lessons":[["ai-dl-6-l1","Teaching a Network to Be Modest",12],["ai-dl-6-l2","Keeping Numbers in Range",12]]},
+    {"number":7,"tasks":["pb-layer-shapes"],"lessons":[["ai-dl-7-l1","Small Windows, Shared Weights",13],["ai-dl-7-l2","Going Deep",12]]},
+    {"number":8,"tasks":["pb-rnn-step","pb-pad-batch"],"lessons":[["ai-dl-8-l1","Reading One Word at a Time",12],["ai-dl-8-l2","From One Sequence to Another",12]]},
+    {"number":9,"tasks":["pb-attention"],"lessons":[["ai-dl-9-l1","Attention: Asking and Answering",14],["ai-dl-9-l2","The Whole Block",13]]},
+    {"number":10,"tasks":[],"lessons":[["ai-dl-10-l1","Making Something New",13],["ai-dl-10-l2","Diffusion: From Noise to Picture",13]]},
+    {"number":11,"tasks":["pb-count-params","pb-grad-accumulate"],"lessons":[["ai-dl-11-l1","Where Do the Time and Memory Go?",12],["ai-dl-11-l2","Small Models That Know a Lot",12]]},
+    {"number":12,"title":"Debugging a Network","summary":"What to check, and in which order, when it doesn't learn.","tasks":["pb-gradient-check"],"lessons":[["ai-dl-12-l1","It Runs, and Learns Nothing",13],["ai-dl-12-l2","Read the Curves",12]]},
+    {"number":13,"title":"Graphs and Embeddings","summary":"Networks for people, molecules and things that are linked.","tasks":["pb-relu-net-grad","pb-backprop-neuron"],"lessons":[["ai-dl-13-l1","A Place for Everything",12],["ai-dl-13-l2","When Links Are the Data",13]]},
+  ],
 };

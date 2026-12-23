@@ -10,4 +10,5 @@ export const NOTE_FILES: Partial<Record<AiCourseId, () => Promise<{ LESSONS: Les
   data_analysis: () => import("./text/data_analysis.js"),
   data_viz: () => import("./text/data_viz.js"),
   ml: () => import("./text/ml.js"),
+  dl: () => import("./text/dl.js"),
 };

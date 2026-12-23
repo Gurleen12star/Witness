@@ -1,0 +1,633 @@
+# 4
+tasks: pb-cosine-schedule pb-momentum pb-adam
+## 13 | The learning rate decides nearly everything
+Too small, and training takes a week. Too large, and the loss jumps about or becomes NaN. If you can tune only one thing, tune this.
+
+```run Find the largest rate that still gets to the bottom. What happens just above it?
+def descend(rate, steps=30):
+    w = 5.0
+    for _ in range(steps):
+        w -= rate * 2 * w          # the slope of w²
+    return w
+
+for rate in (0.001, 0.1, 0.9, 1.1):
+    print(rate, f"{descend(rate):.3g}")
+```
+
+~ lr-schedule | Compare a fixed rate with one that warms up and falls | The rate over time
+
+- **Find it**: train a few hundred steps while the rate rises tenfold again and again. Take a value a little below the point where the loss stops falling.
+- **Warm up**: begin small for the first steps, while the weights are still random.
+- **Let it fall**: large steps to get into the valley, small ones to reach the bottom. A half cosine is a good default.
+
+**Momentum** remembers the direction of the last steps, so it rolls through small bumps and stops zigzagging. **Adam** also gives each weight its own step size. Start with AdamW and a rate of about 0.001, and 0.00001 to 0.0001 if you fine-tune a trained model.
+
+? The loss falls for 100 steps, then suddenly becomes NaN. What do you try first?
+* A smaller learning rate, or a warm-up
+- A larger network
+- More epochs
+- Another random seed
+= One step was too long and threw the weights far out. From there, numbers explode.
+
+## 12 | A good start, and batches
+Set all weights to 0, and all neurons of a layer compute the same, get the same slope, and stay the same forever. So start at random. But how large? If each layer makes the signal twice as large, 30 layers make it a billion times as large.
+
+```run Use 1 / np.sqrt(n) for tanh. Then try 0.5 as the size. What happens to the spread?
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 256
+for name, size in [("too small", 0.01), ("He", np.sqrt(2 / n)), ("too large", 0.3)]:
+    x = rng.normal(size=(100, n))
+    for _ in range(10):
+        x = np.maximum(0, x @ rng.normal(0, size, (n, n)))
+    print(f"{name:10} spread after 10 layers: {x.std():.3g}")
+```
+**He initialisation** picks the size so that the spread stays about the same through ReLU layers. Libraries do it by themselves; when you write your own layer, it's your job.
+
+### Batches
+One row at a time is a nervous walk, all rows at once a slow one. In between lie batches of 32 to 512: quick on a GPU, and a little noise, which even helps to leave poor valleys. If you double the batch, try to double the rate as well.
+
+? Why can't all weights start at 0?
+* All neurons of a layer would get the same slopes and never differ
+- The loss would be 0
+- Division by 0
+- It would be too fast
+= Randomness breaks the tie, so that neurons can specialise.
+
+# 5
+tasks: pb-tiny-autograd pb-dense-forward
+## 13 | Tensors and their memory
+A PyTorch **tensor** is a NumPy array with two extra talents: it can live on a GPU, and it can remember how it was made, so slopes can be worked out by themselves.
+
+```py
+import torch
+
+w = torch.tensor(3.0, requires_grad=True)
+loss = (2 * w - 10) ** 2
+loss.backward()
+print(w.grad)          # tensor(-16.)
+```
+`backward()` walks back along the memory and fills `.grad`. You don't write a single derivative.
+
+What happens inside? Every result remembers its parents and the slope towards each:
+
+```run Use w twice: loss = w * w. Is the slope right?
+class Num:
+    def __init__(self, value, parents=()):
+        self.value, self.parents, self.grad = value, parents, 0.0
+    def __mul__(self, other):
+        return Num(self.value * other.value, ((self, other.value), (other, self.value)))
+    def __add__(self, other):
+        return Num(self.value + other.value, ((self, 1.0), (other, 1.0)))
+    def back(self, slope=1.0):
+        self.grad += slope
+        for parent, local in self.parents:
+            parent.back(slope * local)
+
+w, x, b = Num(3.0), Num(2.0), Num(-10.0)
+miss = w * x + b
+loss = miss * miss
+loss.back()
+print(loss.value, w.grad)
+```
+
+! `.grad` is **added to**, not replaced. Forget `optimizer.zero_grad()`, and each step also carries all the old ones.
+
+? Why does PyTorch add to `.grad` instead of replacing it?
+* A weight used in several places needs the sum of all its slopes
+- It saves memory
+- It's a mistake kept for old code
+- To make steps larger
+= The chain rule adds up over all ways. The price is that you clear it before each step.
+
+## 13 | The five lines of every training
+```py
+model.train()
+for x, y in loader:
+    optimizer.zero_grad()            # 1 forget the old slopes
+    loss = loss_fn(model(x), y)      # 2 forward  3 how wrong?
+    loss.backward()                  # 4 slopes
+    optimizer.step()                 # 5 move the weights
+
+model.eval()
+with torch.no_grad():
+    ...                              # measure on data it hasn't seen
+```
+You'll write these lines for a tiny network and for a language model alike. Here's the same with NumPy only:
+
+```run Leave out the line that averages over the rows. What happens to the loss?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(200, 2))
+y = (X[:, 0] * X[:, 1] > 0).astype(float)           # XOR: no line can do it
+W, b, v, c = rng.normal(size=(2, 16)), np.zeros(16), rng.normal(size=16), 0.0
+for step in range(2001):
+    h = np.tanh(X @ W + b)
+    p = 1 / (1 + np.exp(-(h @ v + c)))
+    miss = (p - y) / len(y)
+    back = np.outer(miss, v) * (1 - h**2)
+    v -= h.T @ miss; c -= miss.sum(); W -= X.T @ back; b -= back.sum(axis=0)
+    if step % 1000 == 0:
+        print(step, "right:", ((p > 0.5) == y).mean())
+```
+
+Four mistakes cover most first evenings: no `zero_grad`; `train()` and `eval()` forgotten, so dropout is on while you measure; softmax in the model *and* in `CrossEntropyLoss`; model and data on different devices.
+
+? What does `CrossEntropyLoss` in PyTorch expect?
+* The raw scores: it does the softmax itself
+- Chances that add up to 1
+- The class with the highest score
+- One-hot predictions
+= Softmax twice still trains, only badly. It's a silent mistake.
+
+# 6
+tasks: pb-dropout-mask pb-batchnorm pb-clip-norm
+## 12 | Teaching a network to be modest
+A network with a million weights can learn 5,000 photos by heart. Hold it back:
+
+- **More data**, and if there's none, change what you have: flip, crop, a little noise.
+- **Weight decay**: each step pulls all weights a little towards 0.
+- **Dropout**: in each step, switch off some neurons at random. None can rely on a particular neighbour.
+- **Early stopping**: keep the weights from the best moment on the validation data.
+
+```run Set drop to 0.9. Does the average still come out right?
+import numpy as np
+
+rng = np.random.default_rng(0)
+x, drop = np.ones(100_000), 0.3
+mask = rng.random(x.size) >= drop
+print("mean in training:", round((x * mask / (1 - drop)).mean(), 2))
+print("mean in use:     ", x.mean())
+```
+Dividing by what stays keeps the average the same. So in use, simply nothing is dropped.
+
+~ dropout | Train with and without it and compare the gap | Neurons that take turns
+
+> First make the network overfit. If it can't learn even 50 rows by heart, something is broken, and holding it back won't help.
+
+? Validation loss is much higher than training loss. What is *not* a cure?
+* A larger learning rate for twice as long
+- More varied data
+- Weight decay
+- Stopping earlier
+= It fits the training data already too well. More of the same makes it worse.
+
+## 12 | Keeping numbers in range
+Deep in a network, the numbers of a layer drift: today around 0, tomorrow around 50. **Normalisation** brings them back to mean 0 and spread 1, and then lets the network choose a scale and a shift of its own.
+
+```run Normalise over axis=1 instead. Which of the two depends on the other rows?
+import numpy as np
+
+batch = np.array([[1.0, 200.0, 3.0], [3.0, 400.0, 5.0]])
+def norm(x, axis):
+    return ((x - x.mean(axis=axis, keepdims=True)) / (x.std(axis=axis, keepdims=True) + 1e-5)).round(2)
+print(norm(batch, axis=0))
+```
+
+- **Batch norm** works column by column over the batch. Good for pictures with large batches. In use, it takes the averages remembered from training, so `model.eval()` matters.
+- **Layer norm** works row by row. It doesn't care about the batch, so it's used in transformers, where texts differ in length.
+
+~ batch-norm | Switch it off and watch the layers drift | Numbers in range
+
+**Clipping** cuts the length of the whole gradient, if it's too long. It saves you from the one wild batch that ruins hours of training. For language models, it's always on.
+
+? You predict one single picture and get another answer in each batch. What did you forget?
+* `model.eval()`
+- `zero_grad()`
+- The softmax
+- Shuffling
+= In training mode, batch norm uses the mean of whoever is in the batch.
+
+# 7
+tasks: pb-layer-shapes
+## 13 | Small windows, shared weights
+A photo of 224 × 224 in colour has 150,000 numbers. A normal layer with 1,000 neurons would need 150 million weights, and a cat in the left corner would be a different thing from a cat in the right one.
+
+A **convolution** slides a small filter, say 3 × 3, over the picture. The same nine weights look everywhere. What's learned in one place holds in all.
+
+```run Turn the filter by 90°: [[1, 1, 1], [0, 0, 0], [-1, -1, -1]]. What does it find now?
+import numpy as np
+
+image = np.zeros((5, 6))
+image[:, 3:] = 1
+edge = np.array([[-1, 0, 1]] * 3)
+out = np.array([[(image[r:r + 3, c:c + 3] * edge).sum() for c in range(4)] for r in range(3)])
+print(out)
+```
+Nobody writes such filters by hand any more. The network learns them: edges in the first layer, corners and textures next, then eyes and wheels.
+
+$ size after = (n + 2·padding − kernel) ÷ stride + 1
+
+~ convolution | Slide the filter and watch the result grow | One filter, everywhere
+
+**Pooling** keeps the strongest value of each 2 × 2 block: half the size, and a little shift no longer matters.
+
+? A 3 × 3 layer takes 16 channels and gives 32. How many weights, without biases?
+* 3 · 3 · 16 · 32 = 4,608
+- 9
+- 3 · 3 · 32 = 288
+- It depends on the size of the picture
+= Each of the 32 filters looks at all 16 channels.
+
+## 12 | Going deep
+Deeper is better, people thought in 2014, and got stuck: a network with 56 layers was worse than one with 20, *even on the training data*. It wasn't overfitting, it couldn't be trained.
+
+The repair is one plus sign. Let each block learn only what to **add**: `out = x + block(x)`. If a block has nothing to say, it learns 0, and the signal walks through. That's a **residual network**.
+
+```run Remove the "+ x". What's left of the signal after 50 blocks?
+import numpy as np
+
+rng = np.random.default_rng(0)
+plain = skip = rng.normal(size=64)
+for _ in range(50):
+    W = rng.normal(0, 0.05, (64, 64))
+    plain = np.maximum(0, W @ plain)
+    skip = skip + np.maximum(0, W @ skip) * 0.1
+print(f"without: {np.abs(plain).mean():.1e}   with: {np.abs(skip).mean():.2f}")
+```
+The same plus sign stands in every transformer.
+
+### How you'll really use it
+Hardly anyone trains a vision network from zero. You take one that has seen a million photos, put a new last layer on it, and train that on your 500 pictures. ResNet, EfficientNet and ConvNeXt are good places to start; for large data sets, vision transformers.
+
+? What does a block in a ResNet learn?
+* What to add to its input
+- The whole output anew
+- Which rows to skip
+- Its own learning rate
+= Learning “change nothing” is then easy, and gradients have a direct way back.
+
+# 8
+tasks: pb-rnn-step pb-pad-batch
+## 12 | Reading one word at a time
+Words come in an order, and texts differ in length. A **recurrent network** reads word by word and keeps a note to itself, the hidden state. Each new note is made from the word and the last note, always with the same weights.
+
+$ hₜ = tanh(W·xₜ + U·hₜ₋₁ + b)
+
+```run Set u to 1.5 and to 0.1. How long is the first word remembered?
+from math import tanh
+
+def read(words, w, u):
+    h, out = 0.0, []
+    for x in words:
+        h = tanh(w * x + u * h)
+        out.append(round(h, 3))
+    return out
+
+print(read([1, 0, 0, 0, 0, 0], w=1.0, u=0.5))
+```
+The first word fades quickly. Training has the same trouble backwards: the slope is multiplied by u at every step, so after 50 words nothing is left, or it explodes.
+
+- **LSTM** and **GRU** have gates: numbers between 0 and 1, learned, that decide what to keep, forget and show. Their memory is mostly *added to*, and so slopes travel further.
+- **Clip** gradients, always, with recurrent networks.
+
+? Why does a simple RNN forget the start of a long text?
+* The signal is multiplied by about the same number at each step
+- It reads backwards
+- It has too many weights
+- Texts are padded
+= 0.5 to the power of 50 is practically 0.
+
+## 12 | From one sequence to another
+Translate a sentence: one network reads it into a vector, a second writes from it. The trouble is the vector. Forty words must fit into the same 512 numbers as four.
+
+**Attention** was invented to repair this. While writing each word, look back at *all* notes from reading, and take most from those that matter now.
+
+```run Change the question to [0, 1]. Which word does it look at now?
+import numpy as np
+
+words = ["the", "red", "house"]
+notes = np.array([[0.1, 0.1], [0.2, 1.0], [1.0, 0.1]])
+question = np.array([1.0, 0.0])
+score = notes @ question * 5
+weight = np.exp(score) / np.exp(score).sum()
+for word, w in zip(words, weight.round(2)):
+    print(word, w)
+```
+Then somebody asked: if we look back at everything anyway, why read one after the other at all? That's how the transformer began.
+
+### Where recurrent models still live
+On small devices, in live audio, and in time series, where a small state and a steady cost for each step are worth more than anything. Newer state-space models such as Mamba bring the idea back to long texts.
+
+Training with **teacher forcing**: give the writer the right last word and not its own guess. It learns faster, but never practises going on after a mistake.
+
+? What did attention repair in translation?
+* That a whole sentence had to fit into one vector
+- Slow computers
+- Missing data
+- Wrong grammar
+= Now the writer may look at any word again when it needs it.
+
+# 9
+tasks: pb-attention
+## 14 | Attention: asking and answering
+“The animal didn't cross the street because **it** was tired.” What is *it*? You look back and choose. Attention does this with three vectors for each word:
+
+- **Query**: what am I looking for?
+- **Key**: what do I have to offer?
+- **Value**: what do I pass on, if you choose me?
+
+$ attention = softmax(Q Kᵀ / √d) V
+
+```run Remove the mask. What can the first word see now that it shouldn't?
+import numpy as np
+
+rng = np.random.default_rng(0)
+n, d = 4, 8
+Q, K, V = rng.normal(size=(3, n, d))
+score = Q @ K.T / np.sqrt(d)
+score[np.triu_indices(n, 1)] = -np.inf             # nobody looks ahead
+weight = np.exp(score) / np.exp(score).sum(axis=1, keepdims=True)
+print(weight.round(2))
+print((weight @ V).shape)
+```
+Each row adds up to 1: how a word shares out its attention. Dividing by √d keeps the scores from growing with the size of the vectors; otherwise softmax would give everything to one word, and learning would stop.
+
+~ attention-matrix | Click on a word and see whom it looks at | Who looks at whom
+
+**Several heads** do this side by side: one follows grammar, another names, another the word before.
+
+? Why is a mask needed when a model learns to write?
+* Otherwise a word could look at the answer that comes after it
+- To save memory
+- To hide rare words
+- To fill up short texts, and only for that
+= In training, the whole text is there. The mask makes it as blind as it'll be when it writes.
+
+## 13 | The whole block
+One transformer block is short:
+
+```py
+x = x + attention(norm(x))      # words talk to each other
+x = x + feed_forward(norm(x))   # each word thinks by itself
+```
+Stack it 12 or 80 times, put an embedding in front and a softmax at the end, and you have GPT.
+
+Attention doesn't know any order: it sees a bag of words. So a **position** is added or, today, turned into the queries and keys (rotary positions).
+
+~ transformer-block | Follow one word through the block | Talk, think, add
+
+```run How many does GPT-2 small have? d=768, layers=12, words=50257, plus 1024 positions.
+def parameters(d, layers, words, positions):
+    attention = 4 * d * d + 4 * d
+    feed_forward = 2 * 4 * d * d + 5 * d
+    norms = 4 * d
+    return layers * (attention + feed_forward + norms) + (words + positions) * d + 2 * d
+
+print(f"{parameters(768, 12, 50257, 1024):,}")
+```
+
+- **Encoder** (BERT): each word sees all. Good for understanding and sorting.
+- **Decoder** (GPT): each word sees what came before. Good for writing.
+- The price: every word looks at every other. Twice the text, four times the work.
+
+? “Dog bites man” and “man bites dog”: how does a transformer tell them apart?
+* By the positions given to the words
+- By attention alone
+- It can't
+- By the order in which it reads
+= Without positions, both are the same three words.
+
+# 10
+## 13 | Making something new
+A classifier goes from a picture to a word. A **generative** model goes the other way: from chance to a picture that could have been in your data.
+
+**Autoencoder**: press a picture through a narrow place and rebuild it. What gets through is what matters. But take a random point in the narrow place, and you get rubbish: there are holes. The **variational** autoencoder adds noise and pulls all codes into one cloud without holes, so you can draw from it.
+
+~ autoencoder | Make the narrow place smaller until the picture suffers | Through the eye of a needle
+
+**GAN**: a forger and a detective train against each other. Beautiful pictures, awful to train: often the forger finds one picture that works, and paints only that.
+
+```run Give the code 2 numbers in place of 1. How much better is the copy?
+import numpy as np
+
+rng = np.random.default_rng(0)
+hidden = rng.normal(size=(500, 2))
+X = hidden @ rng.normal(size=(2, 20)) + rng.normal(0, 0.1, (500, 20))
+_, _, axes = np.linalg.svd(X, full_matrices=False)
+k = 1
+code = X @ axes[:k].T
+print("error of the copy:", round(((code @ axes[:k] - X) ** 2).mean(), 3), "of", round((X**2).mean(), 3))
+```
+This straight version of an autoencoder is PCA. With bends in it, it can follow curved shapes.
+
+? A GAN produces nearly the same face each time. What's that called?
+* Mode collapse
+- Overfitting
+- Vanishing data
+- Drift
+= The forger has found something that fools the detective and has no reason to try anything else.
+
+## 13 | Diffusion: from noise to picture
+Add a little noise to a photo, again and again, until only snow is left. That's easy. Now train a network for the way **back**: here's a noisy picture, tell me the noise. Start from pure snow, take off a little at each step, and out comes a picture that never existed.
+
+~ diffusion | Walk from snow to picture and back | Step by step out of the noise
+
+```run Set keep to 0.1. Is there anything left to recognise?
+import numpy as np
+
+rng = np.random.default_rng(0)
+clean = np.sin(np.linspace(0, 6.28, 200))
+keep = 0.8
+noise = rng.normal(size=200)
+noisy = np.sqrt(keep) * clean + np.sqrt(1 - keep) * noise
+print("still like the original:", round(np.corrcoef(clean, noisy)[0, 1], 2))
+back = (noisy - np.sqrt(1 - keep) * noise) / np.sqrt(keep)
+print("if you know the noise exactly:", round(np.abs(back - clean).max(), 6))
+```
+One jump makes any amount of noise, so training needs only a picture, a random step and a guess of the noise. The loss is the plain squared error: no forger, no detective, and stable training.
+
+- **Text decides**: the words go in by attention. “Guidance” pushes the picture further towards them, at the price of variety.
+- **Latent** diffusion works in the small space of an autoencoder. That's what made it possible at home.
+- It's slow, since it takes many steps. Newer methods need only a few.
+
+? What does the network in a diffusion model learn to predict?
+* The noise that was added
+- The class of the picture
+- The next pixel
+- Whether a picture is real
+= Know the noise, and you can take it off, a little at each step.
+
+# 11
+tasks: pb-count-params pb-grad-accumulate
+## 12 | Where do the time and memory go?
+Before you make anything faster, measure. A training step waits for the data, computes forwards, computes backwards, and moves the weights. If the GPU is busy only 40% of the time, a faster GPU changes nothing.
+
+```run Use a batch of 64. What grows, and what stays?
+def training_memory(parameters, activations_per_row, batch, bytes_each=4):
+    gb = 1024**3
+    weights = parameters * bytes_each / gb
+    return {"weights": weights, "gradients": weights, "Adam": 2 * weights,
+            "activations": activations_per_row * batch * bytes_each / gb}
+
+need = training_memory(100e6, 50e6, batch=16)
+print({k: round(v, 2) for k, v in need.items()}, "GB in all:", round(sum(need.values()), 1))
+```
+Weights cost four times: themselves, their slopes, and two memories of Adam. The largest part is often the **activations**: everything kept from the way forward for the way back.
+
+- **Mixed precision**: 16 bits where they're enough. Half the memory, often twice the speed, one line in PyTorch.
+- **Accumulate**: four batches of 8, then one step, acts like a batch of 32.
+- **Checkpointing**: throw activations away and compute them again when needed. Slower, and far smaller.
+
+? “Out of memory” in training, and the model must stay. What do you try first?
+* A smaller batch with gradient accumulation
+- More epochs
+- A larger learning rate
+- Removing the validation
+= Activations grow with the batch. Accumulating keeps the size of the step.
+
+## 12 | Small models that know a lot
+A model of 2 GB doesn't fit on a cheap phone. Three ways make it smaller:
+
+- **Quantise**: 8 or 4 bits for each weight in place of 32.
+- **Distil**: a small student learns from the large teacher's *chances*, and not only from the right answers.
+- **Prune**: take out weights, or better, whole channels, that hardly matter.
+
+```run Raise the temperature to 5. What does the student learn about "van" and "banana"?
+import numpy as np
+
+scores = np.array([8.0, 5.0, -2.0])        # car, van, banana
+def soft(s, temperature):
+    e = np.exp((s - s.max()) / temperature)
+    return (e / e.sum()).round(3)
+
+print("hard: ", soft(scores, 1))
+print("soft: ", soft(scores, 3))
+```
+“It's a car” is one fact. “A car, a bit like a van, nothing like a banana” is three. That's why a student learns more from a teacher than from labels.
+
+! Measure on the device you mean. Fewer weights aren't always faster, and a model that's as good on average may have lost one rare class completely.
+
+? Why distil with a raised temperature?
+* So that the small chances of the wrong classes become visible
+- To train more quickly
+- To remove noise from the labels
+- To make the teacher smaller
+= These small chances hold what the teacher knows about likeness.
+
+# 12 | Debugging a Network | What to check, and in which order, when it doesn't learn.
+tasks: pb-gradient-check
+## 13 | It runs, and learns nothing
+Normal bugs crash. Networks with bugs train happily and are merely bad. So don't search at random: go through a list.
+
+: Look at a batch | As the network gets it: after all changes, with its label. Most bugs live here.
+: Check the first loss | With 10 classes and random weights it should be ln 10 ≈ 2.3. If it's 15, the start is wrong.
+: Learn one batch by heart | 20 rows, no dropout. The loss must go to about 0. If it doesn't, the bug is in the model or the loop.
+: Compare with something silly | Always the most frequent class; or the network with inputs set to 0. If you're no better, it doesn't use its inputs.
+: Then add things | One at a time, and look after each.
+
+```run What should the first loss be for 1,000 classes? And for yes or no?
+from math import log
+
+for classes in (2, 10):
+    print(classes, "classes:", round(log(classes), 2))
+```
+
+Often it's one of these: labels shuffled without their pictures; colours scaled in training, but not in use; the wrong axis for softmax; a layer that isn't registered, so it's never trained; `loss` averaged twice.
+
+? Your network can't learn 20 rows by heart. What do you conclude?
+* There's a bug: any network of decent size can do that
+- It needs more data
+- It needs dropout
+- The task is too hard
+= Fitting 20 rows takes no wisdom. Don't train on until it works.
+
+## 12 | Read the curves
+The curves of training and validation loss are the network's way to talk to you.
+
+- **Both high and flat**: too small, a poor rate, or a bug.
+- **Training falls, validation rises**: overfitting. Stop earlier, hold back.
+- **Both fall and are still falling**: train on.
+- **A jagged line**: the rate is too high, or the batch too small.
+- **Validation better than training**: normal with dropout, which is only on in training. Or the validation data is easier, or leaks.
+- **Flat, then a sudden drop**: often the moment the rate was lowered.
+
+```run Change the last three validation values so that it's still learning.
+train = [2.3, 1.6, 1.1, 0.8, 0.5, 0.3, 0.2]
+valid = [2.3, 1.7, 1.3, 1.15, 1.2, 1.35, 1.5]
+best = min(range(len(valid)), key=valid.__getitem__)
+rising = valid[-1] > valid[best] * 1.05
+print("best epoch:", best, "| verdict:", "overfitting, go back" if rising else "keep going")
+```
+
+~ learning-curve | Tell overfitting from underfitting | Two lines and what they say
+
+Write down each run: settings, curves, one sentence on what you tried and what came out. After forty runs, nobody remembers, and you'd do number 12 again.
+
+Look also at the size of the gradients in each layer. Nothing in the first layers means they vanish; thousands mean they explode.
+
+? Training loss 0.05, validation 0.06, but in use it's poor. Where do you look?
+* At the difference between your data and real use
+- At the learning rate
+- At the number of layers
+- At the batch size
+= The network learned your data well. Real pictures are darker, or prepared in another way.
+
+# 13 | Graphs and Embeddings | Networks for people, molecules and things that are linked.
+tasks: pb-relu-net-grad pb-backprop-neuron
+## 12 | A place for everything
+How do you feed a **city** into a network? One-hot gives 5,000 columns, and Pune is as far from Mumbai as from Oslo. An **embedding** gives each city a short list of numbers, say 16, and training moves them. Cities that behave alike end up near each other.
+
+```run Look up "agra" after training for 500 steps. Whom is it closest to?
+import numpy as np
+
+rng = np.random.default_rng(0)
+names = ["pune", "mumbai", "agra", "delhi"]
+place = rng.normal(0, 0.1, (4, 2))
+together = [(0, 1), (2, 3)]                    # bought alike
+for _ in range(300):
+    for i in range(4):
+        for j in range(4):
+            if i != j:
+                want = 1.0 if (i, j) in together or (j, i) in together else 0.0
+                p = 1 / (1 + np.exp(-place[i] @ place[j]))
+                place[i] -= 0.1 * (p - want) * place[j]
+print((place @ place.T).round(1))
+```
+An embedding is nothing but a table: row 17 belongs to thing 17. “Looking up” is multiplying with a one-hot vector, only without the work.
+
+- Use them for anything with many values: users, products, pin codes.
+- Size: the fourth root of the number of values, times a few, is a start. Try it.
+- Something never seen before has no row. Keep one row for “unknown”.
+
+? Why not simply number the cities 1 to 5,000?
+* The network would believe that city 5,000 is “more” than city 1
+- Numbers are too large
+- It takes too much memory
+- Cities change
+= A number brings an order and distances that mean nothing.
+
+## 13 | When links are the data
+Friends, roads, atoms in a molecule: here the **links** say as much as the things. A graph neural network does one simple thing: each node looks at its neighbours, takes their average, mixes it with itself, and does so again.
+
+```run Do two rounds. Does node 3 now know about node 0?
+import numpy as np
+
+links = [(0, 1), (1, 2), (2, 3)]               # a chain of four
+A = np.eye(4)
+for a, b in links:
+    A[a, b] = A[b, a] = 1
+A = A / A.sum(axis=1, keepdims=True)
+x = np.array([1.0, 0, 0, 0])                   # only node 0 has a signal
+for _ in range(1):
+    x = A @ x
+print(x.round(2))
+```
+One round reaches the neighbours, two reach their neighbours. That's what layers mean here.
+
+- **Fraud**: one account looks harmless. That it shares a phone with three blocked ones doesn't.
+- **Medicine**: atoms and bonds in, “dissolves in water” out.
+- **Maps**: arrival times that know about the traffic one street further on.
+
+! After many rounds, all nodes look the same: everybody has averaged with everybody. Two to four layers are usual.
+
+And before you build one: put “number of blocked neighbours” as a column into a boosted tree. It's often nearly as good.
+
+? How far does a node see after 3 layers?
+* Three steps along the links
+- The whole graph
+- Its direct neighbours
+- Three nodes
+= Each layer passes the news on by one link.
