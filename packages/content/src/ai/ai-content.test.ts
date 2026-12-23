@@ -163,7 +163,9 @@ describe("the full modules", () => {
     for (const lesson of AI_LESSONS.filter((entry) => entry.id.endsWith("-check"))) {
       const videos = lesson.blocks.flatMap((block) => (block.type === "videos" ? block.items : []));
       const languages = videos.map((video) => video.language);
-      if (languages.length === 1) {
+      if (languages.length === 0) {
+        expect(JSON.stringify(lesson.blocks), lesson.id).toMatch(/haven't found a video/);
+      } else if (languages.length === 1) {
         expect(languages, lesson.id).toEqual(["English"]);
         expect(JSON.stringify(lesson.blocks), lesson.id).toMatch(/haven't found a Hindi video/);
       } else expect(languages, lesson.id).toEqual(["English", "Hindi"]);

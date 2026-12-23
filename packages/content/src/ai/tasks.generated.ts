@@ -6690,5 +6690,1642 @@ export const AI_TASKS: Task[] = [
       "streaming",
       "security"
     ]
+  },
+  {
+    "id": "ai-tools-1-easy",
+    "moduleId": "ai-tools-1",
+    "difficulty": "easy",
+    "title": "Task 2: Resolve a Path",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `resolve(here, path)`: the absolute path that `path` means when you stand in `here` (always absolute). `..` goes up and stops at the top, `.` and double slashes do nothing, and there's no slash at the end, except for `/` itself. `~` alone or `~/…` means `/home/me`."
+      }
+    ],
+    "examples": [
+      {
+        "input": "resolve(\"/home/me/app\", \"../data/./x.csv\")",
+        "output": "\"/home/me/data/x.csv\""
+      }
+    ],
+    "starter": {
+      "main.py": "def resolve(here, path):\n    return here\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Up and down",
+        "test": "expect_equal(resolve(\"/home/me/app\", \"../data/./x.csv\"), \"/home/me/data/x.csv\")"
+      },
+      {
+        "kind": "py",
+        "label": "Absolute paths ignore where you are",
+        "test": "expect_equal(resolve(\"/home/me\", \"/etc/hosts\"), \"/etc/hosts\")"
+      }
+    ],
+    "hints": [
+      "Choose the start: nothing for `/…`, home for `~`, otherwise `here`.",
+      "Split at `/` and walk through the parts with a list.",
+      "`if parts: parts.pop()` for `..`, so the top stays the top."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "paths",
+      "strings"
+    ]
+  },
+  {
+    "id": "ai-tools-1-medium",
+    "moduleId": "ai-tools-1",
+    "difficulty": "medium",
+    "title": "Task 3: Pipes",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `pipe(command, text)`: run commands joined by `|` on a text, as a terminal would, and return the text that comes out (lines joined by a newline, none at the end). Support:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`grep WORD` and `grep -v WORD` (lines with / without it), and `grep -i WORD` (capitals don't matter)",
+          "`head -N`, `tail -N`, `sort`, `sort -r`, `uniq` (only neighbours!), `wc -l`"
+        ]
+      },
+      {
+        "type": "p",
+        "text": "An unknown command raises `ValueError` with its name. Words may be in double quotes and contain spaces or `|`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def pipe(command, text):\n    return text\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Two joined",
+        "test": "expect_equal(pipe(\"grep ERROR | wc -l\", \"ok\\nERROR a\\nERROR b\"), \"2\")"
+      },
+      {
+        "kind": "py",
+        "label": "uniq only looks at neighbours",
+        "test": "expect_equal(pipe(\"uniq\", \"a\\na\\nb\\na\"), \"a\\nb\\na\")"
+      }
+    ],
+    "hints": [
+      "`shlex.split` understands quotes. Its `shlex.shlex(command, posix=True, punctuation_chars=\"|\")` also cuts at pipes outside of quotes.",
+      "Work with a list of lines. An empty text is an empty list.",
+      "`lines[-0:]` is the whole list: treat 0 apart."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "shell",
+      "parsing"
+    ]
+  },
+  {
+    "id": "ai-tools-1-hard",
+    "moduleId": "ai-tools-1",
+    "difficulty": "hard",
+    "title": "Task 4: A File System in Memory",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write a class `Files` with `mkdir(path)` (also makes the folders above), `write(path, text)`, `read(path)`, `ls(path)` (sorted names; for a file its own name), `mv(a, b)`, `rm(path, all=False)` and `du(path)` (the total length of all texts below)."
+      },
+      {
+        "type": "list",
+        "items": [
+          "All paths are absolute. `write` needs an existing folder, and replaces a file.",
+          "`mv` into an existing folder puts it **inside**. A folder can't be moved into itself.",
+          "`rm` refuses a folder with something in it unless `all=True`, and always refuses `/`.",
+          "Whatever isn't possible raises `OSError`, and nothing has changed."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class Files:\n    def mkdir(self, path): ...\n\n    def write(self, path, text): ...\n\n    def read(self, path): ...\n\n    def ls(self, path): ...\n\n    def mv(self, a, b): ...\n\n    def rm(self, path, all=False): ...\n\n    def du(self, path): ...\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Write, read, list",
+        "test": "f = Files(); f.mkdir(\"/a/b\"); f.write(\"/a/x.txt\", \"hello\")\nexpect_equal((f.ls(\"/a\"), f.read(\"/a/x.txt\"), f.ls(\"/a/x.txt\"), f.ls(\"/\"), f.du(\"/\")), ([\"b\", \"x.txt\"], \"hello\", [\"x.txt\"], [\"a\"], 5))\n"
+      },
+      {
+        "kind": "py",
+        "label": "Move into a folder, and rename",
+        "test": "f = Files(); f.mkdir(\"/a/b\"); f.write(\"/x\", \"1\"); f.mv(\"/x\", \"/a\"); f.mv(\"/a/x\", \"/a/b/y\")\nexpect_equal((f.ls(\"/\"), f.ls(\"/a\"), f.read(\"/a/b/y\")), ([\"a\"], [\"b\"], \"1\"))\n"
+      }
+    ],
+    "hints": [
+      "A folder is a dictionary, a file a string: `isinstance(node, dict)`.",
+      "Write one helper that finds the folder above and the last name. All others use it.",
+      "Check everything first, then change. For “into itself”, compare lists of parts, not texts: `/ab` isn't inside `/a`."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "trees",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-ts-1-easy",
+    "moduleId": "ai-ts-1",
+    "difficulty": "easy",
+    "title": "Task 2: Fill the Gaps in Time",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `every_day(sales)`: `sales` is a dictionary from dates (`\"2026-08-14\"`) to numbers, with days missing. Return a list of `(date, value)` for every day from the first to the last, in order, with `None` where nothing was recorded. An empty dictionary gives an empty list."
+      }
+    ],
+    "examples": [
+      {
+        "input": "every_day({\"2026-02-27\": 5, \"2026-03-01\": 7})",
+        "output": "[('2026-02-27', 5), ('2026-02-28', None), ('2026-03-01', 7)]"
+      }
+    ],
+    "starter": {
+      "main.py": "def every_day(sales):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Over the end of February",
+        "test": "expect_equal(every_day({\"2026-02-27\": 5, \"2026-03-01\": 7}), [(\"2026-02-27\", 5), (\"2026-02-28\", None), (\"2026-03-01\", 7)])"
+      }
+    ],
+    "hints": [
+      "`datetime.date.fromisoformat(text)` makes a real date.",
+      "Add `datetime.timedelta(days=1)` until you're past the last day.",
+      "`sales.get(text)` gives None for missing days."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "dates"
+    ]
+  },
+  {
+    "id": "ai-ts-1-medium",
+    "moduleId": "ai-ts-1",
+    "difficulty": "medium",
+    "title": "Task 3: Trend, Season, Rest",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `decompose(values, length)` that returns `(trend, season, rest)` as NumPy arrays, all as long as `values`."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Trend: the centred moving average over one season, `nan` where the window doesn't fit. For an **even** length, average two windows: use length + 1 values, and the two outer ones count half.",
+          "Season: for each place in the season, the average of value − trend, shifted so that one season adds up to 0. Repeated over the whole series.",
+          "Rest: what remains."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Fewer than two whole seasons raise `ValueError`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef decompose(values, length):\n    values = np.asarray(values, float)\n    return values, values * 0, values * 0\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "A clean week comes back exactly",
+        "test": "t = np.arange(35); s = np.array([14, 6, 4, 5, 9, -16, -22.0])\ntrend, season, rest = decompose(10 + 2 * t + s[t % 7], 7)\nexpect_close(season[:7], s); expect_close(trend[3:-3], (10 + 2 * t)[3:-3]); expect_close(rest[3:-3], np.zeros(29))\n"
+      }
+    ],
+    "hints": [
+      "Weights: `np.ones(length)` for odd lengths; for even ones length + 1 values with 0.5 at both ends. Divide by length.",
+      "`np.convolve(values, weights, \"valid\")` gives the trend without its ends.",
+      "`np.nanmean(rest[place::length])` for each place, then subtract the average of all places."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "decomposition",
+      "numpy"
+    ]
+  },
+  {
+    "id": "ai-ts-1-hard",
+    "moduleId": "ai-ts-1",
+    "difficulty": "hard",
+    "title": "Task 4: Find the Season, Then the Strange Days",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `season_length(values, longest)`: remove a straight-line trend, then return the shift from 2 to `longest` at which the series is most like itself (the highest autocorrelation). Return `None` if the highest is below 0.3. If a multiple of a shift is nearly as good (within 0.05), take the shorter one."
+      },
+      {
+        "type": "formula",
+        "text": "r(k) = Σ (xₜ − m)(xₜ₊ₖ − m) ÷ Σ (xₜ − m)²"
+      },
+      {
+        "type": "p",
+        "text": "Then `strange_days(values, length, limit=4.0)`: compare each day with the **median** of all days at the same place in the season, after removing the line. A day is strange if its difference is more than `limit` × 1.4826 × the median of all absolute differences. Return their positions. If that median is 0, every day with a difference is strange."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "import numpy as np\n\n\ndef season_length(values, longest):\n    return None\n\n\ndef strange_days(values, length, limit=4.0):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "A week in noise",
+        "test": "rng = np.random.default_rng(0); t = np.arange(140); s = np.array([14, 6, 4, 5, 9, -16, -22.0])\nexpect_equal(season_length(200 + t + s[t % 7] + rng.normal(0, 3, 140), 30), 7)\n"
+      },
+      {
+        "kind": "py",
+        "label": "One festival",
+        "test": "rng = np.random.default_rng(0); t = np.arange(140); s = np.array([14, 6, 4, 5, 9, -16, -22.0])\nv = 200 + t + s[t % 7] + rng.normal(0, 3, 140); v[60] += 60\nexpect_equal(list(map(int, strange_days(v, 7, 6))), [60])\n"
+      }
+    ],
+    "hints": [
+      "`np.polyfit(t, values, 1)` gives the line. Subtract `np.polyval(…)`.",
+      "Compute r for each shift with `np.sum(x[k:] * x[:-k]) / np.sum(x * x)`. Go through the shifts in order and take the first that's within 0.05 of the best and at least as high as its neighbours.",
+      "Floating point leaves tiny differences on a perfect series: count anything below 1e-9 as 0."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "autocorrelation",
+      "anomalies"
+    ]
+  },
+  {
+    "id": "ai-rec-1-easy",
+    "moduleId": "ai-rec-1",
+    "difficulty": "easy",
+    "title": "Task 2: Fair Popularity",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "One course has a single 5-star rating, another has 200 ratings with an average of 4.6. Plain averages put the first one on top. Write `top(ratings, n, trust=5)`: `ratings` is a dictionary from item to its list of ratings. Rank by"
+      },
+      {
+        "type": "formula",
+        "text": "score = (sum of its ratings + trust × average of all ratings) ÷ (number of its ratings + trust)"
+      },
+      {
+        "type": "p",
+        "text": "Return the best `n` names; ties go in alphabetical order. Items without ratings count too. Without any rating at all, return names in alphabetical order."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def top(ratings, n, trust=5):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One rating doesn't win",
+        "test": "expect_equal(top({\"lucky\": [5], \"loved\": [5, 5, 4, 5, 4, 5, 5, 4], \"poor\": [2, 1, 2]}, 2), [\"loved\", \"lucky\"])"
+      }
+    ],
+    "hints": [
+      "Put all ratings into one list for the overall average.",
+      "Take care of an empty list before you divide.",
+      "`sorted(ratings, key=lambda item: (-score(item), item))`."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "ranking",
+      "shrinkage"
+    ]
+  },
+  {
+    "id": "ai-rec-1-medium",
+    "moduleId": "ai-rec-1",
+    "difficulty": "medium",
+    "title": "Task 3: From Events to Preferences",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "An app records events `(user, item, kind, day)` with kinds `shown`, `click`, `finish` and `dislike`. Write `preferences(events, today, half_life=30)` that returns `{(user, item): score}`:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`click` is worth 1, `finish` 3, `dislike` −4, `shown` nothing.",
+          "An event counts half after `half_life` days: weight 0.5 ** (age ÷ half_life).",
+          "Several events of the same kind on the same day count once.",
+          "Shown at least 3 times (on any days) and never anything else: score −0.5. Shown less often: leave the pair out.",
+          "Events after today are ignored."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Then `click_rate(events, item)`: the share of **users** who saw it and clicked at least once, or `None` if nobody saw it. A click without `shown` counts as seen."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def preferences(events, today, half_life=30):\n    return {}\n\n\ndef click_rate(events, item):\n    return None\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Old love counts less",
+        "test": "got = preferences([(\"a\", \"x\", \"finish\", 70), (\"a\", \"x\", \"click\", 100)], 100)\nexpect_close(got[\"a\", \"x\"], 1 + 3 * 0.5)\n"
+      },
+      {
+        "kind": "py",
+        "label": "Click rate",
+        "test": "expect_close(click_rate([(\"a\", \"x\", \"shown\", 1), (\"b\", \"x\", \"shown\", 1), (\"a\", \"x\", \"click\", 1), (\"a\", \"x\", \"click\", 2)], \"x\"), 0.5)"
+      }
+    ],
+    "hints": [
+      "Collect non-shown events in a set of (user, item, kind, day): then doubles vanish by themselves.",
+      "Count shown events apart, with their full number.",
+      "For the rate, make two sets of users: those who clicked, and those who saw it (or clicked)."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "implicit feedback",
+      "events"
+    ]
+  },
+  {
+    "id": "ai-rec-1-hard",
+    "moduleId": "ai-rec-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Feed That Works for Everyone",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `feed(user, ratings, info, n, fresh=1)`. `ratings` is `{user: {item: 1 to 5}}`, `info` is `{item: {\"topic\": …, \"age\": days}}`. Return `n` items (or fewer), never one that the user already rated."
+      },
+      {
+        "type": "list",
+        "items": [
+          "**How alike** are two users? Over the items both rated: 1 ÷ (1 + average difference) × min(1, common ÷ 3).",
+          "**Guess** for an item: the average of others' ratings weighted by likeness. If the weights add up to less than 0.2, use the item's average over all users instead, or 3.0 without ratings.",
+          "Sort by guess, ties by name. **At most 2 in a row** from one topic: take the next item from another topic, if there is one.",
+          "Of the `n` places, the **last** `fresh` go to new items (fewer than 3 ratings and at most 14 days old), the newest first, then by name. If there aren't enough, normal ones fill the places. New items only appear there."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "The rule for topics holds for the first part. A user nobody knows gets the best averages."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def feed(user, ratings, info, n, fresh=1):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "People like you decide",
+        "test": "R = {\"me\": {\"a\": 5, \"b\": 5, \"c\": 1}, \"twin\": {\"a\": 5, \"b\": 5, \"c\": 1, \"x\": 5, \"y\": 1}, \"other\": {\"a\": 1, \"b\": 1, \"c\": 5, \"x\": 1, \"y\": 5}}\ninfo = {i: {\"topic\": i, \"age\": 99} for i in \"abcxy\"}\nexpect_equal(feed(\"me\", R, info, 2, fresh=0), [\"x\", \"y\"])\n"
+      },
+      {
+        "kind": "py",
+        "label": "A place for something new",
+        "test": "R = {\"u\": {\"a\": 5}, \"v\": {\"a\": 5, \"b\": 4, \"c\": 4}, \"w\": {\"b\": 4, \"c\": 3}, \"z\": {\"b\": 4, \"c\": 4}}\ninfo = {\"a\": {\"topic\": \"t\", \"age\": 90}, \"b\": {\"topic\": \"t\", \"age\": 90}, \"c\": {\"topic\": \"q\", \"age\": 90}, \"new\": {\"topic\": \"t\", \"age\": 2}}\nexpect_equal(feed(\"u\", R, info, 2), [\"b\", \"new\"])\n"
+      }
+    ],
+    "hints": [
+      "Split it: `alike(u, v)`, `guess(item)`, `is_new(item)`, then a function that arranges by topic.",
+      "First take the new ones (at most `fresh`). The rest of the places, n minus those, go to normal items.",
+      "For the topics: look at the last two you placed. If they share a topic, take the first remaining item from another one, or simply the first."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "collaborative filtering",
+      "diversity",
+      "cold start"
+    ]
+  },
+  {
+    "id": "ai-rl-1-easy",
+    "moduleId": "ai-rl-1",
+    "difficulty": "easy",
+    "title": "Task 2: The Return",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `returns(rewards, gamma)`: a list with the return from **each** step on: `G[i] = rewards[i] + gamma × G[i + 1]`. Go through the list once. For 100,000 rewards it must be quick."
+      }
+    ],
+    "examples": [
+      {
+        "input": "returns([0, 0, 10], 0.9)",
+        "output": "[8.1, 9.0, 10.0]"
+      }
+    ],
+    "starter": {
+      "main.py": "def returns(rewards, gamma):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The patient path",
+        "test": "expect_close(returns([0, 0, 10], 0.9), [8.1, 9.0, 10.0])"
+      }
+    ],
+    "hints": [
+      "Start at the end, where nothing follows.",
+      "Keep one number: `value = reward + gamma * value`.",
+      "Collect them and turn the list round at the end."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "returns"
+    ]
+  },
+  {
+    "id": "ai-rl-1-medium",
+    "moduleId": "ai-rl-1",
+    "difficulty": "medium",
+    "title": "Task 3: A World to Live In",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write a class `World(rows, slip=0.0, rng=None, limit=100)`. `rows` are texts: `S` start, `G` goal (+20), `H` hole (−20), `#` wall, `.` free. `reset()` returns the start `(row, column)`. `step(action)` with `up`, `down`, `left`, `right` returns `(state, reward, done)`."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Each step costs 1, and the goal or the hole come on top of that. Both end the episode.",
+          "Walls and the border keep you where you are; the step still costs.",
+          "With `slip`, first draw `rng.random()`: if it's below `slip`, the action is replaced by `rng.choice([\"up\", \"down\", \"left\", \"right\"])`. Without slip, nothing is drawn.",
+          "After `limit` steps the episode ends as well.",
+          "`step` before `reset` or after the end raises `RuntimeError`, an unknown action `ValueError`."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class World:\n    def __init__(self, rows, slip=0.0, rng=None, limit=100):\n        self.rows = rows\n\n    def reset(self):\n        return (0, 0)\n\n    def step(self, action):\n        return (0, 0), -1, False\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "A walk to the goal",
+        "test": "w = World([\"S.\", \"#G\"]); expect_equal(w.reset(), (0, 0))\nexpect_equal([w.step(\"right\"), w.step(\"down\")], [((0, 1), -1, False), ((1, 1), 19, True)])\n"
+      },
+      {
+        "kind": "py",
+        "label": "Walls and borders",
+        "test": "w = World([\"S.\", \"#G\"]); w.reset(); expect_equal([w.step(\"down\"), w.step(\"up\")], [((0, 0), -1, False)] * 2)\n"
+      }
+    ],
+    "hints": [
+      "Keep the place, the number of steps and whether it's over.",
+      "Python takes `rows[-1]` as the last row: check `0 <= row < len(rows)`.",
+      "Reward: −1, plus 20 or −20 for the sign on the new place."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "environment",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-rl-1-hard",
+    "moduleId": "ai-rl-1",
+    "difficulty": "hard",
+    "title": "Task 4: Judge a Policy, Then Improve It",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "The rules are known: `rules[state][action]` is a list of `(chance, next_state, reward)`. A state without actions is an end, with value 0."
+      },
+      {
+        "type": "p",
+        "text": "Write `value_of(policy, rules, gamma, close=1e-9)`: the value of each state if one follows `policy` (`{state: action}`). Repeat for all states until no value changes by more than `close`:"
+      },
+      {
+        "type": "formula",
+        "text": "V(s) = Σ chance × (reward + gamma × V(next))"
+      },
+      {
+        "type": "p",
+        "text": "Then `improve(rules, gamma)`: start with the first action of each state, work out its values, and pick the best action in each state. Go on until nothing changes. Return `(policy, values)`. Keep the present action unless another is better by more than 1e-6; among equal new ones take the first."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def value_of(policy, rules, gamma, close=1e-9):\n    return {}\n\n\ndef improve(rules, gamma):\n    return {}, {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The value of a path",
+        "test": "rules = {\"a\": {\"go\": [(1.0, \"b\", 1)]}, \"b\": {\"go\": [(1.0, \"end\", 10)]}, \"end\": {}}\nexpect_close(value_of({\"a\": \"go\", \"b\": \"go\"}, rules, 0.5)[\"a\"], 6)\n"
+      },
+      {
+        "kind": "py",
+        "label": "Patience pays",
+        "test": "rules = {\"a\": {\"now\": [(1.0, \"end\", 5)], \"wait\": [(1.0, \"b\", 0)]}, \"b\": {\"take\": [(1.0, \"end\", 10)]}, \"end\": {}}\nexpect_equal([improve(rules, g)[0][\"a\"] for g in (0.9, 0.3)], [\"wait\", \"now\"])\n"
+      }
+    ],
+    "hints": [
+      "Write `worth(state, action, values)` first: the sum over all outcomes. Both functions use it.",
+      "Update the values in place: it converges as well, and faster.",
+      "The loop of `improve`: values of the policy, best action for each state, stop if no action changed."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "policy iteration",
+      "dynamic programming"
+    ]
+  },
+  {
+    "id": "ai-de-1-easy",
+    "moduleId": "ai-de-1",
+    "difficulty": "easy",
+    "title": "Task 2: Read an Amount",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `amount(text)`: rupee texts as people type them become whole **paise**, so nothing is lost to rounding. `\"₹1,20,000.50\"` → 12000050. Allowed: spaces around, `₹`, `Rs`, `Rs.` or `INR` in front (any capitals), commas, up to two decimals, a minus in front. Anything else raises `ValueError`."
+      }
+    ],
+    "examples": [
+      {
+        "input": "amount(\"Rs. 250.5\")",
+        "output": "25050"
+      }
+    ],
+    "starter": {
+      "main.py": "def amount(text):\n    return 0\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Four ways to write it",
+        "test": "expect_equal([amount(\"₹1,20,000.50\"), amount(\"Rs. 250.5\"), amount(\" 7 \"), amount(\"inr 90.00\")], [12000050, 25050, 700, 9000])"
+      }
+    ],
+    "hints": [
+      "Never go through float: 1.15 × 100 is 114.99999999999999.",
+      "A pattern does most of it: sign, currency, sign, digits with commas, and one or two decimals.",
+      "`int(whole) * 100 + int(decimals.ljust(2, \"0\"))`."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "parsing",
+      "money"
+    ]
+  },
+  {
+    "id": "ai-de-1-medium",
+    "moduleId": "ai-de-1",
+    "difficulty": "medium",
+    "title": "Task 3: Rules That Explain Themselves",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `validate(rows, rules)`. `rows` are dictionaries, `rules` maps a column to a dictionary with any of: `required` (True), `type` (`\"int\"`, `\"number\"`, `\"text\"`), `min`, `max`, `one_of` (a list), `unique` (True)."
+      },
+      {
+        "type": "p",
+        "text": "Return `(good, bad)`: `bad` holds `(row, [reasons])`, with reasons such as `\"age: missing\"`, `\"age: not a int\"`, `\"age: below 0\"`, `\"age: above 120\"`, `\"city: not allowed\"`, `\"id: seen before\"`, in the order of the rules, **at most one for each column**, in the order above."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Missing means that the key isn't there, or it's `None` or `\"\"`. If it isn't required, nothing else is checked.",
+          "`True` isn't a number.",
+          "For `unique`, only values of rows that were good count as seen."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def validate(rows, rules):\n    return rows, []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Good and bad",
+        "test": "rules = {\"id\": {\"required\": True, \"type\": \"int\", \"unique\": True}, \"age\": {\"type\": \"number\", \"min\": 0, \"max\": 120}}\ngood, bad = validate([{\"id\": 1, \"age\": 20}, {\"id\": 1, \"age\": 30}, {\"age\": -4}], rules)\nexpect_equal(good, [{\"id\": 1, \"age\": 20}]); expect_equal(bad, [({\"id\": 1, \"age\": 30}, [\"id: seen before\"]), ({\"age\": -4}, [\"id: missing\", \"age: below 0\"])])\n"
+      }
+    ],
+    "hints": [
+      "One function for one value: it returns the reason or None. The order of its ifs is the order of the list.",
+      "`isinstance(True, int)` is True, so check for bool first.",
+      "Add unique values to “seen” only when the whole row was good."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "validation",
+      "data quality"
+    ]
+  },
+  {
+    "id": "ai-de-1-hard",
+    "moduleId": "ai-de-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Pipeline That Can Stop and Go On",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `run(steps, state, log)`: `steps` is a dictionary from name to `(needs, function)`. `needs` lists the steps whose results it gets as arguments, in that order. Return `{name: \"done\" | \"kept\" | \"failed\" | \"skipped\"}`."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Run each step after the ones it needs. Among those that could run, take the first by name.",
+          "`state` is a dictionary that survives between runs. Store each result there under its name. A step whose result is there isn't run again: `kept`. But if anything it needs was `done` in this run, it runs again.",
+          "A step that raises an exception is tried 3 times in all, then `failed`. Its old result stays out of `state`. Everything that depends on it is `skipped`, the rest goes on.",
+          "`log` is a list: add `(name, status)` in the order they were settled.",
+          "Circles and unknown needs raise `ValueError` before anything runs."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def run(steps, state, log):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "In the right order",
+        "test": "state, log = {}, []\nout = run({\"report\": ([\"clean\"], lambda c: len(c)), \"raw\": ([], lambda: [1, 2, 2]), \"clean\": ([\"raw\"], lambda r: sorted(set(r)))}, state, log)\nexpect_equal((state[\"report\"], [name for name, _ in log], set(out.values())), (2, [\"raw\", \"clean\", \"report\"], {\"done\"}))\n"
+      },
+      {
+        "kind": "py",
+        "label": "A second run keeps everything",
+        "test": "calls = []; steps = {\"a\": ([], lambda: calls.append(1) or 5)}; state = {}\nrun(steps, state, []); expect_equal((run(steps, state, []), len(calls)), ({\"a\": \"kept\"}, 1))\n"
+      }
+    ],
+    "hints": [
+      "Work out the order first: again and again, take the smallest name whose needs are all placed. If none is left to take, there's a circle.",
+      "Then walk through the order and decide for each: skipped? kept? otherwise run it.",
+      "`name in state` and not `state.get(name)`, since a result can be None."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "dag",
+      "orchestration",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-eval-1-easy",
+    "moduleId": "ai-eval-1",
+    "difficulty": "easy",
+    "title": "Task 2: Does the Answer Pass?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `passes(answer, must=(), never=())`: every text in `must` has to be in the answer, none of `never` may be. An entry of `must` may also be a list: then one of its texts is enough. Capitals and extra spaces or line breaks don't matter, and commas inside numbers don't either (`45,000` = `45000`). An empty answer never passes."
+      }
+    ],
+    "examples": [
+      {
+        "input": "passes(\"The fee is 45,000.\", [\"45000\"])",
+        "output": "True"
+      }
+    ],
+    "starter": {
+      "main.py": "def passes(answer, must=(), never=()):\n    return True\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Has it, and hasn't it",
+        "test": "expect_equal([passes(\"The fee is 45,000.\", [\"45000\"]), passes(\"Exams on 4 May\", [\"5 may\"]), passes(\"Pay 45000 now\", [], [\"45,000\"])], [True, False, False])"
+      }
+    ],
+    "hints": [
+      "Write one small function that tidies a text, and use it on everything.",
+      "`re.sub(r\"(?<=\\\\d),(?=\\\\d)\", \"\", text)` takes away commas between digits only.",
+      "Turn a single text into a list with one entry: then all of `must` looks the same."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation",
+      "text"
+    ]
+  },
+  {
+    "id": "ai-eval-1-medium",
+    "moduleId": "ai-eval-1",
+    "difficulty": "medium",
+    "title": "Task 3: A Number with its Doubt",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `interval(good, n, z=1.96)`: the Wilson interval `(low, high)` for a share, rounded to 3 places."
+      },
+      {
+        "type": "formula",
+        "text": "(p + z²/2n ± z·√(p(1−p)/n + z²/4n²)) ÷ (1 + z²/n),   p = good ÷ n"
+      },
+      {
+        "type": "p",
+        "text": "Then `launch(results, limit=0.9, serious=())`: `results` is a list of `(kind, passed)`. Return `{\"rate\", \"low\", \"weak\", \"launch\"}`: the share passed (3 places), the low end of its interval, the kinds with a rate below the limit (sorted), and whether to launch. Launch only if the **low end** is at least `limit` and no kind in `serious` has a single failure. No results: `ValueError`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def interval(good, n, z=1.96):\n    return 0.0, 1.0\n\n\ndef launch(results, limit=0.9, serious=()):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "10 of 10 proves less than one thinks",
+        "test": "expect_equal(interval(10, 10), (0.722, 1.0))"
+      },
+      {
+        "kind": "py",
+        "label": "90 of 100 isn't surely 90%",
+        "test": "out = launch([(\"plain\", True)] * 90 + [(\"plain\", False)] * 10)\nexpect_equal((out[\"rate\"], out[\"launch\"], out[\"low\"]), (0.9, False, 0.826))\n"
+      }
+    ],
+    "hints": [
+      "Work out the middle and the half width apart, then divide both.",
+      "Keep the ends between 0 and 1.",
+      "Group the results by kind in a dictionary of lists: `sum(list) / len(list)` is the rate."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "confidence interval",
+      "launch"
+    ]
+  },
+  {
+    "id": "ai-eval-1-hard",
+    "moduleId": "ai-eval-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Test Runner for a Moody Bot",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `evaluate(bot, cases, repeats=3, limit=0.67)`. A case is `{\"id\", \"question\", \"kind\", \"check\"}`; `check(answer)` returns True or False. The bot is asked `repeats` times for each case, and may answer differently or raise an error."
+      },
+      {
+        "type": "list",
+        "items": [
+          "An error of the bot or of the check counts as a failure. It never stops the run.",
+          "A case is `stable` if all repeats agree. It passes if its share is at least `limit`.",
+          "Return `{\"passed\": share of cases, \"shaky\": sorted ids that aren't stable, \"kinds\": {kind: share of cases}, \"failures\": [(id, first bad answer or \"error: …\")]}` in the order of the cases, shares rounded to 2 places. `failures` lists the cases that didn't pass."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "And `compare(old, new)`: two dictionaries `{id: passed}`. Look only at ids in both. Return `{\"fixed\", \"broken\", \"sure\"}`, with sorted ids, and `sure` True if the difference is unlikely to be chance: with b = broken and f = fixed, the exact two-sided sign test"
+      },
+      {
+        "type": "formula",
+        "text": "p = min(1, 2 × Σ C(b + f, i) ÷ 2^(b + f)  for i = 0 … min(b, f))   and p < 0.05"
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def evaluate(bot, cases, repeats=3, limit=0.67):\n    return {}\n\n\ndef compare(old, new):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One passes, one fails",
+        "test": "cases = [{\"id\": \"q1\", \"question\": \"a\", \"kind\": \"x\", \"check\": lambda s: s == \"A\"}, {\"id\": \"q2\", \"question\": \"b\", \"kind\": \"x\", \"check\": lambda s: s == \"A\"}]\nexpect_equal(evaluate(str.upper, cases), {\"passed\": 0.5, \"shaky\": [], \"kinds\": {\"x\": 0.5}, \"failures\": [(\"q2\", \"B\")]})\n"
+      },
+      {
+        "kind": "py",
+        "label": "Three better, nothing worse: not sure yet",
+        "test": "expect_equal(compare(dict.fromkeys(\"abcd\", False), {\"a\": True, \"b\": True, \"c\": True, \"d\": False}), {\"fixed\": [\"a\", \"b\", \"c\"], \"broken\": [], \"sure\": False})\n"
+      }
+    ],
+    "hints": [
+      "Put one try around asking **and** checking. In the except, remember `f\"error: {error}\"` as the bad answer.",
+      "Keep for each case a list of True/False and the first bad answer.",
+      "`math.comb(n, i)`; with no changes at all, p is 1."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "evaluation",
+      "statistics",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-dsn-1-easy",
+    "moduleId": "ai-dsn-1",
+    "difficulty": "easy",
+    "title": "Task 2: Requests and Room",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `size(people, visits, peak, kilobytes, years)` that returns a dictionary:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`average` and `busiest` requests a second (rounded to 1 place): people × visits ÷ 86,400, and that × peak.",
+          "`terabytes`: all requests of the years (365 days each) with that many kilobytes each (1 TB = 10⁹ KB), rounded to 2 places.",
+          "`one_database`: True if `busiest` is at most 5,000 and `terabytes` at most 5."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Negative numbers raise `ValueError`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def size(people, visits, peak, kilobytes, years):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "A job board",
+        "test": "expect_equal(size(2_000_000, 1, 5, 2, 3), {\"average\": 23.1, \"busiest\": 115.7, \"terabytes\": 4.38, \"one_database\": True})"
+      }
+    ],
+    "hints": [
+      "Keep the exact numbers in variables, and round only in the dictionary.",
+      "Terabytes: people × visits × 365 × years × kilobytes ÷ 10⁹.",
+      "`min(people, visits, …) < 0` checks them all."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "estimation"
+    ]
+  },
+  {
+    "id": "ai-dsn-1-medium",
+    "moduleId": "ai-dsn-1",
+    "difficulty": "medium",
+    "title": "Task 3: Two Stages Under a Time Limit",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "A feed first picks candidates cheaply, then ranks them with a careful model. Write `best_plan(options, limit_ms)`: each option is `{\"name\", \"candidates\", \"recall\", \"pick_ms\", \"rank_ms_each\", \"precision\", \"batch\"}`. The ranking takes `ceil(candidates ÷ batch) × rank_ms_each × batch_factor`, with `batch_factor = 1 + 0.1 × (batch − 1)`."
+      },
+      {
+        "type": "p",
+        "text": "Quality = recall × precision. Return `{\"name\", \"ms\", \"quality\"}` (ms to 1 place, quality to 3) of the best option that fits the limit. For equal quality (after rounding), the quicker one, then by name. `None` if none fits."
+      },
+      {
+        "type": "p",
+        "text": "Then `frontier(options)`: the names of all options that no other beats, sorted by time. One beats another if it's at least as good in both time and quality, and better in one (use the exact numbers)."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def best_plan(options, limit_ms):\n    return None\n\n\ndef frontier(options):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "More candidates help until the time is up",
+        "test": "o = lambda n, c, r, b=1: {\"name\": n, \"candidates\": c, \"recall\": r, \"pick_ms\": 10, \"rank_ms_each\": 0.5, \"precision\": 0.8, \"batch\": b}\noptions = [o(\"small\", 100, 0.6), o(\"middle\", 300, 0.8), o(\"large\", 1000, 0.95)]\nexpect_equal([best_plan(options, t) for t in (200, 60, 5)], [{\"name\": \"middle\", \"ms\": 160.0, \"quality\": 0.64}, {\"name\": \"small\", \"ms\": 60.0, \"quality\": 0.48}, None])\n"
+      }
+    ],
+    "hints": [
+      "Write `cost(option)` that returns exact time and quality. Both functions need it.",
+      "`min(..., key=lambda x: (-round(quality, 3), ms, name))`.",
+      "For the frontier: keep an option if no other has time ≤ and quality ≥ with at least one strictly better."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "trade-offs",
+      "latency"
+    ]
+  },
+  {
+    "id": "ai-dsn-1-hard",
+    "moduleId": "ai-dsn-1",
+    "difficulty": "hard",
+    "title": "Task 4: Will it Hold at Eight in the Evening?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `simulate(arrivals, servers, ms, queue_limit, cache=None, cache_ms=1)`: `arrivals` is a sorted list of `(time in ms, key)`. Return `{\"answered\", \"refused\", \"hits\", \"p95\", \"busy\"}`."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Each server handles one request at a time and needs `ms`. A waiting request goes to the first free server. Requests that arrive at the moment one gets free are served.",
+          "At most `queue_limit` requests may **wait** (being served isn't waiting). Whoever comes after that is refused.",
+          "With `cache` (a number of milliseconds): a key whose answer was finished at most that long ago is answered from the cache in `cache_ms`, without a server. Answers count from the moment they're finished.",
+          "`p95` is the time from arrival to answer at place ⌈0.95 × n⌉ of the sorted times of all answered requests (0 if there are none), `busy` the share of the servers' time in use from the first arrival to the last answer of a server, rounded to 2 places (0 without any)."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def simulate(arrivals, servers, ms, queue_limit, cache=None, cache_ms=1):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One server, three at once",
+        "test": "expect_equal(simulate([(0, \"a\"), (0, \"b\"), (0, \"c\")], 1, 10, 1), {\"answered\": 2, \"refused\": 1, \"hits\": 0, \"p95\": 20, \"busy\": 1.0})\n"
+      },
+      {
+        "kind": "py",
+        "label": "The cache helps after the first",
+        "test": "expect_equal(simulate([(0, \"a\"), (20, \"a\"), (30, \"a\")], 1, 10, 5, cache=100), {\"answered\": 3, \"refused\": 0, \"hits\": 2, \"p95\": 10, \"busy\": 1.0})\n"
+      }
+    ],
+    "hints": [
+      "Since each request needs the same time and they come in order, its start is known at once: max(arrival, the moment the earliest server gets free). A heap holds these moments.",
+      "Waiting at time t are all accepted requests with a start after t. Starts only grow, so a deque does it: drop from the left those with start ≤ t.",
+      "A request waits if its start is after its arrival. Refuse it only if it would wait and the queue is full."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "queues",
+      "simulation",
+      "caching"
+    ]
+  },
+  {
+    "id": "ai-safe-1-easy",
+    "moduleId": "ai-safe-1",
+    "difficulty": "easy",
+    "title": "Task 2: What to Fix First",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `plan(risks, budget)`: each risk is `(name, bad, likely, days)` with numbers from 1 to 5 and the days a fix takes. Fix **all** with `bad` 5 first, even beyond the budget. Then take the others by bad × likely from high to low (ties: fewer days, then name) and take each that still fits into what's left of the budget. Return `(names in the order chosen, names left out sorted)`. Risks with a product below 6 are left out always, unless bad is 5. The ones with bad 5 are ordered in the same way."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def plan(risks, budget):\n    return [], []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The worst first",
+        "test": "r = [(\"poem\", 1, 4, 1), (\"wrong date\", 4, 3, 2), (\"leak\", 5, 1, 4), (\"rude\", 3, 3, 3)]\nexpect_equal(plan(r, 7), ([\"leak\", \"wrong date\"], [\"poem\", \"rude\"]))\n"
+      }
+    ],
+    "hints": [
+      "Sort once by (bad isn't 5, −product, days, name).",
+      "Walk through and keep what's left of the budget, which can go below 0.",
+      "Everything that wasn't chosen goes into the second list."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "risk",
+      "greedy"
+    ]
+  },
+  {
+    "id": "ai-safe-1-medium",
+    "moduleId": "ai-safe-1",
+    "difficulty": "medium",
+    "title": "Task 3: Who Does it Fail?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `audit(rows, at_least=20, allowed=0.8)`. Each row is `(group, truth, said)` with 0 or 1. For each group work out, rounded to 3 places:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`n`, `chosen` (share with said = 1), `found` (of those with truth 1, how many got said = 1), `false_alarm` (of those with truth 0, how many got said = 1). `None` where there's nobody to divide by."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Return `{\"groups\": {...}, \"too_few\": sorted names below at_least, \"ratio\": lowest chosen ÷ highest chosen, \"found_gap\": highest − lowest found, \"fair\": …}`. Ratio (3 places) and gap (3 places) use only groups with enough people and exact numbers; with fewer than two such groups both are `None` and so is `fair`. `fair` is True if ratio ≥ `allowed` and the gap is at most 0.1. If the highest share chosen is 0, the ratio is 1. If fewer than two groups have a `found`, the gap is `None` and only the ratio decides."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def audit(rows, at_least=20, allowed=0.8):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Two groups",
+        "test": "rows = [(\"a\", 1, 1)] * 20 + [(\"a\", 0, 0)] * 20 + [(\"b\", 1, 1)] * 10 + [(\"b\", 1, 0)] * 10 + [(\"b\", 0, 0)] * 20\nout = audit(rows)\nexpect_equal(out[\"groups\"][\"b\"], {\"n\": 40, \"chosen\": 0.25, \"found\": 0.5, \"false_alarm\": 0.0})\nexpect_equal((out[\"ratio\"], out[\"found_gap\"], out[\"fair\"]), (0.5, 0.5, False))\n"
+      }
+    ],
+    "hints": [
+      "A helper `share(marks)` that returns None for an empty list saves many ifs.",
+      "Keep the exact shares in one dictionary and round only for the result.",
+      "Judge `fair` with exact numbers: 0.7999 rounds to 0.8, but isn't."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "fairness",
+      "metrics"
+    ]
+  },
+  {
+    "id": "ai-safe-1-hard",
+    "moduleId": "ai-safe-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Guard at the Door",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write a class `Guard(actions, daily)`, which every action of an assistant has to pass. `actions` maps a name to `{\"risk\": \"low\" | \"high\", \"limit\": number or None}`; `daily` is how many actions each user may do in a day."
+      },
+      {
+        "type": "list",
+        "items": [
+          "`ask(user, action, amount=0, day=0)` returns `(\"allow\", None)`, `(\"wait\", ticket)` or `(\"refuse\", reason)`.",
+          "Reasons, checked in this order: `\"unknown action\"`, `\"bad amount\"` (negative), `\"over the limit\"`, `\"too many today\"`.",
+          "Low risk is allowed at once. High risk waits for a person: a ticket 1, 2, 3 … Only allowed actions count for the day.",
+          "`decide(ticket, person, yes, day=0)` returns True if the action may now run. Nobody may approve their own request (`PermissionError`), a ticket can be decided once, and only on the day it was asked or the day after (`ValueError` for unknown, decided or old ones). A yes counts for the user's day of deciding; if that day is full, the answer is False.",
+          "`log` is a list of `(day, user, action, what)` for each outcome: `allow`, `wait`, `refuse`, `yes`, `no`. Attempts that raise an error are logged as `error` and don't use up the ticket."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class Guard:\n    def __init__(self, actions, daily):\n        self.log = []\n\n    def ask(self, user, action, amount=0, day=0):\n        return \"allow\", None\n\n    def decide(self, ticket, person, yes, day=0):\n        return True\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Low risk runs, high risk waits",
+        "test": "g = Guard({\"search\": {\"risk\": \"low\", \"limit\": None}, \"refund\": {\"risk\": \"high\", \"limit\": 500}}, 3)\nexpect_equal([g.ask(\"asha\", \"search\"), g.ask(\"asha\", \"refund\", 200), g.ask(\"asha\", \"refund\", 900), g.ask(\"asha\", \"delete\")], [(\"allow\", None), (\"wait\", 1), (\"refuse\", \"over the limit\"), (\"refuse\", \"unknown action\")])\nexpect_equal(g.decide(1, \"meera\", True), True)\n"
+      }
+    ],
+    "hints": [
+      "Keep a Counter with keys (user, day), and a dictionary from ticket to (user, action, day).",
+      "Write one method that logs and returns, so no path can forget it.",
+      "In `decide`: unknown or old → error; own request → error; only then remove the ticket."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "human approval",
+      "audit log",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-cld-1-easy",
+    "moduleId": "ai-cld-1",
+    "difficulty": "easy",
+    "title": "Task 2: Permissions Both Ways",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `to_number(text)`: `\"rwxr-x---\"` → `\"750\"`, and `to_text(number)`: `\"644\"` → `\"rw-r--r--\"`. Then `may(text, who, what)`: `who` is `\"owner\"`, `\"group\"` or `\"other\"`, `what` one of `r`, `w`, `x`. Wrong lengths or signs in the wrong place raise `ValueError` in all three."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def to_number(text):\n    return \"\"\n\n\ndef to_text(number):\n    return \"\"\n\n\ndef may(text, who, what):\n    return False\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "There and back",
+        "test": "expect_equal((to_number(\"rwxr-x---\"), to_text(\"644\"), may(\"rw-r-----\", \"group\", \"r\"), may(\"rw-r-----\", \"other\", \"r\")), (\"750\", \"rw-r--r--\", True, False))"
+      }
+    ],
+    "hints": [
+      "Each group of three is a number: 4 for r, 2 for w, 1 for x.",
+      "Compare each sign with the pattern `rwxrwxrwx`: it's either that sign or `-`.",
+      "The place for `may` is 3 × (owner 0, group 1, other 2) + (r 0, w 1, x 2)."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "linux",
+      "bits"
+    ]
+  },
+  {
+    "id": "ai-cld-1-medium",
+    "moduleId": "ai-cld-1",
+    "difficulty": "medium",
+    "title": "Task 3: What Does the Log Say?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `incidents(lines, gap=5, at_least=3)`. A line looks like `2026-08-14 03:02:10 ERROR db: timeout after 5000 ms`. Join ERROR lines to one incident if each comes at most `gap` minutes after the one before (over midnight too). Report incidents with at least `at_least` errors:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`start` and `end` (`\"2026-08-14 03:02:10\"`), `errors`, and `cause`: the message of its **first** error, `most`: the most frequent message (ties: the one that came first).",
+          "In messages, every run of digits becomes `N`.",
+          "Lines that don't have this shape belong to the message before them (a stack trace, for example) and are ignored. Lines may be out of order: sort by time first, equal times keep their order."
+        ]
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def incidents(lines, gap=5, at_least=3):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One bad night",
+        "test": "lines = [\"2026-08-14 02:58:00 ERROR disk full\", \"2026-08-14 02:59:00 ERROR db: timeout after 5000 ms\", \"2026-08-14 03:00:10 ERROR db: timeout after 5003 ms\", \"2026-08-14 03:01:00 INFO ok\", \"2026-08-14 04:00:00 ERROR alone\"]\nexpect_equal(incidents(lines), [{\"start\": \"2026-08-14 02:58:00\", \"end\": \"2026-08-14 03:00:10\", \"errors\": 3, \"cause\": \"disk full\", \"most\": \"db: timeout after N ms\"}])\n"
+      }
+    ],
+    "hints": [
+      "A pattern with three groups: time, level, message. `datetime.strptime` refuses month 99 with a ValueError.",
+      "After sorting, walk once and start a new group whenever the difference is larger than the gap.",
+      "`Counter(messages).most_common(1)` keeps the first one on ties."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "logs",
+      "regex"
+    ]
+  },
+  {
+    "id": "ai-cld-1-hard",
+    "moduleId": "ai-cld-1",
+    "difficulty": "hard",
+    "title": "Task 4: A Keeper of Processes",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Servers have a program that keeps others alive. Write `Keeper(services)`: `services` maps a name to `{\"needs\": [names], \"retries\": number}`. Time comes from outside as whole seconds."
+      },
+      {
+        "type": "list",
+        "items": [
+          "`start(now)` starts everything, needs before those that need them, ties by name. It returns the names in that order. A circle or an unknown need raises `ValueError`.",
+          "`exited(name, code, now)`: code 0 → `stopped`. Otherwise the service waits 1, 2, 4, 8 … seconds (at most 60) and is started again, until it has failed `retries` + 1 times in a row: then `failed`.",
+          "A service that ran for at least 30 seconds before it ended has its failures forgotten first.",
+          "If a service isn't running, everything that needs it, also indirectly, is `blocked`, unless it's already `stopped` or `failed`. It starts again (same tick) when all its needs run.",
+          "`tick(now)` starts whatever is due and returns the names started, in the order of `start`.",
+          "`status()` gives `{name: \"running\" | \"waiting\" | \"blocked\" | \"stopped\" | \"failed\"}`. `exited` for a service that isn't running raises `ValueError`."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "A service that's blocked while running is taken down at once; that isn't a failure of its own and doesn't change its count."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "class Keeper:\n    def __init__(self, services):\n        self.services = services\n\n    def start(self, now):\n        return []\n\n    def exited(self, name, code, now): ...\n\n    def tick(self, now):\n        return []\n\n    def status(self):\n        return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The database first",
+        "test": "k = Keeper({\"web\": {\"needs\": [\"db\"], \"retries\": 2}, \"db\": {\"needs\": [], \"retries\": 2}})\nexpect_equal((k.start(0), k.status()), ([\"db\", \"web\"], {\"web\": \"running\", \"db\": \"running\"}))\n"
+      },
+      {
+        "kind": "py",
+        "label": "Down, wait, up again",
+        "test": "k = Keeper({\"web\": {\"needs\": [\"db\"], \"retries\": 2}, \"db\": {\"needs\": [], \"retries\": 2}}); k.start(0); k.exited(\"db\", 1, 5)\nexpect_equal(k.status(), {\"web\": \"blocked\", \"db\": \"waiting\"}); expect_equal((k.tick(5), k.tick(6)), ([], [\"db\", \"web\"]))\n"
+      }
+    ],
+    "hints": [
+      "Work out the order once in `start` and keep it. All lists you return follow it.",
+      "Keep for each: state, started at, failures, due at. After an exit, walk through the order: whoever has a need that isn't running becomes blocked.",
+      "In `tick`, walk through the order once: start it if it's waiting and due, or blocked, and all its needs run. Since needs come first, a whole chain comes up in one tick."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "supervisor",
+      "backoff",
+      "machine coding"
+    ]
+  },
+  {
+    "id": "ai-dlo-1-easy",
+    "moduleId": "ai-dlo-1",
+    "difficulty": "easy",
+    "title": "Task 2: Work or Waiting?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `matmul(rows, middle, columns, bytes_each=4, tflops=100, gb_per_s=1000)`: multiplying a (rows × middle) table with a (middle × columns) one takes 2 × rows × middle × columns operations and touches all three tables."
+      },
+      {
+        "type": "p",
+        "text": "Return `{\"work_ms\", \"fetch_ms\", \"held_back_by\", \"use\"}`: both times rounded to 4 places, `\"work\"` or `\"memory\"` (work on a tie), and the share of the total time (the larger of the two) in which the card calculates, rounded to 2 places. 1 TFLOPS = 10¹² operations a second, 1 GB = 10⁹ bytes."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def matmul(rows, middle, columns, bytes_each=4, tflops=100, gb_per_s=1000):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The large one from the lesson",
+        "test": "expect_equal(matmul(4000, 4000, 4000), {\"work_ms\": 1.28, \"fetch_ms\": 0.192, \"held_back_by\": \"work\", \"use\": 1.0})"
+      }
+    ],
+    "hints": [
+      "Numbers touched: rows × middle + middle × columns + rows × columns.",
+      "Milliseconds = operations ÷ (tflops × 10¹²) × 1000.",
+      "The share is work ÷ max(work, fetch), from the exact numbers."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "gpu",
+      "roofline"
+    ]
+  },
+  {
+    "id": "ai-dlo-1-medium",
+    "moduleId": "ai-dlo-1",
+    "difficulty": "medium",
+    "title": "Task 3: The Largest Batch That Fits",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `memory(model, batch, precision=\"fp32\", optimizer=\"adam\", checkpoint=False)`: the gigabytes (10⁹ bytes) that training needs, rounded to 2 places. `model` is `{\"parameters\", \"activations\"}`: numbers in all, and numbers kept for **each** example."
+      },
+      {
+        "type": "list",
+        "items": [
+          "Weights and gradients: parameters × bytes each. Bytes: `fp32` 4, `fp16` and `bf16` 2.",
+          "Optimiser: `adam` keeps 2 extra numbers for each parameter, `momentum` 1, `sgd` none. Always 4 bytes. With half precision there's also a 4-byte master copy of the weights.",
+          "Activations: batch × activations × bytes. With `checkpoint`, only a third of them is kept.",
+          "0.8 GB for the system on top."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Then `largest(model, card_gb, …same options)`: the largest batch from 1 on that fits, **exact** and not rounded, or 0. And `advice(model, card_gb, wanted)`: the first of these that reaches `wanted`: `\"as it is\"` (fp32), `\"bf16\"`, `\"bf16 + checkpoint\"`, otherwise `(\"smaller batches\", steps)` with the number of steps to add up to reach `wanted` with bf16 + checkpoint, or `\"more cards\"` if not even one example fits. All with adam."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def memory(model, batch, precision=\"fp32\", optimizer=\"adam\", checkpoint=False):\n    return 0.0\n\n\ndef largest(model, card_gb, precision=\"fp32\", optimizer=\"adam\", checkpoint=False):\n    return 0\n\n\ndef advice(model, card_gb, wanted):\n    return \"as it is\"\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "100 million parameters",
+        "test": "m = {\"parameters\": 100_000_000, \"activations\": 50_000_000}\nexpect_equal((memory(m, 8), memory(m, 8, \"bf16\"), largest(m, 16), largest(m, 16, \"bf16\")), (4.0, 3.2, 68, 136))\n"
+      }
+    ],
+    "hints": [
+      "Write one function for the part that doesn't depend on the batch and one for each example. Then `largest` is a division.",
+      "Floats: 8.8 − 0.8 can be 7.999…. Work in whole bytes, or add a tiny 1e-9 before you round down.",
+      "Steps = wanted ÷ largest, rounded up."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "gpu memory",
+      "mixed precision"
+    ]
+  },
+  {
+    "id": "ai-dlo-1-hard",
+    "moduleId": "ai-dlo-1",
+    "difficulty": "hard",
+    "title": "Task 4: Find the Bottleneck in a Trace",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "A profiler writes events `(name, lane, start, end)` in ms, with lanes `\"cpu\"`, `\"bridge\"` and `\"gpu\"`. Events of one lane may overlap (several loaders). Write `report(events)`:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`length`: from the first start to the last end. `busy`: for each of the three lanes, the share of the length in which **at least one** event runs (2 places).",
+          "`gpu_waits`: for each stretch without a gpu event, find whose fault it is: the lane with the most busy time inside that stretch (`cpu` before `bridge` on a tie, `\"nobody\"` if both are idle). Return `{lane: ms}` with the sums, without zeros.",
+          "`top`: the three names with the most total time (their events simply added up), as `(name, ms)`, ties by name.",
+          "`limit`: how many times as fast it could be at best if the gpu never waited: length ÷ gpu busy time (2 places), or `None` without gpu time."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "No events: `ValueError`. An event that ends before it starts too."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def report(events):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The card waits for the loader",
+        "test": "out = report([(\"load\", \"cpu\", 0, 60), (\"copy\", \"bridge\", 60, 70), (\"train\", \"gpu\", 70, 100)])\nexpect_equal(out, {\"length\": 100, \"busy\": {\"cpu\": 0.6, \"bridge\": 0.1, \"gpu\": 0.3}, \"gpu_waits\": {\"cpu\": 70}, \"top\": [(\"load\", 60), (\"train\", 30), (\"copy\", 10)], \"limit\": 3.33})\n"
+      }
+    ],
+    "hints": [
+      "Join the overlapping events of each lane first: sort by start, and lengthen the last one or begin a new one.",
+      "Gaps of the gpu lie between its joined events, plus one before and one after.",
+      "Both lists are sorted, so walk along with an index: skip events that end before the gap starts. That way it takes one walk."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "profiling",
+      "intervals"
+    ]
+  },
+  {
+    "id": "ai-pm-1-easy",
+    "moduleId": "ai-pm-1",
+    "difficulty": "easy",
+    "title": "Task 2: Which Step of the Ladder?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `suggest(idea)`: `idea` is a dictionary with True/False for `can_avoid`, `fields`, `rule`, `examples`, `free_text`, `must_be_right`, `can_undo`. Missing ones count as False. Return the first that fits:"
+      },
+      {
+        "type": "list",
+        "items": [
+          "`can_avoid` → `\"change the process\"`",
+          "`fields` → `\"a form\"`",
+          "`rule` → `\"a rule\"`",
+          "`must_be_right` and not `can_undo` → `\"a person, with help\"`",
+          "`examples` → `\"a classical model\"`, `free_text` → `\"a language model\"`",
+          "otherwise `\"find out more\"`"
+        ]
+      },
+      {
+        "type": "p",
+        "text": "If the answer is one of the two models and mistakes can't be undone, add `\" with a check\"`. An unknown key raises `ValueError`, so a typing mistake doesn't go unnoticed."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def suggest(idea):\n    return \"a language model\"\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Climb only if you must",
+        "test": "expect_equal([suggest({\"rule\": True, \"free_text\": True}), suggest({\"examples\": True, \"can_undo\": True}), suggest({\"free_text\": True})], [\"a rule\", \"a classical model\", \"a language model with a check\"])\n"
+      }
+    ],
+    "hints": [
+      "Check the keys first: `set(idea) - KNOWN`.",
+      "The order of the ifs is the ladder.",
+      "Add the check at the end, in one place."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "product",
+      "decisions"
+    ]
+  },
+  {
+    "id": "ai-pm-1-medium",
+    "moduleId": "ai-pm-1",
+    "difficulty": "medium",
+    "title": "Task 3: When Should a Person Look?",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "A model gives each case a confidence. Above a limit it acts alone, below it a person decides (always right). `cases` is a list of `(confidence, was the model right?)`. Write `best_limit(cases, gain, damage, person_cost)`: for each limit, cases with confidence **≥ limit** are done by the model."
+      },
+      {
+        "type": "list",
+        "items": [
+          "The model right: + gain. Wrong: − damage. A person: + gain − person_cost.",
+          "Try each confidence that occurs, and `None` for “a person does all”. Return the limit with the highest total, and among equals the one with **less** work for people."
+        ]
+      },
+      {
+        "type": "p",
+        "text": "Return `{\"limit\", \"total\", \"alone\", \"errors\"}`: `alone` is the share the model does alone (2 places), `errors` its mistakes. No cases: `ValueError`."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def best_limit(cases, gain, damage, person_cost):\n    return {}\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The unsure ones go to a person",
+        "test": "cases = [(0.9, True), (0.8, True), (0.7, True), (0.6, False), (0.5, False)]\nexpect_equal(best_limit(cases, 10, 50, 4), {\"limit\": 0.7, \"total\": 42, \"alone\": 0.6, \"errors\": 0})\n"
+      }
+    ],
+    "hints": [
+      "Begin with “a person does all”: n × (gain − person_cost).",
+      "Sort by confidence from high to low and hand one case after another to the model: the total changes by person_cost if it's right, and by person_cost − gain − damage if it's wrong.",
+      "Only look at the total after the last case of equal confidence. With `>=` instead of `>`, the later limit wins on a tie."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "thresholds",
+      "human in the loop"
+    ]
+  },
+  {
+    "id": "ai-pm-1-hard",
+    "moduleId": "ai-pm-1",
+    "difficulty": "hard",
+    "title": "Task 4: Simulate the Business Case",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "A business case with single numbers hides its doubt. Write `simulate(case, runs, rng)`: each entry of `case` is a number or a `(low, high)` pair. For each run, draw every pair with `rng.uniform(low, high)`, in the **alphabetical order of the names**, then work out the result after 12 months:"
+      },
+      {
+        "type": "formula",
+        "text": "12 × (cases × right × gain − cases × (1 − right) × damage − cases × each − monthly) − build"
+      },
+      {
+        "type": "p",
+        "text": "Return `{\"low\", \"middle\", \"high\", \"loss\"}`: the 10th, 50th and 90th percentile, rounded to whole rupees, and the share of runs below 0 (2 places). Percentile q of sorted values: place ⌈q × n⌉, counted from 1."
+      },
+      {
+        "type": "p",
+        "text": "Then `what_matters(case)`: for each pair, set it to low and to high while all others are at their middle. Return `(name, difference)` with the absolute difference of the results (rounded), the largest first, ties by name. That's the number to find out first."
+      },
+      {
+        "type": "p",
+        "text": "Names: `cases`, `right`, `gain`, `damage`, `each`, `monthly`, `build`. A missing or unknown one, low above high, or a `right` outside 0 to 1 raises `ValueError`, in both functions."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def simulate(case, runs, rng):\n    return {}\n\n\ndef what_matters(case):\n    return []\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Without doubt, all three are the same",
+        "test": "import random\ncase = {\"cases\": 1000, \"right\": 0.9, \"gain\": 20, \"damage\": 50, \"each\": 1, \"monthly\": 2000, \"build\": 60000}\nexpect_equal(simulate(case, 10, random.Random(1)), {\"low\": 60000, \"middle\": 60000, \"high\": 60000, \"loss\": 0.0})\n"
+      },
+      {
+        "kind": "py",
+        "label": "What to find out first",
+        "test": "case = {\"cases\": (900, 1100), \"right\": (0.8, 1.0), \"gain\": 20, \"damage\": 50, \"each\": 1, \"monthly\": 2000, \"build\": 60000}\nexpect_equal(what_matters(case), [(\"right\", 168000), (\"cases\", 28800)])\n"
+      }
+    ],
+    "hints": [
+      "Turn each entry into a pair first and check it: a plain number is (x, x), but remember that it wasn't a pair, so nothing is drawn for it.",
+      "One function `result(values)` for the formula, used by both.",
+      "Percentile: `values[ceil(q * n) - 1]`. Take care of floats: `ceil(0.9 * 10)` is 9, but `0.1 * 30` is 3.0000000000000004. Subtract 1e-9 first."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "monte carlo",
+      "business case"
+    ]
+  },
+  {
+    "id": "ai-code-1-easy",
+    "moduleId": "ai-code-1",
+    "difficulty": "easy",
+    "title": "Task 2: The First One That's Alone",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `first_alone(items)`: the place of the first item that appears exactly once, or −1. Items can be anything that can be a dictionary key. Then `first_twice(items)`: the item whose **second** appearance comes earliest, or `None`. Both in n steps."
+      }
+    ],
+    "examples": [
+      {
+        "input": "first_alone(\"aabbcd\")",
+        "output": "4"
+      },
+      {
+        "input": "first_twice([5, 1, 3, 1, 5])",
+        "output": "1"
+      }
+    ],
+    "starter": {
+      "main.py": "def first_alone(items):\n    return -1\n\n\ndef first_twice(items):\n    return None\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "Both",
+        "test": "expect_equal((first_alone(\"aabbcd\"), first_twice([5, 1, 3, 1, 5])), (4, 1))"
+      }
+    ],
+    "hints": [
+      "`Counter(items)` first, then a second walk.",
+      "For `first_twice`, a set and one walk are enough.",
+      "`items.count(x)` inside a loop is n² steps."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "hashing",
+      "warm-up"
+    ]
+  },
+  {
+    "id": "ai-code-1-medium",
+    "moduleId": "ai-code-1",
+    "difficulty": "medium",
+    "title": "Task 3: Stretches with a Given Sum",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Write `count_stretches(numbers, goal)`: how many stretches of neighbours add up to `goal`? Numbers can be negative. Then `longest_stretch(numbers, goal)`: `(start, end)` of the longest one (end not included), the first one on ties, or `None`. Both in n steps."
+      }
+    ],
+    "examples": [
+      {
+        "input": "count_stretches([1, 2, 3, -3, 3], 3)",
+        "output": "5",
+        "explanation": "[1, 2], [3], [3, -3, 3], [3], and [1, 2, 3, -3]"
+      }
+    ],
+    "starter": {
+      "main.py": "def count_stretches(numbers, goal):\n    return 0\n\n\ndef longest_stretch(numbers, goal):\n    return None\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "The example",
+        "test": "expect_equal((count_stretches([1, 2, 3, -3, 3], 3), longest_stretch([1, 2, 3, -3, 3], 3)), (5, (0, 4)))"
+      }
+    ],
+    "hints": [
+      "Let S be the running sum. A stretch from i to j adds up to S[j] − S[i]. So at each j, you look for an earlier sum of S[j] − goal.",
+      "Count how often each running sum has come up, and begin with `{0: 1}` for the empty start.",
+      "For the longest, remember only the **first** place of each running sum."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "prefix sums",
+      "hashing"
+    ]
+  },
+  {
+    "id": "ai-code-1-hard",
+    "moduleId": "ai-code-1",
+    "difficulty": "hard",
+    "title": "Task 4: Near-Doubles in a Million Lines",
+    "language": "python",
+    "statement": [
+      {
+        "type": "p",
+        "text": "Before training, texts that are nearly the same are thrown out. Two texts are near-doubles if their sets of word triples (three words in a row, in lower case, split at spaces) have a likeness of at least `limit`:"
+      },
+      {
+        "type": "formula",
+        "text": "likeness(A, B) = |A ∩ B| ÷ |A ∪ B|"
+      },
+      {
+        "type": "p",
+        "text": "Texts with fewer than three words have one entry: the whole text in lower case with single spaces. Write `keep(texts, limit=0.6)`: go through them in order and keep a text unless it's a near-double of one **already kept**. Return the places kept."
+      },
+      {
+        "type": "p",
+        "text": "Comparing all pairs is too slow. Use an index from each triple to the kept texts that hold it, and only look at texts that share enough. An empty text is never kept."
+      }
+    ],
+    "examples": [],
+    "starter": {
+      "main.py": "def keep(texts, limit=0.6):\n    return list(range(len(texts)))\n"
+    },
+    "visibleChecks": [
+      {
+        "kind": "py",
+        "label": "One word more is a near-double",
+        "test": "a = \"the quick brown fox jumps over the lazy dog near the river\"\nexpect_equal(keep([a, a.upper() + \" today\", \"something else entirely in this line\"]), [0, 2])\n"
+      }
+    ],
+    "hints": [
+      "`Counter()` over the index gives for each kept text how many triples it shares with this one.",
+      "Then the union is |A| + |B| − shared, so you need only the size of B, not B itself.",
+      "Put a text into the index only when you keep it."
+    ],
+    "flowchartRequired": false,
+    "tags": [
+      "deduplication",
+      "inverted index",
+      "jaccard"
+    ]
   }
 ];
