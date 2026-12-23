@@ -22,7 +22,7 @@ import {
 } from "react";
 import { pageHref } from "@/config/site";
 import { ActivityBar } from "./ActivityBar";
-import { forView, isAiId, readingHref } from "./ai-mode";
+import { isAiId, withAiCourses } from "./ai-id";
 import { CodeArea, type CodeAreaControls } from "./CodeArea";
 import { LIMITS, useLayout } from "./layout";
 import { Splitter } from "./Splitter";
@@ -106,7 +106,7 @@ const EMPTY: EditorState = { files: { "index.html": "" }, flowchart: null, given
 
 /** The workspace: course map, lesson or task on the left, the editor in the middle, Witty on the right. */
 export function Workspace({ source, initial }: { source: LearnSource; initial: WorkspaceData }) {
-  const [data, setData] = useState(() => forView(initial, viewFromSearch(window.location.search)));
+  const [data, setData] = useState(initial);
   const [view, setView] = useState<View | null>(
     () => viewFromSearch(window.location.search) ?? initial.next,
   );
@@ -223,12 +223,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     };
   }, [source, view]);
 
-  const open = useCallback((next: View) => {
-    const reading = readingHref(next);
-    if (reading) {
-      window.location.assign(reading);
-      return;
-    }
+  const go = useCallback((next: View) => {
     focusOnLoad.current = true;
     setContent({ kind: "loading" });
     setView(next);
@@ -240,10 +235,25 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
     }
     heading.current?.scrollTo({ top: 0 });
   }, []);
+  /** Opens a view here, or on the AI page when it's a lesson to read. */
+  const open = useCallback(
+    (next: View) => {
+      if (next.kind !== "lesson" || !isAiId(next.id)) {
+        go(next);
+        return;
+      }
+      void import("./ai-mode").then(({ readingHref }) => {
+        const reading = readingHref(next);
+        if (reading) window.location.assign(reading);
+        else go(next);
+      });
+    },
+    [go],
+  );
 
   /** Reads the workspace again: after a placement or a "start from the beginning". */
   const refresh = useCallback(async () => {
-    const fresh = forView(await source.workspace(), view);
+    const fresh = await withAiCourses(await source.workspace(), view);
     setData(fresh);
     return fresh;
   }, [source, view]);

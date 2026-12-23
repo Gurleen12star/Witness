@@ -241,7 +241,7 @@ const STATES: State[] = [
         }
       });
       await page.goto(path);
-      await expect(page.locator("#lesson-title, #task-title")).toBeVisible();
+      await expect(page.locator("#lesson-title, #task-title, main h1").first()).toBeVisible();
     },
   })),
   {

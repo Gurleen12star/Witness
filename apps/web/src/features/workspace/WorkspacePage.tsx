@@ -4,6 +4,8 @@ import { Logo } from "@/components/layout/Logo";
 import { pageHref } from "@/config/site";
 import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { taskHref } from "@/features/dashboard/model";
+import { withAiCourses } from "./ai-id";
+import { viewFromSearch } from "./progress";
 import { LearnError, sourceFor, type LearnSource } from "./source";
 import { Stopped } from "./Stopped";
 import { Workspace } from "./Workspace";
@@ -31,7 +33,13 @@ export function WorkspacePage({ config = defaultAuthConfig }: { config?: AuthCon
     }
     let live = true;
     sourceFor(config)
-      .then(async (source) => ({ source, workspace: await source.workspace() }))
+      .then(async (source) => ({
+        source,
+        workspace: await withAiCourses(
+          await source.workspace(),
+          viewFromSearch(window.location.search),
+        ),
+      }))
       .then(({ source, workspace }) => {
         if (live) setState({ name: "ready", source, workspace });
       })
