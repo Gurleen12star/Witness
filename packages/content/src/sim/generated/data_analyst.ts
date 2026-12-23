@@ -2,4 +2,1888 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-why-orders-fell",
+   "role": "data_analyst",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "Orders Fell 12%. Why?",
+   "company": "Sabzi Now",
+   "hook": "It's 9 a.m., orders are down, and three managers have three theories. Find the one that's true before the 10 o'clock call.",
+   "skills": [
+    "breaking down a metric",
+    "contribution",
+    "mix effects",
+    "clear reporting"
+   ],
+   "question": {
+    "story": [
+     "**Sabzi Now** delivers vegetables in four cities. Yesterday's orders fell from 1,000 to 880. Marketing blames the weather, the app team blames marketing, and the founder wants to know by ten.",
+     "Someone always finds a segment that fell by 50%, and it's usually one with four orders. Last month a whole day went into a “crash” in Nashik that was two orders.",
+     "You write `why.py`: which pieces explain the fall, whether fewer people came or fewer of them bought, and one sentence that can be read out in a meeting."
+    ],
+    "goals": [
+     "The largest cause is found in minutes.",
+     "Tiny segments don't steal attention.",
+     "The founder can repeat the sentence."
+    ],
+    "must": [
+     "Rows have `day` (`\"before\"` or `\"after\"`), `city`, `channel`, `visits` and `orders`. `totals(rows, day)` returns `(visits, orders)` for the day.",
+     "`pieces(rows, by)` returns one entry for each value of the column `by`: `{\"name\", \"before\", \"after\", \"change\", \"share\"}`, counted in orders. `share` is its part of the total change. Biggest **absolute** change first; ties by name. A value seen on only one day counts 0 on the other.",
+     "When the total didn't change, every share is 0.0.",
+     "`visits_or_buying(rows)` splits the change into two parts that add up exactly: `\"visits\"` = (visits after − before) × conversion before, and `\"buying\"` = visits after × (conversion after − before).",
+     "`sentence(rows, by, min_before=50)` returns text such as `Orders fell 12% (1000 to 880). Pune explains 92% of it.` It names the biggest piece moving in the **same direction** as the total and with at least `min_before` orders before. Without one: `No single {by} explains it.` Percentages are whole numbers, and it says `rose` or `didn't change` when that's true."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Don't guess. Cut."
+     },
+     {
+      "type": "p",
+      "text": "“Orders fell” is a total. Cut it by city: did all four fall a little, or one a lot? Then by channel. The cut where one piece explains nearly everything is the one that tells the story."
+     },
+     {
+      "type": "h",
+      "text": "Share of the change, not percent change"
+     },
+     {
+      "type": "p",
+      "text": "Nashik fell from 4 to 2: minus 50%! It explains 2 of 120 lost orders. Pune fell from 300 to 190: minus 37%, and it explains 110 of 120. Rank by **how much** of the fall a piece explains."
+     },
+     {
+      "type": "h",
+      "text": "Fewer people, or fewer buyers?"
+     },
+     {
+      "type": "formula",
+      "text": "orders = visits × conversion"
+     },
+     {
+      "type": "p",
+      "text": "If visits fell, look outside: adverts, weather, a holiday. If conversion fell, look inside: prices, stock, a broken button. It decides whose phone rings."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What happened yesterday",
+      "any": [
+       "yesterday",
+       "happened",
+       "change",
+       "release",
+       "new"
+      ],
+      "answer": "The app team released something at noon. And it rained in Mumbai. Everyone has a theory."
+     },
+     {
+      "topic": "What you'll do with the answer",
+      "any": [
+       "do",
+       "decide",
+       "use",
+       "meeting",
+       "ten"
+      ],
+      "answer": "I open the call with one sentence. Then the right team works and the others go back to their desks."
+     },
+     {
+      "topic": "Small cities",
+      "any": [
+       "small",
+       "nashik",
+       "city",
+       "segment"
+      ],
+      "answer": "Nashik started last month. A handful of orders. Please, no more Nashik emergencies."
+     },
+     {
+      "topic": "Is this normal",
+      "any": [
+       "normal",
+       "usual",
+       "every day",
+       "noise",
+       "how often"
+      ],
+      "answer": "Up or down 3% is a normal day. Twelve isn't."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/days.csv",
+      "about": "Orders and visits by city and channel for two days.",
+      "columns": [
+       {
+        "name": "day",
+        "means": "before is the same weekday last week."
+       },
+       {
+        "name": "channel",
+        "means": "app or web."
+       },
+       {
+        "name": "visits",
+        "means": "People who opened it."
+       },
+       {
+        "name": "orders",
+        "means": "Orders placed."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "city",
+        "channel",
+        "visits",
+        "orders"
+       ],
+       [
+        "before",
+        "Pune",
+        "app",
+        "2400",
+        "240"
+       ],
+       [
+        "after",
+        "Pune",
+        "app",
+        "2400",
+        "134"
+       ],
+       [
+        "after",
+        "Nashik",
+        "web",
+        "30",
+        "2"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`orders` by city, then by channel inside the city that stands out.",
+     "`visits` beside `orders`: it separates the two kinds of trouble."
+    ],
+    "ignore": [
+     "Percent changes of tiny segments."
+    ],
+    "traps": [
+     "One city rose while the total fell, so shares can be negative or above 100%.",
+     "A new city has no rows for the day before."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "pieces(rows, \"city\")",
+      "output": "Pune first: 300 → 190, −110, share 0.92",
+      "why": "Nearly the whole fall sits in one place."
+     },
+     {
+      "input": "visits_or_buying(rows)",
+      "output": "visits: −9, buying: −111",
+      "why": "As many people came. They stopped buying, so look at the app."
+     }
+    ],
+    "bad": {
+     "output": "“Nashik is down 50%, we should look into that.”",
+     "why": "Two orders. Meanwhile the app in Pune is losing 106 orders a day."
+    }
+   },
+   "playground": [
+    {
+     "id": "sort-by-percent-change",
+     "label": "Sort by percent change",
+     "prompt": "The segment that fell the most, in percent",
+     "trace": [
+      {
+       "title": "Nashik web",
+       "text": "−50% (4 to 2)",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Time spent",
+       "text": "one day",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Small numbers make big percentages."
+    },
+    {
+     "id": "sort-by-share-of-the-fall",
+     "label": "Sort by share of the fall",
+     "prompt": "How much of the 120 does each explain?",
+     "trace": [
+      {
+       "title": "Pune app",
+       "text": "106 of 120",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Everything else",
+       "text": "14 of 120",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now there's one place to look."
+    },
+    {
+     "id": "visits-or-buying",
+     "label": "Visits or buying?",
+     "prompt": "Split Pune's app",
+     "trace": [
+      {
+       "title": "Visits",
+       "text": "2,400 → 2,400",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Conversion",
+       "text": "10.0% → 5.6%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "People came and couldn't buy. The noon release broke the payment button."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The two days",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Same weekday, so they can be compared."
+     },
+     {
+      "label": "A cut by city and channel",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "city",
+       "channel",
+       "cut"
+      ],
+      "why": "To find where it happened."
+     },
+     {
+      "label": "Visits or buying",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "visit",
+       "buy",
+       "conversion"
+      ],
+      "why": "To find whose job it is."
+     },
+     {
+      "label": "A rule against tiny segments",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "50",
+       "small",
+       "tiny",
+       "min"
+      ],
+      "why": "No more Nashik emergencies."
+     },
+     {
+      "label": "The founder's sentence",
+      "kinds": [
+       "human",
+       "user"
+      ],
+      "any": [],
+      "why": "One line."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Two days of orders",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Cut by city and channel",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Visits or buying?",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "At least 50 orders before",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Founder's 10 o'clock call",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "share",
+       "explain",
+       "change"
+      ],
+      "answer": "Share is the piece's change divided by the total change. A piece that moved the other way has a negative share."
+     },
+     {
+      "any": [
+       "visits",
+       "buying",
+       "conversion"
+      ],
+      "answer": "Visits part = (visits after − before) × the old conversion. The rest is buying."
+     },
+     {
+      "any": [
+       "sentence",
+       "small",
+       "min"
+      ],
+      "answer": "Skip pieces with fewer than `min_before` orders and pieces that moved the other way."
+     },
+     {
+      "any": [
+       "zero",
+       "divide",
+       "new"
+      ],
+      "answer": "Guard every division: no change, no visits, nobody the day before."
+     }
+    ],
+    "plan": [
+     "Add up both days.",
+     "Cut by any column and rank by absolute change.",
+     "Split the change into visits and buying.",
+     "Write the sentence, with a rule against tiny segments."
+    ],
+    "changes": [
+     {
+      "id": "cut-the-total-into-pieces",
+      "file": "why.py",
+      "title": "Cut the total into pieces",
+      "within": "pieces",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    names = {row[by] for row in rows}\n    out = []\n    for name in names:\n        part = [row for row in rows if row[by] == name]\n        before, after = totals(part, \"before\")[1], totals(part, \"after\")[1]\n        out.append({\"name\": name, \"before\": before, \"after\": after, \"change\": after - before, \"share\": (after - before) / before})\n    return sorted(out, key=lambda piece: piece[\"share\"])\n",
+      "note": "Compares both days for each name and sorts by how much it fell.",
+      "flaw": "`share` is each city's own percent change, not its part of the fall. Nashik comes first with −50%, and a new city divides by zero."
+     },
+     {
+      "id": "add-up-a-day",
+      "file": "why.py",
+      "title": "Add up a day",
+      "within": "totals",
+      "replaces": [
+       "# Your turn: visits and orders of one day.",
+       "return 0, 0"
+      ],
+      "code": "\n    chosen = [row for row in rows if row[\"day\"] == day]\n    return sum(row[\"visits\"] for row in chosen), sum(row[\"orders\"] for row in chosen)\n",
+      "note": "Sums visits and orders for one day."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "It's 9:55. What exactly do you say in the call?",
+     "points": [
+      {
+       "label": "What happened and how much",
+       "any": [
+        "12%",
+        "120",
+        "fell",
+        "880",
+        "down"
+       ]
+      },
+      {
+       "label": "Where",
+       "any": [
+        "pune",
+        "app"
+       ]
+      },
+      {
+       "label": "What next, and who does it",
+       "any": [
+        "app team",
+        "release",
+        "noon",
+        "roll back",
+        "check",
+        "payment",
+        "button"
+       ]
+      }
+     ],
+     "model": "Orders fell 12%, and nearly all of it is the app in Pune. As many people came, but only half as many bought, starting after yesterday's noon release. I suggest the app team rolls that back now and checks the payment button."
+    },
+    {
+     "question": "Why compare with the same weekday last week and not with the day before?",
+     "points": [
+      {
+       "label": "Weekdays differ",
+       "any": [
+        "weekday*",
+        "weekend*",
+        "sunday",
+        "monday",
+        "days differ",
+        "pattern"
+       ]
+      },
+      {
+       "label": "So a normal difference looks like a problem",
+       "any": [
+        "normal",
+        "false alarm",
+        "looks like",
+        "not a problem",
+        "wrong",
+        "fair"
+       ]
+      }
+     ],
+     "model": "People buy vegetables differently on a Sunday and a Monday. Compared with the day before, a normal Monday would look like a crash. The same weekday makes it a fair comparison."
+    },
+    {
+     "question": "Orders fell in Pune's app and rose in Mumbai's. Can both have the same cause?",
+     "points": [
+      {
+       "label": "Yes: one change can help one place and hurt another",
+       "any": [
+        "yes",
+        "same release",
+        "same change",
+        "help*",
+        "hurt*",
+        "both"
+       ]
+      },
+      {
+       "label": "Look for what's different about Pune",
+       "any": [
+        "different about",
+        "version",
+        "phone*",
+        "payment",
+        "language",
+        "stock",
+        "price",
+        "address"
+       ]
+      }
+     ],
+     "model": "Yes. The same release can speed up the app in Mumbai and break it where people pay with a local wallet. I'd look for what's special in Pune: payment types, app versions, language or stock."
+    }
+   ],
+   "write": [
+    "why.py"
+   ]
+  },
+  "task": {
+   "id": "sim-why-orders-fell",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Orders Fell 12%. Why?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Sabzi Now** delivers vegetables in four cities. Yesterday's orders fell from 1,000 to 880. Marketing blames the weather, the app team blames marketing, and the founder wants to know by ten."
+    },
+    {
+     "type": "p",
+     "text": "Someone always finds a segment that fell by 50%, and it's usually one with four orders. Last month a whole day went into a “crash” in Nashik that was two orders."
+    },
+    {
+     "type": "p",
+     "text": "You write `why.py`: which pieces explain the fall, whether fewer people came or fewer of them bought, and one sentence that can be read out in a meeting."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows have `day` (`\"before\"` or `\"after\"`), `city`, `channel`, `visits` and `orders`. `totals(rows, day)` returns `(visits, orders)` for the day.",
+      "`pieces(rows, by)` returns one entry for each value of the column `by`: `{\"name\", \"before\", \"after\", \"change\", \"share\"}`, counted in orders. `share` is its part of the total change. Biggest **absolute** change first; ties by name. A value seen on only one day counts 0 on the other.",
+      "When the total didn't change, every share is 0.0.",
+      "`visits_or_buying(rows)` splits the change into two parts that add up exactly: `\"visits\"` = (visits after − before) × conversion before, and `\"buying\"` = visits after × (conversion after − before).",
+      "`sentence(rows, by, min_before=50)` returns text such as `Orders fell 12% (1000 to 880). Pune explains 92% of it.` It names the biggest piece moving in the **same direction** as the total and with at least `min_before` orders before. Without one: `No single {by} explains it.` Percentages are whole numbers, and it says `rose` or `didn't change` when that's true."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "pieces(rows, \"city\")",
+     "output": "Pune first: 300 → 190, −110, share 0.92",
+     "explanation": "Nearly the whole fall sits in one place."
+    },
+    {
+     "input": "visits_or_buying(rows)",
+     "output": "visits: −9, buying: −111",
+     "explanation": "As many people came. They stopped buying, so look at the app."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Explains yesterday's fall. Press Run.\"\"\"\nimport csv\n\nfrom why import pieces, sentence, totals, visits_or_buying\n\nwith open(\"data/days.csv\", encoding=\"utf-8\") as handle:\n    ROWS = [{**r, \"visits\": int(r[\"visits\"]), \"orders\": int(r[\"orders\"])} for r in csv.DictReader(handle)]\n\nif __name__ == \"__main__\":\n    print(sentence(ROWS, \"city\"))\n    for piece in pieces(ROWS, \"city\"):\n        print(\"  \", piece)\n    print(\"whole company:\", visits_or_buying(ROWS))\n    print(\"Pune only    :\", visits_or_buying([r for r in ROWS if r[\"city\"] == \"Pune\"]))\n",
+    "why.py": "\"\"\"Why did the number move?\"\"\"\n\n\ndef totals(rows, day):\n    # Your turn: visits and orders of one day.\n    return 0, 0\n\n\ndef pieces(rows, by):\n    return []\n\n\ndef visits_or_buying(rows):\n    return {\"visits\": 0.0, \"buying\": 0.0}\n\n\ndef sentence(rows, by, min_before=50):\n    return \"Orders fell.\"\n",
+    "data/days.csv": "day,city,channel,visits,orders\nbefore,Pune,app,2400,240\nbefore,Pune,web,900,60\nbefore,Mumbai,app,3000,300\nbefore,Mumbai,web,1500,100\nbefore,Delhi,app,2200,216\nbefore,Delhi,web,1200,80\nbefore,Nashik,web,40,4\nafter,Pune,app,2400,134\nafter,Pune,web,880,56\nafter,Mumbai,app,2900,290\nafter,Mumbai,web,1480,98\nafter,Delhi,app,2260,220\nafter,Delhi,web,1190,80\nafter,Nashik,web,30,2\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The totals",
+     "test": "expect_equal((totals(ROWS, \"before\"), totals(ROWS, \"after\")), ((11240, 1000), (11140, 880)))\n"
+    },
+    {
+     "kind": "py",
+     "label": "Pune explains the fall",
+     "test": "first = pieces(ROWS, \"city\")[0]\nexpect_equal((first[\"name\"], first[\"before\"], first[\"after\"], first[\"change\"]), (\"Pune\", 300, 190, -110))\nexpect_close(first[\"share\"], 110 / 120)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The sentence for the call",
+     "test": "expect_equal(sentence(ROWS, \"city\"), \"Orders fell 12% (1000 to 880). Pune explains 92% of it.\")\n"
+    }
+   ],
+   "hints": [
+    "Collect before and after for each name in a dictionary that starts both at 0.",
+    "Work out the visits part with the formula, then let buying be what's left. The two then always add up.",
+    "For the sentence, two things must be true: same direction (`change * total > 0`) and enough orders before."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "breaking down a metric",
+    "contribution",
+    "mix effects",
+    "clear reporting"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-who-stays",
+   "role": "data_analyst",
+   "difficulty": "medium",
+   "minutes": 75,
+   "title": "Who Comes Back Next Month?",
+   "company": "Gaana Gully",
+   "hook": "The user count grows every month and the company is dying. Build the retention table that shows it.",
+   "skills": [
+    "cohorts",
+    "retention",
+    "dates",
+    "honest denominators"
+   ],
+   "question": {
+    "story": [
+     "**Gaana Gully** streams folk music. The slide says “2 million users, up 9% a month”. The investors are happy. The founder isn't: hardly anybody seems to stay.",
+     "Every month new people arrive faster than old ones leave, so the total goes up. The day the adverts stop, it will fall off a cliff.",
+     "You write `retention.py`: group people by the month they came, follow each group, and never count a month that hasn't happened yet as a loss."
+    ],
+    "goals": [
+     "One table shows whether the product is getting better at keeping people.",
+     "Young groups aren't blamed for months that lie ahead."
+    ],
+    "must": [
+     "Events are `(user, \"YYYY-MM-DD\")` in any order, with repeats. `month_index(text)` turns a date into year × 12 + month − 1, so months can be subtracted.",
+     "`cohorts(events)` maps each user to their first month, as `\"YYYY-MM\"`.",
+     "`table(events, today)` returns `{cohort: [share, …]}` sorted by cohort. Entry n is the share of the cohort active n months after the first one, rounded to 3 decimals. Entry 0 is always 1.0. The list ends at the last **complete** month before `today`'s month, but always holds entry 0.",
+     "`average_curve(table, sizes)` averages each position over the cohorts that have it, weighted by their size. `sizes(events)` counts the users of each cohort.",
+     "`lifetime(curve, tail=None)` adds up the curve: the expected number of active months. With `tail` (0 to 1), later months are assumed to keep that share of the month before for ever: add last × tail / (1 − tail). A tail of 1 or more raises `ValueError`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A leaking bucket"
+     },
+     {
+      "type": "p",
+      "text": "Pour water in fast enough and a bucket with a hole looks full. Total users is the water level. **Retention** is the hole."
+     },
+     {
+      "type": "h",
+      "text": "Cohorts"
+     },
+     {
+      "type": "p",
+      "text": "Put everyone who came in January into one group and follow only them: how many were active one month later, two months later? Do the same for February. If February's line is higher than January's, the product got better at keeping people."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "cohort   month 0  month 1  month 2\n2026-01     1.00     0.42     0.31\n2026-02     1.00     0.47          <- March isn't over yet",
+      "caption": "The empty corner is honest"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The current month is only half over, so its numbers look terrible. Leave it out. An unfinished month isn't a bad month."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the slide hides",
+      "any": [
+       "slide",
+       "hide",
+       "investors",
+       "growth",
+       "total",
+       "users"
+      ],
+      "answer": "We bought most of those users with adverts. If the adverts stop, I'm afraid there's nobody left."
+     },
+     {
+      "topic": "What counts as active",
+      "any": [
+       "active",
+       "count",
+       "mean",
+       "listen",
+       "definition"
+      ],
+      "answer": "They listened to something, at least once in the month. Opening the app doesn't count, and that's already filtered."
+     },
+     {
+      "topic": "What changed",
+      "any": [
+       "change",
+       "new",
+       "improve",
+       "march",
+       "feature"
+      ],
+      "answer": "In March we added playlists by village. I'd love to know if those people stay longer."
+     },
+     {
+      "topic": "What a user is worth",
+      "any": [
+       "worth",
+       "money",
+       "pay",
+       "value",
+       "cost",
+       "advert"
+      ],
+      "answer": "About ₹12 a month from adverts in the app. We pay ₹30 to get one. You see why I ask."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/listens.csv",
+      "about": "One row for each day a person listened.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "Who."
+       },
+       {
+        "name": "date",
+        "means": "The day. A person has many."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "date"
+       ],
+       [
+        "u1",
+        "2026-01-04"
+       ],
+       [
+        "u1",
+        "2026-02-11"
+       ],
+       [
+        "u7",
+        "2026-03-02"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Each user's **first** date. It decides their group for ever."
+    ],
+    "ignore": [
+     "How many songs or days within a month. Once is enough."
+    ],
+    "traps": [
+     "December to January is one month, not minus eleven.",
+     "Somebody who's away in month 1 and back in month 2 counts in month 2."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "A January user active in January and March",
+      "output": "month 0: yes, month 1: no, month 2: yes",
+      "why": "Coming back counts. Retention isn't “never missed a month”."
+     },
+     {
+      "input": "today is 2026-04-10, cohort 2026-03",
+      "output": "[1.0]",
+      "why": "April isn't over, so there's no month 1 yet."
+     }
+    ],
+    "bad": {
+     "output": "active_this_month / all_users_ever",
+     "why": "It falls as the company ages, even when each group stays better than the one before. And it mixes people from yesterday with people from two years ago."
+    }
+   },
+   "playground": [
+    {
+     "id": "total-users",
+     "label": "Total users",
+     "prompt": "How many are active this month?",
+     "trace": [
+      {
+       "title": "Jan",
+       "text": "10,000",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Feb",
+       "text": "10,900",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Mar",
+       "text": "11,900",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Growing! Eight in ten of March's people are brand new."
+    },
+    {
+     "id": "cohorts-current-month-included",
+     "label": "Cohorts, current month included",
+     "prompt": "Follow each group, up to today (10 April)",
+     "trace": [
+      {
+       "title": "March group, month 1",
+       "text": "14%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Panic, for nothing: April is ten days old."
+    },
+    {
+     "id": "cohorts-complete-months-only",
+     "label": "Cohorts, complete months only",
+     "prompt": "Follow each group, finished months only",
+     "trace": [
+      {
+       "title": "January, month 1",
+       "text": "42%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "February, month 1",
+       "text": "47%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now the question has an answer: it's slowly getting better."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Listening events",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "One row per person and day."
+     },
+     {
+      "label": "Groups by first month",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "group",
+       "cohort",
+       "first month"
+      ],
+      "why": "Everyone has exactly one."
+     },
+     {
+      "label": "Only complete months",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "complete",
+       "finished"
+      ],
+      "why": "An unfinished month isn't a bad one."
+     },
+     {
+      "label": "What a user is worth",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "worth",
+       "lifetime"
+      ],
+      "why": "Months stayed, in rupees."
+     },
+     {
+      "label": "The founder's decision",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Adverts, or fix the leak?"
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Listens by day",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Groups by first month",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Complete months only",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Lifetime in months",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Adverts or fix the leak?",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "month",
+       "index",
+       "december"
+      ],
+      "answer": "Turn year and month into one number. Then subtracting works across new year."
+     },
+     {
+      "any": [
+       "cohort",
+       "first",
+       "group"
+      ],
+      "answer": "The earliest month in which a user appears. ISO text compares correctly, so `<` is enough."
+     },
+     {
+      "any": [
+       "complete",
+       "today",
+       "unfinished"
+      ],
+      "answer": "The current month isn't over. Stop at the month before."
+     },
+     {
+      "any": [
+       "tail",
+       "lifetime",
+       "for ever"
+      ],
+      "answer": "Each later month keeps `tail` of the one before. The sum of that is last × tail / (1 − tail)."
+     }
+    ],
+    "plan": [
+     "Turn dates into month numbers.",
+     "Find everyone's first month and the group sizes.",
+     "Count different people for each group and distance.",
+     "Cut the rows at the last complete month.",
+     "Average with weights, then add up the expected months."
+    ],
+    "changes": [
+     {
+      "id": "build-the-table",
+      "file": "retention.py",
+      "title": "Build the table",
+      "within": "table",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    first, size = cohorts(events), sizes(events)\n    out = {}\n    for cohort in sorted(size):\n        last = month_index(today) - month_index(cohort)\n        out[cohort] = [round(sum(first[u] == cohort and month_index(d) - month_index(cohort) == n for u, d in events) / size[cohort], 3) for n in range(last + 1)]\n    return out\n",
+      "note": "Counts events for each cohort and each month after it.",
+      "flaw": "It counts **listens**, not people, so somebody who listened twice counts twice and month 0 rises above 100%. It also includes the unfinished current month."
+     },
+     {
+      "id": "number-the-months",
+      "file": "retention.py",
+      "title": "Number the months",
+      "within": "month_index",
+      "replaces": [
+       "# Your turn: a number, so that months can be subtracted.",
+       "return 0"
+      ],
+      "code": "\n    year, month = text.split(\"-\")[:2]\n    return int(year) * 12 + int(month) - 1\n",
+      "note": "December and January become neighbours."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "February's group stays better than January's. Did the product improve?",
+     "points": [
+      {
+       "label": "Perhaps: other things changed as well",
+       "any": [
+        "other thing*",
+        "perhaps",
+        "maybe",
+        "not sure",
+        "not proof",
+        "could be",
+        "advert*",
+        "different people"
+       ]
+      },
+      {
+       "label": "Check with an experiment or by where people came from",
+       "any": [
+        "a/b",
+        "experiment",
+        "test",
+        "source",
+        "where they came",
+        "compare",
+        "march",
+        "more months"
+       ]
+      }
+     ],
+     "model": "Perhaps, but February's people may have come from friends instead of adverts, and such people stay longer anyway. I'd split the groups by where they came from, wait for March, and test new features with a random half."
+    },
+    {
+     "question": "The curve flattens at 30% after month 2. Why is that good news?",
+     "points": [
+      {
+       "label": "Those who are left really like it",
+       "any": [
+        "really like",
+        "stay",
+        "loyal",
+        "keep coming",
+        "core",
+        "stop leaving",
+        "remain*"
+       ]
+      },
+      {
+       "label": "Each new group adds lasting users",
+       "any": [
+        "adds",
+        "last*",
+        "build*",
+        "grow*",
+        "pile",
+        "for good",
+        "worth"
+       ]
+      }
+     ],
+     "model": "It means those who are left keep coming: the leaving stops. Every new group then adds a lasting 30%, so the company grows even without buying the same people again. A curve that falls to zero never does."
+    },
+    {
+     "question": "A user costs ₹30 and is worth ₹12 a month. What do you tell the founder?",
+     "points": [
+      {
+       "label": "They need about 2.5 months to pay back",
+       "any": [
+        "2.5",
+        "two and a half",
+        "three months",
+        "pay back",
+        "break even",
+        "30 / 12"
+       ]
+      },
+      {
+       "label": "Compare with the expected months, and with how sure that is",
+       "any": [
+        "expected months",
+        "lifetime",
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "just",
+        "barely",
+        "below",
+        "tail",
+        "assum*"
+       ]
+      }
+     ],
+     "model": "A user must stay 2.5 months to pay back ₹30. The expected months are barely around that, and part of them is an assumption about the tail. So fix the leak in month 1 first, before buying more users."
+    }
+   ],
+   "write": [
+    "retention.py"
+   ]
+  },
+  "task": {
+   "id": "sim-who-stays",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Who Comes Back Next Month?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Gaana Gully** streams folk music. The slide says “2 million users, up 9% a month”. The investors are happy. The founder isn't: hardly anybody seems to stay."
+    },
+    {
+     "type": "p",
+     "text": "Every month new people arrive faster than old ones leave, so the total goes up. The day the adverts stop, it will fall off a cliff."
+    },
+    {
+     "type": "p",
+     "text": "You write `retention.py`: group people by the month they came, follow each group, and never count a month that hasn't happened yet as a loss."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Events are `(user, \"YYYY-MM-DD\")` in any order, with repeats. `month_index(text)` turns a date into year × 12 + month − 1, so months can be subtracted.",
+      "`cohorts(events)` maps each user to their first month, as `\"YYYY-MM\"`.",
+      "`table(events, today)` returns `{cohort: [share, …]}` sorted by cohort. Entry n is the share of the cohort active n months after the first one, rounded to 3 decimals. Entry 0 is always 1.0. The list ends at the last **complete** month before `today`'s month, but always holds entry 0.",
+      "`average_curve(table, sizes)` averages each position over the cohorts that have it, weighted by their size. `sizes(events)` counts the users of each cohort.",
+      "`lifetime(curve, tail=None)` adds up the curve: the expected number of active months. With `tail` (0 to 1), later months are assumed to keep that share of the month before for ever: add last × tail / (1 − tail). A tail of 1 or more raises `ValueError`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "A January user active in January and March",
+     "output": "month 0: yes, month 1: no, month 2: yes",
+     "explanation": "Coming back counts. Retention isn't “never missed a month”."
+    },
+    {
+     "input": "today is 2026-04-10, cohort 2026-03",
+     "output": "[1.0]",
+     "explanation": "April isn't over, so there's no month 1 yet."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Shows who stays, group by group. Press Run.\"\"\"\nimport csv\n\nfrom retention import average_curve, cohorts, lifetime, month_index, sizes, table\n\nwith open(\"data/listens.csv\", encoding=\"utf-8\") as handle:\n    EVENTS = [(row[\"user\"], row[\"date\"]) for row in csv.DictReader(handle)]\nTODAY = \"2026-04-10\"\n\nif __name__ == \"__main__\":\n    result = table(EVENTS, TODAY)\n    for cohort, shares in result.items():\n        print(cohort, sizes(EVENTS)[cohort], \"people\", shares)\n    curve = average_curve(result, sizes(EVENTS))\n    print(\"average:\", [round(v, 3) for v in curve])\n    months = lifetime(curve, tail=0.7)\n    print(f\"expected months: {months:.1f}, worth Rs {months * 12:.0f} against Rs 30 to get one\")\n",
+    "retention.py": "\"\"\"Who comes back, group by group.\"\"\"\n\n\ndef month_index(text):\n    # Your turn: a number, so that months can be subtracted.\n    return 0\n\n\ndef cohorts(events):\n    return {}\n\n\ndef sizes(events):\n    return {}\n\n\ndef table(events, today):\n    return {}\n\n\ndef average_curve(table, sizes):\n    return []\n\n\ndef lifetime(curve, tail=None):\n    return 0.0\n",
+    "data/listens.csv": "user,date\na0,2026-01-05\na0,2026-01-20\na0,2026-02-08\na0,2026-03-12\na0,2026-04-02\na1,2026-01-05\na1,2026-01-20\na1,2026-02-08\na1,2026-03-12\na2,2026-01-05\na2,2026-01-20\na2,2026-03-12\na3,2026-01-05\na3,2026-01-20\na4,2026-01-05\na4,2026-01-20\na5,2026-01-05\na5,2026-01-20\na5,2026-02-08\na6,2026-01-05\na6,2026-01-20\na6,2026-02-08\na7,2026-01-05\na7,2026-01-20\na8,2026-01-05\na8,2026-01-20\na8,2026-04-02\na9,2026-01-05\na9,2026-01-20\na10,2026-01-05\na10,2026-01-20\na10,2026-02-08\na10,2026-03-12\na11,2026-01-05\na11,2026-01-20\na11,2026-02-08\na11,2026-03-12\na12,2026-01-05\na12,2026-01-20\na12,2026-03-12\na13,2026-01-05\na13,2026-01-20\na14,2026-01-05\na14,2026-01-20\na15,2026-01-05\na15,2026-01-20\na15,2026-02-08\na16,2026-01-05\na16,2026-01-20\na16,2026-02-08\na16,2026-04-02\na17,2026-01-05\na17,2026-01-20\na18,2026-01-05\na18,2026-01-20\na19,2026-01-05\na19,2026-01-20\na20,2026-01-05\na20,2026-01-20\na20,2026-02-08\na20,2026-03-12\na21,2026-01-05\na21,2026-01-20\na21,2026-02-08\na21,2026-03-12\na22,2026-01-05\na22,2026-01-20\na22,2026-03-12\na23,2026-01-05\na23,2026-01-20\na24,2026-01-05\na24,2026-01-20\na24,2026-04-02\na25,2026-01-05\na25,2026-01-20\na25,2026-02-08\na26,2026-01-05\na26,2026-01-20\na26,2026-02-08\na27,2026-01-05\na27,2026-01-20\na28,2026-01-05\na28,2026-01-20\na29,2026-01-05\na29,2026-01-20\na30,2026-01-05\na30,2026-01-20\na30,2026-02-08\na30,2026-03-12\na31,2026-01-05\na31,2026-01-20\na31,2026-02-08\na31,2026-03-12\na32,2026-01-05\na32,2026-01-20\na32,2026-03-12\na32,2026-04-02\na33,2026-01-05\na33,2026-01-20\na34,2026-01-05\na34,2026-01-20\na35,2026-01-05\na35,2026-01-20\na35,2026-02-08\na36,2026-01-05\na36,2026-01-20\na36,2026-02-08\na37,2026-01-05\na37,2026-01-20\na38,2026-01-05\na38,2026-01-20\na39,2026-01-05\na39,2026-01-20\nb0,2026-02-11\nb0,2026-03-03\nb0,2026-03-28\nb0,2026-04-06\nb1,2026-02-11\nb2,2026-02-11\nb2,2026-03-03\nb2,2026-03-28\nb3,2026-02-11\nb4,2026-02-11\nb4,2026-03-03\nb4,2026-03-28\nb5,2026-02-11\nb6,2026-02-11\nb6,2026-03-03\nb6,2026-03-28\nb7,2026-02-11\nb8,2026-02-11\nb8,2026-03-03\nb8,2026-03-28\nb9,2026-02-11\nb9,2026-04-06\nb10,2026-02-11\nb10,2026-03-03\nb10,2026-03-28\nb11,2026-02-11\nb12,2026-02-11\nb12,2026-03-03\nb12,2026-03-28\nb13,2026-02-11\nb14,2026-02-11\nb14,2026-03-03\nb14,2026-03-28\nb15,2026-02-11\nb16,2026-02-11\nb16,2026-03-03\nb16,2026-03-28\nb17,2026-02-11\nb18,2026-02-11\nb18,2026-03-03\nb18,2026-03-28\nb18,2026-04-06\nb19,2026-02-11\nb20,2026-02-11\nb20,2026-03-03\nb20,2026-03-28\nb21,2026-02-11\nb22,2026-02-11\nb22,2026-03-03\nb22,2026-03-28\nb23,2026-02-11\nb24,2026-02-11\nb24,2026-03-03\nb24,2026-03-28\nb25,2026-02-11\nb26,2026-02-11\nb26,2026-03-03\nb26,2026-03-28\nb27,2026-02-11\nb27,2026-04-06\nb28,2026-02-11\nb28,2026-03-03\nb28,2026-03-28\nb29,2026-02-11\nb30,2026-02-11\nb30,2026-03-03\nb30,2026-03-28\nb31,2026-02-11\nb32,2026-02-11\nb32,2026-03-03\nb32,2026-03-28\nb33,2026-02-11\nb34,2026-02-11\nb34,2026-03-03\nb34,2026-03-28\nb35,2026-02-11\nb36,2026-02-11\nb36,2026-03-03\nb36,2026-03-28\nb36,2026-04-06\nb37,2026-02-11\nb38,2026-02-11\nb38,2026-03-03\nb38,2026-03-28\nb39,2026-02-11\nb40,2026-02-11\nb40,2026-03-03\nb40,2026-03-28\nb41,2026-02-11\nb42,2026-02-11\nb42,2026-03-03\nb42,2026-03-28\nb43,2026-02-11\nb44,2026-02-11\nb44,2026-03-03\nb44,2026-03-28\nb45,2026-02-11\nb45,2026-04-06\nb46,2026-02-11\nb46,2026-03-03\nb46,2026-03-28\nb47,2026-02-11\nb48,2026-02-11\nb48,2026-03-03\nb48,2026-03-28\nb49,2026-02-11\nc0,2026-03-15\nc0,2026-04-04\nc1,2026-03-15\nc2,2026-03-15\nc3,2026-03-15\nc4,2026-03-15\nc5,2026-03-15\nc6,2026-03-15\nc7,2026-03-15\nc7,2026-04-04\nc8,2026-03-15\nc9,2026-03-15\nc10,2026-03-15\nc11,2026-03-15\nc12,2026-03-15\nc13,2026-03-15\nc14,2026-03-15\nc14,2026-04-04\nc15,2026-03-15\nc16,2026-03-15\nc17,2026-03-15\nc18,2026-03-15\nc19,2026-03-15\nc20,2026-03-15\nc21,2026-03-15\nc21,2026-04-04\nc22,2026-03-15\nc23,2026-03-15\nc24,2026-03-15\nc25,2026-03-15\nc26,2026-03-15\nc27,2026-03-15\nc28,2026-03-15\nc28,2026-04-04\nc29,2026-03-15\nc30,2026-03-15\nc31,2026-03-15\nc32,2026-03-15\nc33,2026-03-15\nc34,2026-03-15\nc35,2026-03-15\nc35,2026-04-04\nc36,2026-03-15\nc37,2026-03-15\nc38,2026-03-15\nc39,2026-03-15\nc40,2026-03-15\nc41,2026-03-15\nc42,2026-03-15\nc42,2026-04-04\nc43,2026-03-15\nc44,2026-03-15\nc45,2026-03-15\nc46,2026-03-15\nc47,2026-03-15\nc48,2026-03-15\nc49,2026-03-15\nc49,2026-04-04\nc50,2026-03-15\nc51,2026-03-15\nc52,2026-03-15\nc53,2026-03-15\nc54,2026-03-15\nc55,2026-03-15\nc56,2026-03-15\nc56,2026-04-04\nc57,2026-03-15\nc58,2026-03-15\nc59,2026-03-15\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Months can be subtracted",
+     "test": "expect_equal(month_index(\"2026-01-15\") - month_index(\"2025-12-31\"), 1)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Everybody belongs to their first month",
+     "test": "expect_equal(cohorts([(\"a\", \"2026-03-01\"), (\"a\", \"2026-01-09\"), (\"b\", \"2026-02-02\")]), {\"a\": \"2026-01\", \"b\": \"2026-02\"})\n"
+    },
+    {
+     "kind": "py",
+     "label": "The table ends at the last complete month",
+     "test": "expect_equal(table(EVENTS, TODAY), {\"2026-01\": [1.0, 0.4, 0.3], \"2026-02\": [1.0, 0.5], \"2026-03\": [1.0]})\n"
+    }
+   ],
+   "hints": [
+    "`year * 12 + month - 1` makes December 2025 and January 2026 neighbours.",
+    "Keep a set of users for each (cohort, months later). Its size over the cohort's size is the share.",
+    "The last month that counts is the one before today's. For a brand new cohort that's before month 0, so use `max(0, …)`."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "cohorts",
+    "retention",
+    "dates",
+    "honest denominators"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-funnel-in-sql",
+   "role": "data_analyst",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "The Funnel That Counted Backwards",
+   "company": "Ration Card Online",
+   "hook": "Write the SQL that shows where applicants give up, in the right order, within a week, without counting anyone twice.",
+   "skills": [
+    "SQL",
+    "window functions",
+    "funnels",
+    "data quality"
+   ],
+   "question": {
+    "story": [
+     "**Ration Card Online** lets families apply without standing in a queue. The report says 104% of those who started uploaded their documents. More than everyone.",
+     "The query counted **events**, not people, and ignored the order. Somebody who uploaded last year and started again yesterday counted as a success. A page that loses 4 in 10 families looked perfect.",
+     "You write the queries in `funnel.py`. They run on SQLite, and the numbers go to the minister on Monday."
+    ],
+    "goals": [
+     "Each family counts once in each step.",
+     "A step counts only if it came after the one before, in time.",
+     "The slowest and weakest step stands out."
+    ],
+    "must": [
+     "The table `events(user, step, at, device)` has steps `start`, `upload`, `verify`, `approve`, and `at` as `YYYY-MM-DD HH:MM`. Rows can be repeated and out of order.",
+     "`FIRST_STEPS` is a SELECT that gives one row for each user who started: `user, device, start_at, upload_at, verify_at, approve_at`. `start_at` is their **first** start, and `device` the one used then. Each later time is the **earliest** event of that step at or after the time of the step before, and within 7 days of `start_at`. Otherwise it's NULL, and so are all steps after it.",
+     "`funnel(db)` returns `[(step, families, share_of_start, share_of_previous)]` in order, shares rounded to 3 decimals, 0.0 when there's nothing to divide by.",
+     "`by_device(db)` returns `[(device, started, approved, share)]`, most started first, then by name.",
+     "`slowest(db)` returns `(step, hours)`: the step with the longest **median** waiting time after the step before, in hours, rounded to 1 decimal, or None without data. For ties, the earlier step."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A funnel follows people"
+     },
+     {
+      "type": "p",
+      "text": "Of 100 families who start, 70 upload, 60 are verified, 55 approved. For that to be true, each number must count **families**, and the steps must have happened in that order."
+     },
+     {
+      "type": "h",
+      "text": "One step at a time, with CTEs"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "WITH s AS (SELECT user, MIN(at) AS start_at FROM events WHERE step = 'start' GROUP BY user)\nSELECT s.user, s.start_at,\n       (SELECT MIN(e.at) FROM events e\n         WHERE e.user = s.user AND e.step = 'upload' AND e.at >= s.start_at) AS upload_at\nFROM s",
+      "caption": "Name a small result, then build the next on it"
+     },
+     {
+      "type": "p",
+      "text": "`WITH` gives a small query a name. Do it for each step, and each one only has to look at the one before."
+     },
+     {
+      "type": "h",
+      "text": "NULL does the right thing here"
+     },
+     {
+      "type": "p",
+      "text": "If `upload_at` is NULL, then `e.at >= NULL` is unknown, so no row matches and the next step is NULL as well. That's exactly what a funnel needs."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "SQLite's `MIN(at)` with a bare column returns the row of the minimum, but other databases refuse that. To pick the device of the first start, use a window function: `ROW_NUMBER() OVER (PARTITION BY user ORDER BY at)`."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What 104% did",
+      "any": [
+       "104",
+       "wrong",
+       "report",
+       "more than",
+       "hundred"
+      ],
+      "answer": "I read it out in a meeting. Somebody laughed. I'd like to never repeat that."
+     },
+     {
+      "topic": "Why seven days",
+      "any": [
+       "seven",
+       "week",
+       "days",
+       "window",
+       "late"
+      ],
+      "answer": "If it takes longer than a week, they've already gone to the office in person. That isn't our success."
+     },
+     {
+      "topic": "Who struggles",
+      "any": [
+       "who",
+       "struggle",
+       "phone",
+       "device",
+       "village",
+       "old"
+      ],
+      "answer": "Cheap phones, I believe. Photos of documents fail. But I believe many things. Show me."
+     },
+     {
+      "topic": "Starting again",
+      "any": [
+       "again",
+       "twice",
+       "restart",
+       "repeat",
+       "start"
+      ],
+      "answer": "Many start, stop, and start again after dinner. That's one family, not two."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/events.csv",
+      "about": "Events of 13 families.",
+      "columns": [
+       {
+        "name": "user",
+        "means": "One family."
+       },
+       {
+        "name": "step",
+        "means": "What they did."
+       },
+       {
+        "name": "at",
+        "means": "When."
+       },
+       {
+        "name": "device",
+        "means": "phone, desktop or kiosk."
+       }
+      ],
+      "preview": [
+       [
+        "user",
+        "step",
+        "at",
+        "device"
+       ],
+       [
+        "f1",
+        "start",
+        "2026-05-01 09:00",
+        "phone"
+       ],
+       [
+        "f1",
+        "upload",
+        "2026-05-01 09:20",
+        "phone"
+       ],
+       [
+        "f4",
+        "upload",
+        "2025-11-02 10:00",
+        "desktop"
+       ],
+       [
+        "f4",
+        "start",
+        "2026-05-02 18:00",
+        "phone"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`at` against the step before. Order is everything here."
+    ],
+    "ignore": [
+     "The order of the rows in the file."
+    ],
+    "traps": [
+     "f4 uploaded **before** starting.",
+     "f6 was verified without an upload in between.",
+     "Exactly 7 days still counts."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "f4: upload in November, start in May",
+      "output": "started, and nothing after",
+      "why": "The upload belongs to another application."
+     },
+     {
+      "input": "start twice, upload once",
+      "output": "one family, first start",
+      "why": "Starting again after dinner doesn't make a second family."
+     }
+    ],
+    "bad": {
+     "output": "SELECT step, COUNT(*) FROM events GROUP BY step",
+     "why": "Short, quick and wrong in three ways: events instead of families, no order, no time limit. It's where 104% came from."
+    }
+   },
+   "playground": [
+    {
+     "id": "count-events",
+     "label": "Count events",
+     "prompt": "SELECT step, COUNT(*) … GROUP BY step",
+     "trace": [
+      {
+       "title": "start",
+       "text": "14",
+       "tokens": 0,
+       "ms": 2
+      },
+      {
+       "title": "upload",
+       "text": "15 (107%)",
+       "tokens": 0,
+       "ms": 2,
+       "bad": true
+      }
+     ],
+     "lesson": "More uploads than starts. Somebody uploaded three times."
+    },
+    {
+     "id": "count-families",
+     "label": "Count families",
+     "prompt": "COUNT(DISTINCT user)",
+     "trace": [
+      {
+       "title": "start",
+       "text": "12",
+       "tokens": 0,
+       "ms": 2
+      },
+      {
+       "title": "upload",
+       "text": "11 (92%)",
+       "tokens": 0,
+       "ms": 2,
+       "bad": true
+      }
+     ],
+     "lesson": "Below 100%, so it looks right. It still counts last year's upload."
+    },
+    {
+     "id": "count-families-in-order-within-a-week",
+     "label": "Count families in order, within a week",
+     "prompt": "Each step after the one before",
+     "trace": [
+      {
+       "title": "start",
+       "text": "12",
+       "tokens": 0,
+       "ms": 3
+      },
+      {
+       "title": "upload",
+       "text": "9 (75%)",
+       "tokens": 0,
+       "ms": 3
+      }
+     ],
+     "lesson": "One family in four stops at the upload page. Now it's visible."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Families applying",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "The people behind the rows."
+     },
+     {
+      "label": "The events table",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Repeats and all."
+     },
+     {
+      "label": "Steps in order",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "order",
+       "after",
+       "step"
+      ],
+      "why": "Each after the one before."
+     },
+     {
+      "label": "The seven-day limit",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "7",
+       "seven",
+       "week"
+      ],
+      "why": "Agreed with the client."
+     },
+     {
+      "label": "The report",
+      "kinds": [
+       "human",
+       "app"
+      ],
+      "any": [
+       "report",
+       "minister"
+      ],
+      "why": "Where it goes."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Families",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "data",
+       "text": "Events table",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Steps in order, one row a family",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Within 7 days of the start",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Monday's report",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "row_number",
+       "first",
+       "device"
+      ],
+      "answer": "`ROW_NUMBER() OVER (PARTITION BY user ORDER BY at)` numbers each family's starts. Keep number 1."
+     },
+     {
+      "any": [
+       "order",
+       "after",
+       "earliest",
+       "min"
+      ],
+      "answer": "For each step: `MIN(at)` of that step where `at >=` the time of the step before."
+     },
+     {
+      "any": [
+       "null",
+       "missing"
+      ],
+      "answer": "Comparing with NULL matches nothing, so once a step is missing, the rest are missing too."
+     },
+     {
+      "any": [
+       "seven",
+       "days",
+       "julianday"
+      ],
+      "answer": "`julianday(e.at) <= julianday(start_at) + 7`, with a hair of tolerance."
+     },
+     {
+      "any": [
+       "median",
+       "slowest",
+       "hours"
+      ],
+      "answer": "The difference of two juliandays times 24 is hours. Fetch them and use Python's median."
+     }
+    ],
+    "plan": [
+     "Find each family's first start and its device.",
+     "Add upload, verify and approve one at a time, each after the last.",
+     "Put the seven-day limit on every step.",
+     "Count non-NULL times for the funnel.",
+     "Group by device, then find the longest median wait."
+    ],
+    "changes": [
+     {
+      "id": "count-the-funnel",
+      "file": "funnel.py",
+      "title": "Count the funnel",
+      "within": "funnel",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    counts = [db.execute(\"SELECT COUNT(DISTINCT user) FROM events WHERE step = ?\", (step,)).fetchone()[0] for step in STEPS]\n    return [(step, n, round(n / counts[0], 3), round(n / counts[max(0, i - 1)], 3)) for i, (step, n) in enumerate(zip(STEPS, counts))]\n",
+      "note": "Counts different families at each step.",
+      "flaw": "It counts families, which is better, but ignores the order and the seven days. Last year's upload still counts, and an empty table divides by zero."
+     },
+     {
+      "id": "group-by-device",
+      "file": "funnel.py",
+      "title": "Group by device",
+      "within": "by_device",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n    rows = db.execute(\n        f\"\"\"SELECT device, COUNT(*) AS started, COUNT(approve_at) FROM ({FIRST_STEPS})\n            GROUP BY device ORDER BY started DESC, device\"\"\"\n    )\n    return [(device, started, approved, round(approved / started, 3)) for device, started, approved in rows]\n",
+      "note": "Uses the one-row-a-family query, so a family counts once."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Phones finish 25% of the time and desktops 100%. Is the phone page broken?",
+     "points": [
+      {
+       "label": "Too few families to be sure",
+       "any": [
+        "too few",
+        "small",
+        "only two",
+        "2 desktop*",
+        "eight",
+        "not enough",
+        "few families"
+       ]
+      },
+      {
+       "label": "People on phones may differ in other ways",
+       "any": [
+        "different people",
+        "other ways",
+        "poorer",
+        "network",
+        "older",
+        "who use*",
+        "not the page"
+       ]
+      },
+      {
+       "label": "Look at which step loses them",
+       "any": [
+        "which step",
+        "upload",
+        "photo*",
+        "step by step",
+        "watch"
+       ]
+      }
+     ],
+     "model": "Not proven: there are only two desktop families. People on phones may also have a weaker network or less help. I'd look at which step loses them: if it's the upload, I'd watch five people try to photograph a document."
+    },
+    {
+     "question": "Why the median wait and not the average?",
+     "points": [
+      {
+       "label": "A few forgotten applications pull the average",
+       "any": [
+        "few",
+        "forgotten",
+        "outlier*",
+        "pull*",
+        "extreme",
+        "one",
+        "skew*"
+       ]
+      },
+      {
+       "label": "The median is a typical family",
+       "any": [
+        "typical",
+        "half",
+        "middle",
+        "most families",
+        "normal"
+       ]
+      }
+     ],
+     "model": "One application forgotten for six days would pull the average far up. The median is the wait of a typical family: half waited less, half waited longer."
+    },
+    {
+     "question": "This query runs on 13 families. What changes with 20 million events?",
+     "points": [
+      {
+       "label": "An index on user, step and time",
+       "any": [
+        "index",
+        "indexes",
+        "indices"
+       ]
+      },
+      {
+       "label": "Window functions in one pass, or a prepared table",
+       "any": [
+        "one pass",
+        "window",
+        "prepared",
+        "daily",
+        "materiali*",
+        "summary table",
+        "partition",
+        "every night",
+        "incremental"
+       ]
+      }
+     ],
+     "model": "The small subqueries look up each family several times, so I'd add an index on user, step and time. For daily reports I'd build the one-row-a-family table every night and only add new events."
+    }
+   ],
+   "write": [
+    "funnel.py"
+   ]
+  },
+  "task": {
+   "id": "sim-funnel-in-sql",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "The Funnel That Counted Backwards",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Ration Card Online** lets families apply without standing in a queue. The report says 104% of those who started uploaded their documents. More than everyone."
+    },
+    {
+     "type": "p",
+     "text": "The query counted **events**, not people, and ignored the order. Somebody who uploaded last year and started again yesterday counted as a success. A page that loses 4 in 10 families looked perfect."
+    },
+    {
+     "type": "p",
+     "text": "You write the queries in `funnel.py`. They run on SQLite, and the numbers go to the minister on Monday."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "The table `events(user, step, at, device)` has steps `start`, `upload`, `verify`, `approve`, and `at` as `YYYY-MM-DD HH:MM`. Rows can be repeated and out of order.",
+      "`FIRST_STEPS` is a SELECT that gives one row for each user who started: `user, device, start_at, upload_at, verify_at, approve_at`. `start_at` is their **first** start, and `device` the one used then. Each later time is the **earliest** event of that step at or after the time of the step before, and within 7 days of `start_at`. Otherwise it's NULL, and so are all steps after it.",
+      "`funnel(db)` returns `[(step, families, share_of_start, share_of_previous)]` in order, shares rounded to 3 decimals, 0.0 when there's nothing to divide by.",
+      "`by_device(db)` returns `[(device, started, approved, share)]`, most started first, then by name.",
+      "`slowest(db)` returns `(step, hours)`: the step with the longest **median** waiting time after the step before, in hours, rounded to 1 decimal, or None without data. For ties, the earlier step."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "f4: upload in November, start in May",
+     "output": "started, and nothing after",
+     "explanation": "The upload belongs to another application."
+    },
+    {
+     "input": "start twice, upload once",
+     "output": "one family, first start",
+     "explanation": "Starting again after dinner doesn't make a second family."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Loads the events and prints the report. Press Run.\"\"\"\nimport csv\nimport sqlite3\n\nfrom funnel import FIRST_STEPS, by_device, funnel, slowest\n\n\ndef load(rows):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE events (user TEXT, step TEXT, at TEXT, device TEXT)\")\n    db.executemany(\"INSERT INTO events VALUES (?, ?, ?, ?)\", rows)\n    return db\n\n\nwith open(\"data/events.csv\", encoding=\"utf-8\") as handle:\n    ROWS = [tuple(row) for row in list(csv.reader(handle))[1:]]\nDB = load(ROWS)\n\nif __name__ == \"__main__\":\n    for row in funnel(DB):\n        print(\"  \", row)\n    print(\"by device:\", by_device(DB))\n    print(\"slowest step:\", slowest(DB))\n",
+    "funnel.py": "\"\"\"The queries behind Monday's report. They run on SQLite.\"\"\"\nfrom statistics import median\n\nSTEPS = (\"start\", \"upload\", \"verify\", \"approve\")\n\n# Your turn: one row for each family that started, with the time of each step in order.\nFIRST_STEPS = \"\"\"\nSELECT user, device, at AS start_at, NULL AS upload_at, NULL AS verify_at, NULL AS approve_at\nFROM events WHERE step = 'start'\n\"\"\"\n\n\ndef funnel(db):\n    return []\n\n\ndef by_device(db):\n    return []\n\n\ndef slowest(db):\n    return None\n",
+    "data/events.csv": "user,step,at,device\nf1,start,2026-05-01 09:00,phone\nf1,upload,2026-05-01 09:20,phone\nf1,upload,2026-05-01 09:25,phone\nf1,upload,2026-05-01 09:31,phone\nf1,verify,2026-05-02 09:20,phone\nf1,approve,2026-05-03 11:00,phone\nf2,start,2026-05-01 10:00,desktop\nf2,upload,2026-05-01 10:10,desktop\nf2,verify,2026-05-03 10:10,desktop\nf2,approve,2026-05-04 10:00,desktop\nf3,start,2026-05-01 20:00,phone\nf3,start,2026-05-01 22:00,desktop\nf3,upload,2026-05-01 22:30,desktop\nf3,verify,2026-05-04 09:00,desktop\nf4,upload,2025-11-02 10:00,desktop\nf4,start,2026-05-02 18:00,phone\nf5,start,2026-05-02 08:00,phone\nf5,upload,2026-05-12 08:00,phone\nf6,start,2026-05-02 09:00,kiosk\nf6,verify,2026-05-02 09:30,kiosk\nf6,upload,2026-05-02 10:00,kiosk\nf7,start,2026-05-02 11:00,phone\nf7,upload,2026-05-02 11:05,phone\nf8,start,2026-05-02 12:00,desktop\nf8,upload,2026-05-02 12:15,desktop\nf8,verify,2026-05-05 12:15,desktop\nf8,approve,2026-05-06 12:00,desktop\nf9,start,2026-05-03 09:00,phone\nf9,upload,2026-05-03 09:30,phone\nf9,verify,2026-05-06 09:30,phone\nf9,approve,2026-05-10 09:00,phone\nf10,start,2026-05-03 10:00,phone\nf11,start,2026-05-03 11:00,kiosk\nf11,start,2026-05-03 11:00,kiosk\nf11,upload,2026-05-03 11:20,kiosk\nf11,verify,2026-05-04 11:20,kiosk\nf12,start,2026-05-03 12:00,phone\nf12,upload,2026-05-03 12:45,phone\nf13,upload,2026-05-03 12:45,phone\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Families, in order, within a week",
+     "test": "expect_equal([(step, n) for step, n, _, _ in funnel(DB)], [(\"start\", 12), (\"upload\", 9), (\"verify\", 6), (\"approve\", 4)])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The first start decides, and there's one row a family",
+     "test": "rows = {r[0]: r for r in DB.execute(FIRST_STEPS)}\nexpect_equal(len(rows), 12)\nexpect_equal(rows[\"f3\"][1:4], (\"phone\", \"2026-05-01 20:00\", \"2026-05-01 22:30\"))\n"
+    },
+    {
+     "kind": "py",
+     "label": "Last year's upload doesn't count",
+     "test": "rows = {r[0]: r for r in DB.execute(FIRST_STEPS)}\nexpect_equal(rows[\"f4\"][3], None)\n"
+    }
+   ],
+   "hints": [
+    "Build it with `WITH`: first `started` with `ROW_NUMBER()`, then add one column for each step with a small subquery.",
+    "`julianday(at)` turns a time into a number of days, so seven days is `+ 7`. Allow a hair more for rounding.",
+    "`COUNT(upload_at)` counts only rows where it isn't NULL. That's your funnel."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "SQL",
+    "window functions",
+    "funnels",
+    "data quality"
+   ]
+  }
+ }
+];

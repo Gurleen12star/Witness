@@ -2,4 +2,1855 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-lucky-seed",
+   "role": "research_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "The Lucky Seed",
+   "company": "Tarka Labs",
+   "hook": "A new trick gives +1.8%. Or was it a lucky random start? Write the check every paper should pass.",
+   "skills": [
+    "experiments",
+    "variance",
+    "paired comparisons",
+    "honest tables"
+   ],
+   "question": {
+    "story": [
+     "**Tarka Labs** wants to publish a new way to train small language models. The draft says “improves accuracy from 71.2 to 73.0”.",
+     "A reviewer asks one question: “How many seeds?” Silence. It was one run of each. With another random start, the old method reached 73.4.",
+     "You write `claims.py`: averages with their spread, a comparison that pairs the runs, and a table that only makes bold what deserves it."
+    ],
+    "goals": [
+     "A claim in the paper is true on another computer too.",
+     "The table shows how much the numbers wobble."
+    ],
+    "must": [
+     "`summary(runs)` returns `{\"mean\", \"sd\", \"n\"}`, using the sample standard deviation (n − 1), and `sd` None for a single run. No runs raise `ValueError`.",
+     "`paired(old, new)` compares runs with the **same seeds**: dictionaries `{seed: score}`. It uses only the seeds both have, and returns `{\"gain\", \"low\", \"high\", \"wins\", \"n\"}`. The interval is gain ± t × sd ÷ √n of the differences. Fewer than 2 common seeds raise `ValueError`.",
+     "t for 95% comes from `T95`, by n − 1. Beyond the table, use 1.96.",
+     "`claim(result, matters=0)` returns `\"better\"` when the whole interval is above `matters`, `\"worse\"` when it's all below `-matters`, and `\"not shown\"` otherwise.",
+     "`table(methods)` takes `{name: {seed: score}}` and returns lines such as `ours: **73.0 ± 0.4** (5)`, best average first (ties by name). Bold goes to the best and to every method that `paired` can't tell from it. One run shows `± ?`. A method with fewer than 2 seeds in common with the best is never bold."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A seed is a dice roll"
+     },
+     {
+      "type": "p",
+      "text": "Training begins with random numbers and shuffles the data at random. Change the seed and the same method gives another score. Often the seeds differ by more than the methods do."
+     },
+     {
+      "type": "h",
+      "text": "Pair the runs"
+     },
+     {
+      "type": "p",
+      "text": "Seed 3 may be a good start for both methods, and seed 4 a bad one. Compare them **seed by seed** and that luck cancels out. What's left is the difference between the methods."
+     },
+     {
+      "type": "formula",
+      "text": "gain ± t × sd(differences) / √n"
+     },
+     {
+      "type": "h",
+      "text": "Why t and not 1.96"
+     },
+     {
+      "type": "p",
+      "text": "With 5 runs you hardly know how much the scores wobble, so the interval must be wider. For 5 runs t is 2.78, for 30 it's 2.05."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "“Best of 5 seeds” against “average of 5 seeds” isn't a comparison. Neither is stopping at the first seed where yours wins."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the paper claims",
+      "any": [
+       "claim",
+       "paper",
+       "draft",
+       "says",
+       "73"
+      ],
+      "answer": "“From 71.2 to 73.0.” One run each. I was so pleased that I didn't ask."
+     },
+     {
+      "topic": "How many runs we can afford",
+      "any": [
+       "runs",
+       "seeds",
+       "afford",
+       "gpu",
+       "money",
+       "how many"
+      ],
+      "answer": "Five for each method. Each run is three hours on our only card."
+     },
+     {
+      "topic": "What difference matters",
+      "any": [
+       "matter",
+       "enough",
+       "small",
+       "half",
+       "useful"
+      ],
+      "answer": "Below half a point nobody would change their code for it."
+     },
+     {
+      "topic": "What the reviewer wants",
+      "any": [
+       "reviewer",
+       "wants",
+       "accept",
+       "table"
+      ],
+      "answer": "Averages, spread, the same seeds for all, and no bold numbers that don't deserve it."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/runs.json",
+      "about": "Scores for four methods, by seed.",
+      "columns": [
+       {
+        "name": "method",
+        "means": "How the model was trained."
+       },
+       {
+        "name": "seed",
+        "means": "The random start."
+       },
+       {
+        "name": "score",
+        "means": "Accuracy on the test set, in %."
+       }
+      ],
+      "preview": [
+       [
+        "method",
+        "seed 1",
+        "seed 2",
+        "seed 3",
+        "seed 4",
+        "seed 5"
+       ],
+       [
+        "old",
+        "71.2",
+        "73.4",
+        "72.0",
+        "72.9",
+        "71.5"
+       ],
+       [
+        "ours",
+        "73.0",
+        "74.9",
+        "73.5",
+        "74.8",
+        "73.2"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Each column, from top to bottom. A good seed is good for both."
+    ],
+    "ignore": [
+     "The single best number in the file."
+    ],
+    "traps": [
+     "`noisy` has the highest single run and wobbles the most.",
+     "`late` ran with other seeds, so it can't be paired properly."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "old 71.2, 73.4, 72.0 and ours 73.0, 74.9, 73.5",
+      "output": "gain 1.6, every seed a win",
+      "why": "Although old's best run beats ours' worst."
+     },
+     {
+      "input": "one run of each",
+      "output": "ValueError",
+      "why": "One pair says nothing about wobble."
+     }
+    ],
+    "bad": {
+     "output": "max(ours) > max(old)",
+     "why": "The luckier of two lucky runs. Try more seeds and the winner changes."
+    }
+   },
+   "playground": [
+    {
+     "id": "one-seed",
+     "label": "One seed",
+     "prompt": "Train both once",
+     "trace": [
+      {
+       "title": "old",
+       "text": "71.2",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "ours",
+       "text": "73.0, so +1.8!",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "With seed 2 for old and seed 1 for ours, old wins."
+    },
+    {
+     "id": "five-seeds-averages",
+     "label": "Five seeds, averages",
+     "prompt": "Compare two averages",
+     "trace": [
+      {
+       "title": "old",
+       "text": "72.2 ± 0.9",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "ours",
+       "text": "73.9 ± 0.9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "The spreads overlap. Is it real?"
+    },
+    {
+     "id": "five-seeds-paired",
+     "label": "Five seeds, paired",
+     "prompt": "Difference for each seed",
+     "trace": [
+      {
+       "title": "differences",
+       "text": "+1.8 +1.5 +1.5 +1.9 +1.7",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "gain",
+       "text": "1.7, between 1.5 and 1.9",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Once the luck of the seed is gone, the gain is very steady."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The question or claim",
+      "kinds": [
+       "user",
+       "note",
+       "human"
+      ],
+      "any": [
+       "claim",
+       "question"
+      ],
+      "why": "Written down before the runs."
+     },
+     {
+      "label": "The same seeds for each method",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "seed"
+      ],
+      "why": "So luck cancels out."
+     },
+     {
+      "label": "The training runs",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Old and new."
+     },
+     {
+      "label": "The scores",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "All of them, not the best."
+     },
+     {
+      "label": "The paired check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "pair",
+       "interval"
+      ],
+      "why": "Before any bold number."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "human",
+       "text": "Claim to test",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Same 5 seeds for all",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Train old and new",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "All the scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Paired interval above 0.5",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "pair",
+       "seed",
+       "common"
+      ],
+      "answer": "Take the seeds both have, subtract old from new for each, and forget the rest."
+     },
+     {
+      "any": [
+       "t",
+       "interval",
+       "95"
+      ],
+      "answer": "t for n − 1, times the standard deviation of the differences, divided by √n."
+     },
+     {
+      "any": [
+       "claim",
+       "matters",
+       "better"
+      ],
+      "answer": "The whole interval must be above the difference that matters."
+     },
+     {
+      "any": [
+       "table",
+       "bold"
+      ],
+      "answer": "The best is bold, and so is every method that can't be told from it."
+     }
+    ],
+    "plan": [
+     "Summarise runs honestly, with n.",
+     "Pair by seed and work out an interval.",
+     "Turn the interval into a claim.",
+     "Build the table, with bold only where it's deserved."
+    ],
+    "changes": [
+     {
+      "id": "compare-the-methods",
+      "file": "claims.py",
+      "title": "Compare the methods",
+      "within": "paired",
+      "replaces": [
+       "return {\"gain\": 0.0, \"low\": 0.0, \"high\": 0.0, \"wins\": 0, \"n\": 0}"
+      ],
+      "code": "\n    differences = [b - a for a, b in zip(old.values(), new.values())]\n    gain, n = mean(differences), len(differences)\n    reach = 1.96 * stdev(differences) / sqrt(n)\n    return {\"gain\": gain, \"low\": gain - reach, \"high\": gain + reach, \"wins\": sum(d > 0 for d in differences), \"n\": n}\n",
+      "note": "Subtracts run by run and builds a 95% interval.",
+      "flaw": "It pairs by **position**, so one missing seed shifts all the others. And 1.96 is for many runs: with 5 it makes the interval a third too narrow."
+     },
+     {
+      "id": "summarise-the-runs",
+      "file": "claims.py",
+      "title": "Summarise the runs",
+      "within": "summary",
+      "replaces": [
+       "# Your turn: mean, spread and number of runs.",
+       "return {\"mean\": max(runs), \"sd\": 0.0, \"n\": len(runs)}"
+      ],
+      "code": "\n    if not runs:\n        raise ValueError(\"there are no runs\")\n    return {\"mean\": mean(runs), \"sd\": stdev(runs) if len(runs) > 1 else None, \"n\": len(runs)}\n",
+      "note": "The average instead of the best run, and no invented spread for a single one."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "The two spreads overlap. How can you still say that ours is better?",
+     "points": [
+      {
+       "label": "The spread comes from the seeds, and they hit both alike",
+       "any": [
+        "same seed*",
+        "both",
+        "alike",
+        "good start",
+        "luck of the seed",
+        "cancel*"
+       ]
+      },
+      {
+       "label": "The differences are all positive and steady",
+       "any": [
+        "difference*",
+        "every seed",
+        "all five",
+        "steady",
+        "always",
+        "pair*"
+       ]
+      }
+     ],
+     "model": "The spread shows how lucky the seeds were, and the same seeds were used for both. For each seed, ours is between 1.5 and 1.9 better. The luck cancels out, and the difference stays."
+    },
+    {
+     "question": "Your colleague ran 12 ideas and reports the one with an interval above 0. What do you say?",
+     "points": [
+      {
+       "label": "With many tries, one looks good by luck",
+       "any": [
+        "luck",
+        "many",
+        "12",
+        "chance",
+        "by accident",
+        "twenty",
+        "one in"
+       ]
+      },
+      {
+       "label": "Run it again with fresh seeds, and report all 12",
+       "any": [
+        "again",
+        "fresh",
+        "new seeds",
+        "report all",
+        "repeat",
+        "correct*",
+        "confirm"
+       ]
+      }
+     ],
+     "model": "With 12 ideas, there's a good chance that one looks better by luck alone. I'd run that one again with fresh seeds before believing it, and the paper should say that we tried 12."
+    },
+    {
+     "question": "You can afford ten runs. Five seeds for two methods, or one seed for ten methods?",
+     "points": [
+      {
+       "label": "Five seeds for two, if we want to claim something",
+       "any": [
+        "five",
+        "two methods",
+        "claim",
+        "publish",
+        "prove",
+        "sure"
+       ]
+      },
+      {
+       "label": "Ten methods only to choose what to look at",
+       "any": [
+        "ten",
+        "explore",
+        "search",
+        "first look",
+        "ideas",
+        "choose",
+        "screen"
+       ]
+      }
+     ],
+     "model": "For a claim, five seeds of two methods: otherwise I can't tell luck from progress. One run each of ten methods is fine for a first look, to choose which two deserve the five seeds."
+    }
+   ],
+   "write": [
+    "claims.py"
+   ]
+  },
+  "task": {
+   "id": "sim-lucky-seed",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Lucky Seed",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Tarka Labs** wants to publish a new way to train small language models. The draft says “improves accuracy from 71.2 to 73.0”."
+    },
+    {
+     "type": "p",
+     "text": "A reviewer asks one question: “How many seeds?” Silence. It was one run of each. With another random start, the old method reached 73.4."
+    },
+    {
+     "type": "p",
+     "text": "You write `claims.py`: averages with their spread, a comparison that pairs the runs, and a table that only makes bold what deserves it."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`summary(runs)` returns `{\"mean\", \"sd\", \"n\"}`, using the sample standard deviation (n − 1), and `sd` None for a single run. No runs raise `ValueError`.",
+      "`paired(old, new)` compares runs with the **same seeds**: dictionaries `{seed: score}`. It uses only the seeds both have, and returns `{\"gain\", \"low\", \"high\", \"wins\", \"n\"}`. The interval is gain ± t × sd ÷ √n of the differences. Fewer than 2 common seeds raise `ValueError`.",
+      "t for 95% comes from `T95`, by n − 1. Beyond the table, use 1.96.",
+      "`claim(result, matters=0)` returns `\"better\"` when the whole interval is above `matters`, `\"worse\"` when it's all below `-matters`, and `\"not shown\"` otherwise.",
+      "`table(methods)` takes `{name: {seed: score}}` and returns lines such as `ours: **73.0 ± 0.4** (5)`, best average first (ties by name). Bold goes to the best and to every method that `paired` can't tell from it. One run shows `± ?`. A method with fewer than 2 seeds in common with the best is never bold."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "old 71.2, 73.4, 72.0 and ours 73.0, 74.9, 73.5",
+     "output": "gain 1.6, every seed a win",
+     "explanation": "Although old's best run beats ours' worst."
+    },
+    {
+     "input": "one run of each",
+     "output": "ValueError",
+     "explanation": "One pair says nothing about wobble."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Checks the claim in the draft. Press Run.\"\"\"\nimport json\n\nfrom claims import claim, paired, summary, table\n\nwith open(\"data/runs.json\", encoding=\"utf-8\") as handle:\n    RUNS = {name: {int(seed): score for seed, score in runs.items()} for name, runs in json.load(handle).items()}\n\nif __name__ == \"__main__\":\n    result = paired(RUNS[\"old\"], RUNS[\"ours\"])\n    print({k: round(v, 2) for k, v in result.items()}, \"->\", claim(result, 0.5))\n    result = paired(RUNS[\"old\"], RUNS[\"noisy\"])\n    print({k: round(v, 2) for k, v in result.items()}, \"->\", claim(result, 0.5))\n    print(table(RUNS))\n",
+    "claims.py": "\"\"\"Is it better, or was it the seed?\"\"\"\nfrom math import sqrt\nfrom statistics import mean, stdev\n\n# How far a 95% interval reaches, by the number of runs minus 1.\nT95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 14: 2.145, 19: 2.093, 29: 2.045}\n\n\ndef summary(runs):\n    # Your turn: mean, spread and number of runs.\n    return {\"mean\": max(runs), \"sd\": 0.0, \"n\": len(runs)}\n\n\ndef paired(old, new):\n    return {\"gain\": 0.0, \"low\": 0.0, \"high\": 0.0, \"wins\": 0, \"n\": 0}\n\n\ndef claim(result, matters=0):\n    return \"better\"\n\n\ndef table(methods):\n    return \"\"\n",
+    "data/runs.json": "{\n  \"old\": {\"1\": 71.2, \"2\": 73.4, \"3\": 72.0, \"4\": 72.9, \"5\": 71.5},\n  \"ours\": {\"1\": 73.0, \"2\": 74.9, \"3\": 73.5, \"4\": 74.8, \"5\": 73.2},\n  \"noisy\": {\"1\": 69.1, \"2\": 77.6, \"3\": 72.8, \"4\": 75.9, \"5\": 70.6},\n  \"late\": {\"11\": 74.4, \"12\": 73.6}\n}\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Mean and spread",
+     "test": "out = summary([71.2, 73.4, 72.0, 72.9, 71.5])\nexpect_close([out[\"mean\"], out[\"sd\"]], [72.2, 0.930], tol=1e-2)\nexpect_equal(summary([5])[\"sd\"], None)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Seed by seed, the gain is steady",
+     "test": "out = paired(RUNS[\"old\"], RUNS[\"ours\"])\nexpect_close([out[\"gain\"], out[\"low\"], out[\"high\"]], [1.68, 1.458, 1.902], tol=1e-2)\nexpect_equal((out[\"wins\"], out[\"n\"], claim(out, 0.5)), (5, 5, \"better\"))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A wobbly method isn't shown to be better",
+     "test": "expect_equal(claim(paired(RUNS[\"old\"], RUNS[\"noisy\"]), 0.5), \"not shown\")\n"
+    }
+   ],
+   "hints": [
+    "`old.keys() & new.keys()` gives the common seeds. Work with one difference for each.",
+    "`stdev` from the standard library already divides by n − 1.",
+    "In `table`, a method is bold if it's the best or if `paired` against the best says “not shown”."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "experiments",
+    "variance",
+    "paired comparisons",
+    "honest tables"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-what-did-the-work",
+   "role": "research_engineer",
+   "difficulty": "medium",
+   "minutes": 80,
+   "title": "Which Part Did the Work?",
+   "company": "Tarka Labs",
+   "hook": "Three new ideas together give +4 points. Find out which of them earned it, and which came along for the ride.",
+   "skills": [
+    "ablation studies",
+    "interactions",
+    "Shapley values",
+    "experiment design"
+   ],
+   "question": {
+    "story": [
+     "The new model has three changes: a **cleaned** dataset, a **longer** training schedule and a clever new **loss**. Together they add 4 points. The title of the paper is about the loss.",
+     "A student asks what happens without the loss. Nobody had tried. It turns out: nearly nothing changes. The boring data cleaning did most of the work.",
+     "You write `ablate.py`: which runs are needed, what each part adds, and whether parts help or disturb each other."
+    ],
+    "goals": [
+     "Credit goes to what earned it.",
+     "No run is wasted, and no comparison changes two things at once."
+    ],
+    "must": [
+     "Scores are `{frozenset(parts): score}`. `runs_needed(parts, plan)` returns the sets to train, without repeats, smaller first, then in alphabetical order: `\"remove\"` = nothing, everything, and everything minus one. `\"add\"` = nothing, everything, and each part alone. `\"all\"` = every combination.",
+     "`missing(scores, parts, plan)` returns the runs that are still needed.",
+     "`remove_one(scores, parts)` returns `{part: full − (full without the part)}`, and `add_one(scores, parts)` returns `{part: (only the part) − nothing}`. A missing run raises `KeyError` naming the parts.",
+     "`shapley(scores, parts)` returns each part's fair share: the average, over all orders in which the parts could be added, of what it adds at that moment. The shares add up to full − nothing.",
+     "`together(scores, a, b, rest=())` returns how much more the two give together than separately, on top of `rest`: s(rest+a+b) − s(rest+a) − s(rest+b) + s(rest)."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Ablation"
+     },
+     {
+      "type": "p",
+      "text": "Take one part away and see what breaks. If nothing does, the part wasn't needed, however clever it is."
+     },
+     {
+      "type": "h",
+      "text": "Removing and adding can disagree"
+     },
+     {
+      "type": "p",
+      "text": "Two parts that repair the **same** problem: remove one, and the other still does it. So removing says “neither matters”, while adding says “each matters a lot”. Both are true. You need to know which question you asked."
+     },
+     {
+      "type": "h",
+      "text": "Fair shares"
+     },
+     {
+      "type": "p",
+      "text": "Three friends push a car. How much did each one push? Let them join in every possible order, note what each adds when joining, and average. That's the **Shapley value**. It costs all 2ⁿ runs, so it's for a few parts only."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "from itertools import permutations\nlist(permutations('ab'))   # [('a', 'b'), ('b', 'a')]",
+      "caption": "Every order of joining"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Change one thing at a time. If the run without the loss also used another learning rate, it answers no question at all."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the title says",
+      "any": [
+       "title",
+       "paper",
+       "claim",
+       "loss"
+      ],
+      "answer": "“A new loss for small models.” I'd rather change the title than be wrong about it."
+     },
+     {
+      "topic": "How many runs are possible",
+      "any": [
+       "runs",
+       "how many",
+       "cost",
+       "afford",
+       "time"
+      ],
+      "answer": "Eight, if we must. Three parts, eight combinations. With five parts it wouldn't work any more."
+     },
+     {
+      "topic": "Why it needed all three",
+      "any": [
+       "why",
+       "three",
+       "together",
+       "need"
+      ],
+      "answer": "Each came from someone else in the team, and everyone wanted theirs in."
+     },
+     {
+      "topic": "What readers do with it",
+      "any": [
+       "reader",
+       "use",
+       "copy",
+       "others",
+       "do with"
+      ],
+      "answer": "They'll copy the part that's worth it. If we tell them the wrong one, they lose weeks."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scores.json",
+      "about": "All eight combinations, averages of 5 seeds.",
+      "columns": [
+       {
+        "name": "parts",
+        "means": "Which changes were switched on."
+       },
+       {
+        "name": "score",
+        "means": "Accuracy in %."
+       }
+      ],
+      "preview": [
+       [
+        "parts",
+        "score"
+       ],
+       [
+        "none",
+        "70.0"
+       ],
+       [
+        "clean",
+        "73.0"
+       ],
+       [
+        "loss",
+        "71.5"
+       ],
+       [
+        "clean + loss",
+        "73.2"
+       ],
+       [
+        "clean + longer + loss",
+        "74.0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`none` and the full set. Every share comes from the gap between them."
+    ],
+    "ignore": [
+     "Which part is the newest or the cleverest."
+    ],
+    "traps": [
+     "`loss` alone gives +1.5, but on top of `clean` only +0.2.",
+     "The keys are sets: `clean+loss` and `loss+clean` are the same run."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "remove_one",
+      "output": "clean 1.7, longer 0.8, loss 0.1",
+      "why": "Without the loss, the full model loses a tenth of a point."
+     },
+     {
+      "input": "together(clean, loss)",
+      "output": "−1.3",
+      "why": "Below zero: they repair the same mistakes."
+     }
+    ],
+    "bad": {
+     "output": "“Our loss gives +1.5 points”, in a paper that also cleans the data",
+     "why": "It's true without cleaning. In the recipe you're recommending, it's worth 0.1."
+    }
+   },
+   "playground": [
+    {
+     "id": "only-the-full-model",
+     "label": "Only the full model",
+     "prompt": "nothing against everything",
+     "trace": [
+      {
+       "title": "Gain",
+       "text": "+4.0",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Because of",
+       "text": "the loss, says the title",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Four points, and no evidence for whose."
+    },
+    {
+     "id": "remove-one-at-a-time",
+     "label": "Remove one at a time",
+     "prompt": "Four extra runs at most",
+     "trace": [
+      {
+       "title": "clean",
+       "text": "1.7",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "longer",
+       "text": "0.8",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "loss",
+       "text": "0.1",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It adds up to 2.6, not 4. The rest is shared between parts that overlap."
+    },
+    {
+     "id": "fair-shares",
+     "label": "Fair shares",
+     "prompt": "All eight runs",
+     "trace": [
+      {
+       "title": "clean",
+       "text": "2.3",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "longer",
+       "text": "0.9",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "loss",
+       "text": "0.8",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now it adds up to 4.0, and the title has to change."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "A starting point without the changes",
+      "kinds": [
+       "app",
+       "model",
+       "data"
+      ],
+      "any": [
+       "nothing",
+       "base",
+       "start"
+      ],
+      "why": "To measure from."
+     },
+     {
+      "label": "Runs that differ in one thing",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "one",
+       "combination",
+       "run"
+      ],
+      "why": "Otherwise nothing can be concluded."
+     },
+     {
+      "label": "The scores",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Averages over several seeds."
+     },
+     {
+      "label": "A check of overlap",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "overlap",
+       "together"
+      ],
+      "why": "Parts can do the same job."
+     },
+     {
+      "label": "The paper's title",
+      "kinds": [
+       "human",
+       "note"
+      ],
+      "any": [
+       "title",
+       "paper"
+      ],
+      "why": "What we tell others."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "app",
+       "text": "Base without changes",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Combinations, one change apart",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Train each, 5 seeds",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Eight scores",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Overlap of two parts",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n05",
+       "kind": "human",
+       "text": "Title of the paper",
+       "x": 1140,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "e04",
+       "from": "n04",
+       "to": "n05"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "remove",
+       "ablation",
+       "without"
+      ],
+      "answer": "Full score minus the score of everything except that part."
+     },
+     {
+      "any": [
+       "shapley",
+       "order",
+       "fair"
+      ],
+      "answer": "For each order of joining, note what each part adds when it joins, then average."
+     },
+     {
+      "any": [
+       "overlap",
+       "interaction",
+       "together"
+      ],
+      "answer": "Both, minus each one, plus neither. Below 0 means they do the same job."
+     },
+     {
+      "any": [
+       "frozenset",
+       "key",
+       "set"
+      ],
+      "answer": "A normal set can't be a dictionary key. `frozenset(run)` can, and the order doesn't matter."
+     }
+    ],
+    "plan": [
+     "List the runs each question needs.",
+     "Look scores up through one helper.",
+     "Remove one, add one.",
+     "Average over all orders for fair shares.",
+     "Measure the overlap of two parts."
+    ],
+    "changes": [
+     {
+      "id": "share-out-the-gain",
+      "file": "ablate.py",
+      "title": "Share out the gain",
+      "within": "shapley",
+      "replaces": [
+       "return add_one(scores, parts)"
+      ],
+      "code": "\n    gain = scores[frozenset(parts)] - scores[frozenset()]\n    alone = add_one(scores, parts)\n    total = sum(alone.values())\n    return {part: gain * alone[part] / total for part in parts}\n",
+      "note": "Scales the single gains so that they add up to the whole.",
+      "flaw": "It adds up, but it isn't fair: it only looks at each part alone. A part that works only together with another gets nothing, and it divides by zero when no part helps alone."
+     },
+     {
+      "id": "remove-one-at-a-time",
+      "file": "ablate.py",
+      "title": "Remove one at a time",
+      "within": "remove_one",
+      "replaces": [
+       "return {part: 0.0 for part in parts}"
+      ],
+      "code": "\n    everything = frozenset(parts)\n    return {part: scores[everything] - scores[everything - {part}] for part in parts}\n",
+      "note": "Compares the full recipe with the same recipe minus one part."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "What title would you give the paper now?",
+     "points": [
+      {
+       "label": "About the data, not the loss",
+       "any": [
+        "data",
+        "clean*",
+        "dataset"
+       ]
+      },
+      {
+       "label": "Honest about the loss",
+       "any": [
+        "loss",
+        "little",
+        "small",
+        "0.1",
+        "overlap",
+        "doesn't add"
+       ]
+      }
+     ],
+     "model": "Something like “Cleaning the data does most of the work”. The loss helps by itself, but on top of clean data it adds only a tenth of a point. That's a useful finding, and it saves readers weeks."
+    },
+    {
+     "question": "Removing says the loss is worth 0.1, adding says 1.5. Which is right?",
+     "points": [
+      {
+       "label": "Both: they answer different questions",
+       "any": [
+        "both",
+        "different question*",
+        "depends",
+        "question"
+       ]
+      },
+      {
+       "label": "Removing for those who use the recipe, adding for those who can take only one part",
+       "any": [
+        "recipe",
+        "only one",
+        "alone",
+        "with clean",
+        "if you",
+        "already",
+        "without"
+       ]
+      }
+     ],
+     "model": "Both. If you use our full recipe, dropping the loss costs you 0.1. If you can't clean your data and want one change, the loss gives you 1.5. The paper should say which question each number answers."
+    },
+    {
+     "question": "You have eight parts and can afford 20 runs. What do you do?",
+     "points": [
+      {
+       "label": "All combinations are 256, so not all",
+       "any": [
+        "256",
+        "too many",
+        "not all",
+        "can't"
+       ]
+      },
+      {
+       "label": "Remove one at a time, then look closer at the few that matter, or sample orders",
+       "any": [
+        "remove one",
+        "sample",
+        "random order*",
+        "the few",
+        "important ones",
+        "group*",
+        "then"
+       ]
+      }
+     ],
+     "model": "All combinations would be 256 runs. I'd start with the base, the full set and eight runs with one part removed. That's ten. I'd spend the rest on pairs that look as if they overlap, or on a few random orders to estimate fair shares."
+    }
+   ],
+   "write": [
+    "ablate.py"
+   ]
+  },
+  "task": {
+   "id": "sim-what-did-the-work",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Which Part Did the Work?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "The new model has three changes: a **cleaned** dataset, a **longer** training schedule and a clever new **loss**. Together they add 4 points. The title of the paper is about the loss."
+    },
+    {
+     "type": "p",
+     "text": "A student asks what happens without the loss. Nobody had tried. It turns out: nearly nothing changes. The boring data cleaning did most of the work."
+    },
+    {
+     "type": "p",
+     "text": "You write `ablate.py`: which runs are needed, what each part adds, and whether parts help or disturb each other."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Scores are `{frozenset(parts): score}`. `runs_needed(parts, plan)` returns the sets to train, without repeats, smaller first, then in alphabetical order: `\"remove\"` = nothing, everything, and everything minus one. `\"add\"` = nothing, everything, and each part alone. `\"all\"` = every combination.",
+      "`missing(scores, parts, plan)` returns the runs that are still needed.",
+      "`remove_one(scores, parts)` returns `{part: full − (full without the part)}`, and `add_one(scores, parts)` returns `{part: (only the part) − nothing}`. A missing run raises `KeyError` naming the parts.",
+      "`shapley(scores, parts)` returns each part's fair share: the average, over all orders in which the parts could be added, of what it adds at that moment. The shares add up to full − nothing.",
+      "`together(scores, a, b, rest=())` returns how much more the two give together than separately, on top of `rest`: s(rest+a+b) − s(rest+a) − s(rest+b) + s(rest)."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "remove_one",
+     "output": "clean 1.7, longer 0.8, loss 0.1",
+     "explanation": "Without the loss, the full model loses a tenth of a point."
+    },
+    {
+     "input": "together(clean, loss)",
+     "output": "−1.3",
+     "explanation": "Below zero: they repair the same mistakes."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Shares out the four points. Press Run.\"\"\"\nimport json\n\nfrom ablate import add_one, missing, remove_one, runs_needed, shapley, together\n\nPARTS = [\"clean\", \"longer\", \"loss\"]\nwith open(\"data/scores.json\", encoding=\"utf-8\") as handle:\n    SCORES = {frozenset(name.split(\"+\")) - {\"none\"}: score for name, score in json.load(handle).items()}\n\nif __name__ == \"__main__\":\n    show = lambda shares: {part: round(value, 2) for part, value in shares.items()}\n    print(\"runs for 'remove':\", [sorted(r) for r in runs_needed(PARTS, \"remove\")])\n    print(\"remove one:\", show(remove_one(SCORES, PARTS)))\n    print(\"add one   :\", show(add_one(SCORES, PARTS)))\n    print(\"fair share:\", show(shapley(SCORES, PARTS)))\n    print(\"clean and loss together:\", round(together(SCORES, \"clean\", \"loss\"), 2))\n",
+    "ablate.py": "\"\"\"Which part did the work?\"\"\"\nfrom itertools import combinations, permutations\n\n\ndef runs_needed(parts, plan):\n    # Your turn: which sets have to be trained?\n    return [frozenset(parts)]\n\n\ndef missing(scores, parts, plan):\n    return []\n\n\ndef remove_one(scores, parts):\n    return {part: 0.0 for part in parts}\n\n\ndef add_one(scores, parts):\n    return {part: 0.0 for part in parts}\n\n\ndef shapley(scores, parts):\n    return add_one(scores, parts)\n\n\ndef together(scores, a, b, rest=()):\n    return 0.0\n",
+    "data/scores.json": "{\n  \"none\": 70.0,\n  \"clean\": 73.0,\n  \"longer\": 70.9,\n  \"loss\": 71.5,\n  \"clean+longer\": 73.9,\n  \"clean+loss\": 73.2,\n  \"longer+loss\": 72.3,\n  \"clean+longer+loss\": 74.0\n}\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The runs for each plan",
+     "test": "expect_equal([sorted(r) for r in runs_needed(PARTS, \"remove\")], [[], [\"clean\", \"longer\"], [\"clean\", \"loss\"], [\"longer\", \"loss\"], [\"clean\", \"longer\", \"loss\"]])\nexpect_equal(len(runs_needed(PARTS, \"all\")), 8)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Removing one part at a time",
+     "test": "expect_close(list(remove_one(SCORES, PARTS).values()), [1.7, 0.8, 0.1], tol=1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Fair shares add up to the whole gain",
+     "test": "shares = shapley(SCORES, PARTS)\nexpect_close(sum(shares.values()), 4.0)\ncheck(shares[\"clean\"] > 2 * shares[\"loss\"], \"cleaning earned the most\")\n"
+    }
+   ],
+   "hints": [
+    "Sets as keys must be `frozenset`. Write one helper that looks up a score and names the parts when it's missing.",
+    "For `runs_needed`, collect everything into a set, then sort by (size, sorted names).",
+    "For `shapley`, go through `permutations(parts)`: start with nothing, add one part at a time, and note how the score moves."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "ablation studies",
+    "interactions",
+    "Shapley values",
+    "experiment design"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-honest-confidence",
+   "role": "research_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "95% Sure and Still Wrong",
+   "company": "Drishti Research",
+   "hook": "An eye-scan model says 97% and is right 86% of the time. Measure the gap, repair it with one number, and learn when to say nothing.",
+   "skills": [
+    "calibration",
+    "temperature scaling",
+    "selective prediction",
+    "numerical care"
+   ],
+   "question": {
+    "story": [
+     "**Drishti Research** builds a model that looks for eye disease in village camps. Its accuracy is excellent. Its **confidence** isn't: when it says “more than 95% sure”, it's wrong 1 time in 7.",
+     "Nurses learned to trust numbers above 90. In one camp, four patients were sent home who should have seen a doctor the same week.",
+     "You write `honest.py`: measure how honest the confidence is, repair it without touching a single answer, and find the point below which a person should look."
+    ],
+    "goals": [
+     "When the model says 80%, it's right 80% of the time.",
+     "The accuracy doesn't change.",
+     "Unsure cases go to a doctor."
+    ],
+    "must": [
+     "`probabilities(scores, temperature=1.0)` is a softmax over each row of an (n, classes) array, without overflow. `temperature` must be above 0, else `ValueError`.",
+     "`loss(scores, labels, temperature=1.0)` is the average −log(probability of the right class). It stays finite for extreme scores.",
+     "`calibration_error(scores, labels, temperature=1.0, bins=10)` puts each case into one of `bins` equal ranges by its highest probability (lower edge **not** included, upper edge included), and returns Σ (cases in bin ÷ all) × |accuracy − average confidence|. Empty bins count 0.",
+     "`best_temperature(scores, labels)` returns the temperature between 0.05 and 20 with the smallest loss, to within 0.01.",
+     "`hand_over(scores, labels, temperature, goal)` returns `(limit, share)`: the smallest confidence limit so that among cases with confidence ≥ limit the accuracy is at least `goal`, and the share of cases kept. Only confidences that occur are possible limits. When none works, it returns `(None, 0.0)`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Accurate isn't honest"
+     },
+     {
+      "type": "p",
+      "text": "A weather forecaster who says “70% rain” should be right on 7 of 10 such days. That's **calibrated**. Neural networks usually say 99% far too often: training rewards being ever more certain about cases that are already right."
+     },
+     {
+      "type": "h",
+      "text": "One number repairs a lot"
+     },
+     {
+      "type": "formula",
+      "text": "probabilities = softmax(scores / T)",
+      "caption": "T above 1 makes the model humbler"
+     },
+     {
+      "type": "p",
+      "text": "Dividing all scores by the same T changes how sure the model is, but never which class is highest. So the answers stay, and only the confidence changes. Find T on data the model **wasn't** trained on."
+     },
+     {
+      "type": "h",
+      "text": "Working with logs"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "top = z.max(axis=1, keepdims=True)\nlogp = z - top - np.log(np.exp(z - top).sum(axis=1, keepdims=True))",
+      "caption": "log(softmax) without ever computing log(0)"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "The calibration error depends on the bins and can be small by accident: a model that always says 50% on a fair coin has error 0 and is useless. Always report it together with the accuracy."
+     }
+    ],
+    "client": [
+     {
+      "topic": "How nurses use the number",
+      "any": [
+       "nurse",
+       "use",
+       "number",
+       "trust",
+       "90"
+      ],
+      "answer": "Above 90 they send people home. Nobody told them to. A number looks like a promise."
+     },
+     {
+      "topic": "How many a doctor can see",
+      "any": [
+       "doctor",
+       "how many",
+       "see",
+       "camp",
+       "share"
+      ],
+      "answer": "One doctor for a camp of 200. She can look at 40 or 50, not at everybody."
+     },
+     {
+      "topic": "What a mistake costs",
+      "any": [
+       "mistake",
+       "miss",
+       "cost",
+       "wrong",
+       "blind"
+      ],
+      "answer": "A missed case can go blind within months. A needless visit costs an hour."
+     },
+     {
+      "topic": "Whether the answers may change",
+      "any": [
+       "change",
+       "answer",
+       "accuracy",
+       "model",
+       "retrain"
+      ],
+      "answer": "The answers were approved in a trial. If you change even one, we need a new trial. The confidence we may change."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/scans.json",
+      "about": "400 scans kept away from training.",
+      "columns": [
+       {
+        "name": "scores",
+        "means": "The model's score for healthy, mild and serious."
+       },
+       {
+        "name": "label",
+        "means": "What a doctor found: 0, 1 or 2."
+       }
+      ],
+      "preview": [
+       [
+        "healthy",
+        "mild",
+        "serious",
+        "label"
+       ],
+       [
+        "9.1",
+        "2.0",
+        "0.3",
+        "0"
+       ],
+       [
+        "7.7",
+        "3.5",
+        "1.0",
+        "1"
+       ],
+       [
+        "1.2",
+        "8.8",
+        "2.1",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The size of the scores. Large ones make the softmax nearly 0 or 1."
+    ],
+    "ignore": [
+     "Which scan is which. Only confidence and correctness matter."
+    ],
+    "traps": [
+     "A probability of exactly 0 has no logarithm.",
+     "The lowest limit that reaches the goal isn't always next to one that doesn't: accuracy goes up and down."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "100 cases at confidence 0.95, of which 70 are right",
+      "output": "calibration error 0.25",
+      "why": "Said 95, did 70."
+     },
+     {
+      "input": "scores (2, 0) with T = 2",
+      "output": "0.73 and 0.27 instead of 0.88 and 0.12",
+      "why": "Still the first class, but humbler."
+     }
+    ],
+    "bad": {
+     "output": "confidence = min(confidence, 0.9)",
+     "why": "The number looks more modest, and cases that differed can no longer be told apart. Nothing has been measured."
+    }
+   },
+   "playground": [
+    {
+     "id": "as-trained",
+     "label": "As trained",
+     "prompt": "T = 1",
+     "trace": [
+      {
+       "title": "Accuracy",
+       "text": "73%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Average confidence",
+       "text": "89%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Sixteen points of false certainty."
+    },
+    {
+     "id": "temperature-5",
+     "label": "Temperature 5",
+     "prompt": "T = 5",
+     "trace": [
+      {
+       "title": "Accuracy",
+       "text": "73%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Average confidence",
+       "text": "60%",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Too humble. A doctor would have to see everyone."
+    },
+    {
+     "id": "the-temperature-with-the-lowest-loss",
+     "label": "The temperature with the lowest loss",
+     "prompt": "T ≈ 2.9",
+     "trace": [
+      {
+       "title": "Accuracy",
+       "text": "73%",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Average confidence",
+       "text": "71%",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "One number, found on 400 scans. No answer has changed."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Scans kept away from training",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "The model is too sure of what it has seen."
+     },
+     {
+      "label": "The approved model",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Its answers may not change."
+     },
+     {
+      "label": "One temperature",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "temperature"
+      ],
+      "why": "Repairs the confidence."
+     },
+     {
+      "label": "A limit below which it hands over",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "limit",
+       "below",
+       "unsure"
+      ],
+      "why": "Honest numbers make this possible."
+     },
+     {
+      "label": "The camp's doctor",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Sees 40 to 50 a day."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "400 scans kept aside",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Approved model",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Divide by one temperature",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Below the limit?",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Doctor looks",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "softmax",
+       "overflow",
+       "log",
+       "zero"
+      ],
+      "answer": "Subtract each row's largest score, then `z - log(sum(exp(z)))`. No zero ever appears inside a log."
+     },
+     {
+      "any": [
+       "bins",
+       "calibration",
+       "range"
+      ],
+      "answer": "For each range: the share of cases in it, times the gap between accuracy and average confidence."
+     },
+     {
+      "any": [
+       "temperature",
+       "search",
+       "best"
+      ],
+      "answer": "Compare losses at two points inside the interval and throw away the worse end. Repeat."
+     },
+     {
+      "any": [
+       "hand over",
+       "limit",
+       "goal"
+      ],
+      "answer": "Try each confidence that occurs, from low to high. The first one that reaches the goal keeps the most cases."
+     }
+    ],
+    "plan": [
+     "Write log-probabilities that can't break.",
+     "Build the loss and the probabilities on them.",
+     "Measure honesty in ranges.",
+     "Search the temperature with the lowest loss.",
+     "Find the limit for handing over."
+    ],
+    "changes": [
+     {
+      "id": "compute-the-loss",
+      "file": "honest.py",
+      "title": "Compute the loss",
+      "within": "loss",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    p = probabilities(scores, temperature)\n    return float(-np.log(p[np.arange(len(labels)), labels]).mean())\n",
+      "note": "Takes the probability of the right class for each case and averages the minus logs.",
+      "flaw": "For large scores the probability becomes exactly 0, and its log is minus infinity. The loss is then infinite and the search for the best temperature goes wrong."
+     },
+     {
+      "id": "find-when-to-hand-over",
+      "file": "honest.py",
+      "title": "Find when to hand over",
+      "within": "hand_over",
+      "replaces": [
+       "return None, 0.0"
+      ],
+      "code": "\n    p = probabilities(scores, temperature)\n    sure, right = p.max(axis=1), p.argmax(axis=1) == np.asarray(labels)\n    for limit in np.unique(sure):\n        kept = sure >= limit\n        if right[kept].mean() >= goal:\n            return float(limit), float(kept.mean())\n    return None, 0.0\n",
+      "note": "Tries every confidence from low to high and stops at the first that reaches the goal."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why does dividing by a temperature not change any answer?",
+     "points": [
+      {
+       "label": "All scores of a scan are divided by the same number, so the order stays",
+       "any": [
+        "same number",
+        "order",
+        "highest",
+        "largest",
+        "biggest",
+        "rank"
+       ]
+      },
+      {
+       "label": "Only the confidence changes",
+       "any": [
+        "confidence",
+        "how sure",
+        "only the",
+        "probabilit*"
+       ]
+      }
+     ],
+     "model": "Every score of a scan is divided by the same positive number, so the highest stays the highest. Only the distances shrink, which makes the model less sure. That's why we need no new trial."
+    },
+    {
+     "question": "To be right 90% of the time, the model may answer only part of the scans. How do you explain that to the camp?",
+     "points": [
+      {
+       "label": "The unsure ones go to the doctor",
+       "any": [
+        "doctor",
+        "unsure",
+        "rest",
+        "hand*"
+       ]
+      },
+      {
+       "label": "Check it fits what she can see",
+       "any": [
+        "40",
+        "50",
+        "how many",
+        "capacity",
+        "can see",
+        "too many",
+        "time",
+        "fits"
+       ]
+      }
+     ],
+     "model": "I'd say: the model speaks only when it's nearly sure, and the doctor sees the rest. If that's more than the 50 she can manage, we order them by how unsure and how serious they are, or bring a second doctor. We don't lower the goal quietly."
+    },
+    {
+     "question": "The camp moves to another state with a new camera. Is your temperature still right?",
+     "points": [
+      {
+       "label": "Probably not: the data has changed",
+       "any": [
+        "not",
+        "changed",
+        "different",
+        "new camera",
+        "no",
+        "shift"
+       ]
+      },
+      {
+       "label": "Check with fresh labelled scans before trusting it",
+       "any": [
+        "fresh",
+        "labelled",
+        "check again",
+        "collect",
+        "measure",
+        "new scans",
+        "few hundred",
+        "again"
+       ]
+      }
+     ],
+     "model": "I wouldn't trust it. A new camera changes the scores, and models are often most overconfident on unfamiliar pictures. I'd let a doctor label a few hundred scans from the new camera, measure again, and send everything to a person until then."
+    }
+   ],
+   "write": [
+    "honest.py"
+   ]
+  },
+  "task": {
+   "id": "sim-honest-confidence",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "95% Sure and Still Wrong",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Drishti Research** builds a model that looks for eye disease in village camps. Its accuracy is excellent. Its **confidence** isn't: when it says “more than 95% sure”, it's wrong 1 time in 7."
+    },
+    {
+     "type": "p",
+     "text": "Nurses learned to trust numbers above 90. In one camp, four patients were sent home who should have seen a doctor the same week."
+    },
+    {
+     "type": "p",
+     "text": "You write `honest.py`: measure how honest the confidence is, repair it without touching a single answer, and find the point below which a person should look."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`probabilities(scores, temperature=1.0)` is a softmax over each row of an (n, classes) array, without overflow. `temperature` must be above 0, else `ValueError`.",
+      "`loss(scores, labels, temperature=1.0)` is the average −log(probability of the right class). It stays finite for extreme scores.",
+      "`calibration_error(scores, labels, temperature=1.0, bins=10)` puts each case into one of `bins` equal ranges by its highest probability (lower edge **not** included, upper edge included), and returns Σ (cases in bin ÷ all) × |accuracy − average confidence|. Empty bins count 0.",
+      "`best_temperature(scores, labels)` returns the temperature between 0.05 and 20 with the smallest loss, to within 0.01.",
+      "`hand_over(scores, labels, temperature, goal)` returns `(limit, share)`: the smallest confidence limit so that among cases with confidence ≥ limit the accuracy is at least `goal`, and the share of cases kept. Only confidences that occur are possible limits. When none works, it returns `(None, 0.0)`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "100 cases at confidence 0.95, of which 70 are right",
+     "output": "calibration error 0.25",
+     "explanation": "Said 95, did 70."
+    },
+    {
+     "input": "scores (2, 0) with T = 2",
+     "output": "0.73 and 0.27 instead of 0.88 and 0.12",
+     "explanation": "Still the first class, but humbler."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Measures the model's honesty and repairs it. Press Run.\"\"\"\nimport json\n\nimport numpy as np\n\nfrom honest import best_temperature, calibration_error, hand_over, loss, probabilities\n\nwith open(\"data/scans.json\", encoding=\"utf-8\") as handle:\n    DATA = json.load(handle)\nSCORES, LABELS = np.array(DATA[\"scores\"], dtype=float), np.array(DATA[\"labels\"])\n\nif __name__ == \"__main__\":\n    best = best_temperature(SCORES, LABELS)\n    for t in (1.0, best):\n        p = probabilities(SCORES, t)\n        print(f\"T {t:.2f}: accuracy {(p.argmax(1) == LABELS).mean():.2f}, confidence {p.max(1).mean():.2f}, \"\n              f\"error {calibration_error(SCORES, LABELS, t):.3f}, loss {loss(SCORES, LABELS, t):.3f}\")\n    limit, share = hand_over(SCORES, LABELS, best, goal=0.9)\n    print(\"to be right 90% of the time, answer only above\", limit and round(limit, 2), \"- that's\", round(share, 2), \"of the scans\")\n",
+    "honest.py": "\"\"\"When the model says 80%, is it right 80% of the time?\"\"\"\nimport numpy as np\n\n\ndef probabilities(scores, temperature=1.0):\n    # Your turn: a safe softmax for each row.\n    return np.ones_like(scores) / scores.shape[1]\n\n\ndef loss(scores, labels, temperature=1.0):\n    return 0.0\n\n\ndef calibration_error(scores, labels, temperature=1.0, bins=10):\n    return 0.0\n\n\ndef best_temperature(scores, labels):\n    return 1.0\n\n\ndef hand_over(scores, labels, temperature, goal):\n    return None, 0.0\n",
+    "data/scans.json": "{\"scores\":[[3.51,15.24,-1.3],[-0.65,-3.67,-11.35],[0.97,-5.18,-3.62],[-1.52,6.81,0.04],[-0.46,6.59,0.15],[-1.1,0.54,1.48],[5.6,-6.2,-0.05],[-0.93,7.37,0.3],[1.28,13.42,0.42],[-5.66,-7.78,8.15],[-0.73,2.13,-5],[6.13,7.86,4.01],[-5.02,-9.51,3.65],[4.06,-3.46,3.73],[0.54,6.22,7.27],[9.08,-3.16,6.58],[3.58,3.85,2.21],[5.99,-5.98,-1.13],[-4.49,-0.21,0.93],[-5.2,-0.13,0.92],[-3.98,3.45,5.73],[-5.27,1.26,-4.61],[3.25,-4.8,-14.38],[2.88,2.82,-6.85],[-1.81,-3.1,-5.81],[5.11,4.11,2.86],[-2.86,0.4,-2.81],[8.14,-3.51,5.11],[-13.95,-16.83,-5.41],[8.86,-2.89,0.42],[-1.25,0.21,-7.17],[7.37,-5.55,1.9],[1.95,-4.99,-2.8],[-0.14,-3.63,0.81],[-3.59,-0.45,10.39],[3.84,-9.45,4.01],[5.88,1.93,2.02],[-3.02,0.13,2.61],[1.74,2.29,2.41],[-1.9,-1.06,0.96],[-1.04,3.05,-0.47],[-3.28,-2.61,-1.99],[3.37,0.74,0.74],[-7.28,-3.09,6.02],[-0.09,2.08,-0.76],[2.04,2.99,2.21],[-6.11,-2.85,4.82],[-6.52,9,-3.08],[1.61,-3.68,-0.82],[-3.15,1.6,-0.48],[-10.38,7.47,-0.7],[1.97,11.48,4.57],[5.01,-1.15,0.82],[2.57,-0.39,-3.5],[-5.58,1.71,-2.16],[10.28,1.31,-7.17],[1.98,-4.98,-4.66],[6.4,0.34,-2.23],[4.88,-6.24,5.07],[9.13,-4.63,2],[1.19,0.66,-2.05],[2.59,4.98,-0.55],[1.29,5.05,0.71],[0.41,-5.17,-5.92],[2.55,-4.21,0.03],[4.35,5.6,2.41],[-12.27,6.84,-8.13],[3.31,-10.92,6.97],[5.19,5.46,-4.03],[-7.76,9.8,-2.06],[0.59,-4.19,-2.02],[-8.57,2.6,-5.84],[-0.04,5.13,12.08],[-3.28,0.24,0.4],[6.69,-0.01,-3.1],[7.38,-1.57,-1.63],[1.35,3.02,2.04],[-2.33,-7.07,-2.11],[-1.87,6.4,-4.42],[1.53,-0.31,1.32],[-1.36,6.06,2.23],[-11.96,-4.96,2.2],[-6.02,-4.66,-4.95],[-14.25,-0.95,9.37],[-5.04,-4.65,4.76],[-2.35,8.5,-3.44],[4.48,2.46,7.11],[-0.72,1.3,-2.78],[4.89,-11.1,-0.47],[-7.57,5.85,4.97],[4.33,1.27,-1.46],[3.66,-1.26,-4.1],[7.52,1.38,3.74],[-3.38,6.38,1.2],[-2.67,1.06,0.07],[1.83,2.53,-4.43],[-13.31,5.56,2.82],[-3.61,-4.78,0.4],[7.5,-0.93,6.01],[1.13,-1.89,-1.41],[5.06,2.07,3.33],[-9.17,-1.57,5.69],[4.34,-4.96,-10.07],[9.66,-0.21,-4.61],[-3.64,0.99,-4.44],[-3.57,-0.99,3.01],[-10.61,-0.45,7.51],[-4.82,-4.57,5.41],[5.09,0.59,-5.81],[1.88,-2.13,-0.67],[-13.99,9.64,-4.11],[1.13,-2.88,-1.52],[-0.81,4.05,3.94],[1.11,4.27,-5.04],[1.04,-3.18,0.04],[-5.4,-5.1,-1.3],[3.1,3.58,-2.19],[5.13,1.06,2.74],[-1.34,-17.08,-3.78],[3.14,-5,3.54],[4.71,-16.4,0.41],[1.83,-10.12,0.95],[-6.16,12.72,-3.41],[0.62,2.62,-0.13],[-1.88,0.1,-3.7],[-3.82,10.27,-10.84],[-3.98,0.93,3.68],[-6.17,-10.31,3.76],[5.24,-11.43,-3.75],[-2.1,-4.24,-1.72],[0.79,-5.74,1.82],[-0.88,1,-0.21],[-0.72,0.76,-1.66],[9.2,0.35,3.32],[0.69,-0.76,8.23],[6.61,10.44,-0.64],[3.78,-2.4,6.29],[-1.52,1.07,-0.79],[-2.35,5.92,-4.09],[-1.56,3.51,-1.29],[3.56,0.8,0.33],[-4.91,6.93,-0.45],[3.14,-13,0.16],[-0.41,-2.85,-2.55],[-11.4,1.85,-2.05],[-7.9,7.79,1.95],[-4.19,-4.89,1.4],[-1.79,-4.4,0.51],[2.56,7.04,-7.59],[6.02,8.26,-5.92],[1.7,-11.07,13.39],[5.47,5.76,0.8],[2.49,0.73,10.45],[-2.98,2.83,-0.16],[0.46,-1.29,1.3],[-4.95,8.27,-4.67],[1.47,4.81,3.38],[-1.94,-0.24,3.43],[1.82,-6.65,-7.39],[-8.24,-1.46,1.96],[-3.38,7.67,1.22],[-2.42,4.05,3.85],[-9.37,-1.88,-0.16],[8.28,5.62,-5.22],[-4.18,-1.31,1.05],[-8.02,-7.78,0.61],[-10.49,-4.76,3.87],[8.49,8.35,1],[4.72,-0.03,1.16],[1.26,0.64,-6.61],[0.31,-6.34,2.97],[-3.04,1.84,-2.46],[-5.72,-1.55,1.51],[-6.97,-7.89,3.84],[4.96,-3.08,0.6],[6.22,-2.62,-5.53],[-5.89,-4.01,-7.25],[-12,-4.03,-6.71],[3.41,3.36,3.42],[-0.28,-5.36,-8.09],[1.01,2.31,-1.59],[-6.48,-2.08,3.09],[3.3,1.66,-3.46],[-1.89,-14.55,2.7],[4.04,3.18,7.07],[1.98,-2.77,-1.28],[10.12,5.69,-5.73],[-9.5,3,4.69],[-6.03,-3.57,-1.56],[5.96,-6.1,0.8],[-5.71,-0.07,4.95],[3.69,1.15,-1.74],[-3.87,0.06,-2.53],[-2.8,6.14,3.36],[1.79,1.98,5.92],[-6.51,-0.6,5.6],[-5.23,-1.49,0.88],[-3.7,-0.85,5.48],[1.6,-2.89,-2.39],[-5.85,-4.45,-6.82],[-16.7,3.67,-1.71],[9.76,7.16,-3.64],[-0.76,-6.74,-6.9],[2.05,2.97,-1.32],[-3.93,0.81,2.51],[1.28,-0.13,2.54],[-5.56,-0.65,4.57],[7.4,-3.35,-0.23],[-6.07,4.33,4.4],[0.41,1.94,-2.85],[4.65,5.48,-10],[-0.14,5.46,-14],[7.09,6.33,4.29],[0.18,-0.12,3.38],[7.37,-1.63,-2.92],[3.51,-0.16,0.06],[2.03,5.63,0.16],[-8.67,6.09,-2.19],[-1.71,-4.63,-1.37],[-0.29,-5.07,-0.08],[-7.57,-11.32,-0.5],[0.87,1.14,-5.92],[-4.94,-0.79,-3.33],[0.21,1.03,3.64],[-3.51,-3.34,6.04],[-10.35,8.67,-2.75],[0.41,0.28,-3.56],[6.15,0.68,2.08],[4.15,3.54,-3.69],[2.67,-1.4,1.03],[-0.17,-10.65,7.1],[-2.4,-1.88,1.1],[-2.55,3.95,-13.81],[0.78,0.64,-14.85],[-0.92,9.02,-3.27],[-7.92,-3.9,-2.42],[-1.98,-2.48,5.14],[4.36,4.37,5.99],[-3.13,2.53,-1.69],[2.48,3.47,7.08],[-1.54,-3.84,4.48],[-0.33,-3.78,-12.25],[0.03,0.72,-1.9],[1.06,13.12,-8.47],[6.56,-4.77,5.1],[1.79,3.97,6.4],[7.2,-2.01,-4.08],[4.31,-2.42,4.34],[-2.98,-3.85,-8.79],[-10.92,-0.4,0.64],[-0.03,-9.15,-3.45],[1.74,-11.35,1.69],[-2.7,2.92,-3.31],[-0.08,1.27,-2.81],[-5.37,-2.85,-2.69],[3.23,-8.49,-1.46],[2.5,-5.85,9.41],[-2.34,3.39,6.83],[-2.68,3.35,7],[3.59,5.09,-6.24],[-1.1,13.16,1.87],[-2.66,2.37,-1.88],[-9.06,-2.35,-5.36],[-5.82,1.48,5.14],[0.79,4.35,1.89],[4.31,-6.96,-1.64],[5.92,-0.14,-9.3],[4.52,-1.24,-7.2],[3.9,-3.1,2.3],[2.88,8.55,-3.89],[6.68,4.36,-6.15],[2.52,5.14,-1.79],[4.57,0.92,-4.1],[6.04,0.87,3.13],[-3.49,9.1,-3.61],[-4.24,-0.69,-5.89],[1.77,-0.15,-5.51],[6.18,0.17,-8.19],[-4.52,-8.22,-6.44],[-8.49,1.36,-0.69],[-5.89,3.59,12.66],[-5.55,3.6,6.22],[-1.74,0.39,-8.43],[0.54,3.27,-1.34],[-1.14,-6.36,0.56],[-3.6,2.16,-4.84],[1.3,3.67,-0.42],[-3.21,3.23,-6.75],[2.48,12.19,-1.72],[1.21,-1.24,-1.95],[-1.86,-0.41,4.67],[-6.98,1.53,3.01],[-3.21,-0.7,-2.86],[-3.37,3.34,5.67],[-1.66,-6.1,-2.88],[4.09,1.52,0.97],[-1.31,4.22,2.1],[8.77,-6.98,0.98],[3.18,-1.72,0.22],[-3.78,-1.79,-1.52],[-5.47,8.01,-5.88],[-3.16,-2.17,2.53],[5.5,4.33,8.32],[-5.67,7.82,1.9],[-1.48,-2.41,-1.79],[-1.51,-8.09,-3.72],[10.25,2.66,-5.08],[1.69,2.97,-3.28],[-0.37,8.87,2.28],[-5.53,2.3,-13.4],[11.04,-4.04,-10.07],[2.97,0.3,-8.08],[4.03,-1.22,-1.22],[-1.19,3.97,3.72],[0.19,1.25,3.31],[5.83,-4.25,8.36],[-5.79,3.95,0.94],[3.11,0.11,0.17],[2.71,2.24,4.21],[-2.79,-3.95,2.41],[3.36,-4.14,-4.25],[-6.96,4.26,2.79],[9.88,2.7,-6.23],[2.45,1.28,1.46],[-3.2,-4.84,-13.17],[-0.37,-8.42,-0.08],[-5.04,4.22,-8.17],[-2.3,2.12,-8.95],[2.65,4.59,0.41],[3.88,-2.7,-3.91],[7.75,4.28,-8.64],[-5.51,-3.34,2.3],[1.96,-4.58,-4.99],[7.77,-3.77,-8.37],[3.24,-0.16,-3.98],[-10.58,-7.96,-0.49],[0.23,-5.22,5.72],[0.82,-3.44,0.06],[5.58,0,7.69],[6.78,5.72,5.43],[-6.89,-0.74,-15.84],[6.78,-0.43,-3.73],[-5.96,-1.58,1.73],[-5.1,-5.95,5.59],[6.51,-1.84,5.7],[-3.98,0.17,-1.19],[-1.88,2.59,-10.53],[5.71,-4.85,5.14],[9.68,-3.28,4.13],[6.98,-9.11,-2.34],[1.33,4.84,-4.67],[-4.84,5.42,-0.96],[-1.35,-2.5,1.91],[1.27,-9.87,9.86],[4.43,2.22,11.61],[-0.54,3.9,-0.52],[10,5.86,-1.77],[-5.81,-3.74,-0.69],[8.28,-0.65,-6.92],[-5.07,4.94,6.64],[4.45,11.85,1.2],[5.53,4.62,-9.1],[6.43,1.33,-8.72],[-2.12,5.01,6.96],[-6.84,-3.3,3.71],[10.55,-0.31,-3.75],[-6.18,-0.12,3.45],[0.23,-5.58,-3.92],[-8.3,-0.31,3.33],[1.27,2.47,7.43],[-4.17,5.85,1.01],[-0.15,3.56,6.33],[-2.26,-1.11,2.11],[-0.12,5.37,4.58],[9.12,8.04,1.98],[4.88,2.9,2.23],[-5.35,3.74,-8.69],[2.27,-5.55,0.16],[-2.37,-9.22,-2.45],[-2.67,6.19,7.45],[-9.8,4.17,-4.07],[-4.61,-3.54,0.21],[-8.3,-5.87,5.96],[7.12,-7.28,-6.26],[12.17,5.49,-3.12],[-2.68,0.82,3.03],[2.31,-4.91,-2.3],[-1.57,-0.77,5.1],[-3.2,2.92,6.44],[-3.49,2.67,4.02],[-4.5,3.81,5.34],[1.96,-1.69,-3.99],[-1.9,-0.23,-4.01],[-4.21,1.93,-5.73],[-7.35,3.84,-3.53],[-2.65,1.92,-2.63],[3.61,-1.22,1.9],[-1.79,-5.29,-0.03],[-2.01,2.56,-8.46],[-5.48,-9.19,1.39]],\"labels\":[1,0,0,1,1,0,0,1,1,2,1,0,2,2,2,2,0,0,2,2,2,0,0,1,0,0,1,0,0,0,1,0,0,2,2,2,0,0,1,2,1,0,2,2,2,2,2,1,0,1,1,1,0,0,1,0,0,1,2,0,1,1,1,0,0,1,1,2,1,1,0,1,2,2,0,0,1,2,1,1,1,2,2,2,1,1,0,2,0,1,1,0,1,1,1,0,1,2,0,0,1,2,0,0,1,2,2,2,1,0,1,2,2,1,2,2,0,0,0,0,0,2,1,1,1,1,1,2,0,2,0,1,0,0,2,2,0,1,1,1,0,1,0,2,1,1,2,2,1,0,2,1,2,1,2,1,2,2,2,2,1,2,2,0,1,2,2,0,1,1,2,1,2,2,0,0,0,0,2,2,0,2,0,0,2,0,0,1,1,0,2,0,1,1,2,2,2,2,1,1,1,0,0,1,1,2,0,0,1,0,1,1,2,2,0,0,1,1,2,0,2,0,2,2,2,1,0,1,1,0,2,1,1,1,1,0,2,2,0,2,2,0,1,1,2,2,0,0,1,2,0,2,1,0,2,0,2,2,2,1,1,1,1,2,1,2,0,0,0,1,0,1,0,0,1,2,0,0,0,1,2,2,0,1,2,1,2,1,1,0,2,1,1,2,2,0,1,0,0,1,1,2,0,1,0,1,0,0,1,1,0,0,0,1,2,2,1,1,2,2,0,2,1,2,0,0,1,1,0,0,2,0,0,0,2,2,2,2,2,2,1,2,2,2,0,2,1,2,0,0,1,2,0,2,2,1,0,1,1,2,1,0,0,1,2,0,2,0,2,2,1,2,2,2,0,0,0,2,0,1,1,2,2,0,0,2,1,2,1,2,2,0,0,2,1,1,0,2,1,2]}"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Probabilities, also for huge scores",
+     "test": "expect_close(probabilities(np.array([[2.0, 0.0]]), 2.0), [[0.7311, 0.2689]], tol=1e-3)\nexpect_close(probabilities(np.array([[2000.0, 0.0]])), [[1.0, 0.0]])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Said 95, did 70",
+     "test": "s = np.array([[np.log(19), 0.0]] * 100); y = np.array([0] * 70 + [1] * 30)\nexpect_close(calibration_error(s, y), 0.25, tol=1e-6)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The repair makes it honest and changes no answer",
+     "test": "t = best_temperature(SCORES, LABELS)\ncheck(calibration_error(SCORES, LABELS, t) < calibration_error(SCORES, LABELS) / 2, \"the error should at least halve\")\nexpect_equal((probabilities(SCORES, t).argmax(1) == probabilities(SCORES).argmax(1)).all(), True)\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that returns **log**-probabilities. `probabilities` is its exponential, and `loss` picks from it directly.",
+    "Use `(sure > low) & (sure <= high)` for the ranges, and weigh each by its share of all cases.",
+    "For the temperature, a fine grid would do, but it's quicker to narrow an interval: the loss has a single valley."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "calibration",
+    "temperature scaling",
+    "selective prediction",
+    "numerical care"
+   ]
+  }
+ }
+];

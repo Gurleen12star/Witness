@@ -2,4 +2,1891 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-was-it-luck",
+   "role": "data_scientist",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "Better, or Just Lucky?",
+   "company": "Chatpat Eats",
+   "hook": "The new checkout sold more this week. Tell the founder whether to celebrate, in numbers she can act on.",
+   "skills": [
+    "A/B tests",
+    "confidence intervals",
+    "sample size",
+    "plain answers"
+   ],
+   "question": {
+    "story": [
+     "**Chatpat Eats** sells snacks online. The team tested a new checkout page: 11.2% of visitors bought, against 10.4% on the old one. The team is already opening sweets.",
+     "Last year they celebrated a similar win. Three months later sales were unchanged, and the redesign had cost ₹14 lakh. The “win” had been luck.",
+     "You write `abtest.py`: how large the difference is, how unsure we are, how many visitors a fair test needs, and a sentence the founder can use."
+    ],
+    "goals": [
+     "The founder knows whether to launch, wait or stop.",
+     "The next test is planned before it starts."
+    ],
+    "must": [
+     "`compare(buy_a, n_a, buy_b, n_b)` returns `{\"lift\", \"low\", \"high\", \"p\"}`. `lift` is rate B minus rate A. The 95% interval is lift ± 1.96 × √(pA(1−pA)/nA + pB(1−pB)/nB).",
+     "`p` is the two-sided p-value of the z-test with the **pooled** rate. When the pooled rate is 0 or 1, p is 1.0.",
+     "`visitors_needed(base, lift, power=0.8)` returns the visitors **for each page**, rounded up: (1.96 + z)² × (p₁(1−p₁) + p₂(1−p₂)) / lift², with p₂ = base + lift and z from `NormalDist().inv_cdf(power)`.",
+     "`verdict(result, min_lift)` returns `\"launch\"` when the whole interval is at or above `min_lift`, `\"stop\"` when the whole interval is below `min_lift`, and `\"keep testing\"` otherwise.",
+     "Numbers that can't be right (no visitors, more buyers than visitors, a negative count) raise `ValueError`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Two coins"
+     },
+     {
+      "type": "p",
+      "text": "Toss two fair coins 100 times each and one will show more heads. Nobody would say it's a better coin. The question is always the same: **is this difference larger than luck usually makes?**"
+     },
+     {
+      "type": "h",
+      "text": "The interval says more than the p-value"
+     },
+     {
+      "type": "p",
+      "text": "“+0.8 points, somewhere between −0.1 and +1.7” tells the founder both how good it may be and how bad. “p = 0.08” tells her neither."
+     },
+     {
+      "type": "h",
+      "text": "Real isn't the same as worth it"
+     },
+     {
+      "type": "p",
+      "text": "With a million visitors, a lift of 0.02 points can be certain and still not pay for the redesign. So decide the smallest lift worth having **before** the test, and compare the interval with that."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "p = 0.03 doesn't mean “97% sure that B is better”. It means: if there were no difference, a gap this large would appear 3% of the time."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What a win is worth",
+      "any": [
+       "worth",
+       "cost",
+       "minimum",
+       "smallest",
+       "pay",
+       "lift"
+      ],
+      "answer": "The new page costs us about half a point to maintain. Anything under half a point isn't worth the trouble."
+     },
+     {
+      "topic": "Last year's mistake",
+      "any": [
+       "last year",
+       "mistake",
+       "wrong",
+       "celebrated",
+       "before"
+      ],
+      "answer": "We looked every morning and stopped on the first good day. I now know that was silly. Fourteen lakh silly."
+     },
+     {
+      "topic": "How long you can wait",
+      "any": [
+       "wait",
+       "long",
+       "time",
+       "weeks",
+       "how many"
+      ],
+      "answer": "About 3,000 visitors a day, in both groups together. I can wait four weeks, not four months."
+     },
+     {
+      "topic": "Who reads the answer",
+      "any": [
+       "read",
+       "founder",
+       "who",
+       "explain",
+       "simple"
+      ],
+      "answer": "Me. I sell namkeen. Tell me launch, wait or stop, and why in one line."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/tests.json",
+      "about": "Three finished tests.",
+      "columns": [
+       {
+        "name": "n_a",
+        "means": "Visitors who saw the old page."
+       },
+       {
+        "name": "buy_a",
+        "means": "How many of them bought."
+       },
+       {
+        "name": "n_b",
+        "means": "Visitors who saw the new page."
+       }
+      ],
+      "preview": [
+       [
+        "test",
+        "buy_a",
+        "n_a",
+        "buy_b",
+        "n_b"
+       ],
+       [
+        "checkout",
+        "520",
+        "5000",
+        "560",
+        "5000"
+       ],
+       [
+        "button",
+        "3000",
+        "30000",
+        "3900",
+        "30000"
+       ],
+       [
+        "banner",
+        "20000",
+        "200000",
+        "20400",
+        "200000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Visitors as well as buyers. 11% of 5,000 is a much weaker claim than 11% of 200,000."
+    ],
+    "ignore": [
+     "The names of the tests, and how much the team likes them."
+    ],
+    "traps": [
+     "The banner's lift is almost certainly real, and tiny.",
+     "The pooled rate is for the p-value only. The interval uses each page's own rate."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "checkout: 520/5000 against 560/5000, min_lift 0.005",
+      "output": "keep testing: +0.8 points, between −0.4 and +2.0",
+      "why": "It may be good and it may be nothing. More visitors will tell."
+     },
+     {
+      "input": "banner: 20000/200000 against 20400/200000",
+      "output": "stop: +0.2 points, between 0.0 and 0.4",
+      "why": "Real, probably, and below the half point that would pay for it."
+     }
+    ],
+    "bad": {
+     "output": "“B won! +7.7%!”",
+     "why": "That's 11.2 divided by 10.4, a relative change. It sounds large and hides that the interval includes zero."
+    }
+   },
+   "playground": [
+    {
+     "id": "look-at-the-winner",
+     "label": "Look at the winner",
+     "prompt": "Which rate is higher?",
+     "trace": [
+      {
+       "title": "Day 7",
+       "text": "11.2% > 10.4%, launch!",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Month 3",
+       "text": "no change in sales",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "One rate is always higher. That alone says nothing."
+    },
+    {
+     "id": "look-at-the-p-value",
+     "label": "Look at the p-value",
+     "prompt": "Is p below 0.05?",
+     "trace": [
+      {
+       "title": "checkout",
+       "text": "p = 0.19, not proven",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "banner",
+       "text": "p = 0.035, “significant”, launch?",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The banner is probably real. It would still lose money."
+    },
+    {
+     "id": "look-at-the-interval-and-the-smallest-useful-lift",
+     "label": "Look at the interval and the smallest useful lift",
+     "prompt": "Is the whole interval above 0.5 points?",
+     "trace": [
+      {
+       "title": "checkout",
+       "text": "−0.4 to +2.0: keep testing",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "button",
+       "text": "+2.5 to +3.5: launch",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "banner",
+       "text": "0.0 to +0.4: stop",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Three tests, three different and useful answers."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Visitors, split at random",
+      "kinds": [
+       "user",
+       "app"
+      ],
+      "any": [
+       "random",
+       "split",
+       "visitor"
+      ],
+      "why": "Otherwise the groups differ for other reasons."
+     },
+     {
+      "label": "The old and the new page",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "old",
+       "new",
+       "page"
+      ],
+      "why": "One difference only."
+     },
+     {
+      "label": "The counts",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Visitors and buyers for each."
+     },
+     {
+      "label": "A decision rule agreed beforehand",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "Smallest useful lift, and how long."
+     },
+     {
+      "label": "The founder",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "She decides."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Visitors",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Random split",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Old and new page",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Visitors and buyers",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Interval against 0.5 points",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n05",
+       "kind": "human",
+       "text": "Founder",
+       "x": 1140,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "e04",
+       "from": "n04",
+       "to": "n05"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "interval",
+       "low",
+       "high",
+       "spread"
+      ],
+      "answer": "Lift plus and minus 1.96 times the spread, with each page's own rate inside the square root."
+     },
+     {
+      "any": [
+       "pooled",
+       "p-value",
+       "z"
+      ],
+      "answer": "Put both groups together for one rate, work out the luck from it, divide the lift by it."
+     },
+     {
+      "any": [
+       "visitors",
+       "needed",
+       "power",
+       "sample"
+      ],
+      "answer": "Follow the formula in the brief and use `ceil`. `inv_cdf(0.8)` is about 0.84."
+     },
+     {
+      "any": [
+       "verdict",
+       "launch",
+       "stop"
+      ],
+      "answer": "Launch if even the low end is good enough. Stop if even the high end isn't. Otherwise wait."
+     }
+    ],
+    "plan": [
+     "Refuse impossible numbers first.",
+     "Work out the lift and its interval.",
+     "Work out the pooled p-value with a guard.",
+     "Plan the number of visitors.",
+     "Turn the interval into launch, stop or keep testing."
+    ],
+    "changes": [
+     {
+      "id": "turn-the-result-into-a-verdict",
+      "file": "abtest.py",
+      "title": "Turn the result into a verdict",
+      "within": "verdict",
+      "replaces": [
+       "return \"launch\""
+      ],
+      "code": "\n    if result[\"p\"] < 0.05 and result[\"lift\"] > 0:\n        return \"launch\"\n    return \"keep testing\"\n",
+      "note": "Launches when the difference is significant and positive.",
+      "flaw": "It launches the banner: its lift is real but only 0.2 points, below what pays for itself. And it never says stop, so a hopeless test runs for ever."
+     },
+     {
+      "id": "plan-the-visitors",
+      "file": "abtest.py",
+      "title": "Plan the visitors",
+      "within": "visitors_needed",
+      "replaces": [
+       "return 0"
+      ],
+      "code": "\n    after = base + lift\n    z = NormalDist().inv_cdf(power)\n    return ceil((Z95 + z) ** 2 * (base * (1 - base) + after * (1 - after)) / lift ** 2)\n",
+      "note": "Uses the formula from the brief and rounds up."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why mustn't the team look every morning and stop on the first good day?",
+     "points": [
+      {
+       "label": "Luck swings, and some day will look good",
+       "any": [
+        "luck",
+        "swing*",
+        "some day",
+        "sooner or later",
+        "chance",
+        "by accident",
+        "up and down"
+       ]
+      },
+      {
+       "label": "So far more false wins",
+       "any": [
+        "false",
+        "wrong",
+        "not real",
+        "false win*",
+        "false positive*",
+        "mistake*"
+       ]
+      }
+     ],
+     "model": "Early results swing a lot, so sooner or later one morning looks good even when nothing changed. If you stop there, you collect false wins, as happened last year. Fix the length first and look once."
+    },
+    {
+     "question": "Explain “keep testing” for the checkout to the founder in two sentences.",
+     "points": [
+      {
+       "label": "It may be better, but it could also be nothing",
+       "any": [
+        "could be nothing",
+        "may be",
+        "might",
+        "not sure",
+        "don't know yet",
+        "could be",
+        "zero"
+       ]
+      },
+      {
+       "label": "What to do and for how long",
+       "any": [
+        "more visitors",
+        "days",
+        "weeks",
+        "wait",
+        "until",
+        "14,000",
+        "15,000",
+        "28,000"
+       ]
+      }
+     ],
+     "model": "The new page may add up to two buyers in a hundred, or it might add nothing: we don't know yet. With about 15,000 visitors on each page, roughly ten days, we will."
+    },
+    {
+     "question": "What could make this test misleading even with perfect statistics?",
+     "points": [
+      {
+       "label": "The groups weren't split at random or fairly",
+       "any": [
+        "random",
+        "split",
+        "different people",
+        "not the same",
+        "same person",
+        "mobile",
+        "both pages"
+       ]
+      },
+      {
+       "label": "The time was unusual, or novelty",
+       "any": [
+        "festival",
+        "diwali",
+        "weekend",
+        "novel*",
+        "new",
+        "season",
+        "holiday*",
+        "curious"
+       ]
+      }
+     ],
+     "model": "If the split isn't random, for example new phones see the new page, we'd compare people and not pages. And a week with Diwali in it, or curiosity about something new, can make a lift that disappears later."
+    }
+   ],
+   "write": [
+    "abtest.py"
+   ]
+  },
+  "task": {
+   "id": "sim-was-it-luck",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "Better, or Just Lucky?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Chatpat Eats** sells snacks online. The team tested a new checkout page: 11.2% of visitors bought, against 10.4% on the old one. The team is already opening sweets."
+    },
+    {
+     "type": "p",
+     "text": "Last year they celebrated a similar win. Three months later sales were unchanged, and the redesign had cost ₹14 lakh. The “win” had been luck."
+    },
+    {
+     "type": "p",
+     "text": "You write `abtest.py`: how large the difference is, how unsure we are, how many visitors a fair test needs, and a sentence the founder can use."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`compare(buy_a, n_a, buy_b, n_b)` returns `{\"lift\", \"low\", \"high\", \"p\"}`. `lift` is rate B minus rate A. The 95% interval is lift ± 1.96 × √(pA(1−pA)/nA + pB(1−pB)/nB).",
+      "`p` is the two-sided p-value of the z-test with the **pooled** rate. When the pooled rate is 0 or 1, p is 1.0.",
+      "`visitors_needed(base, lift, power=0.8)` returns the visitors **for each page**, rounded up: (1.96 + z)² × (p₁(1−p₁) + p₂(1−p₂)) / lift², with p₂ = base + lift and z from `NormalDist().inv_cdf(power)`.",
+      "`verdict(result, min_lift)` returns `\"launch\"` when the whole interval is at or above `min_lift`, `\"stop\"` when the whole interval is below `min_lift`, and `\"keep testing\"` otherwise.",
+      "Numbers that can't be right (no visitors, more buyers than visitors, a negative count) raise `ValueError`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "checkout: 520/5000 against 560/5000, min_lift 0.005",
+     "output": "keep testing: +0.8 points, between −0.4 and +2.0",
+     "explanation": "It may be good and it may be nothing. More visitors will tell."
+    },
+    {
+     "input": "banner: 20000/200000 against 20400/200000",
+     "output": "stop: +0.2 points, between 0.0 and 0.4",
+     "explanation": "Real, probably, and below the half point that would pay for it."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Judges three finished tests and plans the next. Press Run.\"\"\"\nimport json\n\nfrom abtest import compare, verdict, visitors_needed\n\nwith open(\"data/tests.json\", encoding=\"utf-8\") as handle:\n    TESTS = json.load(handle)\n\nif __name__ == \"__main__\":\n    for test in TESTS:\n        result = compare(test[\"buy_a\"], test[\"n_a\"], test[\"buy_b\"], test[\"n_b\"])\n        print(test[\"test\"], {k: round(v, 4) for k, v in result.items()}, \"->\", verdict(result, 0.005))\n    print(\"visitors for each page to see +1 point:\", visitors_needed(0.10, 0.01))\n",
+    "abtest.py": "\"\"\"Was it better, or just lucky?\"\"\"\nfrom math import ceil, sqrt\nfrom statistics import NormalDist\n\nZ95 = 1.96\n\n\ndef compare(buy_a, n_a, buy_b, n_b):\n    # Your turn: check the numbers, then lift, interval and p-value.\n    return {\"lift\": 0.0, \"low\": 0.0, \"high\": 0.0, \"p\": 1.0}\n\n\ndef visitors_needed(base, lift, power=0.8):\n    return 0\n\n\ndef verdict(result, min_lift):\n    return \"launch\"\n",
+    "data/tests.json": "[\n  {\"test\": \"checkout\", \"buy_a\": 520, \"n_a\": 5000, \"buy_b\": 560, \"n_b\": 5000},\n  {\"test\": \"button\", \"buy_a\": 3000, \"n_a\": 30000, \"buy_b\": 3900, \"n_b\": 30000},\n  {\"test\": \"banner\", \"buy_a\": 20000, \"n_a\": 200000, \"buy_b\": 20400, \"n_b\": 200000}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The lift and its interval",
+     "test": "r = compare(520, 5000, 560, 5000)\nexpect_close([r[\"lift\"], r[\"low\"], r[\"high\"]], [0.008, -0.00417, 0.02017], tol=1e-4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The p-value",
+     "test": "expect_close(compare(520, 5000, 560, 5000)[\"p\"], 0.1977, tol=1e-3)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Three tests, three answers",
+     "test": "got = [verdict(compare(t[\"buy_a\"], t[\"n_a\"], t[\"buy_b\"], t[\"n_b\"]), 0.005) for t in TESTS]\nexpect_equal(got, [\"keep testing\", \"launch\", \"stop\"])\n"
+    }
+   ],
+   "hints": [
+    "The interval uses each page's own rate; only the p-value pools them.",
+    "`2 * (1 - NormalDist().cdf(abs(z)))` is the two-sided p-value. Guard against dividing by 0.",
+    "For the verdict, think about where the **whole** interval lies compared with the smallest useful lift."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "A/B tests",
+    "confidence intervals",
+    "sample size",
+    "plain answers"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-festival-forecast",
+   "role": "data_scientist",
+   "difficulty": "medium",
+   "minutes": 75,
+   "title": "How Many Laddoos for Diwali?",
+   "company": "Mithaas",
+   "hook": "Forecast sweet sales with seasons and a festival that moves, and prove the forecast beats the simplest guess.",
+   "skills": [
+    "forecasting",
+    "backtesting",
+    "baselines",
+    "asymmetric cost"
+   ],
+   "question": {
+    "story": [
+     "**Mithaas** has 60 sweet shops. Laddoos keep for two days. Order too many and they're thrown away; too few, and the queue goes next door.",
+     "An expensive tool promised 95% accuracy and got it by being tested on shuffled days. In the real Diwali week it was 60% too low, because Diwali had moved by 20 days and the tool only knew the date.",
+     "You write `forecast.py`: simple forecasts that understand weeks and festivals, an honest test through time, and an order size that respects what each mistake costs."
+    ],
+    "goals": [
+     "The forecast is tested the way it's used: only the past is known.",
+     "It beats “same day last week”, or it isn't used.",
+     "The shop orders the amount that costs least, not the average."
+    ],
+    "must": [
+     "`naive(history, ahead)` repeats the last 7 days: the forecast for day 1 is the value 7 days before it, and so on, also beyond 7 days. Less than 7 days of history raises `ValueError`.",
+     "`seasonal(history, ahead, weeks=4)` uses the **median** of the same weekday over the last `weeks` weeks (fewer if there aren't as many).",
+     "`with_festivals(days, history, future, base)`: `days` and `future` hold a label for each day (`\"\"` or a festival's name). A festival's effect is the average of value ÷ (the weekday median of the ordinary days). The forecast is `base` times that effect, or `base` for ordinary days and unknown festivals.",
+     "`backtest(series, forecast, start, ahead)` walks through time: at `start`, then every `ahead` days while a full window remains, it calls `forecast(series[:now], ahead)` and returns the mean absolute error over all windows.",
+     "`order(samples, waste, lost)` returns the order quantity among the past values that costs the least on average, where each unsold piece costs `waste` and each missing one `lost`. For ties, the smaller."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "The baseline comes first"
+     },
+     {
+      "type": "p",
+      "text": "“Same weekday last week” needs no maths and is hard to beat. If your forecast can't beat it, you've built an expensive way to be worse."
+     },
+     {
+      "type": "h",
+      "text": "Festivals move"
+     },
+     {
+      "type": "p",
+      "text": "Diwali was on 12 November 2023, 1 November 2024 and 20 October 2025. So “the 1st of November” means nothing, and “Diwali” means everything. Learn the effect of the **name**: on that day, how many times the normal sales did we have?"
+     },
+     {
+      "type": "h",
+      "text": "The two mistakes don't cost the same"
+     },
+     {
+      "type": "p",
+      "text": "If a wasted laddoo costs ₹6 and a lost sale ₹14, ordering the average is wrong. It pays to order a bit more. How much more? Try each past value and add up what it would have cost."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Never let the forecast see a day it's being tested on. Not for the average, not for the festival effect, not for anything."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What waste costs",
+      "any": [
+       "waste",
+       "throw",
+       "cost",
+       "unsold",
+       "left over"
+      ],
+      "answer": "Six rupees for each laddoo we throw away."
+     },
+     {
+      "topic": "What an empty shelf costs",
+      "any": [
+       "empty",
+       "lost",
+       "sale",
+       "missing",
+       "queue",
+       "run out"
+      ],
+      "answer": "Fourteen rupees of profit. And the customer finds the shop next door."
+     },
+     {
+      "topic": "What went wrong last Diwali",
+      "any": [
+       "diwali",
+       "festival",
+       "last year",
+       "wrong",
+       "moved",
+       "tool"
+      ],
+      "answer": "The tool looked at the calendar date. Diwali had moved. We ran out by noon."
+     },
+     {
+      "topic": "Strange days",
+      "any": [
+       "strange",
+       "strike",
+       "odd",
+       "closed",
+       "rain",
+       "outlier"
+      ],
+      "answer": "There was a transport strike in week two. Please don't let one dead day pull every Tuesday down."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/sales.json",
+      "about": "Eight weeks of one shop, from a Monday.",
+      "columns": [
+       {
+        "name": "sales",
+        "means": "Boxes sold that day."
+       },
+       {
+        "name": "day",
+        "means": "Empty, or the festival's name."
+       }
+      ],
+      "preview": [
+       [
+        "day",
+        "sales",
+        "festival"
+       ],
+       [
+        "Mon",
+        "40",
+        ""
+       ],
+       [
+        "Sat",
+        "78",
+        ""
+       ],
+       [
+        "Sun",
+        "85",
+        "diwali"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The weekly pattern: weekends are nearly double.",
+     "How many times normal a festival is, not how many boxes."
+    ],
+    "ignore": [
+     "The dates."
+    ],
+    "traps": [
+     "The strike day. A mean would carry it into every forecast, a median doesn't.",
+     "Working out a normal Sunday must leave festival Sundays out."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "naive([1,2,3,4,5,6,7], 9)",
+      "output": "1 2 3 4 5 6 7 1 2",
+      "why": "After a week it starts again."
+     },
+     {
+      "input": "order([10, 20, 30], waste 6, lost 14)",
+      "output": "30? No: 20 costs 6.7, 30 costs 6.0 a day, so 30",
+      "why": "Because an empty shelf costs more than twice as much."
+     }
+    ],
+    "bad": {
+     "output": "train_test_split(days, shuffle=True)",
+     "why": "Tuesday is tested while Monday and Wednesday are in training. That's filling a gap, not forecasting, and it's how they got 95%."
+    }
+   },
+   "playground": [
+    {
+     "id": "shuffled-test",
+     "label": "Shuffled test",
+     "prompt": "Random 20% of days held out",
+     "trace": [
+      {
+       "title": "Test",
+       "text": "95% accurate",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "Diwali week",
+       "text": "60% too low",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "It was tested on a much easier job."
+    },
+    {
+     "id": "walk-through-time",
+     "label": "Walk through time",
+     "prompt": "Stand at a day, use only the past",
+     "trace": [
+      {
+       "title": "Same day last week",
+       "text": "error 10.3 boxes",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Weekday median",
+       "text": "error 5.8 boxes",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Now the comparison is fair, and the simple median wins."
+    },
+    {
+     "id": "with-the-festival-s-name",
+     "label": "With the festival's name",
+     "prompt": "Weekday median × Diwali effect",
+     "trace": [
+      {
+       "title": "Diwali Sunday",
+       "text": "forecast 240, real 251",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "It knows that Diwali is about three times a normal day, whatever the date."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Past sales",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Everything is learned here."
+     },
+     {
+      "label": "Festival names",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "festival",
+       "calendar"
+      ],
+      "why": "Because dates move."
+     },
+     {
+      "label": "A simple baseline",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "baseline",
+       "last week",
+       "naive"
+      ],
+      "why": "Something to beat."
+     },
+     {
+      "label": "A test through time",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "time",
+       "backtest",
+       "walk"
+      ],
+      "why": "Only the past is known."
+     },
+     {
+      "label": "The order for the kitchen",
+      "kinds": [
+       "human",
+       "app"
+      ],
+      "any": [
+       "order",
+       "kitchen"
+      ],
+      "why": "A decision, not only a number."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Past sales",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Weekday median × festival",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Walk through time",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Beats last week (baseline)",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Kitchen order",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Festival names",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "weekday",
+       "seasonal",
+       "median"
+      ],
+      "answer": "Take the value 7, 14, 21… days before the day you forecast, at most `weeks` of them, and use the median."
+     },
+     {
+      "any": [
+       "festival",
+       "effect",
+       "diwali"
+      ],
+      "answer": "Effect = value ÷ median of ordinary days with the same weekday. Average it when a festival appears twice."
+     },
+     {
+      "any": [
+       "backtest",
+       "window",
+       "start"
+      ],
+      "answer": "`range(start, len(series) - ahead + 1, ahead)`: stop when a full window no longer fits."
+     },
+     {
+      "any": [
+       "order",
+       "waste",
+       "lost",
+       "cost"
+      ],
+      "answer": "For each past value as the quantity, add up what each past day would have cost."
+     }
+    ],
+    "plan": [
+     "Write the baseline first.",
+     "Write the weekday median.",
+     "Learn festival effects against ordinary days.",
+     "Write the walk through time and compare the two forecasts.",
+     "Choose the order by cost, not by average."
+    ],
+    "changes": [
+     {
+      "id": "test-through-time",
+      "file": "forecast.py",
+      "title": "Test through time",
+      "within": "backtest",
+      "replaces": [
+       "return 0.0"
+      ],
+      "code": "\n    misses = []\n    for now in range(start, len(series) - ahead + 1, ahead):\n        guess = forecast(series[:now], ahead)\n        misses += [abs(g - real) for g, real in zip(guess, series[now:now + ahead])]\n    return mean(misses)\n",
+      "note": "Stands at a day, uses only the past, checks and moves on."
+     },
+     {
+      "id": "learn-festival-effects",
+      "file": "forecast.py",
+      "title": "Learn festival effects",
+      "within": "with_festivals",
+      "replaces": [
+       "return list(base)"
+      ],
+      "code": "\n    usual = median(history)\n    effects = {label: value / usual for label, value in zip(days, history) if label}\n    return [value * effects.get(label, 1) for label, value in zip(future, base)]\n",
+      "note": "Compares each festival day with a usual day.",
+      "flaw": "It compares a festival Sunday with the middle of **all** days, Mondays included. A normal Sunday is already double, so the effect comes out about twice too large."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Your forecast beats last week's numbers by 4.5 boxes a day. Is that worth using?",
+     "points": [
+      {
+       "label": "Turn it into rupees for all shops",
+       "any": [
+        "rupees",
+        "money",
+        "60 shops",
+        "shops",
+        "₹",
+        "cost",
+        "a day"
+       ]
+      },
+      {
+       "label": "Check it in several periods and seasons",
+       "any": [
+        "period*",
+        "season*",
+        "window*",
+        "month*",
+        "consistent",
+        "every week",
+        "how often"
+       ]
+      }
+     ],
+     "model": "4.5 boxes a day at about ₹10 each is ₹45, and with 60 shops that's roughly ₹80,000 a month, so yes. But I'd first check that it wins in most weeks, not only on average."
+    },
+    {
+     "question": "You have seen Diwali only once in this data. How much do you trust its effect?",
+     "points": [
+      {
+       "label": "Not much: one example",
+       "any": [
+        "one example",
+        "once",
+        "not much",
+        "little",
+        "single",
+        "careful"
+       ]
+      },
+      {
+       "label": "Use other shops or years, and order with a margin",
+       "any": [
+        "other shops",
+        "other years",
+        "last year",
+        "margin",
+        "range",
+        "more data",
+        "similar"
+       ]
+      }
+     ],
+     "model": "Not much: it's a single example, and rain or a sale may have been part of it. I'd average the effect over all 60 shops and earlier years, and give the kitchen a range instead of one number."
+    },
+    {
+     "question": "Why order 30 when the average is 20?",
+     "points": [
+      {
+       "label": "An empty shelf costs more than waste",
+       "any": [
+        "costs more",
+        "14",
+        "more than twice",
+        "lost sale",
+        "empty shelf",
+        "expensive"
+       ]
+      },
+      {
+       "label": "So the cheapest order is above the average",
+       "any": [
+        "above",
+        "more than the average",
+        "higher",
+        "lean*",
+        "extra",
+        "cheapest"
+       ]
+      }
+     ],
+     "model": "A lost sale costs ₹14 and a wasted box ₹6. Running out is the more expensive mistake, so the cheapest order over many days is above the average, even though some boxes are thrown away."
+    }
+   ],
+   "write": [
+    "forecast.py"
+   ]
+  },
+  "task": {
+   "id": "sim-festival-forecast",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "How Many Laddoos for Diwali?",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Mithaas** has 60 sweet shops. Laddoos keep for two days. Order too many and they're thrown away; too few, and the queue goes next door."
+    },
+    {
+     "type": "p",
+     "text": "An expensive tool promised 95% accuracy and got it by being tested on shuffled days. In the real Diwali week it was 60% too low, because Diwali had moved by 20 days and the tool only knew the date."
+    },
+    {
+     "type": "p",
+     "text": "You write `forecast.py`: simple forecasts that understand weeks and festivals, an honest test through time, and an order size that respects what each mistake costs."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`naive(history, ahead)` repeats the last 7 days: the forecast for day 1 is the value 7 days before it, and so on, also beyond 7 days. Less than 7 days of history raises `ValueError`.",
+      "`seasonal(history, ahead, weeks=4)` uses the **median** of the same weekday over the last `weeks` weeks (fewer if there aren't as many).",
+      "`with_festivals(days, history, future, base)`: `days` and `future` hold a label for each day (`\"\"` or a festival's name). A festival's effect is the average of value ÷ (the weekday median of the ordinary days). The forecast is `base` times that effect, or `base` for ordinary days and unknown festivals.",
+      "`backtest(series, forecast, start, ahead)` walks through time: at `start`, then every `ahead` days while a full window remains, it calls `forecast(series[:now], ahead)` and returns the mean absolute error over all windows.",
+      "`order(samples, waste, lost)` returns the order quantity among the past values that costs the least on average, where each unsold piece costs `waste` and each missing one `lost`. For ties, the smaller."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "naive([1,2,3,4,5,6,7], 9)",
+     "output": "1 2 3 4 5 6 7 1 2",
+     "explanation": "After a week it starts again."
+    },
+    {
+     "input": "order([10, 20, 30], waste 6, lost 14)",
+     "output": "30? No: 20 costs 6.7, 30 costs 6.0 a day, so 30",
+     "explanation": "Because an empty shelf costs more than twice as much."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares two forecasts and orders for Diwali. Press Run.\"\"\"\nimport json\n\nfrom forecast import backtest, naive, order, seasonal, with_festivals\n\nwith open(\"data/sales.json\", encoding=\"utf-8\") as handle:\n    DATA = json.load(handle)\nSALES, DAYS = DATA[\"sales\"], DATA[\"days\"]\n\nif __name__ == \"__main__\":\n    print(\"same day last week:\", round(backtest(SALES, naive, 28, 7), 1), \"boxes off\")\n    print(\"weekday median    :\", round(backtest(SALES, seasonal, 28, 7), 1), \"boxes off\")\n    base = seasonal(SALES, 7)\n    print(\"next week, with Diwali on Thursday:\", with_festivals(DAYS, SALES, [\"\", \"\", \"\", \"diwali\", \"\", \"\", \"\"], base))\n    print(\"order for a normal Saturday:\", order(SALES[5::7], waste=6, lost=14))\n",
+    "forecast.py": "\"\"\"Forecasts that know weeks and festivals, tested honestly.\"\"\"\nfrom statistics import mean, median\n\nWEEK = 7\n\n\ndef naive(history, ahead):\n    # Your turn: the same weekday, one week before.\n    return [0] * ahead\n\n\ndef seasonal(history, ahead, weeks=4):\n    return naive(history, ahead)\n\n\ndef with_festivals(days, history, future, base):\n    return list(base)\n\n\ndef backtest(series, forecast, start, ahead):\n    return 0.0\n\n\ndef order(samples, waste, lost):\n    return mean(samples)\n",
+    "data/sales.json": "{\"sales\":[36,41,42,43,57,82,86,40,3,37,47,61,77,81,44,40,41,42,56,81,250,39,35,45,46,60,76,80,43,39,40,41,64,80,84,38,34,44,45,59,75,88,42,38,130,40,63,79,83,37,42,43,44,58,74,87],\"days\":[\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"diwali\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"bhai dooj\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Last week, again and again",
+     "test": "expect_equal(naive([1, 2, 3, 4, 5, 6, 7], 9), [1, 2, 3, 4, 5, 6, 7, 1, 2])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The median forgets the strike",
+     "test": "history = [40, 0, 0, 0, 0, 0, 0] + [42, 0, 0, 0, 0, 0, 0] + [3, 0, 0, 0, 0, 0, 0] + [41, 0, 0, 0, 0, 0, 0]\nexpect_close(seasonal(history, 1), [40.5])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Diwali is worth about three normal Sundays",
+     "test": "out = with_festivals(DAYS, SALES, [\"\", \"diwali\"], [40, 40])\nexpect_close(out[0], 40)\ncheck(100 < out[1] < 140, \"about three times normal\", \"about 120\", out[1])\n"
+    }
+   ],
+   "hints": [
+    "For the i-th day ahead, the same weekday last week is `history[len(history) - 7 + i % 7]`. Step back by 7 from there.",
+    "First collect ordinary days for each weekday. Then divide each festival day by the median of its own weekday.",
+    "For `order`, the cheapest quantity is always one of the past values, so trying them all is enough."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "forecasting",
+    "backtesting",
+    "baselines",
+    "asymmetric cost"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-did-it-cause-it",
+   "role": "data_scientist",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "The Coaching That Made Marks Fall",
+   "company": "Padhai Plus",
+   "hook": "Students who took extra coaching scored lower. Before the company cancels it, find out what the numbers are hiding.",
+   "skills": [
+    "causal inference",
+    "confounding",
+    "Simpson's paradox",
+    "bootstrap"
+   ],
+   "question": {
+    "story": [
+     "**Padhai Plus** offers free extra coaching. A report says students who took it scored 6 marks **less** than those who didn't. The board wants to close it on Friday. 40 teachers would lose their jobs.",
+     "A teacher objects: “Of course! The weak students are the ones who come.” Within each level, she says, they do better.",
+     "Both sides have the same spreadsheet. You write `cause.py` and find out who's right, and how sure we can be."
+    ],
+    "goals": [
+     "The board sees the effect of coaching, not of who chose it.",
+     "The uncertainty is part of the answer.",
+     "If the data can't answer the question, the code says so."
+    ],
+    "must": [
+     "Rows are dictionaries with `level`, `coached` (0 or 1) and `score`. `raw(rows)` returns the average score of coached students minus that of the others.",
+     "`by_level(rows)` returns `{level: {\"effect\", \"n\", \"coached\"}}`, with the share coached. `effect` is None when a level has only one kind of student.",
+     "`adjusted(rows)` averages the effects of the levels, **weighted by all students** in each level, using only levels with both kinds. With none, it raises `ValueError`.",
+     "`covered(rows)` returns the share of students in levels that have both kinds.",
+     "`interval(rows, rounds=500, seed=0)` returns `(low, high)`, the 2.5th and 97.5th percentiles of `adjusted` over resampled rows (drawn with replacement, as many as there are). Rounds that can't be computed are skipped. The same seed gives the same answer.",
+     "`hidden_bias(effect, gap, link)` returns the effect after removing what an unmeasured cause could explain: `effect − gap × link`."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Who chose the coaching?"
+     },
+     {
+      "type": "p",
+      "text": "If hospitals have more deaths than hotels, hospitals aren't dangerous: sick people go there. Weak students go to coaching. Comparing them with students who didn't need it compares **the students**, not the coaching."
+     },
+     {
+      "type": "h",
+      "text": "Compare like with like"
+     },
+     {
+      "type": "p",
+      "text": "Inside one level, coached and uncoached students are alike in that respect. Work out the effect in each level, then join them. Join by the size of the **whole** level, so the answer is about all students."
+     },
+     {
+      "type": "formula",
+      "text": "adjusted = Σ (students in level / all students) × effect in level"
+     },
+     {
+      "type": "p",
+      "text": "It can happen that every level shows a gain and the total shows a loss. That's **Simpson's paradox**, and it's in this spreadsheet."
+     },
+     {
+      "type": "h",
+      "text": "What we didn't measure"
+     },
+     {
+      "type": "p",
+      "text": "Perhaps motivated students come to coaching. If their motivation is higher by `gap`, and each unit of it is worth `link` marks, then `gap × link` marks aren't the coaching's doing. Ask how large that would have to be to make the effect vanish."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "A level where everybody was coached tells you nothing: there's nobody to compare with. Don't guess. Leave it out and say so."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Who comes to coaching",
+      "any": [
+       "who",
+       "choose",
+       "weak",
+       "join",
+       "come"
+      ],
+      "answer": "Teachers send the weak ones. Some strong ones come too, because they like it."
+     },
+     {
+      "topic": "What the board will do",
+      "any": [
+       "board",
+       "decide",
+       "friday",
+       "close",
+       "cancel"
+      ],
+      "answer": "On Friday they vote. They've seen one number: minus six. I want them to see the right one."
+     },
+     {
+      "topic": "What isn't in the data",
+      "any": [
+       "missing",
+       "not in",
+       "motivation",
+       "parents",
+       "unmeasured",
+       "hidden"
+      ],
+      "answer": "We never asked about motivation, or help at home. A keen student may come more **and** score more."
+     },
+     {
+      "topic": "How sure you must be",
+      "any": [
+       "sure",
+       "certain",
+       "confidence",
+       "proof",
+       "how much"
+      ],
+      "answer": "Give them a range. Teachers distrust a single number, and they're right."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/students.csv",
+      "about": "240 students from one term.",
+      "columns": [
+       {
+        "name": "level",
+        "means": "Their level before the term: basic, middle or strong."
+       },
+       {
+        "name": "coached",
+        "means": "1 if they took the coaching."
+       },
+       {
+        "name": "score",
+        "means": "Marks at the end of the term."
+       }
+      ],
+      "preview": [
+       [
+        "level",
+        "coached",
+        "score"
+       ],
+       [
+        "basic",
+        "1",
+        "47"
+       ],
+       [
+        "basic",
+        "0",
+        "41"
+       ],
+       [
+        "strong",
+        "0",
+        "83"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How many of each level were coached. It isn't the same share."
+    ],
+    "ignore": [
+     "The order of the rows."
+    ],
+    "traps": [
+     "The largest difference in the file is between levels, not between coached and not.",
+     "A level with only one coached student gives a very shaky effect."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "All students together",
+      "output": "coached 54, others 65: −11",
+      "why": "Mostly weak students against mostly strong ones."
+     },
+     {
+      "input": "Basic level only",
+      "output": "coached 47, others 41: +6",
+      "why": "Like with like, and the sign turns around."
+     }
+    ],
+    "bad": {
+     "output": "“Coached students score lower, so coaching harms.”",
+     "why": "By the same reasoning umbrellas cause rain. It says who comes, not what coaching does."
+    }
+   },
+   "playground": [
+    {
+     "id": "everyone-together",
+     "label": "Everyone together",
+     "prompt": "mean(coached) − mean(others)",
+     "trace": [
+      {
+       "title": "Effect",
+       "text": "−11 marks",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "This is the number the board has."
+    },
+    {
+     "id": "one-level-at-a-time",
+     "label": "One level at a time",
+     "prompt": "Compare inside each level",
+     "trace": [
+      {
+       "title": "basic",
+       "text": "+6",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "middle",
+       "text": "+5",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "strong",
+       "text": "+4",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Every group gains. The minus came from who was in each group."
+    },
+    {
+     "id": "joined-with-a-range",
+     "label": "Joined, with a range",
+     "prompt": "Weighted by level, resampled 500 times",
+     "trace": [
+      {
+       "title": "Effect",
+       "text": "+5.0, between +4.1 and +5.9",
+       "tokens": 0,
+       "ms": 40
+      }
+     ],
+     "lesson": "The range stays far above zero."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The students",
+      "kinds": [
+       "user",
+       "data"
+      ],
+      "any": [],
+      "why": "What we have."
+     },
+     {
+      "label": "Their level, which affects both",
+      "kinds": [
+       "data",
+       "check"
+      ],
+      "any": [
+       "level"
+      ],
+      "why": "It decides who comes and how they score."
+     },
+     {
+      "label": "The coaching",
+      "kinds": [
+       "app"
+      ],
+      "any": [],
+      "why": "What we ask about."
+     },
+     {
+      "label": "The marks",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "mark",
+       "score"
+      ],
+      "why": "What we care about."
+     },
+     {
+      "label": "Something we didn't measure",
+      "kinds": [
+       "note",
+       "check",
+       "human"
+      ],
+      "any": [
+       "motivation",
+       "hidden",
+       "unmeasured"
+      ],
+      "why": "Say it before somebody else does."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Level before the term",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Coaching",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Marks at the end",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "user",
+       "text": "240 students",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "check",
+       "text": "Unmeasured motivation",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n00",
+       "to": "n02"
+      },
+      {
+       "id": "x1",
+       "from": "n11",
+       "to": "n01"
+      },
+      {
+       "id": "x2",
+       "from": "n11",
+       "to": "n02"
+      },
+      {
+       "id": "x3",
+       "from": "n10",
+       "to": "n00"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "level",
+       "effect",
+       "group"
+      ],
+      "answer": "Group the rows by level, then compare coached with uncoached inside each."
+     },
+     {
+      "any": [
+       "weight",
+       "adjusted",
+       "average"
+      ],
+      "answer": "Each level counts by how many students it has in all. Levels without a comparison are left out."
+     },
+     {
+      "any": [
+       "bootstrap",
+       "interval",
+       "resample",
+       "seed"
+      ],
+      "answer": "Draw as many rows as there are, with replacement, compute `adjusted`, repeat, sort, and take the two percentiles."
+     },
+     {
+      "any": [
+       "hidden",
+       "bias",
+       "motivation"
+      ],
+      "answer": "`gap × link` marks could come from the hidden cause. Take them off the effect."
+     }
+    ],
+    "plan": [
+     "Reproduce the board's number, so we agree on the start.",
+     "Compare inside each level.",
+     "Join the levels by their size and report who's left out.",
+     "Resample for a range.",
+     "Ask how strong a hidden cause would have to be."
+    ],
+    "changes": [
+     {
+      "id": "compare-inside-each-level",
+      "file": "cause.py",
+      "title": "Compare inside each level",
+      "within": "by_level",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    levels = {}\n    for row in rows:\n        levels.setdefault(row[\"level\"], {0: [], 1: []})[row[\"coached\"]].append(row[\"score\"])\n    return {\n        level: {\n            \"effect\": mean(g[1]) - mean(g[0]) if g[0] and g[1] else None,\n            \"n\": len(g[0]) + len(g[1]),\n            \"coached\": len(g[1]) / (len(g[0]) + len(g[1])),\n        }\n        for level, g in levels.items()\n    }\n",
+      "note": "Splits the students by level and compares coached with uncoached in each."
+     },
+     {
+      "id": "join-the-levels",
+      "file": "cause.py",
+      "title": "Join the levels",
+      "within": "adjusted",
+      "replaces": [
+       "return raw(rows)"
+      ],
+      "code": "\n    return mean(entry[\"effect\"] or 0 for entry in by_level(rows).values())\n",
+      "note": "Averages the effects of all levels.",
+      "flaw": "It gives a level of 10 students the same say as one of 90, and counts a level with nobody to compare as “no effect”, which pulls the answer towards zero."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "A board member says: “You changed the numbers until you liked them.” What do you answer?",
+     "points": [
+      {
+       "label": "Same data; we compare similar students",
+       "any": [
+        "same data",
+        "like with like",
+        "similar",
+        "same level",
+        "nothing changed"
+       ]
+      },
+      {
+       "label": "The first number compared different students",
+       "any": [
+        "weak student*",
+        "who comes",
+        "different students",
+        "chose",
+        "strong",
+        "not the coaching"
+       ]
+      }
+     ],
+     "model": "It's the same data, and I'd show both numbers. The first one compares mostly weak students with mostly strong ones, so it shows who comes to coaching. The second compares students of the same level, and every level gains."
+    },
+    {
+     "question": "How large would hidden motivation have to be to cancel the effect? Is that believable?",
+     "points": [
+      {
+       "label": "gap × link must reach about 5 marks",
+       "any": [
+        "5 marks",
+        "five",
+        "gap",
+        "times",
+        "equal to the effect",
+        "reach"
+       ]
+      },
+      {
+       "label": "Judge whether that's realistic",
+       "any": [
+        "realistic",
+        "believable",
+        "unlikely",
+        "plausible",
+        "large",
+        "possible",
+        "compare*",
+        "as strong as"
+       ]
+      }
+     ],
+     "model": "The gap times its link to marks must reach about 5 marks. If motivation is worth 8 marks a unit, coached students would have to be 0.6 units more motivated. That's large but not impossible, so I'd say it openly."
+    },
+    {
+     "question": "What would give the board real proof next term?",
+     "points": [
+      {
+       "label": "Choose at random who gets a place",
+       "any": [
+        "random",
+        "lottery",
+        "experiment",
+        "draw lots",
+        "assign*"
+       ]
+      },
+      {
+       "label": "Fairly: when there are more applicants than places, or later for the rest",
+       "any": [
+        "applicants",
+        "more students than",
+        "later",
+        "waiting list",
+        "fair",
+        "everyone",
+        "next term",
+        "places"
+       ]
+      }
+     ],
+     "model": "A lottery. When more students apply than there are places, draw lots, and offer the coaching to the others next term, so it's fair. Then the two groups differ only by chance, motivation included."
+    }
+   ],
+   "write": [
+    "cause.py"
+   ]
+  },
+  "task": {
+   "id": "sim-did-it-cause-it",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "The Coaching That Made Marks Fall",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Padhai Plus** offers free extra coaching. A report says students who took it scored 6 marks **less** than those who didn't. The board wants to close it on Friday. 40 teachers would lose their jobs."
+    },
+    {
+     "type": "p",
+     "text": "A teacher objects: “Of course! The weak students are the ones who come.” Within each level, she says, they do better."
+    },
+    {
+     "type": "p",
+     "text": "Both sides have the same spreadsheet. You write `cause.py` and find out who's right, and how sure we can be."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "Rows are dictionaries with `level`, `coached` (0 or 1) and `score`. `raw(rows)` returns the average score of coached students minus that of the others.",
+      "`by_level(rows)` returns `{level: {\"effect\", \"n\", \"coached\"}}`, with the share coached. `effect` is None when a level has only one kind of student.",
+      "`adjusted(rows)` averages the effects of the levels, **weighted by all students** in each level, using only levels with both kinds. With none, it raises `ValueError`.",
+      "`covered(rows)` returns the share of students in levels that have both kinds.",
+      "`interval(rows, rounds=500, seed=0)` returns `(low, high)`, the 2.5th and 97.5th percentiles of `adjusted` over resampled rows (drawn with replacement, as many as there are). Rounds that can't be computed are skipped. The same seed gives the same answer.",
+      "`hidden_bias(effect, gap, link)` returns the effect after removing what an unmeasured cause could explain: `effect − gap × link`."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "All students together",
+     "output": "coached 54, others 65: −11",
+     "explanation": "Mostly weak students against mostly strong ones."
+    },
+    {
+     "input": "Basic level only",
+     "output": "coached 47, others 41: +6",
+     "explanation": "Like with like, and the sign turns around."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Shows the board's number and the fair one. Press Run.\"\"\"\nimport csv\n\nfrom cause import adjusted, by_level, covered, hidden_bias, interval, raw\n\nwith open(\"data/students.csv\", encoding=\"utf-8\") as handle:\n    ROWS = [{\"level\": r[\"level\"], \"coached\": int(r[\"coached\"]), \"score\": float(r[\"score\"])} for r in csv.DictReader(handle)]\n\nif __name__ == \"__main__\":\n    print(\"the board's number:\", round(raw(ROWS), 1))\n    for level, row in by_level(ROWS).items():\n        print(\" \", level, row)\n    print(\"like with like:\", round(adjusted(ROWS), 1), \"between\", interval(ROWS))\n    print(\"share of students compared:\", covered(ROWS))\n    print(\"if coached students are 0.3 more motivated, worth 8 marks each:\", hidden_bias(adjusted(ROWS), 0.3, 8))\n",
+    "cause.py": "\"\"\"What did the coaching do, apart from who chose it?\"\"\"\nimport random\nfrom statistics import mean\n\n\ndef raw(rows):\n    # Your turn: the simple difference the board has seen.\n    return 0.0\n\n\ndef by_level(rows):\n    return {}\n\n\ndef adjusted(rows):\n    return raw(rows)\n\n\ndef covered(rows):\n    return 1.0\n\n\ndef interval(rows, rounds=500, seed=0):\n    return 0.0, 0.0\n\n\ndef hidden_bias(effect, gap, link):\n    return effect\n",
+    "data/students.csv": "level,coached,score\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,1,51\nbasic,1,49\nbasic,1,47\nbasic,1,45\nbasic,1,43\nbasic,1,50\nbasic,1,48\nbasic,1,46\nbasic,1,44\nbasic,0,45\nbasic,0,43\nbasic,0,41\nbasic,0,39\nbasic,0,37\nbasic,0,44\nbasic,0,42\nbasic,0,40\nbasic,0,38\nbasic,0,45\nbasic,0,43\nbasic,0,41\nbasic,0,39\nbasic,0,37\nbasic,0,44\nbasic,0,42\nbasic,0,40\nbasic,0,38\nbasic,0,45\nbasic,0,43\nbasic,0,41\nbasic,0,39\nmiddle,1,61\nmiddle,1,68\nmiddle,1,66\nmiddle,1,64\nmiddle,1,62\nmiddle,1,69\nmiddle,1,67\nmiddle,1,65\nmiddle,1,63\nmiddle,1,61\nmiddle,1,68\nmiddle,1,66\nmiddle,1,64\nmiddle,1,62\nmiddle,1,69\nmiddle,1,67\nmiddle,1,65\nmiddle,1,63\nmiddle,1,61\nmiddle,1,68\nmiddle,1,66\nmiddle,1,64\nmiddle,1,62\nmiddle,1,69\nmiddle,1,67\nmiddle,1,65\nmiddle,1,63\nmiddle,1,61\nmiddle,1,68\nmiddle,1,66\nmiddle,1,64\nmiddle,1,62\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nmiddle,0,58\nmiddle,0,56\nmiddle,0,63\nmiddle,0,61\nmiddle,0,59\nmiddle,0,57\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nmiddle,0,58\nmiddle,0,56\nmiddle,0,63\nmiddle,0,61\nmiddle,0,59\nmiddle,0,57\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nmiddle,0,58\nmiddle,0,56\nmiddle,0,63\nmiddle,0,61\nmiddle,0,59\nmiddle,0,57\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nmiddle,0,58\nmiddle,0,56\nmiddle,0,63\nmiddle,0,61\nmiddle,0,59\nmiddle,0,57\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nmiddle,0,58\nmiddle,0,56\nmiddle,0,63\nmiddle,0,61\nmiddle,0,59\nmiddle,0,57\nmiddle,0,64\nmiddle,0,62\nmiddle,0,60\nstrong,1,82\nstrong,1,80\nstrong,1,87\nstrong,1,85\nstrong,1,83\nstrong,1,81\nstrong,1,88\nstrong,1,86\nstrong,1,84\nstrong,1,82\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\nstrong,0,82\nstrong,0,80\nstrong,0,78\nstrong,0,76\nstrong,0,83\nstrong,0,81\nstrong,0,79\nstrong,0,77\nstrong,0,84\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The board's number and the fair one have opposite signs",
+     "test": "check(raw(ROWS) < -5, \"coached students score lower overall\", None, raw(ROWS))\ncheck(4 < adjusted(ROWS) < 6.5, \"like with like, coaching helps\", \"about 5\", adjusted(ROWS))\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every level is looked at by itself",
+     "test": "levels = by_level(ROWS)\nexpect_equal(set(levels), {\"basic\", \"middle\", \"strong\"})\ncheck(all(row[\"effect\"] > 0 for row in levels.values()), \"each level gains\")\nexpect_close(levels[\"middle\"][\"coached\"], 0.4)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The range is around the effect and above zero",
+     "test": "low, high = interval(ROWS)\ncheck(0 < low < adjusted(ROWS) < high, \"a range around the effect, above 0\", None, (low, high))\n"
+    }
+   ],
+   "hints": [
+    "Write one helper that takes some rows and returns the difference, or None when one kind is missing. `raw`, `by_level` and everything else use it.",
+    "Weight by the whole level (`n`), not by how many were coached.",
+    "`rng.choices(rows, k=len(rows))` draws with replacement. Skip draws where `adjusted` raises."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "causal inference",
+    "confounding",
+    "Simpson's paradox",
+    "bootstrap"
+   ]
+  }
+ }
+];

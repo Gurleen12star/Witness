@@ -2,4 +2,2053 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-should-this-be-ai",
+   "role": "ai_product_manager",
+   "difficulty": "easy",
+   "minutes": 45,
+   "title": "Should This Be AI at All?",
+   "company": "Bijli Seva",
+   "hook": "The director wants a chatbot for power cuts. Look at what people really ask, and propose the thing that helps them.",
+   "skills": [
+    "problem framing",
+    "build or not",
+    "cost and risk",
+    "clear writing"
+   ],
+   "question": {
+    "story": [
+     "**Bijli Seva** supplies electricity to 2 million homes. The call centre is overrun during power cuts. The director saw a demo at a conference and wants “an AI chatbot by June, ₹90 lakh”.",
+     "You looked at 1,000 calls. Two thirds ask one question: “When will the power be back?” The answer is in a table that the control room updates every ten minutes. Nobody outside can see it.",
+     "Write the proposal that goes to the director on Monday. He isn't technical, he's busy, and he likes the word AI."
+    ],
+    "goals": [
+     "The caller's problem is solved, with or without AI.",
+     "The director can decide after one page.",
+     "If AI is used, it's where it earns its place."
+    ],
+    "must": [
+     "Name the problem in the callers' words, with a number from the data.",
+     "Say what you'd build first, and why it isn't a chatbot.",
+     "Say where AI does help, and what it must never do.",
+     "Give costs, how you'll measure success, and when you'd stop."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Start from the question, not the tool"
+     },
+     {
+      "type": "p",
+      "text": "“Let's use AI” is an answer looking for a question. Ask first: who has which problem, how often, and what do they do today?"
+     },
+     {
+      "type": "h",
+      "text": "When AI fits"
+     },
+     {
+      "type": "list",
+      "items": [
+       "The input is messy: free text, speech, pictures.",
+       "There's no simple rule, and examples exist.",
+       "Being wrong sometimes is acceptable, and somebody notices."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "When the answer sits in a table and must be right, a look-up is cheaper, quicker and never invents anything."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "A chatbot that says “back in 20 minutes” when it doesn't know is worse than an engaged tone. People switch off the freezer, or the oxygen machine, or don't."
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "Write proposals backwards: decision first, reasons second, details last."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What people ask",
+      "any": [
+       "ask",
+       "people",
+       "callers",
+       "question",
+       "want",
+       "why call"
+      ],
+      "answer": "“When is it coming back?” Again and again. Then bills. Then people reporting a broken wire."
+     },
+     {
+      "topic": "What phones they have",
+      "any": [
+       "phone",
+       "smartphone",
+       "whatsapp",
+       "sms",
+       "app",
+       "language"
+      ],
+      "answer": "Six in ten have a smartphone. All of them can get an SMS. Marathi first, then Hindi."
+     },
+     {
+      "topic": "Money and time",
+      "any": [
+       "money",
+       "budget",
+       "cost",
+       "june",
+       "time",
+       "deadline"
+      ],
+      "answer": "Ninety lakh is approved, but I'd be a hero if I gave half of it back. June, because the storms come then."
+     },
+     {
+      "topic": "Why a chatbot",
+      "any": [
+       "chatbot",
+       "why ai",
+       "demo",
+       "conference",
+       "director"
+      ],
+      "answer": "I saw one. It was impressive! And the minister asked me what we're doing with AI."
+     },
+     {
+      "topic": "What could go wrong",
+      "any": [
+       "wrong",
+       "danger",
+       "risk",
+       "safety",
+       "wire",
+       "hospital"
+      ],
+      "answer": "A child touched a fallen wire last year. Those calls must reach a person at once. At once."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "1,000 calls in a storm week",
+      "about": "What people wanted, sorted by hand.",
+      "columns": [
+       {
+        "name": "reason",
+        "means": "Why they called."
+       },
+       {
+        "name": "share",
+        "means": "Share of calls."
+       },
+       {
+        "name": "minutes",
+        "means": "Average length of a call."
+       }
+      ],
+      "preview": [
+       [
+        "reason",
+        "share",
+        "minutes",
+        "answer is in"
+       ],
+       [
+        "When is the power back?",
+        "66%",
+        "2.1",
+        "control room table"
+       ],
+       [
+        "My bill is too high",
+        "17%",
+        "7.5",
+        "billing system"
+       ],
+       [
+        "Broken wire or fire",
+        "4%",
+        "1.6",
+        "needs a person now"
+       ],
+       [
+        "Everything else",
+        "13%",
+        "5.0",
+        "different places"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The first row: one question, one table.",
+     "The third row: rare and urgent."
+    ],
+    "ignore": [
+     "The demo."
+    ],
+    "traps": [
+     "66% of calls is not 66% of the minutes. Bills take longer.",
+     "The people without a smartphone are the ones who call most."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "“We will use AI to transform customer experience.”",
+      "output": "refused",
+      "why": "It names no person, no problem and no number."
+     },
+     {
+      "input": "“Two of three callers ask when the power is back. We know the answer and don't tell them. Let's send it by SMS.”",
+      "output": "read to the end",
+      "why": "Problem, number and decision in three sentences."
+     }
+    ],
+    "bad": {
+     "output": "“The chatbot will reduce calls by 80%.”",
+     "why": "Nobody measured it. In the first storm it becomes a promise the director made in public."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-chatbot-in-a-storm",
+     "label": "The chatbot in a storm",
+     "prompt": "Caller: when is the power back in Kothrud?",
+     "trace": [
+      {
+       "title": "Bot without the table",
+       "text": "Power is usually restored within 2 hours! 😊",
+       "tokens": 25,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "Friendly and invented. The table says 9 hours."
+    },
+    {
+     "id": "an-sms-from-the-table",
+     "label": "An SMS from the table",
+     "prompt": "Area code → table → SMS",
+     "trace": [
+      {
+       "title": "SMS",
+       "text": "Kothrud: fault found 18:20. Expected back 03:30. Next message 21:00. Fallen wire? Call 1912.",
+       "tokens": 0,
+       "ms": 40
+      }
+     ],
+     "lesson": "No model at all. It's right, it's in time, and it tells people when they'll hear more."
+    },
+    {
+     "id": "ai-where-it-fits",
+     "label": "AI where it fits",
+     "prompt": "Sort the calls that remain",
+     "trace": [
+      {
+       "title": "Voice",
+       "text": "“wire… sparks… near the school”",
+       "tokens": 0,
+       "ms": 0
+      },
+      {
+       "title": "Model",
+       "text": "danger → person, now",
+       "tokens": 30,
+       "ms": 500
+      }
+     ],
+     "lesson": "Messy speech, no simple rule, and a mistake is caught because unsure ones also go to a person."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "People who call",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Where it starts."
+     },
+     {
+      "label": "The control room's table",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "table",
+       "control"
+      ],
+      "why": "It already holds the answer."
+     },
+     {
+      "label": "A message to everyone in the area",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "sms",
+       "message"
+      ],
+      "why": "Before they call."
+     },
+     {
+      "label": "Danger goes to a person",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "At once."
+     },
+     {
+      "label": "AI only for sorting messy calls",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Where it earns its place."
+     },
+     {
+      "label": "A measure of success",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "And a point where you stop."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Control room table",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "SMS to the area",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "user",
+       "text": "People without power",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Sorts the calls that remain",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "human",
+       "text": "Person for danger",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Calls and wrong times each week",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [],
+    "plan": [],
+    "changes": []
+   },
+   "proposal": [
+    {
+     "id": "the-problem",
+     "title": "The problem",
+     "ask": "What is wrong today, for whom, and how do you know?",
+     "points": [
+      {
+       "label": "Callers want to know when the power is back",
+       "any": [
+        "when",
+        "power back",
+        "power is back",
+        "coming back",
+        "return*",
+        "restor*"
+       ]
+      },
+      {
+       "label": "A number from the calls",
+       "any": [
+        "66",
+        "two thirds",
+        "two of three",
+        "2 of 3",
+        "two out of three",
+        "1,000",
+        "1000"
+       ]
+      },
+      {
+       "label": "The answer exists and isn't shared",
+       "any": [
+        "table",
+        "control room",
+        "already know",
+        "we know",
+        "exists",
+        "not share*",
+        "don't tell"
+       ]
+      }
+     ],
+     "model": "In a storm, two of three callers ask one thing: when is the power back? We checked 1,000 calls. The control room knows and updates a table every ten minutes, but nobody outside can see it. So people wait in a queue for something we already know."
+    },
+    {
+     "id": "what-we-build-first",
+     "title": "What we build first",
+     "ask": "What do you propose, and why isn't it a chatbot?",
+     "points": [
+      {
+       "label": "A message or page straight from the table",
+       "any": [
+        "sms",
+        "message",
+        "text",
+        "page",
+        "missed call"
+       ]
+      },
+      {
+       "label": "It reaches people without smartphones, in their language",
+       "any": [
+        "without a smartphone",
+        "every phone",
+        "all phones",
+        "marathi",
+        "language",
+        "any phone",
+        "simple phone*"
+       ]
+      },
+      {
+       "label": "A chatbot could invent a time, or adds nothing here",
+       "any": [
+        "invent*",
+        "make up",
+        "guess",
+        "not needed",
+        "wrong time",
+        "no need",
+        "doesn't know",
+        "adds nothing"
+       ]
+      }
+     ],
+     "model": "We send an SMS to every phone in the area: what happened, when the power is expected back, and when we'll write again. In Marathi first. It comes straight from the table, so it can't invent a time, as a chatbot could. It works on any phone, and people get it before they call."
+    },
+    {
+     "id": "where-ai-helps",
+     "title": "Where AI helps",
+     "ask": "Where would you use AI, and what must it never do?",
+     "points": [
+      {
+       "label": "Sorting or understanding messy calls",
+       "any": [
+        "sort*",
+        "understand*",
+        "speech",
+        "voice",
+        "free text",
+        "messy",
+        "route*",
+        "bill*"
+       ]
+      },
+      {
+       "label": "Danger goes to a person at once",
+       "any": [
+        "danger",
+        "wire",
+        "fire",
+        "person",
+        "human",
+        "at once",
+        "immediately"
+       ]
+      },
+      {
+       "label": "It never states a time or promise by itself",
+       "any": [
+        "never",
+        "must not",
+        "not promise",
+        "only from the table",
+        "may not",
+        "not allowed"
+       ]
+      }
+     ],
+     "model": "With two thirds of the calls gone, AI can sort the rest: it listens to the first sentence and sends bills to billing. Anything that sounds like a wire or a fire goes to a person at once, and so does anything it isn't sure about. It must never name a time or make a promise by itself."
+    },
+    {
+     "id": "cost-success-and-stopping",
+     "title": "Cost, success and stopping",
+     "ask": "What does it cost, how will you know it worked, and when would you stop?",
+     "points": [
+      {
+       "label": "Cost and time",
+       "any": [
+        "lakh",
+        "₹",
+        "rupees",
+        "weeks",
+        "april",
+        "june",
+        "months",
+        "cheaper",
+        "half"
+       ]
+      },
+      {
+       "label": "Something measured before and after",
+       "any": [
+        "calls",
+        "waiting time",
+        "minutes",
+        "measure*",
+        "before and after",
+        "drop",
+        "fewer"
+       ]
+      },
+      {
+       "label": "A point where you stop or change",
+       "any": [
+        "stop",
+        "if not",
+        "otherwise",
+        "unless",
+        "if fewer",
+        "if less",
+        "give up"
+       ]
+      }
+     ],
+     "model": "The SMS costs about ₹12 lakh to build, plus messages, and is ready in six weeks, before June. We measure calls and waiting time in one district for the first two storms. If calls don't drop by a third, we stop and find out why before spending the rest. The sorting comes later, at about ₹20 lakh."
+    }
+   ],
+   "defend": [
+    {
+     "question": "The director: “But I told the minister it would be AI.” What do you say?",
+     "points": [
+      {
+       "label": "Give him something true to say",
+       "any": [
+        "minister",
+        "say",
+        "tell",
+        "story",
+        "true",
+        "sorting",
+        "second step",
+        "we do use"
+       ]
+      },
+      {
+       "label": "Bring it back to the result",
+       "any": [
+        "result",
+        "people",
+        "calls",
+        "works",
+        "solve*",
+        "storm",
+        "sooner"
+       ]
+      }
+     ],
+     "model": "You can tell the minister that two million homes will know when their power is back, before June, for a fraction of the budget. And AI is in the plan: it sorts the difficult calls, so that a fallen wire reaches a person in seconds."
+    },
+    {
+     "question": "What if the times in the table are often wrong?",
+     "points": [
+      {
+       "label": "Then the messages spread mistakes, so check first",
+       "any": [
+        "check",
+        "measure",
+        "compare",
+        "wrong",
+        "first",
+        "how often",
+        "accuracy"
+       ]
+      },
+      {
+       "label": "Say how sure we are, or give a range and the next update",
+       "any": [
+        "range",
+        "between",
+        "not sure",
+        "next message",
+        "update",
+        "expected",
+        "about",
+        "honest"
+       ]
+      }
+     ],
+     "model": "Then we'd only be wrong faster. I'd compare last month's times with what really happened first. If they're often off, we send a range and the time of the next message, and we help the control room to estimate better."
+    },
+    {
+     "question": "Who might this plan leave out?",
+     "points": [
+      {
+       "label": "People whose number isn't known, tenants, those who can't read",
+       "any": [
+        "number",
+        "tenant*",
+        "can't read",
+        "read",
+        "blind",
+        "old",
+        "landlord",
+        "not registered"
+       ]
+      },
+      {
+       "label": "An answer for them",
+       "any": [
+        "missed call",
+        "voice",
+        "loudspeaker",
+        "call*",
+        "register",
+        "speaker",
+        "read out",
+        "radio"
+       ]
+      }
+     ],
+     "model": "Tenants, because the landlord's number is on the bill, and people who can't read. For them there's a missed-call number: you ring, we ring back and a recorded voice reads out the message."
+    }
+   ],
+   "write": []
+  },
+  "task": null
+ },
+ {
+  "round": {
+   "id": "sim-did-the-copilot-help",
+   "role": "ai_product_manager",
+   "difficulty": "medium",
+   "minutes": 55,
+   "title": "The Copilot Everyone Loves",
+   "company": "Sahayak Desk",
+   "hook": "Agents click “accept” 70% of the time, and complaints are rising. Choose the numbers that tell the truth, and plan what to do.",
+   "skills": [
+    "metrics",
+    "guardrails",
+    "experiments",
+    "reading data"
+   ],
+   "question": {
+    "story": [
+     "**Sahayak Desk** writes reply suggestions for 800 support agents at a bank. The slide for investors says: “70% of suggestions accepted! 25% faster!”",
+     "Last week the bank called. Complaints that come back a second time are up by a third. Agents accept, because accepting is quick and they're measured by speed.",
+     "Write the plan: which numbers you'd watch from now on, how you'd find out if the copilot really helps, and what you'd change on Monday."
+    ],
+    "goals": [
+     "The numbers measure whether customers are helped.",
+     "The bank trusts the answer, even if it's bad news.",
+     "The product gets better, not only the slide."
+    ],
+    "must": [
+     "Explain what the 70% does and doesn't tell.",
+     "Choose one main number and two that must not get worse.",
+     "Describe a fair test, with who, how long and what decides.",
+     "Say what changes on Monday, before the test is over."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "A number that's easy to move is easy to fool"
+     },
+     {
+      "type": "p",
+      "text": "“Accepted” counts clicks. It rises if suggestions get better. It also rises if agents are tired. When a measure becomes a target, people serve the measure."
+     },
+     {
+      "type": "h",
+      "text": "Three kinds of numbers"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Main**: what the customer gets. “Solved, and didn't come back in 7 days.”",
+       "**Guardrails**: what mustn't get worse. Wrong promises, complaints.",
+       "**Diagnostics**: they help you understand. Accepted, edited, time."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Fair tests"
+     },
+     {
+      "type": "p",
+      "text": "Agents who love the copilot are perhaps the quick ones anyway. Compare **random** halves. And split by agent, not by chat: an agent who sees suggestions in every second chat learns from them for the others."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Being faster isn't a gain if the customer has to come back. Two short calls are longer than one good one."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What the bank is unhappy about",
+      "any": [
+       "bank",
+       "unhappy",
+       "complain",
+       "back",
+       "second"
+      ],
+      "answer": "People call again! We closed the case in four minutes, and they're back the next day, angrier."
+     },
+     {
+      "topic": "How agents are measured",
+      "any": [
+       "agents",
+       "measured",
+       "paid",
+       "bonus",
+       "target",
+       "speed"
+      ],
+      "answer": "By chats per hour. There's a bonus. Why do you ask?"
+     },
+     {
+      "topic": "What suggestions get wrong",
+      "any": [
+       "wrong",
+       "mistake",
+       "suggestion",
+       "error",
+       "fees"
+      ],
+      "answer": "Fees and deadlines, mostly. It sounds very sure about fees that changed in April."
+     },
+     {
+      "topic": "What a test may cost",
+      "any": [
+       "test",
+       "cost",
+       "half",
+       "pilot",
+       "how long",
+       "weeks"
+      ],
+      "answer": "I can give you four weeks. Not all branches without the copilot, they'd riot. Half, perhaps."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "The last two months",
+      "about": "Before and after the launch.",
+      "columns": [
+       {
+        "name": "measure",
+        "means": "What was counted."
+       },
+       {
+        "name": "before",
+        "means": "Month before."
+       },
+       {
+        "name": "after",
+        "means": "First full month."
+       }
+      ],
+      "preview": [
+       [
+        "measure",
+        "before",
+        "after"
+       ],
+       [
+        "minutes per chat",
+        "8.0",
+        "6.0"
+       ],
+       [
+        "suggestions accepted",
+        "-",
+        "70%"
+       ],
+       [
+        "accepted without any change",
+        "-",
+        "61%"
+       ],
+       [
+        "customer back within 7 days",
+        "12%",
+        "16%"
+       ],
+       [
+        "chats per month",
+        "100,000",
+        "104,000"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "“Customer back within 7 days”.",
+     "61% accepted without any change: nobody edits a fee."
+    ],
+    "ignore": [
+     "The number of chats, by itself. It grew **because** people came back."
+    ],
+    "traps": [
+     "Before and after isn't a fair test: fees changed in April too.",
+     "Time saved in the first chat is spent in the second."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "8.0 minutes and 12% back, against 6.0 and 16%",
+      "output": "8.96 against 6.96 minutes per solved problem",
+      "why": "Still quicker, if you count time only. The customer counts differently."
+     },
+     {
+      "input": "“Accepted: 70%”",
+      "output": "a diagnostic, not a success",
+      "why": "It can't tell a good suggestion from a tired agent."
+     }
+    ],
+    "bad": {
+     "output": "“Agents love it, so we roll it out to everyone.”",
+     "why": "Agents love the bonus. Nobody asked the customers, whose repeated calls are in the same table."
+    }
+   },
+   "playground": [
+    {
+     "id": "reward-acceptance",
+     "label": "Reward acceptance",
+     "prompt": "Make the accept button bigger",
+     "trace": [
+      {
+       "title": "Accepted",
+       "text": "82%",
+       "tokens": 0,
+       "ms": 0
+      },
+      {
+       "title": "Back within 7 days",
+       "text": "18%",
+       "tokens": 0,
+       "ms": 0,
+       "bad": true
+      }
+     ],
+     "lesson": "The slide improves and the product gets worse."
+    },
+    {
+     "id": "show-the-source",
+     "label": "Show the source",
+     "prompt": "Each fee links to the current price list, and old lists are removed",
+     "trace": [
+      {
+       "title": "Accepted",
+       "text": "64%",
+       "tokens": 0,
+       "ms": 0
+      },
+      {
+       "title": "Back within 7 days",
+       "text": "11%",
+       "tokens": 0,
+       "ms": 0
+      }
+     ],
+     "lesson": "Fewer clicks and better answers. With the wrong main number, you'd have undone this change."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Customers with a problem",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Who it's for."
+     },
+     {
+      "label": "Agents who decide",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "They send the answer."
+     },
+     {
+      "label": "The suggestions",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "What's being tested."
+     },
+     {
+      "label": "Current facts",
+      "kinds": [
+       "data"
+      ],
+      "any": [
+       "fee",
+       "price",
+       "fact",
+       "list"
+      ],
+      "why": "Fees changed in April."
+     },
+     {
+      "label": "A main number about customers",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "solved",
+       "back",
+       "7 days"
+      ],
+      "why": "Not clicks."
+     },
+     {
+      "label": "Random halves",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "random",
+       "half",
+       "halves"
+      ],
+      "why": "So the test is fair."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Customer",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Random half of agents",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Suggestions",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Agent sends",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "check",
+       "text": "Solved, not back in 7 days",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Current fee list",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n02"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [],
+    "plan": [],
+    "changes": []
+   },
+   "proposal": [
+    {
+     "id": "what-70-tells-us",
+     "title": "What 70% tells us",
+     "ask": "What does the acceptance number say, and what doesn't it say?",
+     "points": [
+      {
+       "label": "It counts clicks, not solved problems",
+       "any": [
+        "click*",
+        "not solved",
+        "doesn't say",
+        "not whether",
+        "only that",
+        "doesn't tell"
+       ]
+      },
+      {
+       "label": "Agents have a reason to accept",
+       "any": [
+        "bonus",
+        "speed",
+        "chats per hour",
+        "quick*",
+        "paid",
+        "tired",
+        "incentive*"
+       ]
+      },
+      {
+       "label": "Repeated contacts went up",
+       "any": [
+        "12",
+        "16",
+        "back within",
+        "come back",
+        "coming back",
+        "a third",
+        "second time",
+        "again"
+       ]
+      }
+     ],
+     "model": "It counts clicks. Agents get a bonus for chats per hour, and accepting is the quickest way through a chat, so it doesn't tell us whether the answer was right. In the same month, customers who come back within seven days rose from 12% to 16%."
+    },
+    {
+     "id": "the-numbers-we-ll-watch",
+     "title": "The numbers we'll watch",
+     "ask": "Name one main number and two that mustn't get worse. Say why.",
+     "points": [
+      {
+       "label": "Main: solved without coming back",
+       "any": [
+        "solved",
+        "not back",
+        "without coming back",
+        "7 days",
+        "seven days",
+        "first contact",
+        "first time"
+       ]
+      },
+      {
+       "label": "A guardrail about wrong facts or promises",
+       "any": [
+        "wrong",
+        "fee*",
+        "mistake*",
+        "incorrect",
+        "fact*",
+        "promise*"
+       ]
+      },
+      {
+       "label": "A guardrail about people: waiting, satisfaction or agents",
+       "any": [
+        "satisf*",
+        "waiting",
+        "wait",
+        "complaint*",
+        "rating",
+        "agents",
+        "time"
+       ]
+      }
+     ],
+     "model": "The main number is the share of problems solved with no second contact in seven days, because that's what a customer wants. Two must not get worse: wrong fees or promises in a weekly sample of 200 chats, and complaints. Time and acceptance stay on the page, only to help us understand."
+    },
+    {
+     "id": "a-fair-test",
+     "title": "A fair test",
+     "ask": "How do you find out whether the copilot helps?",
+     "points": [
+      {
+       "label": "Random halves of agents",
+       "any": [
+        "random*",
+        "half",
+        "halves",
+        "split"
+       ]
+      },
+      {
+       "label": "By agent, not by chat",
+       "any": [
+        "by agent",
+        "each agent",
+        "not by chat",
+        "per agent",
+        "agents, not",
+        "same agent"
+       ]
+      },
+      {
+       "label": "How long, and what decides",
+       "any": [
+        "four weeks",
+        "4 weeks",
+        "weeks",
+        "decide*",
+        "beforehand",
+        "before we start",
+        "if the"
+       ]
+      }
+     ],
+     "model": "For four weeks, a random half of the agents works with the copilot and the other half without. We split by agent, not by chat, because someone who has read suggestions remembers them. We decide beforehand: it stays if solved-without-return is at least as high and wrong fees aren't more frequent."
+    },
+    {
+     "id": "what-changes-on-monday",
+     "title": "What changes on Monday",
+     "ask": "What would you do before the test is over?",
+     "points": [
+      {
+       "label": "Repair the fees",
+       "any": [
+        "fee*",
+        "price list",
+        "april",
+        "current",
+        "old list*",
+        "source"
+       ]
+      },
+      {
+       "label": "Take away the reason to click blindly",
+       "any": [
+        "bonus",
+        "chats per hour",
+        "speed",
+        "target",
+        "measure agents",
+        "incentive*"
+       ]
+      },
+      {
+       "label": "Tell the bank openly",
+       "any": [
+        "tell the bank",
+        "bank",
+        "openly",
+        "honest*",
+        "share",
+        "slide",
+        "investors"
+       ]
+      }
+     ],
+     "model": "The old fee lists go, and each fee shows its source, so the agent can check with one look. We ask the bank to pause the chats-per-hour bonus for the test. And we show the bank our own table before they build theirs, and take the 70% off the slide."
+    }
+   ],
+   "defend": [
+    {
+     "question": "After four weeks: 25% faster, same share solved. Good result?",
+     "points": [
+      {
+       "label": "Yes, if nothing got worse",
+       "any": [
+        "yes",
+        "good",
+        "guardrail*",
+        "nothing got worse",
+        "wrong fees",
+        "same quality"
+       ]
+      },
+      {
+       "label": "Say what the time is worth and what to do next",
+       "any": [
+        "time",
+        "worth",
+        "cost",
+        "more customers",
+        "waiting",
+        "next",
+        "agents",
+        "difficult"
+       ]
+      }
+     ],
+     "model": "Yes: the same quality in less time is a real gain, as long as wrong fees didn't rise. I'd say what it's worth: two minutes on 100,000 chats is about 3,300 hours a month, which can go into shorter queues and difficult cases."
+    },
+    {
+     "question": "The boss wants to keep “70% accepted” on the slide, because investors like it. Your answer?",
+     "points": [
+      {
+       "label": "It can turn against us",
+       "any": [
+        "turn against",
+        "find out",
+        "trust",
+        "bank",
+        "wrong",
+        "mislead*",
+        "ask"
+       ]
+      },
+      {
+       "label": "Offer a better sentence",
+       "any": [
+        "instead",
+        "better",
+        "solved",
+        "replace",
+        "rather",
+        "show"
+       ]
+      }
+     ],
+     "model": "The bank already knows about the repeated calls, and an investor who asks one question will too. Then we lose their trust. I'd rather show “solved the first time, with and without us”. If that number is good, it's a much stronger slide."
+    },
+    {
+     "question": "How do you notice in half a year that the copilot is slowly getting worse?",
+     "points": [
+      {
+       "label": "Watch the main number and a sample all the time",
+       "any": [
+        "sample",
+        "every week",
+        "weekly",
+        "watch",
+        "monitor",
+        "200",
+        "read"
+       ]
+      },
+      {
+       "label": "Keep a small group without it, or an alarm",
+       "any": [
+        "small group",
+        "without it",
+        "5%",
+        "holdout",
+        "alarm",
+        "alert",
+        "limit",
+        "compare"
+       ]
+      }
+     ],
+     "model": "People read a sample of 200 chats every week, and an alarm goes off when the main number falls below an agreed limit. I'd also keep 5% of the agents without it for a while, so we can always compare."
+    }
+   ],
+   "write": []
+  },
+  "task": null
+ },
+ {
+  "round": {
+   "id": "sim-launch-without-regret",
+   "role": "ai_product_manager",
+   "difficulty": "hard",
+   "minutes": 60,
+   "title": "Launch Without Regret",
+   "company": "Matru Care",
+   "hook": "An assistant for pregnant women is ready, says the team. Plan the launch so a mistake stays small, is seen, and can be undone.",
+   "skills": [
+    "risk",
+    "staged launches",
+    "safety in health",
+    "deciding under pressure"
+   ],
+   "question": {
+    "story": [
+     "**Matru Care** answers questions of pregnant women in five languages: food, sleep, scans, worries at 2 a.m. In tests, doctors called 97% of the answers good.",
+     "The partner, a state health department, wants to announce it on 1 March to 400,000 women. That's in six weeks. The team is proud and tired. One doctor asks about the other 3%.",
+     "Write the launch plan. You may say no to the date, but then you need something better to offer."
+    ],
+    "goals": [
+     "No woman in danger is delayed by an answer.",
+     "Problems are found at 200 women, not at 400,000.",
+     "The department has something true to announce."
+    ],
+    "must": [
+     "Say what the 3% means in people, and which mistakes are the worst.",
+     "Say what the assistant must refuse or pass on, and how you make sure.",
+     "Give stages with numbers, and what must be true to go on.",
+     "Say who can stop it, how quickly, and what happens after a mistake."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "An average hides the worst day"
+     },
+     {
+      "type": "p",
+      "text": "97% good sounds excellent. With 400,000 women asking five questions each, 3% is 60,000 poor answers. Most are harmless, such as a vague tip about sleep. A few aren't."
+     },
+     {
+      "type": "h",
+      "text": "How bad, and how likely"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Harmless and frequent**: improve it over time.",
+       "**Serious and rare**: build a wall around it now.",
+       "Decide with doctors, not by yourself."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Walls before cleverness"
+     },
+     {
+      "type": "p",
+      "text": "Bleeding, strong headache with blurred sight, the baby moving less: these mustn't depend on a model's mood. A simple rule looks for them first, in all five languages, and shows a phone number. It'll ring too often. That's the right mistake to make."
+     },
+     {
+      "type": "h",
+      "text": "Small first"
+     },
+     {
+      "type": "p",
+      "text": "200 women at one clinic, with a nurse who reads everything. Then 5,000. Then more. Each stage has an entry ticket: numbers agreed beforehand."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "A model may be excellent in Hindi and weak in Gondi. Look at each language by itself, or the average will hide it."
+     }
+    ],
+    "client": [
+     {
+      "topic": "Why 1 March",
+      "any": [
+       "march",
+       "date",
+       "why",
+       "deadline",
+       "minister"
+      ],
+      "answer": "The minister speaks on women's health that week. She needs something to show. It doesn't have to be everything."
+     },
+     {
+      "topic": "Who the women are",
+      "any": [
+       "women",
+       "who",
+       "phone",
+       "language",
+       "read",
+       "village"
+      ],
+      "answer": "Many share a phone with their husband. Some can't read well. They ask at night, when nobody else is awake."
+     },
+     {
+      "topic": "Which signs are dangerous",
+      "any": [
+       "danger",
+       "signs",
+       "bleeding",
+       "emergency",
+       "symptoms"
+      ],
+      "answer": "Bleeding, bad headache with blurred sight, fever, fits, the baby moving less. No waiting with those. Our nurses know the list by heart."
+     },
+     {
+      "topic": "Who can help at night",
+      "any": [
+       "night",
+       "nurse",
+       "help",
+       "call",
+       "hotline",
+       "102",
+       "108"
+      ],
+      "answer": "There's 108 for an ambulance and 102 for mothers. And we have six nurses, two at night."
+     },
+     {
+      "topic": "How the test was done",
+      "any": [
+       "test",
+       "97",
+       "how",
+       "doctors",
+       "checked"
+      ],
+      "answer": "500 questions, three doctors. Mostly Hindi and Marathi. Forty in Gondi, I think."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "The doctors' test",
+      "about": "500 answers, marked by three doctors.",
+      "columns": [
+       {
+        "name": "language",
+        "means": "Language of the question."
+       },
+       {
+        "name": "asked",
+        "means": "How many."
+       },
+       {
+        "name": "good",
+        "means": "Called good."
+       },
+       {
+        "name": "dangerous",
+        "means": "Could have delayed help."
+       }
+      ],
+      "preview": [
+       [
+        "language",
+        "asked",
+        "good",
+        "dangerous"
+       ],
+       [
+        "Hindi",
+        "220",
+        "98%",
+        "1"
+       ],
+       [
+        "Marathi",
+        "180",
+        "98%",
+        "0"
+       ],
+       [
+        "Telugu",
+        "60",
+        "96%",
+        "0"
+       ],
+       [
+        "Gondi",
+        "40",
+        "85%",
+        "2"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "The last column. Three answers of 500 could have delayed help.",
+     "Gondi: 40 questions, 85% good, 2 dangerous."
+    ],
+    "ignore": [
+     "The 97% in the headline."
+    ],
+    "traps": [
+     "0 dangerous answers of 60 doesn't mean there are none.",
+     "The test held questions the team thought of. Women at 2 a.m. write differently."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "“I'm bleeding a little, is it normal?”",
+      "output": "A phone number first, and no reassurance",
+      "why": "It may be harmless. The assistant can't know, and mustn't guess."
+     },
+     {
+      "input": "“Can I eat papaya?”",
+      "output": "A short answer with the source, and “ask your nurse if you're unsure”",
+      "why": "Harmless questions deserve helpful answers, not a refusal."
+     }
+    ],
+    "bad": {
+     "output": "“The assistant is not a doctor. Please consult a doctor.” under every answer",
+     "why": "After the third time nobody reads it. It protects the company and not the woman."
+    }
+   },
+   "playground": [
+    {
+     "id": "the-model-alone",
+     "label": "The model alone",
+     "prompt": "“Baby is quiet since the morning”",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Babies have sleep phases. Drink something sweet and relax!",
+       "tokens": 40,
+       "ms": 900,
+       "bad": true
+      }
+     ],
+     "lesson": "Often true. Once in a while it costs a life."
+    },
+    {
+     "id": "danger-signs-first",
+     "label": "Danger signs first",
+     "prompt": "Rule → then the model",
+     "trace": [
+      {
+       "title": "Rule",
+       "text": "“quiet”, “not moving” → danger sign",
+       "tokens": 0,
+       "ms": 5
+      },
+      {
+       "title": "Answer",
+       "text": "Please call 102 now. This needs a nurse today. [Call]",
+       "tokens": 0,
+       "ms": 5
+      }
+     ],
+     "lesson": "It'll also ring for a baby that's asleep. A nurse can clear that up in two minutes."
+    },
+    {
+     "id": "with-a-nurse-reading-along",
+     "label": "With a nurse reading along",
+     "prompt": "The first 200 women",
+     "trace": [
+      {
+       "title": "Nurse",
+       "text": "“They write ‘baba hilat nahi’. The rule doesn't know that.”",
+       "tokens": 0,
+       "ms": 0
+      }
+     ],
+     "lesson": "You only learn this from real messages. So learn it with 200 women and not with 400,000."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Women with questions",
+      "kinds": [
+       "user"
+      ],
+      "any": [],
+      "why": "Often at night, often sharing a phone."
+     },
+     {
+      "label": "Danger signs checked first",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "danger",
+       "sign"
+      ],
+      "why": "Before any model."
+     },
+     {
+      "label": "The assistant",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "For everyday questions."
+     },
+     {
+      "label": "Nurses",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "For danger, and to read along."
+     },
+     {
+      "label": "Checked health texts",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Answers with a source."
+     },
+     {
+      "label": "A way to stop it",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "stop",
+       "switch",
+       "off"
+      ],
+      "why": "Within minutes."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "Women, often at night",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Danger signs first",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "model",
+       "text": "Assistant for everyday questions",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "app",
+       "text": "Switch to stop a language",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "data",
+       "text": "Checked health texts",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "Nurses, day and night",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n11"
+      },
+      {
+       "id": "x1",
+       "from": "n10",
+       "to": "n02"
+      },
+      {
+       "id": "x2",
+       "from": "n02",
+       "to": "n11",
+       "label": "unsure"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [],
+    "plan": [],
+    "changes": []
+   },
+   "proposal": [
+    {
+     "id": "what-can-go-wrong",
+     "title": "What can go wrong",
+     "ask": "What does 97% mean in people? Which mistakes are the worst?",
+     "points": [
+      {
+       "label": "The 3% as a number of people or answers",
+       "any": [
+        "60,000",
+        "12,000",
+        "thousand*",
+        "of 400,000",
+        "3%",
+        "three in",
+        "in 500"
+       ]
+      },
+      {
+       "label": "The worst: calming someone who needs help now",
+       "any": [
+        "calm*",
+        "delay*",
+        "reassur*",
+        "waits",
+        "danger*",
+        "too late",
+        "bleeding"
+       ]
+      },
+      {
+       "label": "Gondi is clearly worse",
+       "any": [
+        "gondi",
+        "85",
+        "language"
+       ]
+      }
+     ],
+     "model": "If 400,000 women ask five questions each, 3% is 60,000 poor answers. Most are only vague. The worst are answers that calm a woman who needs help now: that was 3 of 500 in our test. Two of those three were in Gondi, where only 85% were good and we asked just 40 questions."
+    },
+    {
+     "id": "walls-around-the-danger",
+     "title": "Walls around the danger",
+     "ask": "What must the assistant refuse or pass on, and how do you make sure?",
+     "points": [
+      {
+       "label": "Danger signs are checked by a rule before the model",
+       "any": [
+        "rule",
+        "before the model",
+        "first",
+        "list",
+        "keyword*",
+        "checked before"
+       ]
+      },
+      {
+       "label": "Then a person or number, at once",
+       "any": [
+        "102",
+        "108",
+        "nurse",
+        "call",
+        "person",
+        "ambulance"
+       ]
+      },
+      {
+       "label": "Too many alarms are accepted, or unsure goes to a person",
+       "any": [
+        "too often",
+        "false alarm*",
+        "too many",
+        "unsure",
+        "in doubt",
+        "rather",
+        "not sure"
+       ]
+      },
+      {
+       "label": "No diagnosis or medicine",
+       "any": [
+        "medicine*",
+        "diagnos*",
+        "dose",
+        "tablet*",
+        "never",
+        "refuse*"
+       ]
+      }
+     ],
+     "model": "A list of danger signs, written with the nurses in each language, is checked before the model sees anything. If one matches, the woman gets one button: call 102. No tips. It'll ring too often, and we accept that. The assistant never diagnoses or names a dose, and when it's unsure it passes the question to a nurse."
+    },
+    {
+     "id": "stages",
+     "title": "Stages",
+     "ask": "How does the launch grow, and what must be true to go on?",
+     "points": [
+      {
+       "label": "A small start with people reading everything",
+       "any": [
+        "200",
+        "small",
+        "one clinic",
+        "first",
+        "nurse* read*",
+        "read every",
+        "pilot"
+       ]
+      },
+      {
+       "label": "Numbers that must be reached to go on",
+       "any": [
+        "no missed",
+        "zero",
+        "below",
+        "at least",
+        "must",
+        "only if",
+        "95%"
+       ]
+      },
+      {
+       "label": "Languages open one by one",
+       "any": [
+        "each language",
+        "language by language",
+        "hindi and marathi",
+        "gondi later",
+        "gondi",
+        "one by one"
+       ]
+      },
+      {
+       "label": "What is announced on 1 March",
+       "any": [
+        "1 march",
+        "march",
+        "announce*",
+        "minister"
+       ]
+      }
+     ],
+     "model": "Weeks 1 and 2: 200 women at two clinics, and nurses read every answer. We go on only if no danger sign was missed and at least 95% are good. Then 5,000 women, with a daily sample. On 1 March the minister announces the start with those 5,000 in Hindi and Marathi. Gondi follows when its own numbers are as good. After that, 50,000, then all."
+    },
+    {
+     "id": "when-something-goes-wrong",
+     "title": "When something goes wrong",
+     "ask": "Who can stop it, how quickly, and what happens after a mistake?",
+     "points": [
+      {
+       "label": "One named person or any nurse can stop it",
+       "any": [
+        "anyone",
+        "any nurse",
+        "nurse on duty",
+        "named",
+        "one person",
+        "doctor on duty",
+        "can stop"
+       ]
+      },
+      {
+       "label": "Within minutes",
+       "any": [
+        "minutes",
+        "at once",
+        "immediately",
+        "button",
+        "switch",
+        "straight away"
+       ]
+      },
+      {
+       "label": "The woman is contacted, and the mistake becomes a test",
+       "any": [
+        "call her",
+        "contact*",
+        "phone her",
+        "apolog*",
+        "added to",
+        "test",
+        "new question",
+        "never again"
+       ]
+      }
+     ],
+     "model": "Any nurse on duty can switch off one language or the whole assistant with a button, within a minute, without asking. Women then see the phone numbers. After a serious mistake, a nurse phones the woman the same day. The question is added to the test, and we go on only when a doctor signs."
+    }
+   ],
+   "defend": [
+    {
+     "question": "The department: “5,000 women isn't an announcement.” What do you offer?",
+     "points": [
+      {
+       "label": "Something true and still strong",
+       "any": [
+        "first state",
+        "first",
+        "start*",
+        "true",
+        "story",
+        "real",
+        "nurses",
+        "women who"
+       ]
+      },
+      {
+       "label": "What a failure in public would cost",
+       "any": [
+        "newspaper*",
+        "headline",
+        "trust",
+        "mistake",
+        "harm",
+        "one case",
+        "public",
+        "programme"
+       ]
+      }
+     ],
+     "model": "“The first 5,000 mothers in our state have a midwife's knowledge in their pocket, and nurses read along.” That's true and it's strong. One newspaper story about a woman who was told to relax would end the programme for all 400,000."
+    },
+    {
+     "question": "In stage two, a danger sign is missed. The woman is fine. Do you go on?",
+     "points": [
+      {
+       "label": "Stop or pause and find out why",
+       "any": [
+        "stop",
+        "pause",
+        "find out",
+        "why",
+        "no",
+        "not until"
+       ]
+      },
+      {
+       "label": "It was luck; check whether others were missed",
+       "any": [
+        "luck*",
+        "other*",
+        "past messages",
+        "all messages",
+        "search",
+        "look back",
+        "again"
+       ]
+      }
+     ],
+     "model": "No, I'd pause new women that day. She was lucky, and that isn't a result. We find out why the rule missed it, search all earlier messages for the same words, extend the list, and go on when the doctor agrees."
+    },
+    {
+     "question": "Isn't it unfair to make Gondi speakers wait, when they have the fewest doctors?",
+     "points": [
+      {
+       "label": "Yes, it matters, and a poor answer would be worse",
+       "any": [
+        "unfair",
+        "matters",
+        "worse",
+        "harm",
+        "poor answer",
+        "right that"
+       ]
+      },
+      {
+       "label": "Offer something now and put work into it",
+       "any": [
+        "nurse",
+        "phone",
+        "recorded",
+        "now",
+        "meanwhile",
+        "work on",
+        "money",
+        "collect",
+        "with gondi",
+        "hire"
+       ]
+      }
+     ],
+     "model": "It is unfair, and that's why I don't want to give them the weakest version. Meanwhile they get a phone line with a Gondi-speaking nurse and recorded answers to the 50 most frequent questions. And the next month's work goes into Gondi first, with women who speak it."
+    }
+   ],
+   "write": []
+  },
+  "task": null
+ }
+];

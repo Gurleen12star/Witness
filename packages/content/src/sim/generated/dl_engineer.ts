@@ -263,19 +263,19 @@ export const SIMS: PublicSim[] = [
      "trace": [
       {
        "title": "Epoch 1",
-       "text": "loss 0.66",
+       "text": "loss 0.56",
        "tokens": 0,
        "ms": 30
       },
       {
        "title": "Epoch 20",
-       "text": "loss 0.21",
+       "text": "loss 0.01",
        "tokens": 0,
        "ms": 30
       },
       {
        "title": "Epoch 60",
-       "text": "loss 0.09",
+       "text": "loss 0.00",
        "tokens": 0,
        "ms": 30
       }

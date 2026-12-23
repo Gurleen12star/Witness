@@ -2,4 +2,1808 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-next-word",
+   "role": "llm_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "The Bot That Repeats Itself",
+   "company": "Kahani Ghar",
+   "hook": "A story writer says “the river the river the river”. Write the part that picks each next word: temperature, top-k, top-p and a cure for loops.",
+   "skills": [
+    "sampling",
+    "softmax",
+    "top-p",
+    "decoding"
+   ],
+   "question": {
+    "story": [
+     "**Kahani Ghar** makes bedtime stories in eight languages. Its model is good, but its output isn't: at a low temperature it loops, at a high one a prince eats a carburettor.",
+     "The team changed settings at random for a month. Nobody knew that `top_p=0.9` was being applied **before** the temperature, so the two fought each other.",
+     "You write `decode.py`: the small, exact piece of code between the model's scores and the next word."
+    ],
+    "goals": [
+     "Settings do what their names say, in a fixed order.",
+     "Stories vary, and never fall into a loop."
+    ],
+    "must": [
+     "`softmax(scores, temperature)` returns chances that add up to 1 and never overflows. A temperature of 0 gives the best word a chance of 1 (the first one, when several are equal).",
+     "`penalise(scores, used, penalty)` makes words that were already used less likely: a positive score is **divided** by the penalty, a negative one **multiplied**. It returns a new list.",
+     "`keep_top_k(chances, k)` and `keep_top_p(chances, p)` set all other chances to 0 and rescale the rest to add up to 1. Top-p keeps the most likely words until their sum **reaches** p, and always at least one. For equal chances, the lower index comes first.",
+     "`pick(chances, draw)` returns the index chosen by a number `draw` from 0 up to 1, going through the words in order.",
+     "`next_word(scores, used, settings, draw)` applies them in this order: penalty, temperature, top-k, top-p, pick. Settings may leave any of `penalty`, `temperature`, `top_k` and `top_p` out."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "From scores to chances"
+     },
+     {
+      "type": "formula",
+      "text": "chance = e^(score / T) / Σ e^(score / T)"
+     },
+     {
+      "type": "p",
+      "text": "The model gives a score for every word. Softmax turns scores into chances. T below 1 makes the best word stand out, T above 1 evens things out."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "e^1000 is too large for a computer. Subtract the largest score from all of them first: the chances stay the same and nothing overflows."
+     },
+     {
+      "type": "h",
+      "text": "Cutting the silly tail"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Top-k** keeps the k best words, always k.",
+       "**Top-p** keeps as many as it needs to reach a share such as 0.9. After “Once upon a” that's one word; after “She opened the” it's hundreds."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Why a penalty divides and multiplies"
+     },
+     {
+      "type": "p",
+      "text": "Dividing 4 by 1.3 gives 3.1: less likely. But dividing −4 by 1.3 gives −3.1: **more** likely! So negative scores are multiplied."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What readers complain about",
+      "any": [
+       "complain",
+       "loop",
+       "repeat",
+       "wrong",
+       "readers",
+       "parents"
+      ],
+      "answer": "“The river the river the river.” A child laughed for ten minutes, and the mother cancelled."
+     },
+     {
+      "topic": "How varied stories should be",
+      "any": [
+       "vary",
+       "different",
+       "same",
+       "creative",
+       "boring"
+      ],
+      "answer": "The same child asks for the same story every night, and wants it a little different. But not a carburettor."
+     },
+     {
+      "topic": "Testing",
+      "any": [
+       "test",
+       "repeat",
+       "same result",
+       "check",
+       "reproduce"
+      ],
+      "answer": "If I give you the same dice roll, I want the same word. Otherwise we can't test anything."
+     },
+     {
+      "topic": "Speed",
+      "any": [
+       "fast",
+       "speed",
+       "slow",
+       "cost"
+      ],
+      "answer": "This runs for every word, so nothing heavy, please."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/steps.json",
+      "about": "Three moments from a real story, with the model's scores.",
+      "columns": [
+       {
+        "name": "words",
+        "means": "Six candidate words."
+       },
+       {
+        "name": "scores",
+        "means": "The model's scores for them."
+       },
+       {
+        "name": "used",
+        "means": "Which ones the story has used already."
+       }
+      ],
+      "preview": [
+       [
+        "after",
+        "best words",
+        "scores"
+       ],
+       [
+        "Once upon a",
+        "time, river, day",
+        "9.1, 2.0, 1.4"
+       ],
+       [
+        "She opened the",
+        "door, box, letter",
+        "3.2, 3.0, 2.9"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "How far apart the scores are. That decides how many words top-p keeps."
+    ],
+    "ignore": [
+     "The absolute size of the scores: 102 and 101 mean the same as 2 and 1."
+    ],
+    "traps": [
+     "Negative scores and the penalty.",
+     "Adding up floating point numbers: 0.6 + 0.3 is a hair below 0.9.",
+     "`draw` can be 0.9999999 while the chances add up to 0.9999998."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "chances 0.5, 0.3, 0.15, 0.05 with top_p 0.8",
+      "output": "0.625, 0.375, 0, 0",
+      "why": "0.5 + 0.3 reaches 0.8. The two are rescaled to add up to 1."
+     },
+     {
+      "input": "scores 2 and −1, both used, penalty 2",
+      "output": "1 and −2",
+      "why": "Both became less likely."
+     }
+    ],
+    "bad": {
+     "output": "scores[i] / penalty for every used word",
+     "why": "A word at −4 rises to −2 and is suddenly more likely than before. The loop gets worse for unlikely words."
+    }
+   },
+   "playground": [
+    {
+     "id": "temperature-0",
+     "label": "Temperature 0",
+     "prompt": "Always the best word",
+     "trace": [
+      {
+       "title": "Story",
+       "text": "She went to the river. The river was a river by the river",
+       "tokens": 14,
+       "ms": 200,
+       "bad": true
+      }
+     ],
+     "lesson": "Each “river” makes the next “river” more likely. It can't get out by itself."
+    },
+    {
+     "id": "temperature-1-8",
+     "label": "Temperature 1.8",
+     "prompt": "Very flat",
+     "trace": [
+      {
+       "title": "Story",
+       "text": "She opened the carburettor and thanked its Tuesday",
+       "tokens": 9,
+       "ms": 200,
+       "bad": true
+      }
+     ],
+     "lesson": "Each silly word is unlikely, but there are thousands of them."
+    },
+    {
+     "id": "penalty-1-2-temperature-0-8-top-p-0-9",
+     "label": "Penalty 1.2, temperature 0.8, top-p 0.9",
+     "prompt": "All in the right order",
+     "trace": [
+      {
+       "title": "Story",
+       "text": "She opened the letter. Inside lay a dry leaf and a key.",
+       "tokens": 13,
+       "ms": 210
+      }
+     ],
+     "lesson": "Varied, sensible, and no loop."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "The model and its scores",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Where the numbers come from."
+     },
+     {
+      "label": "The words used so far",
+      "kinds": [
+       "memory",
+       "data"
+      ],
+      "any": [],
+      "why": "The penalty needs them."
+     },
+     {
+      "label": "Settings applied in a fixed order",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "temperature",
+       "top",
+       "penalty"
+      ],
+      "why": "The order changes the result."
+     },
+     {
+      "label": "One word picked by a dice roll",
+      "kinds": [
+       "app",
+       "tool"
+      ],
+      "any": [
+       "pick",
+       "dice",
+       "draw",
+       "sample"
+      ],
+      "why": "Passed in, so tests can repeat it."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "model",
+       "text": "Scores for every word",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Penalty, temperature, top-k, top-p",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Pick by a dice roll",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "The story so far",
+       "x": 700,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n03",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "softmax",
+       "overflow",
+       "huge",
+       "temperature"
+      ],
+      "answer": "Use `math.exp((score - best) / temperature)`. With a temperature of 0, give the best word a chance of 1."
+     },
+     {
+      "any": [
+       "penalty",
+       "negative",
+       "divide"
+      ],
+      "answer": "Positive scores are divided and negative ones multiplied, so both fall."
+     },
+     {
+      "any": [
+       "top-p",
+       "nucleus",
+       "reach"
+      ],
+      "answer": "Add words from the most likely down, and stop once the sum reaches p. The word that crosses the line is kept."
+     },
+     {
+      "any": [
+       "pick",
+       "draw",
+       "random"
+      ],
+      "answer": "Add up the chances in order. The first word where the sum passes the draw is chosen."
+     },
+     {
+      "any": [
+       "order",
+       "settings"
+      ],
+      "answer": "Penalty, temperature, top-k, top-p, pick. Use `settings.get` for the ones that may be missing."
+     }
+    ],
+    "plan": [
+     "Write a safe softmax with a special case for 0.",
+     "Write the penalty for both signs, on a copy.",
+     "Write one ranking helper and one rescaling helper, and build top-k and top-p from them.",
+     "Write `pick` with a safe ending.",
+     "Join them in the promised order."
+    ],
+    "changes": [
+     {
+      "id": "make-softmax-safe",
+      "file": "decode.py",
+      "title": "Make softmax safe",
+      "within": "softmax",
+      "replaces": [
+       "# Your turn: safe for huge scores, and for a temperature of 0.",
+       "return [1 / len(scores)] * len(scores)"
+      ],
+      "code": "\n    best = max(scores)\n    if temperature <= 0:\n        first = scores.index(best)\n        return [1.0 if i == first else 0.0 for i in range(len(scores))]\n    weights = [math.exp((score - best) / temperature) for score in scores]\n    total = sum(weights)\n    return [weight / total for weight in weights]\n",
+      "note": "Subtracts the best score so nothing overflows, and handles a temperature of 0."
+     },
+     {
+      "id": "penalise-used-words",
+      "file": "decode.py",
+      "title": "Penalise used words",
+      "within": "penalise",
+      "replaces": [
+       "return scores"
+      ],
+      "code": "\n    return [score / penalty if i in used else score for i, score in enumerate(scores)]\n",
+      "note": "Divides the score of every used word by the penalty.",
+      "flaw": "Dividing a negative score brings it closer to 0, so unlikely words that were used become **more** likely."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why pass the dice roll in instead of calling random() inside?",
+     "points": [
+      {
+       "label": "The same roll gives the same word, so it can be tested",
+       "any": [
+        "test*",
+        "same",
+        "repeat*",
+        "reproduc*",
+        "predictable"
+       ]
+      },
+      {
+       "label": "Bugs can be replayed",
+       "any": [
+        "replay*",
+        "bug*",
+        "debug*",
+        "find",
+        "again",
+        "seed"
+       ]
+      }
+     ],
+     "model": "With the roll passed in, the same input always gives the same word, so I can test every rule exactly. When a parent reports a strange story, we can replay it with the same rolls and find the bug."
+    },
+    {
+     "question": "When does top-p behave better than top-k?",
+     "points": [
+      {
+       "label": "The number of sensible words changes from place to place",
+       "any": [
+        "changes",
+        "varies",
+        "one word",
+        "sometimes",
+        "different number",
+        "hundreds",
+        "adapt*"
+       ]
+      },
+      {
+       "label": "Top-k keeps too many or too few",
+       "any": [
+        "too many",
+        "too few",
+        "always k",
+        "fixed",
+        "silly"
+       ]
+      }
+     ],
+     "model": "After “Once upon a” only one word makes sense, and after “She opened the” hundreds do. Top-p adapts to that. Top-k always keeps the same number, so it keeps silly words in the first case and drops good ones in the second."
+    },
+    {
+     "question": "The stories still repeat whole sentences every few hundred words. What next?",
+     "points": [
+      {
+       "label": "Penalise repeated phrases, not only words",
+       "any": [
+        "phrase*",
+        "n-gram",
+        "sentence*",
+        "three words",
+        "sequence",
+        "several words"
+       ]
+      },
+      {
+       "label": "Or look at the training data or the prompt",
+       "any": [
+        "training",
+        "prompt",
+        "data",
+        "model",
+        "duplicate*",
+        "fine-tun*"
+       ]
+      }
+     ],
+     "model": "I'd stop repeated phrases: if the last three words appeared before, lower the word that followed them. If that isn't enough, the cause may be repeated text in the training data, which no decoding trick repairs."
+    }
+   ],
+   "write": [
+    "decode.py"
+   ]
+  },
+  "task": {
+   "id": "sim-next-word",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "The Bot That Repeats Itself",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Kahani Ghar** makes bedtime stories in eight languages. Its model is good, but its output isn't: at a low temperature it loops, at a high one a prince eats a carburettor."
+    },
+    {
+     "type": "p",
+     "text": "The team changed settings at random for a month. Nobody knew that `top_p=0.9` was being applied **before** the temperature, so the two fought each other."
+    },
+    {
+     "type": "p",
+     "text": "You write `decode.py`: the small, exact piece of code between the model's scores and the next word."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`softmax(scores, temperature)` returns chances that add up to 1 and never overflows. A temperature of 0 gives the best word a chance of 1 (the first one, when several are equal).",
+      "`penalise(scores, used, penalty)` makes words that were already used less likely: a positive score is **divided** by the penalty, a negative one **multiplied**. It returns a new list.",
+      "`keep_top_k(chances, k)` and `keep_top_p(chances, p)` set all other chances to 0 and rescale the rest to add up to 1. Top-p keeps the most likely words until their sum **reaches** p, and always at least one. For equal chances, the lower index comes first.",
+      "`pick(chances, draw)` returns the index chosen by a number `draw` from 0 up to 1, going through the words in order.",
+      "`next_word(scores, used, settings, draw)` applies them in this order: penalty, temperature, top-k, top-p, pick. Settings may leave any of `penalty`, `temperature`, `top_k` and `top_p` out."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "chances 0.5, 0.3, 0.15, 0.05 with top_p 0.8",
+     "output": "0.625, 0.375, 0, 0",
+     "explanation": "0.5 + 0.3 reaches 0.8. The two are rescaled to add up to 1."
+    },
+    {
+     "input": "scores 2 and −1, both used, penalty 2",
+     "output": "1 and −2",
+     "explanation": "Both became less likely."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Picks the next word at three moments of a story. Press Run.\"\"\"\nimport json\nimport random\n\nfrom decode import keep_top_k, keep_top_p, next_word, penalise, pick, softmax\n\nwith open(\"data/steps.json\", encoding=\"utf-8\") as handle:\n    STEPS = json.load(handle)\n\nif __name__ == \"__main__\":\n    settings = {\"penalty\": 1.2, \"temperature\": 0.8, \"top_p\": 0.9}\n    for step in STEPS:\n        chosen = [step[\"words\"][next_word(step[\"scores\"], step[\"used\"], settings, random.random())] for _ in range(8)]\n        print(step[\"after\"], \"->\", \", \".join(chosen))\n",
+    "decode.py": "\"\"\"From the model's scores to the next word.\"\"\"\nimport math\n\n\ndef softmax(scores, temperature=1.0):\n    # Your turn: safe for huge scores, and for a temperature of 0.\n    return [1 / len(scores)] * len(scores)\n\n\ndef penalise(scores, used, penalty):\n    return scores\n\n\ndef keep_top_k(chances, k):\n    return chances\n\n\ndef keep_top_p(chances, p):\n    return chances\n\n\ndef pick(chances, draw):\n    return 0\n\n\ndef next_word(scores, used, settings, draw):\n    return pick(softmax(scores), draw)\n",
+    "data/steps.json": "[\n  {\"after\": \"Once upon a\", \"words\": [\"time\", \"river\", \"day\", \"king\", \"bus\", \"tax\"], \"scores\": [9.1, 2.0, 1.4, 1.1, -2.0, -4.0], \"used\": []},\n  {\"after\": \"She opened the\", \"words\": [\"door\", \"box\", \"letter\", \"river\", \"window\", \"tax\"], \"scores\": [3.2, 3.0, 2.9, 2.6, 2.4, -3.0], \"used\": [3]},\n  {\"after\": \"They sat by the\", \"words\": [\"river\", \"fire\", \"tree\", \"door\", \"road\", \"tax\"], \"scores\": [5.0, 4.4, 4.1, 2.0, 2.2, -1.0], \"used\": [0, 3, 5]}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Scores become chances, even huge ones",
+     "test": "expect_close(softmax([2, 1]), [0.731058, 0.268941], tol=1e-5)\nexpect_close(softmax([1002, 1001]), softmax([2, 1]))\n"
+    },
+    {
+     "kind": "py",
+     "label": "Top-p keeps what it needs and rescales",
+     "test": "expect_close(keep_top_p([0.5, 0.3, 0.15, 0.05], 0.8), [0.625, 0.375, 0, 0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The dice roll decides",
+     "test": "expect_equal([pick([0.2, 0.5, 0.3], d) for d in (0, 0.19, 0.2, 0.69, 0.7, 0.99)], [0, 0, 1, 1, 2, 2])\n"
+    }
+   ],
+   "hints": [
+    "Subtract the best score before you use `math.exp`. Handle a temperature of 0 first, so you never divide by it.",
+    "Write one helper that ranks indices by minus the chance and then by index, and one that zeroes the rest and rescales.",
+    "In `pick`, walk through the words and add up the chances until the draw is passed. What if rounding means it never is?"
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "sampling",
+    "softmax",
+    "top-p",
+    "decoding"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-fair-tokens",
+   "role": "llm_engineer",
+   "difficulty": "medium",
+   "minutes": 80,
+   "title": "A Tokenizer That's Fair to Marathi",
+   "company": "Bhasha Kosh",
+   "hook": "The same sentence costs five times more in Marathi. Train a byte-level tokenizer that never fails, and measure the gap.",
+   "skills": [
+    "byte-pair encoding",
+    "unicode",
+    "round trips",
+    "fairness"
+   ],
+   "question": {
+    "story": [
+     "**Bhasha Kosh** gives schools an AI tutor. The bill for Marathi schools is five times the bill for English ones, for the same lessons. The tutor also forgets earlier in Marathi, because its memory fills up sooner.",
+     "The cause is the tokenizer: it was trained on English, so Marathi falls into tiny pieces. The last attempt to replace it lost characters: `ि` disappeared from 3% of pages.",
+     "You write `tokenizer.py`: byte-level BPE. It can represent **any** text exactly, and it can be trained on the languages the children speak."
+    ],
+    "goals": [
+     "What goes in comes out, character for character, in every language.",
+     "One number shows how unequal the languages are."
+    ],
+    "must": [
+     "`train(texts, merges)` returns the list of learned pairs, in order. It starts from UTF-8 **bytes** (0 to 255); new tokens are numbered 256, 257, … The most frequent neighbouring pair is merged first; for equal counts, the **smaller** pair. It stops early when no pair appears at least twice. Pairs never cross from one text into the next.",
+     "Overlaps aren't counted twice: in `aaa` the pair `aa` is there **once**.",
+     "`encode(text, pairs)` applies the merges in the order they were learned.",
+     "`decode(tokens, pairs)` gives the text back exactly. Bytes that don't form valid text become `�`, without an error.",
+     "`fairness(samples, pairs)` takes `{language: text}` and returns `{language: tokens per character}`, rounded to 2 decimals, and 0.0 for an empty text."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Why bytes?"
+     },
+     {
+      "type": "p",
+      "text": "A tokenizer that knows letters fails on the first letter it doesn't know. Every text in the world is already a row of bytes from 0 to 255. Start there and nothing is ever unknown: not Marathi, not an emoji."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "list(\"a\".encode())     # [97]\nlist(\"मी\".encode())    # [224, 164, 174, 224, 165, 128]",
+      "caption": "One English letter is 1 byte. One Devanagari sign is 3"
+     },
+     {
+      "type": "p",
+      "text": "So before any merging, Marathi already needs three times as many pieces. Merges learned from Marathi text win that back; merges learned from English don't."
+     },
+     {
+      "type": "h",
+      "text": "Training"
+     },
+     {
+      "type": "list",
+      "items": [
+       "Count every pair of neighbours.",
+       "Merge the most frequent one everywhere into a new token.",
+       "Repeat."
+      ],
+      "ordered": true
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "A pair can be inside a character: half of a Devanagari sign is not text. That's normal. Only the **whole** sequence has to decode."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What broke last time",
+      "any": [
+       "broke",
+       "lost",
+       "last time",
+       "missing",
+       "wrong"
+      ],
+      "answer": "Vowel signs vanished. “ि” simply wasn't there any more. A teacher found it, not us."
+     },
+     {
+      "topic": "Which languages",
+      "any": [
+       "language",
+       "which",
+       "hindi",
+       "marathi",
+       "tamil",
+       "english"
+      ],
+      "answer": "Marathi, Hindi, Tamil and English today. Santali next year. Don't build in a list."
+     },
+     {
+      "topic": "What fair means",
+      "any": [
+       "fair",
+       "equal",
+       "bill",
+       "cost",
+       "same"
+      ],
+      "answer": "A lesson should cost about the same in any language. It'll never be equal, but five times isn't right."
+     },
+     {
+      "topic": "Changing it later",
+      "any": [
+       "change",
+       "later",
+       "new version",
+       "old"
+      ],
+      "answer": "Once a model is trained with a tokenizer, they're married. So it must be right the first time."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/lessons.json",
+      "about": "The same lesson in four languages.",
+      "columns": [
+       {
+        "name": "english",
+        "means": "Plain letters: 1 byte each."
+       },
+       {
+        "name": "marathi",
+        "means": "Devanagari: 3 bytes for each sign."
+       },
+       {
+        "name": "tamil",
+        "means": "Another script, also 3 bytes."
+       }
+      ],
+      "preview": [
+       [
+        "language",
+        "text begins",
+        "characters",
+        "bytes"
+       ],
+       [
+        "english",
+        "Plants make their food…",
+        "58",
+        "58"
+       ],
+       [
+        "marathi",
+        "झाडे आपले अन्न…",
+        "51",
+        "139"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Bytes against characters, for each language."
+    ],
+    "ignore": [
+     "What the lesson says. Only its pieces matter here."
+    ],
+    "traps": [
+     "`aaa` holds one mergeable pair of `aa`, not two.",
+     "Ties. Without a rule, two computers train two different tokenizers."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "train([\"abab\"], 2)",
+      "output": "[(97, 98)]",
+      "why": "ab appears twice and becomes 256. Then (256, 256) appears only once, so it stops."
+     },
+     {
+      "input": "decode([255], [])",
+      "output": "“�”",
+      "why": "One broken byte isn't text, and it isn't a reason to crash."
+     }
+    ],
+    "bad": {
+     "output": "text.encode(\"ascii\", \"ignore\")",
+     "why": "No error, and every Marathi letter is silently gone. This is how “ि” was lost."
+    }
+   },
+   "playground": [
+    {
+     "id": "trained-on-english-only",
+     "label": "Trained on English only",
+     "prompt": "2,000 merges from English lessons",
+     "trace": [
+      {
+       "title": "English",
+       "text": "0.28 tokens per character",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Marathi",
+       "text": "1.61 tokens per character",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Almost six times as many. Each one is paid for and takes up memory."
+    },
+    {
+     "id": "trained-on-all-four-languages",
+     "label": "Trained on all four languages",
+     "prompt": "2,000 merges from equal parts",
+     "trace": [
+      {
+       "title": "English",
+       "text": "0.34",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "Marathi",
+       "text": "0.52",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "English pays a little more and Marathi a third as much."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Texts in every language",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "What it learns from decides who it's fair to."
+     },
+     {
+      "label": "Bytes as the start",
+      "kinds": [
+       "app",
+       "check"
+      ],
+      "any": [
+       "byte"
+      ],
+      "why": "So nothing is ever unknown."
+     },
+     {
+      "label": "A training loop of merges",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "merge",
+       "train"
+      ],
+      "why": "The learned pairs."
+     },
+     {
+      "label": "A round-trip check",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "round",
+       "decode",
+       "same"
+      ],
+      "why": "What goes in must come out."
+     },
+     {
+      "label": "The model that reads the tokens",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Married to this tokenizer."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Lessons in four languages",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Text to bytes",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "Learn merges",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "check",
+       "text": "Decode gives the same text",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Tutor model",
+       "x": 920,
+       "y": 40
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "merge",
+       "overlap",
+       "replace"
+      ],
+      "answer": "Go through with an index: when the pair matches, add the new token and move on by 2, otherwise by 1."
+     },
+     {
+      "any": [
+       "count",
+       "pair",
+       "aaa"
+      ],
+      "answer": "Skip a pair of equal tokens when it overlaps the one just counted."
+     },
+     {
+      "any": [
+       "tie",
+       "equal",
+       "smaller"
+      ],
+      "answer": "Sort by minus the count, then by the pair itself. Tuples compare from the left."
+     },
+     {
+      "any": [
+       "decode",
+       "bytes",
+       "utf"
+      ],
+      "answer": "Join all bytes first, then `.decode(\"utf-8\", errors=\"replace\")` once."
+     },
+     {
+      "any": [
+       "fair",
+       "tokens per character"
+      ],
+      "answer": "Tokens divided by characters: `len(encode(text)) / len(text)`."
+     }
+    ],
+    "plan": [
+     "Write `merge` with an index.",
+     "Count pairs inside each text without overlaps.",
+     "Train: best pair, tie rule, merge, repeat, stop early.",
+     "Encode by replaying the merges, decode through a byte table.",
+     "Measure tokens per character for each language."
+    ],
+    "changes": [
+     {
+      "id": "write-the-merge",
+      "file": "tokenizer.py",
+      "title": "Write the merge",
+      "within": "merge",
+      "replaces": [
+       "# Your turn.",
+       "return list(tokens)"
+      ],
+      "code": "\n    out, i = [], 0\n    while i < len(tokens):\n        if i + 1 < len(tokens) and (tokens[i], tokens[i + 1]) == pair:\n            out.append(new)\n            i += 2\n        else:\n            out.append(tokens[i])\n            i += 1\n    return out\n",
+      "note": "Walks through once and replaces each pair from the left."
+     },
+     {
+      "id": "decode-token-by-token",
+      "file": "tokenizer.py",
+      "title": "Decode token by token",
+      "within": "decode",
+      "replaces": [
+       "return \"\""
+      ],
+      "code": "\n    table = [bytes([i]) for i in range(FIRST)]\n    for a, b in pairs:\n        table.append(table[a] + table[b])\n    return \"\".join(table[token].decode(\"utf-8\", errors=\"replace\") for token in tokens)\n",
+      "note": "Builds the bytes of every token and joins their text.",
+      "flaw": "It decodes each token by itself. A Devanagari sign split over two tokens becomes two broken characters, which is how the vowel signs were lost."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why start from bytes and not from letters?",
+     "points": [
+      {
+       "label": "No text is ever unknown",
+       "any": [
+        "unknown",
+        "any text",
+        "every language",
+        "emoji",
+        "never fail*",
+        "new letter*",
+        "santali"
+       ]
+      },
+      {
+       "label": "The start is only 256 tokens",
+       "any": [
+        "256",
+        "small",
+        "fixed"
+       ]
+      }
+     ],
+     "model": "Every text in any language is already bytes, so nothing is ever unknown: not Santali next year, not an emoji. And the starting set is always the same 256 tokens."
+    },
+    {
+     "question": "How would you choose the training text so it's fair?",
+     "points": [
+      {
+       "label": "Balance the languages instead of taking what's there",
+       "any": [
+        "balance*",
+        "equal",
+        "same amount",
+        "each language",
+        "weight*",
+        "share"
+       ]
+      },
+      {
+       "label": "Measure the tokens for each language and adjust",
+       "any": [
+        "measure*",
+        "tokens per",
+        "check",
+        "adjust",
+        "compare",
+        "cost"
+       ]
+      }
+     ],
+     "model": "The internet is mostly English, so I'd take an equal amount from each language instead of whatever is there. Then I'd measure tokens per character for each one and give more weight to the languages that still cost the most."
+    },
+    {
+     "question": "The model already exists. Can we simply swap in the new tokenizer?",
+     "points": [
+      {
+       "label": "No: the model learned what each token number means",
+       "any": [
+        "learned",
+        "numbers mean",
+        "token number*",
+        "means something else",
+        "no",
+        "married",
+        "embedding*"
+       ]
+      },
+      {
+       "label": "It needs new training or a careful extension",
+       "any": [
+        "train*",
+        "retrain",
+        "extend",
+        "add* token*",
+        "fine-tun*",
+        "new model"
+       ]
+      }
+     ],
+     "model": "No. The model learned a meaning for each token number, and in a new tokenizer number 5,000 is something else. We'd need to train again, or add new tokens to the old set and continue training so it learns them."
+    }
+   ],
+   "write": [
+    "tokenizer.py"
+   ]
+  },
+  "task": {
+   "id": "sim-fair-tokens",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "A Tokenizer That's Fair to Marathi",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Bhasha Kosh** gives schools an AI tutor. The bill for Marathi schools is five times the bill for English ones, for the same lessons. The tutor also forgets earlier in Marathi, because its memory fills up sooner."
+    },
+    {
+     "type": "p",
+     "text": "The cause is the tokenizer: it was trained on English, so Marathi falls into tiny pieces. The last attempt to replace it lost characters: `ि` disappeared from 3% of pages."
+    },
+    {
+     "type": "p",
+     "text": "You write `tokenizer.py`: byte-level BPE. It can represent **any** text exactly, and it can be trained on the languages the children speak."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`train(texts, merges)` returns the list of learned pairs, in order. It starts from UTF-8 **bytes** (0 to 255); new tokens are numbered 256, 257, … The most frequent neighbouring pair is merged first; for equal counts, the **smaller** pair. It stops early when no pair appears at least twice. Pairs never cross from one text into the next.",
+      "Overlaps aren't counted twice: in `aaa` the pair `aa` is there **once**.",
+      "`encode(text, pairs)` applies the merges in the order they were learned.",
+      "`decode(tokens, pairs)` gives the text back exactly. Bytes that don't form valid text become `�`, without an error.",
+      "`fairness(samples, pairs)` takes `{language: text}` and returns `{language: tokens per character}`, rounded to 2 decimals, and 0.0 for an empty text."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "train([\"abab\"], 2)",
+     "output": "[(97, 98)]",
+     "explanation": "ab appears twice and becomes 256. Then (256, 256) appears only once, so it stops."
+    },
+    {
+     "input": "decode([255], [])",
+     "output": "“�”",
+     "explanation": "One broken byte isn't text, and it isn't a reason to crash."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Trains two tokenizers and compares how fair they are. Press Run.\"\"\"\nimport json\n\nfrom tokenizer import decode, encode, fairness, train\n\nwith open(\"data/lessons.json\", encoding=\"utf-8\") as handle:\n    LESSONS = json.load(handle)\n\nif __name__ == \"__main__\":\n    english = train([LESSONS[\"english\"]] * 3, 60)\n    everyone = train(list(LESSONS.values()) * 2, 200)\n    print(\"English only :\", fairness(LESSONS, english))\n    print(\"All languages:\", fairness(LESSONS, everyone))\n    print(\"round trip:\", all(decode(encode(t, everyone), everyone) == t for t in LESSONS.values()))\n",
+    "tokenizer.py": "\"\"\"Byte-level byte-pair encoding: any text, in any language, there and back.\"\"\"\nfrom collections import Counter\n\nFIRST = 256  # tokens 0 to 255 are the bytes themselves\n\n\ndef merge(tokens, pair, new):\n    \"\"\"Every non-overlapping `pair` in tokens, from the left, replaced by `new`.\"\"\"\n    # Your turn.\n    return list(tokens)\n\n\ndef train(texts, merges):\n    return []\n\n\ndef encode(text, pairs):\n    return list(text.encode(\"utf-8\"))\n\n\ndef decode(tokens, pairs):\n    return \"\"\n\n\ndef fairness(samples, pairs):\n    return {}\n",
+    "data/lessons.json": "{\n \"english\": \"Plants make their food from light, water and air. The green leaf does the work.\",\n \"marathi\": \"झाडे आपले अन्न प्रकाश, पाणी आणि हवेपासून तयार करतात. हिरवे पान हे काम करते.\",\n \"hindi\": \"पौधे अपना भोजन प्रकाश, पानी और हवा से बनाते हैं. हरी पत्ती यह काम करती है.\",\n \"tamil\": \"தாவரங்கள் ஒளி, நீர், காற்று மூலம் உணவைத் தயாரிக்கின்றன. பச்சை இலை அந்த வேலையைச் செய்கிறது.\"\n}"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "The most frequent pair is merged first",
+     "test": "expect_equal(train([\"abab\"], 5), [(97, 98)])\nexpect_equal(encode(\"abab\", [(97, 98)]), [256, 256])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Every language survives the round trip",
+     "test": "pairs = train(list(LESSONS.values()), 80)\nfor language, text in LESSONS.items():\n    expect_equal(decode(encode(text, pairs), pairs), text, language)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Learning from everyone is fairer to Marathi",
+     "test": "only, everyone = train([LESSONS[\"english\"]] * 3, 60), train(list(LESSONS.values()) * 2, 200)\ncheck(fairness(LESSONS, everyone)[\"marathi\"] < fairness(LESSONS, only)[\"marathi\"] / 1.5, \"Marathi should need far fewer tokens\")\n"
+    }
+   ],
+   "hints": [
+    "Write `merge` first, moving through the list by hand with `i`, so overlaps take care of themselves.",
+    "For the tie rule, `min(counts, key=lambda pair: (-counts[pair], pair))` does both jobs.",
+    "For `decode`, build a table of bytes: 256 single bytes, then each merge is the two earlier entries joined. Decode the bytes only at the very end."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "byte-pair encoding",
+    "unicode",
+    "round trips",
+    "fairness"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-serve-it-faster",
+   "role": "llm_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "Same Answer, a Tenth of the Work",
+   "company": "Tez Infer",
+   "hook": "Add a key-value cache to a transformer's attention, prove the answers don't change by a digit, and work out how many users fit on one GPU.",
+   "skills": [
+    "attention",
+    "KV cache",
+    "causal masks",
+    "memory planning"
+   ],
+   "question": {
+    "story": [
+     "**Tez Infer** rents out language models. Its competitor answers four times faster on the same GPU, and customers are leaving.",
+     "Their engine recomputes everything for each new word. An engineer added a cache last month. It was fast, and it was **wrong**: after 200 words the text drifted, because the masks no longer lined up. It took a customer to notice.",
+     "You write `serve.py`: attention with a cache that gives exactly the same numbers, and a planner that says how many chats fit into memory."
+    ],
+    "goals": [
+     "The fast way and the slow way agree to the last digit.",
+     "The team knows, before a crash, how many users a card can take."
+    ],
+    "must": [
+     "`attention(q, k, v, offset=0)`: q is `(new, d)`, k and v are `(total, d)`. New word number i sits at position `offset + i` and may look at positions up to its own. Scores are divided by √d. It returns `(new, d)`.",
+     "`Cache()` starts empty. `cache.add(k, v)` puts new rows at the end and returns all rows so far. `len(cache)` is the number of words. `cache.cut(n)` keeps only the first n.",
+     "`run(x, weights, cache=None)` works out q, k, v with `weights[\"q\"]`, `[\"k\"]`, `[\"v\"]` (each `d × d`) for the new rows only, and returns attention's result. With a cache, it uses the words before.",
+     "Feeding a text all at once, word by word, or in any pieces gives the same numbers.",
+     "`cache_bytes(layers, heads, head_size, words, bytes_per)` and `users_that_fit(gpu_gb, model_gb, per_user_bytes, spare=0.1)`: a GB is 10⁹ bytes, `spare` is the share of the card kept free, and the result is a whole number that's never negative."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "What never changes"
+     },
+     {
+      "type": "p",
+      "text": "To write word 101, attention needs a key and a value for each of the 100 words before it. Old words can't look forward, so their keys and values **can't change** when word 101 arrives. Keep them."
+     },
+     {
+      "type": "formula",
+      "text": "attention = softmax( q·kᵀ / √d ) · v"
+     },
+     {
+      "type": "h",
+      "text": "The mask, with a shift"
+     },
+     {
+      "type": "p",
+      "text": "For a whole text, the mask is a triangle: word i sees words 0 to i. With a cache, the new word is number 0 of its batch, but number 100 of the text. That difference is the `offset`. Forget it, and word 100 is only allowed to see word 0."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "positions = offset + np.arange(new)\nhidden = np.arange(total)[None, :] > positions[:, None]",
+      "caption": "True where a word would be looking ahead"
+     },
+     {
+      "type": "h",
+      "text": "What it costs"
+     },
+     {
+      "type": "formula",
+      "text": "bytes = 2 × layers × heads × head size × words × bytes per number",
+      "caption": "The 2 is for keys and values"
+     },
+     {
+      "type": "note",
+      "tone": "tip",
+      "text": "For a 7-billion model that's about half a megabyte per word. A 4,000-word chat needs 2 GB, for one user."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What went wrong with the first cache",
+      "any": [
+       "wrong",
+       "drift",
+       "first",
+       "last month",
+       "mistake",
+       "bug"
+      ],
+      "answer": "It was right for short texts. After about 200 words it became strange. We cut long chats somewhere and the positions no longer matched."
+     },
+     {
+      "topic": "What customers feel",
+      "any": [
+       "feel",
+       "slow",
+       "fast",
+       "speed",
+       "wait",
+       "customer"
+      ],
+      "answer": "The wait before the first word, and then how quickly words appear. The second one is what we lose on."
+     },
+     {
+      "topic": "How exact it must be",
+      "any": [
+       "exact",
+       "same",
+       "correct",
+       "difference",
+       "prove"
+      ],
+      "answer": "The same numbers. If a customer sees a different answer from the fast engine, we lose them all."
+     },
+     {
+      "topic": "The hardware",
+      "any": [
+       "gpu",
+       "memory",
+       "card",
+       "hardware",
+       "gb"
+      ],
+      "answer": "Cards with 24 GB. The model takes 14. I want to sell to as many users as fit, and never crash."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/plan.json",
+      "about": "The model and card Tez Infer sells.",
+      "columns": [
+       {
+        "name": "heads",
+        "means": "Attention heads in each layer."
+       },
+       {
+        "name": "head_size",
+        "means": "Numbers per head."
+       },
+       {
+        "name": "words",
+        "means": "The longest chat allowed."
+       }
+      ],
+      "preview": [
+       [
+        "layers",
+        "heads",
+        "head_size",
+        "bytes_per",
+        "gpu_gb",
+        "model_gb"
+       ],
+       [
+        "32",
+        "32",
+        "128",
+        "2",
+        "24",
+        "14"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`words`: the cache grows with it, for every user."
+    ],
+    "ignore": [
+     "The number of layers in the exact code: one layer is enough to prove the idea."
+    ],
+    "traps": [
+     "Cutting a cache returns a view of the old array. Adding to one chat may then change another.",
+     "Rows added in one piece may be 1 or 100 long, or 0."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "run all 5 words, and then the same 5 one by one",
+      "output": "the same 5 rows",
+      "why": "The last row of the slow way equals the fast way's fifth answer."
+     },
+     {
+      "input": "24 GB card, 14 GB model, 2 GB per chat, 10% spare",
+      "output": "3 users",
+      "why": "24 × 0.9 − 14 = 7.6 GB for chats."
+     }
+    ],
+    "bad": {
+     "output": "mask = np.triu(np.ones((new, total)), 1)",
+     "why": "For one new word this hides everything except word 0. The numbers look normal and are wrong, and only long texts show it."
+    }
+   },
+   "playground": [
+    {
+     "id": "no-cache",
+     "label": "No cache",
+     "prompt": "Recompute everything for each word",
+     "trace": [
+      {
+       "title": "Word 10",
+       "text": "55 rows worked out so far",
+       "tokens": 0,
+       "ms": 12
+      },
+      {
+       "title": "Word 1000",
+       "text": "500,500 rows worked out",
+       "tokens": 0,
+       "ms": 9000,
+       "bad": true
+      }
+     ],
+     "lesson": "Almost all of that work was done before."
+    },
+    {
+     "id": "cache-without-the-offset",
+     "label": "Cache without the offset",
+     "prompt": "Fast, with the old mask",
+     "trace": [
+      {
+       "title": "Word 1",
+       "text": "correct",
+       "tokens": 0,
+       "ms": 2
+      },
+      {
+       "title": "Word 200",
+       "text": "difference 0.8 from the slow way",
+       "tokens": 0,
+       "ms": 2,
+       "bad": true
+      }
+     ],
+     "lesson": "Quick and wrong. Nothing crashed, so nobody noticed."
+    },
+    {
+     "id": "cache-with-the-offset",
+     "label": "Cache with the offset",
+     "prompt": "Fast, with shifted positions",
+     "trace": [
+      {
+       "title": "Word 1000",
+       "text": "1,000 rows, difference 0.0",
+       "tokens": 0,
+       "ms": 20
+      }
+     ],
+     "lesson": "500 times less work and the same numbers."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "New words coming in",
+      "kinds": [
+       "user",
+       "data"
+      ],
+      "any": [],
+      "why": "One at a time, or a whole prompt."
+     },
+     {
+      "label": "The model's attention",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Where the work is."
+     },
+     {
+      "label": "A cache for each chat",
+      "kinds": [
+       "memory"
+      ],
+      "any": [],
+      "why": "Never shared between users."
+     },
+     {
+      "label": "A mask that knows the position",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "mask",
+       "position",
+       "offset"
+      ],
+      "why": "The bug from last month."
+     },
+     {
+      "label": "A limit on users or length",
+      "kinds": [
+       "check"
+      ],
+      "any": [
+       "fit",
+       "users",
+       "limit",
+       "memory"
+      ],
+      "why": "So the card never overflows."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "user",
+       "text": "New word",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "model",
+       "text": "Attention for new words only",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "memory",
+       "text": "Keys and values of this chat",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Mask shifted by position",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "check",
+       "text": "How many users fit",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10"
+      },
+      {
+       "id": "x1",
+       "from": "n02",
+       "to": "n11"
+      },
+      {
+       "id": "x2",
+       "from": "n02",
+       "to": "n01"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "mask",
+       "offset",
+       "position"
+      ],
+      "answer": "Word i of this batch is at `offset + i` in the text. Hide every key whose number is larger."
+     },
+     {
+      "any": [
+       "cache",
+       "add",
+       "concatenate"
+      ],
+      "answer": "Join the new keys and values to the old ones and return everything so far."
+     },
+     {
+      "any": [
+       "same",
+       "different",
+       "wrong numbers"
+      ],
+      "answer": "Compare with the slow way, word by word. The first row that differs tells you which rule broke."
+     },
+     {
+      "any": [
+       "cut",
+       "copy",
+       "view"
+      ],
+      "answer": "`array[:n]` still points at the old memory. `.copy()` makes it safe."
+     },
+     {
+      "any": [
+       "memory",
+       "bytes",
+       "users",
+       "fit"
+      ],
+      "answer": "Keys and values, so 2 × layers × heads × head size × words × bytes. Take the spare share off the card first."
+     }
+    ],
+    "plan": [
+     "Write attention for a whole text and prove nobody looks ahead.",
+     "Give each new word its true position with an offset.",
+     "Write the cache: add, length, cut, always copying.",
+     "Join them in `run`, reading the length before adding.",
+     "Compare the slow and fast ways in many different pieces.",
+     "Then do the memory plan."
+    ],
+    "changes": [
+     {
+      "id": "use-the-cache-in-run",
+      "file": "serve.py",
+      "title": "Use the cache in run",
+      "within": "run",
+      "replaces": [
+       "return np.zeros_like(x)"
+      ],
+      "code": "\n    q, k, v = (x @ weights[name] for name in (\"q\", \"k\", \"v\"))\n    if cache is not None:\n        k, v = cache.add(k, v)\n        return attention(q, k, v, offset=len(cache))\n    return attention(q, k, v)\n",
+      "note": "Works out the new rows, adds them to the cache and passes the position on.",
+      "flaw": "It reads the length **after** adding, so the offset is too large by the size of the batch, and words may look ahead at words that haven't been written."
+     },
+     {
+      "id": "work-out-attention",
+      "file": "serve.py",
+      "title": "Work out attention",
+      "within": "attention",
+      "replaces": [
+       "# Your turn: scores, the mask for each word's true position, softmax, mix.",
+       "return np.zeros_like(q)"
+      ],
+      "code": "\n    scores = q @ k.T / np.sqrt(q.shape[-1])\n    positions = offset + np.arange(len(q))\n    ahead = np.arange(len(k))[None, :] > positions[:, None]\n    return softmax(np.where(ahead, -np.inf, scores)) @ v\n",
+      "note": "Scores, a mask by true position, softmax, and the mix of values."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How can you be sure the fast way is exactly the same, and not just close?",
+     "points": [
+      {
+       "label": "Old keys and values can't change, because old words can't look ahead",
+       "any": [
+        "can't change",
+        "don't change",
+        "never change",
+        "look ahead",
+        "mask",
+        "future"
+       ]
+      },
+      {
+       "label": "Tested against the slow way in many pieces",
+       "any": [
+        "compare*",
+        "slow way",
+        "different pieces",
+        "test*",
+        "random",
+        "difference"
+       ]
+      }
+     ],
+     "model": "Old words can't look ahead, so their keys and values never change when a new word arrives. Reusing them is the same sum. And I compared both ways for many different cuts of the text: the difference is rounding only."
+    },
+    {
+     "question": "Three users fit on the card. The boss wants ten. What are your options?",
+     "points": [
+      {
+       "label": "Shrink the cache: shorter chats, shared heads, fewer bits",
+       "any": [
+        "shorter",
+        "limit",
+        "grouped",
+        "share*",
+        "fewer bits",
+        "quanti*",
+        "8-bit",
+        "smaller"
+       ]
+      },
+      {
+       "label": "Use memory better, or smaller weights or more cards",
+       "any": [
+        "paged",
+        "blocks",
+        "vllm",
+        "as needed",
+        "4-bit",
+        "more cards",
+        "another gpu",
+        "offload"
+       ]
+      }
+     ],
+     "model": "Most chats are far shorter than 4,000 words, so I'd hand out memory in small blocks as it's needed, as vLLM does. I'd store the cache in 8 bits, or choose a model with grouped-query attention. The weights in 4 bits would also free about 10 GB."
+    },
+    {
+     "question": "What would you watch in production to catch a bug like last month's?",
+     "points": [
+      {
+       "label": "Run a sample through the slow way and compare",
+       "any": [
+        "sample",
+        "slow way",
+        "compare",
+        "both ways",
+        "shadow",
+        "reference"
+       ]
+      },
+      {
+       "label": "Especially long chats",
+       "any": [
+        "long",
+        "200 words",
+        "length",
+        "after a cut"
+       ]
+      }
+     ],
+     "model": "I'd send a small sample of real chats through the slow way as well, compare the numbers, and alarm on any difference above rounding. I'd pick long chats and ones that were cut, because that's where the last bug hid."
+    }
+   ],
+   "write": [
+    "serve.py"
+   ]
+  },
+  "task": {
+   "id": "sim-serve-it-faster",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "Same Answer, a Tenth of the Work",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Tez Infer** rents out language models. Its competitor answers four times faster on the same GPU, and customers are leaving."
+    },
+    {
+     "type": "p",
+     "text": "Their engine recomputes everything for each new word. An engineer added a cache last month. It was fast, and it was **wrong**: after 200 words the text drifted, because the masks no longer lined up. It took a customer to notice."
+    },
+    {
+     "type": "p",
+     "text": "You write `serve.py`: attention with a cache that gives exactly the same numbers, and a planner that says how many chats fit into memory."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`attention(q, k, v, offset=0)`: q is `(new, d)`, k and v are `(total, d)`. New word number i sits at position `offset + i` and may look at positions up to its own. Scores are divided by √d. It returns `(new, d)`.",
+      "`Cache()` starts empty. `cache.add(k, v)` puts new rows at the end and returns all rows so far. `len(cache)` is the number of words. `cache.cut(n)` keeps only the first n.",
+      "`run(x, weights, cache=None)` works out q, k, v with `weights[\"q\"]`, `[\"k\"]`, `[\"v\"]` (each `d × d`) for the new rows only, and returns attention's result. With a cache, it uses the words before.",
+      "Feeding a text all at once, word by word, or in any pieces gives the same numbers.",
+      "`cache_bytes(layers, heads, head_size, words, bytes_per)` and `users_that_fit(gpu_gb, model_gb, per_user_bytes, spare=0.1)`: a GB is 10⁹ bytes, `spare` is the share of the card kept free, and the result is a whole number that's never negative."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "run all 5 words, and then the same 5 one by one",
+     "output": "the same 5 rows",
+     "explanation": "The last row of the slow way equals the fast way's fifth answer."
+    },
+    {
+     "input": "24 GB card, 14 GB model, 2 GB per chat, 10% spare",
+     "output": "3 users",
+     "explanation": "24 × 0.9 − 14 = 7.6 GB for chats."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Compares the slow and the fast way, and plans the memory. Press Run.\"\"\"\nimport json\n\nimport numpy as np\n\nfrom serve import Cache, attention, cache_bytes, run, users_that_fit\n\nrng = np.random.default_rng(0)\nD = 8\nWEIGHTS = {name: rng.normal(size=(D, D)) for name in (\"q\", \"k\", \"v\")}\nTEXT = rng.normal(size=(12, D))\n\nif __name__ == \"__main__\":\n    slow = run(TEXT, WEIGHTS)\n    cache = Cache()\n    fast = np.vstack([run(TEXT[i:i + 1], WEIGHTS, cache) for i in range(len(TEXT))])\n    print(\"largest difference:\", float(np.abs(slow - fast).max()) if slow.shape == fast.shape else \"shapes differ\")\n    with open(\"data/plan.json\", encoding=\"utf-8\") as handle:\n        plan = json.load(handle)\n    each = cache_bytes(plan[\"layers\"], plan[\"heads\"], plan[\"head_size\"], plan[\"words\"], plan[\"bytes_per\"])\n    print(\"one chat:\", each / 1e9, \"GB, users that fit:\", users_that_fit(plan[\"gpu_gb\"], plan[\"model_gb\"], each))\n",
+    "serve.py": "\"\"\"Attention that remembers, and a plan for the memory it needs.\"\"\"\nimport numpy as np\n\n\ndef softmax(z):\n    e = np.exp(z - z.max(axis=-1, keepdims=True))\n    return e / e.sum(axis=-1, keepdims=True)\n\n\ndef attention(q, k, v, offset=0):\n    # Your turn: scores, the mask for each word's true position, softmax, mix.\n    return np.zeros_like(q)\n\n\nclass Cache:\n    def __init__(self):\n        self.k = None\n        self.v = None\n\n    def __len__(self):\n        return 0\n\n    def add(self, k, v):\n        return k, v\n\n    def cut(self, n):\n        pass\n\n\ndef run(x, weights, cache=None):\n    return np.zeros_like(x)\n\n\ndef cache_bytes(layers, heads, head_size, words, bytes_per):\n    return 0\n\n\ndef users_that_fit(gpu_gb, model_gb, per_user_bytes, spare=0.1):\n    return 0\n",
+    "data/plan.json": "{\"layers\": 32, \"heads\": 32, \"head_size\": 128, \"words\": 4000, \"bytes_per\": 2, \"gpu_gb\": 24, \"model_gb\": 14}\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Word by word gives the same numbers as all at once",
+     "test": "cache = Cache()\nfast = np.vstack([run(TEXT[i:i + 1], WEIGHTS, cache) for i in range(12)])\nslow = run(TEXT, WEIGHTS)\ncheck(np.abs(slow).max() > 0.01, \"the slow way should compute something\")\nexpect_close(fast, slow, tol=1e-9)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Nobody looks ahead",
+     "test": "changed = TEXT.copy(); changed[6:] = 99\nexpect_close(run(changed, WEIGHTS)[:6], run(TEXT, WEIGHTS)[:6], tol=1e-9)\n"
+    },
+    {
+     "kind": "py",
+     "label": "The memory plan",
+     "test": "expect_equal(cache_bytes(32, 32, 128, 1, 2), 524288)\nexpect_equal(users_that_fit(24, 14, 2 * 10**9), 3)\n"
+    }
+   ],
+   "hints": [
+    "Write `attention` for a whole text first, with offset 0, and check that changing a later word changes no earlier row.",
+    "In `run`, read `len(cache)` **before** you add the new rows: that's the offset.",
+    "`np.concatenate` returns a new array, so nothing is shared. A slice isn't a copy: use `.copy()` when cutting."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "attention",
+    "KV cache",
+    "causal masks",
+    "memory planning"
+   ]
+  }
+ }
+];

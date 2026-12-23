@@ -2,4 +2,1906 @@
 // Run `pnpm --filter @witness/content gen:sims` after changing a simulation.
 import type { PublicSim } from "../index.js";
 
-export const SIMS: PublicSim[] = [];
+export const SIMS: PublicSim[] = [
+ {
+  "round": {
+   "id": "sim-messy-marksheets",
+   "role": "data_engineer",
+   "difficulty": "easy",
+   "minutes": 60,
+   "title": "12,000 Messy Marksheets",
+   "company": "Pariksha Board",
+   "hook": "Four districts send the same data in four styles. Clean it without inventing a single mark, and explain every row you refuse.",
+   "skills": [
+    "data cleaning",
+    "validation",
+    "deduplication",
+    "quality reports"
+   ],
+   "question": {
+    "story": [
+     "**Pariksha Board** trains a model to find schools that need help. Four districts send marksheets, each in its own style: `07/03/2026`, `2026-03-07`, “AB” for absent, marks out of 50.",
+     "The last cleaning script replaced everything it didn't understand with 0. The model decided that a district was failing. Officials visited 31 schools. They were fine: the marks were written as “78/100”.",
+     "You write `clean.py`. What can be understood becomes one tidy form. What can't is set aside **with the reason**. Nothing is guessed."
+    ],
+    "goals": [
+     "The model learns from what really happened.",
+     "A district can repair its file from the list of reasons."
+    ],
+    "must": [
+     "`parse_marks(text)` returns marks out of 100 as a number, `None` for absent (`AB`, `absent`, `-`, any capitals), and raises `ValueError` for anything else. It accepts `78`, `78.5`, `39/50` (rescaled) and spaces. Marks below 0 or above the maximum are errors.",
+     "`parse_date(text)` returns `YYYY-MM-DD` for `2026-03-07`, `07/03/2026` and `7-3-2026` (always **day first**). Impossible dates raise `ValueError`.",
+     "`tidy_name(text)` trims, squeezes spaces and writes each word with a capital: `\"  asha   RAO \"` → `\"Asha Rao\"`.",
+     "`clean(rows)` returns `(good, refused)`. Good rows are `{\"roll\", \"name\", \"date\", \"marks\"}`. Refused ones are `{\"line\", \"reason\"}`, with the line number starting at 1 and **all** problems of the row joined by `; `. The roll number is trimmed, in capitals, and mustn't be empty.",
+     "When a roll number and date appear again: an identical row is dropped silently. A different one is refused with `conflicts with line N`, and the first stays.",
+     "`report(good, refused)` returns `{\"rows\", \"good\", \"refused\", \"absent\", \"share_good\"}` (`rows` = good + refused, the share rounded to 3)."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Missing, zero and wrong are three things"
+     },
+     {
+      "type": "list",
+      "items": [
+       "**Zero**: the student wrote the exam and got nothing.",
+       "**Missing**: the student wasn't there.",
+       "**Wrong**: we can't read what's written."
+      ]
+     },
+     {
+      "type": "p",
+      "text": "If all three become 0, the average falls and nobody can tell why. Keep missing as `None`, and send wrong back."
+     },
+     {
+      "type": "h",
+      "text": "Refuse loudly"
+     },
+     {
+      "type": "p",
+      "text": "Dropping a bad row silently is as bad as guessing. If 400 of 3,000 rows vanish, someone has to know, and know why."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "`07/03/2026` is 7 March in India and 3 July in the USA. Python can't know. Ask once, write the rule down, and never let a library guess row by row."
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "from datetime import date\ndate(2026, 2, 30)   # ValueError: day is out of range for month",
+      "caption": "Let the calendar check the date for you"
+     }
+    ],
+    "client": [
+     {
+      "topic": "What AB means",
+      "any": [
+       "ab",
+       "absent",
+       "dash",
+       "missing",
+       "zero"
+      ],
+      "answer": "Absent. Not zero! A child who was ill didn't fail. That was the whole disaster."
+     },
+     {
+      "topic": "How dates are written",
+      "any": [
+       "date",
+       "day first",
+       "month",
+       "format"
+      ],
+      "answer": "Day first, always. We're in Maharashtra. If you see 07/03, that's the seventh of March."
+     },
+     {
+      "topic": "What to do with bad rows",
+      "any": [
+       "bad",
+       "wrong",
+       "refuse",
+       "reject",
+       "error",
+       "back"
+      ],
+      "answer": "Send them back to the district with the line number and what's wrong. All of it at once, please, not one mistake a week."
+     },
+     {
+      "topic": "The same student twice",
+      "any": [
+       "twice",
+       "duplicate",
+       "same",
+       "repeat",
+       "again"
+      ],
+      "answer": "Files get sent twice, that's normal. But if the marks differ, I want to know, not to have you choose."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/marks.csv",
+      "about": "14 rows from four districts.",
+      "columns": [
+       {
+        "name": "roll",
+        "means": "Roll number."
+       },
+       {
+        "name": "date",
+        "means": "Exam day, in three styles."
+       },
+       {
+        "name": "marks",
+        "means": "Marks, in five styles."
+       }
+      ],
+      "preview": [
+       [
+        "roll",
+        "name",
+        "date",
+        "marks"
+       ],
+       [
+        "p101",
+        "asha  RAO",
+        "2026-03-07",
+        "78"
+       ],
+       [
+        "P102",
+        "Ravi Patil",
+        "07/03/2026",
+        "39/50"
+       ],
+       [
+        "P103",
+        "sana khan",
+        "7-3-2026",
+        "AB"
+       ],
+       [
+        "P104",
+        "John D'Souza",
+        "31/02/2026",
+        "81"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "Marks with a slash. They aren't out of 100."
+    ],
+    "ignore": [
+     "Whether a name “looks right”. D'Souza and de Silva are fine."
+    ],
+    "traps": [
+     "`nan` and `inf` are numbers for `float()`. They aren't marks.",
+     "P101 sent twice, once as `78` and once as `78.0`. It's the same row."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "39/50",
+      "output": "78",
+      "why": "39 of 50 is 78 of 100."
+     },
+     {
+      "input": "marks “seventy”, date 31/02/2026",
+      "output": "one refused row with both reasons",
+      "why": "The district repairs it once, not twice."
+     }
+    ],
+    "bad": {
+     "output": "marks = float(text) if text.isdigit() else 0",
+     "why": "“78/100”, “78.5” and “AB” all become 0. This one line sent inspectors to 31 schools."
+    }
+   },
+   "playground": [
+    {
+     "id": "ask-a-model-to-clean-it",
+     "label": "Ask a model to clean it",
+     "prompt": "Clean this CSV and return tidy rows.",
+     "trace": [
+      {
+       "title": "AB",
+       "text": "0",
+       "tokens": 40,
+       "ms": 600,
+       "bad": true
+      },
+      {
+       "title": "31/02/2026",
+       "text": "2026-03-03",
+       "tokens": 40,
+       "ms": 600,
+       "bad": true
+      }
+     ],
+     "lesson": "It returns tidy rows, some of them invented. You can't see which."
+    },
+    {
+     "id": "ask-a-model-to-write-the-rules",
+     "label": "Ask a model to write the rules",
+     "prompt": "List every style of date and mark in this sample. Don't change any value.",
+     "trace": [
+      {
+       "title": "Model",
+       "text": "Dates: 3 styles. Marks: whole, decimal, a/b, AB, absent, -",
+       "tokens": 70,
+       "ms": 800
+      }
+     ],
+     "lesson": "This is where a model helps: it finds the styles, and you write exact rules for them."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Files from the districts",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "Four styles."
+     },
+     {
+      "label": "Exact rules for each column",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "rule",
+       "parse",
+       "clean"
+      ],
+      "why": "Not a guess."
+     },
+     {
+      "label": "Good rows for the model",
+      "kinds": [
+       "data",
+       "model"
+      ],
+      "any": [
+       "good",
+       "model",
+       "tidy"
+      ],
+      "why": "One form."
+     },
+     {
+      "label": "Refused rows with reasons",
+      "kinds": [
+       "check",
+       "data"
+      ],
+      "any": [
+       "refuse",
+       "reason"
+      ],
+      "why": "Nothing vanishes."
+     },
+     {
+      "label": "The district that repairs them",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "Closes the circle."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Files from four districts",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Rules for each column",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "data",
+       "text": "Good rows in one form",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "model",
+       "text": "Finds schools to help",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "check",
+       "text": "Refused rows with reasons",
+       "x": 40,
+       "y": 170
+      },
+      {
+       "id": "n11",
+       "kind": "human",
+       "text": "District repairs the file",
+       "x": 260,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e10",
+       "from": "n10",
+       "to": "n11"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10"
+      },
+      {
+       "id": "x1",
+       "from": "n11",
+       "to": "n00"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "marks",
+       "slash",
+       "fullmatch",
+       "nan"
+      ],
+      "answer": "One exact pattern: a number, perhaps followed by a slash and another number. Then check the range."
+     },
+     {
+      "any": [
+       "date",
+       "day",
+       "format"
+      ],
+      "answer": "Two patterns: year first with dashes, or day first. Let `date(…)` check that the day exists."
+     },
+     {
+      "any": [
+       "duplicate",
+       "conflict",
+       "twice"
+      ],
+      "answer": "Compare the tidy rows with the same roll and date. Same: drop. Different: refuse, and name the first line."
+     },
+     {
+      "any": [
+       "name",
+       "capital",
+       "title"
+      ],
+      "answer": "Split, join with one space, and write each run of letters with a capital."
+     },
+     {
+      "any": [
+       "reason",
+       "all",
+       "problems"
+      ],
+      "answer": "Try each column in its own `try`, and collect the messages."
+     }
+    ],
+    "plan": [
+     "Write one exact function for each column.",
+     "Try every column and collect all problems.",
+     "Compare tidy rows to find repeats and conflicts.",
+     "Count everything, so no row disappears."
+    ],
+    "changes": [
+     {
+      "id": "read-the-marks",
+      "file": "clean.py",
+      "title": "Read the marks",
+      "within": "parse_marks",
+      "replaces": [
+       "# Your turn: 78, 78.5, 39/50, AB. Anything else is an error, never a 0.",
+       "return float(text) if text.isdigit() else 0"
+      ],
+      "code": "\n    seen = text.strip().lower()\n    if seen in (\"ab\", \"absent\", \"-\"):\n        return None\n    marks, _, most = seen.partition(\"/\")\n    return round(float(marks) / float(most or 100) * 100, 2)\n",
+      "note": "Handles absent students, decimals and marks out of any total.",
+      "flaw": "`float` accepts “nan” and “inf”, nothing checks the range, so 104 and −5 pass, and `12/0` crashes with the wrong kind of error."
+     },
+     {
+      "id": "count-the-result",
+      "file": "clean.py",
+      "title": "Count the result",
+      "within": "report",
+      "replaces": [
+       "return {}"
+      ],
+      "code": "\n    rows = len(good) + len(refused)\n    return {\n        \"rows\": rows,\n        \"good\": len(good),\n        \"refused\": len(refused),\n        \"absent\": sum(row[\"marks\"] is None for row in good),\n        \"share_good\": round(len(good) / rows, 3) if rows else 0.0,\n    }\n",
+      "note": "Counts good, refused and absent rows, also for an empty file."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Why not fill missing marks with the average?",
+     "points": [
+      {
+       "label": "Absent isn't average: it invents marks",
+       "any": [
+        "invent*",
+        "absent",
+        "not real",
+        "made up",
+        "didn't write",
+        "never"
+       ]
+      },
+      {
+       "label": "The model should decide or know that it's missing",
+       "any": [
+        "column",
+        "flag",
+        "model",
+        "later",
+        "keep",
+        "mark it",
+        "none",
+        "trace"
+       ]
+      }
+     ],
+     "model": "The child didn't write the exam, so any mark is invented, and later nobody can tell it from a real one. I keep it as missing and add a column that says so. If the model needs a value, that choice is made there, openly."
+    },
+    {
+     "question": "A district's file has 46% good rows. Do you train on them?",
+     "points": [
+      {
+       "label": "No: the refused ones may be a special group",
+       "any": [
+        "no",
+        "special",
+        "not random",
+        "same kind",
+        "biased",
+        "one school",
+        "particular",
+        "missing group"
+       ]
+      },
+      {
+       "label": "Look at the reasons and fix the biggest",
+       "any": [
+        "reason*",
+        "biggest",
+        "most common",
+        "send back",
+        "ask",
+        "fix"
+       ]
+      }
+     ],
+     "model": "Not yet. The refused rows are probably not random: perhaps they're all from schools that write marks out of 50. I'd group the reasons, repair the most common one with the district, and only then train."
+    },
+    {
+     "question": "Next year a fifth style arrives. How does your code notice?",
+     "points": [
+      {
+       "label": "It refuses what it doesn't know, so the share of good rows falls",
+       "any": [
+        "refus*",
+        "share",
+        "falls",
+        "drops",
+        "doesn't know",
+        "error"
+       ]
+      },
+      {
+       "label": "An alarm on that share",
+       "any": [
+        "alarm",
+        "alert",
+        "limit",
+        "threshold",
+        "watch",
+        "stop",
+        "below"
+       ]
+      }
+     ],
+     "model": "Anything unknown is refused, never guessed, so the share of good rows falls at once. I'd stop the load and tell someone when it's below, say, 95%, with the reasons attached."
+    }
+   ],
+   "write": [
+    "clean.py"
+   ]
+  },
+  "task": {
+   "id": "sim-messy-marksheets",
+   "moduleId": "sim",
+   "difficulty": "easy",
+   "title": "12,000 Messy Marksheets",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Pariksha Board** trains a model to find schools that need help. Four districts send marksheets, each in its own style: `07/03/2026`, `2026-03-07`, “AB” for absent, marks out of 50."
+    },
+    {
+     "type": "p",
+     "text": "The last cleaning script replaced everything it didn't understand with 0. The model decided that a district was failing. Officials visited 31 schools. They were fine: the marks were written as “78/100”."
+    },
+    {
+     "type": "p",
+     "text": "You write `clean.py`. What can be understood becomes one tidy form. What can't is set aside **with the reason**. Nothing is guessed."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`parse_marks(text)` returns marks out of 100 as a number, `None` for absent (`AB`, `absent`, `-`, any capitals), and raises `ValueError` for anything else. It accepts `78`, `78.5`, `39/50` (rescaled) and spaces. Marks below 0 or above the maximum are errors.",
+      "`parse_date(text)` returns `YYYY-MM-DD` for `2026-03-07`, `07/03/2026` and `7-3-2026` (always **day first**). Impossible dates raise `ValueError`.",
+      "`tidy_name(text)` trims, squeezes spaces and writes each word with a capital: `\"  asha   RAO \"` → `\"Asha Rao\"`.",
+      "`clean(rows)` returns `(good, refused)`. Good rows are `{\"roll\", \"name\", \"date\", \"marks\"}`. Refused ones are `{\"line\", \"reason\"}`, with the line number starting at 1 and **all** problems of the row joined by `; `. The roll number is trimmed, in capitals, and mustn't be empty.",
+      "When a roll number and date appear again: an identical row is dropped silently. A different one is refused with `conflicts with line N`, and the first stays.",
+      "`report(good, refused)` returns `{\"rows\", \"good\", \"refused\", \"absent\", \"share_good\"}` (`rows` = good + refused, the share rounded to 3)."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "39/50",
+     "output": "78",
+     "explanation": "39 of 50 is 78 of 100."
+    },
+    {
+     "input": "marks “seventy”, date 31/02/2026",
+     "output": "one refused row with both reasons",
+     "explanation": "The district repairs it once, not twice."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Cleans one file and says what was refused. Press Run.\"\"\"\nimport csv\n\nfrom clean import clean, parse_date, parse_marks, report, tidy_name\n\nwith open(\"data/marks.csv\", encoding=\"utf-8\") as handle:\n    ROWS = list(csv.DictReader(handle))\n\nif __name__ == \"__main__\":\n    good, refused = clean(ROWS)\n    for row in good:\n        print(row)\n    print(\"refused:\")\n    for row in refused:\n        print(\"  line\", row[\"line\"], \"-\", row[\"reason\"])\n    print(report(good, refused))\n",
+    "clean.py": "\"\"\"One tidy form for four styles, and a reason for every row refused.\"\"\"\nimport re\nfrom datetime import date\n\n\ndef parse_marks(text):\n    # Your turn: 78, 78.5, 39/50, AB. Anything else is an error, never a 0.\n    return float(text) if text.isdigit() else 0\n\n\ndef parse_date(text):\n    return text\n\n\ndef tidy_name(text):\n    return text\n\n\ndef clean(rows):\n    return list(rows), []\n\n\ndef report(good, refused):\n    return {}\n",
+    "data/marks.csv": "roll,name,date,marks\np101,asha  RAO,2026-03-07,78\nP102,Ravi Patil,07/03/2026,39/50\nP103,sana khan,7-3-2026,AB\nP104,John D'Souza,31/02/2026,81\nP105,meena joshi,07/03/2026,seventy\nP106,Imran Shaikh,2026-03-07,104\n P101 ,Asha Rao,07/03/2026,78.0\nP102,Ravi Patil,2026-03-07,81\n,Leela Kale,2026-03-07,66\nP107,om  prakash,2026-3-7,0\nP108,Farida Ali,7/13/2026,nan\nP109,Tara Bai,07/03/2026,absent\nP110,Kiran More,07/03/2026, 45 / 50\nP111,Nila Das,07/03/2026,12/0\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Every style of marks",
+     "test": "expect_equal([parse_marks(t) for t in (\"78\", \"78.5\", \"39/50\", \" 45 / 50\", \"AB\", \"absent\", \"-\", \"0\")], [78, 78.5, 78, 90, None, None, None, 0])\n"
+    },
+    {
+     "kind": "py",
+     "label": "Day first, always",
+     "test": "expect_equal([parse_date(t) for t in (\"2026-03-07\", \"07/03/2026\", \"7-3-2026\")], [\"2026-03-07\"] * 3)\n"
+    },
+    {
+     "kind": "py",
+     "label": "Good rows and reasons",
+     "test": "good, refused = clean(ROWS)\nexpect_equal([r[\"roll\"] for r in good], [\"P101\", \"P102\", \"P103\", \"P107\", \"P109\", \"P110\"])\nexpect_equal([r[\"line\"] for r in refused], [4, 5, 6, 8, 9, 11, 14])\n"
+    }
+   ],
+   "hints": [
+    "Use `re.fullmatch` with an exact pattern for a number, so “nan” and “1e2” can't slip through.",
+    "Build a `problems` list for each row, trying every column, and refuse once at the end.",
+    "Keep a dictionary from (roll, date) to the line and the tidy row. Compare tidy rows, not the raw text."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "data cleaning",
+    "validation",
+    "deduplication",
+    "quality reports"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-run-it-twice",
+   "role": "data_engineer",
+   "difficulty": "medium",
+   "minutes": 80,
+   "title": "Safe to Run Twice",
+   "company": "Kirana Connect",
+   "hook": "The nightly load crashed halfway, ran again, and doubled the sales. Build a load that can run any number of times.",
+   "skills": [
+    "idempotent loads",
+    "transactions",
+    "SQL upserts",
+    "schema changes"
+   ],
+   "question": {
+    "story": [
+     "**Kirana Connect** collects sales from 9,000 small shops each night. A forecasting model learns from the table.",
+     "On Tuesday the load crashed after 60% of the rows. Somebody pressed “run again”. The first 60% were counted twice, the model ordered double, and 400 shops threw milk away.",
+     "You write `load.py`. If it crashes, nothing has changed. If it runs twice, the result is the same as once."
+    ],
+    "goals": [
+     "Running again is always safe, for anyone, at 3 a.m.",
+     "Corrections from shops replace old values, and old files can't undo them."
+    ],
+    "must": [
+     "`setup(db)` creates what's needed and can be called many times. `sales(shop, day, item, qty, version)` has one row for each shop, day and item. `loads(file, status, rows)` has one row for each file.",
+     "`load(db, file, rows)` loads a list of dictionaries **completely or not at all**. It returns `{\"status\", \"new\", \"changed\", \"same\"}`, with the status `\"loaded\"`.",
+     "A row that exists is replaced only when its `version` is **higher**. Then it counts as `changed`, otherwise as `same`.",
+     "A file that was already loaded returns status `\"skipped\"` with zeros and touches nothing.",
+     "A bad row (a missing column, a negative or non-integer qty) raises `ValueError` with its position. After that the sales are exactly as before, `loads` says `failed` for that file, and it can be loaded again.",
+     "Extra columns are ignored. `total(db, day)` returns the day's total quantity, 0 when there is none."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Idempotent"
+     },
+     {
+      "type": "p",
+      "text": "A light switch that toggles isn't idempotent: press twice and it's dark again. A button that says ON is: press it ten times, it's on. Loads should be buttons, not toggles."
+     },
+     {
+      "type": "h",
+      "text": "All or nothing"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "with db:                      # commits at the end, or undoes everything\n    db.execute(...)\n    db.execute(...)",
+      "caption": "SQLite's transaction as a Python block"
+     },
+     {
+      "type": "p",
+      "text": "If anything fails inside the block, the database goes back to how it was. No half-loaded nights."
+     },
+     {
+      "type": "h",
+      "text": "Insert or update"
+     },
+     {
+      "type": "code",
+      "language": "python",
+      "code": "INSERT INTO sales VALUES (?, ?, ?, ?, ?)\nON CONFLICT (shop, day, item) DO UPDATE\nSET qty = excluded.qty, version = excluded.version\nWHERE excluded.version > sales.version",
+      "caption": "`excluded` is the row you tried to insert"
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Without the version, an old file that arrives late overwrites a newer correction. Files don't arrive in order."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What happened on Tuesday",
+      "any": [
+       "tuesday",
+       "happened",
+       "crash",
+       "double",
+       "twice"
+      ],
+      "answer": "It fell over in the middle, and the night person ran it again. That's what I'd have done too!"
+     },
+     {
+      "topic": "Corrections",
+      "any": [
+       "correct*",
+       "change",
+       "wrong",
+       "version",
+       "update"
+      ],
+      "answer": "Shops send corrections, with a higher version number. Sometimes the old file arrives after the correction. Don't ask me why."
+     },
+     {
+      "topic": "Who runs it",
+      "any": [
+       "who",
+       "run",
+       "night",
+       "person",
+       "operator"
+      ],
+      "answer": "Whoever is awake. They don't know SQL. “Run it again” must always be the right answer."
+     },
+     {
+      "topic": "Bad files",
+      "any": [
+       "bad",
+       "broken",
+       "missing",
+       "wrong file"
+      ],
+      "answer": "One bad row means something is wrong with the file. Stop, tell us which row, and leave the table alone."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/nights.json",
+      "about": "Three files: one night, a correction, and an old copy that arrives late.",
+      "columns": [
+       {
+        "name": "shop",
+        "means": "The shop."
+       },
+       {
+        "name": "qty",
+        "means": "Pieces sold."
+       },
+       {
+        "name": "version",
+        "means": "1 is the first report. Corrections are higher."
+       }
+      ],
+      "preview": [
+       [
+        "file",
+        "shop",
+        "item",
+        "qty",
+        "version"
+       ],
+       [
+        "mon.json",
+        "S1",
+        "milk",
+        "40",
+        "1"
+       ],
+       [
+        "mon-fix.json",
+        "S1",
+        "milk",
+        "44",
+        "2"
+       ],
+       [
+        "mon-old.json",
+        "S1",
+        "milk",
+        "40",
+        "1"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`version`. It decides who wins, not the time of arrival."
+    ],
+    "ignore": [
+     "The order of rows within a file."
+    ],
+    "traps": [
+     "A file may hold the same shop, day and item twice.",
+     "`failed` must be written down even though everything else in that load is undone."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "load mon, then mon again",
+      "output": "loaded, then skipped",
+      "why": "The total doesn't move."
+     },
+     {
+      "input": "load a file whose last row has qty −3",
+      "output": "ValueError, total unchanged",
+      "why": "The good rows before it are undone too."
+     }
+    ],
+    "bad": {
+     "output": "for row in rows: db.execute(\"INSERT INTO sales …\"); db.commit()",
+     "why": "It saves after each row, so a crash leaves half a night. Run again, and that half is there twice."
+    }
+   },
+   "playground": [
+    {
+     "id": "insert-each-row",
+     "label": "Insert each row",
+     "prompt": "Crash at row 6,000, then run again",
+     "trace": [
+      {
+       "title": "After the crash",
+       "text": "6,000 rows",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      },
+      {
+       "title": "After running again",
+       "text": "16,000 rows instead of 10,000",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Pressing the button again made it worse."
+    },
+    {
+     "id": "delete-the-day-then-insert",
+     "label": "Delete the day, then insert",
+     "prompt": "Crash after the delete",
+     "trace": [
+      {
+       "title": "After the crash",
+       "text": "0 rows, the day is gone",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Safe to repeat, but for a while the day doesn't exist. And a correction for one shop removes all others."
+    },
+    {
+     "id": "one-transaction-with-upsert",
+     "label": "One transaction with upsert",
+     "prompt": "Crash at row 6,000, then run again",
+     "trace": [
+      {
+       "title": "After the crash",
+       "text": "as before",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "After running again",
+       "text": "10,000 rows",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Boring. Which is what you want at 3 a.m."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Files from the shops",
+      "kinds": [
+       "data"
+      ],
+      "any": [],
+      "why": "In any order, sometimes twice."
+     },
+     {
+      "label": "A check of every row first",
+      "kinds": [
+       "check"
+      ],
+      "any": [],
+      "why": "Stop before anything changes."
+     },
+     {
+      "label": "One transaction",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "transaction",
+       "all or nothing"
+      ],
+      "why": "All or nothing."
+     },
+     {
+      "label": "A record of loaded files",
+      "kinds": [
+       "data",
+       "memory"
+      ],
+      "any": [
+       "loads",
+       "record",
+       "log"
+      ],
+      "why": "So it can skip."
+     },
+     {
+      "label": "The model that learns from it",
+      "kinds": [
+       "model"
+      ],
+      "any": [],
+      "why": "Why correctness matters."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "Shop files",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "check",
+       "text": "Check every row",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "app",
+       "text": "One transaction with upsert",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "data",
+       "text": "Sales table",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n04",
+       "kind": "model",
+       "text": "Forecast",
+       "x": 920,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "memory",
+       "text": "Record of loaded files",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "e03",
+       "from": "n03",
+       "to": "n04"
+      },
+      {
+       "id": "x0",
+       "from": "n10",
+       "to": "n01",
+       "label": "seen before?"
+      },
+      {
+       "id": "x1",
+       "from": "n02",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "key",
+       "primary",
+       "unique"
+      ],
+      "answer": "A primary key on shop, day and item makes a second copy impossible."
+     },
+     {
+      "any": [
+       "upsert",
+       "conflict",
+       "excluded",
+       "version"
+      ],
+      "answer": "`ON CONFLICT … DO UPDATE … WHERE excluded.version > sales.version`."
+     },
+     {
+      "any": [
+       "transaction",
+       "crash",
+       "all or nothing"
+      ],
+      "answer": "`with db:` commits at the end and undoes everything if an error leaves the block."
+     },
+     {
+      "any": [
+       "skip",
+       "loaded",
+       "twice"
+      ],
+      "answer": "Look in `loads` first. Write the file's row in the same transaction as its sales."
+     },
+     {
+      "any": [
+       "fail",
+       "failed"
+      ],
+      "answer": "Catch the error, write `failed` in a new transaction, and raise the error again."
+     }
+    ],
+    "plan": [
+     "Give the table a key.",
+     "Check all rows before changing anything.",
+     "Load inside one transaction, with upserts by version.",
+     "Record the file in the same transaction, and failures in another.",
+     "Try every order of files."
+    ],
+    "changes": [
+     {
+      "id": "load-in-one-transaction",
+      "file": "load.py",
+      "title": "Load in one transaction",
+      "within": "load",
+      "replaces": [
+       "for row in rows:",
+       "db.execute(\"INSERT INTO sales VALUES (?, ?, ?, ?, ?)\", [row[c] for c in COLUMNS])",
+       "db.commit()"
+      ],
+      "code": "\n    with db:\n        for row in rows:\n            db.execute(\"INSERT OR REPLACE INTO sales VALUES (?, ?, ?, ?, ?)\", [row[c] for c in COLUMNS])\n",
+      "note": "All rows are kept together, and an existing row is replaced.",
+      "flaw": "It replaces whatever is there, so an old file that arrives late overwrites a correction. Without a key on the table, REPLACE also has nothing to replace and adds doubles."
+     },
+     {
+      "id": "give-the-table-a-key",
+      "file": "load.py",
+      "title": "Give the table a key",
+      "within": "setup",
+      "replaces": [
+       "# Your turn: which key makes a second insert impossible?",
+       "db.execute(\"CREATE TABLE IF NOT EXISTS sales (shop TEXT, day TEXT, item TEXT, qty INTEGER, version INTEGER)\")"
+      ],
+      "code": "\n    db.execute(\n        \"\"\"CREATE TABLE IF NOT EXISTS sales (\n            shop TEXT, day TEXT, item TEXT, qty INTEGER NOT NULL, version INTEGER NOT NULL,\n            PRIMARY KEY (shop, day, item))\"\"\"\n    )\n    db.execute(\"CREATE TABLE IF NOT EXISTS loads (file TEXT PRIMARY KEY, status TEXT, rows INTEGER)\")\n",
+      "note": "One row for each shop, day and item, and one for each file."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "Explain “idempotent” to the person on the night shift.",
+     "points": [
+      {
+       "label": "Doing it again gives the same result",
+       "any": [
+        "same result",
+        "again",
+        "twice",
+        "ten times",
+        "no difference",
+        "nothing changes"
+       ]
+      },
+      {
+       "label": "So “run it again” is always safe",
+       "any": [
+        "safe",
+        "run it again",
+        "don't worry",
+        "always",
+        "press"
+       ]
+      }
+     ],
+     "model": "It means you can press the button as often as you like and the result is the same as pressing it once. If it crashes or you aren't sure, run it again. You can't break anything."
+    },
+    {
+     "question": "Why must the note “this file is loaded” be in the same transaction as the sales?",
+     "points": [
+      {
+       "label": "A crash between the two would make them disagree",
+       "any": [
+        "between",
+        "crash",
+        "disagree",
+        "one without the other",
+        "half"
+       ]
+      },
+      {
+       "label": "Then data is lost or loaded again",
+       "any": [
+        "lost",
+        "never loaded",
+        "skipped",
+        "again",
+        "twice",
+        "missing"
+       ]
+      }
+     ],
+     "model": "If the note were saved first and the sales then crashed, the file would be skipped for ever and the night would be missing. A crash in between can't separate them when they share one transaction: both happen or neither does."
+    },
+    {
+     "question": "Now 200 million rows a night, on a warehouse without a primary key. What changes?",
+     "points": [
+      {
+       "label": "Load whole pieces, such as one day or one file, and swap them",
+       "any": [
+        "partition*",
+        "swap",
+        "replace the day",
+        "staging",
+        "whole day",
+        "temporary",
+        "one day"
+       ]
+      },
+      {
+       "label": "Merge in bulk instead of row by row",
+       "any": [
+        "merge",
+        "bulk",
+        "at once",
+        "batch",
+        "set-based",
+        "row_number"
+       ]
+      }
+     ],
+     "model": "I'd load the files into a staging table in bulk, keep the highest version for each key with a window function, and then replace the whole day's partition in one step. Replacing a day is idempotent without any key."
+    }
+   ],
+   "write": [
+    "load.py"
+   ]
+  },
+  "task": {
+   "id": "sim-run-it-twice",
+   "moduleId": "sim",
+   "difficulty": "medium",
+   "title": "Safe to Run Twice",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Kirana Connect** collects sales from 9,000 small shops each night. A forecasting model learns from the table."
+    },
+    {
+     "type": "p",
+     "text": "On Tuesday the load crashed after 60% of the rows. Somebody pressed “run again”. The first 60% were counted twice, the model ordered double, and 400 shops threw milk away."
+    },
+    {
+     "type": "p",
+     "text": "You write `load.py`. If it crashes, nothing has changed. If it runs twice, the result is the same as once."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`setup(db)` creates what's needed and can be called many times. `sales(shop, day, item, qty, version)` has one row for each shop, day and item. `loads(file, status, rows)` has one row for each file.",
+      "`load(db, file, rows)` loads a list of dictionaries **completely or not at all**. It returns `{\"status\", \"new\", \"changed\", \"same\"}`, with the status `\"loaded\"`.",
+      "A row that exists is replaced only when its `version` is **higher**. Then it counts as `changed`, otherwise as `same`.",
+      "A file that was already loaded returns status `\"skipped\"` with zeros and touches nothing.",
+      "A bad row (a missing column, a negative or non-integer qty) raises `ValueError` with its position. After that the sales are exactly as before, `loads` says `failed` for that file, and it can be loaded again.",
+      "Extra columns are ignored. `total(db, day)` returns the day's total quantity, 0 when there is none."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "load mon, then mon again",
+     "output": "loaded, then skipped",
+     "explanation": "The total doesn't move."
+    },
+    {
+     "input": "load a file whose last row has qty −3",
+     "output": "ValueError, total unchanged",
+     "explanation": "The good rows before it are undone too."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Loads three nights, in a bad order and twice. Press Run.\"\"\"\nimport json\nimport sqlite3\n\nfrom load import load, setup, total\n\nwith open(\"data/nights.json\", encoding=\"utf-8\") as handle:\n    NIGHTS = json.load(handle)\n\n\ndef fresh():\n    db = sqlite3.connect(\":memory:\")\n    setup(db)\n    return db\n\n\nif __name__ == \"__main__\":\n    db = fresh()\n    for file in (\"mon.json\", \"mon.json\", \"mon-fix.json\", \"mon-old.json\"):\n        print(file, load(db, file, NIGHTS[file]), \"total now\", total(db, \"2026-06-01\"))\n",
+    "load.py": "\"\"\"A nightly load that's safe to run any number of times.\"\"\"\n\nCOLUMNS = (\"shop\", \"day\", \"item\", \"qty\", \"version\")\n\n\ndef setup(db):\n    # Your turn: which key makes a second insert impossible?\n    db.execute(\"CREATE TABLE IF NOT EXISTS sales (shop TEXT, day TEXT, item TEXT, qty INTEGER, version INTEGER)\")\n\n\ndef load(db, file, rows):\n    for row in rows:\n        db.execute(\"INSERT INTO sales VALUES (?, ?, ?, ?, ?)\", [row[c] for c in COLUMNS])\n        db.commit()\n    return {\"status\": \"loaded\", \"new\": len(rows), \"changed\": 0, \"same\": 0}\n\n\ndef total(db, day):\n    return db.execute(\"SELECT SUM(qty) FROM sales WHERE day = ?\", (day,)).fetchone()[0]\n",
+    "data/nights.json": "{\n  \"mon.json\": [\n    {\"shop\": \"S1\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 40, \"version\": 1},\n    {\"shop\": \"S1\", \"day\": \"2026-06-01\", \"item\": \"bread\", \"qty\": 12, \"version\": 1},\n    {\"shop\": \"S2\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 25, \"version\": 1}\n  ],\n  \"mon-fix.json\": [\n    {\"shop\": \"S1\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 44, \"version\": 2, \"note\": \"found a crate\"},\n    {\"shop\": \"S2\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 25, \"version\": 1}\n  ],\n  \"mon-old.json\": [\n    {\"shop\": \"S1\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 40, \"version\": 1}\n  ]\n}\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "Running twice changes nothing",
+     "test": "db = fresh()\nfirst, second = load(db, \"mon.json\", NIGHTS[\"mon.json\"]), load(db, \"mon.json\", NIGHTS[\"mon.json\"])\nexpect_equal((first, second[\"status\"], total(db, \"2026-06-01\")), ({\"status\": \"loaded\", \"new\": 3, \"changed\": 0, \"same\": 0}, \"skipped\", 77))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A correction wins, also when the old file comes later",
+     "test": "db = fresh()\nfor file in (\"mon.json\", \"mon-fix.json\", \"mon-old.json\"):\n    out = load(db, file, NIGHTS[file])\nexpect_equal((out[\"same\"], total(db, \"2026-06-01\")), (1, 81))\n"
+    },
+    {
+     "kind": "py",
+     "label": "A bad row undoes the whole file",
+     "test": "db = fresh()\nload(db, \"mon.json\", NIGHTS[\"mon.json\"])\nbad = [{\"shop\": \"S9\", \"day\": \"2026-06-01\", \"item\": \"milk\", \"qty\": 5, \"version\": 1}, {\"shop\": \"S9\", \"day\": \"2026-06-01\", \"item\": \"tea\", \"qty\": -3, \"version\": 1}]\ntry:\n    load(db, \"bad.json\", bad); check(False, \"should raise ValueError\")\nexcept ValueError as error:\n    check(\"2\" in str(error), \"say which row\", None, str(error))\nexpect_equal(total(db, \"2026-06-01\"), 77)\n"
+    }
+   ],
+   "hints": [
+    "Make `(shop, day, item)` the primary key. Then the database itself refuses doubles.",
+    "Check all rows before you change anything, and put the writing inside one `with db:` block.",
+    "Writing down `failed` needs a second transaction, because the first was undone."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "idempotent loads",
+    "transactions",
+    "SQL upserts",
+    "schema changes"
+   ]
+  }
+ },
+ {
+  "round": {
+   "id": "sim-late-events",
+   "role": "data_engineer",
+   "difficulty": "hard",
+   "minutes": 90,
+   "title": "The Sensor That Was Offline",
+   "company": "Jal Rakshak",
+   "hook": "Flood sensors send readings minutes late and twice. Count them in the right window, and decide when to stop waiting.",
+   "skills": [
+    "stream processing",
+    "event time",
+    "watermarks",
+    "deduplication"
+   ],
+   "question": {
+    "story": [
+     "**Jal Rakshak** warns villages about floods. Sensors in 300 rivers send the water level, over mobile networks that vanish when it rains.",
+     "In July a sensor was offline for 12 minutes. Its readings arrived together and were counted at the time of **arrival**: the river seemed to jump by two metres in one minute. The siren went off, 6,000 people left their homes, and nothing happened. Next time fewer will leave.",
+     "You write `stream.py`: windows by the time of **measuring**, a patient but not endless wait for late readings, and honest corrections."
+    ],
+    "goals": [
+     "A reading is counted when it was measured, not when it arrived.",
+     "Results come soon enough to act on, and are corrected openly.",
+     "Memory doesn't grow for ever."
+    ],
+    "must": [
+     "`Stream(size, wait, keep)` handles windows of `size` seconds. The window of a reading measured at `at` starts at `at` rounded down to a multiple of `size`.",
+     "`push(reading)` takes `{\"id\", \"sensor\", \"at\", \"level\"}` and returns a list of results. The **watermark** is the latest `at` seen, minus `wait`. A window closes when the watermark reaches its **end**.",
+     "A closed window gives `{\"sensor\", \"start\", \"count\", \"max\", \"kind\": \"final\"}`. Results of one push are ordered by start, then sensor.",
+     "A late reading for a closed window gives the new result at once, with `\"kind\": \"correction\"`, as long as the watermark is less than `keep` seconds past the window's end. After that it's counted in `dropped` and changes nothing.",
+     "A repeated `id` changes nothing, for as long as its window is remembered.",
+     "Windows that can no longer change are forgotten. `open_windows()` returns how many are remembered. `finish()` closes everything that's still open, in order."
+    ],
+    "nice": [],
+    "theory": [
+     {
+      "type": "h",
+      "text": "Two clocks"
+     },
+     {
+      "type": "p",
+      "text": "**Event time** is when it was measured. **Arrival time** is when it reached you. With a good network they're nearly equal. In a storm, when it matters, they aren't."
+     },
+     {
+      "type": "h",
+      "text": "The watermark"
+     },
+     {
+      "type": "p",
+      "text": "When is the window 10:00–10:05 complete? You never know for sure: something may still be on its way. The watermark is a promise: “I don't expect anything older than this.” Latest reading seen, minus a patience of, say, 2 minutes."
+     },
+     {
+      "type": "list",
+      "items": [
+       "Short patience: quick results, more corrections.",
+       "Long patience: fewer corrections, and the warning comes later."
+      ]
+     },
+     {
+      "type": "h",
+      "text": "Late, but not too late"
+     },
+     {
+      "type": "p",
+      "text": "After a window has closed, keep it a while. A late reading then gives a **correction**, clearly marked. Only after `keep` is it dropped, and counted, so someone notices when that number rises."
+     },
+     {
+      "type": "note",
+      "tone": "warning",
+      "text": "Don't use your computer's clock for any of this. When you replay yesterday's data to find a bug, the results must be the same."
+     }
+    ],
+    "client": [
+     {
+      "topic": "What happened in July",
+      "any": [
+       "july",
+       "happened",
+       "false",
+       "siren",
+       "alarm"
+      ],
+      "answer": "Twelve minutes of readings came at once. The program thought the river had jumped. Six thousand people walked out into the rain."
+     },
+     {
+      "topic": "How quickly a warning is needed",
+      "any": [
+       "quick",
+       "fast",
+       "soon",
+       "wait",
+       "minutes",
+       "patience"
+      ],
+      "answer": "People need 40 minutes to leave. If I lose two or three waiting for stragglers, that's fine. Not ten."
+     },
+     {
+      "topic": "What to do with late readings",
+      "any": [
+       "late",
+       "correction",
+       "change",
+       "after"
+      ],
+      "answer": "If a late reading shows it was higher than we said, tell me! Even an hour later. After that it's history."
+     },
+     {
+      "topic": "Checking afterwards",
+      "any": [
+       "check",
+       "replay",
+       "again",
+       "test",
+       "same"
+      ],
+      "answer": "After each flood we replay everything. If the replay gives another answer than the night itself, nobody trusts us."
+     }
+    ]
+   },
+   "data": {
+    "files": [
+     {
+      "path": "data/readings.json",
+      "about": "18 readings in the order they arrived.",
+      "columns": [
+       {
+        "name": "id",
+        "means": "Each reading's own number."
+       },
+       {
+        "name": "at",
+        "means": "Seconds since midnight when it was measured."
+       },
+       {
+        "name": "level",
+        "means": "Water level in metres."
+       }
+      ],
+      "preview": [
+       [
+        "id",
+        "sensor",
+        "at",
+        "level"
+       ],
+       [
+        "r1",
+        "krishna-4",
+        "36000",
+        "2.1"
+       ],
+       [
+        "r6",
+        "krishna-4",
+        "36420",
+        "2.4"
+       ],
+       [
+        "r7",
+        "bhima-2",
+        "36130",
+        "3.0"
+       ],
+       [
+        "r7",
+        "bhima-2",
+        "36130",
+        "3.0"
+       ]
+      ]
+     }
+    ],
+    "look": [
+     "`at`. The rows are in order of arrival, so `at` jumps back."
+    ],
+    "ignore": [
+     "The time at which your program runs."
+    ],
+    "traps": [
+     "r7 arrives twice.",
+     "A window of a silent sensor is closed by readings of the others.",
+     "A reading exactly on the edge belongs to the later window."
+    ]
+   },
+   "examples": {
+    "items": [
+     {
+      "input": "size 300, wait 120: readings at 36000 and 36419",
+      "output": "nothing yet",
+      "why": "The watermark is 36299, one second before the end of the first window."
+     },
+     {
+      "input": "then one at 36420",
+      "output": "the window from 36000 is final",
+      "why": "The watermark reaches 36300."
+     }
+    ],
+    "bad": {
+     "output": "window = int(time.time() // 300)",
+     "why": "The computer's clock. Late readings land in the wrong window, and a replay puts a whole night into one. That was July."
+    }
+   },
+   "playground": [
+    {
+     "id": "by-arrival",
+     "label": "By arrival",
+     "prompt": "Group by when it reached us",
+     "trace": [
+      {
+       "title": "10:12",
+       "text": "level jumps from 2.4 to 4.3 → siren",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "The river had risen slowly for 12 minutes. The jump was in the network."
+    },
+    {
+     "id": "by-measuring-no-patience",
+     "label": "By measuring, no patience",
+     "prompt": "Close each window at once",
+     "trace": [
+      {
+       "title": "10:05",
+       "text": "max 2.4, final",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "10:06",
+       "text": "correction 2.6",
+       "tokens": 0,
+       "ms": 1
+      },
+      {
+       "title": "10:07",
+       "text": "correction 3.0",
+       "tokens": 0,
+       "ms": 1,
+       "bad": true
+      }
+     ],
+     "lesson": "Right in the end, with a correction for half of the windows. Nobody reads the tenth one."
+    },
+    {
+     "id": "by-measuring-patience-2-minutes",
+     "label": "By measuring, patience 2 minutes",
+     "prompt": "Watermark = latest − 120 s",
+     "trace": [
+      {
+       "title": "10:07",
+       "text": "max 3.0, final",
+       "tokens": 0,
+       "ms": 1
+      }
+     ],
+     "lesson": "Two minutes later, and right the first time."
+    }
+   ],
+   "board": {
+    "needs": [
+     {
+      "label": "Sensors with a weak network",
+      "kinds": [
+       "user",
+       "data"
+      ],
+      "any": [],
+      "why": "Late and repeated."
+     },
+     {
+      "label": "Windows by time of measuring",
+      "kinds": [
+       "app"
+      ],
+      "any": [
+       "window",
+       "measur"
+      ],
+      "why": "Event time."
+     },
+     {
+      "label": "A watermark with patience",
+      "kinds": [
+       "check",
+       "app"
+      ],
+      "any": [
+       "watermark",
+       "patience",
+       "wait"
+      ],
+      "why": "When to stop waiting."
+     },
+     {
+      "label": "A memory that's cleaned",
+      "kinds": [
+       "memory"
+      ],
+      "any": [],
+      "why": "Seen ids and recent windows."
+     },
+     {
+      "label": "A person before the siren",
+      "kinds": [
+       "human"
+      ],
+      "any": [],
+      "why": "6,000 people will act on it."
+     }
+    ],
+    "model": {
+     "nodes": [
+      {
+       "id": "n00",
+       "kind": "data",
+       "text": "River sensors",
+       "x": 40,
+       "y": 40
+      },
+      {
+       "id": "n01",
+       "kind": "app",
+       "text": "Window by time of measuring",
+       "x": 260,
+       "y": 40
+      },
+      {
+       "id": "n02",
+       "kind": "check",
+       "text": "Watermark: latest minus 2 min",
+       "x": 480,
+       "y": 40
+      },
+      {
+       "id": "n03",
+       "kind": "human",
+       "text": "Officer sounds the siren",
+       "x": 700,
+       "y": 40
+      },
+      {
+       "id": "n10",
+       "kind": "memory",
+       "text": "Recent windows and seen ids",
+       "x": 40,
+       "y": 170
+      }
+     ],
+     "edges": [
+      {
+       "id": "e00",
+       "from": "n00",
+       "to": "n01"
+      },
+      {
+       "id": "e01",
+       "from": "n01",
+       "to": "n02"
+      },
+      {
+       "id": "e02",
+       "from": "n02",
+       "to": "n03"
+      },
+      {
+       "id": "x0",
+       "from": "n01",
+       "to": "n10"
+      }
+     ]
+    }
+   },
+   "assistant": {
+    "ask": [
+     {
+      "any": [
+       "window",
+       "start",
+       "round"
+      ],
+      "answer": "`at - at % size`. A reading exactly on the edge starts the next window."
+     },
+     {
+      "any": [
+       "watermark",
+       "latest",
+       "wait"
+      ],
+      "answer": "The largest `at` so far, minus `wait`. A late reading doesn't lower it."
+     },
+     {
+      "any": [
+       "late",
+       "correction",
+       "closed"
+      ],
+      "answer": "If the window is already closed but still remembered, change it and return the new result as a correction."
+     },
+     {
+      "any": [
+       "duplicate",
+       "id",
+       "repeat"
+      ],
+      "answer": "Keep the ids inside their window, so they're forgotten together."
+     },
+     {
+      "any": [
+       "memory",
+       "forget",
+       "keep"
+      ],
+      "answer": "Delete a window once the watermark is `keep` seconds past its end."
+     }
+    ],
+    "plan": [
+     "Find a reading's window from its own time.",
+     "Keep the latest time and derive the watermark.",
+     "Drop and count what's too late.",
+     "Update the window, ignoring repeats, and correct if it's closed.",
+     "Close, then forget, in order."
+    ],
+    "changes": [
+     {
+      "id": "remember-windows",
+      "file": "stream.py",
+      "title": "Remember windows",
+      "within": "__init__",
+      "replaces": [
+       "# Your turn: what must be remembered, and until when?"
+      ],
+      "code": "\n        self._latest = None\n        # (start, sensor) -> {\"count\", \"max\", \"ids\", \"closed\"}\n        self._windows = {}\n",
+      "note": "One entry for each window and sensor. The seen ids live inside it, so they're forgotten with it."
+     },
+     {
+      "id": "handle-a-reading",
+      "file": "stream.py",
+      "title": "Handle a reading",
+      "within": "push",
+      "replaces": [
+       "return []"
+      ],
+      "code": "\n        start = reading[\"at\"] - reading[\"at\"] % self.size\n        watermark = reading[\"at\"] - self.wait\n        out = []\n        for key in sorted(self._windows):\n            if not self._windows[key][\"closed\"] and watermark >= key[0] + self.size:\n                self._windows[key][\"closed\"] = True\n                out.append({\"sensor\": key[1], \"start\": key[0], \"count\": self._windows[key][\"count\"], \"max\": self._windows[key][\"max\"], \"kind\": \"final\"})\n        return out\n",
+      "note": "Works out the watermark and closes every window that's complete.",
+      "flaw": "The watermark comes from **this** reading, not from the latest one seen, so a late reading pulls it back. It also never stores the reading itself."
+     }
+    ]
+   },
+   "defend": [
+    {
+     "question": "How would you choose the two minutes of patience?",
+     "points": [
+      {
+       "label": "Measure how late readings really are",
+       "any": [
+        "measure*",
+        "how late",
+        "past",
+        "history",
+        "data",
+        "99%",
+        "95%",
+        "percent*",
+        "distribution"
+       ]
+      },
+      {
+       "label": "Balance against how soon a warning is needed",
+       "any": [
+        "warning",
+        "40 minutes",
+        "soon",
+        "balance",
+        "trade",
+        "too long",
+        "leave",
+        "act"
+       ]
+      }
+     ],
+     "model": "I'd look at past storms and measure how late readings arrive. If 99% come within two minutes, two minutes is enough. People need 40 minutes to leave, so I can spend two of them on being right."
+    },
+    {
+     "question": "A sensor's clock is wrong and sends a reading dated tomorrow. What happens, and what would you add?",
+     "points": [
+      {
+       "label": "The watermark jumps and closes everything",
+       "any": [
+        "jump*",
+        "closes everything",
+        "watermark",
+        "all windows",
+        "everything is late",
+        "dropped"
+       ]
+      },
+      {
+       "label": "Refuse times too far in the future, or a watermark for each sensor",
+       "any": [
+        "refuse",
+        "future",
+        "reject",
+        "each sensor",
+        "per sensor",
+        "ignore",
+        "limit",
+        "check"
+       ]
+      }
+     ],
+     "model": "The latest time jumps to tomorrow, all windows close, and every honest reading is dropped as too late. I'd refuse readings more than a few minutes ahead of the others, report that sensor, and perhaps keep a watermark for each sensor."
+    },
+    {
+     "question": "The program restarts in the middle of a storm. What's lost, and how do you prevent it?",
+     "points": [
+      {
+       "label": "Open windows and seen ids are lost",
+       "any": [
+        "open windows",
+        "lost",
+        "memory",
+        "ids",
+        "state"
+       ]
+      },
+      {
+       "label": "Save them regularly and read again from there",
+       "any": [
+        "save",
+        "checkpoint*",
+        "snapshot",
+        "replay",
+        "read again",
+        "disk",
+        "queue",
+        "kafka",
+        "offset"
+       ]
+      }
+     ],
+     "model": "The open windows and seen ids live in memory, so they'd be gone. I'd save them every minute together with the position in the queue, and after a restart read again from that position. Because repeats are ignored, reading some twice does no harm."
+    }
+   ],
+   "write": [
+    "stream.py"
+   ]
+  },
+  "task": {
+   "id": "sim-late-events",
+   "moduleId": "sim",
+   "difficulty": "hard",
+   "title": "The Sensor That Was Offline",
+   "language": "python",
+   "statement": [
+    {
+     "type": "p",
+     "text": "**Jal Rakshak** warns villages about floods. Sensors in 300 rivers send the water level, over mobile networks that vanish when it rains."
+    },
+    {
+     "type": "p",
+     "text": "In July a sensor was offline for 12 minutes. Its readings arrived together and were counted at the time of **arrival**: the river seemed to jump by two metres in one minute. The siren went off, 6,000 people left their homes, and nothing happened. Next time fewer will leave."
+    },
+    {
+     "type": "p",
+     "text": "You write `stream.py`: windows by the time of **measuring**, a patient but not endless wait for late readings, and honest corrections."
+    },
+    {
+     "type": "h",
+     "text": "It must"
+    },
+    {
+     "type": "list",
+     "items": [
+      "`Stream(size, wait, keep)` handles windows of `size` seconds. The window of a reading measured at `at` starts at `at` rounded down to a multiple of `size`.",
+      "`push(reading)` takes `{\"id\", \"sensor\", \"at\", \"level\"}` and returns a list of results. The **watermark** is the latest `at` seen, minus `wait`. A window closes when the watermark reaches its **end**.",
+      "A closed window gives `{\"sensor\", \"start\", \"count\", \"max\", \"kind\": \"final\"}`. Results of one push are ordered by start, then sensor.",
+      "A late reading for a closed window gives the new result at once, with `\"kind\": \"correction\"`, as long as the watermark is less than `keep` seconds past the window's end. After that it's counted in `dropped` and changes nothing.",
+      "A repeated `id` changes nothing, for as long as its window is remembered.",
+      "Windows that can no longer change are forgotten. `open_windows()` returns how many are remembered. `finish()` closes everything that's still open, in order."
+     ]
+    }
+   ],
+   "examples": [
+    {
+     "input": "size 300, wait 120: readings at 36000 and 36419",
+     "output": "nothing yet",
+     "explanation": "The watermark is 36299, one second before the end of the first window."
+    },
+    {
+     "input": "then one at 36420",
+     "output": "the window from 36000 is final",
+     "explanation": "The watermark reaches 36300."
+    }
+   ],
+   "starter": {
+    "main.py": "\"\"\"Plays a stormy half hour, in the order it arrived. Press Run.\"\"\"\nimport json\n\nfrom stream import Stream\n\nwith open(\"data/readings.json\", encoding=\"utf-8\") as handle:\n    READINGS = json.load(handle)\n\n\ndef clock(seconds):\n    return f\"{seconds // 3600:02}:{seconds % 3600 // 60:02}\"\n\n\nif __name__ == \"__main__\":\n    stream = Stream(size=300, wait=120, keep=900)\n    for reading in READINGS:\n        for out in stream.push(reading):\n            print(f\"after {reading['id']:>3}: {clock(out['start'])} {out['sensor']:<10} max {out['max']} of {out['count']} ({out['kind']})\")\n    for out in stream.finish():\n        print(\"at the end:\", clock(out[\"start\"]), out[\"sensor\"], out[\"max\"])\n    print(\"dropped:\", stream.dropped, \" windows in memory:\", stream.open_windows())\n",
+    "stream.py": "\"\"\"Counts readings in the window where they were measured, however late they arrive.\"\"\"\n\n\nclass Stream:\n    def __init__(self, size, wait, keep):\n        self.size, self.wait, self.keep = size, wait, keep\n        self.dropped = 0\n        # Your turn: what must be remembered, and until when?\n\n    def push(self, reading):\n        return []\n\n    def finish(self):\n        return []\n\n    def open_windows(self):\n        return 0\n",
+    "data/readings.json": "[\n  {\"id\": \"r1\", \"sensor\": \"krishna-4\", \"at\": 36000, \"level\": 2.1},\n  {\"id\": \"r2\", \"sensor\": \"bhima-2\", \"at\": 36010, \"level\": 2.8},\n  {\"id\": \"r3\", \"sensor\": \"krishna-4\", \"at\": 36120, \"level\": 2.2},\n  {\"id\": \"r4\", \"sensor\": \"krishna-4\", \"at\": 36240, \"level\": 2.3},\n  {\"id\": \"r5\", \"sensor\": \"krishna-4\", \"at\": 36360, \"level\": 2.4},\n  {\"id\": \"r7\", \"sensor\": \"bhima-2\", \"at\": 36130, \"level\": 3.0},\n  {\"id\": \"r7\", \"sensor\": \"bhima-2\", \"at\": 36130, \"level\": 3.0},\n  {\"id\": \"r6\", \"sensor\": \"krishna-4\", \"at\": 36420, \"level\": 2.4},\n  {\"id\": \"r8\", \"sensor\": \"krishna-4\", \"at\": 36540, \"level\": 2.5},\n  {\"id\": \"r9\", \"sensor\": \"bhima-2\", \"at\": 36250, \"level\": 3.2},\n  {\"id\": \"r10\", \"sensor\": \"bhima-2\", \"at\": 36370, \"level\": 3.5},\n  {\"id\": \"r11\", \"sensor\": \"krishna-4\", \"at\": 36660, \"level\": 2.5},\n  {\"id\": \"r12\", \"sensor\": \"krishna-4\", \"at\": 36780, \"level\": 2.6},\n  {\"id\": \"r13\", \"sensor\": \"bhima-2\", \"at\": 36790, \"level\": 4.3},\n  {\"id\": \"r14\", \"sensor\": \"krishna-4\", \"at\": 37300, \"level\": 2.6},\n  {\"id\": \"r15\", \"sensor\": \"krishna-4\", \"at\": 37500, \"level\": 2.7},\n  {\"id\": \"r16\", \"sensor\": \"bhima-2\", \"at\": 36020, \"level\": 2.9},\n  {\"id\": \"r17\", \"sensor\": \"bhima-2\", \"at\": 37510, \"level\": 4.4}\n]\n"
+   },
+   "visibleChecks": [
+    {
+     "kind": "py",
+     "label": "A window closes when the watermark reaches its end",
+     "test": "s = Stream(300, 120, 900)\nr = lambda i, at, level=1.0, sensor=\"a\": {\"id\": i, \"sensor\": sensor, \"at\": at, \"level\": level}\nexpect_equal([s.push(r(1, 0, 2.0)), s.push(r(2, 419, 1.0))], [[], []])\nexpect_equal(s.push(r(3, 420)), [{\"sensor\": \"a\", \"start\": 0, \"count\": 1, \"max\": 2.0, \"kind\": \"final\"}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "A late reading corrects, clearly marked",
+     "test": "s = Stream(300, 120, 900)\nr = lambda i, at, level=1.0, sensor=\"a\": {\"id\": i, \"sensor\": sensor, \"at\": at, \"level\": level}\ns.push(r(1, 0, 2.0)); s.push(r(2, 420))\nexpect_equal(s.push(r(3, 100, 5.0)), [{\"sensor\": \"a\", \"start\": 0, \"count\": 2, \"max\": 5.0, \"kind\": \"correction\"}])\n"
+    },
+    {
+     "kind": "py",
+     "label": "The same reading twice counts once",
+     "test": "s = Stream(300, 0, 900)\nr = {\"id\": \"x\", \"sensor\": \"a\", \"at\": 10, \"level\": 3}\ns.push(r); s.push(r)\nexpect_equal(s.finish(), [{\"sensor\": \"a\", \"start\": 0, \"count\": 1, \"max\": 3, \"kind\": \"final\"}])\n"
+    }
+   ],
+   "hints": [
+    "Store windows in a dictionary by (start, sensor), each with its count, max, seen ids and whether it's closed.",
+    "Update the latest time first, then work out the watermark. It must never go back.",
+    "After every push, go through the remembered windows in order: close those whose end is reached, forget those that are `keep` past it."
+   ],
+   "flowchartRequired": false,
+   "tags": [
+    "stream processing",
+    "event time",
+    "watermarks",
+    "deduplication"
+   ]
+  }
+ }
+];

@@ -242,5 +242,341 @@ export const SIM_CARDS: SimCard[] = [
       "gradient checking"
     ],
     "code": true
+  },
+  {
+    "id": "sim-next-word",
+    "role": "llm_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "The Bot That Repeats Itself",
+    "company": "Kahani Ghar",
+    "hook": "A story writer says “the river the river the river”. Write the part that picks each next word: temperature, top-k, top-p and a cure for loops.",
+    "skills": [
+      "sampling",
+      "softmax",
+      "top-p",
+      "decoding"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-fair-tokens",
+    "role": "llm_engineer",
+    "difficulty": "medium",
+    "minutes": 80,
+    "title": "A Tokenizer That's Fair to Marathi",
+    "company": "Bhasha Kosh",
+    "hook": "The same sentence costs five times more in Marathi. Train a byte-level tokenizer that never fails, and measure the gap.",
+    "skills": [
+      "byte-pair encoding",
+      "unicode",
+      "round trips",
+      "fairness"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-serve-it-faster",
+    "role": "llm_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "Same Answer, a Tenth of the Work",
+    "company": "Tez Infer",
+    "hook": "Add a key-value cache to a transformer's attention, prove the answers don't change by a digit, and work out how many users fit on one GPU.",
+    "skills": [
+      "attention",
+      "KV cache",
+      "causal masks",
+      "memory planning"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-was-it-luck",
+    "role": "data_scientist",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "Better, or Just Lucky?",
+    "company": "Chatpat Eats",
+    "hook": "The new checkout sold more this week. Tell the founder whether to celebrate, in numbers she can act on.",
+    "skills": [
+      "A/B tests",
+      "confidence intervals",
+      "sample size",
+      "plain answers"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-festival-forecast",
+    "role": "data_scientist",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "How Many Laddoos for Diwali?",
+    "company": "Mithaas",
+    "hook": "Forecast sweet sales with seasons and a festival that moves, and prove the forecast beats the simplest guess.",
+    "skills": [
+      "forecasting",
+      "backtesting",
+      "baselines",
+      "asymmetric cost"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-did-it-cause-it",
+    "role": "data_scientist",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Coaching That Made Marks Fall",
+    "company": "Padhai Plus",
+    "hook": "Students who took extra coaching scored lower. Before the company cancels it, find out what the numbers are hiding.",
+    "skills": [
+      "causal inference",
+      "confounding",
+      "Simpson's paradox",
+      "bootstrap"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-exam-for-a-bot",
+    "role": "ai_quality",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "Set an Exam for a Bot",
+    "company": "Bank Saathi",
+    "hook": "“It looks better” isn't a test. Build the exam that decides whether a new prompt may replace the old one.",
+    "skills": [
+      "evals",
+      "rubrics",
+      "regressions",
+      "prompt testing"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-hidden-orders",
+    "role": "ai_quality",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "Orders Hidden in an Email",
+    "company": "Daftar Mitra",
+    "hook": "An email tells the office assistant to forward everyone's salaries. Build the guard that keeps it from obeying strangers.",
+    "skills": [
+      "prompt injection",
+      "least privilege",
+      "red teaming",
+      "output checks"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-judge-the-judge",
+    "role": "ai_quality",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "Who Judges the Judge?",
+    "company": "Nyaya Eval",
+    "hook": "An AI marks 50,000 answers a day. Find out if it agrees with people, whether it favours the first answer, and how to correct it.",
+    "skills": [
+      "LLM as judge",
+      "Cohen's kappa",
+      "position bias",
+      "calibration"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-why-orders-fell",
+    "role": "data_analyst",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "Orders Fell 12%. Why?",
+    "company": "Sabzi Now",
+    "hook": "It's 9 a.m., orders are down, and three managers have three theories. Find the one that's true before the 10 o'clock call.",
+    "skills": [
+      "breaking down a metric",
+      "contribution",
+      "mix effects",
+      "clear reporting"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-who-stays",
+    "role": "data_analyst",
+    "difficulty": "medium",
+    "minutes": 75,
+    "title": "Who Comes Back Next Month?",
+    "company": "Gaana Gully",
+    "hook": "The user count grows every month and the company is dying. Build the retention table that shows it.",
+    "skills": [
+      "cohorts",
+      "retention",
+      "dates",
+      "honest denominators"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-funnel-in-sql",
+    "role": "data_analyst",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Funnel That Counted Backwards",
+    "company": "Ration Card Online",
+    "hook": "Write the SQL that shows where applicants give up, in the right order, within a week, without counting anyone twice.",
+    "skills": [
+      "SQL",
+      "window functions",
+      "funnels",
+      "data quality"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-messy-marksheets",
+    "role": "data_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "12,000 Messy Marksheets",
+    "company": "Pariksha Board",
+    "hook": "Four districts send the same data in four styles. Clean it without inventing a single mark, and explain every row you refuse.",
+    "skills": [
+      "data cleaning",
+      "validation",
+      "deduplication",
+      "quality reports"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-run-it-twice",
+    "role": "data_engineer",
+    "difficulty": "medium",
+    "minutes": 80,
+    "title": "Safe to Run Twice",
+    "company": "Kirana Connect",
+    "hook": "The nightly load crashed halfway, ran again, and doubled the sales. Build a load that can run any number of times.",
+    "skills": [
+      "idempotent loads",
+      "transactions",
+      "SQL upserts",
+      "schema changes"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-late-events",
+    "role": "data_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Sensor That Was Offline",
+    "company": "Jal Rakshak",
+    "hook": "Flood sensors send readings minutes late and twice. Count them in the right window, and decide when to stop waiting.",
+    "skills": [
+      "stream processing",
+      "event time",
+      "watermarks",
+      "deduplication"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-lucky-seed",
+    "role": "research_engineer",
+    "difficulty": "easy",
+    "minutes": 60,
+    "title": "The Lucky Seed",
+    "company": "Tarka Labs",
+    "hook": "A new trick gives +1.8%. Or was it a lucky random start? Write the check every paper should pass.",
+    "skills": [
+      "experiments",
+      "variance",
+      "paired comparisons",
+      "honest tables"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-what-did-the-work",
+    "role": "research_engineer",
+    "difficulty": "medium",
+    "minutes": 80,
+    "title": "Which Part Did the Work?",
+    "company": "Tarka Labs",
+    "hook": "Three new ideas together give +4 points. Find out which of them earned it, and which came along for the ride.",
+    "skills": [
+      "ablation studies",
+      "interactions",
+      "Shapley values",
+      "experiment design"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-honest-confidence",
+    "role": "research_engineer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "95% Sure and Still Wrong",
+    "company": "Drishti Research",
+    "hook": "An eye-scan model says 97% and is right 86% of the time. Measure the gap, repair it with one number, and learn when to say nothing.",
+    "skills": [
+      "calibration",
+      "temperature scaling",
+      "selective prediction",
+      "numerical care"
+    ],
+    "code": true
+  },
+  {
+    "id": "sim-should-this-be-ai",
+    "role": "ai_product_manager",
+    "difficulty": "easy",
+    "minutes": 45,
+    "title": "Should This Be AI at All?",
+    "company": "Bijli Seva",
+    "hook": "The director wants a chatbot for power cuts. Look at what people really ask, and propose the thing that helps them.",
+    "skills": [
+      "problem framing",
+      "build or not",
+      "cost and risk",
+      "clear writing"
+    ],
+    "code": false
+  },
+  {
+    "id": "sim-did-the-copilot-help",
+    "role": "ai_product_manager",
+    "difficulty": "medium",
+    "minutes": 55,
+    "title": "The Copilot Everyone Loves",
+    "company": "Sahayak Desk",
+    "hook": "Agents click “accept” 70% of the time, and complaints are rising. Choose the numbers that tell the truth, and plan what to do.",
+    "skills": [
+      "metrics",
+      "guardrails",
+      "experiments",
+      "reading data"
+    ],
+    "code": false
+  },
+  {
+    "id": "sim-launch-without-regret",
+    "role": "ai_product_manager",
+    "difficulty": "hard",
+    "minutes": 60,
+    "title": "Launch Without Regret",
+    "company": "Matru Care",
+    "hook": "An assistant for pregnant women is ready, says the team. Plan the launch so a mistake stays small, is seen, and can be undone.",
+    "skills": [
+      "risk",
+      "staged launches",
+      "safety in health",
+      "deciding under pressure"
+    ],
+    "code": false
   }
 ];

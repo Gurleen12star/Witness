@@ -141,9 +141,9 @@ export const dlEngineerRounds: BuiltRound[] = [
         "Everything repaired",
         "Scaled, shuffled, cleared, averaged, downhill",
         [
-          ["Epoch 1", "loss 0.66", 0, 30],
-          ["Epoch 20", "loss 0.21", 0, 30],
-          ["Epoch 60", "loss 0.09", 0, 30],
+          ["Epoch 1", "loss 0.56", 0, 30],
+          ["Epoch 20", "loss 0.01", 0, 30],
+          ["Epoch 60", "loss 0.00", 0, 30],
         ],
         "The same small network, the same data.",
       ],

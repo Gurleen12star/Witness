@@ -4,6 +4,13 @@ import { moreAgentRounds } from "./agents-more.private.js";
 import { mlEngineerRounds } from "./ml-engineer.private.js";
 import { mlopsRounds } from "./mlops.private.js";
 import { dlEngineerRounds } from "./dl-engineer.private.js";
+import { llmEngineerRounds } from "./llm-engineer.private.js";
+import { dataScientistRounds } from "./data-scientist.private.js";
+import { aiQualityRounds } from "./ai-quality.private.js";
+import { dataAnalystRounds } from "./data-analyst.private.js";
+import { dataEngineerRounds } from "./data-engineer.private.js";
+import { researchRounds } from "./research.private.js";
+import { aiProductRounds } from "./ai-product.private.js";
 import { aiEngineerRounds } from "./ai-engineer.private.js";
 import type { BuiltRound } from "./kit.js";
 
@@ -15,6 +22,13 @@ export const SIM_BUILT: BuiltRound[] = [
   ...mlEngineerRounds,
   ...mlopsRounds,
   ...dlEngineerRounds,
+  ...llmEngineerRounds,
+  ...dataScientistRounds,
+  ...aiQualityRounds,
+  ...dataAnalystRounds,
+  ...dataEngineerRounds,
+  ...researchRounds,
+  ...aiProductRounds,
 ];
 
 const byId = new Map(SIM_BUILT.map((built) => [built.round.id, built]));
