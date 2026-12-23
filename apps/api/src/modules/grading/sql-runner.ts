@@ -7,8 +7,13 @@ import type { SqlJob, SqlMessage, SqlOutcomeWire } from "./sql-child.js";
 type SqlCheck = Extract<Check, { kind: "sql" }>;
 
 export const SQL_LIMITS = {
-  /** From the start of a check to its answer. */
+  /**
+   * The processor time a check may use. Waiting for a busy server isn't the student's fault, so
+   * it doesn't count here.
+   */
   checkMs: 4_000,
+  /** From the start of a check to its answer, however busy the server is. */
+  wallMs: 15_000,
   /** The child process, in all: PostgreSQL's memory, and what a query builds. */
   memoryBytes: 1_000 * 1024 * 1024,
   /** PostgreSQL at rest takes about half a gigabyte, so only this many run at once; the rest wait. */
@@ -64,6 +69,20 @@ function memoryOf(pid: number): number | null {
     } catch {
       return null;
     }
+  }
+}
+
+/** The processor time the process has used, in milliseconds; null where it can't be read. */
+function cpuOf(pid: number): number | null {
+  try {
+    // After the name in brackets: field 14 is the time in the program, 15 the time in the system,
+    // both in ticks of a hundredth of a second.
+    const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const ticks = Number(fields[11]) + Number(fields[12]);
+    return Number.isFinite(ticks) ? ticks * 10 : null;
+  } catch {
+    return null;
   }
 }
 
@@ -132,11 +151,17 @@ async function runOne(files: Files, checks: readonly SqlCheck[]): Promise<SqlOut
         };
       resolve();
     };
+    const TOO_LONG = "Your query ran for too long, so it was stopped.";
+    let cpuAtStart: number | null = null;
     const startClock = () => {
       if (clock) clearTimeout(clock);
-      clock = setTimeout(() => {
-        finish("Your query ran for too long, so it was stopped.");
-      }, SQL_LIMITS.checkMs);
+      cpuAtStart = child.pid === undefined ? null : cpuOf(child.pid);
+      clock = setTimeout(
+        () => {
+          finish(TOO_LONG);
+        },
+        cpuAtStart === null ? SQL_LIMITS.checkMs : SQL_LIMITS.wallMs,
+      );
     };
 
     void taken.ready.then((ok) => {
@@ -160,6 +185,9 @@ async function runOne(files: Files, checks: readonly SqlCheck[]): Promise<SqlOut
         const used = memoryOf(child.pid);
         if (used !== null && used > SQL_LIMITS.memoryBytes)
           finish("Your query used too much memory, so it was stopped.");
+        const cpu = cpuAtStart === null ? null : cpuOf(child.pid);
+        if (cpu !== null && cpuAtStart !== null && cpu - cpuAtStart > SQL_LIMITS.checkMs)
+          finish(TOO_LONG);
       }, SQL_LIMITS.watchMs);
       const job: SqlJob = {
         type: "job",
