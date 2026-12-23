@@ -15,6 +15,7 @@ const files = {
   language: () => import("./language"),
   agents: () => import("./agents"),
   production: () => import("./production"),
+  curves: () => import("./curves"),
 };
 
 const from = <M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M) =>
@@ -122,4 +123,71 @@ export const LABS: Record<LabId, Entry> = {
   canary: { title: "A Canary Release", view: from(files.production, "CanaryLab") },
   "gpu-memory": { title: "Will It Fit on the GPU?", view: from(files.production, "GpuMemoryLab") },
   batching: { title: "Continuous Batching", view: from(files.production, "BatchingLab") },
+  growth: { title: "Growth That Multiplies", view: from(files.curves, "GrowthLab") },
+  "log-scale": { title: "What a Logarithm Counts", view: from(files.curves, "LogScaleLab") },
+  "expected-value": {
+    title: "Is This Game Worth It?",
+    view: from(files.curves, "ExpectedValueLab"),
+  },
+  poisson: { title: "Busy Minutes and Quiet Ones", view: from(files.curves, "PoissonLab") },
+  correlation: { title: "Moving Together", view: from(files.curves, "CorrelationLab") },
+  "confidence-interval": {
+    title: "Give or Take",
+    view: from(files.curves, "ConfidenceIntervalLab"),
+  },
+  "p-value": { title: "Could It Be Chance?", view: from(files.curves, "PValueLab") },
+  entropy: { title: "How Surprising Is a Coin?", view: from(files.curves, "EntropyLab") },
+  "cross-entropy": {
+    title: "The Price of Being Sure",
+    view: from(files.curves, "CrossEntropyLab"),
+  },
+  "kl-divergence": {
+    title: "How Wrong Is a Guess About Chances?",
+    view: from(files.curves, "KlDivergenceLab"),
+  },
+  "learning-curve": {
+    title: "More Data or a Larger Model?",
+    view: from(files.curves, "LearningCurveLab"),
+  },
+  "lr-schedule": { title: "Warm Up, Then Slow Down", view: from(files.curves, "LrScheduleLab") },
+  "class-imbalance": {
+    title: "When Bad Ones Are Rare",
+    view: from(files.curves, "ClassImbalanceLab"),
+  },
+  calibration: { title: "Does 90% Mean 90%?", view: from(files.curves, "CalibrationLab") },
+  "expected-cost": { title: "Draw the Line by Price", view: from(files.curves, "ExpectedCostLab") },
+  activations: { title: "What a Neuron Lets Through", view: from(files.curves, "ActivationsLab") },
+  "weight-init": {
+    title: "A Signal Through Fifty Layers",
+    view: from(files.curves, "WeightInitLab"),
+  },
+  "gradient-clipping": {
+    title: "Shorten the Wild Steps",
+    view: from(files.curves, "GradientClippingLab"),
+  },
+  "conv-size": { title: "What Size Comes Out?", view: from(files.curves, "ConvSizeLab") },
+  "positional-encoding": {
+    title: "Where Is This Word?",
+    view: from(files.curves, "PositionalEncodingLab"),
+  },
+  perplexity: {
+    title: "How Many Words Was It Torn Between?",
+    view: from(files.curves, "PerplexityLab"),
+  },
+  "context-cost": {
+    title: "Why Long Chats Get Expensive",
+    view: from(files.curves, "ContextCostLab"),
+  },
+  "speculative-decoding": {
+    title: "Guess Ahead, Check at Once",
+    view: from(files.curves, "SpeculativeDecodingLab"),
+  },
+  "scaling-law": {
+    title: "What Ten Times the Computing Buys",
+    view: from(files.curves, "ScalingLawLab"),
+  },
+  "queue-wait": { title: "Why 95% Busy Is Too Busy", view: from(files.curves, "QueueWaitLab") },
+  "cache-hit": { title: "The Average That Hides People", view: from(files.curves, "CacheHitLab") },
+  "error-budget": { title: "How Much May Break?", view: from(files.curves, "ErrorBudgetLab") },
+  "model-routing": { title: "Small Model First", view: from(files.curves, "ModelRoutingLab") },
 };

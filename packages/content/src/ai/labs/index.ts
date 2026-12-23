@@ -21,5 +21,6 @@ const SHELF_FILES: Record<LabShelfId, () => Promise<LabModule[]>> = {
 export async function loadLab(id: string): Promise<LabModule | undefined> {
   const card = labCard(id);
   if (!card) return undefined;
-  return (await SHELF_FILES[card.shelf]()).find((entry) => entry.id === id);
+  const own = (await SHELF_FILES[card.shelf]()).find((entry) => entry.id === id);
+  return own ?? (await import("./curves.js")).curveLabs.find((entry) => entry.id === id);
 }
