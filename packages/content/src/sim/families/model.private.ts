@@ -42,7 +42,7 @@ export const modelFamilies = [
           `${cap(a(f.item))} happens on day 10. Whether it went wrong, you learn on day 40. On day 20, you know that it happened, but not how it ended. So you need both dates.`,
         ),
         h("Small numbers"),
-        formula("rate = \\frac{bad + 1}{n + 5}"),
+        formula("rate = (bad + 1) ÷ (n + 5)"),
         p(
           "Someone with one row that went wrong isn't a 100% risk. Adding a few pretend rows pulls small counts towards the usual rate, here 20%.",
         ),
@@ -428,7 +428,7 @@ expect_equal(rows, before)
         p(
           "If a miss costs twenty times as much as a check, it's worth checking even when only one in twenty is bad. So the line lies near 0.05 and not at 0.5.",
         ),
-        formula("line \\approx \\frac{check}{miss}"),
+        formula("line ≈ check ÷ miss"),
         p(
           "This rule holds if the risks are honest, so that of all rows with 0.05, one in twenty really is bad. Counting on real rows works even when they aren't.",
         ),

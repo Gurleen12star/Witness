@@ -5534,7 +5534,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -6087,7 +6087,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -6640,7 +6640,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -7193,7 +7193,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -7746,7 +7746,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -8299,7 +8299,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",
@@ -8852,7 +8852,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"
+      "text": "notes = 2 · tokens · layers · heads · size · bytes"
      },
      {
       "type": "h",

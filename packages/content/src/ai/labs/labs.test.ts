@@ -91,3 +91,12 @@ describe.each(LAB_CARDS.map((card) => card.id))("%s", (id) => {
     }
   }, 70_000);
 });
+
+describe("formulas", () => {
+  it("are written as text people can read, not as LaTeX", () => {
+    const text = JSON.stringify([...modules.values()]);
+    const found = [...text.matchAll(/"type":"formula","text":"((?:[^"\\]|\\.)*)"/g)];
+    expect(found.length).toBeGreaterThan(50);
+    for (const [, formula = ""] of found) expect(formula).not.toMatch(/\\\\|\^\{|_\{/);
+  });
+});

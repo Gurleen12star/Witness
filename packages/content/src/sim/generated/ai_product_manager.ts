@@ -6028,7 +6028,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -6578,7 +6578,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -7128,7 +7128,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -7678,7 +7678,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -8228,7 +8228,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -8778,7 +8778,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",
@@ -9328,7 +9328,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "risk = (1 - sure) \\cdot harm"
+      "text": "risk = (1 − sure) · harm"
      },
      {
       "type": "p",

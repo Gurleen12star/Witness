@@ -61,7 +61,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "college",
-    title: "College exam",
+    title: "College Exam",
     line: "Mostly working out by hand, in the way university papers ask.",
     minutes: 45,
     papers: 30,
@@ -69,7 +69,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "mock",
-    title: "Full mock",
+    title: "Full Mock",
     line: "The long one: everything mixed, for the week before the real thing.",
     minutes: 90,
     papers: 20,
@@ -77,7 +77,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "ml",
-    title: "Machine learning",
+    title: "Machine Learning",
     line: "One subject: models, metrics and the ways to fool yourself.",
     minutes: 25,
     papers: 20,
@@ -86,7 +86,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "dl",
-    title: "Deep learning",
+    title: "Deep Learning",
     line: "One subject: layers, training and the maths below them.",
     minutes: 25,
     papers: 20,
@@ -95,7 +95,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "llm",
-    title: "Language models",
+    title: "Language Models",
     line: "One subject: tokens, prompts, retrieval and agents.",
     minutes: 25,
     papers: 20,
@@ -113,7 +113,7 @@ export const PAPER_STYLES = [
   },
   {
     id: "ops",
-    title: "Running models",
+    title: "Running Models",
     line: "One subject: cost, speed, alarms and rollouts.",
     minutes: 25,
     papers: 20,

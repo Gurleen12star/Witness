@@ -11,7 +11,7 @@ export const curveLabs = [
       p(
         "You meet it everywhere in machine learning: errors that shrink by 3% each round, a signal that passes through 50 layers, costs that grow with each user.",
       ),
-      formula("after = start · (1 + r)^{steps}"),
+      formula("after = start · (1 + r)ᵗ, for t steps"),
       tip(
         "The rule of 70: divide 70 by the per cent, and you have the steps until it doubles. At 7%, that's 10 steps.",
       ),
@@ -88,7 +88,7 @@ print("only added:", 100 + 20 * 10)
       p(
         "So a log counts steps of multiplying. Doubling the input adds just one more step. That's why a search in a sorted list of a million names needs only 20 looks.",
       ),
-      formula("\\log_2 x = y \\iff 2^y = x"),
+      formula("log₂ x = y  means  2ʸ = x"),
       p(
         "Logs also turn products into sums: log(a·b) = log a + log b. Models use it all the time, since multiplying a thousand small chances gives 0 on a computer, and adding their logs doesn't.",
       ),
@@ -174,7 +174,7 @@ print("sum of logs:", round(sum(log(c) for c in chances), 1))
       p(
         "A game: with a chance of 30% you win ₹200, else you lose ₹100. Would you play a hundred times? Don't ask how it feels. Work out the average.",
       ),
-      formula("E = p \\cdot win - (1-p) \\cdot lose"),
+      formula("E = p · win − (1 − p) · lose"),
       p(
         "Here it's 0.3 · 200 − 0.7 · 100 = −₹10. You'll win sometimes, and lose about ₹1,000 in a hundred games.",
       ),
@@ -254,7 +254,7 @@ print("ten games :", sum(games[:10]) / 10)
       p(
         "If people arrive independently of each other, the number in a minute follows the **Poisson** pattern. It has a single setting: the average.",
       ),
-      formula("P(k) = \\frac{\\lambda^k e^{-\\lambda}}{k!}"),
+      formula("P(k) = λᵏ · e^(−λ) ÷ k!"),
       p(
         "The spread grows with the root of the average. With 100 a minute, 120 is already rare. With 4 a minute, 8 is nothing special. Large services have it easier.",
       ),
@@ -453,7 +453,7 @@ print("circle:", round(abs(np.corrcoef(np.cos(circle), np.sin(circle))[0, 1]), 2
       p(
         "You ask 100 students, and 50 like the new app. Is it exactly half of all 5,000? Surely not. Ask another hundred, and it'll be 46 or 53. The **confidence interval** says how far off you could be.",
       ),
-      formula("p \\pm 1.96 \\sqrt{\\frac{p(1-p)}{n}}"),
+      formula("p ± 1.96 · √( p(1 − p) ÷ n )"),
       p(
         "With 100 people it's ± 10 points. To halve that you need **four times** as many, since the number stands under a root.",
       ),
@@ -657,7 +657,7 @@ print("“significant” though nothing is going on:", sum(z > 1.96 for z in tes
       p(
         "“The sun rose today” tells you nothing: you knew it. “It snowed in Chennai” tells you a lot. **Information** is surprise, and entropy is the average surprise.",
       ),
-      formula("H = -\\sum p \\log_2 p"),
+      formula("H = −Σ p · log₂ p"),
       p(
         "A fair coin has 1 bit: each toss answers one yes-or-no question. A coin that shows heads 99% of the time has 0.08 bits. You know the answer already.",
       ),
@@ -749,7 +749,7 @@ print(round(entropy("banana"), 2), "bits for each letter")
       p(
         "A model says: “cat, 90%”. If it's right, good. If it was a dog, being so sure should hurt. **Cross-entropy** is that punishment: minus the log of the chance it gave to the right answer.",
       ),
-      formula("loss = -\\ln(p_{right})"),
+      formula("loss = −ln(chance of the right class)"),
       list(["Gave 100%: loss 0.", "Gave 50%: loss 0.69.", "Gave 1%: loss 4.6."]),
       p(
         "Compare the dashed curve. Squared error never goes above 1, so a hopelessly wrong model hardly gets a push. Cross-entropy pushes the harder, the more wrong it is.",
@@ -843,7 +843,7 @@ print("no idea        :", round(loss({"cat": 0.5, "dog": 0.5}, "dog"), 3))
       p(
         "The truth: 60% choose A, 30% B, 10% C. Your model believes something else. How wrong is it, as **one** number? That's what KL divergence measures: how much more surprised you are, on average, because you believed the model.",
       ),
-      formula("KL(P \\| Q) = \\sum p \\log_2 \\frac{p}{q}"),
+      formula("KL(P ‖ Q) = Σ p · log₂(p ÷ q)"),
       p(
         "It's 0 only if both are the same, and never negative. It isn't a distance: the way there and the way back differ.",
       ),
@@ -1036,7 +1036,7 @@ for n in (10, 30, 100, 1000):
         "**Full speed**: large steps, to cover ground.",
         "**Slow down**: smaller and smaller, to settle.",
       ]),
-      formula("lr = \\tfrac12 \\, lr_{max} (1 + \\cos \\pi t)"),
+      formula("rate = ½ · highest rate · (1 + cos πt)"),
       p(
         "The cosine is a smooth way down. A straight line works nearly as well. What matters is that it falls.",
       ),
@@ -1339,7 +1339,7 @@ for low in (0.5, 0.6, 0.7, 0.8, 0.9):
       p(
         "Your model gives a risk between 0 and 1. From which risk do you raise the alarm? 0.5 is only right if both mistakes cost the same. They hardly ever do.",
       ),
-      formula("line = \\frac{check}{check + miss}"),
+      formula("line = check ÷ (check + miss)"),
       p(
         "If a false alarm costs ₹50 and a miss ₹500, the best line is 50 ÷ 550 = 0.09. So you act on a risk of 9%, because a miss hurts so much more.",
       ),
@@ -1537,7 +1537,7 @@ print("two layers without a bend:", b @ (a @ v), "= one layer:", (b @ a) @ v)
       p(
         "Each layer multiplies the size of the signal by some factor. With 0.8 and 50 layers, 0.00001 is left. With 1.2, it's 9,100. Only near 1 does the signal arrive.",
       ),
-      formula("std = \\sqrt{\\frac{2}{n_{in}}}"),
+      formula("spread = √(2 ÷ inputs)"),
       p(
         "This choice (He) keeps the size the same for layers with ReLU: the more inputs are added up, the smaller each weight has to be. For tanh, 1 stands in place of the 2 (Xavier).",
       ),
@@ -1639,7 +1639,7 @@ for name, std in (("too small", 0.05), ("He", (2 / 256) ** 0.5), ("too large", 0
       p(
         "For hours, the gradients have a length of about 1. Then one strange batch gives 400. One step of that length, and the network is ruined. **Clipping** puts a limit on it.",
       ),
-      formula("g \\leftarrow g \\cdot \\min\\left(1, \\frac{c}{\\|g\\|}\\right)"),
+      formula("g ← g · min(1, c ÷ ‖g‖)"),
       p(
         "If the gradient is longer than c, all its numbers are multiplied by the same factor, so it's just c long. The direction stays.",
       ),
@@ -1739,7 +1739,7 @@ print("cut one by one:", np.clip(np.array([30.0, 0.5]), -1, 1))
       p(
         "You slide a small window over a picture. How large is the result? You need to know it, because the next layer has to fit. It's the most frequent error message for beginners in image networks.",
       ),
-      formula("out = \\left\\lfloor \\frac{w + 2p - k}{s} \\right\\rfloor + 1"),
+      formula("out = ⌊(w + 2p − k) ÷ s⌋ + 1"),
       list([
         "**Kernel k**: the size of the window.",
         "**Stride s**: how far it moves each time. 2 halves the picture.",
@@ -1932,7 +1932,7 @@ print("20 and 21:", round(near(20, 21), 2))
       p(
         "A language model has a loss of 2.3. Is that good? Nobody can picture it. **Perplexity** turns it into something you can: between how many equally likely words was it torn?",
       ),
-      formula("perplexity = e^{loss}"),
+      formula("perplexity = e^loss"),
       p(
         "e^2.3 ≈ 10. So on average, the model is as unsure as if it had to choose among ten words. A perfect one has 1. One that knows nothing has as many as there are words, say 50,000.",
       ),
@@ -2025,7 +2025,7 @@ print("no idea, 50,000 words:", round(exp(-log(1 / 50_000))))
       p(
         "A language model remembers nothing between two messages. For the 12th question, your program sends the instructions, all 11 earlier questions **and** answers, and the new one. Every time.",
       ),
-      formula("read = \\sum_{t=1}^{n} (rules + (t-1) \\cdot pair + question)"),
+      formula("read = Σ (rules + (t − 1) · pair + question), for t = 1 … n"),
       p(
         "So the tokens read grow with the **square** of the length. A chat with 40 messages costs about ten times as much as one with 12, and not three times.",
       ),
@@ -2123,7 +2123,7 @@ for n in (5, 12, 40):
       p(
         "So let a small, quick model **guess** four words ahead. The large one checks all four in **one** step, for checking many words at once costs hardly more than writing one. It keeps the right ones up to the first mistake, and adds its own next word.",
       ),
-      formula("words = \\frac{1 - a^{k+1}}{1 - a}"),
+      formula("words = (1 − aᵏ⁺¹) ÷ (1 − a)"),
       p("The text is exactly what the large model would have written alone. It only comes faster."),
       warn(
         "If the guesses are often wrong, you pay for them and throw them away. Then it gets slower than before.",
@@ -2221,7 +2221,7 @@ for accept in (0.3, 0.7, 0.9):
       p(
         "Take a language model, ten times the computing, and train again. The loss falls. Again ten times: it falls again, by a similar share. Drawn with logs, that's a **straight line** over many powers of ten.",
       ),
-      formula("loss = L_\\infty + a \\cdot C^{-b}"),
+      formula("loss = L∞ + a ÷ Cᵇ"),
       p(
         "That made it possible to plan. Train ten small models for a little money, draw the line, and you know what the large one will do before you pay for it.",
       ),
@@ -2328,7 +2328,7 @@ for c in (1e4, 1e6):
       p(
         "A server is busy 95% of the time. Great, nothing wasted? Ask the people who wait. Jobs don't come evenly, and a server that's nearly full has no time to work off a small rush.",
       ),
-      formula("time = \\frac{work}{1 - busy}"),
+      formula("time = work ÷ (1 − busy)"),
       p(
         "At 50%, an answer takes twice the work itself. At 80%, five times. At 95%, **twenty** times. The last few per cent are the expensive ones.",
       ),
@@ -2421,7 +2421,7 @@ for busy in (0.5, 0.8, 0.9, 0.95):
       p(
         "Your model needs 1.5 seconds. Half of all questions have been asked before, so you keep the answers. Now those come within 10 milliseconds, and the average halves. Is everyone happy?",
       ),
-      formula("average = h \\cdot fast + (1-h) \\cdot slow"),
+      formula("average = h · fast + (1 − h) · slow"),
       p(
         "No. Those with a new question wait 1.5 seconds, just as before. Nobody lives through the average. So look at the slow end too: how long do the slowest 5% wait? That's called **p95**.",
       ),
@@ -2622,7 +2622,7 @@ print(f"three parts in a row: {whole:.3%}, {allowed(whole):.0f} minutes")
       p(
         "**Routing** sends easy questions to a small model and hard ones to a large one. If the small one isn't sure, it passes the question on. Then you've paid twice, and still saved overall.",
       ),
-      formula("cost = e \\cdot (\\tfrac{1}{r} + b) + (1 - e)"),
+      formula("cost = e · (1 ÷ r + b) + (1 − e)"),
       list([
         "**e**: the share sent to the small one first.",
         "**r**: how many times as much the large one costs.",

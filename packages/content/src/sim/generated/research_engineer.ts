@@ -1906,7 +1906,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -2457,7 +2457,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -3008,7 +3008,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -3559,7 +3559,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -4110,7 +4110,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -4661,7 +4661,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -5212,7 +5212,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"
+      "text": "overlap = shared runs ÷ runs of the question"
      },
      {
       "type": "h",
@@ -5760,7 +5760,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -6307,7 +6307,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -6854,7 +6854,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -7401,7 +7401,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -7948,7 +7948,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -8495,7 +8495,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",
@@ -9042,7 +9042,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"
+      "text": "DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"
      },
      {
       "type": "h",

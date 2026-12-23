@@ -36,7 +36,7 @@ export const judgeFamilies = [
           "Not a random few. Those who love you answer, and those who are furious. Those who shrug don't. So the answers describe the people who answer.",
         ),
         h("Give each group its true weight"),
-        formula("share = \\sum_g \\frac{people_g}{people} \\cdot share_g"),
+        formula("share = Σ (people in group ÷ all people) · share in group"),
         p(
           `If 80% of ${f.whos} come rarely and 30% of them are happy, they pull the result to where it belongs, however few of them answered.`,
         ),
@@ -459,7 +459,7 @@ expect_equal((plain([]), honest([], {"a": 1}), margin([], {"a": 1}), missing([],
           "If the price goes up by 10% and 20% fewer buy, the **elasticity** is −2. At −0.5, only 5% fewer buy. It's one number that says how sensitive people are.",
         ),
         h("Why logarithms"),
-        formula("\\log q = b_0 + b_1 \\log p"),
+        formula("log q = b₀ + b₁ · log p"),
         p(
           "With logs, “each 10% more costs so many per cent” becomes a straight line. And a straight line is easy: least squares.",
         ),
@@ -919,7 +919,7 @@ expect_equal(fits(points, model), 1.0)
         p(
           "7 better and 3 worse: is that progress? A coin gives something so uneven in one of three tries. The **sign test** counts it.",
         ),
-        formula("p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"),
+        formula("p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"),
         list([
           "**Must pass**: questions about money and safety. One mistake is one too many.",
           "**The rest**: small drops are allowed, larger ones not.",

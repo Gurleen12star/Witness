@@ -98,10 +98,10 @@ function StyleCard({
   return (
     <section
       aria-labelledby={`style-${style.id}`}
-      className="dash-rise grid min-w-0 gap-5 rounded-2xl border border-line bg-canvas p-5 sm:p-6"
+      className="dash-rise grid min-w-0 content-start gap-5 rounded-2xl border border-line bg-canvas p-5 sm:p-6"
       style={{ "--dash-delay": `${index * 70}ms` } as CSSProperties}
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0 max-w-[56ch]">
           <HoverHeading as="h3" id={`style-${style.id}`} className="text-[1.375rem] font-semibold">
             {style.title}
@@ -116,7 +116,7 @@ function StyleCard({
           <Go
             to={{ tab: "practice", view: "papers", paper: `${style.id}-${next}` }}
             onNavigate={onNavigate}
-            className={`${primaryButton} group`}
+            className={`${primaryButton} group shrink-0`}
           >
             Take paper {next}
             <Arrow />

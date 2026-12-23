@@ -1938,7 +1938,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -2470,7 +2470,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -3002,7 +3002,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -3534,7 +3534,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -4066,7 +4066,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -4598,7 +4598,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -5130,7 +5130,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "share = \\sum_g \\frac{people_g}{people} \\cdot share_g"
+      "text": "share = Σ (people in group ÷ all people) · share in group"
      },
      {
       "type": "p",
@@ -5662,7 +5662,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -6194,7 +6194,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -6726,7 +6726,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -7258,7 +7258,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -7790,7 +7790,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -8322,7 +8322,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",
@@ -8854,7 +8854,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "\\log q = b_0 + b_1 \\log p"
+      "text": "log q = b₀ + b₁ · log p"
      },
      {
       "type": "p",

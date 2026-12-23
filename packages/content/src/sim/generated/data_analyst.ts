@@ -1947,7 +1947,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -2511,7 +2511,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -3075,7 +3075,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -3639,7 +3639,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -4203,7 +4203,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -4767,7 +4767,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",
@@ -5331,7 +5331,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "gap = fees + wrong + only\\,app - only\\,bank"
+      "text": "gap = fees + wrong + only in app − only in bank"
      },
      {
       "type": "p",

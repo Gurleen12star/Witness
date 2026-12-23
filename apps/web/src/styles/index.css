@@ -1247,7 +1247,7 @@ dialog.drawer::backdrop {
 }
 
 /* The course being learned on the route: a soft ring that breathes. */
-.dash-station-live {
+.dash-station-live:not(.absolute) {
   position: relative;
 }
 .dash-station-live::after {

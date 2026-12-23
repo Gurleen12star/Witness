@@ -183,7 +183,9 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=practice", "practice"],
     ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
     ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
-    ["?tab=learn&course=llm_scratch", "a course being written"],
+    ["?tab=learn&course=llm_scratch", "a course with companions"],
+    ["?tab=learn&lesson=ai-ml-6-l1", "a lesson of the notes"],
+    ["?tab=lab&lab=lab-entropy", "a newer lab module"],
     ["?tab=practice&view=drills", "drills"],
     ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
     ["?tab=practice&view=drills&drill=bug-zero-grad", "a fix-the-model drill"],
@@ -250,6 +252,32 @@ test("a problem opens in the coding workspace, also from an old link", async ({ 
   await expectNoSidewaysScroll(page, "workspace");
   await page.goto("ai/?tab=practice&task=ai-gen-1-easy");
   await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
+});
+
+test("a problem of the bank opens in its module, and one without a module in its set", async ({
+  page,
+}) => {
+  await withPlan(page);
+  await page.goto("learn/?task=pb-iou");
+  await expect(page.getByRole("heading", { name: "How Well Do the Boxes Fit?" })).toBeVisible();
+  await expect(page.getByText("Object Detection").first()).toBeVisible();
+  await page.goto("learn/?task=pb-grade");
+  await expect(page.getByRole("heading", { name: "Marks to a Grade" })).toBeVisible();
+  const bar = page.getByRole("navigation", { name: "Practice problems" });
+  await expect(bar).toContainText("Python From the First Line");
+  await bar.getByRole("button", { name: /^Next:/ }).click();
+  await expect(page).toHaveURL(/task=pb-(?!grade)/);
+  await expectNoSidewaysScroll(page, "a bank problem");
+});
+
+test("a paper on one subject can be taken and handed in", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=practice&view=papers&paper=llm-3");
+  await expect(page.getByRole("heading", { name: "Language Models Paper 3" })).toBeVisible();
+  await page.getByRole("button", { name: "Start the clock" }).click();
+  await expect(page.getByText("0 of 11 answered")).toBeAttached();
+  await page.getByRole("button", { name: "Hand in" }).first().click();
+  await expect(page.getByRole("heading", { name: "0 of 11 Right" })).toBeVisible();
 });
 
 test("practice filters by stack, level and search", async ({ page }) => {

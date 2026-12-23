@@ -460,7 +460,7 @@ expect_equal(pad(rows, value=9)[0], [[1, 9], [2, 3]])
           "The score wobbles. One bad epoch means nothing. Five in a row do. So count how many went by since the best one, and stop at your limit.",
         ),
         h("The learning rate"),
-        formula("lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"),
+        formula("rate = base · ½ (1 + cos πt)"),
         list([
           "**Warm up**: small steps first, as the weights are still random.",
           "**Then slow down**: large steps to get near, small ones to settle.",
@@ -1296,7 +1296,7 @@ expect_equal(prepare([[]], list, 5)[1]["skipped"], 1)
         p(
           "To write the next word, the model looks back at all words so far. It keeps notes about each, the **KV cache**, and doesn't work them out again. The notes grow with every word.",
         ),
-        formula("notes = 2 \\cdot tokens \\cdot layers \\cdot heads \\cdot size \\cdot bytes"),
+        formula("notes = 2 · tokens · layers · heads · size · bytes"),
         h("The bus or the taxi rank"),
         list([
           "**The bus**: all start together, and the seats of those who got off stay empty until the last stop.",

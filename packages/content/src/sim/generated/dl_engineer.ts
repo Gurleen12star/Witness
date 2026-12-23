@@ -5448,7 +5448,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -5974,7 +5974,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -6500,7 +6500,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -7026,7 +7026,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -7552,7 +7552,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -8078,7 +8078,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",
@@ -8604,7 +8604,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "lr = base \\cdot \\tfrac12 (1 + \\cos(\\pi t))"
+      "text": "rate = base · ½ (1 + cos πt)"
      },
      {
       "type": "list",

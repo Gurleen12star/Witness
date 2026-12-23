@@ -45,7 +45,7 @@ export const dataFamilies = [
           "**Only at the bank**: arrived, and nobody knows for what.",
         ]),
         h("A sum that has to work out"),
-        formula("gap = fees + wrong + only\\,app - only\\,bank"),
+        formula("gap = fees + wrong + only in app − only in bank"),
         p(
           "If the parts don't add up to the gap, you've overlooked something. This check costs nothing and finds nearly every bug.",
         ),
@@ -1813,7 +1813,7 @@ expect_equal(h, [{"id": "a", "data": 1, "start": 1, "end": None}])
         p(
           "Comparing whole texts fails at the first changed comma. So cut both into runs of eight words. Two texts that share half of their runs come from the same source. Hardly any eight words in a row come together twice by chance.",
         ),
-        formula("overlap = \\frac{shared\\ runs}{runs\\ of\\ the\\ question}"),
+        formula("overlap = shared runs ÷ runs of the question"),
         h("Give both numbers"),
         list([
           "The score on **all** questions, so others can compare.",
@@ -2266,7 +2266,7 @@ expect_equal(sentence({"all": 0.91, "clean": 0.62, "dirty": 0.98, "gap": 0.36}, 
           "**First hit** (MRR): how far must someone scroll to the first good one?",
           "**nDCG**: are the best on top? Later places count less and less.",
         ]),
-        formula("DCG = \\sum_{i} \\frac{2^{grade_i} - 1}{\\log_2(i+1)}"),
+        formula("DCG = Σ (2^grade − 1) ÷ log₂(place + 1)"),
         h("Which one?"),
         p(
           "It depends on what people do. Someone who wants one answer needs the first hit. Someone who compares ten needs nDCG. Someone who must miss nothing, such as a lawyer, needs recall.",
@@ -3149,7 +3149,7 @@ expect_equal(advice({"chats": 100, "cost": 1, "solved": 1, "call": 1, "fixed": 0
           "If someone agrees to a machine 98 times, they'll agree the 99th time too. It's called **automation bias**. A person helps only if they have time, see few cases, and those are worth looking at.",
         ),
         h("Which cases?"),
-        formula("risk = (1 - sure) \\cdot harm"),
+        formula("risk = (1 − sure) · harm"),
         p(
           "Unsure and harmless: let it go. Sure and very harmful: look all the same, since the model can be sure and wrong. The rest: the largest risks first, as many as people can manage.",
         ),

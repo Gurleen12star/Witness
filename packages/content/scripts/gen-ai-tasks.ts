@@ -18,4 +18,5 @@ const notes = readNotes((course) => {
   const file = fileURLToPath(new URL(`../notes/${course}.txt`, import.meta.url));
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 });
-for (const [path, text] of Object.entries(renderNotes(notes))) write(`../src/ai/notes/${path}`, text);
+for (const [path, text] of Object.entries(renderNotes(notes)))
+  write(`../src/ai/notes/${path}`, text);

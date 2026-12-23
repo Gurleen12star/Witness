@@ -1927,7 +1927,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -2487,7 +2487,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -3047,7 +3047,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -3607,7 +3607,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -4167,7 +4167,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -4727,7 +4727,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",
@@ -5287,7 +5287,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "p = 2 \\cdot \\sum_{k \\le min} \\binom{n}{k} / 2^n"
+      "text": "p = 2 · Σ C(n, k) ÷ 2ⁿ, for k = 0 … min"
      },
      {
       "type": "list",

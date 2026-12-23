@@ -156,3 +156,11 @@ describe("every simulation", () => {
     });
   }
 });
+
+describe("formulas in the rounds", () => {
+  it("are written as text people can read, not as LaTeX", () => {
+    const text = JSON.stringify(SIM_BUILT.map((built) => [built.round, built.task]));
+    for (const [, formula = ""] of text.matchAll(/"type":"formula","text":"((?:[^"\\]|\\.)*)"/g))
+      expect(formula).not.toMatch(/\\\\|\^\{|_\{/);
+  });
+});

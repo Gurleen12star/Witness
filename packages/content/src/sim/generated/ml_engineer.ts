@@ -1943,7 +1943,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -2484,7 +2484,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -3025,7 +3025,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -3566,7 +3566,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -4107,7 +4107,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -4648,7 +4648,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -5189,7 +5189,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "rate = \\frac{bad + 1}{n + 5}"
+      "text": "rate = (bad + 1) ÷ (n + 5)"
      },
      {
       "type": "p",
@@ -5733,7 +5733,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -6269,7 +6269,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -6805,7 +6805,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -7341,7 +7341,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -7877,7 +7877,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -8413,7 +8413,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",
@@ -8949,7 +8949,7 @@ export const SIMS: PublicSim[] = [
      },
      {
       "type": "formula",
-      "text": "line \\approx \\frac{check}{miss}"
+      "text": "line ≈ check ÷ miss"
      },
      {
       "type": "p",

@@ -129,7 +129,7 @@ export function SimulationTab({
             <p className="mt-1 text-[0.9375rem] text-muted">{entry.line}</p>
           </div>
           <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {(role || search ? entry.cards : entry.cards.slice(0, FEW)).map((card, i) => (
+            {(role || search ? entry.cards : taste(entry.cards)).map((card, i) => (
               <li key={card.id} className="min-w-0">
                 <RoundCard
                   card={card}
@@ -159,6 +159,13 @@ export function SimulationTab({
       ))}
     </div>
   );
+}
+
+/** The first few rounds of a role, each of another kind: `sim-cut-…` is one kind for all its firms. */
+function taste(cards: SimCard[]): SimCard[] {
+  const kind = (card: SimCard) => card.id.split("-")[1];
+  const first = cards.filter((card, i) => cards.findIndex((c) => kind(c) === kind(card)) === i);
+  return [...first, ...cards.filter((card) => !first.includes(card))].slice(0, FEW);
 }
 
 function ModeNote({
