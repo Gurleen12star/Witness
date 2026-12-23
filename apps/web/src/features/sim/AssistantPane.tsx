@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import {
   askAssistant,
   diffHunks,
@@ -332,8 +333,8 @@ function ChangeCard({
       <p className="px-3 py-2.5">
         <span className="font-semibold">{change.title}.</span> <RichText text={change.note} />
       </p>
-      <pre
-        aria-label={`Changes to ${change.file}`}
+      <ScrollPre
+        label={`Changes to ${change.file}`}
         className="sim-diff max-h-80 overflow-auto border-y border-line text-[0.8125rem] leading-[1.6] [font-family:var(--font-code)]"
       >
         {lines.map((line, i) =>
@@ -350,7 +351,7 @@ function ChangeCard({
             </span>
           ),
         )}
-      </pre>
+      </ScrollPre>
       {state === "open" ? (
         <div className="flex gap-2 p-2.5">
           <button

@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import type { ReactNode } from "react";
 import { LabBody } from "./kit";
 import type { Player } from "./use-player";
@@ -86,7 +87,10 @@ export function PlayerBar({ player, name = "step" }: { player: Player; name?: st
 /** The code behind a machine, with the line doing this step lit. */
 export function CodeTrace({ lines, active }: { lines: readonly string[]; active: number }) {
   return (
-    <pre className="min-w-0 overflow-x-auto rounded-lg border border-line bg-code-bg py-2 font-mono text-[0.78rem] leading-[1.65]">
+    <ScrollPre
+      label="The code behind this"
+      className="min-w-0 overflow-x-auto rounded-lg border border-line bg-code-bg py-2 font-mono text-[0.78rem] leading-[1.65]"
+    >
       {lines.map((line, index) => (
         <span
           key={index}
@@ -99,7 +103,7 @@ export function CodeTrace({ lines, active }: { lines: readonly string[]; active:
           {line || " "}
         </span>
       ))}
-    </pre>
+    </ScrollPre>
   );
 }
 

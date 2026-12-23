@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import { caseLines, type Check, type SimRound, type Task } from "@witness/shared";
 import { RichText } from "../workspace/blocks/RichText";
 import { PlainEditor } from "../workspace/editor/PlainEditor";
@@ -87,9 +88,12 @@ export function TestsScreen({
                     </span>
                   </summary>
                   {codeOf(check) && (
-                    <pre className="overflow-x-auto border-t border-line bg-surface px-4 py-3 text-[0.8125rem] leading-relaxed [font-family:var(--font-code)]">
+                    <ScrollPre
+                      label={`The code of the check: ${check.label}`}
+                      className="overflow-x-auto border-t border-line bg-surface px-4 py-3 text-[0.8125rem] leading-relaxed [font-family:var(--font-code)]"
+                    >
                       {codeOf(check)}
-                    </pre>
+                    </ScrollPre>
                   )}
                 </details>
                 {result && !result.passed && (

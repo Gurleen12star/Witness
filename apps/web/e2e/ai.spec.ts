@@ -261,7 +261,8 @@ test("a problem of the bank opens in its module, and one without a module in its
   await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
   await page.goto("learn/?task=pb-iou");
   await expect(page.getByRole("heading", { name: "How Well Do the Boxes Fit?" })).toBeVisible();
-  await expect(page.getByText("Object Detection").first()).toBeVisible();
+  // A phone has no room for the module's name in the bar, so there it is only hidden.
+  await expect(page.getByText("Object Detection").first()).toBeAttached();
   await page.goto("learn/?task=pb-grade");
   await expect(page.getByRole("heading", { name: "Marks to a Grade" })).toBeVisible();
   const bar = page.getByRole("navigation", { name: "Practice problems" });

@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import type { SubmitResult } from "@witness/content";
 import {
   INTEGRITY_INFO,
@@ -589,13 +590,16 @@ function CodeView({ run }: { run: SavedRun | null }) {
               {current}
             </p>
           )}
-          <pre className="max-h-[28rem] overflow-auto p-3 font-mono text-[0.8125rem] leading-relaxed">
+          <ScrollPre
+            label={`The code of ${current}`}
+            className="max-h-[28rem] overflow-auto p-3 font-mono text-[0.8125rem] leading-relaxed"
+          >
             {run.files[current] ? (
               <code>{run.files[current]}</code>
             ) : (
               <span className="text-muted">This file was empty.</span>
             )}
-          </pre>
+          </ScrollPre>
         </div>
       )}
     </section>

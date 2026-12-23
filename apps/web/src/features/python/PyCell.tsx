@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import type { ExecResult } from "@witness/content";
 import type { Files } from "@witness/shared";
 import { useEffect, useState } from "react";
@@ -123,13 +124,14 @@ export function PyCell({
             <p className="text-[0.8125rem] text-muted">{STATUS[status] || "Running…"}</p>
           ) : output ? (
             <>
-              <pre
+              <ScrollPre
+                label="What the cell printed"
                 className={`max-h-60 min-w-0 overflow-auto whitespace-pre-wrap break-words font-mono text-[0.8125rem] leading-relaxed ${
                   output.error ? "text-signal" : "text-ink"
                 }`}
               >
                 {output.printed.length ? output.printed.join("\n") : "(Nothing printed.)"}
-              </pre>
+              </ScrollPre>
               {output.figures.map((src, i) => (
                 <img
                   key={i}

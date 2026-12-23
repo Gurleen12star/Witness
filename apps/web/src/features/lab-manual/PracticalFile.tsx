@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import { algorithm, aimSentence, manual, programs, BLANK, RESULTS } from "./experiment";
 import { Flowchart } from "./Flowchart";
 import type { Work } from "./work";
@@ -50,9 +51,12 @@ export function PracticalFile({ work }: { work: Work }) {
           </section>
           <section>
             <Heading>Program</Heading>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-surface p-3 font-mono text-[0.8125rem] leading-relaxed text-ink">
+            <ScrollPre
+              label="Program"
+              className="mt-2 overflow-x-auto rounded-lg bg-surface p-3 font-mono text-[0.8125rem] leading-relaxed text-ink"
+            >
               {program}
-            </pre>
+            </ScrollPre>
           </section>
         </div>
         <div className="flex flex-col gap-6">

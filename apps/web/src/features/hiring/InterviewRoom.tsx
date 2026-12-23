@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import {
   emptyInterviewIntegrity,
   followUpFor,
@@ -474,9 +475,12 @@ export function InterviewRoom({
                 </p>
                 <p className="text-ink/80">{turn.answer}</p>
                 {turn.code && (
-                  <pre className="overflow-x-auto rounded-lg bg-[var(--code-bg)] p-2 font-mono text-[0.75rem]">
+                  <ScrollPre
+                    label="The code you wrote"
+                    className="overflow-x-auto rounded-lg bg-[var(--code-bg)] p-2 font-mono text-[0.75rem]"
+                  >
                     {turn.code}
-                  </pre>
+                  </ScrollPre>
                 )}
                 {turn.verdict && (
                   <p className="text-muted">

@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import type { Check, JsonValue } from "@witness/shared";
 import type { ReactNode } from "react";
 import { describeCheck, listIn } from "./describe-check";
@@ -15,13 +16,14 @@ function CodeBox({
   return (
     <div className="min-w-0">
       <p className="mb-1 text-[0.6875rem] font-semibold text-muted">{label}</p>
-      <pre
+      <ScrollPre
+        label={label}
         className={`overflow-x-auto rounded-lg border px-3 py-2 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap ${
           tone === "out" ? "border-success/40 bg-success-soft/50" : "border-line bg-surface"
         }`}
       >
         {children}
-      </pre>
+      </ScrollPre>
     </div>
   );
 }

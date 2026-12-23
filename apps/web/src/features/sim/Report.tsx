@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import {
   diffHunks,
   diffLines,
@@ -407,7 +408,10 @@ function Replay({ session, starter }: { session: Session; starter: Files }) {
             lines.length > 0 && (
               <div key={path} className="mt-3 min-w-0">
                 <p className="text-[0.8125rem] text-muted [font-family:var(--font-code)]">{path}</p>
-                <pre className="sim-diff mt-1 max-h-72 overflow-auto rounded-lg border border-line text-[0.8125rem] leading-[1.6] [font-family:var(--font-code)]">
+                <ScrollPre
+                  label={`Changes to ${path}`}
+                  className="sim-diff mt-1 max-h-72 overflow-auto rounded-lg border border-line text-[0.8125rem] leading-[1.6] [font-family:var(--font-code)]"
+                >
                   {lines.map((line, i) => (
                     <span key={i} data-kind={line?.kind ?? "gap"} className="block min-w-max px-3">
                       {line
@@ -415,7 +419,7 @@ function Replay({ session, starter }: { session: Session; starter: Files }) {
                         : "…"}
                     </span>
                   ))}
-                </pre>
+                </ScrollPre>
               </div>
             )
           );
@@ -499,9 +503,12 @@ function Solution({
                   <figcaption className="border-b border-line bg-surface px-3 py-2 text-[0.8125rem] font-medium">
                     {label}: {path}
                   </figcaption>
-                  <pre className="max-h-[30rem] overflow-auto bg-[var(--code-bg)] p-3 text-[0.8125rem] leading-[1.65] [font-family:var(--font-code)]">
+                  <ScrollPre
+                    label={`${label}: ${path}`}
+                    className="max-h-[30rem] overflow-auto bg-[var(--code-bg)] p-3 text-[0.8125rem] leading-[1.65] [font-family:var(--font-code)]"
+                  >
                     {text}
-                  </pre>
+                  </ScrollPre>
                 </figure>
               ))}
             </div>

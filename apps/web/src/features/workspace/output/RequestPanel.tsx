@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import type { JsonValue } from "@witness/shared";
 import { useId, useState } from "react";
 
@@ -175,11 +176,14 @@ export function RequestPanel({ send, ready, presets = [] }: Props) {
               </p>
               {item.error && <p className="mt-1.5 break-words text-signal">{item.error}</p>}
               {item.reply && (
-                <pre className="mt-1.5 max-h-48 overflow-auto rounded-md bg-surface p-2 font-mono text-[0.75rem] break-words whitespace-pre-wrap">
+                <ScrollPre
+                  label="The body of the answer"
+                  className="mt-1.5 max-h-48 overflow-auto rounded-md bg-surface p-2 font-mono text-[0.75rem] break-words whitespace-pre-wrap"
+                >
                   {typeof item.reply.body === "string"
                     ? item.reply.body
                     : JSON.stringify(item.reply.body, null, 2)}
-                </pre>
+                </ScrollPre>
               )}
             </li>
           ))}

@@ -1,3 +1,4 @@
+import { ScrollPre } from "@/components/ui/ScrollPre";
 import {
   askClient,
   markWritten,
@@ -247,9 +248,12 @@ export function DataScreen({ round }: ScreenProps) {
               <RichText text={file.about} />
             </p>
             {typeof file.preview === "string" ? (
-              <pre className="mt-4 max-h-96 overflow-auto rounded-xl border border-line bg-surface p-4 text-[0.875rem] leading-relaxed [font-family:var(--font-code)]">
+              <ScrollPre
+                label="Contents of the file"
+                className="mt-4 max-h-96 overflow-auto rounded-xl border border-line bg-surface p-4 text-[0.875rem] leading-relaxed [font-family:var(--font-code)]"
+              >
                 {file.preview}
-              </pre>
+              </ScrollPre>
             ) : (
               <div className="mt-4 overflow-x-auto rounded-xl border border-line">
                 <table className="w-full text-left text-[0.875rem]">
