@@ -98,6 +98,14 @@ describe("the papers", () => {
           JSON.stringify(paper(style.id, n - 1)?.items),
         );
   });
+  it("on one subject ask about that subject", () => {
+    for (let n = 1; n <= 20; n++)
+      for (const item of paper("llm", n)?.items ?? [])
+        expect(item.kind !== "aloud" && item.topic).toBe("llm");
+  });
+  it("number more than two hundred", () => {
+    expect(PAPER_STYLES.reduce((sum, style) => sum + style.papers, 0)).toBeGreaterThanOrEqual(240);
+  });
   it("don't exist outside their range", () => {
     expect([paper("placement", 0), paper("placement", 41), paper("placement", 1.5)]).toEqual([
       null,

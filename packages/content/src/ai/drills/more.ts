@@ -577,13 +577,13 @@ export const MORE_GRAPHS: GraphDrill[] = [
   ),
 ];
 
-const drill = (
+export const drill = (
   id: string,
   topic: DrillTopic,
   title: string,
   make: (rng: Rng) => HandQuestion,
 ): HandDrill => ({ kind: "hand", id: `hand-${id}`, topic, title, make });
-const q = (
+export const q = (
   ask: string,
   value: number,
   digits: number,
@@ -597,7 +597,7 @@ const q = (
   steps,
   ...(unit ? { unit } : {}),
 });
-const f = (value: number, digits = 2) => String(round(value, digits));
+export const f = (value: number, digits = 2) => String(round(value, digits));
 
 export const MORE_HAND: HandDrill[] = [
   drill("determinant", "maths", "A Determinant", (r) => {

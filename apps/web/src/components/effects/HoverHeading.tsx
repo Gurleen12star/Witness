@@ -1,7 +1,7 @@
 import { Spotlight } from "./Spotlight";
 
 type Props = {
-  as?: "h1" | "h2";
+  as?: "h1" | "h2" | "h3";
   id?: string;
   /** -1 lets a script move focus to the heading, as the dashboard does on a new tab. */
   tabIndex?: number;

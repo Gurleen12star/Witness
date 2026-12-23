@@ -4,6 +4,7 @@ import {
   paper,
   type Paper,
   type PaperItem,
+  type PaperStyle,
   type PaperStyleId,
 } from "@witness/content/drills";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -18,7 +19,7 @@ import { primaryButton, quietButton } from "./styles";
 
 const isStyle = (id: string): id is PaperStyleId => PAPER_STYLES.some((style) => style.id === id);
 
-/** Timed papers in four styles. Paper 7 is the same paper for everyone who opens it. */
+/** Timed papers, in the style of a test or on one subject. Paper 7 is the same paper for everyone who opens it. */
 export function PapersView({
   open,
   onNavigate,
@@ -40,70 +41,114 @@ function Shelf({ onNavigate }: { onNavigate: (route: AiRoute) => void }) {
         title="Papers"
         lead="A mix of drills against the clock, in the style of the test you're facing. Each number is one fixed paper, so you can take it again and compare it with a friend."
       />
-      {PAPER_STYLES.map((style, s) => {
-        const taken = Object.keys(notes.papers).filter((id) => id.startsWith(`${style.id}-`));
-        const size = Object.values(style.mix).reduce<number>((sum, n) => sum + n, 0);
-        const next = Array.from({ length: style.papers }, (_, i) => i + 1).find(
-          (n) => !notes.papers[`${style.id}-${n}`],
-        );
-        return (
-          <section
-            key={style.id}
-            aria-labelledby={`style-${style.id}`}
-            className="dash-rise grid min-w-0 gap-5 rounded-2xl border border-line bg-canvas p-5 sm:p-6"
-            style={{ "--dash-delay": `${s * 70}ms` } as CSSProperties}
+      {GROUPS.map((group) => (
+        <section key={group.id} aria-labelledby={group.id} className="grid min-w-0 gap-5">
+          <HoverHeading id={group.id} className="text-[1.25rem] font-semibold">
+            {group.title}
+          </HoverHeading>
+          <div
+            className={`grid min-w-0 gap-5 ${group.id === "one-subject" ? "xl:grid-cols-2" : ""}`}
           >
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0 max-w-[56ch]">
-                <HoverHeading id={`style-${style.id}`} className="text-[1.375rem] font-semibold">
-                  {style.title}
-                </HoverHeading>
-                <p className="mt-1 text-[0.9375rem] text-pretty text-muted">{style.line}</p>
-                <p className="mt-2 text-[0.875rem] tabular-nums">
-                  {size} questions in {style.minutes} minutes. {taken.length} of {style.papers}{" "}
-                  papers taken.
-                </p>
-              </div>
-              {next && (
-                <Go
-                  to={{ tab: "practice", view: "papers", paper: `${style.id}-${next}` }}
-                  onNavigate={onNavigate}
-                  className={`${primaryButton} group`}
-                >
-                  Take paper {next}
-                  <Arrow />
-                </Go>
-              )}
-            </div>
-            <ul className="flex min-w-0 flex-wrap gap-2">
-              {Array.from({ length: style.papers }, (_, i) => i + 1).map((n) => {
-                const note = notes.papers[`${style.id}-${n}`];
-                const share = note?.of ? note.best / note.of : 0;
-                return (
-                  <li key={n}>
-                    <Go
-                      to={{ tab: "practice", view: "papers", paper: `${style.id}-${n}` }}
-                      onNavigate={onNavigate}
-                      className={`grid size-11 place-items-center rounded-lg border text-[0.875rem] font-medium tabular-nums transition-colors hover:border-ink ${note ? (share >= 0.7 ? "border-success/60 bg-success-soft" : "border-signal/50 bg-signal-soft") : "border-line"}`}
-                    >
-                      <span>
-                        <span className="sr-only">{style.title} paper </span>
-                        {n}
-                        {note && (
-                          <span className="sr-only">
-                            , best {note.best} of {note.of}
-                          </span>
-                        )}
-                      </span>
-                    </Go>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+            {group.styles.map((style, i) => (
+              <StyleCard
+                key={style.id}
+                style={style}
+                index={i}
+                notes={notes}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
+  );
+}
+
+const GROUPS: { id: string; title: string; styles: PaperStyle[] }[] = [
+  {
+    id: "like-a-test",
+    title: "Like the Real Test",
+    styles: PAPER_STYLES.filter((style) => !("topics" in style)),
+  },
+  {
+    id: "one-subject",
+    title: "On One Subject",
+    styles: PAPER_STYLES.filter((style) => "topics" in style),
+  },
+];
+
+/** One style: how long it is, the next paper to take, and every number with its best result. */
+function StyleCard({
+  style,
+  index,
+  notes,
+  onNavigate,
+}: {
+  style: PaperStyle;
+  index: number;
+  notes: ReturnType<typeof loadDrills>;
+  onNavigate: (route: AiRoute) => void;
+}) {
+  const taken = Object.keys(notes.papers).filter((id) => id.startsWith(`${style.id}-`));
+  const size = Object.values(style.mix).reduce<number>((sum, n) => sum + n, 0);
+  const next = Array.from({ length: style.papers }, (_, i) => i + 1).find(
+    (n) => !notes.papers[`${style.id}-${n}`],
+  );
+  return (
+    <section
+      aria-labelledby={`style-${style.id}`}
+      className="dash-rise grid min-w-0 gap-5 rounded-2xl border border-line bg-canvas p-5 sm:p-6"
+      style={{ "--dash-delay": `${index * 70}ms` } as CSSProperties}
+    >
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 max-w-[56ch]">
+          <HoverHeading as="h3" id={`style-${style.id}`} className="text-[1.375rem] font-semibold">
+            {style.title}
+          </HoverHeading>
+          <p className="mt-1 text-[0.9375rem] text-pretty text-muted">{style.line}</p>
+          <p className="mt-2 text-[0.875rem] tabular-nums">
+            {size} questions in {style.minutes} minutes. {taken.length} of {style.papers} papers
+            taken.
+          </p>
+        </div>
+        {next && (
+          <Go
+            to={{ tab: "practice", view: "papers", paper: `${style.id}-${next}` }}
+            onNavigate={onNavigate}
+            className={`${primaryButton} group`}
+          >
+            Take paper {next}
+            <Arrow />
+          </Go>
+        )}
+      </div>
+      <ul className="flex min-w-0 flex-wrap gap-2">
+        {Array.from({ length: style.papers }, (_, i) => i + 1).map((n) => {
+          const note = notes.papers[`${style.id}-${n}`];
+          const share = note?.of ? note.best / note.of : 0;
+          return (
+            <li key={n}>
+              <Go
+                to={{ tab: "practice", view: "papers", paper: `${style.id}-${n}` }}
+                onNavigate={onNavigate}
+                className={`grid size-11 place-items-center rounded-lg border text-[0.875rem] font-medium tabular-nums transition-colors hover:border-ink ${note ? (share >= 0.7 ? "border-success/60 bg-success-soft" : "border-signal/50 bg-signal-soft") : "border-line"}`}
+              >
+                <span>
+                  <span className="sr-only">{style.title} paper </span>
+                  {n}
+                  {note && (
+                    <span className="sr-only">
+                      , best {note.best} of {note.of}
+                    </span>
+                  )}
+                </span>
+              </Go>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
