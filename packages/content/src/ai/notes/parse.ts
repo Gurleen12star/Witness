@@ -9,7 +9,7 @@ import { cell, formula, h, lab, lesson, list, p, py, quiz, steps, tip, warn } fr
  *   # 4                         a module of the outline, by its number
  *   # 10 | Title | Summary      a module that isn't in the outline: added at the end
  *   tasks: pb-one pb-two        its graded problems, from the problem bank
- *   ## 12 | Title               a lesson and its minutes
+ *   ## 12 | Title               a lesson; its minutes are worked out, the number is only a guess
  *   ### Heading      > tip      ! warning     $ formula | caption
  *   - item           1. item    : Step | what to do
  *   ~ lab-id | goal | caption
@@ -24,6 +24,22 @@ export type NotesModule = {
   tasks: string[];
   lessons: Lesson[];
 };
+
+/**
+ * How long a lesson takes: reading at a learner's pace, then three minutes for each program and
+ * each lab, and one for each question.
+ */
+export function minutesFor(blocks: Block[]): number {
+  let words = 0;
+  let minutes = 0;
+  for (const block of blocks) {
+    if (block.type === "tryit" || block.type === "lab") minutes += 3;
+    else if (block.type === "check") minutes += 1;
+    else if (block.type === "code") words += block.code.split(/\s+/).length;
+    else words += JSON.stringify(block).split(/\s+/).length;
+  }
+  return Math.max(3, Math.round(minutes + words / 130));
+}
 
 const parts = (text: string) => text.split("|").map((part) => part.trim());
 
@@ -126,5 +142,7 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
       add(p(words.join(" ")));
     }
   }
+  for (const module of modules)
+    for (const entry of module.lessons) entry.minutes = minutesFor(entry.blocks);
   return modules;
 }

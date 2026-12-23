@@ -4,24 +4,21 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 
 ## Planned against built
 
-| Part                      | Planned                              | Built                                                                                                  |
-| ------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Courses                   | 27                                   | 27, each with at least one written module                                                              |
-| Modules                   | 248                                  | **65 written**. The rest show their topic, "Being written", and the labs and rounds that teach part    |
-| Lessons in the full shape | 3 theory, 2 labs, a check with links | 10 modules (all of Python from the First Line, and gradient descent). The other 55 are shorter         |
-| Graded tasks              | 3 for each module                    | 195: every written module has easy, medium and hard, each checked by hidden tests                      |
-| Simulation rounds         | 150                                  | **36**: three for each of 12 roles, in a repository with a manager, a clock, hidden tests and a report |
-| Lab                       | About 60 modules                     | 66, plus "What's New in the Field"                                                                     |
-| Practice, by hand         | 40                                   | 40, with new numbers each time                                                                         |
-| Practice, fix the model   | 30                                   | 34                                                                                                     |
-| Practice, read the graph  | 40                                   | 40                                                                                                     |
-| Practice, quick questions | Not planned                          | 28                                                                                                     |
-| Practice, train a model   | 24                                   | None as a set. Some module tasks train models                                                          |
-| Code problems             | 300                                  | 195                                                                                                    |
-| Papers                    | 40, 20, 30, 30                       | 120. They draw from the drill bank, so questions come back across papers                               |
-| GATE DA                   | A practice set                       | A roadmap only                                                                                         |
-| Hiring                    | Role paths, company check            | 12 role paths, the check, and a plan by day                                                            |
-| OpenAI key                | Last                                 | Built and tested against a stand-in. Not yet tried with a real key                                     |
+| Part                      | Asked for                            | Built                                                                                                                  |
+| ------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Courses                   | 27                                   | 27                                                                                                                     |
+| Modules                   | 280                                  | **281, all open**                                                                                                      |
+| Modules in the full shape | 3 theory, 2 labs, a check with links | **10** (all of Python from the First Line, and gradient descent)                                                       |
+| The other modules         |                                      | 271 in a shorter shape: mostly 2 lessons of about 170 words each, with a program to run and a question: 5 to 8 minutes |
+| Graded problems           | 350                                  | **391**: 195 made for their module, 196 in the problem bank. 65 modules have lessons and no problem                    |
+| Simulation rounds         | About 200                            | **204**: 36 written one by one, and 24 kinds with 7 companies each                                                     |
+| Lab modules               | 90 to 100                            | **94**                                                                                                                 |
+| Papers                    | More                                 | **240** (was 120): five kinds of test, and five single subjects                                                        |
+| Drills                    |                                      | 56 by hand with new numbers each time, 40 graphs, 34 broken models, 99 quick questions                                 |
+| Repo rounds, full stack   | In the simulation room               | 343, each with a client, a board, a clock, tests and questions at the end                                              |
+| Videos                    | One English and one Hindi each       | Only in the 10 full modules, where a link could be checked                                                             |
+| GATE DA                   | Questions come from the founder      | A roadmap only                                                                                                         |
+| OpenAI key                | Last                                 | Built and tested against a stand-in. Not yet tried with a real key                                                     |
 
 ## Rules the content follows
 
@@ -32,13 +29,19 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 - Every task's model answer passes all its checks and its starting file fails them. The tests run
   both with the real grader.
 
-## How to add a module
+## How to add or change a lesson
 
-1. Write lessons with the helpers in `packages/content/src/ai/parts.ts`, and tasks with `pyTask`.
-2. Add them to the outline of the course, and remove the module from `meanwhile.ts`.
-3. `pnpm gen:ai`, then `pnpm test` in `packages/content`.
+Most lessons are plain text files: `packages/content/notes/<course>.txt`. The format is described at
+the top of `packages/content/src/ai/notes/parse.ts`. Change the file, run `pnpm gen:ai`, then
+`pnpm test` in `packages/content`: every program in a lesson is run, and every problem's solution is
+graded.
+
+The 65 older modules are written with the helpers in `packages/content/src/ai/parts.ts`.
+
+New problems go into `packages/content/src/ai/bank/`, one call each. Name them in a module's
+`tasks:` line to place them there; without that, they're in Practice only.
 
 ## Size
 
-The AI pages load 412 KB (compressed) at first. The lessons travel together in one file. Before the
-rest of the modules are added, split them by course, or that number grows with every module.
+The AI pages load about 415 KB (compressed) at first. A course's notes (about 10 KB compressed)
+are downloaded when its first lesson is opened, so new modules hardly add to the first load.

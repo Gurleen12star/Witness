@@ -258,6 +258,7 @@ test("a problem of the bank opens in its module, and one without a module in its
   page,
 }) => {
   await withPlan(page);
+  await page.addInitScript(() => localStorage.setItem("witness-tour-done", "1"));
   await page.goto("learn/?task=pb-iou");
   await expect(page.getByRole("heading", { name: "How Well Do the Boxes Fit?" })).toBeVisible();
   await expect(page.getByText("Object Detection").first()).toBeVisible();
@@ -288,7 +289,7 @@ test("practice filters by stack, level and search", async ({ page }) => {
   const all = await rows.count();
   expect(all).toBeGreaterThan(20);
   await page.getByRole("radio", { name: "Natural Language Processing" }).click();
-  await expect(rows).toHaveCount(9);
+  await expect(rows).toHaveCount(20);
   await page.getByLabel("Difficulty").selectOption("hard");
   await expect(rows).toHaveCount(3);
   await page.getByLabel("Search problems").fill("analog");

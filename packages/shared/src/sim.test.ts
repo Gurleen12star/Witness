@@ -29,8 +29,8 @@ const best: SimWork = {
 
 describe("scoring a simulation", () => {
   it("adds up to 100, with and without code", () => {
-    expect(Object.values(SIM_PARTS).reduce((a, b) => a + b)).toBe(100);
-    expect(Object.values(SIM_PROPOSAL_PARTS).reduce((a, b) => a + b)).toBe(100);
+    expect(Object.values(SIM_PARTS).reduce<number>((a, b) => a + b, 0)).toBe(100);
+    expect(Object.values(SIM_PROPOSAL_PARTS).reduce<number>((a, b) => a + b, 0)).toBe(100);
     expect(scoreSim(best)).toMatchObject({ total: 100, decision: "strong_hire" });
     expect(scoreSim({ ...best, proposal: { score: 9, max: 9 } }).total).toBe(100);
   });
