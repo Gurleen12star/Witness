@@ -299,9 +299,9 @@ test("a drill marks a number, and a paper marks itself", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Not quite" })).toBeVisible();
   // Fix the model: a wrong guess, the right line, then the repair.
   await page.goto("ai/?tab=practice&view=drills&drill=bug-zero-grad");
-  await page.getByRole("button", { name: /^Line 2:/ }).click();
+  await page.getByRole("button", { name: /^Line 2(?!\d)/ }).click();
   await expect(page.getByRole("status")).toContainText("Not line 2");
-  await page.getByRole("button", { name: /^Line 5:/ }).click();
+  await page.getByRole("button", { name: /^Line 5(?!\d)/ }).click();
   await page.getByRole("button", { name: /zero_grad/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Right" })).toBeVisible();
   await page.goto("ai/?tab=practice&view=papers&paper=internship-1");

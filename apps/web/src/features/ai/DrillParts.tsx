@@ -226,13 +226,18 @@ export function BugCard({ drill, onMark }: { drill: BugDrill; onMark: (right: bo
                     type="button"
                     className="bug-row"
                     aria-disabled={found || state === "missed"}
-                    aria-label={`Line ${line}: ${text.trim()}${state === "found" ? ", the wrong line" : state === "missed" ? ", this line is fine" : ""}`}
                     onClick={() => pickLine(line)}
                   >
-                    <span aria-hidden="true" className="bug-number">
-                      {line}
+                    <span className="bug-number">
+                      <span className="sr-only">Line </span>
+                      {line}{" "}
                     </span>
                     <code>{text}</code>
+                    {state && (
+                      <span className="sr-only">
+                        {state === "found" ? " (the wrong line)" : " (this line is fine)"}
+                      </span>
+                    )}
                   </button>
                 )}
               </li>

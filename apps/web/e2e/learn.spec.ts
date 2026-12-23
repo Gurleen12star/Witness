@@ -143,7 +143,9 @@ async function typeCode(page: Page, text: string) {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
-  await page.keyboard.type(text, { delay: 20 });
+  // A very fast person, not a machine: at 20 ms a key the editor's own line reader falls behind
+  // and leaves out closing brackets now and then. From 45 ms on it never does.
+  await page.keyboard.type(text, { delay: 45 });
 }
 
 const pageFrame = (page: Page) =>
@@ -177,7 +179,7 @@ test.describe("writing and running code", () => {
     await page.getByRole("button", { name: "Start in the editor" }).click();
     await typeCode(page, "<h1>Hello, Witness</h1>");
     await expect(pageFrame(page).getByRole("heading", { name: "Hello, Witness" })).toBeVisible();
-    await page.keyboard.type("\n<script>\nconsole.log('made by me');\n</script>", { delay: 20 });
+    await page.keyboard.type("\n<script>\nconsole.log('made by me');\n</script>", { delay: 45 });
     await page.getByRole("button", { name: /^Run/ }).click();
     await expect(page.getByRole("tab", { name: /Console/ })).toHaveAttribute(
       "aria-selected",
@@ -459,7 +461,9 @@ test.describe("writing and running code", () => {
     await page.getByRole("button", { name: "Start in the editor" }).click();
     await typeCode(page, "<h1>He");
     // The ghost finishes the line from the lesson's own example; Tab takes it.
-    await expect(page.locator("[data-editor=monaco] .ghost-text-decoration").first()).toBeVisible({
+    await expect(
+      page.locator("[data-editor=monaco] [class*=ghost-text-decoration]").first(),
+    ).toBeVisible({
       timeout: 10_000,
     });
     await page.keyboard.press("Tab");
@@ -477,7 +481,9 @@ test.describe("writing and running code", () => {
     await page.goto("/learn/?task=js-1-medium");
     await typeCode(page, "console.log(width");
     await page.waitForTimeout(1500);
-    await expect(page.locator("[data-editor=monaco] .ghost-text-decoration")).toHaveCount(0);
+    await expect(page.locator("[data-editor=monaco] [class*=ghost-text-decoration]")).toHaveCount(
+      0,
+    );
     // Syntax explanations still work there: they explain, they don't solve.
     await page
       .locator("[data-editor=monaco] .view-line span", { hasText: /^console$/ })

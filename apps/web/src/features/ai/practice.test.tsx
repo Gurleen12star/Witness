@@ -45,7 +45,7 @@ describe("fix the model", () => {
     const onMark = vi.fn();
     render(<BugCard drill={drill} onMark={onMark} />);
     expect(screen.queryByRole("group", { name: "What repairs it?" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Line 5:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Line\s*5(?!\d)/ }));
     expect(screen.getByRole("status")).toHaveTextContent("Yes, line 5. Now the repair.");
     fireEvent.click(screen.getByRole("button", { name: right }));
     expect(onMark).toHaveBeenCalledExactlyOnceWith(true);
@@ -54,10 +54,10 @@ describe("fix the model", () => {
   it("doesn't count a line that was found at the second try", () => {
     const onMark = vi.fn();
     render(<BugCard drill={drill} onMark={onMark} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Line 2:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Line\s*2(?!\d)/ }));
     expect(screen.getByRole("status")).toHaveTextContent("Not line 2.");
     expect(onMark).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^Line 5:/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Line\s*5(?!\d)/ }));
     fireEvent.click(screen.getByRole("button", { name: right }));
     expect(onMark).toHaveBeenCalledExactlyOnceWith(false);
   });
