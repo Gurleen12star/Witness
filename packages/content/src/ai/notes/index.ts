@@ -1,0 +1,36 @@
+import { AI_COURSE_IDS, type AiCourseId, type Lesson } from "@witness/shared";
+import { NOTE_CARDS } from "./cards.js";
+import { NOTE_FILES } from "./load.js";
+
+/** One module's notes as the course map needs them: its lessons' names, never their text. */
+export type NoteCard = {
+  number: number;
+  /** Only for a module that isn't in the outline. */
+  title?: string;
+  summary?: string;
+  tasks: string[];
+  lessons: [id: string, title: string, minutes: number][];
+};
+export type NoteCards = Partial<Record<AiCourseId, NoteCard[]>>;
+
+/** Lessons whose text is downloaded with its course, when the first one is opened. */
+export const NOTE_LESSONS: Lesson[] = AI_COURSE_IDS.flatMap((course) =>
+  (NOTE_CARDS[course] ?? []).flatMap((module) =>
+    module.lessons.map(([id, title, minutes]) => ({ id, title, minutes, blocks: [] })),
+  ),
+);
+const courseOf = new Map(
+  AI_COURSE_IDS.flatMap((course) =>
+    (NOTE_CARDS[course] ?? []).flatMap((module) =>
+      module.lessons.map(([id]) => [id, course] as const),
+    ),
+  ),
+);
+
+/** A lesson of the notes with its text, or undefined when the id isn't one of theirs. */
+export async function loadNoteLesson(id: string): Promise<Lesson | undefined> {
+  const course = courseOf.get(id);
+  const file = course && NOTE_FILES[course];
+  return file ? (await file()).LESSONS.find((lesson) => lesson.id === id) : undefined;
+}
+export { NOTE_CARDS };

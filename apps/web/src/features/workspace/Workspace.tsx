@@ -573,7 +573,7 @@ export function Workspace({ source, initial }: { source: LearnSource; initial: W
   const hasFlow =
     Boolean(editor.flowchart) || (content.kind === "task" && content.task.flowchartRequired);
   const practice =
-    content.kind === "task" && /^(practice-|ai-bank$)/.test(content.task.moduleId)
+    content.kind === "task" && !place && /^(practice-|ai-bank$)/.test(content.task.moduleId)
       ? content.task
       : null;
   const bank = useBankSet(practice?.moduleId === "ai-bank" ? practice.id : null, data.progress);

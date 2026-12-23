@@ -1,5 +1,5 @@
 import { LAB_CARDS, SIM_CARDS, type AiTrackState, type Attendance } from "@witness/content";
-import { TRACKS, type AiTrackId, type Course, type Task } from "@witness/shared";
+import { TRACKS, type AiTrackId, type Course } from "@witness/shared";
 import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { Robot } from "@/components/witty/WittyPop";
 import { ActivityChart } from "@/features/dashboard/charts";
@@ -14,6 +14,7 @@ import {
   nextUp,
   placeOf,
   tasksById,
+  type TaskCard,
   type AiRoute,
 } from "./model";
 import { Arrow, ViewHead } from "./parts";
@@ -307,7 +308,7 @@ function dailyTask(
   state: AiTrackState,
   solved: ReadonlySet<string>,
   today: string,
-): Task | undefined {
+): TaskCard | undefined {
   const courses = (state.plan?.courses ?? []).flatMap((planned) => courseById(planned.id) ?? []);
   const begun = courses.filter((course) =>
     course.levels.some((level) =>
@@ -331,7 +332,7 @@ function dailyTask(
   return pick ? tasksById.get(pick) : undefined;
 }
 
-function Daily({ task }: { task: Task | undefined }) {
+function Daily({ task }: { task: TaskCard | undefined }) {
   return (
     <section
       aria-labelledby="ai-daily"

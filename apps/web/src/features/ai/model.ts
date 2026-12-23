@@ -1,3 +1,4 @@
+import { BANK_CARDS } from "@witness/content/bank";
 import {
   AI_COURSES,
   AI_LESSONS,
@@ -186,7 +187,11 @@ export function nextStep(id: string): { kind: "lesson" | "task"; id: string } | 
   return steps[at + 1];
 }
 
-export const tasksById = new Map<string, Task>(AI_TASKS.map((task) => [task.id, task]));
+/** Every graded problem by id, as lists show it: those of the modules and those of the bank. */
+export type TaskCard = Pick<Task, "id" | "title" | "difficulty" | "tags">;
+export const tasksById = new Map<string, TaskCard>(
+  [...AI_TASKS, ...BANK_CARDS].map((task) => [task.id, task]),
+);
 export const lessonsById = new Map(AI_LESSONS.map((lesson) => [lesson.id, lesson]));
 
 /** Courses on a track, the required ones first, then the electives. */

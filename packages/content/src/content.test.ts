@@ -1,3 +1,4 @@
+import { BANK_CARDS } from "./ai/bank/cards.js";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
 import {
@@ -212,7 +213,12 @@ describe("courses", () => {
         for (const lessonId of module.lessonIds)
           expect(getLesson(lessonId), lessonId).toBeDefined();
         for (const taskId of module.taskIds)
-          expect(getTask(taskId)?.moduleId, taskId).toBe(module.id);
+          if (taskId.startsWith("pb-"))
+            expect(
+              BANK_CARDS.map((card) => card.id),
+              taskId,
+            ).toContain(taskId);
+          else expect(getTask(taskId)?.moduleId, taskId).toBe(module.id);
       }
     }
   });

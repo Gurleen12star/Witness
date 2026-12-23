@@ -19,6 +19,7 @@ import {
   findModule,
   getCourse,
   getLesson,
+  openLesson,
   getTask,
   nextStep,
   outlineOf,
@@ -544,7 +545,9 @@ export function localSource(): LearnSource {
             level.modules.some((module) => module.ready && module.lessonIds.includes(id)),
           ),
         );
-      return lesson && ready ? Promise.resolve(lesson) : Promise.reject(notFound("lesson"));
+      return ready
+        ? openLesson(id).then((full) => full ?? lesson)
+        : Promise.reject(notFound("lesson"));
     },
     async task(id) {
       const task = await openTask(id);

@@ -1,0 +1,12 @@
+import type { AiCourseId, Lesson } from "@witness/shared";
+
+/** Written by `pnpm gen:ai` from packages/content/notes: don't edit. */
+export const NOTE_FILES: Partial<Record<AiCourseId, () => Promise<{ LESSONS: Lesson[] }>>> = {
+  dev_tools: () => import("./text/dev_tools.js"),
+  python_ml: () => import("./text/python_ml.js"),
+  maths_ml: () => import("./text/maths_ml.js"),
+  stats_ml: () => import("./text/stats_ml.js"),
+  sql_ds: () => import("./text/sql_ds.js"),
+  data_analysis: () => import("./text/data_analysis.js"),
+  data_viz: () => import("./text/data_viz.js"),
+};

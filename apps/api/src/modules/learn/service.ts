@@ -4,6 +4,7 @@ import {
   findModule,
   getCourse,
   getLesson,
+  openLesson,
   getTask,
   isLabModuleId,
   nextStep,
@@ -128,6 +129,12 @@ export function lessonFor(lessonId: string): Lesson {
     throw notFound("That lesson doesn't exist.");
   }
   return lesson;
+}
+
+/** The same lesson with its text: that of a course's notes is read when it's asked for. */
+export async function lessonWithText(lessonId: string): Promise<Lesson> {
+  const lesson = lessonFor(lessonId);
+  return (await openLesson(lessonId)) ?? lesson;
 }
 
 /** Courses the student added from the Learn tab, oldest first. */

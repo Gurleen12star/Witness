@@ -1,0 +1,70 @@
+import type { NoteCards } from "./index.js";
+
+/** Written by `pnpm gen:ai` from packages/content/notes: don't edit. */
+// prettier-ignore
+export const NOTE_CARDS: NoteCards = {
+  dev_tools: [
+    {"number":2,"tasks":[],"lessons":[["ai-tools-2-l1","One Room for Each Project",12],["ai-tools-2-l2","The Same Tomorrow, and on Every Machine",11]]},
+    {"number":3,"tasks":[],"lessons":[["ai-tools-3-l1","Notebooks: Great for Looking, Bad for Keeping",11],["ai-tools-3-l2","From Notebook to Script",11]]},
+    {"number":4,"tasks":[],"lessons":[["ai-tools-4-l1","Save Points for Your Work",12],["ai-tools-4-l2","Branches, and Ways Back",12]]},
+    {"number":5,"tasks":["pb-review-diff"],"lessons":[["ai-tools-5-l1","Working on the Same Thing",12],["ai-tools-5-l2","Reviewing, and Being Reviewed",11]]},
+    {"number":6,"tasks":["pb-status-codes"],"lessons":[["ai-tools-6-l1","Asking a Server",12],["ai-tools-6-l2","Reading the Answer",11]]},
+    {"number":7,"tasks":["pb-paginate"],"lessons":[["ai-tools-7-l1","A Call That Survives Bad Days",12],["ai-tools-7-l2","Many Pages, Many Calls",11]]},
+    {"number":8,"tasks":[],"lessons":[["ai-tools-8-l1","Pytest in Ten Minutes",12],["ai-tools-8-l2","Tests for Data and Models",12]]},
+    {"number":9,"tasks":[],"lessons":[["ai-tools-9-l1","Finding Your Way in Strange Code",12],["ai-tools-9-l2","Changing What You Didn't Write",11]]},
+    {"number":10,"title":"Your Own Small Web Service","summary":"Put a function behind an address, and let others call it.","tasks":["pb-parse-env"],"lessons":[["ai-tools-10-l1","A Function with an Address",12],["ai-tools-10-l2","Online, and Safe",11]]},
+  ],
+  python_ml: [
+    {"number":4,"tasks":["pb-safe-number"],"lessons":[["ai-py-4-l1","A CSV File Is Only Text",12],["ai-py-4-l2","JSON: Data with a Shape",11]]},
+    {"number":5,"tasks":["pb-merge-intervals"],"lessons":[["ai-py-5-l1","Fail Loudly",11],["ai-py-5-l2","Tests: Proof That It Still Works",12]]},
+    {"number":6,"tasks":["pb-memoize"],"lessons":[["ai-py-6-l1","A Class Is a Kind of Thing",12],["ai-py-6-l2","Dataclasses: A Row with a Name",10]]},
+    {"number":7,"tasks":["pb-chunk-stream","pb-running-total"],"lessons":[["ai-py-7-l1","One at a Time",12],["ai-py-7-l2","Tools for Streams",10]]},
+    {"number":8,"tasks":["pb-group-rows","pb-top-words"],"lessons":[["ai-py-8-l1","Names That Explain the Data",11],["ai-py-8-l2","Type Hints",11]]},
+    {"number":9,"tasks":["pb-sliding-window"],"lessons":[["ai-py-9-l1","Why Loops Are Slow for Numbers",12],["ai-py-9-l2","From Loop to Vector",12]]},
+    {"number":10,"title":"Python at Work: Paths, Dates and Logs","summary":"The small tools every data script needs around the actual work.","tasks":["pb-topo-order","pb-flatten"],"lessons":[["ai-py-10-l1","Scripts Others Can Run",11],["ai-py-10-l2","Dates and Logs",12]]},
+  ],
+  maths_ml: [
+    {"number":4,"tasks":["pb-solve-2x2","pb-gauss"],"lessons":[["ai-mth-4-l1","Equations as a Matrix",12],["ai-mth-4-l2","Inverse and Rank",11]]},
+    {"number":5,"tasks":["pb-power-iteration","pb-pca-first"],"lessons":[["ai-mth-5-l1","Directions That Stay",12],["ai-mth-5-l2","PCA: Fewer Columns, Little Lost",13]]},
+    {"number":6,"tasks":["pb-numeric-slope"],"lessons":[["ai-mth-6-l1","How Much Does It Move?",11],["ai-mth-6-l2","Sensitivity in Real Decisions",11]]},
+    {"number":7,"tasks":["pb-chain-rule","pb-project"],"lessons":[["ai-mth-7-l1","Many Slopes at Once",12],["ai-mth-7-l2","The Chain Rule",13]]},
+    {"number":9,"tasks":["pb-log-sum-exp"],"lessons":[["ai-mth-9-l1","Slopes of Whole Vectors",13],["ai-mth-9-l2","Best Weights in One Go",13]]},
+    {"number":10,"title":"Information: Bits, Surprise and Entropy","summary":"The maths behind cross-entropy, decision trees and compression.","tasks":["pb-label-smooth"],"lessons":[["ai-mth-10-l1","How Surprised Are You?",12],["ai-mth-10-l2","Paying for Wrong Beliefs",12]]},
+  ],
+  stats_ml: [
+    {"number":4,"tasks":["pb-spread"],"lessons":[["ai-st-4-l1","A Spoon of Soup",12],["ai-st-4-l2","Why the Bell Keeps Appearing",11]]},
+    {"number":5,"tasks":["pb-weighted-mean"],"lessons":[["ai-st-5-l1","A Guess with Honest Edges",12],["ai-st-5-l2","Where Estimates Come From",11]]},
+    {"number":6,"tasks":["pb-chi-square","pb-sample-size","pb-permutation-test"],"lessons":[["ai-st-6-l1","Could This Be Chance?",13],["ai-st-6-l2","An A/B Test, Done Properly",13]]},
+    {"number":7,"tasks":["pb-early-features"],"lessons":[["ai-st-7-l1","Together Isn't Because",12],["ai-st-7-l2","Reading a Regression",13]]},
+    {"number":8,"tasks":["pb-bootstrap","pb-median"],"lessons":[["ai-st-8-l1","Pull Yourself Up",12],["ai-st-8-l2","Resampling for Models",11]]},
+    {"number":9,"tasks":["pb-bayes-update"],"lessons":[["ai-st-9-l1","Start with What You Know",13],["ai-st-9-l2","Decide with a Posterior",12]]},
+    {"number":10,"title":"Causes Without an Experiment","summary":"What to do when you can't let chance decide.","tasks":["pb-cost-threshold"],"lessons":[["ai-st-10-l1","Before and After Isn't Enough",12],["ai-st-10-l2","Draw Who Causes What",11]]},
+  ],
+  sql_ds: [
+    {"number":4,"tasks":["pb-dedupe-latest"],"lessons":[["ai-sql-4-l1","A Question Inside a Question",12],["ai-sql-4-l2","CTEs: Give Each Step a Name",12]]},
+    {"number":5,"tasks":[],"lessons":[["ai-sql-5-l1","Look at Your Neighbours",12],["ai-sql-5-l2","The Newest Row for Each Customer",12]]},
+    {"number":6,"tasks":["pb-sessions"],"lessons":[["ai-sql-6-l1","Dates Are Where Reports Go Wrong",11],["ai-sql-6-l2","Cohorts: Do People Come Back?",13]]},
+    {"number":7,"tasks":["pb-funnel"],"lessons":[["ai-sql-7-l1","Where Do They Drop Out?",12],["ai-sql-7-l2","Metrics That Can't Be Misread",12]]},
+    {"number":8,"tasks":[],"lessons":[["ai-sql-8-l1","Why Is This Query Slow?",12],["ai-sql-8-l2","Read Less",11]]},
+    {"number":9,"tasks":["pb-join-left"],"lessons":[["ai-sql-9-l1","The Same Question in Pandas",12],["ai-sql-9-l2","Who Should Do the Work?",11]]},
+    {"number":10,"title":"Modelling Data in SQL","summary":"Tables that stay right when they grow: keys, types and changes over time.","tasks":[],"lessons":[["ai-sql-10-l1","Tables That Can't Contradict Themselves",12],["ai-sql-10-l2","What Was True Back Then?",12]]},
+  ],
+  data_analysis: [
+    {"number":4,"tasks":["pb-clip-outliers","pb-fill-gaps"],"lessons":[["ai-da-4-l1","Find the Mess Before It Finds You",12],["ai-da-4-l2","What to Do with a Gap",12]]},
+    {"number":5,"tasks":["pb-pivot"],"lessons":[["ai-da-5-l1","Split, Apply, Combine",12],["ai-da-5-l2","Joins That Don't Multiply",12]]},
+    {"number":6,"tasks":["pb-z-scores"],"lessons":[["ai-da-6-l1","Meet Your Data",12],["ai-da-6-l2","From Finding to Sentence",11]]},
+    {"number":7,"tasks":[],"lessons":[["ai-da-7-l1","Give the Model a Hint",12],["ai-da-7-l2","The Same Steps for Old and New Data",12]]},
+    {"number":8,"tasks":["pb-moving-average"],"lessons":[["ai-da-8-l1","Time Is a Column with Rules",12],["ai-da-8-l2","What Did We Know Then?",12]]},
+    {"number":9,"tasks":["pb-external-sort"],"lessons":[["ai-da-9-l1","When the File Is Too Big",11],["ai-da-9-l2","Quick Pandas",11]]},
+    {"number":10,"title":"Making Data Sets You Can Trust","summary":"Labels, samples and leaks: what happens before any model.","tasks":["pb-stratified"],"lessons":[["ai-da-10-l1","Who Writes the Answers?",12],["ai-da-10-l2","The Same Person on Both Sides",12]]},
+  ],
+  data_viz: [
+    {"number":4,"tasks":["pb-histogram"],"lessons":[["ai-viz-4-l1","Many Small Charts Beat One Crowded One",11],["ai-viz-4-l2","Colour Has Three Jobs",11]]},
+    {"number":5,"tasks":[],"lessons":[["ai-viz-5-l1","A Dashboard Answers Questions",12],["ai-viz-5-l2","Quick to Read, Hard to Break",11]]},
+    {"number":6,"tasks":["pb-nice-ticks"],"lessons":[["ai-viz-6-l1","How Charts Lie",11],["ai-viz-6-l2","Say What You Don't Know",10]]},
+    {"number":7,"tasks":[],"lessons":[["ai-viz-7-l1","One Chart, One Sentence",12],["ai-viz-7-l2","Know Who Listens",11]]},
+    {"number":8,"tasks":[],"lessons":[["ai-viz-8-l1","When a Chart Should Move",11],["ai-viz-8-l2","Fast and Open to All",11]]},
+    {"number":9,"tasks":[],"lessons":[["ai-viz-9-l1","Draw the Doubt",12],["ai-viz-9-l2","Chances People Understand",11]]},
+    {"number":10,"title":"A Chart Clinic","summary":"Bad charts on the table: what's wrong, and how to repair them.","tasks":[],"lessons":[["ai-viz-10-l1","Seven Charts to Repair",12],["ai-viz-10-l2","Before You Press Send",11]]},
+  ],
+};

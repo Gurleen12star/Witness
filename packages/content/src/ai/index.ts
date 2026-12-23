@@ -7,6 +7,8 @@ import {
   type LevelId,
 } from "@witness/shared";
 import { course, type ModuleSpec } from "../course-kit.js";
+import { AI_PREFIX } from "./prefix.js";
+import { NOTE_CARDS, NOTE_LESSONS } from "./notes/index.js";
 import { AI_TASKS } from "./tasks.generated.js";
 import { OUTLINES, type Outline } from "./outlines.js";
 import { titleCase } from "./title-case.js";
@@ -34,37 +36,6 @@ import { MLOPS_OUTLINE, mlopsLessons } from "./mlops.js";
  * are written are ready, and the rest show as coming soon.
  */
 
-/** Each course's id prefix: modules are `ai-py-1`, lessons `ai-py-1-l1`, tasks `ai-py-1-easy`. */
-export const AI_PREFIX: Record<AiCourseId, string> = {
-  python_ml: "ai-py",
-  maths_ml: "ai-mth",
-  stats_ml: "ai-st",
-  sql_ds: "ai-sql",
-  data_analysis: "ai-da",
-  data_viz: "ai-viz",
-  ml: "ai-ml",
-  dl: "ai-dl",
-  nlp: "ai-nlp",
-  cv: "ai-cv",
-  genai: "ai-gen",
-  agents: "ai-agt",
-  mlops: "ai-ops",
-  time_series: "ai-ts",
-  recsys: "ai-rec",
-  rl: "ai-rl",
-  python_zero: "ai-zero",
-  dev_tools: "ai-tools",
-  data_eng: "ai-de",
-  llm_scratch: "ai-llm",
-  llm_eval: "ai-eval",
-  ml_design: "ai-dsn",
-  ai_safety: "ai-safe",
-  cloud_devops: "ai-cld",
-  dl_ops: "ai-dlo",
-  ai_pm: "ai-pm",
-  ai_coding: "ai-code",
-};
-
 const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
   ...START_OUTLINES,
   ...START_OUTLINES_TWO,
@@ -88,14 +59,28 @@ const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
 const toSpecs = (rows: Outline[LevelId]): ModuleSpec[] =>
   rows.map(([title, summary, lessons]) => [titleCase(title), summary, lessons ? [...lessons] : []]);
 
-export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) => {
+/** The outline with the notes' lessons in it, and the modules that only the notes have at its end. */
+function levelsOf(id: AiCourseId): Record<LevelId, ModuleSpec[]> {
   const outline = WRITTEN[id] ?? OUTLINES[id];
-  return course(id, AI_PREFIX[id], AI_COURSES_INFO[id].title, AI_COURSES_INFO[id].blurb, {
+  const levels = {
     foundation: toSpecs(outline.foundation),
     intermediate: toSpecs(outline.intermediate),
     advanced: toSpecs(outline.advanced),
-  });
-});
+  };
+  const all = [...levels.foundation, ...levels.intermediate, ...levels.advanced];
+  for (const card of NOTE_CARDS[id] ?? []) {
+    const lessons = card.lessons.map(([lesson]) => lesson);
+    const known = all[card.number - 1];
+    if (known) known.splice(2, 2, lessons, card.tasks);
+    else
+      levels.advanced.push([titleCase(card.title ?? ""), card.summary ?? "", lessons, card.tasks]);
+  }
+  return levels;
+}
+
+export const AI_COURSES: Course[] = AI_COURSE_IDS.map((id) =>
+  course(id, AI_PREFIX[id], AI_COURSES_INFO[id].title, AI_COURSES_INFO[id].blurb, levelsOf(id)),
+);
 
 export const AI_LESSONS: Lesson[] = [
   ...zeroLessons,
@@ -116,5 +101,6 @@ export const AI_LESSONS: Lesson[] = [
   ...scratchLessons,
   ...startLessons,
   ...startLessonsTwo,
+  ...NOTE_LESSONS,
 ];
-export { AI_TASKS };
+export { AI_TASKS, AI_PREFIX };

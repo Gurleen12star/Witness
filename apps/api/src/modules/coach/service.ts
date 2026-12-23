@@ -20,7 +20,7 @@ import { z } from "zod";
 import type { Db } from "../../db/db.js";
 import { badRequest, forbidden, notFound } from "../../lib/errors.js";
 import { newId } from "../../lib/ids.js";
-import { jsonb, lessonFor, moduleTaskFor, requireLearner } from "../learn/service.js";
+import { jsonb, lessonWithText, moduleTaskFor, requireLearner } from "../learn/service.js";
 import type { ChatMessage, CoachAi, RealtimeSession } from "./azure.js";
 
 export const runSchema = z.object({
@@ -76,7 +76,7 @@ export async function situation(db: Db, userId: string, refId: string, now: Date
   if (testRunning) throw forbidden("coach_off", coachRule("test", false));
 
   if (getLesson(refId)) {
-    const lesson = lessonFor(refId);
+    const lesson = await lessonWithText(refId);
     const statement = lesson.blocks
       .flatMap((block) => (block.type === "p" ? [block.text] : []))
       .slice(0, 4)

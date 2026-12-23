@@ -7,7 +7,7 @@ import { limit } from "../../lib/rate-limit.js";
 import { requireSession, signedIn } from "../auth/guard.js";
 import {
   completeLesson,
-  lessonFor,
+  lessonWithText,
   listRuns,
   readRun,
   readTask,
@@ -63,9 +63,9 @@ export function learnRoutes(app: FastifyInstance) {
     workspace: await readWorkspace(deps.db, signedIn(request).user.id, deps.clock.now()),
   }));
 
-  app.get("/lessons/:id", { preHandler: authenticate }, (request, reply) => {
-    void reply.send({ lesson: lessonFor(params.parse(request.params).id) });
-  });
+  app.get("/lessons/:id", { preHandler: authenticate }, async (request) => ({
+    lesson: await lessonWithText(params.parse(request.params).id),
+  }));
 
   app.post("/lessons/:id/complete", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);

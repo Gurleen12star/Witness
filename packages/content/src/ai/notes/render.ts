@@ -1,0 +1,42 @@
+import { AI_COURSE_IDS, type AiCourseId } from "@witness/shared";
+import { AI_PREFIX } from "../prefix.js";
+import { parseNotes, type NotesModule } from "./parse.js";
+
+/** Every course's notes. `read` gives a course's text file, or null when it has none. */
+export function readNotes(
+  read: (course: AiCourseId) => string | null,
+): [AiCourseId, NotesModule[]][] {
+  return AI_COURSE_IDS.flatMap((course): [AiCourseId, NotesModule[]][] => {
+    const text = read(course);
+    return text === null ? [] : [[course, parseNotes(text, AI_PREFIX[course])]];
+  });
+}
+
+const HEAD = "/** Written by `pnpm gen:ai` from packages/content/notes: don't edit. */\n";
+
+/** The generated files, by path: one with each course's lessons, and the cards of them all. */
+export function renderNotes(notes: [AiCourseId, NotesModule[]][]): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const [course, modules] of notes)
+    files[`text/${course}.ts`] =
+      `import type { Lesson } from "@witness/shared";\n\n${HEAD}// prettier-ignore\nexport const LESSONS: Lesson[] = [\n${modules
+        .flatMap((module) => module.lessons)
+        .map((lesson) => `  ${JSON.stringify(lesson)},`)
+        .join("\n")}\n];\n`;
+  const cards = notes.map(([course, modules]) => {
+    const rows = modules.map(({ number, title, summary, tasks, lessons }) =>
+      JSON.stringify({
+        number,
+        ...(title && summary ? { title, summary } : {}),
+        tasks,
+        lessons: lessons.map(({ id, title, minutes }) => [id, title, minutes]),
+      }),
+    );
+    return `  ${course}: [\n${rows.map((row) => `    ${row},`).join("\n")}\n  ],`;
+  });
+  files["cards.ts"] =
+    `import type { NoteCards } from "./index.js";\n\n${HEAD}// prettier-ignore\nexport const NOTE_CARDS: NoteCards = {\n${cards.join("\n")}\n};\n`;
+  files["load.ts"] =
+    `import type { AiCourseId, Lesson } from "@witness/shared";\n\n${HEAD}export const NOTE_FILES: Partial<\n  Record<AiCourseId, () => Promise<{ LESSONS: Lesson[] }>>\n> = {\n${notes.map(([course]) => `  ${course}: () => import("./text/${course}.js"),`).join("\n")}\n};\n`;
+  return files;
+}
