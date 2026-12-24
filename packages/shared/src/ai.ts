@@ -1177,7 +1177,8 @@ export function buildAiPlan(answers: AiAnswers): AiPlan {
     track: answers.track,
     role: answers.role,
     courses,
-    startCourse: start?.id ?? "python_ml",
+    // A student who chose where to start begins there; what comes before is there to look up.
+    startCourse: startAt ?? start?.id ?? "python_ml",
     hoursPerWeek,
     totalHours,
     weeks,

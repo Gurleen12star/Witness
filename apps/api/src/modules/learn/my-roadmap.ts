@@ -1,4 +1,4 @@
-import { analyseSyllabus, isModuleId } from "@witness/content";
+import { analyseAiSyllabus, analyseSyllabus, isAiModuleId, isModuleId } from "@witness/content";
 import {
   CUSTOM_LIMITS,
   customizeRoadmap,
@@ -14,12 +14,21 @@ import { AppError } from "../../lib/errors.js";
 import type { CoachAi } from "../coach/azure.js";
 import { readOnboarding } from "../onboarding/service.js";
 
+/** Which track a roadmap of the student's own belongs to; each has its own modules. */
+export type RoadmapTrack = "web" | "ai";
+const checker = (track: RoadmapTrack) => (track === "ai" ? isAiModuleId : isModuleId);
+
 /** The student's own roadmap, or null if they haven't made one. */
-export async function readMyRoadmap(db: Db, userId: string): Promise<CustomRoadmap | null> {
+export async function readMyRoadmap(
+  db: Db,
+  userId: string,
+  track: RoadmapTrack = "web",
+): Promise<CustomRoadmap | null> {
   const row = await db
     .selectFrom("custom_roadmaps")
     .select("roadmap")
     .where("user_id", "=", userId)
+    .where("track", "=", track)
     .executeTakeFirst();
   if (!row) return null;
   // Read through the checker again, so a module removed since is dropped rather than shown.
@@ -29,7 +38,7 @@ export async function readMyRoadmap(db: Db, userId: string): Promise<CustomRoadm
     ...read.roadmap,
     steps: read.roadmap.steps.map((step) => ({
       ...step,
-      moduleIds: step.moduleIds.filter(isModuleId),
+      moduleIds: step.moduleIds.filter(checker(track)),
     })),
   };
 }
@@ -39,20 +48,29 @@ export async function saveMyRoadmap(
   db: Db,
   userId: string,
   input: unknown,
+  track: RoadmapTrack = "web",
 ): Promise<CustomRoadmap> {
-  const read = readCustomRoadmap(input, isModuleId);
+  const read = readCustomRoadmap(input, checker(track));
   if (!read.ok) throw new AppError(400, "invalid_roadmap", read.message);
   const json = JSON.stringify(read.roadmap);
   await db
     .insertInto("custom_roadmaps")
-    .values({ user_id: userId, roadmap: json })
-    .onConflict((oc) => oc.column("user_id").doUpdateSet({ roadmap: json }))
+    .values({ user_id: userId, track, roadmap: json })
+    .onConflict((oc) => oc.columns(["user_id", "track"]).doUpdateSet({ roadmap: json }))
     .execute();
   return read.roadmap;
 }
 
-export async function deleteMyRoadmap(db: Db, userId: string): Promise<void> {
-  await db.deleteFrom("custom_roadmaps").where("user_id", "=", userId).execute();
+export async function deleteMyRoadmap(
+  db: Db,
+  userId: string,
+  track: RoadmapTrack = "web",
+): Promise<void> {
+  await db
+    .deleteFrom("custom_roadmaps")
+    .where("user_id", "=", userId)
+    .where("track", "=", track)
+    .execute();
 }
 
 const customizeBody = z.object({
@@ -79,6 +97,7 @@ export async function customizeMyRoadmap(
   userId: string,
   input: unknown,
   now: Date,
+  track: RoadmapTrack = "web",
 ): Promise<{ roadmap: CustomRoadmap; polished: boolean }> {
   const parsed = customizeBody.safeParse(input);
   if (!parsed.success) {
@@ -86,7 +105,11 @@ export async function customizeMyRoadmap(
   }
   // A student without the full stack plan (say, on the AI track) still gets their syllabus read.
   const stack = (await readOnboarding(db, userId)).plan?.stack;
-  const reading = analyseSyllabus(parsed.data.text, stack, parsed.data.title?.trim() || undefined);
+  const title = parsed.data.title?.trim() || undefined;
+  const reading =
+    track === "ai"
+      ? analyseAiSyllabus(parsed.data.text, title)
+      : analyseSyllabus(parsed.data.text, stack, title);
   if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
     throw new AppError(
       400,
@@ -105,7 +128,7 @@ export async function customizeMyRoadmap(
         {
           role: "system",
           content: [
-            "You are Witty, a warm, specific study coach for Indian college students learning to code.",
+            "You are Witty, a warm, specific study coach for Indian college students learning to code, data science and AI.",
             "You get a study roadmap made from the student's syllabus, with hours already planned. Write one short tip for each step (under 200 characters, plain words, no code) and a summary of the plan (under 300 characters).",
             "Never change the weeks or hours, never invent topics, and never promise marks. Mention their exam timing and the units they find hard where it helps.",
             'Reply only with JSON: {"summary": string, "tips": string[]} with exactly one tip per step, in order.',
@@ -141,7 +164,7 @@ export async function customizeMyRoadmap(
             plan: step.plan && { ...step.plan, tip: tips.data.tips[index] ?? step.plan.tip },
           })),
         };
-        const check = readCustomRoadmap(written, isModuleId);
+        const check = readCustomRoadmap(written, checker(track));
         if (check.ok) {
           roadmap = check.roadmap;
           polished = true;
@@ -151,5 +174,5 @@ export async function customizeMyRoadmap(
       // The rules' tips stand when the model is slow, down or answers badly.
     }
   }
-  return { roadmap: await saveMyRoadmap(db, userId, roadmap), polished };
+  return { roadmap: await saveMyRoadmap(db, userId, roadmap, track), polished };
 }

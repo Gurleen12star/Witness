@@ -1,8 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { MagnifyTitle } from "@/components/effects/MagnifyTitle";
-import { TopicScene } from "@/features/dashboard/TopicScene";
-import { Bar, Pill, Ring } from "@/features/dashboard/parts";
-import { themeFor } from "@/features/dashboard/roadmap-theme";
+import type { CSSProperties, ReactNode } from "react";
+import { Bar, Pill } from "@/features/dashboard/parts";
 import { lookOf, type Look } from "./look";
 
 export function Monogram({
@@ -142,94 +139,6 @@ export function ShelfCard({
   ) : (
     <button type="button" onClick={onOpen} className={className} style={style}>
       {body}
-    </button>
-  );
-}
-
-/** A roadmap card: its own road with a checkpoint per course, then the title, ring and courses. */
-export function RoadCard({
-  id,
-  title,
-  tagline,
-  courses,
-  share,
-  index,
-  badge,
-  facts,
-  pill,
-  onOpen,
-}: {
-  id: string;
-  title: string;
-  tagline: string;
-  courses: string[];
-  share: number;
-  index: number;
-  badge: string;
-  facts: string[];
-  pill?: string | undefined;
-  onOpen: () => void;
-}) {
-  const theme = themeFor(id);
-  const [sweep, setSweep] = useState(0);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      onFocus={() => setSweep((value) => value + 1)}
-      className="dash-rise fx-card roadmap-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas text-left"
-      style={
-        {
-          "--dash-delay": `${Math.min(index + 1, 10) * 60}ms`,
-          "--road": theme.accent,
-        } as CSSProperties
-      }
-    >
-      <span className="roadmap-sky relative block border-b border-line">
-        <TopicScene
-          roadmap={id}
-          levels={Math.max(2, Math.min(6, courses.length))}
-          share={share}
-          label={`${title}: ${courses.length} courses, ${Math.round(share * 100)}% travelled`}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute top-3 left-3 rounded-md border border-line bg-canvas/90 px-2 py-1 font-mono text-[0.75rem] font-semibold"
-        >
-          {badge}
-        </span>
-        {pill && (
-          <span className="absolute top-3 right-3">
-            <Pill tone="signal">{pill}</Pill>
-          </span>
-        )}
-      </span>
-      <span className="relative flex flex-1 flex-col p-5 sm:p-6">
-        <span className="flex items-start justify-between gap-4">
-          <span data-title-bounds="" className="block min-w-0 flex-1">
-            <span className="block text-[1.25rem] leading-tight font-semibold text-balance">
-              <MagnifyTitle text={title} sweep={sweep} />
-            </span>
-            <span className="mt-2 block text-[0.9375rem] text-pretty text-muted">{tagline}</span>
-          </span>
-          <Ring share={share} size={56} label={title} colour={theme.accent} />
-        </span>
-        <span className="mt-5 flex flex-wrap gap-1.5">
-          {courses.map((course) => (
-            <span
-              key={course}
-              className="rounded-full border border-line px-2.5 py-1 text-[0.75rem]"
-            >
-              {course}
-            </span>
-          ))}
-        </span>
-        <span className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-[0.8125rem] text-muted">
-          {facts.map((fact) => (
-            <span key={fact}>{fact}</span>
-          ))}
-        </span>
-      </span>
     </button>
   );
 }

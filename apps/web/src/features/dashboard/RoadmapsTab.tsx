@@ -24,6 +24,7 @@ import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
 const RoadmapWizard = lazy(() =>
   import("./RoadmapWizard").then((module) => ({ default: module.RoadmapWizard })),
 );
+import { fullStackDesk } from "./own-desk";
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
 import type { CustomRoadmap } from "@witness/shared";
 import type { CustomizeRequest } from "@/features/workspace/source";
@@ -82,29 +83,25 @@ export function RoadmapsTab({
   onCustomizeMine,
   onDeleteMine,
 }: Props) {
+  const desk = fullStackDesk(data, onNavigate, {
+    enrol: onEnrol,
+    save: onSaveMine,
+    customize: onCustomizeMine,
+    remove: onDeleteMine,
+  });
   if (interview) return <InterviewPage data={data} listId={interview} onNavigate={onNavigate} />;
-  if (roadmap === MINE)
-    return (
-      <MyRoadmapPage
-        data={data}
-        onNavigate={onNavigate}
-        onEnrol={onEnrol}
-        onDelete={onDeleteMine}
-      />
-    );
+  if (roadmap === MINE) return <MyRoadmapPage desk={desk} />;
   if (roadmap === BUILD_SYLLABUS)
     return (
       <Suspense fallback={<p className="text-[0.9375rem] text-muted">Opening…</p>}>
-        <RoadmapWizard data={data} onNavigate={onNavigate} onCustomize={onCustomizeMine} />
+        <RoadmapWizard desk={desk} />
       </Suspense>
     );
   if (roadmap === BUILD_MANUAL || roadmap === EDIT_MINE)
     return (
       <RoadmapBuilder
-        data={data}
+        desk={desk}
         mode={roadmap === EDIT_MINE && data.myRoadmap ? "edit" : "manual"}
-        onNavigate={onNavigate}
-        onSave={onSaveMine}
       />
     );
   const open = roadmap ? getRoadmap(roadmap) : undefined;
@@ -119,7 +116,7 @@ export function RoadmapsTab({
         lead="Journeys towards a goal: the job you want, or the interview you're facing. Each one is a road with a checkpoint for every level, so you always know where you are and what's next."
       />
 
-      <MyRoadmapCard data={data} onNavigate={onNavigate} />
+      <MyRoadmapCard desk={desk} />
 
       {featured && (
         <section aria-labelledby="featured-title" className="fx-halo dash-rise rounded-2xl">

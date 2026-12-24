@@ -386,11 +386,23 @@ function Cell({ label, text, strong = false }: { label: string; text: string; st
 
 /* ------------------------------------------------------------------------- Playground */
 
+type Variant = SimRound["playground"][number];
+const tokensOf = (variant: Variant) => variant.trace.reduce((sum, entry) => sum + entry.tokens, 0);
+const secondsOf = (variant: Variant) =>
+  (variant.trace.reduce((sum, entry) => sum + entry.ms, 0) / 1000).toFixed(1);
+const wrongAt = (variant: Variant) => variant.trace.findIndex((entry) => entry.bad);
+
+/** Try each version of the prompt: choose one, guess, run it, and see how they compare. */
 export function PlaygroundScreen({ round, session, update }: ScreenProps) {
   const [open, setOpen] = useState(round.playground[0]?.id ?? "");
   const [step, setStep] = useState(0);
   const [running, setRunning] = useState(false);
-  const variant = round.playground.find((entry) => entry.id === open) ?? round.playground[0];
+  const [guess, setGuess] = useState<"right" | "wrong" | null>(null);
+  const at = Math.max(
+    0,
+    round.playground.findIndex((entry) => entry.id === open),
+  );
+  const variant = round.playground[at];
   const total = variant?.trace.length ?? 0;
 
   // The run plays at the pace of its own steps, only when asked, and stops at the end.
@@ -403,8 +415,18 @@ export function PlaygroundScreen({ round, session, update }: ScreenProps) {
   }, [running, step, total, variant]);
 
   if (!variant) return null;
-  const done = step >= total;
+  const done = running && step >= total;
   const shown = variant.trace.slice(0, step);
+  const before = new Set((round.playground[at - 1]?.prompt ?? "").split("\n").map((l) => l.trim()));
+  const most = Math.max(1, ...variant.trace.map((entry) => entry.tokens));
+  const wrong = wrongAt(variant) !== -1;
+  const tried = round.playground.filter((entry) => session.tried.includes(entry.id));
+  const choose = (id: string) => {
+    setOpen(id);
+    setStep(0);
+    setRunning(false);
+    setGuess(null);
+  };
   const run = () => {
     setStep(0);
     setRunning(true);
@@ -413,106 +435,224 @@ export function PlaygroundScreen({ round, session, update }: ScreenProps) {
       text: `Tried “${variant.label}” in the playground`,
     });
   };
+  const next = round.playground[at + 1];
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 gap-6">
       <p className="max-w-[70ch] text-[0.9375rem] text-muted">
-        Try each version before you write any code. The answers are recorded, so the same prompt
-        always gives the same run.
+        Each version changes one thing. Run them in order and you&apos;ll see what that one thing
+        does. The answers are recorded, so nothing here costs anything or can break.
       </p>
-      <div role="group" aria-label="Versions" className="flex min-w-0 flex-wrap gap-2">
-        {round.playground.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={entry.id === variant.id}
-            onClick={() => {
-              setOpen(entry.id);
-              setStep(0);
-              setRunning(false);
-            }}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong px-3.5 text-[0.875rem] font-medium text-muted transition-colors hover:border-ink hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas"
-          >
-            {entry.label}
-            {session.tried.includes(entry.id) && (
-              <span aria-label="tried" className="size-1.5 rounded-full bg-signal" />
-            )}
-          </button>
-        ))}
+      <div
+        role="group"
+        aria-label="Versions"
+        className="flex min-w-0 gap-3 overflow-x-auto pb-1 [scrollbar-width:thin]"
+      >
+        {round.playground.map((entry, i) => {
+          const seen = session.tried.includes(entry.id);
+          const bad = wrongAt(entry);
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={entry.id === variant.id}
+              onClick={() => choose(entry.id)}
+              className="w-56 shrink-0 rounded-xl border border-line bg-canvas px-4 py-3 text-left transition-colors hover:border-ink aria-pressed:border-signal aria-pressed:bg-signal-soft"
+            >
+              <span className="block text-[0.75rem] text-muted">Version {i + 1}</span>
+              <span className="mt-0.5 block text-[0.9375rem] leading-snug font-semibold">
+                {entry.label}
+              </span>
+              <span
+                className={`mt-1.5 block text-[0.8125rem] ${seen ? (bad === -1 ? "text-success" : "text-signal") : "text-muted"}`}
+              >
+                {seen
+                  ? bad === -1
+                    ? "Got it right"
+                    : `Went wrong at step ${bad + 1}`
+                  : "Not run yet"}
+              </span>
+            </button>
+          );
+        })}
       </div>
       <div className="grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start">
         <section
           aria-label="Prompt"
           className="min-w-0 overflow-hidden rounded-2xl border border-line"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line bg-surface px-4 py-3">
             <h2 className="text-[0.9375rem] font-semibold">What goes in</h2>
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={run}
-              disabled={running && !done}
-            >
-              {running && !done ? "Running…" : step ? "Run again" : "Run"}
-            </button>
+            {at > 0 && (
+              <p className="text-[0.8125rem] text-muted">
+                <span
+                  aria-hidden="true"
+                  className="play-new mr-1.5 inline-block h-3 w-4 align-[-1px]"
+                />
+                new since version {at}
+              </p>
+            )}
           </div>
-          <pre className="px-4 py-4 text-[0.875rem] leading-relaxed break-words whitespace-pre-wrap [font-family:var(--font-code)]">
-            {variant.prompt}
+          <pre
+            key={variant.id}
+            className="px-4 py-4 text-[0.875rem] leading-relaxed break-words whitespace-pre-wrap [font-family:var(--font-code)]"
+          >
+            {variant.prompt.split("\n").map((line, i) => (
+              <span
+                key={i}
+                className={`block min-h-[1lh] ${at > 0 && line.trim() && !before.has(line.trim()) ? "play-new -mx-2 px-2" : ""}`}
+              >
+                {line}
+              </span>
+            ))}
           </pre>
+          <div className="border-t border-line px-4 py-4">
+            <p className="text-[0.875rem] font-medium">What will happen?</p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ["right", "It gets it right"],
+                  ["wrong", "It goes wrong"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={guess === value}
+                  disabled={running}
+                  onClick={() => setGuess(value)}
+                  className="h-10 rounded-lg border border-line-strong px-3.5 text-[0.875rem] font-medium transition-colors hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas disabled:opacity-60"
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`${primaryButton} ml-auto`}
+                onClick={run}
+                disabled={running && !done}
+              >
+                {running && !done ? "Running…" : done ? "Run again" : "Run"}
+              </button>
+            </div>
+          </div>
         </section>
         <section aria-label="Run" className="min-w-0 rounded-2xl border border-line p-4">
           <h2 className="text-[0.9375rem] font-semibold">What happens</h2>
           {shown.length === 0 ? (
             <p className="mt-3 text-[0.9375rem] text-muted">
-              Press Run. Before you do, guess what will come out, and where it goes wrong.
+              Make your guess, then press Run. Every step the model takes shows up here, one after
+              another.
             </p>
           ) : (
             <ol className="mt-3 grid gap-0" aria-live="polite">
               {shown.map((entry, i) => (
                 <li
                   key={i}
-                  className="sim-trace relative grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-3 pb-4 last:pb-0"
+                  className="sim-trace relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-3 pb-4 last:pb-0"
                 >
                   <span
                     aria-hidden="true"
-                    className={`relative z-10 mt-1 size-3 justify-self-center rounded-full border-2 ${entry.bad ? "border-signal bg-signal" : "border-ink bg-canvas"}`}
-                  />
+                    className={`relative z-10 grid size-6 place-items-center justify-self-center rounded-full text-[0.6875rem] font-semibold ${entry.bad ? "bg-signal text-on-signal" : "bg-ink text-canvas"}`}
+                  >
+                    {entry.bad ? "!" : i + 1}
+                  </span>
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[0.8125rem] text-muted">
-                      <span className="font-medium text-ink">{entry.title}</span>
-                      <span className="tabular-nums">
-                        {entry.tokens} tokens, {entry.ms} ms
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[0.875rem] leading-snug break-words [font-family:var(--font-code)]">
+                    <p className="text-[0.875rem] font-medium">{entry.title}</p>
+                    <p
+                      className={`mt-1 rounded-lg border px-3 py-2 text-[0.875rem] leading-snug break-words [font-family:var(--font-code)] ${entry.bad ? "border-signal bg-signal-soft" : "border-line bg-surface"}`}
+                    >
                       {entry.text}
                     </p>
                     {entry.bad && (
-                      <p className="mt-1 text-[0.8125rem] font-medium text-signal">
+                      <p className="mt-1.5 text-[0.8125rem] font-medium text-signal">
                         This is where it goes wrong.
                       </p>
                     )}
+                    <p className="mt-1.5 flex items-center gap-2 text-[0.75rem] text-muted tabular-nums">
+                      <span
+                        aria-hidden="true"
+                        className="play-bar h-1.5 rounded-full bg-line-strong"
+                        style={{ width: `${Math.max(3, (entry.tokens / most) * 45)}%` }}
+                      />
+                      {entry.tokens} tokens, {entry.ms} ms
+                    </p>
                   </div>
                 </li>
               ))}
             </ol>
           )}
-          {done && step > 0 && (
+          {done && (
             <div className="ai-rise mt-4 border-t border-line pt-4">
-              <p className="text-[0.8125rem] text-muted tabular-nums">
-                {variant.trace
-                  .reduce((sum, entry) => sum + entry.tokens, 0)
-                  .toLocaleString("en-IN")}{" "}
-                tokens and{" "}
-                {(variant.trace.reduce((sum, entry) => sum + entry.ms, 0) / 1000).toFixed(1)}{" "}
-                seconds in all
-              </p>
-              <p className="mt-1.5 text-[0.9375rem] leading-relaxed">
+              {guess && (
+                <p className="text-[0.9375rem] font-semibold">
+                  {(guess === "wrong") === wrong
+                    ? "You guessed right."
+                    : wrong
+                      ? "Not this time: it went wrong."
+                      : "Not this time: it got it right."}
+                </p>
+              )}
+              <p className="mt-1 text-[0.9375rem] leading-relaxed">
                 <RichText text={variant.lesson} />
               </p>
+              {next && (
+                <button
+                  type="button"
+                  className="mt-3 h-10 rounded-lg border border-line-strong px-3.5 text-[0.875rem] font-medium transition-colors hover:border-ink"
+                  onClick={() => choose(next.id)}
+                >
+                  Next version: {next.label}
+                </button>
+              )}
             </div>
           )}
         </section>
       </div>
+      {tried.length > 1 && (
+        <section aria-labelledby="play-compare" className="min-w-0">
+          <h2 id="play-compare" className="text-[1.0625rem] font-semibold">
+            What you&apos;ve run, side by side
+          </h2>
+          <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+            <table className="w-full text-left text-[0.875rem]">
+              <thead className="bg-surface text-[0.8125rem] text-muted">
+                <tr>
+                  {["Version", "Result", "Tokens", "Seconds"].map((head) => (
+                    <th
+                      key={head}
+                      scope="col"
+                      className="border-b border-line px-4 py-2.5 font-medium whitespace-nowrap"
+                    >
+                      {head}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {tried.map((entry) => {
+                  const bad = wrongAt(entry);
+                  return (
+                    <tr key={entry.id} className="border-b border-line last:border-b-0">
+                      <th scope="row" className="min-w-40 px-4 py-2.5 font-medium">
+                        {entry.label}
+                      </th>
+                      <td
+                        className={`min-w-36 px-4 py-2.5 ${bad === -1 ? "text-success" : "text-signal"}`}
+                      >
+                        {bad === -1 ? "Right" : `Wrong at step ${bad + 1}`}
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums">
+                        {tokensOf(entry).toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums">{secondsOf(entry)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

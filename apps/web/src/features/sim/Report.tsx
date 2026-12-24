@@ -249,7 +249,7 @@ export function Report({
           Start again from zero
         </button>
         <button type="button" className={quietButton} onClick={onLeave}>
-          All simulations
+          All repo rounds
         </button>
       </div>
     </div>

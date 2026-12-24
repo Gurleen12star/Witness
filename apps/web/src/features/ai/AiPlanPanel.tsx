@@ -1,7 +1,19 @@
-import { AI_LEVELS, AI_ROLES, type AiDraft, type AiPace, type AiPlan } from "@witness/shared";
+import {
+  AI_LEVELS,
+  AI_ROLES,
+  buildAiPlan,
+  readAiAnswers,
+  type AiAnswers,
+  type AiCourseId,
+  type AiDraft,
+  type AiPace,
+  type AiPlan,
+} from "@witness/shared";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Tabs } from "@/components/ui/Tabs";
 import { Panel, Ring } from "@/features/dashboard/parts";
+import { linksOf } from "./flow";
+import { PathFlow } from "./PathFlow";
 import { courseById, planWeeks, type AiRoute } from "./model";
 
 const VIEWS = [
@@ -30,13 +42,31 @@ export function AiPlanPanel({
   answers,
   progress,
   onNavigate,
+  onPlan,
 }: {
   plan: AiPlan;
+  /** Makes and saves a new plan from these answers. */
+  onPlan: (answers: AiAnswers) => Promise<void>;
   answers: AiDraft;
   progress: Partial<Record<string, number>>;
   onNavigate: (route: AiRoute) => void;
 }) {
   const [view, setView] = useState<View>("flow");
+  const [picked, setPicked] = useState<AiCourseId | null>(null);
+  /** The answers before the student moved the start, so the move can be undone. */
+  const [before, setBefore] = useState<AiDraft | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const restart = async (next: AiDraft, previous: AiDraft | null) => {
+    const read = readAiAnswers(next);
+    if (!read.ok) return setProblem(read.message);
+    try {
+      await onPlan(read.answers);
+      setBefore(previous);
+      setProblem(null);
+    } catch {
+      setProblem("Your plan wasn't changed. Check your connection and try again.");
+    }
+  };
   const steps = useMemo(() => planWeeks(plan), [plan]);
   const role = AI_ROLES.find((entry) => entry.id === plan.role)?.label ?? "Your role";
   const level = AI_LEVELS.find((entry) => entry.id === answers.level)?.label ?? "Not told yet";
@@ -132,98 +162,36 @@ export function AiPlanPanel({
           className="mt-5"
         >
           {view === "flow" ? (
-            <ol
-              className="plan-flow grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-              aria-label="Your courses, in order"
+            <PathFlow
+              label="Your courses as a workflow"
+              courses={steps.map((step) => ({
+                id: step.id,
+                title: step.title,
+                note: `${span(step)}, ${hours(step.hours)}`,
+                tag: PACE[step.pace].tag,
+                share: progress[step.id] ?? 0,
+              }))}
+              start={plan.startCourse}
+              picked={picked}
+              onPick={setPicked}
+              goal={{
+                title: `Ready to apply by week ${last}`,
+                note: "A project, then timed rounds",
+                onOpen: () => onNavigate({ tab: "simulation" }),
+              }}
             >
-              {steps.map((step, index) => {
-                const start = step.id === plan.startCourse;
-                const share = progress[step.id] ?? 0;
-                return (
-                  <li
-                    key={step.id}
-                    className="plan-node relative"
-                    style={{ "--plan-i": Math.min(index, 14) } as CSSProperties}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => open(step.id)}
-                      className={`relative flex h-full w-full flex-col rounded-xl border p-3.5 text-left transition-colors ${
-                        start
-                          ? "dash-station-live border-signal bg-signal-soft"
-                          : step.pace === "check"
-                            ? "border-dashed border-line-strong bg-canvas hover:border-ink"
-                            : "border-line bg-canvas hover:border-ink"
-                      }`}
-                    >
-                      <span className="flex w-full items-center justify-between gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={`grid size-7 place-items-center rounded-full text-[0.75rem] font-semibold tabular-nums ${
-                            start
-                              ? "bg-signal text-on-signal"
-                              : "bg-surface text-ink ring-1 ring-line"
-                          }`}
-                        >
-                          {index + 1}
-                        </span>
-                        {start ? (
-                          <span className="rounded-full bg-ink px-2 py-0.5 text-[0.6875rem] font-semibold text-canvas">
-                            Start here
-                          </span>
-                        ) : (
-                          PACE[step.pace].tag && (
-                            <span className="text-[0.6875rem] font-medium text-muted">
-                              {PACE[step.pace].tag}
-                            </span>
-                          )
-                        )}
-                      </span>
-                      <span className="mt-2 text-[0.9375rem] leading-tight font-semibold break-words">
-                        {step.title}
-                      </span>
-                      <span className="mt-1 text-[0.75rem] text-muted">
-                        {span(step)}, {hours(step.hours)}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="plan-meter mt-auto block h-1 w-full translate-y-1 overflow-hidden rounded-full bg-surface"
-                      >
-                        <span
-                          className="plan-meter-fill block h-full rounded-full bg-signal"
-                          style={{ width: `${Math.round(share * 100)}%` }}
-                        />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              <li
-                className="plan-node plan-goal relative sm:col-span-2 lg:col-span-4"
-                style={{ "--plan-i": Math.min(steps.length, 15) } as CSSProperties}
-              >
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ tab: "simulation" })}
-                  className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-ink bg-ink px-4 py-3.5 text-left text-canvas"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-signal text-on-signal"
-                  >
-                    <Icon path="M5 21V4M5 4h11l-2 4 2 4H5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9375rem] font-semibold">
-                      Ready to apply by week {last}
-                    </span>
-                    <span className="block text-[0.8125rem] opacity-80">
-                      A project people can open, then timed simulations for your role.
-                    </span>
-                  </span>
-                </button>
-              </li>
-            </ol>
+              <Chosen
+                key={picked ?? "none"}
+                id={picked}
+                plan={plan}
+                answers={answers}
+                progress={progress}
+                undo={before ? () => void restart(before, null) : undefined}
+                onOpen={open}
+                onStart={(next) => void restart(next, answers)}
+                problem={problem}
+              />
+            </PathFlow>
           ) : (
             <article className="plan-doc max-w-[72ch]" aria-label="Your plan, written out">
               <h3 className="text-[1rem] font-semibold">Your plan, written out</h3>
@@ -289,6 +257,154 @@ export function AiPlanPanel({
         </div>
       </div>
     </Panel>
+  );
+}
+
+/** Under the workflow: what the chosen box is, and starting the plan from it. */
+function Chosen({
+  id,
+  plan,
+  answers,
+  progress,
+  undo,
+  problem,
+  onOpen,
+  onStart,
+}: {
+  id: AiCourseId | null;
+  plan: AiPlan;
+  answers: AiDraft;
+  progress: Partial<Record<string, number>>;
+  undo: (() => void) | undefined;
+  problem: string | null;
+  onOpen: (id: AiCourseId) => void;
+  onStart: (next: AiDraft) => void;
+}) {
+  const course = plan.courses.find((entry) => entry.id === id);
+  const next: AiDraft | null = id ? { ...answers, start: "course", startCourse: id } : null;
+  const preview = useMemo(() => {
+    const read = next ? readAiAnswers(next) : null;
+    return read?.ok ? buildAiPlan(read.answers) : null;
+    // `next` is made from these two on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, answers]);
+  const notes = (
+    <>
+      {problem && (
+        <p role="alert" className="mt-3 text-[0.875rem] text-signal">
+          {problem}
+        </p>
+      )}
+      {undo && (
+        <p role="status" className="mt-3 flex flex-wrap items-center gap-x-3 text-[0.875rem]">
+          Your plan now starts at {plan.courses.find((c) => c.id === plan.startCourse)?.title}.
+          <button
+            type="button"
+            onClick={undo}
+            className="font-medium text-signal underline-offset-4 hover:underline"
+          >
+            Undo
+          </button>
+        </p>
+      )}
+    </>
+  );
+  if (!course || !id)
+    return (
+      <div className="mt-3">
+        <p className="text-[0.8125rem] text-muted">
+          Boxes side by side can be taken in any order. Choose any box to open it, or to start your
+          plan from there.
+        </p>
+        {notes}
+      </div>
+    );
+  const links = linksOf(
+    id,
+    plan.courses.map((entry) => entry.id),
+  );
+  const modules = (courseById(id)?.levels ?? []).flatMap((level) => level.modules);
+  const dropped = preview
+    ? plan.courses.filter((entry) => !preview.courses.some((other) => other.id === entry.id))
+    : [];
+  const short = preview?.courses.filter((entry) => entry.pace !== "full") ?? [];
+  const share = progress[id] ?? 0;
+  return (
+    <section
+      aria-label={course.title}
+      className="dash-rise mt-4 grid gap-5 rounded-2xl border border-line bg-surface p-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8"
+    >
+      <div className="min-w-0">
+        <div className="flex items-start gap-3">
+          <Ring share={share} size={48} label={course.title} />
+          <div className="min-w-0">
+            <h3 className="text-[1.0625rem] leading-snug font-semibold">{course.title}</h3>
+            <p className="mt-0.5 text-[0.8125rem] text-muted">
+              {links.stage}, {hours(course.hours)}. {course.reason}.
+            </p>
+          </div>
+        </div>
+        <dl className="mt-4 grid gap-2 text-[0.875rem]">
+          <Row term="Needs">{links.needs.join(", ") || "Nothing before it"}</Row>
+          <Row term="Leads to">{links.opens.join(", ") || "Your goal"}</Row>
+          <Row term="Inside">
+            {modules
+              .slice(0, 5)
+              .map((module) => module.title)
+              .join(", ")}
+            {modules.length > 5 && ` and ${modules.length - 5} more`}
+          </Row>
+        </dl>
+        <button
+          type="button"
+          onClick={() => onOpen(id)}
+          className="mt-4 inline-flex h-10 items-center rounded-lg bg-ink px-4 text-[0.875rem] font-medium text-canvas transition-colors hover:bg-ink/85"
+        >
+          Open this course
+        </button>
+      </div>
+      <div className="min-w-0 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+        {id === plan.startCourse ? (
+          <>
+            <h4 className="text-[0.9375rem] font-semibold">Your plan starts here</h4>
+            <p className="mt-1.5 text-[0.875rem] text-muted">
+              Choose another box if you'd rather begin somewhere else.
+            </p>
+          </>
+        ) : (
+          <>
+            <h4 className="text-[0.9375rem] font-semibold">Start from here instead</h4>
+            <p className="mt-1.5 text-[0.875rem] text-pretty text-muted">
+              {short.length > 0
+                ? `What comes before turns short: ${short.map((entry) => entry.title).join(", ")}. `
+                : "Nothing has to come before it. "}
+              {dropped.length > 0 &&
+                `${dropped.map((entry) => entry.title).join(", ")} ${dropped.length === 1 ? "leaves" : "leave"} the plan. `}
+              {preview &&
+                `That makes ${hours(preview.totalHours)}, about ${preview.weeks} ${preview.weeks === 1 ? "week" : "weeks"}.`}
+            </p>
+            <button
+              type="button"
+              disabled={!preview}
+              onClick={() => next && onStart(next)}
+              className="mt-4 inline-flex h-10 items-center rounded-lg bg-signal px-4 text-[0.875rem] font-semibold text-on-signal transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+            >
+              Start my plan here
+            </button>
+          </>
+        )}
+        {notes}
+      </div>
+    </section>
+  );
+}
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
+      <dt className="text-muted">{term}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
   );
 }
 

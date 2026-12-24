@@ -34,6 +34,7 @@ import { leftTest, readTest, resultOf, saveAnswer, startTest, submitTest } from 
 /** Content ids are short lowercase slugs; anything else is rejected before it reaches a query. */
 export const contentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "Unknown id.");
 const params = z.object({ id: contentId });
+const roadmapTrack = z.object({ track: z.enum(["web", "ai"]).default("web") });
 
 /** Code and a flowchart fit comfortably: three files of 64 KB at most, and the boxes. */
 export const WORK_BODY_LIMIT = 256 * 1024;
@@ -212,15 +213,16 @@ export function learnRoutes(app: FastifyInstance) {
     return enrol(deps.db, user.id, courses, deps.clock.now());
   });
 
-  /** The roadmap the student made from their syllabus or by hand. */
+  /** The roadmap the student made from their syllabus or by hand; `?track=ai` for the AI one. */
+  const trackOf = (request: { query: unknown }) => roadmapTrack.parse(request.query).track;
   app.get("/my-roadmap", { preHandler: authenticate }, async (request) => ({
-    roadmap: await readMyRoadmap(deps.db, signedIn(request).user.id),
+    roadmap: await readMyRoadmap(deps.db, signedIn(request).user.id, trackOf(request)),
   }));
 
   app.put("/my-roadmap", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
-    return { roadmap: await saveMyRoadmap(deps.db, user.id, request.body) };
+    return { roadmap: await saveMyRoadmap(deps.db, user.id, request.body, trackOf(request)) };
   });
 
   /** Witty customises the roadmap from the syllabus and the student's answers, then saves it. */
@@ -236,6 +238,7 @@ export function learnRoutes(app: FastifyInstance) {
         user.id,
         request.body,
         deps.clock.now(),
+        trackOf(request),
       );
     },
   );
@@ -243,7 +246,7 @@ export function learnRoutes(app: FastifyInstance) {
   app.delete("/my-roadmap", { preHandler: authenticate }, async (request) => {
     const { user } = signedIn(request);
     await limit(deps.db, `learn:user:${user.id}`, WRITE_LIMIT, deps.clock.now());
-    await deleteMyRoadmap(deps.db, user.id);
+    await deleteMyRoadmap(deps.db, user.id, trackOf(request));
     return { roadmap: null };
   });
 

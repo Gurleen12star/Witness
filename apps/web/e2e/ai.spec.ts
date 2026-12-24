@@ -513,3 +513,32 @@ test("Python runs in the page: a lesson's program with scikit-learn, and a grade
   await expect(page.getByText("2/2").first()).toBeVisible();
   expect(outside, "nothing comes from another site").toEqual([]);
 });
+
+test("the plan is a workflow that can start anywhere", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("/ai/");
+  const flow = page.getByRole("group", { name: "Your courses as a workflow" });
+  await flow.getByRole("button", { name: /Deep Learning/ }).click();
+  await page.getByRole("button", { name: "Start my plan here" }).click();
+  await expect(page.getByRole("status")).toContainText("starts at Deep Learning");
+  await expect(flow.getByRole("button", { name: /Deep Learning/ })).toContainText("Start here");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(flow.getByRole("button", { name: /Deep Learning/ })).not.toContainText("Start here");
+});
+
+test("a college syllabus becomes a roadmap of AI modules", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("/ai/?tab=roadmaps");
+  await page.getByRole("button", { name: /^Create your roadmap/ }).click();
+  await page
+    .getByLabel(/Your syllabus/)
+    .fill("Machine Learning Lab\nUnit 1: Linear regression\nUnit 2: K-means, quantum annealing");
+  await page.getByRole("button", { name: /Next: a few questions/ }).click();
+  await page.getByLabel("No fixed date").check();
+  await page.getByRole("button", { name: /Customize my roadmap/ }).click();
+  await expect(page.getByRole("heading", { name: "Machine Learning Lab" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText("Linear Regression From Scratch")).toBeVisible();
+  await expect(page.getByText("quantum annealing", { exact: true })).toBeVisible();
+});

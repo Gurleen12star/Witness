@@ -1,4 +1,4 @@
-import { analyseSyllabus, type SyllabusReading } from "@witness/content";
+import type { SyllabusReading } from "@witness/content";
 import {
   CUSTOM_LIMITS,
   GOAL_LABEL,
@@ -21,20 +21,10 @@ import {
 import { Tabs } from "@/components/ui/Tabs";
 import { DocumentError, isImage, readDocument } from "@/lib/read-document";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
-import type { CustomizeRequest } from "@/features/workspace/source";
-import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
-import type { Route } from "./model";
+import type { OwnDesk } from "./own-desk";
 import { MINE } from "./own-routes";
 import { TabHeading } from "./parts";
-
-type Navigate = (route: Route) => void;
-type Customize = (
-  request: CustomizeRequest,
-) => Promise<{ roadmap: CustomRoadmap; polished: boolean }>;
-
-const back = (onNavigate: Navigate, roadmap: string | null) =>
-  onNavigate({ tab: "roadmaps", course: null, practiceCourse: null, roadmap });
 
 type Stage = "add" | "ask" | "customizing";
 type Input = "paste" | "file" | "shot";
@@ -83,15 +73,7 @@ function todayInIndia() {
  * a few questions from Witty, then watch Witty customise it. The customising is real: the server
  * reads the syllabus again, plans every unit from the answers and saves it.
  */
-export function RoadmapWizard({
-  data,
-  onNavigate,
-  onCustomize,
-}: {
-  data: DashboardData;
-  onNavigate: Navigate;
-  onCustomize: Customize;
-}) {
+export function RoadmapWizard({ desk }: { desk: OwnDesk }) {
   useHeadingFocus();
   const ids = useId();
   const [stage, setStage] = useState<Stage>("add");
@@ -168,7 +150,7 @@ export function RoadmapWizard({
       setError("Add your syllabus first: paste it, upload a file or add a screenshot.");
       return;
     }
-    const result = analyseSyllabus(text, data.workspace.stack, title.trim() || undefined);
+    const result = desk.read(text, title.trim() || undefined);
     if (result.topics === 0 || result.roadmap.steps.length === 0) {
       setError("No topics were found in that text. Add the units and topics of your syllabus.");
       return;
@@ -184,7 +166,7 @@ export function RoadmapWizard({
     <div className="space-y-6" onPaste={stage === "add" ? onPasteImage : undefined}>
       <button
         type="button"
-        onClick={() => back(onNavigate, null)}
+        onClick={() => desk.go(null)}
         className="group inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-muted hover:text-ink"
       >
         <svg
@@ -221,7 +203,7 @@ export function RoadmapWizard({
             value={title}
             maxLength={CUSTOM_LIMITS.title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="For example: Web Technologies, semester 5"
+            placeholder={desk.examples.name}
             className="mt-1.5 h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-[0.9375rem]"
           />
 
@@ -330,9 +312,7 @@ export function RoadmapWizard({
                 maxLength={MAX_SYLLABUS_LENGTH}
                 onChange={(event) => setText(event.target.value)}
                 rows={input === "paste" ? 10 : 6}
-                placeholder={
-                  "Unit 1: HTML5, semantic tags, forms; CSS box model, flexbox\nUnit 2: JavaScript loops, functions, DOM, events\nExperiment 3: REST API with Express and MongoDB"
-                }
+                placeholder={desk.examples.syllabus}
                 className="mt-1.5 w-full rounded-lg border border-line-strong bg-canvas p-3 font-mono text-[0.8125rem] leading-relaxed"
               />
               <p className="mt-1 text-[0.8125rem] text-muted">
@@ -388,13 +368,13 @@ export function RoadmapWizard({
           focus={prefs.focus.length}
           hasExam={!noDate && prefs.examDate !== null}
           run={() =>
-            onCustomize({
+            desk.customize({
               text,
               ...(title.trim() ? { title: title.trim() } : {}),
               prefs: { ...prefs, examDate: noDate ? null : prefs.examDate },
             })
           }
-          onDone={() => back(onNavigate, MINE)}
+          onDone={() => desk.go(MINE)}
           onFail={(message) => {
             setError(message);
             setStage("ask");

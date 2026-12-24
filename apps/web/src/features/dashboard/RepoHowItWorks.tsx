@@ -1,41 +1,42 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { prefersReducedMotion } from "@/lib/motion";
+import { delay } from "./film-delay";
+import { Film, Row, type FilmScene } from "./Film";
 
-/** Each scene of the walkthrough plays for this long before the next. */
-const SCENE_MS = 4200;
-
-type Scene = { id: string; title: string; text: string };
-
-const SCENES: Scene[] = [
+const SCENES: FilmScene[] = [
   {
     id: "ticket",
     title: "Question the client",
     text: "You get a ticket with gaps in it, as in real life. Ask, and the client answers.",
+    view: () => <TicketScene />,
   },
   {
     id: "play",
     title: "Use it before you change it",
     text: "The app and its server run right in the page. Click, send requests, and see the problem yourself.",
+    view: () => <PlayScene />,
   },
   {
     id: "read",
     title: "Draw your design",
     text: "On the whiteboard: which part does what, and how a request travels through them.",
+    view: () => <ReadScene />,
   },
   {
     id: "change",
     title: "Build it beside an assistant",
     text: "A real editor, and an assistant that's sometimes wrong. You read every line before you keep it.",
+    view: () => <ChangeScene />,
   },
   {
     id: "test",
     title: "Prove it with tests",
     text: "Run the tests, write your own cases, then face the hidden ones.",
+    view: () => <TestScene />,
   },
   {
     id: "explain",
     title: "Defend it",
     text: "Why like this, and what breaks at scale? Your answers are marked, point by point.",
+    view: () => <ExplainScene />,
   },
 ];
 
@@ -45,132 +46,7 @@ const SCENES: Scene[] = [
  * reduced motion it doesn't play by itself; every scene is still a click away.
  */
 export function RepoHowItWorks() {
-  const [scene, setScene] = useState(0);
-  const [playing, setPlaying] = useState(() => !prefersReducedMotion());
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(
-      () => setScene((value) => (value + 1) % SCENES.length),
-      SCENE_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [playing, scene]);
-  const current = SCENES[scene] ?? SCENES[0];
-  if (!current) return null;
-  return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
-      <div className="min-w-0">
-        <ol className="space-y-1.5" aria-label="How a repo round works">
-          {SCENES.map((entry, index) => {
-            const now = index === scene;
-            return (
-              <li key={entry.id}>
-                <button
-                  type="button"
-                  aria-current={now ? "step" : undefined}
-                  onClick={() => {
-                    setScene(index);
-                    setPlaying(false);
-                  }}
-                  className={`group relative w-full overflow-hidden rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-                    now ? "border-signal bg-signal-soft" : "border-transparent hover:border-line"
-                  }`}
-                >
-                  <span className="flex items-baseline gap-2.5">
-                    <span
-                      className={`grid size-6 shrink-0 place-items-center rounded-full text-[0.75rem] font-semibold ${
-                        now
-                          ? "bg-signal text-on-signal"
-                          : index < scene
-                            ? "bg-success text-on-success"
-                            : "bg-surface ring-1 ring-line"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {index < scene ? "✓" : index + 1}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{entry.title}</span>
-                      {now && (
-                        <span className="how-text mt-0.5 block text-[0.8125rem] text-pretty text-muted">
-                          {entry.text}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  {now && playing && (
-                    <span
-                      key={`bar-${scene}`}
-                      aria-hidden="true"
-                      className="how-progress absolute bottom-0 left-0 h-0.5 bg-signal"
-                      style={{ "--how-ms": `${SCENE_MS}ms` } as CSSProperties}
-                    />
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <button
-          type="button"
-          onClick={() => setPlaying((value) => !value)}
-          aria-pressed={playing}
-          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-[0.8125rem] font-medium hover:border-ink"
-        >
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
-            <path d={playing ? "M4 3h3v10H4zM9 3h3v10H9z" : "M4 2.5v11l9-5.5z"} />
-          </svg>
-          {playing ? "Pause the walkthrough" : "Play the walkthrough"}
-        </button>
-      </div>
-
-      <figure
-        className="min-w-0"
-        aria-label={`Scene ${scene + 1} of ${SCENES.length}: ${current.title}`}
-      >
-        <div
-          aria-hidden="true"
-          className="relative h-[300px] overflow-hidden rounded-2xl border border-[#2a2f3a] bg-[#0f1219] font-mono text-[0.75rem] text-[#cbd5e1] shadow-xl sm:h-[320px]"
-        >
-          <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
-            <span className="size-2.5 rounded-full bg-[#ef4444]" />
-            <span className="size-2.5 rounded-full bg-[#f59e0b]" />
-            <span className="size-2.5 rounded-full bg-[#22c55e]" />
-            <span className="ml-2 truncate text-[0.6875rem] text-white/65">
-              ShelfWise, ticket SW-142
-            </span>
-          </div>
-          <div key={current.id} className="how-scene absolute inset-x-0 top-9 bottom-0 p-4">
-            {current.id === "ticket" && <TicketScene />}
-            {current.id === "play" && <PlayScene />}
-            {current.id === "read" && <ReadScene />}
-            {current.id === "change" && <ChangeScene />}
-            {current.id === "test" && <TestScene />}
-            {current.id === "explain" && <ExplainScene />}
-          </div>
-        </div>
-        <figcaption className="sr-only">{current.text}</figcaption>
-      </figure>
-    </div>
-  );
-}
-
-const delay = (ms: number) => ({ "--how-delay": `${ms}ms` }) as CSSProperties;
-
-function Row({
-  at,
-  children,
-  className = "",
-}: {
-  at: number;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`how-in ${className}`} style={delay(at)}>
-      {children}
-    </div>
-  );
+  return <Film scenes={SCENES} bar="ShelfWise, ticket SW-142" label="How a repo round works" />;
 }
 
 function TicketScene() {

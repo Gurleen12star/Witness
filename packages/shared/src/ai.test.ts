@@ -140,7 +140,7 @@ describe("the plan", () => {
     expect(plan.courses.find((c) => c.id === "dl")?.pace).toBe("refresher");
     expect(plan.courses.find((c) => c.id === "python_ml")?.pace).toBe("check");
     expect(plan.courses.find((c) => c.id === "nlp")?.pace).toBe("full");
-    expect(plan.startCourse).not.toBe("python_ml");
+    expect(plan.startCourse).toBe("nlp");
   });
 
   it("orders a custom track and adds what's missing, saying why", () => {

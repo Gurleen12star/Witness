@@ -5,7 +5,13 @@ import {
   type Attendance,
   type ProfileView,
 } from "@witness/content";
-import { isAiTrack, readAiAnswers, type AiDraft, type AiTrackId } from "@witness/shared";
+import {
+  isAiTrack,
+  readAiAnswers,
+  type AiDraft,
+  type AiTrackId,
+  type CustomRoadmap,
+} from "@witness/shared";
 import {
   lazy,
   Suspense,
@@ -85,6 +91,8 @@ type State =
       /** Null when it didn't load; every other view works without it. */
       profile: ProfileView | null;
       student: string;
+      /** The roadmap the student made from a syllabus or by hand. */
+      mine: CustomRoadmap | null;
     }
   | { name: "stopped"; error: LearnError };
 
@@ -113,12 +121,13 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     sourceFor(config)
       .then(async (source) => {
         // The streak and the name are extras: without them the page still opens.
-        const [ai, attendance, profile] = await Promise.all([
+        const [ai, attendance, profile, mine] = await Promise.all([
           source.ai.state(),
           source.dashboard.attendance().catch(() => attendanceFrom([], dayOf(new Date()))),
           source.dashboard.profile().catch(() => null),
+          source.dashboard.myRoadmap("ai").catch(() => null),
         ]);
-        return { source, ai, attendance, profile, student: profile?.name ?? "" };
+        return { source, ai, attendance, profile, mine, student: profile?.name ?? "" };
       })
       .then((loaded) => live && setState({ name: "ready", ...loaded }))
       .catch((error: unknown) => {
@@ -189,6 +198,12 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     );
   }, [state]);
 
+  const setMine = useCallback(
+    (next: CustomRoadmap | null) =>
+      setState((current) => (current.name === "ready" ? { ...current, mine: next } : current)),
+    [],
+  );
+
   const pickTrack = useCallback((track: AiTrackId) => {
     setView(track);
     storeTrack(track);
@@ -237,7 +252,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
     );
   }
 
-  const { source, ai, attendance, profile, student } = state;
+  const { source, ai, attendance, profile, student, mine } = state;
   const setAi = (next: AiTrackState) => setState({ ...state, ai: next });
   const track: AiTrackId = view ?? ai.plan?.track ?? ai.answers.track ?? "ai_ml";
 
@@ -366,6 +381,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
               name={student}
               attendance={attendance}
               onNavigate={navigate}
+              onPlan={async (answers) => setAi(await source.ai.complete(answers))}
             />
           ) : route.tab === "learn" ? (
             <LearnTab state={ai} track={track} course={route.course} onNavigate={navigate} />
@@ -413,6 +429,9 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
             <RoadmapsTab
               state={ai}
               roadmap={route.roadmap}
+              mine={mine}
+              source={source}
+              onMine={setMine}
               onNavigate={navigate}
               onUse={(draft) => {
                 setPreset(draft);

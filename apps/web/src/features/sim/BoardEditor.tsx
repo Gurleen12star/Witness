@@ -64,6 +64,28 @@ const KINDS: Record<BoardKind, { label: string; icon: string }> = {
   note: { label: "Note", icon: "M4 4h12v9l-4 4H4zM12 17v-4h4" },
 };
 const ORDER = Object.keys(KINDS) as BoardKind[];
+/** What each kind of box is for, in one line. */
+const MEANS: Record<BoardKind, string> = {
+  user: "Who asks, or who gets the answer",
+  app: "The code you write",
+  model: "The AI that predicts or writes",
+  tool: "Something your code can call",
+  memory: "What it remembers between steps",
+  data: "Files, tables or documents it reads",
+  check: "A rule that stops a wrong answer",
+  human: "A person who approves or takes over",
+  note: "A reminder for you",
+};
+const WEB_MEANS: Partial<Record<BoardKind, string>> = {
+  app: "A page people see, or an address on the server",
+  tool: "A function, or a request to the server",
+  memory: "What the page remembers right now",
+  data: "Where records are kept",
+  check: "What must be true before you save",
+};
+/** A first line of boxes to build on, for someone who doesn't know where to begin. */
+const SKETCH: BoardKind[] = ["user", "app", "model"];
+const WEB_SKETCH: BoardKind[] = ["user", "app", "tool", "data"];
 /** In a round about a website, the same boxes have the names of a website's parts. */
 const WEB_LABELS: Partial<Record<BoardKind, string>> = {
   app: "Page or route",
@@ -283,6 +305,25 @@ function Canvas({
     onChange({ ...board, nodes: [...board.nodes, node] });
     setSelected(new Set([node.id]));
   };
+  const sketch = () => {
+    const kinds = web ? WEB_SKETCH : SKETCH;
+    const made = kinds.map((kind, i) => ({
+      id: `n${freshId()}`,
+      kind,
+      text: kind === "user" ? "Who asks" : "",
+      x: i * 230,
+      y: 0,
+    }));
+    onChange({
+      nodes: made,
+      edges: made.slice(1).map((node, i) => ({
+        id: `e${freshId()}`,
+        from: made[i]?.id ?? "",
+        to: node.id,
+      })),
+    });
+    window.setTimeout(() => void flow.fitView({ maxZoom: 1, padding: 0.18 }), 30);
+  };
   const removeSelected = () => {
     onChange({
       nodes: board.nodes.filter((node) => !selected.has(node.id)),
@@ -299,21 +340,13 @@ function Canvas({
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
       {!readOnly && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div role="group" aria-label="Add a part" className="flex min-w-0 flex-wrap gap-1.5">
-            {ORDER.filter((kind) => !web || kind !== "model").map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                disabled={example}
-                onClick={() => add(kind)}
-                className="board-add inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-2.5 text-[0.8125rem] font-medium transition-colors hover:border-ink disabled:opacity-50"
-                data-kind={kind}
-              >
-                <KindIcon kind={kind} />
-                {labelOf(kind)}
-              </button>
-            ))}
-          </div>
+          <p className="text-[0.875rem] text-muted">
+            {selected.size === 0
+              ? "Add a box, name it, then drag from its edge to the next box."
+              : picked.length === 2
+                ? "Two boxes chosen: join them with an arrow."
+                : "Hold Shift and choose a second box to join the two."}
+          </p>
           <div className="ml-auto flex flex-wrap gap-2">
             {picked.length === 2 && (
               <button
@@ -345,35 +378,114 @@ function Canvas({
         </div>
       )}
       <div
-        data-board=""
-        className="nokey-outside relative min-h-[24rem] flex-1 overflow-hidden rounded-2xl border border-line"
+        className={`grid min-w-0 flex-none gap-3 lg:min-h-0 lg:flex-1 ${readOnly ? "" : needs ? "lg:grid-cols-[13rem_minmax(0,1fr)_15rem]" : "lg:grid-cols-[13rem_minmax(0,1fr)]"}`}
       >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          {...(locked ? {} : { onNodesChange, onEdgesChange, onConnect: connect })}
-          connectionMode={ConnectionMode.Loose}
-          nodesConnectable={!locked}
-          deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
-          multiSelectionKeyCode={["Meta", "Control", "Shift"]}
-          className={theme}
-          fitView
-          fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
-          minZoom={0.3}
-          maxZoom={1.75}
-          aria-label="Whiteboard"
-        >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-        {shown.nodes.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
-            <p className="max-w-[44ch] text-[0.9375rem] text-muted">
-              Add the parts of your design from the buttons above. Drag from a dot on one box to
-              another to join them, or select two boxes and press Join.
-            </p>
+        {!readOnly && (
+          <div
+            role="group"
+            aria-label="Add a part"
+            className="flex min-w-0 gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-y-auto lg:pb-0"
+          >
+            {ORDER.filter((kind) => !web || kind !== "model").map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                disabled={example}
+                onClick={() => add(kind)}
+                className="board-add flex w-44 shrink-0 items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2 text-left transition-colors hover:border-ink disabled:opacity-50 lg:w-auto"
+                data-kind={kind}
+              >
+                <KindIcon kind={kind} className="mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[0.8125rem] leading-tight font-semibold">
+                    {labelOf(kind)}
+                  </span>
+                  <span className="mt-0.5 block text-[0.75rem] leading-tight text-muted">
+                    {(web && WEB_MEANS[kind]) || MEANS[kind]}
+                  </span>
+                </span>
+              </button>
+            ))}
           </div>
+        )}
+        <div
+          data-board=""
+          className="nokey-outside relative min-h-[24rem] min-w-0 overflow-hidden rounded-2xl border border-line"
+        >
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            {...(locked ? {} : { onNodesChange, onEdgesChange, onConnect: connect })}
+            connectionMode={ConnectionMode.Loose}
+            nodesConnectable={!locked}
+            deleteKeyCode={locked ? null : ["Backspace", "Delete"]}
+            multiSelectionKeyCode={["Meta", "Control", "Shift"]}
+            className={theme}
+            fitView
+            fitViewOptions={{ maxZoom: 1, padding: 0.18 }}
+            minZoom={0.3}
+            maxZoom={1.75}
+            aria-label="Whiteboard"
+          >
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+          {shown.nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center overflow-y-auto p-6">
+              <div className="w-full max-w-[34rem] text-center">
+                <BoardDemo />
+                <p className="mt-4 text-[1.0625rem] font-semibold">Draw how the answer gets made</p>
+                <p className="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-pretty text-muted">
+                  Say it as a sentence first: who asks, what your code does, what it reads, and what
+                  checks the answer. Each of those is a box.
+                </p>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={sketch}
+                    className={`${primaryButton} pointer-events-auto mt-4`}
+                  >
+                    Start me off with {web ? "four" : "three"} boxes
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        {!readOnly && found && (
+          <aside
+            aria-label="Parts your design needs"
+            className="min-w-0 rounded-2xl border border-line bg-surface p-4 lg:overflow-y-auto"
+          >
+            <h2 className="text-[0.9375rem] font-semibold">
+              {found.needs.filter((entry) => entry.found).length} of {found.needs.length} parts
+              there
+            </h2>
+            <ul className="mt-3 grid gap-2.5" aria-live="polite">
+              {found.needs.map((entry) => (
+                <li key={entry.label} className="flex min-w-0 gap-2 text-[0.8125rem] leading-snug">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-px grid size-4 shrink-0 place-items-center rounded-full text-[0.625rem] font-bold ${
+                      entry.found
+                        ? "bg-success text-on-success"
+                        : "border-[1.5px] border-line-strong"
+                    }`}
+                  >
+                    {entry.found ? "✓" : ""}
+                  </span>
+                  <span className={entry.found ? "" : "text-muted"}>
+                    {entry.label}
+                    <span className="sr-only">{entry.found ? ": there" : ": not yet"}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-[0.75rem] text-muted">
+              A tick means your drawing has that part. In a timed round you find out at the end.
+            </p>
+          </aside>
         )}
       </div>
       {!readOnly && review && found && (
@@ -427,5 +539,33 @@ function Canvas({
         </section>
       )}
     </div>
+  );
+}
+
+/** How to draw, shown on the empty board: a box comes in, gets its name, and joins the next. */
+function BoardDemo() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 360 92"
+      className="board-demo mx-auto h-24 w-full max-w-[24rem]"
+      fill="none"
+    >
+      <g className="board-part-ink" data-kind="user">
+        <rect x="14" y="24" width="112" height="44" rx="10" className="bd-box" />
+        <text x="70" y="51" textAnchor="middle" className="bd-name">
+          Customer
+        </text>
+      </g>
+      <g className="board-part-ink bd-second" data-kind="app">
+        <rect x="234" y="24" width="112" height="44" rx="10" className="bd-box" />
+        <text x="290" y="51" textAnchor="middle" className="bd-name">
+          Chat app
+        </text>
+      </g>
+      <path d="M128 46 H226" pathLength={1} className="bd-join" />
+      <path d="M220 40 l9 6 -9 6" className="bd-tip" />
+      <path d="M0 0 v15 l4 -3.5 3 6.5 3 -1.5 -3 -6 5.5 -.5z" className="bd-cursor" />
+    </svg>
   );
 }

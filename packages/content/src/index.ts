@@ -81,6 +81,7 @@ export {
   splitSyllabus,
   type SyllabusReading,
 } from "./syllabus.js";
+export { analyseAiSyllabus, isAiModuleId, matchAiTopic } from "./ai/syllabus.js";
 export { ALL_COURSES, COURSES, coursePath, findModule, getCourse } from "./outlines.js";
 import { BANK_CARDS } from "./ai/bank/cards.js";
 export { AI_COURSES, AI_LESSONS, AI_TASK_CARDS } from "./ai/generated/cards.js";

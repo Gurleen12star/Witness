@@ -5,7 +5,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DashboardData } from "./DashboardPage";
+import { fullStackDesk, type OwnDesk } from "./own-desk";
 import { MyRoadmapCard, MyRoadmapPage, RoadmapBuilder } from "./MyRoadmap";
+import type { Route } from "./model";
 import { MINE } from "./own-routes";
 import { RoadmapWizard } from "./RoadmapWizard";
 
@@ -20,6 +22,21 @@ function data(myRoadmap: CustomRoadmap | null = null, lessons: string[] = []): D
   } as unknown as DashboardData;
 }
 
+/** The pages' desk on the full stack track, with the actions a test wants to watch. */
+function desk(
+  from: DashboardData,
+  onNavigate: (route: Route) => void = vi.fn(),
+  actions: Partial<Pick<OwnDesk, "save" | "customize" | "remove">> = {},
+): OwnDesk {
+  return fullStackDesk(from, onNavigate, {
+    enrol: () => Promise.resolve(),
+    save: () => Promise.resolve(),
+    customize: () => Promise.reject(new Error("Not in this test.")),
+    remove: () => Promise.resolve(),
+    ...actions,
+  });
+}
+
 const SYLLABUS = `Web Lab
 Unit 1: HTML5 forms and tables, CSS flexbox
 Unit 2: JavaScript loops, DOM manipulation
@@ -28,7 +45,7 @@ Experiment 3: Kubernetes basics`;
 describe("own roadmap", () => {
   it("offers both ways to make one on the Roadmaps tab", async () => {
     const onNavigate = vi.fn();
-    render(<MyRoadmapCard data={data()} onNavigate={onNavigate} />);
+    render(<MyRoadmapCard desk={desk(data(), onNavigate)} />);
     await userEvent.click(screen.getByRole("button", { name: /Create your roadmap/ }));
     expect(onNavigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ tab: "roadmaps", roadmap: "build-syllabus" }),
@@ -52,7 +69,7 @@ describe("own roadmap", () => {
         ),
         polished: false,
       }));
-      render(<RoadmapWizard data={data()} onNavigate={onNavigate} onCustomize={onCustomize} />);
+      render(<RoadmapWizard desk={desk(data(), onNavigate, { customize: onCustomize })} />);
 
       await user.click(screen.getByRole("button", { name: /Next: a few questions/ }));
       expect(screen.getByRole("alert")).toHaveTextContent("Add your syllabus first");
@@ -93,7 +110,7 @@ describe("own roadmap", () => {
   it("goes back to the questions with the reason when customising fails", async () => {
     const user = userEvent.setup();
     const onCustomize = vi.fn(() => Promise.reject(new Error("Too many tries. Wait an hour.")));
-    render(<RoadmapWizard data={data()} onNavigate={vi.fn()} onCustomize={onCustomize} />);
+    render(<RoadmapWizard desk={desk(data(), vi.fn(), { customize: onCustomize })} />);
     await user.click(screen.getByLabelText(/Your syllabus/));
     await user.paste(SYLLABUS);
     await user.click(screen.getByRole("button", { name: /Next: a few questions/ }));
@@ -106,7 +123,7 @@ describe("own roadmap", () => {
   it("builds a roadmap by hand: steps, modules, order", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(() => Promise.resolve());
-    render(<RoadmapBuilder data={data()} mode="manual" onNavigate={vi.fn()} onSave={onSave} />);
+    render(<RoadmapBuilder desk={desk(data(), vi.fn(), { save: onSave })} mode="manual" />);
 
     await user.click(screen.getByRole("button", { name: "Save my roadmap" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Add at least one step");
@@ -139,14 +156,7 @@ describe("own roadmap", () => {
         { title: "Unit 2", moduleIds: [], covered: [], missing: ["Kubernetes"] },
       ],
     };
-    render(
-      <MyRoadmapPage
-        data={data(roadmap, ["html-1-1", "html-1-2"])}
-        onNavigate={vi.fn()}
-        onEnrol={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-    );
+    render(<MyRoadmapPage desk={desk(data(roadmap, ["html-1-1", "html-1-2"]))} />);
     expect(screen.getByRole("heading", { level: 1, name: "Web lab" })).toBeInTheDocument();
     expect(screen.getByText("Kubernetes")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
@@ -159,9 +169,7 @@ describe("own roadmap", () => {
       { examDate: "2027-03-01", hoursPerWeek: 4, goal: "top", focus: [0], done: [1], notes: "" },
       new Date("2026-12-22T00:00:00Z"),
     );
-    render(
-      <MyRoadmapPage data={data(mine)} onNavigate={vi.fn()} onEnrol={vi.fn()} onDelete={vi.fn()} />,
-    );
+    render(<MyRoadmapPage desk={desk(data(mine))} />);
     expect(screen.getByRole("heading", { name: "Witty's plan for you" })).toBeInTheDocument();
     expect(screen.getByText(mine.summary?.text ?? "missing")).toBeInTheDocument();
     expect(screen.getByText("Hard for you: extra time")).toBeInTheDocument();

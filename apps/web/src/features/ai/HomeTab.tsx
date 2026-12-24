@@ -1,5 +1,5 @@
 import { LAB_CARDS, SIM_CARDS, type AiTrackState, type Attendance } from "@witness/content";
-import { TRACKS, type AiTrackId, type Course } from "@witness/shared";
+import { TRACKS, type AiAnswers, type AiTrackId, type Course } from "@witness/shared";
 import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { Robot } from "@/components/witty/WittyPop";
 import { ActivityChart } from "@/features/dashboard/charts";
@@ -23,7 +23,7 @@ import { DIFFICULTY_TONE } from "./styles";
 
 const Lab = lazy(() => import("../labs/Lab").then((module) => ({ default: module.Lab })));
 
-/** A number from a string, the same every time: today's date picks today's lab and problem. */
+/** A number from a string, the same every time: today's date picks today's visualization and problem. */
 function hash(text: string): number {
   let value = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -39,10 +39,11 @@ type Props = {
   name: string;
   attendance: Attendance;
   onNavigate: (route: AiRoute) => void;
+  onPlan: (answers: AiAnswers) => Promise<void>;
 };
 
 /** The dashboard of the data and AI tracks: carry on, the streak, the plan and today's work. */
-export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
+export function HomeTab({ state, track, name, attendance, onNavigate, onPlan }: Props) {
   const plan = state.plan;
   const next = useMemo(() => nextUp(state), [state]);
   const done = useMemo(() => doneSets(state), [state]);
@@ -134,7 +135,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
                 Your path is done
               </h2>
               <p className="mt-2 max-w-[52ch] text-[0.9375rem] text-muted">
-                Every lesson and task of your plan is finished. Take a timed simulation for your
+                Every lesson and task of your plan is finished. Take a timed repo round for your
                 role, or add another course from Learn.
               </p>
               <button
@@ -142,7 +143,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
                 onClick={() => onNavigate({ tab: "simulation" })}
                 className="mt-5 inline-flex h-11 items-center rounded-lg bg-ink px-5 text-[0.9375rem] font-medium text-canvas hover:bg-ink/85"
               >
-                Open simulations
+                Open repo rounds
               </button>
             </div>
           )}
@@ -184,6 +185,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
           answers={state.answers}
           progress={progress}
           onNavigate={onNavigate}
+          onPlan={onPlan}
         />
 
         <Panel className="p-5 sm:p-6 lg:col-span-12" delay={3} label="What you've done">
@@ -204,12 +206,12 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
             />
             <Figure
               value={state.progress.labs.length.toLocaleString("en-IN")}
-              label="Lab modules"
+              label="Visualizations"
               hint={`of ${LAB_CARDS.length}`}
             />
             <Figure
               value={sims.toLocaleString("en-IN")}
-              label="Simulations solved"
+              label="Repo rounds solved"
               hint={`of ${SIM_CARDS.length}`}
             />
             <Figure value={points.toLocaleString("en-IN")} label="Points earned" />
@@ -221,20 +223,6 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
         </Panel>
         <Daily task={daily} />
 
-        <Panel className="p-5 sm:p-6 lg:col-span-12" delay={4} label="Your route">
-          <h2 className="text-[1.0625rem] font-semibold">Your route</h2>
-          <p className="mt-1 text-[0.875rem] text-muted">
-            The courses of your plan, in the order they build on each other.
-          </p>
-          <RouteLine
-            courses={plan.courses.flatMap((planned) => courseById(planned.id) ?? [])}
-            progress={progress}
-            onOpen={(id) =>
-              onNavigate({ tab: "learn", course: id as NonNullable<AiRoute["course"]> })
-            }
-          />
-        </Panel>
-
         {lab && (
           <section
             aria-labelledby="ai-lab"
@@ -242,7 +230,7 @@ export function HomeTab({ state, track, name, attendance, onNavigate }: Props) {
           >
             <div className="mb-3 flex min-w-0 flex-wrap items-baseline justify-between gap-2">
               <h2 id="ai-lab" className="text-[1.0625rem] font-semibold">
-                Today&apos;s lab: {lab.title}
+                See it move: {lab.title}
               </h2>
               <TextButton onClick={() => onNavigate({ tab: "lab", lab: lab.id })}>
                 Open the full module
@@ -393,7 +381,7 @@ function SimPanel({
       (card) => !state.progress.tasks[card.id]?.solved && card.difficulty === "easy",
     ) ?? SIM_CARDS.find((card) => !state.progress.tasks[card.id]?.solved);
   return (
-    <Panel className="p-5 sm:p-6" delay={5} label="Simulation">
+    <Panel className="p-5 sm:p-6" delay={5} label="Repo rounds">
       <h2 className="text-[1.0625rem] font-semibold">Try a real interview round</h2>
       <p className="mt-1 text-[0.875rem] text-muted">
         Talk to the client, study the data, draw the design, build it beside an AI assistant and
@@ -416,64 +404,9 @@ function SimPanel({
       )}
       <div className="mt-4">
         <TextButton onClick={() => onNavigate({ tab: "simulation" })}>
-          All {SIM_CARDS.length} simulations
+          All {SIM_CARDS.length} repo rounds
         </TextButton>
       </div>
     </Panel>
-  );
-}
-
-/** The plan's courses as stops on a line. It wraps into rows, so a long plan stays readable. */
-function RouteLine({
-  courses,
-  progress,
-  onOpen,
-}: {
-  courses: Course[];
-  progress: Record<string, number>;
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <ol className="relative mt-6 grid gap-x-0 gap-y-0 overflow-x-clip md:grid-cols-4 md:gap-y-7 xl:grid-cols-6">
-      {courses.map((course, index) => {
-        const share = progress[course.id] ?? 0;
-        return (
-          <li
-            key={course.id}
-            className="dash-rise relative flex gap-4 pb-6 last:pb-0 md:flex-col md:items-center md:gap-3 md:pb-0 md:text-center"
-            style={{ "--dash-delay": `${240 + Math.min(index, 12) * 60}ms` } as CSSProperties}
-          >
-            {index < courses.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={`absolute top-6 left-[11px] h-full w-0.5 md:top-[11px] md:left-1/2 md:h-0.5 md:w-full ${share >= 1 ? "bg-signal" : "bg-line"}`}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              className={`relative z-10 mt-0.5 size-6 shrink-0 rounded-full border-2 md:mt-0 ${
-                share >= 1
-                  ? "border-signal bg-signal"
-                  : share > 0
-                    ? "dash-station-live border-signal bg-canvas"
-                    : "border-line-strong bg-canvas"
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => onOpen(course.id)}
-              className="min-w-0 rounded-md px-1 text-left md:text-center"
-            >
-              <span className="block text-[0.875rem] leading-tight font-medium break-words hover:underline hover:underline-offset-4">
-                {course.title}
-              </span>
-              <span className="mt-0.5 block font-mono text-[0.75rem] text-muted tabular-nums">
-                {Math.round(share * 100)}%
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

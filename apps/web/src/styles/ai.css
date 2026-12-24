@@ -384,7 +384,7 @@
   position: absolute;
   top: 1rem;
   bottom: -0.25rem;
-  left: calc(0.75rem - 1px);
+  left: calc(0.875rem - 1px);
   width: 2px;
   background: var(--line-strong);
 }
@@ -473,28 +473,28 @@
 .board-part[data-selected] {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--part) 35%, transparent);
 }
-:is(.board-part, .board-add)[data-kind="user"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="user"] {
   --part: #2563eb;
 }
-:is(.board-part, .board-add)[data-kind="app"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="app"] {
   --part: var(--ink);
 }
-:is(.board-part, .board-add)[data-kind="model"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="model"] {
   --part: var(--signal);
 }
-:is(.board-part, .board-add)[data-kind="tool"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="tool"] {
   --part: #7c3aed;
 }
-:is(.board-part, .board-add)[data-kind="memory"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="memory"] {
   --part: #0e7490;
 }
-:is(.board-part, .board-add)[data-kind="data"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="data"] {
   --part: #0f766e;
 }
-:is(.board-part, .board-add)[data-kind="check"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="check"] {
   --part: #b45309;
 }
-:is(.board-part, .board-add)[data-kind="human"] {
+:is(.board-part, .board-add, .board-part-ink)[data-kind="human"] {
   --part: #be185d;
 }
 .board-part[data-kind="note"] {
@@ -503,22 +503,22 @@
 .board-add svg {
   color: var(--part, var(--muted));
 }
-.dark :is(.board-part, .board-add)[data-kind="user"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="user"] {
   --part: #7fb0ff;
 }
-.dark :is(.board-part, .board-add)[data-kind="tool"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="tool"] {
   --part: #b79bff;
 }
-.dark :is(.board-part, .board-add)[data-kind="memory"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="memory"] {
   --part: #5cc8de;
 }
-.dark :is(.board-part, .board-add)[data-kind="data"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="data"] {
   --part: #4fc7b4;
 }
-.dark :is(.board-part, .board-add)[data-kind="check"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="check"] {
   --part: #f3a54a;
 }
-.dark :is(.board-part, .board-add)[data-kind="human"] {
+.dark :is(.board-part, .board-add, .board-part-ink)[data-kind="human"] {
   --part: #f58abb;
 }
 [data-board] .react-flow__handle {
@@ -722,5 +722,229 @@ button.bug-row:focus-visible {
   }
 }
 :root[data-motion="off"] .bug-line code {
+  animation: none;
+}
+
+/* ---------- The plan as a workflow ---------- */
+.flow-paper {
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
+}
+.flow-box {
+  animation: flow-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.flow-edge {
+  animation: flow-fade 500ms ease both;
+}
+.flow-dash {
+  animation: flow-dash 1.4s linear infinite;
+}
+.flow-breathe {
+  animation: flow-breathe 2.4s ease-in-out infinite;
+}
+.flow-flag {
+  transform-origin: 20% 100%;
+  animation: flow-wave 2.8s ease-in-out infinite;
+}
+@keyframes flow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes flow-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+@keyframes flow-breathe {
+  50% {
+    stroke-width: 4;
+    stroke-opacity: 0.55;
+  }
+}
+@keyframes flow-wave {
+  50% {
+    transform: skewY(-7deg) rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"]))
+    :is(.flow-box, .flow-edge, .flow-dash, .flow-breathe, .flow-flag) {
+    animation: none;
+  }
+}
+:where(:root[data-motion="off"]) :is(.flow-box, .flow-edge, .flow-dash, .flow-breathe, .flow-flag) {
+  animation: none;
+}
+
+/* ---------- A roadmap card's own small map ---------- */
+.road-mini-edge {
+  stroke-dasharray: 1;
+  animation: road-mini-draw 600ms ease both;
+}
+.road-mini-box {
+  animation: flow-fade 420ms ease both;
+}
+.road-mini-light {
+  opacity: 0.85;
+}
+@keyframes road-mini-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) :is(.road-mini-edge, .road-mini-box) {
+    animation: none;
+  }
+}
+:where(:root[data-motion="off"]) :is(.road-mini-edge, .road-mini-box) {
+  animation: none;
+}
+
+/* ---------- Repo rounds: covers, and the film ---------- */
+.round-art .solid {
+  fill: var(--art);
+  stroke: none;
+}
+.film-mark {
+  background: linear-gradient(var(--signal-soft), var(--signal-soft)) no-repeat left / 0 100%;
+  animation:
+    how-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--how-delay, 0ms) both,
+    film-mark 600ms ease-out 1500ms forwards;
+}
+@keyframes film-mark {
+  to {
+    background-size: 100% 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) .film-mark {
+    animation: none;
+    background-size: 100% 100%;
+  }
+}
+:where(:root[data-motion="off"]) .film-mark {
+  animation: none;
+  background-size: 100% 100%;
+}
+
+/* ---------- The empty whiteboard shows how to draw ---------- */
+.bd-box {
+  fill: color-mix(in srgb, var(--part) 12%, var(--canvas));
+  stroke: var(--part);
+  stroke-width: 1.8;
+}
+.bd-name {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bd-join,
+.bd-tip {
+  stroke: var(--signal);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bd-cursor {
+  fill: var(--ink);
+  stroke: var(--canvas);
+  stroke-width: 1;
+  transform: translate(228px, 46px);
+  animation: bd-cursor 5s ease-in-out infinite;
+}
+.bd-second {
+  animation: bd-second 5s ease-out infinite;
+}
+.bd-join {
+  stroke-dasharray: 1;
+  animation: bd-join 5s ease-in-out infinite;
+}
+.bd-tip {
+  animation: bd-tip 5s ease-in-out infinite;
+}
+@keyframes bd-second {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  18%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bd-cursor {
+  0% {
+    transform: translate(290px, 88px);
+  }
+  15%,
+  25% {
+    transform: translate(290px, 60px);
+  }
+  38%,
+  42% {
+    transform: translate(127px, 46px);
+  }
+  62%,
+  100% {
+    transform: translate(228px, 46px);
+  }
+}
+@keyframes bd-join {
+  0%,
+  42% {
+    stroke-dashoffset: 1;
+  }
+  62%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes bd-tip {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  66%,
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) :is(.bd-second, .bd-join, .bd-tip, .bd-cursor) {
+    animation: none;
+  }
+}
+:where(:root[data-motion="off"]) :is(.bd-second, .bd-join, .bd-tip, .bd-cursor) {
+  animation: none;
+}
+
+/* ---------- The playground: what's new in a prompt, and each step's size ---------- */
+.play-new {
+  border-radius: 0.25rem;
+  background: var(--success-soft);
+  box-shadow: inset 2px 0 0 var(--success);
+}
+.play-bar {
+  transform-origin: left;
+  animation: dash-fill 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"])) .play-bar {
+    animation: none;
+  }
+}
+:where(:root[data-motion="off"]) .play-bar {
   animation: none;
 }

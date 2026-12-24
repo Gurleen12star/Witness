@@ -124,7 +124,7 @@ const STOP = new Set(
 const stem = (word: string) =>
   word.length > 4 ? word.replace(/(ing|ed|es|s)$/, "") : word.replace(/s$/, "");
 
-const words = (text: string): string[] =>
+export const words = (text: string): string[] =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9#.+]+/g, " ")
@@ -134,7 +134,7 @@ const words = (text: string): string[] =>
     .filter((word) => word.length > 1 && !STOP.has(word))
     .map(stem);
 
-type ModuleEntry = { id: string; courseId: CourseId; title: string; keys: Set<string> };
+export type ModuleEntry = { id: string; courseId: CourseId; title: string; keys: Set<string> };
 
 let index: ModuleEntry[] | null = null;
 /** How many modules use each word: a word few modules use says more about a topic. */
@@ -168,10 +168,16 @@ function modules(): ModuleEntry[] {
       }),
     ),
   );
-  spread = new Map();
-  for (const entry of index)
-    for (const key of entry.keys) spread.set(key, (spread.get(key) ?? 0) + 1);
+  spread = spreadOf(index);
   return index;
+}
+
+/** How many modules use each word. */
+export function spreadOf(entries: readonly ModuleEntry[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of entries)
+    for (const key of entry.keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return counts;
 }
 
 /** Every module, for the "pick by hand" builder. */
@@ -244,9 +250,19 @@ export function splitSyllabus(text: string): { title: string; topics: string[] }
 
 /** The courses a syllabus is about, most mentioned first; the student's stack breaks ties. */
 export function coursesIn(text: string, stack?: Stack): CourseId[] {
+  const mine = new Set<string>(stack ? [stack.frontend, stack.backend, stack.database] : []);
+  return mentioned(text, COURSE_HINTS, mine);
+}
+
+/** The courses whose words a text uses, most used first; `mine` breaks ties. */
+export function mentioned(
+  text: string,
+  courseHints: Partial<Record<CourseId, readonly string[]>>,
+  mine: ReadonlySet<string> = new Set(),
+): CourseId[] {
   const lower = ` ${text.toLowerCase().replace(/\s+/g, " ")} `;
   const scores = new Map<CourseId, number>();
-  for (const [courseId, hints] of Object.entries(COURSE_HINTS) as [CourseId, string[]][]) {
+  for (const [courseId, hints] of Object.entries(courseHints) as [CourseId, string[]][]) {
     let score = 0;
     for (const hint of hints) {
       const pattern = new RegExp(`[^a-z0-9]${hint.replace(/[.+#]/g, "\\$&")}(?![a-z])`, "g");
@@ -254,7 +270,6 @@ export function coursesIn(text: string, stack?: Stack): CourseId[] {
     }
     if (score > 0) scores.set(courseId, score);
   }
-  const mine = new Set<string>(stack ? [stack.frontend, stack.backend, stack.database] : []);
   return [...scores.entries()]
     .sort((a, b) => b[1] - a[1] || Number(mine.has(b[0])) - Number(mine.has(a[0])))
     .map(([id]) => id);
@@ -262,16 +277,26 @@ export function coursesIn(text: string, stack?: Stack): CourseId[] {
 
 /** The module that best teaches a topic, among the given courses, or null. */
 export function matchTopic(topic: string, courses: CourseId[]): string | null {
+  const all = modules();
+  return matchIn(topic, courses, all, spread ?? new Map());
+}
+
+/** The same, among any list of modules: both tracks read a syllabus this way. */
+export function matchIn(
+  topic: string,
+  courses: readonly CourseId[],
+  all: readonly ModuleEntry[],
+  counts: ReadonlyMap<string, number>,
+): string | null {
   const topicWords = new Set(words(topic));
   if (topicWords.size === 0) return null;
   let best: { id: string; score: number } | null = null;
-  const all = modules();
   for (const entry of all) {
     const rank = courses.indexOf(entry.courseId);
     if (rank === -1) continue;
     let shared = 0;
     for (const word of topicWords)
-      if (entry.keys.has(word)) shared += 1 / Math.sqrt(spread?.get(word) ?? 1);
+      if (entry.keys.has(word)) shared += 1 / Math.sqrt(counts.get(word) ?? 1);
     if (shared === 0) continue;
     // Rarer shared words win; a course the syllabus names more often breaks ties.
     const score = shared * 100 - rank;
@@ -311,26 +336,41 @@ export function headingOf(text: string): string | null {
 }
 
 export function analyseSyllabus(text: string, stack?: Stack, title?: string): SyllabusReading {
-  const units = splitSyllabus(text);
   let courses = coursesIn(text, stack);
   if (courses.length === 0) {
     courses = ["html", "css", "javascript", "git"];
     if (stack) courses.unshift(stack.frontend, stack.backend, stack.database);
   }
+  return readUnits(text, title, courses, {
+    // Courses the unit itself names come first, so "routing" in a Node unit means Express.
+    order: (unit) => {
+      const named = coursesIn(unit).filter((id) => courses.includes(id));
+      return [...named, ...courses.filter((id) => !named.includes(id))];
+    },
+    match: matchTopic,
+  });
+}
+
+/** Turns every unit into a step: the modules that teach its topics, and the topics none does. */
+export function readUnits(
+  text: string,
+  title: string | undefined,
+  courses: CourseId[],
+  reader: {
+    order: (unit: string) => CourseId[];
+    match: (topic: string, order: CourseId[]) => string | null;
+  },
+): SyllabusReading {
   let topics = 0;
   let matched = 0;
-  const steps: CustomStep[] = units.map((unit) => {
+  const steps: CustomStep[] = splitSyllabus(text).map((unit) => {
     const moduleIds: string[] = [];
     const covered: string[] = [];
     const missing: string[] = [];
-    // Courses the unit itself names come first, so "routing" in a Node unit means Express.
-    const named = coursesIn(`${unit.title} ${unit.topics.join(" ")}`).filter((id) =>
-      courses.includes(id),
-    );
-    const order = [...named, ...courses.filter((id) => !named.includes(id))];
+    const order = reader.order(`${unit.title} ${unit.topics.join(" ")}`);
     for (const topic of unit.topics) {
       topics += 1;
-      const found = matchTopic(topic, order);
+      const found = reader.match(topic, order);
       if (found) {
         matched += 1;
         covered.push(topic);

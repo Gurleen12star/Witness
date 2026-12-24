@@ -282,6 +282,8 @@ export interface ProfileDetailsTable {
 
 export interface CustomRoadmapsTable {
   user_id: string;
+  /** "web" for full stack, "ai" for data science and AI/ML. */
+  track: Generated<"web" | "ai">;
   /** The roadmap as `readCustomRoadmap` returns it. */
   roadmap: ColumnType<unknown, string, string>;
   updated_at: UpdatedAt;

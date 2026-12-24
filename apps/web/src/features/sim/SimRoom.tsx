@@ -21,7 +21,7 @@ import type { LearnSource } from "../workspace/source";
 import { primaryButton, quietButton } from "../ai/styles";
 import { BoardEditor } from "./BoardEditor";
 import { Report } from "./Report";
-import { RoleScene } from "./RoleScene";
+import { RoundArt } from "./RoundArt";
 import { useRunner } from "./runner";
 import { useWebRunner } from "./web-runner";
 import { AppPlayground } from "./AppPlayground";
@@ -59,7 +59,7 @@ export function SimRoom({
   source,
   student,
   load = loadSim,
-  allLabel = "All simulations",
+  allLabel = "All repo rounds",
   onLeave: leave,
   onFinished,
 }: {
@@ -249,8 +249,8 @@ function Lobby({
               ))}
             </p>
           </div>
-          <div className="sim-card-scene overflow-hidden rounded-2xl border border-line">
-            <RoleScene role={round.role} seed={round.id} />
+          <div className="overflow-hidden rounded-2xl border border-line">
+            <RoundArt role={round.role} seed={round.id} className="h-36 md:h-44" />
           </div>
         </header>
         <div className="grid min-w-0 gap-5 md:grid-cols-2">

@@ -33,6 +33,8 @@ import {
   dayOf,
   isCourseId,
   isLabModuleId,
+  analyseAiSyllabus,
+  isAiModuleId,
   isModuleId,
   REPO_MODULE,
   repoRoundOfTask,
@@ -102,6 +104,7 @@ import {
   WALKTHROUGH_AFTER,
   type CoachMessage,
   type LearnSource,
+  type RoadmapTrack,
   type SavedRun,
 } from "./source";
 
@@ -341,6 +344,9 @@ function cleanFiles(files: Files): Files {
 
 const ENROLLED_KEY = "witness-demo-enrolled";
 const MY_ROADMAP_KEY = "witness-demo-my-roadmap";
+const roadmapKey = (track: RoadmapTrack) =>
+  track === "ai" ? `${MY_ROADMAP_KEY}-ai` : MY_ROADMAP_KEY;
+const teaches = (track: RoadmapTrack) => (track === "ai" ? isAiModuleId : isModuleId);
 const ACTIVITY_KEY = "witness-demo-activity";
 const PROFILE_KEY = "witness-demo-profile";
 const JOINED_KEY = "witness-demo-joined";
@@ -863,21 +869,23 @@ export function localSource(): LearnSource {
         writeJson(PROFILE_KEY, { ...saved, ...changes });
         return Promise.resolve(profileView());
       },
-      myRoadmap() {
-        const saved = readJson<unknown>(MY_ROADMAP_KEY, null, () => true);
+      myRoadmap(track = "web") {
+        const saved = readJson<unknown>(roadmapKey(track), null, () => true);
         if (saved === null) return Promise.resolve(null);
-        const read = readCustomRoadmap(saved, isModuleId);
+        const read = readCustomRoadmap(saved, teaches(track));
         return Promise.resolve(read.ok ? read.roadmap : null);
       },
-      saveMyRoadmap(roadmap) {
-        const read = readCustomRoadmap(roadmap, isModuleId);
+      saveMyRoadmap(roadmap, track = "web") {
+        const read = readCustomRoadmap(roadmap, teaches(track));
         if (!read.ok) return Promise.reject(new LearnError("failed", read.message));
-        writeJson(MY_ROADMAP_KEY, read.roadmap);
+        writeJson(roadmapKey(track), read.roadmap);
         return Promise.resolve(read.roadmap);
       },
-      customizeMyRoadmap({ text, title, prefs }) {
+      customizeMyRoadmap({ text, title, prefs }, track = "web") {
         // The same reading and rules the API uses; the preview has no language model.
-        const reading = analyseSyllabus(text, stack(), title?.trim() || undefined);
+        const name = title?.trim() || undefined;
+        const reading =
+          track === "ai" ? analyseAiSyllabus(text, name) : analyseSyllabus(text, stack(), name);
         if (reading.topics === 0 || reading.roadmap.steps.length === 0) {
           return Promise.reject(
             new LearnError(
@@ -895,14 +903,14 @@ export function localSource(): LearnSource {
           return Promise.reject(new LearnError("failed", "Some of your answers couldn't be read."));
         }
         const roadmap = customizeRoadmap(base, read, new Date());
-        const checked = readCustomRoadmap(roadmap, isModuleId);
+        const checked = readCustomRoadmap(roadmap, teaches(track));
         if (!checked.ok) return Promise.reject(new LearnError("failed", checked.message));
-        writeJson(MY_ROADMAP_KEY, checked.roadmap);
+        writeJson(roadmapKey(track), checked.roadmap);
         return Promise.resolve({ roadmap: checked.roadmap, polished: false });
       },
-      deleteMyRoadmap() {
+      deleteMyRoadmap(track = "web") {
         try {
-          window.localStorage.removeItem(MY_ROADMAP_KEY);
+          window.localStorage.removeItem(roadmapKey(track));
         } catch {
           // Storage may be off; there's nothing kept to remove then.
         }

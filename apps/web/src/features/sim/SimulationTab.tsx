@@ -1,18 +1,44 @@
 import { SIM_CARDS, type AiTrackState } from "@witness/content";
-import { SIM_DECISIONS, SIM_ROLES, type SimCard, type SimRoleId } from "@witness/shared";
+import {
+  SIM_DECISIONS,
+  SIM_ROLES,
+  type AiRole,
+  type SimCard,
+  type SimRoleId,
+} from "@witness/shared";
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { plainClick, searchFor, type AiRoute } from "../ai/model";
 import { Arrow, ViewHead } from "../ai/parts";
 import { DIFFICULTY_TONE } from "../ai/styles";
-import { RoleScene } from "./RoleScene";
+import { AiRoundFilm } from "./AiRoundFilm";
+import { RichText } from "../workspace/blocks/RichText";
+import { RoundArt } from "./RoundArt";
 import { simResults, type SimResult } from "./scores";
 
 const ORDER = { easy: 0, medium: 1, hard: 2 } as const;
+/** The rounds that fit the role in a student's plan, when the two lists name it differently. */
+const SIM_ROLE: Partial<Record<AiRole, SimRoleId>> = {
+  ai_engineer: "ai_engineer",
+  ml_engineer: "ml_engineer",
+  applied_scientist: "research_engineer",
+  data_scientist: "data_scientist",
+  data_analyst: "data_analyst",
+  mlops_engineer: "mlops_engineer",
+  nlp_engineer: "llm_engineer",
+  cv_engineer: "dl_engineer",
+  genai_engineer: "llm_engineer",
+  research_engineer: "research_engineer",
+  agent_developer: "agent_developer",
+  dl_engineer: "dl_engineer",
+  data_engineer: "data_engineer",
+  ai_quality: "ai_quality",
+  ai_product_manager: "ai_product_manager",
+};
 /** With every role on the page, each shows its first few; its own page has them all. */
 const FEW = 3;
 
-/** Every simulation, by role: real interview rounds to practise or to take against the clock. */
+/** Every repo round, by role: interview rounds to practise or to take against the clock. */
 export function SimulationTab({
   state,
   role,
@@ -41,14 +67,26 @@ export function SimulationTab({
       ).sort((a, b) => ORDER[a.difficulty] - ORDER[b.difficulty]),
     }))
     .filter((entry) => entry.cards.length > 0);
+  /** Nothing chosen yet: show a few rounds that fit, and the roles to choose from. */
+  const browsing = !role && !search && difficulty === "all";
+  const mine =
+    SIM_ROLES.find((entry) => entry.id === (state.plan ? SIM_ROLE[state.plan.role] : undefined)) ??
+    SIM_ROLES[0];
+  const picks = taste(
+    (roles.find((entry) => entry.id === mine.id)?.cards ?? []).filter(
+      (card) => !state.progress.tasks[card.id]?.solved,
+    ),
+  );
   const total = roles.reduce((sum, entry) => sum + entry.cards.length, 0);
 
   return (
     <div className="grid min-w-0 gap-8">
       <ViewHead
-        title="Simulation"
-        lead="The rounds companies run now, start to finish: question a client, read the data, try prompts, draw the design, build it beside an AI assistant, test it and defend it."
+        title="Repo rounds"
+        lead="Interview rounds the way companies run them now: a real job to do, an AI beside you, and someone who asks why. Watch one below, then take your own."
       />
+
+      {!role && <Intro />}
 
       <section
         aria-label="Two ways to take a round"
@@ -67,27 +105,29 @@ export function SimulationTab({
       </section>
 
       <div className="grid min-w-0 gap-4">
-        <div
-          role="group"
-          aria-label="Role"
-          className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap"
-        >
-          <Chip on={!role} onClick={() => onNavigate({ tab: "simulation" })}>
-            All roles
-          </Chip>
-          {SIM_ROLES.map((entry) => (
-            <Chip
-              key={entry.id}
-              on={role === entry.id}
-              onClick={() => onNavigate({ tab: "simulation", role: entry.id })}
-            >
-              {entry.title}
+        {!browsing && (
+          <div
+            role="group"
+            aria-label="Role"
+            className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-wrap"
+          >
+            <Chip on={!role} onClick={() => onNavigate({ tab: "simulation" })}>
+              All roles
             </Chip>
-          ))}
-        </div>
+            {SIM_ROLES.map((entry) => (
+              <Chip
+                key={entry.id}
+                on={role === entry.id}
+                onClick={() => onNavigate({ tab: "simulation", role: entry.id })}
+              >
+                {entry.title}
+              </Chip>
+            ))}
+          </div>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <label className="relative min-w-0 flex-1 basis-60 sm:max-w-sm">
-            <span className="sr-only">Search simulations</span>
+            <span className="sr-only">Search repo rounds</span>
             <input
               type="search"
               value={query}
@@ -120,7 +160,71 @@ export function SimulationTab({
           No round matches that. Try another word, or show every difficulty.
         </p>
       )}
-      {roles.map((entry) => (
+      {browsing && (
+        <>
+          <section aria-label="Picked for you" className="grid min-w-0 gap-4">
+            <div className="min-w-0">
+              <h2 className="text-[1.375rem] font-semibold tracking-[-0.01em]">Picked for you</h2>
+              <p className="mt-1 text-[0.9375rem] text-muted">
+                {mine.title} rounds, because that&apos;s the role in your plan.
+              </p>
+            </div>
+            <ul className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {picks.map((card, i) => (
+                <li key={card.id} className="min-w-0">
+                  <RoundCard
+                    card={card}
+                    index={i}
+                    result={results[card.id]}
+                    solved={Boolean(state.progress.tasks[card.id]?.solved)}
+                    onNavigate={onNavigate}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-label="Every role" className="grid min-w-0 gap-4">
+            <h2 className="text-[1.375rem] font-semibold tracking-[-0.01em]">Choose a role</h2>
+            <ul className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {roles.map((entry) => {
+                const solved = entry.cards.filter(
+                  (card) => state.progress.tasks[card.id]?.solved,
+                ).length;
+                return (
+                  <li key={entry.id} className="min-w-0">
+                    <a
+                      href={searchFor({ tab: "simulation", role: entry.id })}
+                      onClick={(event) => {
+                        if (!plainClick(event)) return;
+                        event.preventDefault();
+                        onNavigate({ tab: "simulation", role: entry.id });
+                      }}
+                      className="dash-lift flex h-full min-w-0 overflow-hidden rounded-2xl border border-line bg-canvas"
+                    >
+                      <span className="w-16 shrink-0 border-r border-line">
+                        <RoundArt role={entry.id} seed={`role-${entry.id}`} className="h-full" />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col px-4 py-3.5">
+                        <span className="text-[1rem] leading-snug font-semibold">
+                          {entry.title}
+                        </span>
+                        <span className="mt-1 text-[0.875rem] leading-snug text-muted">
+                          {entry.line}
+                        </span>
+                        <span className="mt-auto pt-3 text-[0.8125rem] tabular-nums">
+                          {entry.cards.length} rounds
+                          {solved > 0 && <span className="text-success">, {solved} solved</span>}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+      {(browsing ? [] : roles).map((entry) => (
         <section key={entry.id} aria-label={entry.title} className="grid min-w-0 gap-4">
           <div className="min-w-0">
             <HoverHeading className="text-[1.375rem] font-semibold tracking-[-0.01em]">
@@ -158,6 +262,61 @@ export function SimulationTab({
         </section>
       ))}
     </div>
+  );
+}
+
+const SEEN_KEY = "witness-ai-round-intro";
+
+/** What a round is, as a film. A student who has seen it can fold it away, and it stays folded. */
+function Intro() {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(SEEN_KEY) !== "folded";
+    } catch {
+      return true;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      if (open) localStorage.setItem(SEEN_KEY, "folded");
+      else localStorage.removeItem(SEEN_KEY);
+    } catch {
+      // Without storage the choice lasts until the page is left.
+    }
+  };
+  return (
+    <section
+      aria-labelledby="round-intro"
+      className="dash-rise min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-7"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h2 id="round-intro" className="text-[1.375rem] font-semibold tracking-[-0.01em]">
+            How a repo round works
+          </h2>
+          {open && (
+            <p className="mt-1.5 max-w-[66ch] text-[0.9375rem] text-pretty text-muted">
+              You&apos;re handed a company&apos;s problem and its code. Eight short steps take you
+              from the first question to a finished, tested answer.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
+          className="h-9 rounded-lg border border-line-strong bg-canvas px-3.5 text-[0.8125rem] font-medium transition-colors hover:border-ink"
+        >
+          {open ? "Hide this" : "Show me how it works"}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-6">
+          <AiRoundFilm />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -252,11 +411,11 @@ function RoundCard({
         event.preventDefault();
         onNavigate(route);
       }}
-      className="dash-rise dash-lift sim-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
+      className="dash-rise dash-lift group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
       style={{ "--dash-delay": `${Math.min(index + 1, 9) * 55}ms` } as CSSProperties}
     >
-      <span className="sim-card-scene relative block border-b border-line">
-        <RoleScene role={card.role} seed={card.id} />
+      <span className="relative block border-b border-line">
+        <RoundArt role={card.role} seed={card.id} />
         {result && result.best >= 0 && (
           <span className="absolute top-3 right-3 rounded-md border border-line bg-canvas/95 px-2 py-1 text-[0.75rem] font-semibold tabular-nums">
             {result.best}/100, {SIM_DECISIONS[result.decision].label.toLowerCase()}
@@ -269,7 +428,7 @@ function RoundCard({
           {card.title}
         </span>
         <span className="mt-2 text-[0.9375rem] leading-snug text-pretty text-muted">
-          {card.hook}
+          <RichText text={card.hook} />
         </span>
         <span className="mt-4 flex flex-wrap gap-1.5">
           {card.skills.slice(0, 4).map((skill) => (

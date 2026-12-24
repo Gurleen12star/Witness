@@ -1,32 +1,17 @@
-import type { CourseOutline } from "@witness/content";
 import { CUSTOM_LIMITS, type CustomRoadmap, type CustomStep } from "@witness/shared";
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import type { DashboardData } from "./DashboardPage";
 import { useHeadingFocus } from "./focus";
 import { JourneyMap } from "./JourneyMap";
-import { hrefFor, inWorkspace, lessonHref, taskHref, type Route } from "./model";
+import type { ModuleInfo, OwnCourse, OwnDesk } from "./own-desk";
 import { Bar, DoneMark, Panel, Pill, TabHeading } from "./parts";
 
 import { BUILD_MANUAL, BUILD_SYLLABUS, EDIT_MINE, MINE } from "./own-routes";
 
-type Navigate = (route: Route) => void;
-const to = (onNavigate: Navigate, roadmap: string | null) =>
-  onNavigate({ tab: "roadmaps", course: null, practiceCourse: null, roadmap });
-
-type ModuleInfo = {
-  id: string;
-  title: string;
-  course: CourseOutline;
-  ready: boolean;
-  lessonIds: string[];
-  taskIds: string[];
-};
-
 /** Every module of the catalog by id, with its course. */
-function useModules(data: DashboardData) {
+function useModules(courses: OwnCourse[]) {
   return useMemo(() => {
     const map = new Map<string, ModuleInfo>();
-    for (const course of data.catalog.courses)
+    for (const course of courses)
       for (const level of course.levels)
         for (const module of level.modules)
           map.set(module.id, {
@@ -38,10 +23,10 @@ function useModules(data: DashboardData) {
             taskIds: module.taskIds,
           });
     return map;
-  }, [data.catalog.courses]);
+  }, [courses]);
 }
 
-function moduleShare(module: ModuleInfo, progress: DashboardData["workspace"]["progress"]) {
+function moduleShare(module: ModuleInfo, progress: OwnDesk["progress"]) {
   const total = module.lessonIds.length + module.taskIds.length;
   if (total === 0) return 0;
   const done =
@@ -50,10 +35,10 @@ function moduleShare(module: ModuleInfo, progress: DashboardData["workspace"]["p
   return done / total;
 }
 
-function stepShare(step: CustomStep, modules: Map<string, ModuleInfo>, data: DashboardData) {
+function stepShare(step: CustomStep, modules: Map<string, ModuleInfo>, desk: OwnDesk) {
   const found = step.moduleIds.flatMap((id) => modules.get(id) ?? []);
   if (found.length === 0) return 0;
-  return found.reduce((sum, m) => sum + moduleShare(m, data.workspace.progress), 0) / found.length;
+  return found.reduce((sum, m) => sum + moduleShare(m, desk.progress), 0) / found.length;
 }
 
 function BackLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
@@ -83,19 +68,19 @@ function BackLink({ onClick, children }: { onClick: () => void; children: ReactN
 /* ------------------------------------------------------------------ Card on the index */
 
 /** On the Roadmaps tab: make your own roadmap, or open the one you made. */
-export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNavigate: Navigate }) {
-  const modules = useModules(data);
-  const mine = data.myRoadmap;
+export function MyRoadmapCard({ desk }: { desk: OwnDesk }) {
+  const modules = useModules(desk.courses);
+  const mine = desk.mine;
   if (mine) {
     const share =
-      mine.steps.reduce((sum, step) => sum + stepShare(step, modules, data), 0) /
+      mine.steps.reduce((sum, step) => sum + stepShare(step, modules, desk), 0) /
       Math.max(1, mine.steps.length);
     const summary = mine.summary;
     return (
       <section aria-labelledby="mine-title" className="dash-rise">
         <button
           type="button"
-          onClick={() => to(onNavigate, MINE)}
+          onClick={() => desk.go(MINE)}
           className="fx-card group relative grid w-full gap-5 overflow-hidden rounded-2xl border border-signal/40 bg-canvas p-6 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
         >
           <span aria-hidden="true" className="mine-sheen pointer-events-none absolute inset-0" />
@@ -124,7 +109,7 @@ export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNav
             )}
             <span className="mt-3 flex h-2.5 max-w-md gap-[3px]" aria-hidden="true">
               {mine.steps.map((step, index) => {
-                const done = stepShare(step, modules, data) >= 1 && step.moduleIds.length > 0;
+                const done = stepShare(step, modules, desk) >= 1 && step.moduleIds.length > 0;
                 return (
                   <span
                     key={index}
@@ -193,13 +178,13 @@ export function MyRoadmapCard({ data, onNavigate }: { data: DashboardData; onNav
           <OptionButton
             title="Create your roadmap"
             lead="From your syllabus, customised by Witty."
-            onClick={() => to(onNavigate, BUILD_SYLLABUS)}
+            onClick={() => desk.go(BUILD_SYLLABUS)}
             strong
           />
           <OptionButton
             title="Pick topics myself"
             lead="Build it step by step from any course."
-            onClick={() => to(onNavigate, BUILD_MANUAL)}
+            onClick={() => desk.go(BUILD_MANUAL)}
           />
         </div>
       </div>
@@ -250,32 +235,22 @@ function OptionButton({
 
 /* --------------------------------------------------------------------- The roadmap itself */
 
-export function MyRoadmapPage({
-  data,
-  onNavigate,
-  onEnrol,
-  onDelete,
-}: {
-  data: DashboardData;
-  onNavigate: Navigate;
-  onEnrol: (courseIds: string[]) => Promise<void>;
-  onDelete: () => Promise<void>;
-}) {
+export function MyRoadmapPage({ desk }: { desk: OwnDesk }) {
   useHeadingFocus();
-  const modules = useModules(data);
+  const modules = useModules(desk.courses);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const mine = data.myRoadmap;
+  const mine = desk.mine;
   if (!mine) {
     return (
       <div className="space-y-6">
-        <BackLink onClick={() => to(onNavigate, null)}>All roadmaps</BackLink>
-        <MyRoadmapCard data={data} onNavigate={onNavigate} />
+        <BackLink onClick={() => desk.go(null)}>All roadmaps</BackLink>
+        <MyRoadmapCard desk={desk} />
       </div>
     );
   }
-  const shares = mine.steps.map((step) => stepShare(step, modules, data));
+  const shares = mine.steps.map((step) => stepShare(step, modules, desk));
   const shareAt = (index: number) => shares[index] ?? 0;
   const current = shares.findIndex((share) => share < 1);
   const levels = mine.steps.map((step, index) => ({
@@ -288,18 +263,10 @@ export function MyRoadmapPage({
   }));
 
   async function open(module: ModuleInfo) {
-    const lesson = module.lessonIds.find((id) => !data.workspace.progress.lessons.includes(id));
-    const task = module.taskIds.find((id) => !data.workspace.progress.tasks[id]?.solved);
-    const href = lesson
-      ? lessonHref(lesson)
-      : task
-        ? taskHref(task)
-        : hrefFor({ kind: "lesson", id: module.lessonIds[0] ?? "" });
     setBusy(module.id);
     setError(null);
     try {
-      if (!inWorkspace(data.catalog, module.course.id)) await onEnrol([module.course.id]);
-      window.location.assign(href);
+      await desk.open(module);
     } catch {
       setError("That module couldn't be opened. Try again.");
       setBusy(null);
@@ -309,8 +276,8 @@ export function MyRoadmapPage({
   async function remove() {
     setBusy("delete");
     try {
-      await onDelete();
-      to(onNavigate, null);
+      await desk.remove();
+      desk.go(null);
     } catch {
       setError("Your roadmap couldn't be deleted. Try again.");
       setBusy(null);
@@ -322,7 +289,7 @@ export function MyRoadmapPage({
 
   return (
     <div className="space-y-8">
-      <BackLink onClick={() => to(onNavigate, null)}>All roadmaps</BackLink>
+      <BackLink onClick={() => desk.go(null)}>All roadmaps</BackLink>
       <TabHeading
         title={mine.title}
         lead={
@@ -335,7 +302,7 @@ export function MyRoadmapPage({
           {mine.source === "syllabus" && (
             <button
               type="button"
-              onClick={() => to(onNavigate, BUILD_SYLLABUS)}
+              onClick={() => desk.go(BUILD_SYLLABUS)}
               className="inline-flex h-10 items-center rounded-lg bg-ink px-4 text-[0.875rem] font-semibold text-canvas hover:bg-ink/85"
             >
               {mine.summary ? "Customise again" : "Customise with Witty"}
@@ -343,7 +310,7 @@ export function MyRoadmapPage({
           )}
           <button
             type="button"
-            onClick={() => to(onNavigate, EDIT_MINE)}
+            onClick={() => desk.go(EDIT_MINE)}
             className="inline-flex h-10 items-center rounded-lg border border-line-strong px-4 text-[0.875rem] font-semibold hover:bg-surface"
           >
             Edit
@@ -426,7 +393,8 @@ export function MyRoadmapPage({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="font-semibold">{Math.round(total * 100)}% of your roadmap done</p>
           <p className="text-[0.8125rem] text-muted">
-            {mine.steps.length} steps · {missing.length} topics to study elsewhere
+            {mine.steps.length} {mine.steps.length === 1 ? "step" : "steps"}, {missing.length}{" "}
+            {missing.length === 1 ? "topic" : "topics"} to study elsewhere
           </p>
         </div>
         <div className="mt-3">
@@ -503,7 +471,7 @@ export function MyRoadmapPage({
                   {step.moduleIds.map((id) => {
                     const module = modules.get(id);
                     if (!module) return null;
-                    const share = moduleShare(module, data.workspace.progress);
+                    const share = moduleShare(module, desk.progress);
                     return (
                       <li key={id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                         <DoneMark done={share >= 1} label={share >= 1 ? "Done" : "Not done yet"} />
@@ -556,21 +524,11 @@ export function MyRoadmapPage({
 
 type Draft = { title: string; steps: CustomStep[]; source: CustomRoadmap["source"] };
 
-export function RoadmapBuilder({
-  data,
-  mode,
-  onNavigate,
-  onSave,
-}: {
-  data: DashboardData;
-  mode: "manual" | "edit";
-  onNavigate: Navigate;
-  onSave: (roadmap: CustomRoadmap) => Promise<void>;
-}) {
+export function RoadmapBuilder({ desk, mode }: { desk: OwnDesk; mode: "manual" | "edit" }) {
   useHeadingFocus();
-  const modules = useModules(data);
+  const modules = useModules(desk.courses);
   const ids = useId();
-  const existing = mode === "edit" ? data.myRoadmap : null;
+  const existing = mode === "edit" ? desk.mine : null;
   const [draft, setDraft] = useState<Draft | null>(
     existing
       ? { title: existing.title, steps: existing.steps, source: existing.source }
@@ -590,7 +548,7 @@ export function RoadmapBuilder({
     setStatus("saving");
     setError(null);
     try {
-      await onSave({
+      await desk.save({
         version: 1,
         source: draft.source,
         title: draft.title.trim() || "My roadmap",
@@ -602,7 +560,7 @@ export function RoadmapBuilder({
           missing: step.missing,
         })),
       });
-      to(onNavigate, MINE);
+      desk.go(MINE);
     } catch (problem) {
       setError(
         problem instanceof Error && problem.message
@@ -637,7 +595,7 @@ export function RoadmapBuilder({
 
   return (
     <div className="space-y-8">
-      <BackLink onClick={() => to(onNavigate, existing ? MINE : null)}>
+      <BackLink onClick={() => desk.go(existing ? MINE : null)}>
         {existing ? "Back to my roadmap" : "All roadmaps"}
       </BackLink>
       <TabHeading
@@ -672,7 +630,7 @@ export function RoadmapBuilder({
                   index={index}
                   last={index === draft.steps.length - 1}
                   modules={modules}
-                  courses={data.catalog.courses}
+                  courses={desk.courses}
                   onChange={(next) => update(index, next)}
                   onMove={(by) => move(index, by)}
                   onRemove={() => removeStep(index)}
@@ -764,7 +722,7 @@ function StepEditor({
   index: number;
   last: boolean;
   modules: Map<string, ModuleInfo>;
-  courses: CourseOutline[];
+  courses: OwnCourse[];
   onChange: (step: CustomStep) => void;
   onMove: (by: number) => void;
   onRemove: () => void;

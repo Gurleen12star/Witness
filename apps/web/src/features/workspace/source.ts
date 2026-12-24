@@ -110,16 +110,17 @@ export interface LearnSource {
     /** Switches the plan to this stack; progress on every course is kept. */
     changeStack(stack: Stack): Promise<void>;
     /** The roadmap the student made from their syllabus or by hand, if any. */
-    myRoadmap(): Promise<CustomRoadmap | null>;
-    saveMyRoadmap(roadmap: CustomRoadmap): Promise<CustomRoadmap>;
+    myRoadmap(track?: RoadmapTrack): Promise<CustomRoadmap | null>;
+    saveMyRoadmap(roadmap: CustomRoadmap, track?: RoadmapTrack): Promise<CustomRoadmap>;
     /**
      * Witty reads the syllabus, plans it from the student's answers and saves it. `polished` says
      * whether the language model wrote the tips.
      */
     customizeMyRoadmap(
       request: CustomizeRequest,
+      track?: RoadmapTrack,
     ): Promise<{ roadmap: CustomRoadmap; polished: boolean }>;
-    deleteMyRoadmap(): Promise<void>;
+    deleteMyRoadmap(track?: RoadmapTrack): Promise<void>;
   };
   /** The data science and AI/ML tracks: questionnaire, plan and progress. */
   ai: {
@@ -149,6 +150,9 @@ export interface LearnSource {
 }
 
 /** What Witty needs to customise a roadmap: the syllabus text and the student's answers. */
+/** The student may keep one roadmap of their own per track. */
+export type RoadmapTrack = "web" | "ai";
+
 export type CustomizeRequest = { text: string; title?: string; prefs: RoadmapPrefs };
 
 export type WatchRequest = {
@@ -323,23 +327,24 @@ export function remoteSource(config: AuthConfig): LearnSource {
           post({ answers: { ...onboarding.answers, stackMode: "choose", stack } }),
         );
       },
-      myRoadmap: async () =>
-        (await call<{ roadmap: CustomRoadmap | null }>(config, "learn/my-roadmap")).roadmap,
-      saveMyRoadmap: async (roadmap) =>
+      myRoadmap: async (track = "web") =>
+        (await call<{ roadmap: CustomRoadmap | null }>(config, `learn/my-roadmap?track=${track}`))
+          .roadmap,
+      saveMyRoadmap: async (roadmap, track = "web") =>
         (
-          await call<{ roadmap: CustomRoadmap }>(config, "learn/my-roadmap", {
+          await call<{ roadmap: CustomRoadmap }>(config, `learn/my-roadmap?track=${track}`, {
             method: "PUT",
             body: JSON.stringify(roadmap),
           })
         ).roadmap,
-      customizeMyRoadmap: (request) =>
+      customizeMyRoadmap: (request, track = "web") =>
         call<{ roadmap: CustomRoadmap; polished: boolean }>(
           config,
-          "learn/my-roadmap/customize",
+          `learn/my-roadmap/customize?track=${track}`,
           post(request),
         ),
-      deleteMyRoadmap: async () => {
-        await call(config, "learn/my-roadmap", { method: "DELETE" });
+      deleteMyRoadmap: async (track = "web") => {
+        await call(config, `learn/my-roadmap?track=${track}`, { method: "DELETE" });
       },
     },
     ai: {
