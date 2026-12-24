@@ -283,7 +283,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_pm: {
     title: "AI Product Management",
     blurb: "Decide where AI helps, set launch limits, count the cost and write the proposal.",
-    hours: 7,
+    hours: 19,
     needs: [],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -292,7 +292,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Coding Rounds for AI Roles",
     blurb:
       "The coding asked in AI interviews: arrays to k-means, broken training loops and agents.",
-    hours: 9,
+    hours: 20,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

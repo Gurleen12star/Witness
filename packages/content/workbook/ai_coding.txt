@@ -1,0 +1,844 @@
+# 2
+== Lab: One pass, one stack
+Two patterns solve most text questions in interviews. You'll write both and count the steps.
+```run Add “<b><i>x</b></i>”. Does your stack find the mistake? Which line does?
+import re
+
+def balanced(text):
+    stack, pairs = [], {")": "(", "]": "[", "}": "{"}
+    for i, c in enumerate(text):
+        if c in "([{":
+            stack.append((c, i))
+        elif c in pairs:
+            if not stack or stack.pop()[0] != pairs[c]:
+                return f"wrong at {i}"
+    return f"never closed: {stack[-1]}" if stack else "fine"
+def longest_unique(text):
+    last, start, best = {}, 0, ""
+    for i, c in enumerate(text):
+        if last.get(c, -1) >= start:
+            start = last[c] + 1
+        last[c] = i
+        if i - start + 1 > len(best):
+            best = text[start:i + 1]
+    return best
+for t in ("f(a[1], {b: 2})", "f(a[1)]", "((x)"):
+    print(f"{t:18} {balanced(t)}")
+print(longest_unique("placementround"))
+```
+1. How often does each letter get looked at in `longest_unique`? Why isn't it quadratic?
+2. A string is built with `+=` in a loop of a million steps. What's better?
+3. Say the edge cases aloud before you code: empty, one letter, all equal.
+> “I need the last open thing”: a stack. “I need the best stretch”: two marks that only move forward.
+== Questions
+? Two strings are anagrams. The quickest check in Python is…
+* Comparing their `Counter`s
+- Comparing all orders
+- Comparing lengths only
+= Sorting works too, a little slower.
+? `text[::-1] == text` checks for…
+* A palindrome
+- Spaces
+- Uniqueness
+= Ask if case and marks count.
+? Parsing nested text with a regular expression…
+* Fails: nesting needs a stack or recursion
+- Is best
+- Is quicker to read
+= Regular expressions can't count open brackets.
+?? The interviewer asks for the running time of your solution. What do you say, and how do you get there?
++ How work grows with the length | grows, length, n, linear, quadratic, steps
++ Time and memory, with the reason | memory, space, because, each, once, dictionary
+= I say how the number of steps grows with the input: “I look at each letter once and use a dictionary for looking up, so it's linear in time, and in memory at most the number of different letters.” I explain the reason, not only the name.
+@ medium cd-calc | A Pocket Calculator | parsing, stacks
+Write `calc(text)`: work out an expression with whole numbers, `+`, `-`, `*`, brackets and spaces; `*` goes before `+` and `-`, and a minus may stand before a number or bracket, as in `-3` or `2*-(1+1)`. Don't use `eval`.
+def calc(text):
+    t, at = text.replace(" ", ""), 0
+    def number():
+        nonlocal at
+        if t[at] == "-":
+            at += 1
+            return -number()
+        if t[at] == "(":
+            at += 1
+            v = total()
+            at += 1
+            return v
+        start = at
+        while at < len(t) and t[at].isdigit():
+            at += 1
+        return int(t[start:at])
+    def product():
+        nonlocal at
+        v = number()
+        while at < len(t) and t[at] == "*":
+            at += 1
+            v *= number()
+        return v
+    def total():
+        nonlocal at
+        v = product()
+        while at < len(t) and t[at] in "+-":
+            sign = 1 if t[at] == "+" else -1
+            at += 1
+            v += sign * product()
+        return v
+    return total()
+> calc("2 + 3 * 4") :: Times first
+> calc("2*-(1+1)") :: A minus before a bracket
+--
+> calc("7")
+> calc("(1+2)*(3-10)-4*2")
+> calc("10-3-2")
+? Three small functions: a sum of products of numbers. | A bracket is a number that holds a whole sum.
+! Working from right to left: 10 − 3 − 2 then gives 9.
+@ hard cd-window | The Shortest Piece With All Letters | two pointers, counting
+Write `shortest(text, need)`: the shortest piece of `text` that contains all letters of `need`, as often as they occur there. Ties: the leftmost. Return `""` if there's none. Aim for one pass.
+from collections import Counter
+
+def shortest(text, need):
+    want, missing = Counter(need), len(need)
+    if not need:
+        return ""
+    best, start = "", 0
+    for end, c in enumerate(text):
+        missing -= want[c] > 0
+        want[c] -= 1
+        while not missing:
+            if not best or end - start + 1 < len(best):
+                best = text[start:end + 1]
+            want[text[start]] += 1
+            missing += want[text[start]] > 0
+            start += 1
+    return best
+> shortest("machinelearning", "nge") :: All three close together
+> shortest("aab", "aabb") :: One b is missing
+--
+> shortest("", "a")
+> shortest("abcabdebac", "cad")
+> shortest("aaflslflsldkalskaaa", "aaa")
+? Move the end until everything's there, then the start as far as possible. | One number for “how many are still missing” saves checking the whole counter.
+! Starting anew from every place: right, but quadratic.
+# 3
+== Lab: What does this print?
+Interviewers love these six. You'll guess first, then run.
+```run Guess all six before you run. Then repair the first two so that they do what people expect.
+print("1.", end=" ")
+def add(x, seen=[]):
+    seen.append(x); return seen
+add(1); print(add(2))
+
+print("2.", [f() for f in [lambda: i for i in range(3)]])
+
+a = b = [1, 2]; b += [3]; print("3.", a, end="  ")
+a = b = (1, 2); b += (3,); print(a)
+
+gen = (x * x for x in range(4)); print("4.", 4 in gen, list(gen))
+
+print("5.", 0.1 + 0.2 == 0.3, round(2.5), round(3.5), -7 // 2, -7 % 3)
+
+try:
+    t = ([1],); t[0] += [2]
+except TypeError:
+    print("6. an error, and still", t)
+```
+1. Explain number 3 in one sentence with the word “same”.
+2. Why does number 4 lose 0, 1 and 4?
+3. Write a seventh one for a friend.
+> Don't learn them by heart. Learn the four ideas behind them: names, defaults, late binding, laziness.
+== Questions
+? `x = [[0] * 2] * 2; x[0][0] = 1` gives…
+* `[[1, 0], [1, 0]]`
+- `[[1, 0], [0, 0]]`
+- An error
+= Both rows are the same list.
+? `bool("False")` is…
+* True
+- False
+- An error
+= Every text that isn't empty counts as true.
+? `sorted` and `list.sort` differ in that…
+* `sort` changes the list and returns None
+- `sorted` is random
+- They're the same
+= `x = x.sort()` is a classic mistake.
+?? What's the difference between `is` and `==`?
++ == compares values | value, equal, content, same content
++ is asks for the same object | same object, identity, memory, None
+= `==` asks whether two things have equal values, `is` whether they're the very same object in memory. For None you use `is`. That small numbers seem to work with `is` is only because Python reuses them.
+@ easy oq-trace | Follow the Names | python, references
+Write `trace(commands)`: names point at lists. Commands: `("new", name, values)` makes a new list; `("same", a, b)` lets `a` point at the list of `b`; `("copy", a, b)`; `("add", name, value)` appends; `("plus", a, value)` means `a = a + [value]`, a new list. Return a dictionary of all names (sorted) with their values.
+def trace(commands):
+    names = {}
+    for what, a, b in commands:
+        if what == "new":
+            names[a] = list(b)
+        elif what == "same":
+            names[a] = names[b]
+        elif what == "copy":
+            names[a] = list(names[b])
+        elif what == "add":
+            names[a].append(b)
+        else:
+            names[a] = names[a] + [b]
+    return dict(sorted(names.items()))
+> trace([("new", "a", [1]), ("same", "b", "a"), ("add", "b", 2)]) :: Two names, one list
+> trace([("new", "a", [1]), ("same", "b", "a"), ("plus", "b", 2)]) :: Now b has its own
+--
+> trace([])
+> trace([("new", "x", []), ("copy", "y", "x"), ("same", "z", "y"), ("add", "z", 5), ("add", "x", 6), ("plus", "y", 7), ("add", "z", 8)])
+? Python's own lists behave just as needed. | “plus” makes a new list, “add” changes the old one.
+! Copying at “same”: then nothing surprising happens, unlike in real life.
+@ hard oq-scope | Where Does the Name Come From? | python, scope
+Functions lie inside each other. `scopes` is a list from the outermost (module) to the innermost; each is `{"sets": {name: value}, "global": [names], "nonlocal": [names]}`: the assignments run in this scope, from outside to inside. Write `look(scopes, name)`: assignments to a `global` name go to the module, to a `nonlocal` name to the nearest function scope outside (not the module) that has the name itself; everything else is local. Return the value seen by the innermost scope: first its own, then outwards; `"NameError"` if there's none. A `nonlocal` name without such a scope: return `"SyntaxError"`.
+def look(scopes, name):
+    tables = [{} for _ in scopes]
+    for i, s in enumerate(scopes):
+        for n, v in s["sets"].items():
+            if n in s.get("global", []):
+                tables[0][n] = v
+            elif n in s.get("nonlocal", []):
+                home = next((j for j in range(i - 1, 0, -1) if n in tables[j]), None)
+                if home is None:
+                    return "SyntaxError"
+                tables[home][n] = v
+            else:
+                tables[i][n] = v
+    if name in scopes[-1].get("global", []):
+        return tables[0].get(name, "NameError")
+    return next((t[name] for t in reversed(tables) if name in t), "NameError")
+> look([{"sets": {"x": 1}}, {"sets": {"x": 2}}, {"sets": {}}], "x") :: The nearest one outside
+> look([{"sets": {"x": 1}}, {"sets": {"y": 2}}, {"sets": {"x": 3}, "nonlocal": ["x"]}], "x") :: The module doesn't count for nonlocal
+--
+> look([{"sets": {}}], "q")
+> look([{"sets": {"x": 1}}, {"sets": {"x": 2}}, {"sets": {"x": 3}, "global": ["x"]}], "x")
+> look([{"sets": {"x": 1}}, {"sets": {"x": 2}}, {"sets": {"x": 9}, "nonlocal": ["x"]}, {"sets": {}}], "x")
+? One dictionary for each scope. | Look from the inside to the outside at the end.
+! Letting an assignment change the outer name without `nonlocal`: Python makes a new local one.
+# 4
+== Lab: Five moves, twice
+Filter, group, join, rank, reshape: once in pandas, once in SQL. You'll check that both agree.
+```run Add the customer's previous order amount in both. Which function do you need in each?
+import sqlite3
+import pandas as pd
+
+df = pd.DataFrame({"who": ["a", "a", "b", "b", "b", "c"], "day": [1, 3, 1, 2, 5, 4], "amount": [50, 80, 20, 90, 30, 70]})
+db = sqlite3.connect(":memory:"); df.to_sql("orders", db, index=False)
+def same(title, frame, query):
+    sql = pd.read_sql(query, db)
+    ok = frame.reset_index(drop=True).values.tolist() == sql.values.tolist()
+    print(f"{'same' if ok else 'DIFFERENT':10} {title}")
+same("each one's largest order", df.sort_values(["who", "amount"], ascending=[True, False]).drop_duplicates("who"),
+     "SELECT who, day, amount FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY who ORDER BY amount DESC) n FROM orders) WHERE n = 1 ORDER BY who")
+same("total above 100", df.groupby("who", as_index=False)["amount"].sum().query("amount > 100"),
+     "SELECT who, SUM(amount) FROM orders GROUP BY who HAVING SUM(amount) > 100 ORDER BY who")
+same("running total", df.assign(t=df.groupby("who")["amount"].cumsum())[["who", "day", "t"]],
+     "SELECT who, day, SUM(amount) OVER (PARTITION BY who ORDER BY day) FROM orders ORDER BY who, day")
+```
+1. Explain the first query from the inside out.
+2. In `groupby`, the key vanishes into the index. Which option prevents that?
+3. Second-highest amount: what if two are equal? Ask before you write.
+> Say the grain of your result aloud: “one row for each customer”.
+== Questions
+? “Customers who ordered in May but not in June” is…
+* An anti-join
+- A cross join
+- A pivot
+= LEFT JOIN with NULL, NOT EXISTS, or `isin` with `~`.
+? The median in SQL without a function needs…
+* Row numbers and the count
+- AVG
+- MAX
+= Take the middle one or two rows.
+? `df.merge(...)` changed the order and the number of rows. You check first…
+* Whether the key is unique on the right
+- The version of pandas
+- The colour
+= `df["key"].is_unique` takes a second.
+?? In an interview your query gives a wrong number and you don't see why. What do you do?
++ Go back to a small piece and look at rows | small, step, piece, rows, look, simplify, inner
++ Say aloud what you expect and check it | aloud, expect, check, count, compare, say
+= I say what I expected, run only the innermost part and look at a few rows. Then I add one step after the other and count rows each time, until a number surprises me. Usually it's a join that doubles rows or a NULL.
+@ easy ps-second | The Second-Highest | sql, ranking
+Write `second(rows)`: `rows` is a list of `(department, name, salary)`. Return for each department (sorted) the names (sorted) with the second-highest *different* salary: `[department, salary, names]`. Leave out departments with only one salary.
+def second(rows):
+    out = []
+    for d in sorted({r[0] for r in rows}):
+        pay = sorted({s for e, _, s in rows if e == d}, reverse=True)
+        if len(pay) > 1:
+            out.append([d, pay[1], sorted(n for e, n, s in rows if e == d and s == pay[1])])
+    return out
+> second([("it", "a", 90), ("it", "b", 90), ("it", "c", 70), ("hr", "d", 50)]) :: Two share the first place
+> second([]) :: Nobody
+--
+> second([("x", "p", 1), ("x", "q", 2), ("x", "r", 1)])
+> second([("b", "z", 5), ("a", "y", 3), ("b", "w", 6), ("a", "v", 4), ("a", "u", 4)])
+? Different salaries first: a set. | DENSE_RANK = 2 does the same in SQL.
+! Taking the second row: with a tie at the top that's the highest again.
+@ hard ps-overlap | Who Was There Together? | sql, self-join
+`stays` is a list of `(guest, room, from, to)`: the night of `to` isn't slept. Write `met(stays)`: for each pair of different guests who were in the same room for at least one same night: `[guest a, guest b, nights together]`, with `a < b` by name, nights added over all their stays, each night counted once for a room; sorted by nights (most first), then names.
+def met(stays):
+    nights = {}
+    for guest, room, a, b in stays:
+        nights.setdefault(guest, set()).update((room, n) for n in range(a, b))
+    names, out = sorted(nights), []
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            both = len(nights[a] & nights[b])
+            if both:
+                out.append([a, b, both])
+    return sorted(out, key=lambda r: (-r[2], r[0], r[1]))
+> met([("asha", 1, 1, 5), ("ravi", 1, 3, 8), ("zoya", 1, 5, 6)]) :: Two pairs met
+> met([("a", 1, 1, 3), ("b", 1, 3, 5)]) :: One left as the other came
+--
+> met([])
+> met([("x", 1, 0, 4), ("x", 1, 2, 6), ("y", 1, 3, 5), ("y", 2, 3, 5), ("z", 2, 4, 9), ("x", 2, 4, 5)])
+? Turn stays into sets of (room, night). | In SQL it's a self-join: a.from < b.to and b.from < a.to.
+! Forgetting that a pair may meet in several stays.
+# 5
+== Lab: From memory, in twenty minutes
+k-nearest neighbours, k-means, a tree's question: you'll write them small and check them against scikit-learn.
+```run Close this and write `kmeans` again from memory. How many minutes did you need?
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.neighbors import KNeighborsClassifier
+
+rng = np.random.default_rng(1)
+X = np.r_[rng.normal(0, 1, (60, 2)), rng.normal(4, 1, (60, 2))]; y = np.repeat([0, 1], 60)
+def knn(X, y, new, k):
+    far = ((new[:, None] - X[None]) ** 2).sum(-1)
+    return np.array([np.bincount(y[row]).argmax() for row in np.argsort(far, 1)[:, :k]])
+def kmeans(X, centres, rounds=50):
+    for _ in range(rounds):
+        who = ((X[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
+        new = np.array([X[who == j].mean(0) if (who == j).any() else centres[j] for j in range(len(centres))])
+        if np.allclose(new, centres): break
+        centres = new
+    return centres, who
+new = rng.normal(2, 2, (200, 2))
+print("neighbours agree:", (knn(X, y, new, 5) == KNeighborsClassifier(5).fit(X, y).predict(new)).mean())
+mine = kmeans(X, X[[0, 60]].copy())[0]
+print("centres agree:   ", np.allclose(mine, KMeans(2, init=X[[0, 60]], n_init=1).fit(X).cluster_centers_, atol=1e-3))
+```
+1. Explain the shapes in `new[:, None] - X[None]`.
+2. A group is empty in k-means. What do you do, and what do you say?
+3. How would you test your own code without scikit-learn?
+> Write the simplest version, test it on four points you can check by hand, then improve.
+== Questions
+? “Implement logistic regression” in an interview means at least…
+* Sigmoid, loss, gradient, a loop
+- A network
+- Importing it
+= Then talk about scaling, regularisation and when to stop.
+? Your vectorised kNN needs 8 GB for 100,000 × 100,000. You say…
+* I'd work in batches
+- It's fine
+- Loops are better
+= Each batch makes one block of distances.
+? The first thing to ask before writing k-means is…
+* How to begin, and when to stop
+- The colour of the plot
+- Nothing
+= Starting points and stopping rule change the result.
+?? The interviewer says your code has a bug, but not where. How do you look for it?
++ A tiny example by hand | small, example, hand, tiny, trace, print
++ Check shapes and edge cases step by step | shape, step, edge, assert, line, empty, type
+= I take an example with two or three rows whose result I can work out by hand and go through the code line by line, saying what each variable holds. I check the shapes, then edge cases such as an empty group or equal values.
+@ easy fs-vote | Neighbours Vote | knn, voting
+Write `vote(distances, labels, k)`: choose the `k` smallest distances (ties by place). Each neighbour's vote counts `1 / (distance + 1e-9)`. Return the label with the largest sum; ties for the smaller label.
+def vote(distances, labels, k):
+    near = sorted(range(len(labels)), key=lambda i: (distances[i], i))[:k]
+    score = {}
+    for i in near:
+        score[labels[i]] = score.get(labels[i], 0) + 1 / (distances[i] + 1e-9)
+    return min(score, key=lambda l: (-round(score[l], 6), l))
+> vote([0.1, 1, 1], ["a", "b", "b"], 3) :: One very close neighbour beats two
+> vote([1, 1, 1], ["a", "b", "b"], 3) :: All equally far
+--
+> vote([5, 4], ["x", "y"], 1)
+> vote([2, 2, 1, 1], ["q", "p", "q", "p"], 4)
+? Find the nearest first. | The small number saves you from dividing by zero.
+! Letting far neighbours count as much as near ones.
+@ hard fs-tree | A Whole Tree in One Function | decision trees, recursion
+Write `tree(X, y, depth)`: labels are 0 and 1. A node becomes a leaf if all labels are equal or `depth` is 0: return the share of ones, rounded to 3 digits. Otherwise try every column and every threshold halfway between neighbouring different values; choose the split with the smallest weighted Gini impurity (ties: smaller column, then smaller threshold). If there's no split, it's a leaf. Return `[column, threshold, left, right]`, where left holds the rows with `x <= threshold`.
+def tree(X, y, depth):
+    leaf = round(sum(y) / len(y), 3)
+    if depth == 0 or len(set(y)) == 1:
+        return leaf
+    def gini(v):
+        p = sum(v) / len(v)
+        return 2 * p * (1 - p) * len(v)
+    best = None
+    for c in range(len(X[0])):
+        values = sorted({r[c] for r in X})
+        for a, b in zip(values, values[1:]):
+            t = (a + b) / 2
+            left = [l for r, l in zip(X, y) if r[c] <= t]
+            right = [l for r, l in zip(X, y) if r[c] > t]
+            key = (round(gini(left) + gini(right), 9), c, t)
+            if best is None or key < best:
+                best = key
+    if best is None:
+        return leaf
+    _, c, t = best
+    side = lambda keep: ([r for r in X if keep(r)], [l for r, l in zip(X, y) if keep(r)])
+    return [c, t, tree(*side(lambda r: r[c] <= t), depth - 1), tree(*side(lambda r: r[c] > t), depth - 1)]
+> tree([[1], [2], [8], [9]], [0, 0, 1, 1], 3) :: One question is enough
+> tree([[5], [5]], [0, 1], 3) :: Nothing to ask
+--
+> tree([[1, 0], [2, 1], [3, 0], [4, 1]], [0, 1, 0, 1], 2)
+> tree([[1], [2], [3], [4]], [0, 1, 0, 1], 1)
+> tree([[1, 5], [1, 7], [2, 5], [2, 7]], [0, 1, 1, 0], 2)
+? Write the leaf first, then the search for the best question, then call yourself for both sides. | A tuple as key settles all ties.
+! Forgetting a limit on the depth: the tree then learns everything by heart.
+# 6
+== Lab: Small pieces, checked
+Batch norm, dropout, a network with its way back. You'll check slopes without a library.
+```run Break the backward pass: forget the `h > 0`. Which line of the output shows it?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(0, 1, (8, 3)), rng.integers(0, 2, 8)
+W1, W2 = rng.normal(0, 0.5, (3, 5)), rng.normal(0, 0.5, (5, 2))
+def forward(W1, W2):
+    h = X @ W1; a = np.maximum(0, h); s = a @ W2
+    p = np.exp(s - s.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+    return -np.log(p[np.arange(8), y]).mean(), (h, a, p)
+def backward(cache, W2):
+    h, a, p = cache
+    d = p.copy(); d[np.arange(8), y] -= 1; d /= 8
+    return X.T @ ((d @ W2.T) * (h > 0)), a.T @ d
+loss, cache = forward(W1, W2)
+g1, g2 = backward(cache, W2)
+def measured(W, which, e=1e-5):
+    out = np.zeros_like(W)
+    for i in np.ndindex(W.shape):
+        up, down = W.copy(), W.copy(); up[i] += e; down[i] -= e
+        out[i] = (forward(*( (up, W2) if which == 1 else (W1, up)))[0] - forward(*((down, W2) if which == 1 else (W1, down)))[0]) / (2 * e)
+    return out
+print(f"loss {loss:.3f}; W1 off by {np.abs(g1 - measured(W1, 1)).max():.1e}, W2 off by {np.abs(g2 - measured(W2, 2)).max():.1e}")
+for _ in range(500):
+    g1, g2 = backward(forward(W1, W2)[1], W2); W1 -= 0.5 * g1; W2 -= 0.5 * g2
+print("after 500 steps:", round(forward(W1, W2)[0], 4))
+```
+1. Write the shapes beside every line of `backward`.
+2. Where does the 8 come from, and what if you forget it?
+3. Batch norm behaves differently in training and in use. How does your code know which it is?
+> Shapes first, then a slope check, then training. In this order you never search for long.
+== Questions
+? The gradient of softmax with cross-entropy for the scores is…
+* p − target
+- target − 1
+- p · target
+= The nicest formula in deep learning.
+? In use, batch norm takes…
+* Averages collected during training
+- The mean of the present batch
+- Zeros
+= So the answer for one row doesn't depend on its neighbours.
+? You're asked for “attention in NumPy”. You begin with…
+* The shapes of Q, K and V
+- The optimizer
+- Positional encoding
+= Then scores, mask, softmax, sum.
+?? What shows an interviewer that you understand backpropagation and didn't learn it by heart?
++ Derive a step from the chain rule and shapes | derive, chain, shape, why, each step, local
++ Check it, and know what happens in special cases | check, numerical, special, dead, vanish, shared, bias
+= I can derive each line from the chain rule and see from the shapes whether it can be right, instead of reciting it. I check slopes with small changes, and I can say what happens in special cases, such as a dead ReLU or a weight that's used twice.
+@ medium dls-batchnorm | Batch Norm, in Both Modes | batch norm, inference
+Write `batchnorm(batches, new, momentum, eps)`: one column only. Start with a running mean of 0 and a running variance of 1. For each batch (list of numbers) work out mean and variance (divide by n); outputs are `(x - mean) / √(var + eps)`; then `running = (1 - momentum) · running + momentum · batch value` for both. Return `[outputs of the last batch, output for the number `new` with the running values]`, rounded to 4 digits.
+import math
+
+def batchnorm(batches, new, momentum, eps):
+    rm, rv, out = 0.0, 1.0, []
+    for b in batches:
+        m = sum(b) / len(b)
+        v = sum((x - m) ** 2 for x in b) / len(b)
+        out = [round((x - m) / math.sqrt(v + eps), 4) + 0.0 for x in b]
+        rm, rv = (1 - momentum) * rm + momentum * m, (1 - momentum) * rv + momentum * v
+    return [out, round((new - rm) / math.sqrt(rv + eps), 4) + 0.0]
+> batchnorm([[1, 3]], 2, 1.0, 0) :: The running values are just those of the batch
+> batchnorm([[1, 3], [10, 30]], 2, 0.1, 1e-5) :: They follow slowly
+--
+> batchnorm([], 5, 0.1, 0)
+> batchnorm([[4, 4], [0, 2, 4]], 1, 0.5, 0.01)
+? In training: the batch's own values. In use: the running ones. | Update them after each batch.
+! Using the batch's mean for a single new number: it always becomes 0.
+@ hard dls-conv | A Convolution, and Back | convolution, backpropagation
+Write `conv_back(picture, kernel, out_slope)`: the output of a “valid” convolution (no flipping) is `o[y][x] = Σ picture[y+i][x+j] · kernel[i][j]`. `out_slope` holds the slope of the loss for each output. Return `[slope for the kernel, slope for the picture]`: `dK[i][j] = Σ out_slope[y][x] · picture[y+i][x+j]` and `dP[y+i][x+j] += out_slope[y][x] · kernel[i][j]`.
+def conv_back(picture, kernel, out_slope):
+    kh, kw = len(kernel), len(kernel[0])
+    dK = [[0] * kw for _ in range(kh)]
+    dP = [[0] * len(picture[0]) for _ in picture]
+    for y, row in enumerate(out_slope):
+        for x, s in enumerate(row):
+            for i in range(kh):
+                for j in range(kw):
+                    dK[i][j] += s * picture[y + i][x + j]
+                    dP[y + i][x + j] += s * kernel[i][j]
+    return [dK, dP]
+> conv_back([[1, 2], [3, 4]], [[1, 0], [0, 1]], [[1]]) :: One output: the picture is the kernel's slope
+> conv_back([[1, 2, 3]], [[1, -1]], [[1, 1]]) :: The middle pixel is used twice
+--
+> conv_back([[5]], [[2]], [[3]])
+> conv_back([[1, 0, 2], [0, 1, 1], [3, 1, 0]], [[1, 2], [0, 1]], [[1, -1], [2, 0]])
+? Go through the outputs and share out each one's slope. | Whatever was used several times collects several parts.
+! Overwriting instead of adding.
+# 7
+== Lab: Eight mistakes, one loop
+This loop runs without an error and learns nothing. You'll repair it one mistake at a time.
+```run There are four mistakes. Repair one, run, look at the loss, repair the next.
+import numpy as np
+
+rng = np.random.default_rng(0)
+X = rng.normal(0, 1, (400, 4)) * [1, 1, 1, 100]
+y = (X[:, 0] - X[:, 1] > 0).astype(int)
+mean, spread = X.mean(0), X.std(0)
+w, b, grad = np.zeros(4), 0.0, np.zeros(4)
+sigmoid = lambda z: 1 / (1 + np.exp(-np.clip(z, -30, 30)))
+order = rng.permutation(400)
+for epoch in range(1, 6):
+    for i in range(0, 400, 40):
+        rows = order[i:i + 40]
+        x, t = X[rows], y[order[::-1]][i:i + 40]              # the inputs … and their labels?
+        p = sigmoid(x @ w + b)
+        grad += x.T @ (p - t) / 40                            # for ever more?
+        w += 0.3 * grad                                       # which way is down?
+        b -= 0.3 * (p - t).mean()
+    p = sigmoid(X @ w + b).clip(1e-7, 1 - 1e-7)
+    print(f"epoch {epoch}: loss {-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean():.3f}, right {np.mean((p > 0.5) == y):.0%}")
+```
+1. Write a list of the four, in the order in which you found them.
+2. Which one check would have found the wrong labels in ten seconds?
+3. In PyTorch, which of these four would have another name?
+> Say what you check and why. The search is what they want to see, not the answer.
+== Questions
+? The loss is exactly 0.693 and doesn't move. Two classes. Likely…
+* The weights never change
+- It's perfect
+- Too many epochs
+= Slopes are zero, or the optimizer holds other weights.
+? `optimizer.step()` before `loss.backward()`…
+* Uses the slopes of the step before
+- Is an error
+- Is faster
+= It nearly works, which makes it hard to find.
+? CrossEntropyLoss in PyTorch wants…
+* Raw scores, not softmax
+- Shares
+- One-hot labels always
+= Applying softmax twice makes learning slow and flat.
+?? You get ten minutes to debug a stranger's training code. In which order do you look?
++ Data and labels first, then loss and step order | data, labels, input, first, loss, step, order, shapes
++ Overfit a few rows, change one thing at a time | overfit, few, small, one thing, one change, check
+= First I look at a batch as it enters the model, with its labels. Then I check the first loss against chance and try to learn ten rows by heart. If that fails, I read the loop: zeroing, forward, loss, backward, step, train and eval mode. I change one thing at a time and say what I expect.
+@ easy fx-order | The Five Lines in the Right Order | training, debugging
+Write `check(lines)`: the calls of one training step, in order, out of `"zero"`, `"forward"`, `"loss"`, `"backward"`, `"step"`. Return a sorted list of problems: `"missing X"`; `"step before backward"`; `"zero between backward and step"`; `"loss before forward"`; `"backward before loss"`. Only the first occurrence of each counts.
+def check(lines):
+    at = {}
+    for i, l in enumerate(lines):
+        at.setdefault(l, i)
+    out = [f"missing {n}" for n in ("zero", "forward", "loss", "backward", "step") if n not in at]
+    before = lambda a, b: a in at and b in at and at[a] < at[b]
+    if before("step", "backward"):
+        out.append("step before backward")
+    if before("backward", "zero") and before("zero", "step"):
+        out.append("zero between backward and step")
+    if before("loss", "forward"):
+        out.append("loss before forward")
+    if before("backward", "loss"):
+        out.append("backward before loss")
+    return sorted(out)
+> check(["forward", "loss", "backward", "zero", "step"]) :: The slopes are thrown away just before they're used
+> check(["zero", "forward", "loss", "backward", "step"]) :: As it should be
+--
+> check([])
+> check(["step", "forward", "backward", "loss"])
+> check(["forward", "loss", "backward", "step", "zero"])
+? Remember the first place of each. | Zeroing may stand at the start or at the very end.
+! Believing that no error message means no error.
+@ hard fx-diagnose | What's Wrong With This Run? | training, diagnosis
+`run` has `losses` (one for each step), `grads` (gradient sizes), `classes`, `train` and `valid` (final accuracies). Write `diagnose(run)`: return the first that applies: `"nan: lower the rate or check logarithms"` if a loss isn't finite; `"weights don't change"` if all gradients are 0; `"labels or inputs mixed up"` if the mean of the last quarter (rounded up) of the losses is within 5% of `ln(classes)`; `"exploding: clip or lower the rate"` if the last gradient is more than 100 times the median; `"memorising: more data or regularise"` if `train - valid > 0.15`; `"keep training"` if the last loss is below 90% of the loss at three quarters of the run (place `3 · n // 4`); otherwise `"looks fine"`. Only the first word before the colon is returned, or the whole text if there's none.
+import math
+
+def diagnose(run):
+    L, G = run["losses"], run["grads"]
+    last = L[-math.ceil(len(L) / 4):]
+    chance = math.log(run["classes"])
+    middle = sorted(G)[len(G) // 2]
+    if not all(math.isfinite(l) for l in L):
+        out = "nan: lower the rate or check logarithms"
+    elif not any(G):
+        out = "weights don't change"
+    elif abs(sum(last) / len(last) - chance) <= 0.05 * chance:
+        out = "labels or inputs mixed up"
+    elif G[-1] > 100 * middle:
+        out = "exploding: clip or lower the rate"
+    elif run["train"] - run["valid"] > 0.15:
+        out = "memorising: more data or regularise"
+    elif L[-1] < 0.9 * L[3 * len(L) // 4]:
+        out = "keep training"
+    else:
+        out = "looks fine"
+    return out.split(":")[0]
+> diagnose({"losses": [2.3, 2.3, 2.31, 2.3], "grads": [1, 1, 1, 1], "classes": 10, "train": 0.1, "valid": 0.1}) :: It never leaves chance
+> diagnose({"losses": [2.3, 1, 0.3, 0.05], "grads": [1, 1, 1, 1], "classes": 10, "train": 0.99, "valid": 0.7}) :: Learned by heart
+--
+> diagnose({"losses": [1, 2, float("nan")], "grads": [1, 2, 3], "classes": 2, "train": 0.5, "valid": 0.5})
+> diagnose({"losses": [2, 1.5, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7], "grads": [1] * 7 + [500], "classes": 10, "train": 0.8, "valid": 0.78})
+> diagnose({"losses": [2, 1.5, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7], "grads": [1] * 8, "classes": 10, "train": 0.8, "valid": 0.78})
+? The order of the rules is the order of the text. | Two of them need a small calculation first.
+! Looking at accuracy first: the loss shows trouble much earlier.
+# 8
+== Lab: Small tools around a model
+Token counting, cutting, streaming, caching: tiny functions that every LLM app needs. You'll test three.
+```run Feed the stream one letter at a time. Does the reader still work?
+import json, time
+
+def cut(text, most, tail="…"):
+    words, out = text.split(), []
+    for w in words:
+        if len(" ".join([*out, w])) + len(tail) > most:
+            return " ".join(out) + tail
+        out.append(w)
+    return " ".join(out)
+def read_stream(pieces):
+    wait = ""
+    for p in pieces:
+        wait += p
+        while "\n\n" in wait:
+            event, wait = wait.split("\n\n", 1)
+            data = event.removeprefix("data: ")
+            if data == "[DONE]": return
+            yield json.loads(data)["t"]
+def remember(seconds, clock=time.monotonic):
+    kept = {}
+    def ask(prompt, call):
+        now = clock()
+        if prompt in kept and now - kept[prompt][0] < seconds:
+            return kept[prompt][1], "from memory"
+        kept[prompt] = (now, call(prompt)); return kept[prompt][1], "asked"
+    return ask
+print(cut("The gate closes at half past nine in the evening", 30))
+print("".join(read_stream(['data: {"t": "Hel', 'lo"}\n\ndata: {"t": " you"}\n', "\ndata: [DONE]\n\n"])))
+ask = remember(60)
+print(ask("hi", str.upper), ask("hi", str.upper))
+```
+1. Why does `read_stream` need `wait`?
+2. The cache never forgets old entries. How do you limit it?
+3. Why does `remember` take the clock as an argument?
+> Interviewers care about such small functions, because that's most of the daily work.
+== Questions
+? Counting tokens with `len(text) / 4` is…
+* A rough guess for English, poor for Hindi or code
+- Exact
+- Forbidden
+= Use the model's own tokenizer when it matters.
+? A stream breaks off in the middle. The app should…
+* Keep what came and offer to go on
+- Delete everything
+- Show nothing
+= Say clearly that it's incomplete.
+? Many calls at once: you limit them with…
+* A semaphore
+- More threads
+- sleep(1) after each
+= At most so many are on the way at the same time.
+?? Write down what a good wrapper around a model call does.
++ Time limit, retries, errors | timeout, retry, error, backoff, limit
++ Logs, cost, checked output | log, cost, token, validate, cache, version, check
+= It sets a time limit, tries again with growing pauses for failures that can pass, and turns the rest into clear errors. It logs version, tokens, cost and time without private data, checks the form of the answer, and can use a cache or a second model.
+@ easy lu-cut | Cut in the Middle | text, tokens
+Write `middle(words, most, mark)`: `words` is a list. If there are at most `most`, return them all. Otherwise keep words from the start and the end with `mark` between them, `most` items in all with the mark; the start gets one more if it isn't even.
+def middle(words, most, mark):
+    if len(words) <= most:
+        return words
+    keep = most - 1
+    end = keep // 2
+    return words[: keep - end] + [mark] + words[len(words) - end:]
+> middle(["a", "b", "c", "d", "e", "f"], 4, "…") :: Two from the start, one from the end
+> middle(["a", "b"], 5, "…") :: Short enough
+--
+> middle(["a", "b", "c"], 1, "…")
+> middle(list("abcdefghij"), 6, "#")
+? The mark takes one place. | `words[-0:]` would be everything: count from the front.
+! Cutting off the end, where error messages usually stand.
+# 9
+== Lab: An agent in sixty minutes
+The machine-coding round: a loop, two tools, a limit, a log. You'll see how small it can be.
+```run Add a tool `days(category)`. How many places in the code must change? If more than one, improve it.
+import json
+
+tools = {}
+def tool(f):
+    tools[f.__name__] = f; return f
+@tool
+def price(item: str) -> int:
+    """Price of an item in rupees"""
+    return {"tea": 40, "rusk": 30}[item]
+@tool
+def add(a: float, b: float) -> float:
+    """Add two numbers"""
+    return a + b
+def model(messages):                                     # a script in place of the real model
+    done = [m for m in messages if m["role"] == "tool"]
+    plan = [("price", {"item": "tea"}), ("price", {"item": "cake"}), ("price", {"item": "rusk"}), ("add", {"a": 40, "b": 30})]
+    return {"call": plan[len(done)]} if len(done) < len(plan) else {"text": "Tea and rusk cost ₹70. I don't know a cake."}
+def run(question, limit=8):
+    messages = [{"role": "user", "content": question}]
+    for step in range(1, limit + 1):
+        reply = model(messages)
+        if "text" in reply:
+            return reply["text"]
+        name, args = reply["call"]
+        try:
+            result = tools[name](**args)
+        except Exception as problem:
+            result = f"error: {type(problem).__name__} {problem}"
+        print(f"  {step}. {name}({json.dumps(args)}) -> {result}")
+        messages.append({"role": "tool", "content": str(result)})
+    return "I had to stop."
+print(run("What do tea, a cake and rusk cost?"))
+```
+1. The cake isn't there, and the program goes on. Which line makes that possible?
+2. How would you test this without a real model?
+3. Ten minutes are left. Which of these do you do: a nicer output, tests, a second model?
+> Something small that runs beats something large that nearly runs.
+== Questions
+? What do reviewers look at first in such a round?
+* Does it run, and can they follow it
+- Number of files
+- Comments in every line
+= Then error handling, tests and how you explain it.
+? A clean way to swap the real model for a fake one is…
+* Passing it in as a function or object
+- Editing the code each time
+- A global variable
+= Then tests are quick and cost nothing.
+? You notice a design mistake after 40 minutes. You…
+* Say it, note how you'd change it, and finish what runs
+- Start again
+- Hide it
+= Showing judgment is part of the round.
+?? How do you spend sixty minutes in a machine-coding round?
++ Clarify and plan briefly, then a running core | clarify, ask, plan, core, first, minutes, simple
++ Errors, tests and a summary at the end | error, test, edge, summary, explain, trade-off, left
+= Five minutes to ask and to write down the parts. Then the smallest version that runs from end to end by minute twenty-five. After that errors, limits and a few tests, and the last ten minutes for tidying up and saying what I'd do with more time.
+@ easy ma-registry | A Table of Tools | agents, registry
+Write `call_all(tools, calls)`: `tools` maps a name to a function, `calls` is a list of `(name, args dictionary)`. Return a list of results as texts: `str(result)`, `"error: unknown tool x"`, or `"error: "` and the name of the exception.
+def call_all(tools, calls):
+    out = []
+    for name, args in calls:
+        if name not in tools:
+            out.append(f"error: unknown tool {name}")
+            continue
+        try:
+            out.append(str(tools[name](**args)))
+        except Exception as problem:
+            out.append(f"error: {type(problem).__name__}")
+    return out
+> call_all({"add": lambda a, b: a + b}, [("add", {"a": 1, "b": 2}), ("sub", {}), ("add", {"a": 1})]) :: One works, two fail in different ways
+> call_all({}, []) :: Nothing to do
+--
+> call_all({"div": lambda a, b: a / b}, [("div", {"a": 1, "b": 0}), ("div", {"a": 1, "b": 4})])
+> call_all({"low": lambda t: t.lower()}, [("low", {"t": "ABC"}), ("low", {"t": 5})])
+? `f(**args)` passes a dictionary as named values. | Catch errors around the call only.
+! Letting one failing tool end the whole agent.
+@ medium ma-planner | Run a Plan With Holes | agents, planning
+`steps` is a list of `(id, tool, args)`, where an argument may be `"#id"` for the result of an earlier step. Write `run_plan(steps, tools)`: carry out the steps in order. If a step fails (unknown tool, any exception), its result is missing; steps that need it are skipped. Return `[dictionary of results, list of failed ids, list of skipped ids]`.
+def run_plan(steps, tools):
+    done, failed, skipped = {}, [], []
+    for i, name, args in steps:
+        needs = [a[1:] for a in args if isinstance(a, str) and a.startswith("#")]
+        if any(n not in done for n in needs):
+            skipped.append(i)
+            continue
+        real = [done[a[1:]] if isinstance(a, str) and a.startswith("#") else a for a in args]
+        try:
+            done[i] = tools[name](*real)
+        except Exception:
+            failed.append(i)
+    return [done, failed, skipped]
+> run_plan([("1", "price", ["tea"]), ("2", "price", ["cake"]), ("3", "add", ["#1", 5]), ("4", "add", ["#1", "#2"])], {"price": lambda x: {"tea": 40}[x], "add": lambda a, b: a + b}) :: What can go on does go on
+> run_plan([], {}) :: An empty plan
+--
+> run_plan([("a", "nope", []), ("b", "id", ["#a"]), ("c", "id", ["#b"]), ("d", "id", [7])], {"id": lambda x: x})
+> run_plan([("x", "up", ["hi"]), ("y", "join", ["#x", "#x"])], {"up": str.upper, "join": lambda a, b: a + b})
+? First look whether everything it needs is there. | Then replace the marks by results.
+! Stopping everything at the first failure.
+# 10
+== Lab: Think aloud
+You'll practise with a timer: understand, example, plan, code, test. And you'll keep a record of rounds.
+```run Fill in your own last five practice rounds. Which part costs you most points?
+parts = ["understand", "plan", "code", "test", "explain"]
+rounds = [("two sum", 25, [3, 2, 3, 1, 2]), ("k-means", 40, [3, 3, 2, 1, 2]), ("SQL cohorts", 35, [2, 2, 2, 2, 3]), ("design a feed", 45, [2, 3, 3, 1, 2])]
+print(f"{'round':16}{'min':>4}  " + " ".join(f"{p:>10}" for p in parts))
+for name, minutes, points in rounds:
+    print(f"{name:16}{minutes:4}  " + " ".join(f"{'●' * p:>10}" for p in points))
+mean = {p: sum(r[2][i] for r in rounds) / len(rounds) for i, p in enumerate(parts)}
+weak = min(mean, key=mean.get)
+print(f"\nweakest: {weak} ({mean[weak]:.1f} of 3)")
+print({"understand": "Repeat the task in your own words and ask two questions.", "plan": "Write three lines before the first code.",
+       "code": "Type ten small functions from memory this week.", "test": "Say three edge cases aloud before you say 'done'.", "explain": "Record yourself for five minutes and listen."}[weak])
+```
+1. Record one round with your phone. How long are you silent?
+2. The interviewer gives a hint. What does that mean, and what do you do with it?
+3. Write your answer to “What was your hardest bug?” in five sentences.
+> An interview shows how you work, not only what you know. So let them see it.
+== Questions
+? You don't know the answer to a question. Best is…
+* Say so, and say how you'd find out
+- Invent something
+- Silence
+= Then think aloud with what you do know.
+? After writing the code, before saying “done”, you…
+* Go through a small example and the edge cases
+- Smile
+- Delete comments
+= Finding your own bug makes a good impression.
+? A good question to ask at the end is…
+* “What does the first month look like for someone new?”
+- “How did I do?”
+- None
+= Ask what you'd really like to know.
+?? You were turned down after a final round. What do you do with it?
++ Write down what was asked and where you struggled | write, note, record, questions, struggled, weak
++ Practise that, ask for feedback and go on | practise, feedback, ask, next, apply, continue
+= On the same day I write down the questions and where I got stuck, because I'd forget it soon. I thank them and ask politely for feedback. Then I practise exactly those weak points for two weeks and keep applying, because one no says little.
+@ easy it-hints | Ask, Don't Guess | interviews, clarifying
+Write `missing(task, asked)`: `task` maps a topic (such as `"input size"`) to the answer or `None` if it's unclear. `asked` is a list of topics you asked about. Return `[unclear topics you didn't ask about, topics you asked although they were clear or not part of the task]`, the first sorted, the second in the order asked, without repeats.
+def missing(task, asked):
+    unclear = sorted(t for t, v in task.items() if v is None and t not in asked)
+    wasted = [t for t in dict.fromkeys(asked) if task.get(t) is not None or t not in task]
+    return [unclear, wasted]
+> missing({"size": None, "sorted": "yes", "empty input": None}, ["size", "sorted"]) :: One forgotten, one already told
+> missing({"size": "small"}, []) :: All was clear
+--
+> missing({}, ["salary", "salary"])
+> missing({"b": None, "a": None, "c": 0}, ["c", "b", "c"])
+? An answer of 0 or “no” is an answer. | `dict.fromkeys` removes repeats and keeps the order.
+! Beginning to code while two things are still open.
+@ hard it-spaced | What Should I Repeat Today? | learning, scheduling
+For each topic you have a list of reviews `(day, mark)` with marks 0 to 3, in order. The gap begins at 1 day. After a review with mark 3 the gap becomes `ceil(gap · 2.5)`, with 2 `ceil(gap · 1.5)`, with 1 it stays, with 0 it goes back to 1. The next review is due on `last day + gap`. Write `today(topics, now, most)`: the topics due on or before `now`, the most overdue first in relation to their gap (`(now - due) / gap`), ties by name; topics never reviewed come last, by name. Return at most `most`.
+import math
+
+def today(topics, now, most):
+    due, new = [], []
+    for name, reviews in topics.items():
+        if not reviews:
+            new.append(name)
+            continue
+        gap = 1
+        for _, mark in reviews:
+            gap = [1, gap, math.ceil(gap * 1.5), math.ceil(gap * 2.5)][mark]
+        when = reviews[-1][0] + gap
+        if when <= now:
+            due.append((-(now - when) / gap, name))
+    return ([n for _, n in sorted(due)] + sorted(new))[:most]
+> today({"trees": [(1, 3)], "joins": [(1, 0)], "heaps": []}, 5, 5) :: Joins were hard and are waiting longest
+> today({"trees": [(4, 3), (7, 3)]}, 9, 5) :: Known well: not today
+--
+> today({}, 1, 3)
+> today({"a": [(0, 2), (2, 2)], "b": [(0, 1), (1, 1), (2, 1)], "c": [], "d": [(0, 3), (3, 3), (11, 0)]}, 12, 3)
+? Work out the gap by going through the reviews. | Being two days late matters more for a gap of 1 than for one of 20.
+! Repeating what you like instead of what's due.

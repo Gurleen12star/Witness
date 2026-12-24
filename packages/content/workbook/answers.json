@@ -237,6 +237,26 @@
    "run([\"aa\", \"b\", \"cccc\", \"ddd\"], [(\"long\", \"must\", lambda a: len(a) > 1), (\"short\", \"should\", lambda a: len(a) < 4), (\"even\", \"should\", lambda a: len(a) % 2 == 0)])": "{'passed': 0.75, 'score': 0.667, 'worst': ['even', 2]}"
   }
  },
+ "cd-calc": {
+  "code": "def calc(text):\n    t, at = text.replace(\" \", \"\"), 0\n    def number():\n        nonlocal at\n        if t[at] == \"-\":\n            at += 1\n            return -number()\n        if t[at] == \"(\":\n            at += 1\n            v = total()\n            at += 1\n            return v\n        start = at\n        while at < len(t) and t[at].isdigit():\n            at += 1\n        return int(t[start:at])\n    def product():\n        nonlocal at\n        v = number()\n        while at < len(t) and t[at] == \"*\":\n            at += 1\n            v *= number()\n        return v\n    def total():\n        nonlocal at\n        v = product()\n        while at < len(t) and t[at] in \"+-\":\n            sign = 1 if t[at] == \"+\" else -1\n            at += 1\n            v += sign * product()\n        return v\n    return total()\n",
+  "answers": {
+   "calc(\"2 + 3 * 4\")": "14",
+   "calc(\"2*-(1+1)\")": "-4",
+   "calc(\"7\")": "7",
+   "calc(\"(1+2)*(3-10)-4*2\")": "-29",
+   "calc(\"10-3-2\")": "5"
+  }
+ },
+ "cd-window": {
+  "code": "from collections import Counter\n\ndef shortest(text, need):\n    want, missing = Counter(need), len(need)\n    if not need:\n        return \"\"\n    best, start = \"\", 0\n    for end, c in enumerate(text):\n        missing -= want[c] > 0\n        want[c] -= 1\n        while not missing:\n            if not best or end - start + 1 < len(best):\n                best = text[start:end + 1]\n            want[text[start]] += 1\n            missing += want[text[start]] > 0\n            start += 1\n    return best\n",
+  "answers": {
+   "shortest(\"machinelearning\", \"nge\")": "'earning'",
+   "shortest(\"aab\", \"aabb\")": "''",
+   "shortest(\"\", \"a\")": "''",
+   "shortest(\"abcabdebac\", \"cad\")": "'cabd'",
+   "shortest(\"aaflslflsldkalskaaa\", \"aaa\")": "'aaa'"
+  }
+ },
  "cf-als-step": {
   "code": "import numpy as np\n\ndef solve_users(R, V, lam):\n    V, out = np.array(V, float), []\n    for row in np.array(R, float):\n        known = row > 0\n        A = V[known].T @ V[known] + lam * np.eye(V.shape[1])\n        out.append((np.linalg.solve(A, V[known].T @ row[known]).round(4) + 0.0).tolist())\n    return out\n",
   "answers": {
@@ -557,6 +577,24 @@
    "best_order([(\"b\", 1, [], [\"a\"]), (\"a\", 1, [], [])], {})": "['a', 'b']",
    "best_order([(\"x\", 10, [\"p\"], []), (\"y\", 10, [\"q\"], []), (\"z\", 10, [\"p\"], [])], {\"p\": 0.5, \"q\": 0.1})": "['y', 'x', 'z']",
    "best_order([(\"m\", 60, [\"big\"], []), (\"n\", 5, [\"app\"], []), (\"t\", 30, [\"app\"], [\"n\"])], {\"big\": 0.01, \"app\": 0.8})": "['m', 'n', 't']"
+  }
+ },
+ "dls-batchnorm": {
+  "code": "import math\n\ndef batchnorm(batches, new, momentum, eps):\n    rm, rv, out = 0.0, 1.0, []\n    for b in batches:\n        m = sum(b) / len(b)\n        v = sum((x - m) ** 2 for x in b) / len(b)\n        out = [round((x - m) / math.sqrt(v + eps), 4) + 0.0 for x in b]\n        rm, rv = (1 - momentum) * rm + momentum * m, (1 - momentum) * rv + momentum * v\n    return [out, round((new - rm) / math.sqrt(rv + eps), 4) + 0.0]\n",
+  "answers": {
+   "batchnorm([[1, 3]], 2, 1.0, 0)": "[[-1.0, 1.0], 0.0]",
+   "batchnorm([[1, 3], [10, 30]], 2, 0.1, 1e-5)": "[[-1.0, 1.0], -0.0545]",
+   "batchnorm([], 5, 0.1, 0)": "[[], 5.0]",
+   "batchnorm([[4, 4], [0, 2, 4]], 1, 0.5, 0.01)": "[[-1.2225, 0.0, 1.2225], -0.7922]"
+  }
+ },
+ "dls-conv": {
+  "code": "def conv_back(picture, kernel, out_slope):\n    kh, kw = len(kernel), len(kernel[0])\n    dK = [[0] * kw for _ in range(kh)]\n    dP = [[0] * len(picture[0]) for _ in picture]\n    for y, row in enumerate(out_slope):\n        for x, s in enumerate(row):\n            for i in range(kh):\n                for j in range(kw):\n                    dK[i][j] += s * picture[y + i][x + j]\n                    dP[y + i][x + j] += s * kernel[i][j]\n    return [dK, dP]\n",
+  "answers": {
+   "conv_back([[1, 2], [3, 4]], [[1, 0], [0, 1]], [[1]])": "[[[1, 2], [3, 4]], [[1, 0], [0, 1]]]",
+   "conv_back([[1, 2, 3]], [[1, -1]], [[1, 1]])": "[[[3, 5]], [[1, 0, -1]]]",
+   "conv_back([[5]], [[2]], [[3]])": "[[[15]], [[6]]]",
+   "conv_back([[1, 0, 2], [0, 1, 1], [3, 1, 0]], [[1, 2], [0, 1]], [[1, -1], [2, 0]])": "[[[1, 0], [5, 2]], [[1, 1, -2], [2, 5, -1], [0, 2, 0]]]"
   }
  },
  "dp-bucket": {
@@ -979,6 +1017,25 @@
    "stale({\"z\": (0, 1), \"b\": (3, 2)}, 10)": "['b: 5 minutes too old', 'z: 9 minutes too old']"
   }
  },
+ "fs-tree": {
+  "code": "def tree(X, y, depth):\n    leaf = round(sum(y) / len(y), 3)\n    if depth == 0 or len(set(y)) == 1:\n        return leaf\n    def gini(v):\n        p = sum(v) / len(v)\n        return 2 * p * (1 - p) * len(v)\n    best = None\n    for c in range(len(X[0])):\n        values = sorted({r[c] for r in X})\n        for a, b in zip(values, values[1:]):\n            t = (a + b) / 2\n            left = [l for r, l in zip(X, y) if r[c] <= t]\n            right = [l for r, l in zip(X, y) if r[c] > t]\n            key = (round(gini(left) + gini(right), 9), c, t)\n            if best is None or key < best:\n                best = key\n    if best is None:\n        return leaf\n    _, c, t = best\n    side = lambda keep: ([r for r in X if keep(r)], [l for r, l in zip(X, y) if keep(r)])\n    return [c, t, tree(*side(lambda r: r[c] <= t), depth - 1), tree(*side(lambda r: r[c] > t), depth - 1)]\n",
+  "answers": {
+   "tree([[1], [2], [8], [9]], [0, 0, 1, 1], 3)": "[0, 5.0, 0.0, 1.0]",
+   "tree([[5], [5]], [0, 1], 3)": "0.5",
+   "tree([[1, 0], [2, 1], [3, 0], [4, 1]], [0, 1, 0, 1], 2)": "[1, 0.5, 0.0, 1.0]",
+   "tree([[1], [2], [3], [4]], [0, 1, 0, 1], 1)": "[0, 1.5, 0.0, 0.667]",
+   "tree([[1, 5], [1, 7], [2, 5], [2, 7]], [0, 1, 1, 0], 2)": "[0, 1.5, [1, 6.0, 0.0, 1.0], [1, 6.0, 1.0, 0.0]]"
+  }
+ },
+ "fs-vote": {
+  "code": "def vote(distances, labels, k):\n    near = sorted(range(len(labels)), key=lambda i: (distances[i], i))[:k]\n    score = {}\n    for i in near:\n        score[labels[i]] = score.get(labels[i], 0) + 1 / (distances[i] + 1e-9)\n    return min(score, key=lambda l: (-round(score[l], 6), l))\n",
+  "answers": {
+   "vote([0.1, 1, 1], [\"a\", \"b\", \"b\"], 3)": "'a'",
+   "vote([1, 1, 1], [\"a\", \"b\", \"b\"], 3)": "'b'",
+   "vote([5, 4], [\"x\", \"y\"], 1)": "'y'",
+   "vote([2, 2, 1, 1], [\"q\", \"p\", \"q\", \"p\"], 4)": "'p'"
+  }
+ },
  "ft-chatml": {
   "code": "def example(system, pairs):\n    out = [{\"role\": \"system\", \"content\": system.strip()}] if system.strip() else []\n    for q, a in pairs:\n        out.append({\"role\": \"user\", \"content\": q.strip()})\n        out.append({\"role\": \"assistant\", \"content\": a.strip()})\n    return out\n",
   "answers": {
@@ -1013,6 +1070,26 @@
    "fill([500, 10], 100)": "[[[1]], 0.1]",
    "fill([], 10)": "[[], 0.0]",
    "fill([5, 5, 5, 5, 5, 5, 4, 3], 12)": "[[[0, 1], [2, 3], [4, 5], [6, 7]], 0.771]"
+  }
+ },
+ "fx-diagnose": {
+  "code": "import math\n\ndef diagnose(run):\n    L, G = run[\"losses\"], run[\"grads\"]\n    last = L[-math.ceil(len(L) / 4):]\n    chance = math.log(run[\"classes\"])\n    middle = sorted(G)[len(G) // 2]\n    if not all(math.isfinite(l) for l in L):\n        out = \"nan: lower the rate or check logarithms\"\n    elif not any(G):\n        out = \"weights don't change\"\n    elif abs(sum(last) / len(last) - chance) <= 0.05 * chance:\n        out = \"labels or inputs mixed up\"\n    elif G[-1] > 100 * middle:\n        out = \"exploding: clip or lower the rate\"\n    elif run[\"train\"] - run[\"valid\"] > 0.15:\n        out = \"memorising: more data or regularise\"\n    elif L[-1] < 0.9 * L[3 * len(L) // 4]:\n        out = \"keep training\"\n    else:\n        out = \"looks fine\"\n    return out.split(\":\")[0]\n",
+  "answers": {
+   "diagnose({\"losses\": [2.3, 2.3, 2.31, 2.3], \"grads\": [1, 1, 1, 1], \"classes\": 10, \"train\": 0.1, \"valid\": 0.1})": "'labels or inputs mixed up'",
+   "diagnose({\"losses\": [2.3, 1, 0.3, 0.05], \"grads\": [1, 1, 1, 1], \"classes\": 10, \"train\": 0.99, \"valid\": 0.7})": "'memorising'",
+   "diagnose({\"losses\": [1, 2, float(\"nan\")], \"grads\": [1, 2, 3], \"classes\": 2, \"train\": 0.5, \"valid\": 0.5})": "'nan'",
+   "diagnose({\"losses\": [2, 1.5, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7], \"grads\": [1] * 7 + [500], \"classes\": 10, \"train\": 0.8, \"valid\": 0.78})": "'exploding'",
+   "diagnose({\"losses\": [2, 1.5, 1.2, 1.1, 1.0, 0.9, 0.8, 0.7], \"grads\": [1] * 8, \"classes\": 10, \"train\": 0.8, \"valid\": 0.78})": "'keep training'"
+  }
+ },
+ "fx-order": {
+  "code": "def check(lines):\n    at = {}\n    for i, l in enumerate(lines):\n        at.setdefault(l, i)\n    out = [f\"missing {n}\" for n in (\"zero\", \"forward\", \"loss\", \"backward\", \"step\") if n not in at]\n    before = lambda a, b: a in at and b in at and at[a] < at[b]\n    if before(\"step\", \"backward\"):\n        out.append(\"step before backward\")\n    if before(\"backward\", \"zero\") and before(\"zero\", \"step\"):\n        out.append(\"zero between backward and step\")\n    if before(\"loss\", \"forward\"):\n        out.append(\"loss before forward\")\n    if before(\"backward\", \"loss\"):\n        out.append(\"backward before loss\")\n    return sorted(out)\n",
+  "answers": {
+   "check([\"forward\", \"loss\", \"backward\", \"zero\", \"step\"])": "['zero between backward and step']",
+   "check([\"zero\", \"forward\", \"loss\", \"backward\", \"step\"])": "[]",
+   "check([])": "['missing backward', 'missing forward', 'missing loss', 'missing step', 'missing zero']",
+   "check([\"step\", \"forward\", \"backward\", \"loss\"])": "['backward before loss', 'missing zero', 'step before backward']",
+   "check([\"forward\", \"loss\", \"backward\", \"step\", \"zero\"])": "[]"
   }
  },
  "gd-rights": {
@@ -1321,6 +1398,24 @@
    "distance(\"chai\", \"roti\", [])": "3.0"
   }
  },
+ "it-hints": {
+  "code": "def missing(task, asked):\n    unclear = sorted(t for t, v in task.items() if v is None and t not in asked)\n    wasted = [t for t in dict.fromkeys(asked) if task.get(t) is not None or t not in task]\n    return [unclear, wasted]\n",
+  "answers": {
+   "missing({\"size\": None, \"sorted\": \"yes\", \"empty input\": None}, [\"size\", \"sorted\"])": "[['empty input'], ['sorted']]",
+   "missing({\"size\": \"small\"}, [])": "[[], []]",
+   "missing({}, [\"salary\", \"salary\"])": "[[], ['salary']]",
+   "missing({\"b\": None, \"a\": None, \"c\": 0}, [\"c\", \"b\", \"c\"])": "[['a'], ['c']]"
+  }
+ },
+ "it-spaced": {
+  "code": "import math\n\ndef today(topics, now, most):\n    due, new = [], []\n    for name, reviews in topics.items():\n        if not reviews:\n            new.append(name)\n            continue\n        gap = 1\n        for _, mark in reviews:\n            gap = [1, gap, math.ceil(gap * 1.5), math.ceil(gap * 2.5)][mark]\n        when = reviews[-1][0] + gap\n        if when <= now:\n            due.append((-(now - when) / gap, name))\n    return ([n for _, n in sorted(due)] + sorted(new))[:most]\n",
+  "answers": {
+   "today({\"trees\": [(1, 3)], \"joins\": [(1, 0)], \"heaps\": []}, 5, 5)": "['joins', 'trees', 'heaps']",
+   "today({\"trees\": [(4, 3), (7, 3)]}, 9, 5)": "[]",
+   "today({}, 1, 3)": "[]",
+   "today({\"a\": [(0, 2), (2, 2)], \"b\": [(0, 1), (1, 1), (2, 1)], \"c\": [], \"d\": [(0, 3), (3, 3), (11, 0)]}, 12, 3)": "['b', 'a', 'd']"
+  }
+ },
  "jd-calibrate": {
   "code": "def true_share(sample, seen):\n    good = [s for s, t in sample if t]\n    bad = [s for s, t in sample if not t]\n    hit = sum(good) / len(good) if good else -1\n    slip = sum(bad) / len(bad) if bad else -1\n    if hit < 0 or slip < 0 or hit - slip < 0.05:\n        share = -1\n    else:\n        share = min(1, max(0, (seen - slip) / (hit - slip)))\n    return [round(share, 3), round(hit, 3), round(slip, 3)]\n",
   "answers": {
@@ -1532,6 +1627,33 @@
    "first_alarm([3, 4, 4, 4, 4], 2, 0.01, 4)": "[4, 16]",
    "first_alarm([], 1, 0.1, 3)": "[]",
    "first_alarm([0, 0, 15], 5, 0.001, 2)": "[]"
+  }
+ },
+ "lu-cut": {
+  "code": "def middle(words, most, mark):\n    if len(words) <= most:\n        return words\n    keep = most - 1\n    end = keep // 2\n    return words[: keep - end] + [mark] + words[len(words) - end:]\n",
+  "answers": {
+   "middle([\"a\", \"b\", \"c\", \"d\", \"e\", \"f\"], 4, \"…\")": "['a', 'b', '…', 'f']",
+   "middle([\"a\", \"b\"], 5, \"…\")": "['a', 'b']",
+   "middle([\"a\", \"b\", \"c\"], 1, \"…\")": "['…']",
+   "middle(list(\"abcdefghij\"), 6, \"#\")": "['a', 'b', 'c', '#', 'i', 'j']"
+  }
+ },
+ "ma-planner": {
+  "code": "def run_plan(steps, tools):\n    done, failed, skipped = {}, [], []\n    for i, name, args in steps:\n        needs = [a[1:] for a in args if isinstance(a, str) and a.startswith(\"#\")]\n        if any(n not in done for n in needs):\n            skipped.append(i)\n            continue\n        real = [done[a[1:]] if isinstance(a, str) and a.startswith(\"#\") else a for a in args]\n        try:\n            done[i] = tools[name](*real)\n        except Exception:\n            failed.append(i)\n    return [done, failed, skipped]\n",
+  "answers": {
+   "run_plan([(\"1\", \"price\", [\"tea\"]), (\"2\", \"price\", [\"cake\"]), (\"3\", \"add\", [\"#1\", 5]), (\"4\", \"add\", [\"#1\", \"#2\"])], {\"price\": lambda x: {\"tea\": 40}[x], \"add\": lambda a, b: a + b})": "[{'1': 40, '3': 45}, ['2'], ['4']]",
+   "run_plan([], {})": "[{}, [], []]",
+   "run_plan([(\"a\", \"nope\", []), (\"b\", \"id\", [\"#a\"]), (\"c\", \"id\", [\"#b\"]), (\"d\", \"id\", [7])], {\"id\": lambda x: x})": "[{'d': 7}, ['a'], ['b', 'c']]",
+   "run_plan([(\"x\", \"up\", [\"hi\"]), (\"y\", \"join\", [\"#x\", \"#x\"])], {\"up\": str.upper, \"join\": lambda a, b: a + b})": "[{'x': 'HI', 'y': 'HIHI'}, [], []]"
+  }
+ },
+ "ma-registry": {
+  "code": "def call_all(tools, calls):\n    out = []\n    for name, args in calls:\n        if name not in tools:\n            out.append(f\"error: unknown tool {name}\")\n            continue\n        try:\n            out.append(str(tools[name](**args)))\n        except Exception as problem:\n            out.append(f\"error: {type(problem).__name__}\")\n    return out\n",
+  "answers": {
+   "call_all({\"add\": lambda a, b: a + b}, [(\"add\", {\"a\": 1, \"b\": 2}), (\"sub\", {}), (\"add\", {\"a\": 1})])": "['3', 'error: unknown tool sub', 'error: TypeError']",
+   "call_all({}, [])": "[]",
+   "call_all({\"div\": lambda a, b: a / b}, [(\"div\", {\"a\": 1, \"b\": 0}), (\"div\", {\"a\": 1, \"b\": 4})])": "['error: ZeroDivisionError', '0.25']",
+   "call_all({\"low\": lambda t: t.lower()}, [(\"low\", {\"t\": \"ABC\"}), (\"low\", {\"t\": 5})])": "['abc', 'error: AttributeError']"
   }
  },
  "ma-route": {
@@ -1953,6 +2075,25 @@
    "true_rate(330, 170, 0.01, 0.04)": "0.886"
   }
  },
+ "oq-scope": {
+  "code": "def look(scopes, name):\n    tables = [{} for _ in scopes]\n    for i, s in enumerate(scopes):\n        for n, v in s[\"sets\"].items():\n            if n in s.get(\"global\", []):\n                tables[0][n] = v\n            elif n in s.get(\"nonlocal\", []):\n                home = next((j for j in range(i - 1, 0, -1) if n in tables[j]), None)\n                if home is None:\n                    return \"SyntaxError\"\n                tables[home][n] = v\n            else:\n                tables[i][n] = v\n    if name in scopes[-1].get(\"global\", []):\n        return tables[0].get(name, \"NameError\")\n    return next((t[name] for t in reversed(tables) if name in t), \"NameError\")\n",
+  "answers": {
+   "look([{\"sets\": {\"x\": 1}}, {\"sets\": {\"x\": 2}}, {\"sets\": {}}], \"x\")": "2",
+   "look([{\"sets\": {\"x\": 1}}, {\"sets\": {\"y\": 2}}, {\"sets\": {\"x\": 3}, \"nonlocal\": [\"x\"]}], \"x\")": "'SyntaxError'",
+   "look([{\"sets\": {}}], \"q\")": "'NameError'",
+   "look([{\"sets\": {\"x\": 1}}, {\"sets\": {\"x\": 2}}, {\"sets\": {\"x\": 3}, \"global\": [\"x\"]}], \"x\")": "3",
+   "look([{\"sets\": {\"x\": 1}}, {\"sets\": {\"x\": 2}}, {\"sets\": {\"x\": 9}, \"nonlocal\": [\"x\"]}, {\"sets\": {}}], \"x\")": "9"
+  }
+ },
+ "oq-trace": {
+  "code": "def trace(commands):\n    names = {}\n    for what, a, b in commands:\n        if what == \"new\":\n            names[a] = list(b)\n        elif what == \"same\":\n            names[a] = names[b]\n        elif what == \"copy\":\n            names[a] = list(names[b])\n        elif what == \"add\":\n            names[a].append(b)\n        else:\n            names[a] = names[a] + [b]\n    return dict(sorted(names.items()))\n",
+  "answers": {
+   "trace([(\"new\", \"a\", [1]), (\"same\", \"b\", \"a\"), (\"add\", \"b\", 2)])": "{'a': [1, 2], 'b': [1, 2]}",
+   "trace([(\"new\", \"a\", [1]), (\"same\", \"b\", \"a\"), (\"plus\", \"b\", 2)])": "{'a': [1], 'b': [1, 2]}",
+   "trace([])": "{}",
+   "trace([(\"new\", \"x\", []), (\"copy\", \"y\", \"x\"), (\"same\", \"z\", \"y\"), (\"add\", \"z\", 5), (\"add\", \"x\", 6), (\"plus\", \"y\", 7), (\"add\", \"z\", 8)])": "{'x': [6], 'y': [5, 7], 'z': [5, 8]}"
+  }
+ },
  "or-critical": {
   "code": "def critical(tasks):\n    end, start = {}, {}\n    def finish(t):\n        if t not in end:\n            start[t] = max((finish(n) for n in tasks[t][1]), default=0)\n            end[t] = start[t] + tasks[t][0]\n        return end[t]\n    total = max(finish(t) for t in tasks)\n    late = {}\n    def latest(t):\n        if t not in late:\n            after = [latest(k) - tasks[k][0] for k in tasks if t in tasks[k][1]]\n            late[t] = min(after, default=total)\n        return late[t]\n    slack = {t: latest(t) - end[t] for t in sorted(tasks)}\n    path, now = [], min(t for t in tasks if end[t] == total)\n    while True:\n        path.insert(0, now)\n        before = [n for n in tasks[now][1] if end[n] == start[now]]\n        if not before:\n            return [total, path, slack]\n        now = min(before)\n",
   "answers": {
@@ -2319,6 +2460,169 @@
    "rate([(0, 5), (10, 5), (20, 2), (40, 12)])": "0.3"
   }
  },
+ "pml-rings": {
+  "code": "def launch(sizes, results, least, most):\n    out = []\n    for n, size in enumerate(sizes, 1):\n        if n > len(results):\n            return out + [f\"ring {n}: running\"]\n        tried, finished, complaints = results[n - 1]\n        if tried and complaints / tried > most:\n            return out + [f\"ring {n}: stop\"]\n        if tried < min(30, size):\n            return out + [f\"ring {n}: wait for more users\"]\n        if finished / tried < least:\n            return out + [f\"ring {n}: repair\"]\n        out.append(f\"ring {n}: go on\")\n    return out[:-1] + [\"launched\"] if out else [\"launched\"]\n",
+  "answers": {
+   "launch([10, 200, 5000], [(10, 8, 0), (120, 60, 1)], 0.6, 0.05)": "['ring 1: go on', 'ring 2: repair']",
+   "launch([10, 200], [(10, 9, 0), (150, 120, 3)], 0.6, 0.05)": "['ring 1: go on', 'launched']",
+   "launch([50], [(12, 12, 0)], 0.5, 0.1)": "['ring 1: wait for more users']",
+   "launch([20, 100, 1000], [(20, 15, 0), (3, 0, 2)], 0.5, 0.1)": "['ring 1: go on', 'ring 2: stop']",
+   "launch([5, 5], [(5, 5, 0)], 0.5, 0.1)": "['ring 1: go on', 'ring 2: running']"
+  }
+ },
+ "pml-stick": {
+  "code": "def retention(users, week):\n    back = sum(any(7 * week <= d < 7 * (week + 1) for d in days) for days in users)\n    return round(back / len(users), 3)\n",
+  "answers": {
+   "retention([[0, 1, 29], [0], [0, 21, 22]], 4)": "0.333",
+   "retention([[0], [0]], 0)": "1.0",
+   "retention([[0, 7], [0, 6], [0, 13]], 1)": "0.667",
+   "retention([[0, 30, 31], [0, 34, 35], [0, 27], [0, 28]], 4)": "0.75"
+  }
+ },
+ "pmq-forecast": {
+  "code": "import math\n\ndef finish(done, tasks, picks, sure):\n    weeks = []\n    for pick in picks:\n        speed = [done[i] for i in pick]\n        if not any(speed):\n            weeks.append(99)\n            continue\n        left, n = tasks, 0\n        while left > 0:\n            left -= speed[n % len(speed)]\n            n += 1\n        weeks.append(n)\n    weeks.sort()\n    at = lambda share: weeks[max(0, math.ceil(share * len(weeks) - 1e-9) - 1)]\n    return [at(0.5), at(sure)]\n",
+  "answers": {
+   "finish([3, 5, 0, 4], 12, [[0, 1, 3], [2, 0, 0], [1, 1, 1], [2, 2, 1]], 0.85)": "[3, 9]",
+   "finish([2], 5, [[0]], 0.9)": "[3, 3]",
+   "finish([0, 1], 3, [[0], [1]], 0.5)": "[3, 3]",
+   "finish([4, 6, 2, 0, 5], 20, [[0, 1, 2, 3, 4], [4, 3], [2], [1, 1, 0], [3, 0]], 0.8)": "[7, 10]"
+  }
+ },
+ "pmq-room": {
+  "code": "def room(people, weeks, share, holidays, items):\n    left, out = (people * weeks - holidays) * share, []\n    for name, size in items:\n        if size <= left + 1e-9:\n            out.append(name)\n            left -= size\n    return [out, round(left, 1)]\n",
+  "answers": {
+   "room(3, 12, 0.65, 4, [(\"rights\", 4), (\"answers\", 9), (\"search\", 6), (\"charts\", 5)])": "[['rights', 'answers', 'search'], 1.8]",
+   "room(1, 2, 0.5, 0, [(\"big\", 5), (\"small\", 1)])": "[['small'], 0.0]",
+   "room(2, 6, 1.0, 12, [(\"x\", 1)])": "[[], 0.0]",
+   "room(4, 12, 0.7, 6, [(\"a\", 10), (\"b\", 20), (\"c\", 3.4), (\"d\", 1)])": "[['a', 'c', 'd'], 15.0]"
+  }
+ },
+ "pmt-option": {
+  "code": "def value(p, win, build, trial, right):\n    now = max(0, p * win - build)\n    tried = -trial\n    for good in (True, False):\n        a = p * (right if good else 1 - right)\n        b = (1 - p) * (1 - right if good else right)\n        if a + b > 0:\n            tried += (a + b) * max(0, a / (a + b) * win - build)\n    choice = \"nothing\"\n    best = 0\n    if now > best + 1e-9:\n        choice, best = \"build\", now\n    if tried > best + 1e-9:\n        choice = \"trial\"\n    return [round(now, 2), round(tried, 2) + 0.0, choice]\n",
+  "answers": {
+   "value(0.4, 100, 50, 2, 0.9)": "[0, 13.0, 'trial']",
+   "value(0.9, 100, 50, 10, 0.6)": "[40.0, 30.0, 'build']",
+   "value(0.1, 100, 50, 5, 0.7)": "[0, -5.0, 'nothing']",
+   "value(0.5, 100, 50, 0, 1.0)": "[0, 25.0, 'trial']"
+  }
+ },
+ "pmt-payback": {
+  "code": "def breakpoints(p):\n    need = p[\"build\"] + p[\"run\"] * p[\"months\"]\n    now = p[\"users\"] * p[\"share\"] * p[\"saved\"] * p[\"months\"]\n    out = {k: round(p[k] * need / now, 3) for k in (\"users\", \"share\", \"saved\")}\n    out[\"result\"] = round(now - need)\n    return out\n",
+  "answers": {
+   "breakpoints({\"users\": 1000, \"share\": 0.5, \"saved\": 100, \"build\": 200_000, \"run\": 10_000, \"months\": 12})": "{'users': 533.333, 'share': 0.267, 'saved': 53.333, 'result': 280000}",
+   "breakpoints({\"users\": 100, \"share\": 0.1, \"saved\": 50, \"build\": 5000, \"run\": 0, \"months\": 10})": "{'users': 100.0, 'share': 0.1, 'saved': 50.0, 'result': 0}",
+   "breakpoints({\"users\": 10, \"share\": 1, \"saved\": 10, \"build\": 0, \"run\": 200, \"months\": 3})": "{'users': 20.0, 'share': 2.0, 'saved': 20.0, 'result': -300}",
+   "breakpoints({\"users\": 5000, \"share\": 0.2, \"saved\": 30, \"build\": 1_000_000, \"run\": 5000, \"months\": 24})": "{'users': 7777.778, 'share': 0.311, 'saved': 46.667, 'result': -400000}"
+  }
+ },
+ "pmu-ltv": {
+  "code": "def payback(win, stay, last, price, cost, months):\n    total, share, when = -win, 1, -1\n    for m in range(months):\n        share = stay[m] if m < len(stay) else share * last\n        total += share * (price - cost)\n        if when < 0 and total >= -1e-9:\n            when = m + 1\n    return [when, round(total, 2)]\n",
+  "answers": {
+   "payback(300, [1, 0.6, 0.5], 0.95, 200, 80, 12)": "[4, 373.52]",
+   "payback(300, [1, 0.2], 0.5, 200, 80, 24)": "[-1, -132.0]",
+   "payback(0, [1], 1, 10, 20, 3)": "[-1, -30]",
+   "payback(100, [0.9, 0.9], 1.0, 50, 10, 4)": "[3, 44.0]"
+  }
+ },
+ "pmu-price": {
+  "code": "def profit(usage, price, cost, limit, leave):\n    total = 0\n    for u in usage:\n        if u > limit:\n            total += (1 - leave) * (price - cost * limit)\n        else:\n            total += price - cost * u\n    return round(total, 2)\n\ndef best_limit(usage, price, cost, limits, leave):\n    best = max(limits, key=lambda l: (profit(usage, price, cost, l, leave), l))\n    return [best, profit(usage, price, cost, best, leave)]\n",
+  "answers": {
+   "best_limit([10, 20, 2000], 100, 1, [50, 500, 5000], 0.5)": "[50, 195.0]",
+   "best_limit([10, 20], 100, 1, [50, 500], 0.5)": "[500, 170]",
+   "best_limit([100, 100, 100], 100, 1, [50, 100, 150], 1.0)": "[150, 0]",
+   "best_limit([5, 80, 300, 40, 900, 12], 200, 0.5, [50, 100, 250, 1000], 0.3)": "[100, 941.5]"
+  }
+ },
+ "pmv-confidence": {
+  "code": "def screens(answers, low, high):\n    out, asked = [], 0\n    for sure, risky, sources in answers:\n        if sure < low:\n            s = \"ask\"\n        elif risky:\n            s = \"person\" if sure < high or not sources else \"check\"\n        else:\n            s = \"hedge\" if sure < high else \"plain\"\n        asked = asked + 1 if s == \"ask\" else 0\n        if asked == 3:\n            s, asked = \"person\", 0\n        out.append(s)\n    return out\n",
+  "answers": {
+   "screens([(0.9, False, 0), (0.6, False, 1), (0.9, True, 2), (0.9, True, 0)], 0.4, 0.8)": "['plain', 'hedge', 'check', 'person']",
+   "screens([(0.1, False, 0)] * 4, 0.4, 0.8)": "['ask', 'ask', 'person', 'ask']",
+   "screens([], 0.1, 0.2)": "[]",
+   "screens([(0.1, True, 1), (0.2, False, 1), (0.5, True, 5), (0.3, True, 0), (0.8, False, 0)], 0.4, 0.8)": "['ask', 'ask', 'person', 'ask', 'plain']"
+  }
+ },
+ "pmv-testers": {
+  "code": "import math\n\ndef plan(shares, sure, n):\n    need = [max(1, math.ceil(math.log(1 - sure) / math.log(1 - p) - 1e-9)) if p < 1 else 1 for p in shares]\n    return [need, round(sum(1 - (1 - p) ** n for p in shares), 2)]\n",
+  "answers": {
+   "plan([0.3, 0.1], 0.8, 5)": "[[5, 16], 1.24]",
+   "plan([1.0], 0.99, 1)": "[[1], 1.0]",
+   "plan([0.5, 0.5, 0.05], 0.9, 3)": "[[4, 4, 45], 1.89]",
+   "plan([], 0.5, 4)": "[[], 0]"
+  }
+ },
+ "pmw-agree": {
+  "code": "def talk_about(a, b):\n    gap = [abs(x - y) for x, y in zip(a, b)]\n    return [round(gap.count(0) / len(gap), 3), [i for i, g in enumerate(gap) if g == 2], [i for i, g in enumerate(gap) if g == 1]]\n",
+  "answers": {
+   "talk_about([2, 0, 1, 2], [2, 2, 0, 2])": "[0.5, [1], [2]]",
+   "talk_about([1, 1], [1, 1])": "[1.0, [], []]",
+   "talk_about([0], [2])": "[0.0, [0], []]",
+   "talk_about([2, 1, 0, 0, 2, 1], [1, 1, 1, 0, 0, 2])": "[0.333, [4], [0, 2, 5]]"
+  }
+ },
+ "pmw-ship": {
+  "code": "def decide(kinds):\n    low, bad, thin = {}, False, []\n    for k, (r, n, least, _) in kinds.items():\n        p, z = r / n, 1.64\n        lower = (p + z * z / (2 * n) - z * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)\n        if p < least:\n            bad = True\n        elif lower < least:\n            thin.append(k)\n    whole = sum(v[3] for v in kinds.values())\n    mean = round(sum(r / n * t for r, n, _, t in kinds.values()) / whole, 3)\n    return [\"stop\" if bad else \"more cases: \" + \", \".join(sorted(thin)) if thin else \"ship\", mean]\n",
+  "answers": {
+   "decide({\"refund\": (95, 100, 0.8, 70), \"angry\": (9, 10, 0.8, 30)})": "['more cases: angry', 0.935]",
+   "decide({\"refund\": (70, 100, 0.8, 1)})": "['stop', 0.7]",
+   "decide({\"a\": (480, 500, 0.9, 1)})": "['ship', 0.96]",
+   "decide({\"x\": (50, 50, 0.9, 1), \"y\": (30, 40, 0.7, 3), \"z\": (200, 210, 0.9, 6)})": "['more cases: y', 0.896]"
+  }
+ },
+ "pmx-rice": {
+  "code": "def order(ideas):\n    by = {i[\"name\"]: i for i in ideas}\n    value = lambda i: i[\"reach\"] * i[\"impact\"] * i[\"confidence\"] / i[\"effort\"]\n    out = []\n    def add(name):\n        if name in out:\n            return\n        need = by[name].get(\"needs\")\n        if need in by:\n            add(need)\n        out.append(name)\n    for i in sorted(ideas, key=lambda i: (-value(i), i[\"name\"])):\n        add(i[\"name\"])\n    return out\n",
+  "answers": {
+   "order([{\"name\": \"login\", \"reach\": 10, \"impact\": 1, \"confidence\": 1, \"effort\": 5}, {\"name\": \"report\", \"reach\": 100, \"impact\": 2, \"confidence\": 0.5, \"effort\": 2, \"needs\": \"login\"}])": "['login', 'report']",
+   "order([{\"name\": \"b\", \"reach\": 1, \"impact\": 1, \"confidence\": 1, \"effort\": 1}, {\"name\": \"a\", \"reach\": 1, \"impact\": 1, \"confidence\": 1, \"effort\": 1}])": "['a', 'b']",
+   "order([])": "[]",
+   "order([{\"name\": \"x\", \"reach\": 5, \"impact\": 5, \"confidence\": 0.1, \"effort\": 1}, {\"name\": \"y\", \"reach\": 5, \"impact\": 1, \"confidence\": 1, \"effort\": 1}, {\"name\": \"z\", \"reach\": 9, \"impact\": 9, \"confidence\": 1, \"effort\": 1, \"needs\": \"x\"}])": "['x', 'z', 'y']"
+  }
+ },
+ "pmx-themes": {
+  "code": "def themes(talks, least):\n    seen, first = {}, {}\n    for n, said in enumerate(talks.values(), 1):\n        best = {}\n        for theme, s in said:\n            best[theme] = max(s, best.get(theme, 0))\n        for theme, s in best.items():\n            seen.setdefault(theme, []).append(s)\n            first.setdefault(theme, n)\n    good = {t: s for t, s in seen.items() if len(s) >= least}\n    rows = [[t, len(s), round(sum(s) / len(s), 2)] for t, s in good.items()]\n    rows.sort(key=lambda r: (-sum(good[r[0]]), r[0]))\n    return rows + [max((first[t] for t in good), default=0)]\n",
+  "answers": {
+   "themes({\"a\": [(\"late\", 3), (\"price\", 1)], \"b\": [(\"late\", 2), (\"late\", 3)], \"c\": [(\"price\", 2), (\"font\", 1)]}, 2)": "[['late', 2, 3.0], ['price', 2, 1.5], 1]",
+   "themes({\"a\": [(\"x\", 1)]}, 2)": "[0]",
+   "themes({}, 1)": "[0]",
+   "themes({\"p\": [(\"a\", 1)], \"q\": [(\"b\", 3)], \"r\": [(\"b\", 1), (\"a\", 3)], \"s\": [(\"c\", 3)], \"t\": [(\"c\", 3), (\"a\", 2)]}, 2)": "[['a', 3, 2.0], ['c', 2, 3.0], ['b', 2, 2.0], 4]"
+  }
+ },
+ "pmy-levels": {
+  "code": "def choose(cases, person, mistake, most):\n    best = None\n    for limit in sorted({2, *(s for s, _ in cases)}, reverse=True):\n        alone = [r for s, r in cases if s >= limit]\n        wrong = alone.count(0)\n        if alone and wrong / len(alone) > most + 1e-9:\n            continue\n        cost = (len(cases) - len(alone)) * person + wrong * mistake\n        if best is None or cost < best[2]:\n            best = [limit, round(len(alone) / len(cases), 3), cost]\n    return best\n",
+  "answers": {
+   "choose([(0.9, 1), (0.8, 1), (0.6, 0), (0.5, 1)], 10, 100, 0.1)": "[0.8, 0.5, 20]",
+   "choose([(0.9, 0), (0.8, 1)], 10, 100, 0.1)": "[2, 0.0, 20]",
+   "choose([(0.7, 1)] * 3, 5, 5, 0)": "[0.7, 1.0, 0]",
+   "choose([(0.99, 1), (0.95, 1), (0.9, 0), (0.85, 1), (0.8, 1), (0.7, 1), (0.6, 0)], 20, 25, 0.25)": "[0.7, 0.857, 45]"
+  }
+ },
+ "pmy-worth": {
+  "code": "def saves(by_hand, check, accuracy):\n    saved = by_hand - (check + (1 - accuracy) * by_hand)\n    return [round(saved, 1) + 0.0, round(check / by_hand, 3) if check < by_hand else -1]\n",
+  "answers": {
+   "saves(180, 45, 0.8)": "[99.0, 0.25]",
+   "saves(30, 40, 0.99)": "[-10.3, -1]",
+   "saves(100, 0, 0.5)": "[50.0, 0.0]",
+   "saves(60, 30, 0.4)": "[-6.0, 0.5]"
+  }
+ },
+ "pmz-aha": {
+  "code": "def aha(users, least):\n    best = None\n    stayed = sum(s for s, _ in users)\n    for action in sorted({a for _, d in users for a in d}):\n        for n in range(1, max(d.get(action, 0) for _, d in users) + 1):\n            did = [s for s, d in users if d.get(action, 0) >= n]\n            hit = sum(did)\n            if len(did) < least or not hit:\n                continue\n            f1 = round(2 * hit / (len(did) + stayed), 9)\n            key = (-f1, n, action)\n            if best is None or key < best:\n                best = key\n    return [best[2], best[1], round(-best[0], 3)] if best else []\n",
+  "answers": {
+   "aha([(1, {\"invite\": 2, \"note\": 9}), (1, {\"invite\": 1, \"note\": 1}), (0, {\"note\": 8}), (0, {\"note\": 1})], 1)": "['invite', 1, 1.0]",
+   "aha([(0, {\"x\": 5})], 1)": "[]",
+   "aha([], 1)": "[]",
+   "aha([(1, {\"a\": 3}), (1, {\"a\": 4}), (0, {\"a\": 2}), (0, {\"a\": 1}), (0, {}), (1, {\"b\": 1})], 2)": "['a', 3, 0.8]"
+  }
+ },
+ "pmz-funnel-gain": {
+  "code": "def best_step(counts, targets):\n    best = [-1, 0]\n    for i, t in enumerate(targets):\n        now = counts[i + 1] / counts[i]\n        extra = counts[-1] * (t / now - 1)\n        if extra > best[1] + 1e-9:\n            best = [i, extra]\n    return [best[0], round(best[1])]\n",
+  "answers": {
+   "best_step([1000, 200, 100], [0.3, 0.6])": "[0, 50]",
+   "best_step([1000, 200, 100], [0.1, 0.5])": "[-1, 0]",
+   "best_step([500, 50, 40, 10], [0.12, 0.9, 0.5])": "[2, 10]",
+   "best_step([10, 10], [1.0])": "[-1, 0]"
+  }
+ },
  "pn-gate": {
   "code": "def lights(numbers, limits):\n    out = {}\n    for name, (red, green, larger) in limits.items():\n        v = numbers.get(name)\n        if v is None:\n            out[name] = \"red\"\n        elif larger:\n            out[name] = \"red\" if v < red else \"green\" if v >= green else \"yellow\"\n        else:\n            out[name] = \"red\" if v > red else \"green\" if v <= green else \"yellow\"\n    return out\n",
   "answers": {
@@ -2354,6 +2658,24 @@
    "missing([\"sales-2026-06-04.csv\"], \"2026-06-04\", \"2026-06-04\")": "[]",
    "missing([], \"2026-02-27\", \"2026-03-01\")": "['2026-02-27', '2026-02-28', '2026-03-01']",
    "missing([\"sales-2027-01-01.csv\"], \"2026-12-31\", \"2027-01-01\")": "['2026-12-31']"
+  }
+ },
+ "ps-overlap": {
+  "code": "def met(stays):\n    nights = {}\n    for guest, room, a, b in stays:\n        nights.setdefault(guest, set()).update((room, n) for n in range(a, b))\n    names, out = sorted(nights), []\n    for i, a in enumerate(names):\n        for b in names[i + 1:]:\n            both = len(nights[a] & nights[b])\n            if both:\n                out.append([a, b, both])\n    return sorted(out, key=lambda r: (-r[2], r[0], r[1]))\n",
+  "answers": {
+   "met([(\"asha\", 1, 1, 5), (\"ravi\", 1, 3, 8), (\"zoya\", 1, 5, 6)])": "[['asha', 'ravi', 2], ['ravi', 'zoya', 1]]",
+   "met([(\"a\", 1, 1, 3), (\"b\", 1, 3, 5)])": "[]",
+   "met([])": "[]",
+   "met([(\"x\", 1, 0, 4), (\"x\", 1, 2, 6), (\"y\", 1, 3, 5), (\"y\", 2, 3, 5), (\"z\", 2, 4, 9), (\"x\", 2, 4, 5)])": "[['x', 'y', 3], ['x', 'z', 1], ['y', 'z', 1]]"
+  }
+ },
+ "ps-second": {
+  "code": "def second(rows):\n    out = []\n    for d in sorted({r[0] for r in rows}):\n        pay = sorted({s for e, _, s in rows if e == d}, reverse=True)\n        if len(pay) > 1:\n            out.append([d, pay[1], sorted(n for e, n, s in rows if e == d and s == pay[1])])\n    return out\n",
+  "answers": {
+   "second([(\"it\", \"a\", 90), (\"it\", \"b\", 90), (\"it\", \"c\", 70), (\"hr\", \"d\", 50)])": "[['it', 70, ['c']]]",
+   "second([])": "[]",
+   "second([(\"x\", \"p\", 1), (\"x\", \"q\", 2), (\"x\", \"r\", 1)])": "[['x', 1, ['p', 'r']]]",
+   "second([(\"b\", \"z\", 5), (\"a\", \"y\", 3), (\"b\", \"w\", 6), (\"a\", \"v\", 4), (\"a\", \"u\", 4)])": "[['a', 3, ['y']], ['b', 5, ['z']]]"
   }
  },
  "pt-bind": {

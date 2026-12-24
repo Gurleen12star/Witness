@@ -567,7 +567,7 @@ def best_batch(fixed, each, limit, most):
 > best_batch(8, 0.5, 100, 32)
 ? Larger batches share the fixed part. | The limit is what a user is willing to wait.
 ! Choosing the batch with the best throughput and forgetting the user.
-@ hard sv-batcher | Wait a Little, Serve Many | serving, batching
+@ hard sv-batcher | Full Batches, Patient Users | serving, batching
 Requests arrive at the times in `arrive` (sorted). One card works on one batch at a time. A batch begins as soon as the card is free and either `most` requests are waiting or the oldest has waited `patience` ms; it takes the oldest ones, at most `most`. It needs `fixed + each · n` ms. Write `serve(arrive, most, patience, fixed, each)`: return `[list of batches as [start, size], time from arrival to the end for each request]`.
 def serve(arrive, most, patience, fixed, each):
     batches, out, i, free = [], [], 0, 0

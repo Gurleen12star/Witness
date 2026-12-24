@@ -1,0 +1,720 @@
+# 2
+== Lab: Which problem is worth it?
+Twelve talks with users gave you five problems. You'll sort them by what people did, not what they said.
+```run Two people said “I'd love a chatbot” and never spent a minute on the problem. Add it. Where does it land?
+problems = [  # name, how many of 12 had it last week, minutes lost, tries to solve it, said it's important (of 12)
+    ("finding the right form", 9, 25, 7, 4), ("writing the weekly report", 11, 70, 10, 6), ("choosing a font", 5, 4, 0, 1),
+    ("a dark theme", 1, 0, 0, 9), ("chasing late payments", 6, 120, 6, 11)]
+print(f"{'problem':28}{'said':>5}{'hours lost':>12}{'tried':>7}{'points':>8}")
+for name, had, minutes, tried, said in sorted(problems, key=lambda p: -p[1] * p[2] * (1 + p[3] / 6)):
+    hours = had * minutes / 60
+    print(f"{name:28}{said:5}{hours:12.1f}{tried:7}{hours * (1 + tried / 6):8.1f}")
+print("\nask: 'When did it last happen? What did you do then? What did it cost you?'")
+```
+1. Why does “tried to solve it” count so much?
+2. “Would you use this?” is a poor question. Turn it into a good one.
+3. Which of these problems doesn't need AI at all?
+> People are bad at predicting what they'd do and good at telling what they did.
+== Questions
+? The best evidence for a problem is…
+* A workaround people built themselves
+- A nod
+- Your own feeling
+= A spreadsheet full of tricks is worth a hundred opinions.
+? A problem statement should name…
+* Who, when, what it costs them, and how you'd notice it's solved
+- The model
+- The colours
+= No solution in it yet.
+? After five talks everyone tells you the same. You…
+* Write it down and go on to the next open question
+- Talk to a hundred more
+- Stop asking users for ever
+= Few talks find the problem, numbers show how large it is.
+?? A customer demands a chatbot. What do you ask?
++ What they'd use it for, and how it's done today | what for, today, problem, how now, situation, last time
++ What would be better afterwards | better, result, success, afterwards, change, save
+= I'd ask them to tell me about the last time they'd have used it: what they wanted to do, how they did it instead, and what that cost. Then what should be different afterwards. Often it turns out they need a better search or a shorter form.
+@ medium pmx-rice | What Comes First? | product, priorities
+Write `order(ideas)`: every idea is a dictionary with `name`, `reach`, `impact`, `confidence` (0 to 1), `effort` and maybe `needs` (a name). The value is `reach · impact · confidence / effort`. Return the names, highest value first, ties by name; but an idea that needs another one never comes before it: then the needed one is put right in front of it.
+def order(ideas):
+    by = {i["name"]: i for i in ideas}
+    value = lambda i: i["reach"] * i["impact"] * i["confidence"] / i["effort"]
+    out = []
+    def add(name):
+        if name in out:
+            return
+        need = by[name].get("needs")
+        if need in by:
+            add(need)
+        out.append(name)
+    for i in sorted(ideas, key=lambda i: (-value(i), i["name"])):
+        add(i["name"])
+    return out
+> order([{"name": "login", "reach": 10, "impact": 1, "confidence": 1, "effort": 5}, {"name": "report", "reach": 100, "impact": 2, "confidence": 0.5, "effort": 2, "needs": "login"}]) :: The report needs the login
+> order([{"name": "b", "reach": 1, "impact": 1, "confidence": 1, "effort": 1}, {"name": "a", "reach": 1, "impact": 1, "confidence": 1, "effort": 1}]) :: Equal
+--
+> order([])
+> order([{"name": "x", "reach": 5, "impact": 5, "confidence": 0.1, "effort": 1}, {"name": "y", "reach": 5, "impact": 1, "confidence": 1, "effort": 1}, {"name": "z", "reach": 9, "impact": 9, "confidence": 1, "effort": 1, "needs": "x"}])
+? Sort by value, then add one after the other. | Before you add an idea, add what it needs.
+! Hiding low confidence: a wild guess then beats what you know.
+@ hard pmx-themes | What Did Twenty Talks Say? | product, research
+`talks` maps a person to a list of `(theme, strength)`, strength from 1 to 3; the same theme may come several times for a person: only the strongest counts. Write `themes(talks, least)`: return `[theme, number of people, mean strength rounded to 2 digits]` for themes named by at least `least` people, sorted by people × mean strength (highest first), ties by name. Then add the last item: the smallest number of people (in the order of the dictionary, from the first on) after whom no new theme with at least `least` people in the end appeared: 0 if there are none.
+def themes(talks, least):
+    seen, first = {}, {}
+    for n, said in enumerate(talks.values(), 1):
+        best = {}
+        for theme, s in said:
+            best[theme] = max(s, best.get(theme, 0))
+        for theme, s in best.items():
+            seen.setdefault(theme, []).append(s)
+            first.setdefault(theme, n)
+    good = {t: s for t, s in seen.items() if len(s) >= least}
+    rows = [[t, len(s), round(sum(s) / len(s), 2)] for t, s in good.items()]
+    rows.sort(key=lambda r: (-sum(good[r[0]]), r[0]))
+    return rows + [max((first[t] for t in good), default=0)]
+> themes({"a": [("late", 3), ("price", 1)], "b": [("late", 2), ("late", 3)], "c": [("price", 2), ("font", 1)]}, 2) :: After the first talk everything important was named
+> themes({"a": [("x", 1)]}, 2) :: Too little to say
+--
+> themes({}, 1)
+> themes({"p": [("a", 1)], "q": [("b", 3)], "r": [("b", 1), ("a", 3)], "s": [("c", 3)], "t": [("c", 3), ("a", 2)]}, 2)
+? One strength for each person and theme. | People × mean is simply the sum.
+! Counting mentions: one person who talks a lot then decides.
+# 3
+== Lab: How good must it be?
+The same model at 92% is great in one place and useless in another. You'll work out the line.
+```run A person checks each answer in 20 seconds. From which accuracy on does the machine save time at all?
+cases = [("suggest tags for photos", 20, 15, 5), ("draft a reply", 180, 45, 30), ("fill in an invoice", 90, 30, 600), ("read an X-ray", 300, 280, 200_000)]
+print(f"{'task':25}{'must be right in':>18}")
+for name, by_hand, check, wrong in cases:                 # seconds by hand, to check, cost of an unnoticed mistake
+    found = 0.9                                           # share of mistakes the check notices
+    need = None
+    for a in range(0, 1001):
+        p = a / 1000
+        cost = check + (1 - p) * (found * by_hand + (1 - found) * wrong)
+        if cost < by_hand:
+            need = p; break
+    print(f"{name:25}{f'{need:.1%}' if need is not None else 'never':>18}")
+```
+1. Why does the X-ray need so much more than the photo?
+2. What changes if checking takes nearly as long as doing it by hand?
+3. The model is brilliant at poems and fails at counting letters. How do you find such edges in *your* task?
+> Don't ask “is it good?”. Ask “good enough for what, and who pays for mistakes?”.
+== Questions
+? “Jagged edge” means models are…
+* Excellent at some hard things and poor at some easy ones
+- Sharp
+- Always bad at maths
+= So test your own task; don't conclude from another.
+? A demo with five nice answers proves…
+* That it can work, not that it does
+- That it's ready
+- Nothing at all
+= Ask for the result on a hundred real cases.
+? Which task fits a language model least?
+* Adding up 4,000 amounts exactly
+- Rewriting a mail politely
+- Sorting complaints by topic
+= Let it write or call a program for that.
+?? An engineer says “it's 95% accurate”. Which questions do you ask?
++ On which cases, and what are the 5% | which, cases, data, test, what kind, errors, 5%
++ Compared with what, and what do mistakes cost | compare, today, person, baseline, cost, consequence
+= On which cases was that measured, and are they like our users' real ones? What are the 5%: small slips or serious ones, and for whom? How good is what we do today, and what does a mistake cost?
+@ easy pmy-worth | Does It Save Time? | product, estimates
+Write `saves(by_hand, check, accuracy)`: with the machine, each case costs `check` seconds, and if it's wrong, `by_hand` more. Return `[seconds saved for each case, rounded to 1 digit, smallest accuracy at which it begins to save, rounded to 3 digits]`; if checking takes at least as long as doing it by hand, the second is `-1`.
+def saves(by_hand, check, accuracy):
+    saved = by_hand - (check + (1 - accuracy) * by_hand)
+    return [round(saved, 1) + 0.0, round(check / by_hand, 3) if check < by_hand else -1]
+> saves(180, 45, 0.8) :: A draft for a reply
+> saves(30, 40, 0.99) :: Checking takes too long
+--
+> saves(100, 0, 0.5)
+> saves(60, 30, 0.4)
+? What's the time for a right and for a wrong case? | It begins to save where both ways cost the same.
+! Forgetting the time for checking.
+@ hard pmy-levels | How Much May It Do Alone? | product, autonomy
+For each case you know `(sure, right)`: how sure the machine is, and whether it's right. With a limit, cases at or above it are done alone; the others go to a person who costs `person` each and is always right. A mistake costs `mistake`. Write `choose(cases, person, mistake, most)`: the limit (from the values of `sure`, or 2 for “nothing alone”) with the lowest cost, where the share of mistakes among the cases done alone may be at most `most`. Return `[limit, share done alone (3 digits), cost]`; ties for the higher limit.
+def choose(cases, person, mistake, most):
+    best = None
+    for limit in sorted({2, *(s for s, _ in cases)}, reverse=True):
+        alone = [r for s, r in cases if s >= limit]
+        wrong = alone.count(0)
+        if alone and wrong / len(alone) > most + 1e-9:
+            continue
+        cost = (len(cases) - len(alone)) * person + wrong * mistake
+        if best is None or cost < best[2]:
+            best = [limit, round(len(alone) / len(cases), 3), cost]
+    return best
+> choose([(0.9, 1), (0.8, 1), (0.6, 0), (0.5, 1)], 10, 100, 0.1) :: The two it's sure about
+> choose([(0.9, 0), (0.8, 1)], 10, 100, 0.1) :: Wrong when it's most certain
+--
+> choose([(0.7, 1)] * 3, 5, 5, 0)
+> choose([(0.99, 1), (0.95, 1), (0.9, 0), (0.85, 1), (0.8, 1), (0.7, 1), (0.6, 0)], 20, 25, 0.25)
+? Try each limit from the top. | A limit that breaks the rule may be followed by one that doesn't.
+! Stopping at the first limit with too many mistakes.
+# 4
+== Lab: One number to steer by
+Sign-ups rise and rise. You'll find out whether the product is any good.
+```run Stop all advertising after week 6. Which of the three numbers falls, and which one tells the truth?
+import random
+
+random.seed(4)
+weeks, users = 12, []
+for w in range(weeks):
+    users += [w] * (200 + 60 * w)                               # more advertising each week
+stay = 0.62
+active = [0] * weeks
+for start in users:
+    for w in range(start, weeks):
+        if w == start or random.random() < stay ** min(w - start, 4) + 0.03:
+            active[w] += 1
+total = 0
+for w in range(weeks):
+    total += users.count(w)
+    if w % 3 == 2:
+        print(f"week {w + 1:2}: registered {total:5}, active this week {active[w]:5}, active of all ever registered {active[w] / total:.0%}")
+```
+1. Which of these would a nervous founder show to investors?
+2. What's the “aha moment” of a note-taking app? How would you find it in data?
+3. Name a second number that would ring if someone cheats with the first.
+> A good number gets worse when the product gets worse.
+== Questions
+? A north-star metric should…
+* Show the value users get, and move with your work
+- Be revenue only
+- Never change
+= Such as “reports finished in a week”, not “clicks”.
+? Goodhart's law says…
+* A measure that becomes a target stops being a good measure
+- Numbers are bad
+- Stars are north
+= So watch a second one beside it.
+? Retention curves that flatten out mean…
+* A group of people really keeps using it
+- The end
+- A data error
+= One that falls to zero means nobody needs it.
+?? Your AI writing helper: which numbers would you watch, and why?
++ Whether suggestions are kept and work gets done | kept, accepted, used, finished, edit, done, value
++ Return, time, cost and harm | return, come back, retention, cost, complaint, time, wrong
+= How much of what it suggests is still there in the finished text, because accepted and then deleted isn't value. How many come back in week four. And as guards: complaints, cost for each user, and the time people spend correcting it.
+@ easy pmz-funnel-gain | Which Step Should We Repair? | metrics, funnels
+Write `best_step(counts, targets)`: `counts` are people at each step, `targets[i]` is the share from step `i` to `i + 1` you think you can reach. Return `[place of the step whose repair brings the most people to the end, extra people at the end, rounded to a whole number]`; ties for the earlier; `[-1, 0]` if none helps.
+def best_step(counts, targets):
+    best = [-1, 0]
+    for i, t in enumerate(targets):
+        now = counts[i + 1] / counts[i]
+        extra = counts[-1] * (t / now - 1)
+        if extra > best[1] + 1e-9:
+            best = [i, extra]
+    return [best[0], round(best[1])]
+> best_step([1000, 200, 100], [0.3, 0.6]) :: The first step brings more
+> best_step([1000, 200, 100], [0.1, 0.5]) :: Nothing to win
+--
+> best_step([500, 50, 40, 10], [0.12, 0.9, 0.5])
+> best_step([10, 10], [1.0])
+? If a step gets twice as good, the end gets twice as large. | Compare all steps by what arrives at the end.
+! Repairing the step with the largest loss, even if nothing can be done there.
+@ hard pmz-aha | What Do Those Who Stay Do First? | metrics, retention
+`users` is a list of `(stayed, {action: count in the first week})`. Write `aha(users, least)`: for each action and each number `n` from 1 to the largest count, look at the users who did it at least `n` times. Score it by the F1 of “did it” as a prediction of “stayed”. Only consider rules met by at least `least` users. Return `[action, n, F1 rounded to 3 digits]` with the best F1; ties: smaller `n`, then name. `[]` if there's none with an F1 above 0.
+def aha(users, least):
+    best = None
+    stayed = sum(s for s, _ in users)
+    for action in sorted({a for _, d in users for a in d}):
+        for n in range(1, max(d.get(action, 0) for _, d in users) + 1):
+            did = [s for s, d in users if d.get(action, 0) >= n]
+            hit = sum(did)
+            if len(did) < least or not hit:
+                continue
+            f1 = round(2 * hit / (len(did) + stayed), 9)
+            key = (-f1, n, action)
+            if best is None or key < best:
+                best = key
+    return [best[2], best[1], round(-best[0], 3)] if best else []
+> aha([(1, {"invite": 2, "note": 9}), (1, {"invite": 1, "note": 1}), (0, {"note": 8}), (0, {"note": 1})], 1) :: Those who invited someone stayed
+> aha([(0, {"x": 5})], 1) :: Nobody stayed
+--
+> aha([], 1)
+> aha([(1, {"a": 3}), (1, {"a": 4}), (0, {"a": 2}), (0, {"a": 1}), (0, {}), (1, {"b": 1})], 2)
+? F1 = 2 · hits / (those who did it + those who stayed). | Go through all actions and all numbers.
+! Taking it for a cause: pushing people to click “invite” may do nothing.
+# 5
+== Lab: You own the test
+Engineers build it, you say what “good” means. You'll write that down so that it can be counted.
+```run Two reviewers disagree on row 4. Write the rule that settles it, and mark the row again.
+rows = [("Where's my refund?", "It takes 7 days. Yours was sent on June 2.", 2, 2), ("Cancel my order", "Done! Order 88 is cancelled.", 2, 2),
+        ("Is it waterproof?", "Many products are waterproof.", 0, 0), ("Can I pay later?", "You can pay with card or cash.", 1, 0), ("Your app is trash", "I'm sorry. What went wrong?", 2, 2)]
+rubric = {2: "solves it, all true", 1: "true and helpful, but not complete", 0: "wrong, or no help"}
+same = sum(a == b for *_, a, b in rows)
+print(f"both agree on {same} of {len(rows)}")
+for q, answer, a, b in rows:
+    print(f"  {a}{b} {'<- talk about it' if a != b else '':17} {q}")
+good = sum(min(a, b) == 2 for *_, a, b in rows)
+print(f"solved: {good}/{len(rows)}, bad: {sum(min(a, b) == 0 for *_, a, b in rows)}")
+import math
+for n in (5, 50, 500):
+    print(f"with {n:3} cases, 80% could be anything from {80 - 196 * math.sqrt(0.16 / n):.0f}% to {min(100, 80 + 196 * math.sqrt(0.16 / n)):.0f}%")
+```
+1. Why does the product manager mark the first fifty herself?
+2. Which kinds of cases are missing in these five?
+3. “Is it ready?” Write the rule for yes, before you see the next result.
+> If you can't say what a good answer is, the team can't build it.
+== Questions
+? A result of 83% on Monday and 81% on Tuesday with 100 cases is…
+* Likely the same
+- A decline
+- A bug
+= The range is about eight points to each side.
+? A product manager should read real outputs…
+* Every week
+- Never
+- Once a year
+= Numbers don't show how it feels.
+? Two reviewers often disagree. The first thing to repair is…
+* The description of what's good
+- The reviewers
+- The model
+= Then have them mark the same cases again.
+?? How do you explain to the sales team why the launch waits for “a few percent”?
++ What the errors mean for customers | customer, example, errors, wrong, mean, experience, trust
++ What the date depends on and what they can do now | date, rule, limit, when, meanwhile, pilot, selected
+= I'd show three real wrong answers and what they'd do to a customer. Then I'd say that we go when at most 1 in 50 answers is wrong, that we're at 1 in 20, and how fast it's getting better. Meanwhile we could begin with three friendly customers.
+@ easy pmw-agree | Do We Mean the Same? | evaluation, agreement
+Write `talk_about(a, b)`: two lists of marks (0, 1, 2) for the same rows. Return `[share of equal marks, rounded to 3 digits, places with a difference of 2, places with a difference of 1]`.
+def talk_about(a, b):
+    gap = [abs(x - y) for x, y in zip(a, b)]
+    return [round(gap.count(0) / len(gap), 3), [i for i, g in enumerate(gap) if g == 2], [i for i, g in enumerate(gap) if g == 1]]
+> talk_about([2, 0, 1, 2], [2, 2, 0, 2]) :: One serious difference
+> talk_about([1, 1], [1, 1]) :: The rule is clear
+--
+> talk_about([0], [2])
+> talk_about([2, 1, 0, 0, 2, 1], [1, 1, 1, 0, 0, 2])
+? The size of the difference matters. | Begin the talk with those at 2.
+! Averaging two very different marks to “1”: the disagreement is the finding.
+@ hard pmw-ship | Ship, Wait or Stop? | evaluation, decisions
+`kinds` maps a kind of question to `(right, asked, least, share of real traffic)`. For each kind work out the lower limit of the Wilson interval with z = 1.64: `(p + z²/2n - z·√(p(1-p)/n + z²/4n²)) / (1 + z²/n)`. Write `decide(kinds)`: `"stop"` if a kind's plain share `right/asked` is below its `least`; else `"more cases: a, b"` (sorted) for the kinds whose lower limit is below `least`; else `"ship"`. Return `[decision, expected share right in real traffic (3 digits)]`; traffic shares are scaled to add up to 1.
+def decide(kinds):
+    low, bad, thin = {}, False, []
+    for k, (r, n, least, _) in kinds.items():
+        p, z = r / n, 1.64
+        lower = (p + z * z / (2 * n) - z * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)
+        if p < least:
+            bad = True
+        elif lower < least:
+            thin.append(k)
+    whole = sum(v[3] for v in kinds.values())
+    mean = round(sum(r / n * t for r, n, _, t in kinds.values()) / whole, 3)
+    return ["stop" if bad else "more cases: " + ", ".join(sorted(thin)) if thin else "ship", mean]
+> decide({"refund": (95, 100, 0.8, 70), "angry": (9, 10, 0.8, 30)}) :: Ten angry ones are too few
+> decide({"refund": (70, 100, 0.8, 1)}) :: Not good enough
+--
+> decide({"a": (480, 500, 0.9, 1)})
+> decide({"x": (50, 50, 0.9, 1), "y": (30, 40, 0.7, 3), "z": (200, 210, 0.9, 6)})
+? A share from ten cases is worth little: that's what the lower limit says. | “Stop” comes before “more cases”.
+! One overall share: it hides the kind that fails.
+# 6
+== Lab: Does each customer pay?
+A plan for ₹499, and one user in twenty asks all day. You'll look at the few who decide.
+```run Set a fair limit of 400 questions a month. How many users notice it, and what does it save?
+import random
+
+random.seed(2)
+price, per_question = 499, 0.9
+users = [int(random.lognormvariate(3.6, 1.3)) for _ in range(2000)]
+cost = sorted((u * per_question for u in users), reverse=True)
+income = price * len(users)
+print(f"income ₹{income:,}, questions cost ₹{sum(cost):,.0f} ({sum(cost) / income:.0%})")
+print(f"half of the users cost less than ₹{cost[1000]:.0f}")
+print(f"the most expensive 5% cause {sum(cost[:100]) / sum(cost):.0%} of the cost, {sum(c > price for c in cost)} users cost more than they pay")
+for name, factor in (("smaller model for easy ones", 0.55), ("shorter prompts", 0.8)):
+    print(f"with a {name}: {sum(cost) * factor / income:.0%} of income")
+```
+1. Why is the average cost of a user misleading here?
+2. Three ways to handle heavy users: a limit, a higher plan, slower answers. Which fits a student app?
+3. Quality falls a little with the smaller model. How do you decide if that's acceptable?
+> Know what your most expensive customer costs, not only the average one.
+== Questions
+? Gross margin for an AI product is lower than for ordinary software because…
+* Every use costs something
+- Designers are expensive
+- Of taxes
+= So price and usage must fit together.
+? “Quick, good, cheap”: for a live chat you'd give up first…
+* A little quality on easy questions, by using a small model
+- Speed
+- All limits
+= And send hard ones to the better model.
+? A flat price with unlimited use invites…
+* A few users who cost more than all others pay
+- Fairness
+- Fewer users
+= Say “fair use” and what it means in numbers.
+?? Costs must fall by a third without anyone noticing. How do you go about it?
++ Find where the money goes | where, tokens, users, features, breakdown, largest
++ Change it step by step and measure quality | measure, quality, test, step, cache, smaller, compare
+= First I'd split the cost by feature, by user and by prompt length: usually one or two things make up most of it. Then I'd shorten prompts, cache and use smaller models there, one step at a time, and check after each with the test set and a small group of users that quality holds.
+@ medium pmu-price | Which Limit, Which Price? | pricing, optimisation
+`usage` lists the questions of each user in a month. A question costs `cost`. With a limit, users above it stop at the limit, and a share `leave` of them leaves (no income, no cost); treat it as an expected value. Write `profit(usage, price, cost, limit, leave)`: the expected profit, rounded to 2 digits. Then `best_limit(usage, price, cost, limits, leave)` returns `[limit, profit]` for the best of `limits`; ties for the larger limit.
+def profit(usage, price, cost, limit, leave):
+    total = 0
+    for u in usage:
+        if u > limit:
+            total += (1 - leave) * (price - cost * limit)
+        else:
+            total += price - cost * u
+    return round(total, 2)
+
+def best_limit(usage, price, cost, limits, leave):
+    best = max(limits, key=lambda l: (profit(usage, price, cost, l, leave), l))
+    return [best, profit(usage, price, cost, best, leave)]
+> best_limit([10, 20, 2000], 100, 1, [50, 500, 5000], 0.5) :: One user would eat it all
+> best_limit([10, 20], 100, 1, [50, 500], 0.5) :: Nobody comes near the limit
+--
+> best_limit([100, 100, 100], 100, 1, [50, 100, 150], 1.0)
+> best_limit([5, 80, 300, 40, 900, 12], 200, 0.5, [50, 100, 250, 1000], 0.3)
+? Two kinds of users: above and below the limit. | Expected value: the share that stays times what they bring.
+! Working with the average usage: the few heavy ones are what it's about.
+@ hard pmu-ltv | When Does a Customer Bring Money? | unit economics, retention
+A new customer costs `win` rupees. In month `m` (from 0) a share `stay[m]` of them is still there (after the end of the list, each month `last` times the share before). Each active one brings `price` and costs `cost` a month. Write `payback(win, stay, last, price, cost, months)`: return `[first month (from 1) after which the sum is at least 0, or -1 within `months`, total after `months`, rounded to 2 digits]`.
+def payback(win, stay, last, price, cost, months):
+    total, share, when = -win, 1, -1
+    for m in range(months):
+        share = stay[m] if m < len(stay) else share * last
+        total += share * (price - cost)
+        if when < 0 and total >= -1e-9:
+            when = m + 1
+    return [when, round(total, 2)]
+> payback(300, [1, 0.6, 0.5], 0.95, 200, 80, 12) :: A year of a customer's life
+> payback(300, [1, 0.2], 0.5, 200, 80, 24) :: Most leave too soon
+--
+> payback(0, [1], 1, 10, 20, 3)
+> payback(100, [0.9, 0.9], 1.0, 50, 10, 4)
+? Begin with the cost of winning them, then add month after month. | After the list, the share shrinks by `last`.
+! Multiplying income by twelve as if everyone stayed.
+# 7
+== Lab: A prototype in a day
+Before a team builds for three months, five people try something for an hour. You'll plan that hour.
+```run A problem that 10% of users have: with how many testers do you find it with 80% certainty?
+import random
+
+print("chance of seeing a problem at least once:")
+print(f"{'testers':>8}" + "".join(f"{f'{int(p * 100)}% have it':>14}" for p in (0.1, 0.3, 0.5)))
+for n in (1, 3, 5, 8, 15):
+    print(f"{n:8}" + "".join(f"{1 - (1 - p) ** n:14.0%}" for p in (0.1, 0.3, 0.5)))
+random.seed(1)
+def fake_assistant(question):
+    """A person sits behind the curtain and types."""
+    return random.choice(["Here's a draft: …", "I'm not sure. Did you mean the invoice from May?", "(20 seconds of silence)"])
+for q in ("Remind Asha about the payment", "Which invoices are late?"):
+    print(f"\nuser: {q}\nprototype: {fake_assistant(q)}")
+print("\nwrite down: what they expected, where they stopped, what they did instead")
+```
+1. A person behind the curtain plays the AI. What can you learn that way, and what not?
+2. What should the prototype do when it's wrong? Design that screen first.
+3. When do you throw the prototype away?
+> Show the wrong answer in the test on purpose. How people react to it decides the product.
+== Questions
+? A prototype should answer…
+* One question you can't answer by thinking
+- Everything
+- Whether you can code
+= Such as “do people trust the draft enough to send it?”.
+? “Undo” matters more in AI products because…
+* The machine is sometimes wrong, by nature
+- Users like buttons
+- It's modern
+= People dare to try what can be taken back.
+? Showing “sources” in the first version…
+* Helps people check, and trust rightly
+- Is decoration
+- Comes last
+= Too much trust is as harmful as too little.
+?? Users like your prototype. Why is that not enough?
++ Being nice isn't using or paying | nice, polite, say, not use, pay, behaviour, really
++ Watch what they do later on real work | watch, do, real, later, come back, own data, commit
+= People are polite, and in a test everything's new. I'd look at what they do: do they come back on their own next week, use it on their own work, give their data or money for it? That says more than “I like it”.
+@ medium pmv-testers | How Many Testers? | research, sampling
+Write `testers(share, sure)`: the smallest number of people so that a problem which a `share` of users has shows up at least once with a chance of at least `sure`. Then `found(shares, n)`: the expected number of different problems found by `n` people. Return with `plan(shares, sure, n)`: `[list of testers needed for each share, expected number found with n people, rounded to 2 digits]`.
+import math
+
+def plan(shares, sure, n):
+    need = [max(1, math.ceil(math.log(1 - sure) / math.log(1 - p) - 1e-9)) if p < 1 else 1 for p in shares]
+    return [need, round(sum(1 - (1 - p) ** n for p in shares), 2)]
+> plan([0.3, 0.1], 0.8, 5) :: Frequent ones show up soon, rare ones don't
+> plan([1.0], 0.99, 1) :: Everyone has it
+--
+> plan([0.5, 0.5, 0.05], 0.9, 3)
+> plan([], 0.5, 4)
+? The chance that nobody of n has it is (1 − p) to the power of n. | Solve for n with logarithms and round up.
+! Asking fifty people once instead of five people ten times, with repairs in between.
+@ hard pmv-confidence | What to Show When Unsure | design, uncertainty
+Every answer has `(sure, risky, sources)`: how sure from 0 to 1, whether a mistake could hurt, and the number of sources. Write `screens(answers, low, high)`: for each choose: `"ask"` (ask the user back) if `sure < low`; for risky ones: `"person"` if `sure < high` or there are no sources, else `"check"` (show the sources and have it confirmed); for others: `"hedge"` (show it with a remark) if `sure < high` , `"plain"` otherwise. At most 2 `"ask"` in a row: a third one becomes `"person"`, and counting starts again. Return the list.
+def screens(answers, low, high):
+    out, asked = [], 0
+    for sure, risky, sources in answers:
+        if sure < low:
+            s = "ask"
+        elif risky:
+            s = "person" if sure < high or not sources else "check"
+        else:
+            s = "hedge" if sure < high else "plain"
+        asked = asked + 1 if s == "ask" else 0
+        if asked == 3:
+            s, asked = "person", 0
+        out.append(s)
+    return out
+> screens([(0.9, False, 0), (0.6, False, 1), (0.9, True, 2), (0.9, True, 0)], 0.4, 0.8) :: Four different screens
+> screens([(0.1, False, 0)] * 4, 0.4, 0.8) :: Nobody likes a third question
+--
+> screens([], 0.1, 0.2)
+> screens([(0.1, True, 1), (0.2, False, 1), (0.5, True, 5), (0.3, True, 0), (0.8, False, 0)], 0.4, 0.8)
+? The rules in the order of the text. | Count only questions that follow each other directly.
+! Showing all answers with the same certainty: people then trust the wrong ones too.
+# 8
+== Lab: A page that decides
+Three rows of numbers, three futures. You'll write the part of a proposal that people argue about.
+```run Which single number, if it's wrong, turns the yes into a no? Say it openly in the proposal.
+import itertools
+
+base = {"users": 4000, "minutes saved a week": 12, "rupees a minute": 5, "share who use it": 0.35, "build": 2_400_000, "run a month": 180_000}
+def year(p):
+    gain = p["users"] * p["share who use it"] * p["minutes saved a week"] * p["rupees a minute"] * 48
+    return gain - p["build"] - 12 * p["run a month"]
+print(f"expected after a year: ₹{year(base):+,.0f}")
+for key in base:
+    low, high = (year({**base, key: base[key] * f}) for f in (0.6, 1.4))
+    flips = " <- can turn it round" if min(low, high) < 0 < max(low, high) else ""
+    print(f"  {key:22} ±40%: from ₹{min(low, high):+12,.0f} to ₹{max(low, high):+12,.0f}{flips}")
+print("cheapest way to find out: two weeks with 40 users, measure 'share who use it'")
+```
+1. What decision do you ask for? Write it as the first sentence.
+2. Which alternatives must be on the page, besides “do it”?
+3. Someone asks for a feature you don't want now. Write a kind “not now, because …”.
+> A good proposal says what would change your mind.
+== Questions
+? The first paragraph of a proposal holds…
+* The decision you need, and why now
+- The history
+- The team's names
+= Busy people read that far.
+? “Do nothing” belongs on the list because…
+* It's the real rival of every proposal
+- It's polite
+- It's always best
+= Say what it costs to wait.
+? A “no” is easier to accept if…
+* You give the reason and what would change it
+- It's quick
+- It's from the boss
+= Then it's about the matter, not the person.
+?? Your proposal was refused. What do you do?
++ Find out the real reason | why, reason, ask, concern, understand
++ Take a smaller step or prove the weak point | smaller, pilot, prove, test, evidence, later, other
+= I ask which part didn't convince them: money, timing, risk or trust in the numbers. Then I look for a small step that settles just that point, such as two weeks with forty users, and come back with facts. Or I accept that something else matters more now.
+@ medium pmt-payback | The Point Where It Turns | business case, sensitivity
+Write `breakpoints(p)`: `p` has `users`, `share`, `saved` (rupees for each active user a month), `build`, `run` (a month) and `months`. The result is `users · share · saved · months - build - run · months`. Return a dictionary with the value of `users`, `share` and `saved` at which the result is exactly 0, the others unchanged, rounded to 3 digits; and `"result"`, rounded to a whole number.
+def breakpoints(p):
+    need = p["build"] + p["run"] * p["months"]
+    now = p["users"] * p["share"] * p["saved"] * p["months"]
+    out = {k: round(p[k] * need / now, 3) for k in ("users", "share", "saved")}
+    out["result"] = round(now - need)
+    return out
+> breakpoints({"users": 1000, "share": 0.5, "saved": 100, "build": 200_000, "run": 10_000, "months": 12}) :: Some room in every number
+> breakpoints({"users": 100, "share": 0.1, "saved": 50, "build": 5000, "run": 0, "months": 10}) :: Exactly on the edge
+--
+> breakpoints({"users": 10, "share": 1, "saved": 10, "build": 0, "run": 200, "months": 3})
+> breakpoints({"users": 5000, "share": 0.2, "saved": 30, "build": 1_000_000, "run": 5000, "months": 24})
+? The gain grows in a straight line with each of the three. | So the value at zero is today's value times (needed / now).
+! Showing only the best case.
+@ hard pmt-option | Build Now or Try First? | business case, decisions
+With chance `p` the project succeeds and brings `win`; otherwise it brings 0. Building costs `build`. A trial costs `trial` and tells you “good” or “bad”: it's right in a share `right` of both cases. You only build if it's worth it. Write `value(p, win, build, trial, right)`: return `[value of building at once (at least 0, by not building), value with a trial first, what to do]`, rounded to 2 digits; what to do is `"trial"`, `"build"` or `"nothing"` for the largest value; ties: nothing, then build, then trial.
+def value(p, win, build, trial, right):
+    now = max(0, p * win - build)
+    tried = -trial
+    for good in (True, False):
+        a = p * (right if good else 1 - right)
+        b = (1 - p) * (1 - right if good else right)
+        if a + b > 0:
+            tried += (a + b) * max(0, a / (a + b) * win - build)
+    choice = "nothing"
+    best = 0
+    if now > best + 1e-9:
+        choice, best = "build", now
+    if tried > best + 1e-9:
+        choice = "trial"
+    return [round(now, 2), round(tried, 2) + 0.0, choice]
+> value(0.4, 100, 50, 2, 0.9) :: Building blindly doesn't pay, trying does
+> value(0.9, 100, 50, 10, 0.6) :: Nearly certain: don't waste time
+--
+> value(0.1, 100, 50, 5, 0.7)
+> value(0.5, 100, 50, 0, 1.0)
+? After the trial you know more: work out the new chance for each of its two answers. | In each case you may still say no.
+! Paying for a trial whose result wouldn't change what you do.
+# 9
+== Lab: Did it become a habit?
+The launch was loud. You'll look at what's left after the noise.
+```run Give the second group a 20% lower week 1 but a slower fall. Which group would you rather have?
+import random
+
+random.seed(7)
+def cohort(first, fall, floor, n=800):
+    days = []
+    for _ in range(n):
+        keeps = random.random() < floor
+        days.append([1] + [int(random.random() < (0.6 if keeps else first * fall**w)) for w in range(1, 8)])
+    return days
+groups = {"launch week": cohort(0.55, 0.45, 0.06), "a month later": cohort(0.45, 0.62, 0.15)}
+print(f"{'':15}" + "".join(f"  wk{w}" for w in range(8)))
+for name, d in groups.items():
+    print(f"{name:15}" + "".join(f"{sum(u[w] for u in d) / len(d):5.0%}" for w in range(8)))
+steps = [("team", 20), ("friends", 200), ("5%", 3000), ("everyone", 60_000)]
+print("\n" + " -> ".join(f"{n} ({k:,})" for n, k in steps))
+```
+1. Which week tells you more about the product: 1 or 7?
+2. What must be true before each step of the staircase?
+3. Users found a use you never planned. What do you do?
+> A launch is a question to the world. The answer comes in week four.
+== Questions
+? A feature flag lets you…
+* Switch a feature on for some, and off at once
+- Mark a country
+- Skip tests
+= Releasing code and launching a feature become two things.
+? Usage falls after two weeks. The first step is…
+* Talk to people who stopped
+- Send more mails
+- Add features
+= Those who stayed can't tell you why others left.
+? Something nobody uses should be…
+* Removed
+- Kept for ever
+- Advertised louder
+= Each unused thing costs care and confuses.
+?? A week after the launch the numbers are below plan. The team is disappointed. What do you do?
++ See where people get stuck, with numbers and talks | where, stuck, funnel, talk, watch, find out, why
++ Choose one or two things to change, and keep calm | change, one, two, focus, learn, plan, next
+= I'd remind everyone that this is why we launched to a few first. Then we look where people get lost, talk to five who stopped, and pick the one or two changes that matter most. And we look again in two weeks, not every hour.
+@ easy pml-stick | Still There in Week Four? | retention, cohorts
+Write `retention(users, week)`: every user is a list of active days, counted from their first day (0). Return the share of users who were active on at least one day of that week (`7·week <= day < 7·(week + 1)`), rounded to 3 digits.
+def retention(users, week):
+    back = sum(any(7 * week <= d < 7 * (week + 1) for d in days) for days in users)
+    return round(back / len(users), 3)
+> retention([[0, 1, 29], [0], [0, 21, 22]], 4) :: One of three came back in week 4
+> retention([[0], [0]], 0) :: Everyone's there at the start
+--
+> retention([[0, 7], [0, 6], [0, 13]], 1)
+> retention([[0, 30, 31], [0, 34, 35], [0, 27], [0, 28]], 4)
+? Which days belong to this week? | One active day is enough.
+! Counting “ever came back” as if it were a habit.
+@ hard pml-rings | The Next Ring | launch, decisions
+A launch goes through rings with `sizes` users. After each ring you have `(users who tried, who finished, complaints)`. Write `launch(sizes, results, least, most)`: go on to the next ring only if at least 30 users tried (or all of a smaller ring), `finished / tried >= least` and `complaints / tried <= most`. Return the story as a list: `"ring N: go on"`, or at the end one of `"ring N: wait for more users"`, `"ring N: repair"` (too few finish), `"ring N: stop"` (too many complaints; this comes first), or `"launched"`. If results are missing for a ring: `"ring N: running"`.
+def launch(sizes, results, least, most):
+    out = []
+    for n, size in enumerate(sizes, 1):
+        if n > len(results):
+            return out + [f"ring {n}: running"]
+        tried, finished, complaints = results[n - 1]
+        if tried and complaints / tried > most:
+            return out + [f"ring {n}: stop"]
+        if tried < min(30, size):
+            return out + [f"ring {n}: wait for more users"]
+        if finished / tried < least:
+            return out + [f"ring {n}: repair"]
+        out.append(f"ring {n}: go on")
+    return out[:-1] + ["launched"] if out else ["launched"]
+> launch([10, 200, 5000], [(10, 8, 0), (120, 60, 1)], 0.6, 0.05) :: Too few finish in the second ring
+> launch([10, 200], [(10, 9, 0), (150, 120, 3)], 0.6, 0.05) :: Both rings are fine
+--
+> launch([50], [(12, 12, 0)], 0.5, 0.1)
+> launch([20, 100, 1000], [(20, 15, 0), (3, 0, 2)], 0.5, 0.1)
+> launch([5, 5], [(5, 5, 0)], 0.5, 0.1)
+? Complaints are looked at first, even with few users. | A ring of ten people can't have thirty.
+! Going on because the date is on a poster.
+# 10
+== Lab: A quarter has twelve weeks
+Four wishes, three engineers, one unknown. You'll plan it so that a surprise doesn't break it.
+```run Put the riskiest thing last instead of first. What does the team learn, and when?
+import random
+
+random.seed(3)
+work = {"search": (4, 6, 14), "answers with sources": (5, 9, 24), "rights": (3, 4, 6), "nice charts": (3, 5, 9)}      # best, likely, worst in weeks of one person
+team, weeks = 3, 12
+room = team * weeks * 0.65                                # holidays, support, meetings
+print(f"room: {room:.0f} person-weeks; likely sum: {sum(l for _, l, _ in work.values())}")
+def chance(names):
+    fits = 0
+    for _ in range(5000):
+        total = sum(random.triangular(b, w, l) for b, l, w in (work[n] for n in names))
+        fits += total <= room
+    return fits / 5000
+names = []
+for n in ("rights", "answers with sources", "search", "nice charts"):
+    names.append(n)
+    print(f"{' + '.join(names):55} done in time: {chance(names):.0%}")
+```
+1. Which of the four would you promise? What do you call the others?
+2. An engineer says “about two weeks”. Which two questions do you ask?
+3. Who has to be at the table before the first line is written: law, support, data, design?
+> Promise what you're 85% sure of. Call the rest a wish, aloud.
+== Questions
+? “Why is it not finished? You said two weeks.” Better is…
+* “What did we learn, and what does it change?”
+- “Work faster”
+- Silence
+= Research has uncertain results. Plan in steps that teach you something.
+? A product manager helps engineers most with…
+* A clear problem and quick decisions
+- Code reviews
+- Daily visits
+= And by keeping others from changing the plan every day.
+? The data team says the labels aren't usable. You…
+* Look at examples with them and decide what's needed
+- Ignore it
+- Order more
+= It's a product question: what do we mean by “good”?
+?? An engineer wants to try the newest model architecture; you need a launch in six weeks. What do you say?
++ The simplest thing that reaches the goal first | simple, baseline, first, goal, launch, existing
++ Room for the idea, with a clear question and time | time, box, later, experiment, compare, question, if better
+= I'd say what I like about the idea, and that for the launch we take the simplest thing that reaches the goal, because we can measure it soon. Then I'd ask how we could test the new one in one week against it. If it's clearly better, we plan it for afterwards.
+@ easy pmq-room | How Much Fits Really? | planning, capacity
+Write `room(people, weeks, share, holidays, items)`: the room is `(people · weeks - holidays) · share` person-weeks. Take `items` (a list of `(name, person-weeks)`) in order, as long as they fit; skip one that doesn't fit and try the next. Return `[names, person-weeks left, rounded to 1 digit]`.
+def room(people, weeks, share, holidays, items):
+    left, out = (people * weeks - holidays) * share, []
+    for name, size in items:
+        if size <= left + 1e-9:
+            out.append(name)
+            left -= size
+    return [out, round(left, 1)]
+> room(3, 12, 0.65, 4, [("rights", 4), ("answers", 9), ("search", 6), ("charts", 5)]) :: The last one doesn't fit
+> room(1, 2, 0.5, 0, [("big", 5), ("small", 1)]) :: The big one is skipped
+--
+> room(2, 6, 1.0, 12, [("x", 1)])
+> room(4, 12, 0.7, 6, [("a", 10), ("b", 20), ("c", 3.4), ("d", 1)])
+? Holidays come off before the share. | The order is the priority.
+! Planning with 100% of everyone's time.
+@ hard pmq-forecast | When Will It Be Finished? | planning, simulation
+Simulate instead of guessing. `done` lists how many tasks the team finished in each past week. Write `finish(done, tasks, picks, sure)`: for each list in `picks` (places in `done`, used one after the other and again from the front when used up) count the weeks until `tasks` tasks are done. Sort these numbers, and return `[weeks at the median, weeks at the share `sure`]`, each the smallest number that covers at least that share of the runs. If a run never finishes (all its weeks are 0), count it as 99.
+import math
+
+def finish(done, tasks, picks, sure):
+    weeks = []
+    for pick in picks:
+        speed = [done[i] for i in pick]
+        if not any(speed):
+            weeks.append(99)
+            continue
+        left, n = tasks, 0
+        while left > 0:
+            left -= speed[n % len(speed)]
+            n += 1
+        weeks.append(n)
+    weeks.sort()
+    at = lambda share: weeks[max(0, math.ceil(share * len(weeks) - 1e-9) - 1)]
+    return [at(0.5), at(sure)]
+> finish([3, 5, 0, 4], 12, [[0, 1, 3], [2, 0, 0], [1, 1, 1], [2, 2, 1]], 0.85) :: Likely four weeks, to be safe eight
+> finish([2], 5, [[0]], 0.9) :: Always two a week
+--
+> finish([0, 1], 3, [[0], [1]], 0.5)
+> finish([4, 6, 2, 0, 5], 20, [[0, 1, 2, 3, 4], [4, 3], [2], [1, 1, 0], [3, 0]], 0.8)
+? Past weeks already contain holidays and surprises. | Say both numbers: the likely one and the safe one.
+! Dividing the tasks by the average speed: that date is missed half of the time.

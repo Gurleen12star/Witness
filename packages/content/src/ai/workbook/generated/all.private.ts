@@ -23,6 +23,8 @@ import { ROWS as ml_design } from "./ml_design.private.js";
 import { ROWS as ai_safety } from "./ai_safety.private.js";
 import { ROWS as cloud_devops } from "./cloud_devops.private.js";
 import { ROWS as dl_ops } from "./dl_ops.private.js";
+import { ROWS as ai_pm } from "./ai_pm.private.js";
+import { ROWS as ai_coding } from "./ai_coding.private.js";
 import type { WorkRow } from "../build.js";
 
 /** Written by `pnpm gen:ai` from packages/content/workbook: don't edit. */
@@ -52,4 +54,6 @@ export const WORK_ROWS: WorkRow[] = [
   ...ai_safety,
   ...cloud_devops,
   ...dl_ops,
+  ...ai_pm,
+  ...ai_coding,
 ];
