@@ -171,70 +171,76 @@ test("the questionnaire builds a plan and lands on the AI home", async ({ page }
   expect(problems).toEqual([]);
 });
 
-test("every tab and view opens cleanly in both themes", async ({ page }) => {
-  test.setTimeout(600_000);
-  await withPlan(page);
-  const problems = collectProblems(page);
-  const views = [
-    ["", "home"],
-    ["?tab=learn", "learn"],
-    ["?tab=learn&view=stage-llm", "a stage"],
-    ["?tab=learn&view=tools", "every language and tool"],
-    ["?tab=learn&tool=langgraph", "a tool"],
-    ["?tab=learn&course=nlp", "a course"],
-    ["?tab=learn&course=agents&view=m13", "a course open at a module"],
-    ["?tab=learn&lesson=ai-gen-1-l1", "a lesson with a lab"],
-    ["?tab=roadmaps", "roadmaps"],
-    ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
-    ["?tab=practice", "practice"],
-    ["?tab=practice&set=ml", "a practice set"],
-    ["?tab=practice&set=ml&view=questions", "a practice set's questions"],
-    ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
-    ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
-    ["?tab=learn&course=llm_scratch", "a course with companions"],
-    ["?tab=learn&lesson=ai-ml-6-l1", "a lesson of the notes"],
-    ["?tab=lab&lab=lab-entropy", "a newer lab module"],
-    ["?tab=practice&view=drills", "drills"],
-    ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
-    ["?tab=practice&view=drills&drill=bug-zero-grad", "a fix-the-model drill"],
-    ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
-    ["?tab=practice&view=papers", "papers"],
-    ["?tab=simulation", "repo rounds"],
-    ["?tab=lab&lab=studio-regression", "the regression studio"],
-    ["?tab=lab&lab=studio-descent", "the 3D studio"],
-    ["?tab=lab&lab=studio-classify", "the classifier studio"],
-    ["?tab=lab&lab=studio-network", "the network studio"],
-    ["?tab=lab&lab=studio-clusters", "the clustering studio"],
-    ["?tab=lab&lab=studio-pca", "the PCA studio"],
-    ["?tab=lab&lab=studio-filters", "the filter studio"],
-    ["?tab=lab&lab=studio-flowcharts", "the flowcharts"],
-    ["?tab=simulation&round=sim-next-word", "a round's lobby"],
-    ["?tab=lab", "the lab"],
-    ["?tab=lab&lab=lab-gradient-descent", "a lab module"],
-    ["?tab=hiring", "companies"],
-    ["?tab=hiring&view=roles", "role paths"],
-    ["?tab=hiring&round=ai-flipkart", "a company's journey"],
-    ["?tab=hiring&role=ml_engineer", "a role path"],
-    ["?tab=hiring&view=check", "the company check"],
-    ["?tab=hiring&view=topics", "questions by topic"],
-    ["?tab=interview&company=flipkart", "a company sheet"],
-    ["?tab=interview&topic=llm", "a topic sheet"],
-    ["?tab=practice&project=patterns", "a project"],
-    ["?tab=progress", "progress"],
-    ["?tab=profile", "profile"],
-  ] as const;
-  for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    for (const [query, name] of views) {
-      await page.goto(`ai/${query}`);
-      await expect(page.locator("h1").first()).toBeVisible();
-      await page.waitForTimeout(1100); // Let entrance animations settle before contrast checks.
-      await expectNoSidewaysScroll(page, `${name}, ${theme}`);
-      await expectAccessible(page, `${name}, ${theme}`);
-    }
-  }
-  expect(problems).toEqual([]);
-});
+const VIEWS = [
+  ["", "home"],
+  ["?tab=learn", "learn"],
+  ["?tab=learn&view=stage-llm", "a stage"],
+  ["?tab=learn&view=tools", "every language and tool"],
+  ["?tab=learn&tool=langgraph", "a tool"],
+  ["?tab=learn&course=nlp", "a course"],
+  ["?tab=learn&course=agents&view=m13", "a course open at a module"],
+  ["?tab=learn&lesson=ai-gen-1-l1", "a lesson with a lab"],
+  ["?tab=roadmaps", "roadmaps"],
+  ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
+  ["?tab=practice", "practice"],
+  ["?tab=practice&set=ml", "a practice set"],
+  ["?tab=practice&set=all", "every problem"],
+  ["?tab=practice&set=ml&view=questions", "a practice set's questions"],
+  ["?tab=learn&lesson=ai-mth-8-l1", "a full lesson"],
+  ["?tab=learn&lesson=ai-zero-1-check", "a module's questions"],
+  ["?tab=learn&course=llm_scratch", "a course with companions"],
+  ["?tab=learn&lesson=ai-ml-6-l1", "a lesson of the notes"],
+  ["?tab=lab&lab=lab-entropy", "a newer lab module"],
+  ["?tab=practice&view=drills", "drills"],
+  ["?tab=practice&view=drills&drill=graph-roc", "a graph drill"],
+  ["?tab=practice&view=drills&drill=bug-zero-grad", "a fix-the-model drill"],
+  ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
+  ["?tab=practice&view=papers", "papers"],
+  ["?tab=simulation", "repo rounds"],
+  ["?tab=lab&lab=studio-regression", "the regression studio"],
+  ["?tab=lab&lab=studio-descent", "the 3D studio"],
+  ["?tab=lab&lab=studio-classify", "the classifier studio"],
+  ["?tab=lab&lab=studio-network", "the network studio"],
+  ["?tab=lab&lab=studio-clusters", "the clustering studio"],
+  ["?tab=lab&lab=studio-pca", "the PCA studio"],
+  ["?tab=lab&lab=studio-filters", "the filter studio"],
+  ["?tab=lab&lab=studio-flowcharts", "the flowcharts"],
+  ["?tab=simulation&round=sim-next-word", "a round's lobby"],
+  ["?tab=lab", "the lab"],
+  ["?tab=lab&lab=lab-gradient-descent", "a lab module"],
+  ["?tab=hiring", "companies"],
+  ["?tab=hiring&view=roles", "role paths"],
+  ["?tab=hiring&round=ai-flipkart", "a company's journey"],
+  ["?tab=hiring&role=ml_engineer", "a role path"],
+  ["?tab=hiring&view=check", "the company check"],
+  ["?tab=hiring&view=topics", "questions by topic"],
+  ["?tab=interview&company=flipkart", "a company sheet"],
+  ["?tab=interview&topic=llm", "a topic sheet"],
+  ["?tab=practice&project=patterns", "a project"],
+  ["?tab=progress", "progress"],
+  ["?tab=profile", "profile"],
+] as const;
+
+// Four tests, so that none of them runs for ten minutes on a slow machine.
+for (const theme of ["light", "dark"] as const)
+  for (const part of [1, 2])
+    test(`every tab and view opens cleanly in the ${theme} theme, part ${part}`, async ({
+      page,
+    }) => {
+      test.setTimeout(480_000);
+      await withPlan(page);
+      const problems = collectProblems(page);
+      await page.emulateMedia({ colorScheme: theme });
+      const half = Math.ceil(VIEWS.length / 2);
+      for (const [query, name] of VIEWS.slice((part - 1) * half, part * half)) {
+        await page.goto(`ai/${query}`);
+        await expect(page.locator("h1").first()).toBeVisible();
+        await page.waitForTimeout(1100); // Let entrance animations settle before contrast checks.
+        await expectNoSidewaysScroll(page, `${name}, ${theme}`);
+        await expectAccessible(page, `${name}, ${theme}`);
+      }
+      expect(problems).toEqual([]);
+    });
 
 test("labs answer their sliders", async ({ page }) => {
   await withPlan(page);
