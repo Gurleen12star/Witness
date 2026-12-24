@@ -312,3 +312,172 @@ class Cache:
 > [(c.put(0, "a", 1), c.put(3, "a", 7), c.get(6, "a"))[2] for c in [Cache(1, 5)]]
 ? A Python dictionary keeps the order of insertion: take out and put in again. | Reading doesn't make an entry younger, only more recently used.
 ! Dropping a valid entry while a dead one still takes a place.
+# 1
+@ easy kx2-dup-window | Seen a Moment Ago? | hashing, sliding window
+Write `near_twin(values, k)`: True if two equal values stand at most k places apart.
+def near_twin(values, k):
+    last = {}
+    for i, v in enumerate(values):
+        if v in last and i - last[v] <= k:
+            return True
+        last[v] = i
+    return False
+> near_twin([1, 2, 3, 1], 3) :: Three places apart
+> near_twin([1, 2, 3, 1], 2) :: Too far
+--
+> near_twin([], 5)
+> near_twin([4, 4], 0)
+> near_twin([9, 1, 2, 9, 9], 1)
+? Remember the last place of each value. | Only the *last* place matters: earlier ones are farther away.
+! Comparing every pair: with 100,000 values that takes minutes.
+# 1
+@ hard kx2-median-stream | The Middle of a Stream | heaps, classes
+Write the class `Middle()` with `add(x)` and `value()`: the median of all numbers so far (mean of the two middle ones for an even count, `0` if there are none). `add` must take O(log n): use two heaps, a lower half and an upper half.
+class Middle:
+    def __init__(self):
+        # TODO: two heaps: the lower half (largest on top) and the upper half (smallest on top)
+        self.low, self.high = [], []
+
+    def add(self, x):
+        # TODO: put it in, then make the sizes equal (or low one longer)
+        import heapq
+        heapq.heappush(self.low, -x)
+        heapq.heappush(self.high, -heapq.heappop(self.low))
+        if len(self.high) > len(self.low):
+            heapq.heappush(self.low, -heapq.heappop(self.high))
+
+    def value(self):
+        # TODO: one top, or the mean of both
+        if not self.low:
+            return 0
+        if len(self.low) > len(self.high):
+            return -self.low[0]
+        return (self.high[0] - self.low[0]) / 2
+> [(m.add(x), m.value())[1] for m in [Middle()] for x in (5, 1, 9, 2)] :: After each number
+> Middle().value() :: Nothing yet
+--
+> [(m.add(x), m.value())[1] for m in [Middle()] for x in (3, 3, 3)]
+> [(m.add(x), m.value())[1] for m in [Middle()] for x in (-1, -5, 10, 4, 8)]
+? Python's heap keeps the smallest on top; store minus the number to get the largest. | Push into one half, then hand its top to the other.
+! Sorting anew for each number.
+# 3
+@ medium kx2-flatten-json | Deep Things, Flat Names | recursion, output questions
+Write `flat(data)`: turn nested dictionaries and lists into one dictionary with names such as `a.b[0].c`. Empty dictionaries and lists stay as values.
+def flat(data):
+    out = {}
+    def walk(x, name):
+        if isinstance(x, dict) and x:
+            for k, v in x.items():
+                walk(v, f"{name}.{k}" if name else str(k))
+        elif isinstance(x, list) and x:
+            for i, v in enumerate(x):
+                walk(v, f"{name}[{i}]")
+        else:
+            out[name] = x
+    walk(data, "")
+    return out
+> flat({"a": {"b": [{"c": 1}, 2]}, "d": None}) :: Three levels
+> flat({"a": {}, "b": []}) :: Empty ones stay
+--
+> flat({"x": 1})
+> flat([[1, 2], [3]])
+? A function that calls itself, and hands the name on. | Only the ends are written down.
+! Losing empty lists: afterwards nobody knows that they were there.
+# 5
+@ medium kx2-auc | How Often Is the Order Right? | from scratch, evaluation
+Write `auc(scores, labels)` without a library, in O(n log n): the chance that a random positive has a higher score than a random negative; equal scores count a half. Return it rounded to 4 places, or 0.5 if one class is missing.
+def auc(scores, labels):
+    pos = sum(labels)
+    neg = len(labels) - pos
+    if not pos or not neg:
+        return 0.5
+    rows, total, i = sorted(zip(scores, labels)), 0.0, 0
+    while i < len(rows):
+        j = i
+        while j < len(rows) and rows[j][0] == rows[i][0]:
+            j += 1
+        total += (i + 1 + j) / 2 * sum(y for _, y in rows[i:j])
+        i = j
+    return round((total - pos * (pos + 1) / 2) / (pos * neg), 4)
+> auc([0.1, 0.4, 0.35, 0.8], [0, 0, 1, 1]) :: Three of four pairs
+> auc([0.5, 0.5], [0, 1]) :: A tie
+--
+> auc([1, 2], [1, 1])
+> auc([0.2, 0.2, 0.2, 0.9], [1, 0, 1, 0])
+? Sort, give ranks, equal scores get their mean rank. | Sum of the ranks of the positives, minus the least it could be.
+! Forgetting ties: a model that says 0.5 to everything would look perfect or useless, depending on the order.
+# 7
+@ medium kx2-shape-trace | Where Does the Shape Break? | debugging, shapes
+Write `trace(shape, layers)`: layers are `["linear", in, out]` (works on the last axis), `["flatten"]` (keeps the first axis), `["swap", i, j]`, `["reshape", [sizes]]` (one −1 allowed) or `["mean", axis]`. Return the final shape, or `[number of the first layer that fails, the shape it got]`.
+def trace(shape, layers):
+    from math import prod
+    s = list(shape)
+    for n, (kind, *a) in enumerate(layers):
+        if kind == "linear" and s[-1] == a[0]:
+            s = s[:-1] + [a[1]]
+        elif kind == "flatten":
+            s = [s[0], prod(s[1:])]
+        elif kind == "swap":
+            s[a[0]], s[a[1]] = s[a[1]], s[a[0]]
+        elif kind == "mean":
+            s = s[: a[0]] + s[a[0] + 1 :]
+        elif kind == "reshape" and prod(s) % abs(prod(a[0])) == 0 and (-1 in a[0] or prod(s) == prod(a[0])):
+            s = [prod(s) // abs(prod(a[0])) if x == -1 else x for x in a[0]]
+        else:
+            return [n, s]
+    return s
+> trace([32, 3, 8, 8], [["flatten"], ["linear", 192, 10]]) :: Fits
+> trace([32, 10, 64], [["swap", 1, 2], ["linear", 64, 5]]) :: The swap was one too many
+--
+> trace([4, 6], [["reshape", [2, -1]], ["mean", 0]])
+> trace([4, 6], [["reshape", [5, -1]]])
+> trace([2, 3], [])
+? Follow the shape layer by layer, on paper first. | The product of all sizes stays the same in a reshape.
+! Running the training to find out.
+# 8
+@ hard kx2-stream-tools | Put the Pieces of a Tool Call Together | streaming, json
+A model streams pieces: dictionaries with `index`, and maybe `id`, `name` and `arguments` (a part of a JSON text). Write `collect(pieces)`: put the parts of each index together and return, by index, `[id, name, arguments as data]`. If the JSON is broken, put `"broken"` in place of the data; an empty text means `{}`.
+def collect(pieces):
+    import json
+    calls = {}
+    for p in pieces:
+        c = calls.setdefault(p["index"], {"id": "", "name": "", "arguments": ""})
+        c["id"] = p.get("id") or c["id"]
+        c["name"] += p.get("name") or ""
+        c["arguments"] += p.get("arguments") or ""
+    out = []
+    for i in sorted(calls):
+        c = calls[i]
+        try:
+            data = json.loads(c["arguments"] or "{}")
+        except json.JSONDecodeError:
+            data = "broken"
+        out.append([c["id"], c["name"], data])
+    return out
+> collect([{"index": 0, "id": "c1", "name": "find", "arguments": "{\"ci"}, {"index": 1, "id": "c2", "name": "time"}, {"index": 0, "arguments": "ty\": \"Pune\"}"}]) :: Two calls, mixed up
+> collect([{"index": 0, "id": "x", "name": "a", "arguments": "{\"n\": "}]) :: Cut off
+--
+> collect([])
+> collect([{"index": 2, "name": "b"}, {"index": 1, "id": "k", "name": "a", "arguments": "[1]"}])
+? Collect texts first, parse only at the very end. | The pieces of several calls may come in turn.
+! Parsing each piece by itself: half a JSON isn't JSON.
+# 8
+@ medium kx2-retry-after | How Long Until We May? | reliability
+Write `pause(status, header, tries, now)`: `header` is the text of `Retry-After`: seconds, a time as `"@123"` (then wait until then), or `""`. Return how many seconds to wait, at least 0: for 429 and 503 use the header if it can be read; without it (and for other codes from 500) 2^tries, at most 60. For everything else return −1: don't repeat.
+def pause(status, header, tries, now):
+    if status != 429 and status < 500:
+        return -1
+    if status in (429, 503):
+        try:
+            return max(0, int(header[1:]) - now if header.startswith("@") else int(header))
+        except ValueError:
+            pass
+    return min(60, 2**tries)
+> pause(429, "7", 0, 100) :: The server says when
+> pause(500, "", 3, 0) :: It doesn't, so 8 seconds
+--
+> pause(404, "5", 1, 0)
+> pause(503, "@90", 1, 100)
+> pause(429, "soon", 9, 0)
+? Who sent the request wrongly needn't send it again. | A header that makes no sense is like none.
+! Ignoring the header and knocking again at once.

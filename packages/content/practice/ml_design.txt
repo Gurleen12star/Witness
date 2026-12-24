@@ -93,3 +93,117 @@ def scale(load, each, least, calm):
 > scale([140, 70, 140, 70, 140], 100, 1, 2)
 ? Going up is urgent, going down isn't. | The first minute of a peak is always hard: that's what headroom is for.
 ! Going down as fast as up: machines come and go with every little wave.
+# 2
+@ easy gx2-proxy | What Would a Cheat Do? | metrics
+Write `honest(days, goal, watch, slip)`: `days` is a list of dictionaries with numbers. Compare the first half of the days with the second (with an odd number the middle day is left out). Return `"better"` if the mean of `goal` rose and no metric in `watch` fell by more than `slip` (as a share of its old mean), `"cheating"` if the goal rose and one did, else `"no gain"`.
+def honest(days, goal, watch, slip):
+    n = len(days) // 2
+    mean = lambda part, k: sum(d[k] for d in part) / n
+    old, new = days[:n], days[len(days) - n :]
+    if n == 0 or mean(new, goal) <= mean(old, goal):
+        return "no gain"
+    bad = any(mean(new, k) < mean(old, k) * (1 - slip) for k in watch)
+    return "cheating" if bad else "better"
+> honest([{"clicks": 10, "stay": 50}, {"clicks": 20, "stay": 20}], "clicks", ["stay"], 0.1) :: More clicks, shorter visits
+> honest([{"clicks": 10, "stay": 50}, {"clicks": 11, "stay": 49}], "clicks", ["stay"], 0.1) :: Real progress
+--
+> honest([], "x", [], 0)
+> honest([{"g": 1}, {"g": 100}, {"g": 1}], "g", [], 0)
+? Divide the days first, then compare means. | A goal without a watchdog is easy to cheat.
+! Reporting only the number that rose.
+# 4
+@ medium gx2-blend | A Little From Each Source | feeds, retrieval
+Write `blend(sources, quota, k)`: `sources` maps a name to a ranked list, `quota` a name to how many it may give at most. Go round the sources in the order of `quota`; each gives its next item that isn't in the result yet, until its quota or list is used up. Stop at k. Return the items.
+def blend(sources, quota, k):
+    out, given, at = [], dict.fromkeys(quota, 0), dict.fromkeys(quota, 0)
+    moved = True
+    while moved and len(out) < k:
+        moved = False
+        for s in quota:
+            items = sources.get(s, [])
+            while at[s] < len(items) and items[at[s]] in out:
+                at[s] += 1
+            if given[s] < quota[s] and at[s] < len(items) and len(out) < k:
+                out.append(items[at[s]])
+                given[s] += 1
+                moved = True
+    return out
+> blend({"like": ["a", "b", "c"], "new": ["b", "d"]}, {"like": 2, "new": 1}, 5) :: b comes only once
+> blend({"like": ["a"]}, {"like": 3, "new": 2}, 5) :: One source is empty
+--
+> blend({}, {}, 3)
+> blend({"x": [1, 2, 3, 4], "y": [5, 6]}, {"y": 9, "x": 9}, 3)
+? One round gives each source one turn. | Stop when nobody could give anything.
+! Taking all of the first source, then the second.
+# 5
+@ medium gx2-velocity | Too Many Payments in Too Short a Time | fraud, windows, classes
+Write the class `Watch(window, most)`. `pay(card, amount, at)` returns `True` (suspicious) if, this payment included, the card has more than `most` payments in the last `window` seconds (time > at − window), or if the amount is more than 5 times the mean of the card's earlier payments (when there are at least 3 earlier ones). Times come in order.
+class Watch:
+    def __init__(self, window, most):
+        # TODO: the limits, and each card's payments
+        self.window, self.most, self.seen = window, most, {}
+
+    def pay(self, card, amount, at):
+        # TODO: two rules, then remember this payment
+        old = self.seen.setdefault(card, [])
+        recent = 1 + sum(t > at - self.window for t, _ in old)
+        odd = len(old) >= 3 and amount > 5 * sum(a for _, a in old) / len(old)
+        old.append((at, amount))
+        return recent > self.most or odd
+> [w.pay("c", 100, t) for w in [Watch(60, 2)] for t in (0, 10, 20, 90)] :: The third within a minute
+> [w.pay("c", a, i * 1000) for w in [Watch(60, 9)] for i, a in enumerate([100, 120, 80, 900])] :: Nine times the usual
+--
+> [w.pay(c, 1, 0) for w in [Watch(1, 1)] for c in "aab"]
+> [w.pay("c", 10**i, i * 99) for w in [Watch(5, 1)] for i in range(4)]
+? Each card has a history of its own. | Look first, then remember.
+! Counting this payment in the mean it's compared with.
+# 6
+@ medium gx2-expand | Search With Forgiveness | search
+Write `search(query, pages, near)`: `pages` maps a name to its text, `near` a word to its synonyms. Split into small words. A page's score: 2 for each query word it contains, 1 for each query word that's missing but has a synonym in the page. Return the names with a score above 0, best first, then by name.
+def search(query, pages, near):
+    words = list(dict.fromkeys(query.lower().split()))
+    def score(text):
+        have = set(text.lower().split())
+        return sum(2 if w in have else 1 if have & set(near.get(w, [])) else 0 for w in words)
+    found = {p: score(t) for p, t in pages.items()}
+    return sorted((p for p in found if found[p]), key=lambda p: (-found[p], p))
+> search("cheap phone", {"a": "low price phone", "b": "cheap shoes", "c": "cheap phone"}, {"cheap": ["low"]}) :: Exact beats similar
+> search("tea", {"a": "coffee"}, {}) :: Nothing
+--
+> search("", {"a": "x"}, {})
+> search("Tea tea", {"p": "TEA", "q": "chai"}, {"tea": ["chai"]})
+? A set of the page's words answers “is it in there?” at once. | The same query word twice counts once.
+! Giving synonyms the same weight as the word that was typed.
+# 8
+@ medium gx2-hedge | Ask a Second One After a While | tail latency
+Each request has two times `[first, second]`: how long server one and server two would take. Write `hedge(times, after)`: if server one isn't done after `after` ms, ask server two as well; the earlier answer counts. Return `[p99 without, p99 with, share of second requests]`, p99 = the value at position ceil(0.99·n) − 1 of the sorted list, the share rounded to 2 places.
+def hedge(times, after):
+    import math
+    p99 = lambda v: sorted(v)[math.ceil(0.99 * len(v)) - 1]
+    alone = [a for a, _ in times]
+    both = [a if a <= after else min(a, after + b) for a, b in times]
+    return [p99(alone), p99(both), round(sum(a > after for a in alone) / len(times), 2)]
+> hedge([[10, 10]] * 97 + [[900, 12]] * 3, 20) :: Three slow ones disappear
+> hedge([[5, 1]], 10) :: No second request needed
+--
+> hedge([[100, 100], [50, 1]], 40)
+> hedge([[i, 5] for i in range(1, 201)], 150)
+? The second one starts `after` ms later. | A few per cent more requests cut the long tail.
+! Asking both at once, always: that doubles the load.
+# 9
+@ medium gx2-front | Which Design Fits the Limits? | trade-offs
+Each design is a dictionary with `name` and numbers. `limits` maps a property to `["max" or "min", value]`. Write `choose(designs, limits, best)`: among those that keep all limits return the name with the highest `best` property (first on ties); if none does, return the name of the one that breaks the fewest limits, with `"!"` behind it.
+def choose(designs, limits, best):
+    def broken(d):
+        return sum(d[k] > v if kind == "max" else d[k] < v for k, (kind, v) in limits.items())
+    fine = [d for d in designs if not broken(d)]
+    if fine:
+        return max(fine, key=lambda d: d[best])["name"]
+    return min(designs, key=broken)["name"] + "!"
+> choose([{"name": "big", "ms": 90, "right": 95}, {"name": "small", "ms": 20, "right": 91}], {"ms": ["max", 50]}, "right") :: The best one that's quick enough
+> choose([{"name": "a", "ms": 90, "right": 1}], {"ms": ["max", 5]}, "right") :: None fits
+--
+> choose([{"name": "x", "q": 1}, {"name": "y", "q": 1}], {}, "q")
+> choose([{"name": "p", "a": 1, "b": 9}, {"name": "q", "a": 9, "b": 9}], {"a": ["max", 0], "b": ["min", 5]}, "a")
+? Limits first, then the best. | Requirements aren't points that one can add up.
+! Letting a great quality make up for a broken limit.

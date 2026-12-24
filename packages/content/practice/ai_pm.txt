@@ -98,3 +98,95 @@ def stay(uses, weeks):
 > stay([["a", 1], ["a", 3], ["b", 1], ["b", 2], ["b", 3], ["c", 3]], 3)
 ? Find each user's first week and the last week of all. | New users can't have come back yet: don't blame the product for it.
 ! Dividing by all users: a week with many newcomers looks like a disaster.
+# 1
+@ easy jx2-breakeven | How Often Must It Be Right? | value, errors
+Write `needed(gain, harm, run)`: a right answer brings `gain`, a wrong one costs `harm`, and each use costs `run` rupees. Return the smallest whole per cent of right answers at which the mean is above 0, or `"never"` if even 100% isn't enough.
+def needed(gain, harm, run):
+    for p in range(101):
+        if p * gain - (100 - p) * harm - 100 * run > 1e-9:
+            return p
+    return "never"
+> needed(20, 3, 0) :: A draft for a mail
+> needed(30, 600, 0) :: A refund without a check
+--
+> needed(1, 1, 1)
+> needed(100, 0, 0)
+> needed(5, 100000, 1)
+? Mean = p·gain − (1 − p)·harm − run. | Count in whole per cent and you avoid rounding trouble.
+! Asking “is 95% good?” without knowing what a mistake costs.
+# 4
+@ medium jx2-resolution | Solved, or Just Gone? | metrics
+Each chat is `[user, day, topic, asked for a person]`. Write `solved(chats, days)`: a chat counts as solved if the user didn't ask for a person and doesn't come back with the same topic within `days` days (day difference from 1 to days). Return the share rounded to 2 places (0.0 without chats).
+def solved(chats, days):
+    def good(c):
+        user, day, topic, person = c
+        return not person and not any(u == user and t == topic and 1 <= d - day <= days for u, d, t, _ in chats)
+    return round(sum(map(good, chats)) / len(chats), 2) if chats else 0.0
+> solved([["a", 1, "refund", False], ["a", 3, "refund", False], ["b", 1, "login", True]], 7) :: Only the last visit helped
+> solved([], 7) :: No chats
+--
+> solved([["a", 1, "x", False], ["a", 1, "x", False]], 5)
+> solved([["a", 1, "x", False], ["a", 9, "x", False], ["a", 10, "y", False]], 7)
+? Look for a later chat by the same user on the same topic. | “Didn't ask for a person” alone also counts those who gave up.
+! Reporting “70% without a person” as “70% solved”.
+# 6
+@ medium jx2-tiers | Who Pays for the Heavy Users? | pricing
+Write `profit(uses, price, included, extra, cost)`: each customer pays `price`, and `extra` for each use beyond `included`; each use costs us `cost`. Return `[total profit rounded to 2 places, how many customers bring a loss, share of the costs caused by the heaviest tenth (at least one customer) rounded to 2 places]`; without customers `[0.0, 0, 0.0]`.
+def profit(uses, price, included, extra, cost):
+    if not uses:
+        return [0.0, 0, 0.0]
+    each = [price + max(0, u - included) * extra - u * cost for u in uses]
+    top = sorted(uses, reverse=True)[: max(1, len(uses) // 10)]
+    return [round(sum(each), 2), sum(e < 0 for e in each), round(sum(top) / sum(uses), 2) if sum(uses) else 0.0]
+> profit([10, 20, 1000], 99, 10**9, 0, 0.5) :: One customer eats everything
+> profit([10, 20, 1000], 99, 100, 0.6, 0.5) :: With a limit it works
+--
+> profit([], 1, 1, 1, 1)
+> profit([0, 0], 5, 1, 1, 1)
+? Work out each customer first. | A few use far more than all the rest.
+! Calculating with the average customer: he doesn't exist.
+# 7
+@ medium jx2-test-value | Is It Worth Asking First? | experiments, decisions
+An idea works with chance p and then brings `gain`; building costs `build`. A test costs `price`; it says “go” with chance `hit` if the idea works and `slip` if it doesn't. Write `best(p, gain, build, hit, slip, price)`: compare “never” (0), “build” and “test” (build only after “go”). Return `[name of the best, its expected value rounded to 2 places]`, the first in this order on ties.
+def best(p, gain, build, hit, slip, price):
+    go = p * hit + (1 - p) * slip
+    ways = {"never": 0.0, "build": p * gain - build, "test": p * hit * gain - go * build - price}
+    name = max(ways, key=lambda w: round(ways[w], 9))
+    return [name, round(ways[name], 2)]
+> best(0.25, 100, 30, 0.8, 0.2, 1) :: A cheap test turns a bad bet into a good one
+> best(0.9, 100, 10, 0.8, 0.2, 5) :: So likely that asking is a waste
+--
+> best(0.1, 10, 50, 1, 0, 1)
+> best(0.5, 100, 50, 0.9, 0.9, 0)
+? With a test you pay for building only when it says go. | A test that always says yes is worth nothing.
+! Asking friends: they say yes to everything.
+# 9
+@ medium jx2-cohort-shape | Growing, or Just Filling a Bucket With a Hole? | retention
+`table[c]` holds the active users of cohort c in week 0, 1, 2, … Write `health(table)`: return `[active users in each calendar week (cohort c starts in week c), share still there in week 2 for each cohort that's old enough (rounded to 2 places), True if these shares never fall from one cohort to the next]`.
+def health(table):
+    weeks = max((c + len(row) for c, row in enumerate(table)), default=0)
+    total = [sum(row[w - c] for c, row in enumerate(table) if 0 <= w - c < len(row)) for w in range(weeks)]
+    kept = [round(row[2] / row[0], 2) for row in table if len(row) > 2 and row[0]]
+    return [total, kept, all(b >= a for a, b in zip(kept, kept[1:]))]
+> health([[100, 40, 20], [200, 80, 30], [400, 160]]) :: The total grows, the product gets worse
+> health([]) :: Before the launch
+--
+> health([[10, 9, 9, 9]])
+> health([[10, 5, 2], [10, 5, 3], [10, 6, 5]])
+? Shift each cohort by its starting week and add up. | Read down the shares: that shows whether the product gets better.
+! Looking at the total only: newcomers hide that people leave.
+# 10
+@ hard jx2-plan-range | An Honest Date | planning, simulation
+Each task is `[best, likely, worst]` days. Write `date(tasks, sure, runs, seed)`: with `random.Random(seed)` draw each task from `triangular(best, worst, likely)`, add up, repeat `runs` times. Return `[sum of the likely days, the smallest whole number of days that's enough in at least the share sure of the runs]`.
+def date(tasks, sure, runs, seed):
+    import math, random
+    rng = random.Random(seed)
+    totals = sorted(sum(rng.triangular(a, c, b) for a, b, c in tasks) for _ in range(runs))
+    return [sum(b for _, b, _ in tasks), math.ceil(totals[math.ceil(sure * runs) - 1])]
+> date([[2, 3, 10], [1, 2, 8], [4, 5, 15]], 0.85, 2000, 1) :: Far more than the sum of the likely days
+> date([[1, 1, 1]], 0.9, 10, 0) :: Nothing uncertain
+--
+> date([], 0.5, 3, 0)
+> date([[1, 2, 3]] * 10, 0.5, 1000, 7)
+? Things go wrong further than they go right: the worst case is far away, the best one near. | Sort the totals and read off the wanted place.
+! Adding up “likely” days and promising the result.

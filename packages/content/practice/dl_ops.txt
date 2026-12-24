@@ -98,3 +98,124 @@ def plan(card, weights, layers, heads, head, bytes_, tokens):
 > plan(80, 16, 32, 8, 128, 2, 4000)
 ? Keys and values: that's the 2. | Fewer key-value heads is why newer models serve more people.
 ! Forgetting the cache. The model loads, and falls over with the third user.
+# 1
+@ easy ix2-roof | Who Is Holding It Up? | gpus
+Write `limit(steps, peak, band)`: each step is `[name, operations, bytes]`; `peak` is operations a second, `band` bytes a second. A step takes the longer of the two times. Return `[name, "memory" or "computing"]` for each, and at last the share of the total time that memory-bound steps take, rounded to 2 places. Equal times count as computing.
+def limit(steps, peak, band):
+    rows, total, waiting = [], 0.0, 0.0
+    for name, ops, size in steps:
+        a, b = ops / peak, size / band
+        rows.append([name, "memory" if b > a else "computing"])
+        total += max(a, b)
+        waiting += b if b > a else 0
+    return rows + [round(waiting / total, 2) if total else 0.0]
+> limit([["matmul", 1000, 10], ["add", 10, 100]], 100, 10) :: Adding waits for memory
+> limit([], 1, 1) :: Nothing to do
+--
+> limit([["x", 5, 5]], 1, 1)
+> limit([["a", 1, 8], ["b", 8, 1], ["c", 2, 2]], 2, 1)
+? Two times for each step; the longer one counts. | A faster chip doesn't help a step that waits for memory.
+! Adding the two times: they run side by side.
+# 2
+@ medium ix2-peak | When Is the Card Fullest? | memory
+`events` are `["+", name, size]` and `["-", name]` in order. Write `peak(events)`: return `[highest total, names held at that moment (sorted), names never given back (sorted)]`; the first moment counts on ties.
+def peak(events):
+    held, best, at = {}, 0, []
+    for kind, name, *size in events:
+        if kind == "+":
+            held[name] = held.get(name, 0) + size[0]
+            if sum(held.values()) > best:
+                best, at = sum(held.values()), sorted(held)
+        else:
+            held.pop(name, 0)
+    return [best, at, sorted(held)]
+> peak([["+", "weights", 10], ["+", "act", 30], ["-", "act"], ["+", "adam", 20]]) :: Activations make the peak
+> peak([]) :: An empty card
+--
+> peak([["+", "a", 5], ["-", "a"], ["+", "b", 5]])
+> peak([["+", "a", 1], ["+", "a", 2], ["-", "x"]])
+? Keep a dictionary of what's there now. | What's left at the end is a leak, or meant to stay.
+! Adding up everything that was ever reserved.
+# 3
+@ medium ix2-kahan | Sum Without Losing Crumbs | precision
+Write `add_up(values, digits)`: a machine keeps only `digits` significant digits after *each* operation (use `float(f"{x:.{digits}g}")`). Return `[plain sum, sum with Kahan's correction]`. Kahan: y = v − c; t = s + y; c = (t − s) − y; s = t, each operation rounded.
+def add_up(values, digits):
+    r = lambda x: float(f"{x:.{digits}g}")
+    plain = s = c = 0.0
+    for v in values:
+        plain = r(plain + v)
+        y = r(v - c)
+        t = r(s + y)
+        c = r(r(t - s) - y)
+        s = t
+    return [plain, s]
+> add_up([1000] + [0.4] * 10, 4) :: The crumbs get lost, and are saved
+> add_up([1, 2, 3], 3) :: No difference
+--
+> add_up([], 3)
+> add_up([10000] + [1] * 20, 4)
+? c remembers what was lost in the last step. | Weights in training get thousands of tiny steps: the same trouble.
+! Rounding only at the end: a real machine rounds every time.
+# 5
+@ medium ix2-buckets | Nothing Left Out, Nothing Doubled | several gpus
+Write `deal(n, cards, seed, whole)`: shuffle the numbers 0 to n − 1 with `random.Random(seed).shuffle`; if `whole` is True drop the last ones until every card gets the same number, otherwise repeat from the beginning of the shuffled list until it fits. Card c gets positions c, c + cards, … Return the list for each card.
+def deal(n, cards, seed, whole):
+    import random
+    order = list(range(n))
+    random.Random(seed).shuffle(order)
+    if whole:
+        order = order[: n - n % cards]
+    elif n:
+        order = [order[i % n] for i in range(-(-n // cards) * cards)]
+    return [order[c::cards] for c in range(cards)]
+> [len(p) for p in deal(10, 4, 0, True)] :: Two are dropped
+> [len(p) for p in deal(10, 4, 0, False)] :: Two come twice
+--
+> sorted(sum(deal(8, 4, 3, True), []))
+> deal(0, 2, 1, False)
+> [len(set(sum(deal(5, 3, s, False), []))) for s in range(3)]
+? All cards must use the *same* seed. | If one gets a batch more than the others, it waits for ever.
+! Every card shuffling for itself: some examples come twice, others never.
+# 6
+@ medium ix2-resume | Go On Where It Stopped | checkpoints
+Write `history(steps, every, crashes)`: training runs from step 1 to `steps` and saves after each step that's divisible by `every`. `crashes` lists, in order, at which step (before it's finished) the program dies; it then starts again after the last save. Return `[steps worked in all, wasted steps]`. A crash step beyond the end never happens, and each entry happens once.
+def history(steps, every, crashes):
+    done = worked = 0
+    for c in crashes:
+        if c > steps or c <= done:
+            continue
+        worked += c - 1 - done
+        done = (c - 1) // every * every
+    worked += steps - done
+    return [worked, worked - steps]
+> history(100, 10, [57]) :: Six steps are done twice
+> history(10, 5, []) :: No trouble
+--
+> history(20, 7, [7, 7, 15])
+> history(10, 100, [10])
+> history(5, 1, [3, 99])
+? After a crash you're back at a multiple of `every`. | A crash *at* step 7 means that 6 were finished.
+! Counting the crashed step as done.
+# 9
+@ medium ix2-continuous | Get On the Bus at Any Stop | serving
+Requests are `[arrival step, words to write]`, sorted by arrival. In each step every running request writes one word; before each step waiting ones get on, in order, while fewer than `seats` are running. Write `ride(requests, seats)`: the step at whose end each request is finished (steps count from 1; arrival a may get on in step a + 1).
+def ride(requests, seats):
+    done, running, wait, step = [0] * len(requests), {}, list(range(len(requests))), 0
+    while wait or running:
+        step += 1
+        while wait and len(running) < seats and requests[wait[0]][0] < step:
+            i = wait.pop(0)
+            running[i] = requests[i][1]
+        for i in list(running):
+            running[i] -= 1
+            if running[i] == 0:
+                done[i] = step
+                del running[i]
+    return done
+> ride([[0, 5], [0, 1], [0, 2]], 2) :: The third takes the seat of the second
+> ride([], 4) :: An empty bus
+--
+> ride([[0, 3], [0, 3]], 1)
+> ride([[2, 1], [2, 4], [3, 1]], 2)
+? Get on first, then write, then get off. | Nobody has to wait until the longest one is finished.
+! Letting new ones on only when the bus is empty.

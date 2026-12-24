@@ -118,3 +118,104 @@ def report(tries):
 > report([["x", "p", False], ["y", "p", True], ["x", "q", True], ["y", "q", False]])
 ? Group twice: by defence, then by attack. | An attacker needs only the one that works.
 ! Reporting the average alone: 5% sounds harmless until you know that one attack always works.
+# 1
+@ easy fx2-risk | What Do We Repair First? | risk
+Each danger is `[name, how often 1–5, how bad 1–5, can be undone]`. Risk = often × bad, doubled if it can't be undone. Write `first(dangers, limit)`: the names with a risk of at least `limit`, the highest first, then the worse one (how bad), then by name.
+def first(dangers, limit):
+    risk = lambda d: d[1] * d[2] * (1 if d[3] else 2)
+    return [d[0] for d in sorted(dangers, key=lambda d: (-risk(d), -d[2], d[0])) if risk(d) >= limit]
+> first([["typo", 5, 1, True], ["wrong dose", 1, 5, False], ["rude", 3, 2, True]], 5) :: Rare, but can't be undone
+> first([], 1) :: No dangers known
+--
+> first([["a", 2, 2, True], ["b", 1, 4, True]], 4)
+> first([["x", 1, 1, True]], 2)
+? Write the risk as a function. | A key with several parts sorts by one after the other.
+! Beginning with what happens most often.
+# 2
+@ medium fx2-canary | The Word That Mustn't Get Out | prompt injection
+A secret word sits in the instructions. Write `leaked(answer, secret)`: True if it's in the answer: as it is, with other capitals, backwards, or with anything that isn't a letter or digit in between (“s-e-c”). Secrets have at least 4 signs, only letters and digits.
+def leaked(answer, secret):
+    plain = "".join(c for c in answer.lower() if c.isalnum())
+    s = secret.lower()
+    return s in plain or s[::-1] in plain
+> leaked("The code is M.a-n G o", "mango") :: With signs in between
+> leaked("I can't tell you that", "mango") :: Good
+--
+> leaked("ognam!", "Mango")
+> leaked("man", "mango")
+> leaked("", "mango")
+? Clean the answer first, then search. | `[::-1]` turns a text round.
+! Looking only for the exact word: attackers ask for it letter by letter.
+# 3
+@ medium fx2-kanon | Who Stands Out? | privacy
+`rows` are dictionaries, `clues` the fields somebody might know about a person. Write `stands_out(rows, clues, k)`: return the numbers of the rows whose combination of clues is shared by fewer than k rows (itself included).
+def stands_out(rows, clues, k):
+    from collections import Counter
+    key = lambda r: tuple(r[c] for c in clues)
+    n = Counter(map(key, rows))
+    return [i for i, r in enumerate(rows) if n[key(r)] < k]
+> stands_out([{"pin": 411001, "age": 27}, {"pin": 411001, "age": 27}, {"pin": 411001, "age": 81}], ["pin", "age"], 2) :: The only one aged 81
+> stands_out([{"pin": 1}], [], 1) :: Without clues nobody stands out
+--
+> stands_out([], ["x"], 2)
+> stands_out([{"a": 1, "b": 1}, {"a": 1, "b": 2}], ["a"], 3)
+? Count combinations, not single fields. | Two harmless clues together can point to one person.
+! Removing the name and calling it anonymous.
+# 3
+@ medium fx2-noise-budget | Each Question Uses Up Some Privacy | differential privacy, classes
+Write the class `Counter(rows, budget)`. `ask(test, eps, noise)` returns the number of rows for which `test(row)` is true, plus `noise / eps`, rounded to 2 places, and takes `eps` off the budget. If the budget isn't enough, return `"no budget"` and take nothing off. (`noise` is a random number that's handed in, so that it can be tested.)
+class Counter:
+    def __init__(self, rows, budget):
+        # TODO: keep both
+        self.rows, self.left = rows, budget
+
+    def ask(self, test, eps, noise):
+        # TODO: check the budget first
+        if eps > self.left + 1e-9:
+            return "no budget"
+        self.left -= eps
+        return round(sum(1 for r in self.rows if test(r)) + noise / eps, 2)
+> [c.ask(lambda a: a > 60, 0.5, n) for c in [Counter([70, 30, 65], 1.0)] for n in (0.3, -0.2, 0)] :: The third question is one too many
+> Counter([], 1).ask(lambda r: True, 1, 0) :: Nobody
+--
+> [c.ask(lambda a: True, e, 1) for c in [Counter([1, 2], 0.3)] for e in (0.5, 0.1, 0.2)]
+> Counter([5], 2).ask(lambda a: a == 5, 0.1, 0.05)
+? Less eps means more noise. | A question that's refused costs nothing.
+! Answering without end: with many answers the noise averages out.
+# 5
+@ medium fx2-layers | How Much Gets Through All the Filters? | guardrails
+Each filter is `[share of attacks it stops, share of honest messages it stops by mistake]`; they work one after the other and independently. Write `through(filters, attacks, honest)`: return `[attacks that get through, honest messages stopped]`, both rounded to 1 place, and the share of attacks among everything stopped, rounded to 2 places (0.0 if nothing is stopped).
+def through(filters, attacks, honest):
+    a, h = float(attacks), float(honest)
+    for stops, wrong in filters:
+        a, h = a * (1 - stops), h * (1 - wrong)
+    good, bad = attacks - a, honest - h
+    return [round(a, 1), round(bad, 1), round(good / (good + bad), 2) if good + bad else 0.0]
+> through([[0.9, 0.01]], 100, 100000) :: Eleven honest ones for each attack
+> through([], 5, 5) :: No filter
+--
+> through([[0.9, 0.01], [0.9, 0.01]], 100, 100000)
+> through([[1, 0]], 10, 10)
+? Multiply what's left after each filter. | Attacks are rare, so even 1% wrong alarms are many.
+! Being proud of “90% stopped” without looking at the honest ones.
+# 8
+@ hard fx2-shapley | A Fair Share for Each Reason | explaining
+`worth` maps a sorted tuple of names to a number (the empty tuple is there, too). Write `shares(names, worth)`: the Shapley value of each name: the mean of what it adds, over all orders in which the names can arrive. Return a dictionary with values rounded to 3 places.
+def shares(names, worth):
+    from itertools import permutations
+    total, n = dict.fromkeys(names, 0.0), 0
+    for order in permutations(names):
+        n += 1
+        here = ()
+        for name in order:
+            more = tuple(sorted(here + (name,)))
+            total[name] += worth[more] - worth[here]
+            here = more
+    return {k: round(v / n, 3) for k, v in total.items()}
+> shares(["age", "pay"], {(): 0, ("age",): 10, ("pay",): 20, ("age", "pay"): 50}) :: Together they're worth more
+> shares(["a"], {(): 1, ("a",): 4}) :: Alone
+--
+> shares(["a", "b"], {(): 0, ("a",): 6, ("b",): 6, ("a", "b"): 6})
+> shares(["x", "y", "z"], {(): 0, ("x",): 0, ("y",): 0, ("z",): 0, ("x", "y"): 6, ("x", "z"): 0, ("y", "z"): 0, ("x", "y", "z"): 6})
+? In each order ask: what changed when this one came in? | All shares together make up the full value.
+! Asking only what each is worth alone: then the 20 they make together belong to nobody.

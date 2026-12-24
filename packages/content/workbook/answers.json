@@ -2498,6 +2498,61 @@
    "report([[\"x\", \"p\", False], [\"y\", \"p\", True], [\"x\", \"q\", True], [\"y\", \"q\", False]])": "[['p', 0.5, 'y'], ['q', 0.5, 'x']]"
   }
  },
+ "fx2-canary": {
+  "code": "def leaked(answer, secret):\n    plain = \"\".join(c for c in answer.lower() if c.isalnum())\n    s = secret.lower()\n    return s in plain or s[::-1] in plain\n",
+  "answers": {
+   "leaked(\"The code is M.a-n G o\", \"mango\")": "True",
+   "leaked(\"I can't tell you that\", \"mango\")": "False",
+   "leaked(\"ognam!\", \"Mango\")": "True",
+   "leaked(\"man\", \"mango\")": "False",
+   "leaked(\"\", \"mango\")": "False"
+  }
+ },
+ "fx2-kanon": {
+  "code": "def stands_out(rows, clues, k):\n    from collections import Counter\n    key = lambda r: tuple(r[c] for c in clues)\n    n = Counter(map(key, rows))\n    return [i for i, r in enumerate(rows) if n[key(r)] < k]\n",
+  "answers": {
+   "stands_out([{\"pin\": 411001, \"age\": 27}, {\"pin\": 411001, \"age\": 27}, {\"pin\": 411001, \"age\": 81}], [\"pin\", \"age\"], 2)": "[2]",
+   "stands_out([{\"pin\": 1}], [], 1)": "[]",
+   "stands_out([], [\"x\"], 2)": "[]",
+   "stands_out([{\"a\": 1, \"b\": 1}, {\"a\": 1, \"b\": 2}], [\"a\"], 3)": "[0, 1]"
+  }
+ },
+ "fx2-layers": {
+  "code": "def through(filters, attacks, honest):\n    a, h = float(attacks), float(honest)\n    for stops, wrong in filters:\n        a, h = a * (1 - stops), h * (1 - wrong)\n    good, bad = attacks - a, honest - h\n    return [round(a, 1), round(bad, 1), round(good / (good + bad), 2) if good + bad else 0.0]\n",
+  "answers": {
+   "through([[0.9, 0.01]], 100, 100000)": "[10.0, 1000.0, 0.08]",
+   "through([], 5, 5)": "[5.0, 0.0, 0.0]",
+   "through([[0.9, 0.01], [0.9, 0.01]], 100, 100000)": "[1.0, 1990.0, 0.05]",
+   "through([[1, 0]], 10, 10)": "[0.0, 0.0, 1.0]"
+  }
+ },
+ "fx2-noise-budget": {
+  "code": "class Counter:\n    def __init__(self, rows, budget):\n        # TODO: keep both\n        self.rows, self.left = rows, budget\n\n    def ask(self, test, eps, noise):\n        # TODO: check the budget first\n        if eps > self.left + 1e-9:\n            return \"no budget\"\n        self.left -= eps\n        return round(sum(1 for r in self.rows if test(r)) + noise / eps, 2)\n",
+  "answers": {
+   "[c.ask(lambda a: a > 60, 0.5, n) for c in [Counter([70, 30, 65], 1.0)] for n in (0.3, -0.2, 0)]": "[2.6, 1.6, 'no budget']",
+   "Counter([], 1).ask(lambda r: True, 1, 0)": "0.0",
+   "[c.ask(lambda a: True, e, 1) for c in [Counter([1, 2], 0.3)] for e in (0.5, 0.1, 0.2)]": "['no budget', 12.0, 7.0]",
+   "Counter([5], 2).ask(lambda a: a == 5, 0.1, 0.05)": "1.5"
+  }
+ },
+ "fx2-risk": {
+  "code": "def first(dangers, limit):\n    risk = lambda d: d[1] * d[2] * (1 if d[3] else 2)\n    return [d[0] for d in sorted(dangers, key=lambda d: (-risk(d), -d[2], d[0])) if risk(d) >= limit]\n",
+  "answers": {
+   "first([[\"typo\", 5, 1, True], [\"wrong dose\", 1, 5, False], [\"rude\", 3, 2, True]], 5)": "['wrong dose', 'rude', 'typo']",
+   "first([], 1)": "[]",
+   "first([[\"a\", 2, 2, True], [\"b\", 1, 4, True]], 4)": "['b', 'a']",
+   "first([[\"x\", 1, 1, True]], 2)": "[]"
+  }
+ },
+ "fx2-shapley": {
+  "code": "def shares(names, worth):\n    from itertools import permutations\n    total, n = dict.fromkeys(names, 0.0), 0\n    for order in permutations(names):\n        n += 1\n        here = ()\n        for name in order:\n            more = tuple(sorted(here + (name,)))\n            total[name] += worth[more] - worth[here]\n            here = more\n    return {k: round(v / n, 3) for k, v in total.items()}\n",
+  "answers": {
+   "shares([\"age\", \"pay\"], {(): 0, (\"age\",): 10, (\"pay\",): 20, (\"age\", \"pay\"): 50})": "{'age': 20.0, 'pay': 30.0}",
+   "shares([\"a\"], {(): 1, (\"a\",): 4})": "{'a': 3.0}",
+   "shares([\"a\", \"b\"], {(): 0, (\"a\",): 6, (\"b\",): 6, (\"a\", \"b\"): 6})": "{'a': 3.0, 'b': 3.0}",
+   "shares([\"x\", \"y\", \"z\"], {(): 0, (\"x\",): 0, (\"y\",): 0, (\"z\",): 0, (\"x\", \"y\"): 6, (\"x\", \"z\"): 0, (\"y\", \"z\"): 0, (\"x\", \"y\", \"z\"): 6})": "{'x': 3.0, 'y': 3.0, 'z': 0.0}"
+  }
+ },
  "gd-rights": {
   "code": "def rights(role, tools):\n    how = {\"read\": \"free\", \"write\": \"log\", \"danger\": \"ask\"}\n    return {t: how[level] for t, (level, roles) in sorted(tools.items()) if role in roles}\n",
   "answers": {
@@ -2674,6 +2729,60 @@
    "funnel(0, [[\"a\", 10, 9], [\"b\", 5, 9]])": "[0.0, 'a']"
   }
  },
+ "gx2-blend": {
+  "code": "def blend(sources, quota, k):\n    out, given, at = [], dict.fromkeys(quota, 0), dict.fromkeys(quota, 0)\n    moved = True\n    while moved and len(out) < k:\n        moved = False\n        for s in quota:\n            items = sources.get(s, [])\n            while at[s] < len(items) and items[at[s]] in out:\n                at[s] += 1\n            if given[s] < quota[s] and at[s] < len(items) and len(out) < k:\n                out.append(items[at[s]])\n                given[s] += 1\n                moved = True\n    return out\n",
+  "answers": {
+   "blend({\"like\": [\"a\", \"b\", \"c\"], \"new\": [\"b\", \"d\"]}, {\"like\": 2, \"new\": 1}, 5)": "['a', 'b', 'c']",
+   "blend({\"like\": [\"a\"]}, {\"like\": 3, \"new\": 2}, 5)": "['a']",
+   "blend({}, {}, 3)": "[]",
+   "blend({\"x\": [1, 2, 3, 4], \"y\": [5, 6]}, {\"y\": 9, \"x\": 9}, 3)": "[5, 1, 6]"
+  }
+ },
+ "gx2-expand": {
+  "code": "def search(query, pages, near):\n    words = list(dict.fromkeys(query.lower().split()))\n    def score(text):\n        have = set(text.lower().split())\n        return sum(2 if w in have else 1 if have & set(near.get(w, [])) else 0 for w in words)\n    found = {p: score(t) for p, t in pages.items()}\n    return sorted((p for p in found if found[p]), key=lambda p: (-found[p], p))\n",
+  "answers": {
+   "search(\"cheap phone\", {\"a\": \"low price phone\", \"b\": \"cheap shoes\", \"c\": \"cheap phone\"}, {\"cheap\": [\"low\"]})": "['c', 'a', 'b']",
+   "search(\"tea\", {\"a\": \"coffee\"}, {})": "[]",
+   "search(\"\", {\"a\": \"x\"}, {})": "[]",
+   "search(\"Tea tea\", {\"p\": \"TEA\", \"q\": \"chai\"}, {\"tea\": [\"chai\"]})": "['p', 'q']"
+  }
+ },
+ "gx2-front": {
+  "code": "def choose(designs, limits, best):\n    def broken(d):\n        return sum(d[k] > v if kind == \"max\" else d[k] < v for k, (kind, v) in limits.items())\n    fine = [d for d in designs if not broken(d)]\n    if fine:\n        return max(fine, key=lambda d: d[best])[\"name\"]\n    return min(designs, key=broken)[\"name\"] + \"!\"\n",
+  "answers": {
+   "choose([{\"name\": \"big\", \"ms\": 90, \"right\": 95}, {\"name\": \"small\", \"ms\": 20, \"right\": 91}], {\"ms\": [\"max\", 50]}, \"right\")": "'small'",
+   "choose([{\"name\": \"a\", \"ms\": 90, \"right\": 1}], {\"ms\": [\"max\", 5]}, \"right\")": "'a!'",
+   "choose([{\"name\": \"x\", \"q\": 1}, {\"name\": \"y\", \"q\": 1}], {}, \"q\")": "'x'",
+   "choose([{\"name\": \"p\", \"a\": 1, \"b\": 9}, {\"name\": \"q\", \"a\": 9, \"b\": 9}], {\"a\": [\"max\", 0], \"b\": [\"min\", 5]}, \"a\")": "'p!'"
+  }
+ },
+ "gx2-hedge": {
+  "code": "def hedge(times, after):\n    import math\n    p99 = lambda v: sorted(v)[math.ceil(0.99 * len(v)) - 1]\n    alone = [a for a, _ in times]\n    both = [a if a <= after else min(a, after + b) for a, b in times]\n    return [p99(alone), p99(both), round(sum(a > after for a in alone) / len(times), 2)]\n",
+  "answers": {
+   "hedge([[10, 10]] * 97 + [[900, 12]] * 3, 20)": "[900, 32, 0.03]",
+   "hedge([[5, 1]], 10)": "[5, 5, 0.0]",
+   "hedge([[100, 100], [50, 1]], 40)": "[100, 100, 1.0]",
+   "hedge([[i, 5] for i in range(1, 201)], 150)": "[198, 155, 0.25]"
+  }
+ },
+ "gx2-proxy": {
+  "code": "def honest(days, goal, watch, slip):\n    n = len(days) // 2\n    mean = lambda part, k: sum(d[k] for d in part) / n\n    old, new = days[:n], days[len(days) - n :]\n    if n == 0 or mean(new, goal) <= mean(old, goal):\n        return \"no gain\"\n    bad = any(mean(new, k) < mean(old, k) * (1 - slip) for k in watch)\n    return \"cheating\" if bad else \"better\"\n",
+  "answers": {
+   "honest([{\"clicks\": 10, \"stay\": 50}, {\"clicks\": 20, \"stay\": 20}], \"clicks\", [\"stay\"], 0.1)": "'cheating'",
+   "honest([{\"clicks\": 10, \"stay\": 50}, {\"clicks\": 11, \"stay\": 49}], \"clicks\", [\"stay\"], 0.1)": "'better'",
+   "honest([], \"x\", [], 0)": "'no gain'",
+   "honest([{\"g\": 1}, {\"g\": 100}, {\"g\": 1}], \"g\", [], 0)": "'no gain'"
+  }
+ },
+ "gx2-velocity": {
+  "code": "class Watch:\n    def __init__(self, window, most):\n        # TODO: the limits, and each card's payments\n        self.window, self.most, self.seen = window, most, {}\n\n    def pay(self, card, amount, at):\n        # TODO: two rules, then remember this payment\n        old = self.seen.setdefault(card, [])\n        recent = 1 + sum(t > at - self.window for t, _ in old)\n        odd = len(old) >= 3 and amount > 5 * sum(a for _, a in old) / len(old)\n        old.append((at, amount))\n        return recent > self.most or odd\n",
+  "answers": {
+   "[w.pay(\"c\", 100, t) for w in [Watch(60, 2)] for t in (0, 10, 20, 90)]": "[False, False, True, False]",
+   "[w.pay(\"c\", a, i * 1000) for w in [Watch(60, 9)] for i, a in enumerate([100, 120, 80, 900])]": "[False, False, False, True]",
+   "[w.pay(c, 1, 0) for w in [Watch(1, 1)] for c in \"aab\"]": "[False, True, False]",
+   "[w.pay(\"c\", 10**i, i * 99) for w in [Watch(5, 1)] for i in range(4)]": "[False, False, False, True]"
+  }
+ },
  "ha-final-state": {
   "code": "def judge(before, after, wanted):\n    missing = [k for k, v in wanted.items() if after.get(k) != v]\n    extra = [k for k in {*before, *after} if k not in wanted and before.get(k) != after.get(k)]\n    return {\"missing\": sorted(missing), \"extra\": sorted(extra)}\n",
   "answers": {
@@ -2811,6 +2920,60 @@
    "since([[\"a\", 1]], 5)": "[[], 5]",
    "since([], 0)": "[[], 0]",
    "since([[\"b\", 3], [\"a\", 3]], 2)": "[['a', 'b'], 3]"
+  }
+ },
+ "hx2-compose": {
+  "code": "def waves(needs):\n    left, up, out = dict(needs), set(), []\n    while left:\n        now = sorted(s for s, n in left.items() if set(n) <= up)\n        if not now:\n            return out + [[\"stuck: \" + \", \".join(sorted(left))]]\n        out.append(now)\n        up |= set(now)\n        for s in now:\n            del left[s]\n    return out\n",
+  "answers": {
+   "waves({\"web\": [\"api\"], \"api\": [\"db\", \"cache\"], \"db\": [], \"cache\": []})": "[['cache', 'db'], ['api'], ['web']]",
+   "waves({\"a\": [\"b\"], \"b\": [\"a\"], \"c\": []})": "[['c'], ['stuck: a, b']]",
+   "waves({})": "[]",
+   "waves({\"x\": [\"ghost\"]})": "[['stuck: x']]"
+  }
+ },
+ "hx2-histogram": {
+  "code": "def quantile(buckets, q):\n    total = buckets[-1][1] if buckets else 0\n    if not total:\n        return 0.0\n    low, before = 0.0, 0\n    for high, n in buckets:\n        if n >= q * total and n > before:\n            return round(low + (high - low) * (q * total - before) / (n - before), 1)\n        low, before = high, n\n    return round(float(low), 1)\n",
+  "answers": {
+   "quantile([[100, 50], [500, 90], [1000, 100]], 0.95)": "750.0",
+   "quantile([], 0.5)": "0.0",
+   "quantile([[10, 10]], 0.5)": "5.0",
+   "quantile([[1, 0], [2, 4], [4, 4], [8, 8]], 0.75)": "6.0"
+  }
+ },
+ "hx2-pipe": {
+  "code": "def most(lines, word, k):\n    from collections import Counter\n    n = Counter(x for x in lines if word in x)\n    return sorted(([c, x] for x, c in n.items()), key=lambda r: (-r[0], r[1]))[:k]\n",
+  "answers": {
+   "most([\"ERROR disk\", \"ok\", \"ERROR net\", \"ERROR disk\"], \"ERROR\", 1)": "[[2, 'ERROR disk']]",
+   "most([], \"x\", 3)": "[]",
+   "most([\"b\", \"a\"], \"\", 5)": "[[1, 'a'], [1, 'b']]",
+   "most([\"x\"] * 3 + [\"xy\"] * 3, \"x\", 1)": "[[3, 'x']]"
+  }
+ },
+ "hx2-reach": {
+  "code": "def ways(rules, start, goal):\n    def reach(rs):\n        seen, todo = {start}, [start]\n        while todo:\n            here = todo.pop()\n            for a, b in rs:\n                if a == here and b not in seen:\n                    seen.add(b)\n                    todo.append(b)\n        return goal in seen\n    if not reach(rules):\n        return [False, []]\n    return [True, [r for i, r in enumerate(rules) if not reach(rules[:i] + rules[i + 1 :])]]\n",
+  "answers": {
+   "ways([[\"web\", \"api\"], [\"api\", \"db\"], [\"web\", \"logs\"]], \"web\", \"db\")": "[True, [['web', 'api'], ['api', 'db']]]",
+   "ways([[\"a\", \"b\"]], \"b\", \"a\")": "[False, []]",
+   "ways([[\"s\", \"x\"], [\"s\", \"y\"], [\"x\", \"db\"], [\"y\", \"db\"]], \"s\", \"db\")": "[True, []]",
+   "ways([], \"a\", \"b\")": "[False, []]"
+  }
+ },
+ "hx2-reconcile": {
+  "code": "def act(want, pods):\n    copies, version = want\n    out = [f\"stop {n}\" for n, _, ok in pods if not ok]\n    right = [n for n, v, ok in pods if ok and v == version]\n    out += [f\"start {version}\"] * max(0, copies - len(right))\n    if len(right) >= copies:\n        out += [f\"stop {n}\" for n, v, ok in pods if ok and v != version]\n        out += [f\"stop {n}\" for n in right[copies:][::-1]]\n    return out\n",
+  "answers": {
+   "act([2, \"v2\"], [[\"a\", \"v1\", True], [\"b\", \"v2\", False]])": "['stop b', 'start v2', 'start v2']",
+   "act([1, \"v1\"], [[\"a\", \"v1\", True], [\"b\", \"v1\", True]])": "['stop b']",
+   "act([0, \"v1\"], [])": "[]",
+   "act([2, \"v2\"], [[\"a\", \"v2\", True], [\"b\", \"v2\", True], [\"c\", \"v1\", True]])": "['stop c']"
+  }
+ },
+ "hx2-shards": {
+  "code": "def share(times, robots):\n    jobs, load = [[] for _ in range(robots)], [0] * robots\n    for t in sorted(times, key=lambda t: (-times[t], t)):\n        r = load.index(min(load))\n        jobs[r].append(t)\n        load[r] += times[t]\n    return [jobs, max(load)]\n",
+  "answers": {
+   "share({\"a\": 7, \"b\": 5, \"c\": 4, \"d\": 3}, 2)": "[[['a', 'd'], ['b', 'c']], 10]",
+   "share({}, 2)": "[[[], []], 0]",
+   "share({\"x\": 1}, 3)": "[[['x'], [], []], 1]",
+   "share({\"a\": 3, \"b\": 3, \"c\": 2, \"d\": 2, \"e\": 2}, 2)": "[[['a', 'c', 'e'], ['b', 'd']], 7]"
   }
  },
  "ic-anagram-groups": {
@@ -3113,6 +3276,62 @@
    "check_request({\"x\": True}, {\"x\": [0, 1]})": "[422, {'x': 'not a number'}]"
   }
  },
+ "ix2-buckets": {
+  "code": "def deal(n, cards, seed, whole):\n    import random\n    order = list(range(n))\n    random.Random(seed).shuffle(order)\n    if whole:\n        order = order[: n - n % cards]\n    elif n:\n        order = [order[i % n] for i in range(-(-n // cards) * cards)]\n    return [order[c::cards] for c in range(cards)]\n",
+  "answers": {
+   "[len(p) for p in deal(10, 4, 0, True)]": "[2, 2, 2, 2]",
+   "[len(p) for p in deal(10, 4, 0, False)]": "[3, 3, 3, 3]",
+   "sorted(sum(deal(8, 4, 3, True), []))": "[0, 1, 2, 3, 4, 5, 6, 7]",
+   "deal(0, 2, 1, False)": "[[], []]",
+   "[len(set(sum(deal(5, 3, s, False), []))) for s in range(3)]": "[5, 5, 5]"
+  }
+ },
+ "ix2-continuous": {
+  "code": "def ride(requests, seats):\n    done, running, wait, step = [0] * len(requests), {}, list(range(len(requests))), 0\n    while wait or running:\n        step += 1\n        while wait and len(running) < seats and requests[wait[0]][0] < step:\n            i = wait.pop(0)\n            running[i] = requests[i][1]\n        for i in list(running):\n            running[i] -= 1\n            if running[i] == 0:\n                done[i] = step\n                del running[i]\n    return done\n",
+  "answers": {
+   "ride([[0, 5], [0, 1], [0, 2]], 2)": "[5, 1, 3]",
+   "ride([], 4)": "[]",
+   "ride([[0, 3], [0, 3]], 1)": "[3, 6]",
+   "ride([[2, 1], [2, 4], [3, 1]], 2)": "[3, 6, 4]"
+  }
+ },
+ "ix2-kahan": {
+  "code": "def add_up(values, digits):\n    r = lambda x: float(f\"{x:.{digits}g}\")\n    plain = s = c = 0.0\n    for v in values:\n        plain = r(plain + v)\n        y = r(v - c)\n        t = r(s + y)\n        c = r(r(t - s) - y)\n        s = t\n    return [plain, s]\n",
+  "answers": {
+   "add_up([1000] + [0.4] * 10, 4)": "[1000.0, 1004.0]",
+   "add_up([1, 2, 3], 3)": "[6.0, 6.0]",
+   "add_up([], 3)": "[0.0, 0.0]",
+   "add_up([10000] + [1] * 20, 4)": "[10000.0, 10020.0]"
+  }
+ },
+ "ix2-peak": {
+  "code": "def peak(events):\n    held, best, at = {}, 0, []\n    for kind, name, *size in events:\n        if kind == \"+\":\n            held[name] = held.get(name, 0) + size[0]\n            if sum(held.values()) > best:\n                best, at = sum(held.values()), sorted(held)\n        else:\n            held.pop(name, 0)\n    return [best, at, sorted(held)]\n",
+  "answers": {
+   "peak([[\"+\", \"weights\", 10], [\"+\", \"act\", 30], [\"-\", \"act\"], [\"+\", \"adam\", 20]])": "[40, ['act', 'weights'], ['adam', 'weights']]",
+   "peak([])": "[0, [], []]",
+   "peak([[\"+\", \"a\", 5], [\"-\", \"a\"], [\"+\", \"b\", 5]])": "[5, ['a'], ['b']]",
+   "peak([[\"+\", \"a\", 1], [\"+\", \"a\", 2], [\"-\", \"x\"]])": "[3, ['a'], ['a']]"
+  }
+ },
+ "ix2-resume": {
+  "code": "def history(steps, every, crashes):\n    done = worked = 0\n    for c in crashes:\n        if c > steps or c <= done:\n            continue\n        worked += c - 1 - done\n        done = (c - 1) // every * every\n    worked += steps - done\n    return [worked, worked - steps]\n",
+  "answers": {
+   "history(100, 10, [57])": "[106, 6]",
+   "history(10, 5, [])": "[10, 0]",
+   "history(20, 7, [7, 7, 15])": "[32, 12]",
+   "history(10, 100, [10])": "[19, 9]",
+   "history(5, 1, [3, 99])": "[5, 0]"
+  }
+ },
+ "ix2-roof": {
+  "code": "def limit(steps, peak, band):\n    rows, total, waiting = [], 0.0, 0.0\n    for name, ops, size in steps:\n        a, b = ops / peak, size / band\n        rows.append([name, \"memory\" if b > a else \"computing\"])\n        total += max(a, b)\n        waiting += b if b > a else 0\n    return rows + [round(waiting / total, 2) if total else 0.0]\n",
+  "answers": {
+   "limit([[\"matmul\", 1000, 10], [\"add\", 10, 100]], 100, 10)": "[['matmul', 'computing'], ['add', 'memory'], 0.5]",
+   "limit([], 1, 1)": "[0.0]",
+   "limit([[\"x\", 5, 5]], 1, 1)": "[['x', 'computing'], 0.0]",
+   "limit([[\"a\", 1, 8], [\"b\", 8, 1], [\"c\", 2, 2]], 2, 1)": "[['a', 'memory'], ['b', 'computing'], ['c', 'memory'], 0.71]"
+  }
+ },
  "jd-calibrate": {
   "code": "def true_share(sample, seen):\n    good = [s for s, t in sample if t]\n    bad = [s for s, t in sample if not t]\n    hit = sum(good) / len(good) if good else -1\n    slip = sum(bad) / len(bad) if bad else -1\n    if hit < 0 or slip < 0 or hit - slip < 0.05:\n        share = -1\n    else:\n        share = min(1, max(0, (seen - slip) / (hit - slip)))\n    return [round(share, 3), round(hit, 3), round(slip, 3)]\n",
   "answers": {
@@ -3183,6 +3402,61 @@
    "speedup({1: 10})": "[[1, 1.0, 1.0]]",
    "speedup({2: 50, 1: 100})": "[[1, 1.0, 1.0], [2, 2.0, 1.0]]",
    "speedup({1: 100, 16: 100})": "[[1, 1.0, 1.0], [16, 1.0, 0.06]]"
+  }
+ },
+ "jx2-breakeven": {
+  "code": "def needed(gain, harm, run):\n    for p in range(101):\n        if p * gain - (100 - p) * harm - 100 * run > 1e-9:\n            return p\n    return \"never\"\n",
+  "answers": {
+   "needed(20, 3, 0)": "14",
+   "needed(30, 600, 0)": "96",
+   "needed(1, 1, 1)": "'never'",
+   "needed(100, 0, 0)": "1",
+   "needed(5, 100000, 1)": "100"
+  }
+ },
+ "jx2-cohort-shape": {
+  "code": "def health(table):\n    weeks = max((c + len(row) for c, row in enumerate(table)), default=0)\n    total = [sum(row[w - c] for c, row in enumerate(table) if 0 <= w - c < len(row)) for w in range(weeks)]\n    kept = [round(row[2] / row[0], 2) for row in table if len(row) > 2 and row[0]]\n    return [total, kept, all(b >= a for a, b in zip(kept, kept[1:]))]\n",
+  "answers": {
+   "health([[100, 40, 20], [200, 80, 30], [400, 160]])": "[[100, 240, 500, 190], [0.2, 0.15], False]",
+   "health([])": "[[], [], True]",
+   "health([[10, 9, 9, 9]])": "[[10, 9, 9, 9], [0.9], True]",
+   "health([[10, 5, 2], [10, 5, 3], [10, 6, 5]])": "[[10, 15, 17, 9, 5], [0.2, 0.3, 0.5], True]"
+  }
+ },
+ "jx2-plan-range": {
+  "code": "def date(tasks, sure, runs, seed):\n    import math, random\n    rng = random.Random(seed)\n    totals = sorted(sum(rng.triangular(a, c, b) for a, b, c in tasks) for _ in range(runs))\n    return [sum(b for _, b, _ in tasks), math.ceil(totals[math.ceil(sure * runs) - 1])]\n",
+  "answers": {
+   "date([[2, 3, 10], [1, 2, 8], [4, 5, 15]], 0.85, 2000, 1)": "[10, 21]",
+   "date([[1, 1, 1]], 0.9, 10, 0)": "[1, 1]",
+   "date([], 0.5, 3, 0)": "[0, 0]",
+   "date([[1, 2, 3]] * 10, 0.5, 1000, 7)": "[20, 21]"
+  }
+ },
+ "jx2-resolution": {
+  "code": "def solved(chats, days):\n    def good(c):\n        user, day, topic, person = c\n        return not person and not any(u == user and t == topic and 1 <= d - day <= days for u, d, t, _ in chats)\n    return round(sum(map(good, chats)) / len(chats), 2) if chats else 0.0\n",
+  "answers": {
+   "solved([[\"a\", 1, \"refund\", False], [\"a\", 3, \"refund\", False], [\"b\", 1, \"login\", True]], 7)": "0.33",
+   "solved([], 7)": "0.0",
+   "solved([[\"a\", 1, \"x\", False], [\"a\", 1, \"x\", False]], 5)": "1.0",
+   "solved([[\"a\", 1, \"x\", False], [\"a\", 9, \"x\", False], [\"a\", 10, \"y\", False]], 7)": "1.0"
+  }
+ },
+ "jx2-test-value": {
+  "code": "def best(p, gain, build, hit, slip, price):\n    go = p * hit + (1 - p) * slip\n    ways = {\"never\": 0.0, \"build\": p * gain - build, \"test\": p * hit * gain - go * build - price}\n    name = max(ways, key=lambda w: round(ways[w], 9))\n    return [name, round(ways[name], 2)]\n",
+  "answers": {
+   "best(0.25, 100, 30, 0.8, 0.2, 1)": "['test', 8.5]",
+   "best(0.9, 100, 10, 0.8, 0.2, 5)": "['build', 80.0]",
+   "best(0.1, 10, 50, 1, 0, 1)": "['never', 0.0]",
+   "best(0.5, 100, 50, 0.9, 0.9, 0)": "['never', 0.0]"
+  }
+ },
+ "jx2-tiers": {
+  "code": "def profit(uses, price, included, extra, cost):\n    if not uses:\n        return [0.0, 0, 0.0]\n    each = [price + max(0, u - included) * extra - u * cost for u in uses]\n    top = sorted(uses, reverse=True)[: max(1, len(uses) // 10)]\n    return [round(sum(each), 2), sum(e < 0 for e in each), round(sum(top) / sum(uses), 2) if sum(uses) else 0.0]\n",
+  "answers": {
+   "profit([10, 20, 1000], 99, 10**9, 0, 0.5)": "[-218.0, 1, 0.97]",
+   "profit([10, 20, 1000], 99, 100, 0.6, 0.5)": "[322.0, 0, 0.97]",
+   "profit([], 1, 1, 1, 1)": "[0.0, 0, 0.0]",
+   "profit([0, 0], 5, 1, 1, 1)": "[10, 0, 0.0]"
   }
  },
  "kn-kernel-ridge": {
@@ -3341,6 +3615,72 @@
    "place({\"n1\": [1, 1]}, [[\"big\", 2, 1]])": "{'big': 'pending'}",
    "place({}, [[\"a\", 1, 1]])": "{'a': 'pending'}",
    "place({\"b\": [2, 2], \"a\": [2, 2]}, [[\"x\", 1, 1], [\"y\", 1, 1], [\"z\", 1, 1]])": "{'x': 'a', 'y': 'b', 'z': 'a'}"
+  }
+ },
+ "kx2-auc": {
+  "code": "def auc(scores, labels):\n    pos = sum(labels)\n    neg = len(labels) - pos\n    if not pos or not neg:\n        return 0.5\n    rows, total, i = sorted(zip(scores, labels)), 0.0, 0\n    while i < len(rows):\n        j = i\n        while j < len(rows) and rows[j][0] == rows[i][0]:\n            j += 1\n        total += (i + 1 + j) / 2 * sum(y for _, y in rows[i:j])\n        i = j\n    return round((total - pos * (pos + 1) / 2) / (pos * neg), 4)\n",
+  "answers": {
+   "auc([0.1, 0.4, 0.35, 0.8], [0, 0, 1, 1])": "0.75",
+   "auc([0.5, 0.5], [0, 1])": "0.5",
+   "auc([1, 2], [1, 1])": "0.5",
+   "auc([0.2, 0.2, 0.2, 0.9], [1, 0, 1, 0])": "0.25"
+  }
+ },
+ "kx2-dup-window": {
+  "code": "def near_twin(values, k):\n    last = {}\n    for i, v in enumerate(values):\n        if v in last and i - last[v] <= k:\n            return True\n        last[v] = i\n    return False\n",
+  "answers": {
+   "near_twin([1, 2, 3, 1], 3)": "True",
+   "near_twin([1, 2, 3, 1], 2)": "False",
+   "near_twin([], 5)": "False",
+   "near_twin([4, 4], 0)": "False",
+   "near_twin([9, 1, 2, 9, 9], 1)": "True"
+  }
+ },
+ "kx2-flatten-json": {
+  "code": "def flat(data):\n    out = {}\n    def walk(x, name):\n        if isinstance(x, dict) and x:\n            for k, v in x.items():\n                walk(v, f\"{name}.{k}\" if name else str(k))\n        elif isinstance(x, list) and x:\n            for i, v in enumerate(x):\n                walk(v, f\"{name}[{i}]\")\n        else:\n            out[name] = x\n    walk(data, \"\")\n    return out\n",
+  "answers": {
+   "flat({\"a\": {\"b\": [{\"c\": 1}, 2]}, \"d\": None})": "{'a.b[0].c': 1, 'a.b[1]': 2, 'd': None}",
+   "flat({\"a\": {}, \"b\": []})": "{'a': {}, 'b': []}",
+   "flat({\"x\": 1})": "{'x': 1}",
+   "flat([[1, 2], [3]])": "{'[0][0]': 1, '[0][1]': 2, '[1][0]': 3}"
+  }
+ },
+ "kx2-median-stream": {
+  "code": "class Middle:\n    def __init__(self):\n        # TODO: two heaps: the lower half (largest on top) and the upper half (smallest on top)\n        self.low, self.high = [], []\n\n    def add(self, x):\n        # TODO: put it in, then make the sizes equal (or low one longer)\n        import heapq\n        heapq.heappush(self.low, -x)\n        heapq.heappush(self.high, -heapq.heappop(self.low))\n        if len(self.high) > len(self.low):\n            heapq.heappush(self.low, -heapq.heappop(self.high))\n\n    def value(self):\n        # TODO: one top, or the mean of both\n        if not self.low:\n            return 0\n        if len(self.low) > len(self.high):\n            return -self.low[0]\n        return (self.high[0] - self.low[0]) / 2\n",
+  "answers": {
+   "[(m.add(x), m.value())[1] for m in [Middle()] for x in (5, 1, 9, 2)]": "[5, 3.0, 5, 3.5]",
+   "Middle().value()": "0",
+   "[(m.add(x), m.value())[1] for m in [Middle()] for x in (3, 3, 3)]": "[3, 3.0, 3]",
+   "[(m.add(x), m.value())[1] for m in [Middle()] for x in (-1, -5, 10, 4, 8)]": "[-1, -3.0, -1, 1.5, 4]"
+  }
+ },
+ "kx2-retry-after": {
+  "code": "def pause(status, header, tries, now):\n    if status != 429 and status < 500:\n        return -1\n    if status in (429, 503):\n        try:\n            return max(0, int(header[1:]) - now if header.startswith(\"@\") else int(header))\n        except ValueError:\n            pass\n    return min(60, 2**tries)\n",
+  "answers": {
+   "pause(429, \"7\", 0, 100)": "7",
+   "pause(500, \"\", 3, 0)": "8",
+   "pause(404, \"5\", 1, 0)": "-1",
+   "pause(503, \"@90\", 1, 100)": "0",
+   "pause(429, \"soon\", 9, 0)": "60"
+  }
+ },
+ "kx2-shape-trace": {
+  "code": "def trace(shape, layers):\n    from math import prod\n    s = list(shape)\n    for n, (kind, *a) in enumerate(layers):\n        if kind == \"linear\" and s[-1] == a[0]:\n            s = s[:-1] + [a[1]]\n        elif kind == \"flatten\":\n            s = [s[0], prod(s[1:])]\n        elif kind == \"swap\":\n            s[a[0]], s[a[1]] = s[a[1]], s[a[0]]\n        elif kind == \"mean\":\n            s = s[: a[0]] + s[a[0] + 1 :]\n        elif kind == \"reshape\" and prod(s) % abs(prod(a[0])) == 0 and (-1 in a[0] or prod(s) == prod(a[0])):\n            s = [prod(s) // abs(prod(a[0])) if x == -1 else x for x in a[0]]\n        else:\n            return [n, s]\n    return s\n",
+  "answers": {
+   "trace([32, 3, 8, 8], [[\"flatten\"], [\"linear\", 192, 10]])": "[32, 10]",
+   "trace([32, 10, 64], [[\"swap\", 1, 2], [\"linear\", 64, 5]])": "[1, [32, 64, 10]]",
+   "trace([4, 6], [[\"reshape\", [2, -1]], [\"mean\", 0]])": "[12]",
+   "trace([4, 6], [[\"reshape\", [5, -1]]])": "[0, [4, 6]]",
+   "trace([2, 3], [])": "[2, 3]"
+  }
+ },
+ "kx2-stream-tools": {
+  "code": "def collect(pieces):\n    import json\n    calls = {}\n    for p in pieces:\n        c = calls.setdefault(p[\"index\"], {\"id\": \"\", \"name\": \"\", \"arguments\": \"\"})\n        c[\"id\"] = p.get(\"id\") or c[\"id\"]\n        c[\"name\"] += p.get(\"name\") or \"\"\n        c[\"arguments\"] += p.get(\"arguments\") or \"\"\n    out = []\n    for i in sorted(calls):\n        c = calls[i]\n        try:\n            data = json.loads(c[\"arguments\"] or \"{}\")\n        except json.JSONDecodeError:\n            data = \"broken\"\n        out.append([c[\"id\"], c[\"name\"], data])\n    return out\n",
+  "answers": {
+   "collect([{\"index\": 0, \"id\": \"c1\", \"name\": \"find\", \"arguments\": \"{\\\"ci\"}, {\"index\": 1, \"id\": \"c2\", \"name\": \"time\"}, {\"index\": 0, \"arguments\": \"ty\\\": \\\"Pune\\\"}\"}])": "[['c1', 'find', {'city': 'Pune'}], ['c2', 'time', {}]]",
+   "collect([{\"index\": 0, \"id\": \"x\", \"name\": \"a\", \"arguments\": \"{\\\"n\\\": \"}])": "[['x', 'a', 'broken']]",
+   "collect([])": "[]",
+   "collect([{\"index\": 2, \"name\": \"b\"}, {\"index\": 1, \"id\": \"k\", \"name\": \"a\", \"arguments\": \"[1]\"}])": "[['k', 'a', [1]], ['', 'b', {}]]"
   }
  },
  "ld-shards": {
