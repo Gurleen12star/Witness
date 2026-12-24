@@ -32,11 +32,22 @@ Every value in Python is an object with a type and a reference count: an `int` t
 ```run The same million numbers: how much memory, how much time?
 import sys, numpy as np
 from timeit import timeit
-values = list(range(1_000_000)); array = np.arange(1_000_000)
-print("list :", (sys.getsizeof(values) + sum(map(sys.getsizeof, values))) // 1_000_000, "MB")
+
+values = list(range(1_000_000))
+array = np.arange(1_000_000)
+print(
+    "list :",
+    (sys.getsizeof(values) + sum(map(sys.getsizeof, values))) // 1_000_000,
+    "MB",
+)
 print("array:", array.nbytes // 1_000_000, "MB")
-loop = timeit(lambda: sum(v * 2 for v in values), number=3); fast = timeit(lambda: (array * 2).sum(), number=3)
-print("the array is", "more than 10 times" if loop > 10 * fast else "a little", "faster")
+loop = timeit(lambda: sum(v * 2 for v in values), number=3)
+fast = timeit(lambda: (array * 2).sum(), number=3)
+print(
+    "the array is",
+    "more than 10 times" if loop > 10 * fast else "a little",
+    "faster",
+)
 ```
 
 **The GIL**: in the usual build only one thread runs Python bytecode at a time. NumPy releases it during large operations; waiting for the network releases it, too. So: threads or `asyncio` for waiting, processes for computing. A build without a GIL exists since 3.13 (PEP 703); check first whether your libraries support it.
@@ -81,19 +92,31 @@ A function has a **contract**: preconditions (what the caller owes), postconditi
 
 ```run Where does the test set leak in? How much does it lie?
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = rng.normal(size=(60, 5000)); y = rng.integers(0, 2, 60)          # pure noise
+X = rng.normal(size=(60, 5000))
+y = rng.integers(0, 2, 60)  # pure noise
+
 def score(X, y, train, test, keep):
-    m1, m0 = X[train][y[train] == 1][:, keep].mean(0), X[train][y[train] == 0][:, keep].mean(0)
-    d = ((X[test][:, keep] - m0) ** 2).sum(1) - ((X[test][:, keep] - m1) ** 2).sum(1)
+    m1, m0 = (
+        X[train][y[train] == 1][:, keep].mean(0),
+        X[train][y[train] == 0][:, keep].mean(0),
+    )
+    d = ((X[test][:, keep] - m0) ** 2).sum(1) - ((X[test][:, keep] - m1) ** 2).sum(
+        1
+    )
     return ((d > 0) == y[test]).mean()
+
 best = lambda X, y: np.argsort(-np.abs(X[y == 1].mean(0) - X[y == 0].mean(0)))[:20]
-folds = np.arange(60) % 5; wrong, right = [], []
+folds = np.arange(60) % 5
+wrong, right = [], []
 for k in range(5):
     train, test = np.where(folds != k)[0], np.where(folds == k)[0]
-    wrong.append(score(X, y, train, test, best(X, y)))                # chose with ALL rows
+    wrong.append(score(X, y, train, test, best(X, y)))  # chose with ALL rows
     right.append(score(X, y, train, test, best(X[train], y[train])))
-print(f"choosing first: {np.mean(wrong):.0%} | choosing inside each fold: {np.mean(right):.0%} (truth 50%)")
+print(
+    f"choosing first: {np.mean(wrong):.0%} | choosing inside each fold: {np.mean(right):.0%} (truth 50%)"
+)
 ```
 
 This error, described in ESL section 7.10.2, has been found in dozens of published papers.
@@ -114,10 +137,12 @@ A kitchen has jars, trays and boxes. You wouldn't keep soup in a basket. The sam
 
 ```run Which word comes most? Now find the two most frequent letters
 from collections import Counter, defaultdict
+
 words = "tea chai tea coffee chai tea".split()
 print(Counter(words).most_common(2))
 by_length = defaultdict(list)
-for word in set(words): by_length[len(word)].append(word)
+for word in set(words):
+    by_length[len(word)].append(word)
 print({k: sorted(v) for k, v in sorted(by_length.items())})
 ```
 
@@ -142,16 +167,25 @@ A handy trick: `list(set(names))` throws out all doubles. But careful, a set for
 ### When exact is too expensive
 ```run Count different visitors with 1,024 small numbers instead of a big set
 import hashlib, math
+
 def distinct(items, b=10):
-    m = 1 << b; reg = [0] * m
+    m = 1 << b
+    reg = [0] * m
     for item in items:
         h = int.from_bytes(hashlib.sha1(str(item).encode()).digest()[:8], "big")
         j, rest = h & (m - 1), h >> b
         reg[j] = max(reg[j], (64 - b) - rest.bit_length() + 1)
-    return 0.7213 / (1 + 1.079 / m) * m * m / sum(2.0 ** -r for r in reg)
+    return 0.7213 / (1 + 1.079 / m) * m * m / sum(2.0**-r for r in reg)
+
 real = 200_000
 guess = distinct(i % real for i in range(300_000))
-print("real", real, "| HyperLogLog", round(guess), f"| error {abs(guess / real - 1):.1%}")
+print(
+    "real",
+    real,
+    "| HyperLogLog",
+    round(guess),
+    f"| error {abs(guess / real - 1):.1%}",
+)
 ```
 
 HyperLogLog's typical error is 1.04/√m: 3% with 1,024 registers. A **Bloom filter** answers “surely not” or “probably”, with 10 bits for each element at 1% false alarms. A **count-min sketch** counts frequent things and never too low.
@@ -173,6 +207,7 @@ See the quotes in the third line? The comma *inside* them belongs to the text. T
 
 ```run Try line.split(",") in place of csv. What breaks for Ravi?
 import csv, io, json
+
 text = 'name,city,marks\nAsha,Pune,82\nRavi,"Navi Mumbai, East",45\n'
 rows = list(csv.DictReader(io.StringIO(text)))
 print(rows[1]["city"], "|", type(rows[1]["marks"]).__name__)
@@ -205,14 +240,36 @@ CSV has no types, no fixed encoding and no agreement on quoting (RFC 4180 came l
 
 ```run Why columns compress better than rows
 import json, random, zlib
+
 random.seed(0)
-rows = [{"city": random.choice(["Pune", "Delhi", "Agra"]), "day": 20000 + i // 50, "amount": random.randint(1, 999)} for i in range(5000)]
+rows = [
+    {
+        "city": random.choice(["Pune", "Delhi", "Agra"]),
+        "day": 20000 + i // 50,
+        "amount": random.randint(1, 999),
+    }
+    for i in range(5000)
+]
 by_row = "\n".join(json.dumps(r) for r in rows).encode()
 columns = {k: [r[k] for r in rows] for k in rows[0]}
-delta = [columns["day"][0]] + [b - a for a, b in zip(columns["day"], columns["day"][1:])]
+delta = [columns["day"][0]] + [
+    b - a for a, b in zip(columns["day"], columns["day"][1:])
+]
 by_column = json.dumps({**columns, "day": delta}).encode()
-print("rows:", len(by_row) // 1000, "KB, zipped", len(zlib.compress(by_row)) // 1000, "KB")
-print("columns:", len(by_column) // 1000, "KB, zipped", len(zlib.compress(by_column)) // 1000, "KB")
+print(
+    "rows:",
+    len(by_row) // 1000,
+    "KB, zipped",
+    len(zlib.compress(by_row)) // 1000,
+    "KB",
+)
+print(
+    "columns:",
+    len(by_column) // 1000,
+    "KB, zipped",
+    len(zlib.compress(by_column)) // 1000,
+    "KB",
+)
 ```
 
 **Arrow** is the same idea in memory: libraries hand each other columns without copying.
@@ -262,16 +319,32 @@ assert split_bill("100", 4) == 25
 
 ```run Property test by hand: which softmax survives, and for which inputs?
 import numpy as np
-def naive(z): e = np.exp(z); return e / e.sum()
-def safe(z): e = np.exp(z - z.max()); return e / e.sum()
+
+def naive(z):
+    e = np.exp(z)
+    return e / e.sum()
+
+def safe(z):
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
 rng = np.random.default_rng(0)
 with np.errstate(all="ignore"):
     for f in (naive, safe):
         failed = None
         for _ in range(2000):
             z = rng.normal(size=4) * 10 ** rng.uniform(-2, 4)
-            if not np.isclose(f(z).sum(), 1): failed = z if failed is None or abs(z).max() < abs(failed).max() else failed
-        print(f.__name__, "fails, smallest found:" if failed is not None else "holds", "" if failed is None else failed.round())
+            if not np.isclose(f(z).sum(), 1):
+                failed = (
+                    z
+                    if failed is None or abs(z).max() < abs(failed).max()
+                    else failed
+                )
+        print(
+            f.__name__,
+            "fails, smallest found:" if failed is not None else "holds",
+            "" if failed is None else failed.round(),
+        )
 ```
 
 **Flaky tests** with chance: fix the seed, or set the tolerance from the standard error, so that the false alarm rate is known (at 5 standard errors about 1 in 2 million).
@@ -322,20 +395,32 @@ Why do hundreds of models fit into one pipeline? Because of a contract: `fit(X, 
 
 ```run A transformer of your own that can't leak. Where is it learnt, where used?
 import numpy as np
+
 class ClipOutliers:
-    def __init__(self, share=0.05): self.share = share
+    def __init__(self, share=0.05):
+        self.share = share
+
     def fit(self, X, y=None):
         self.low_, self.high_ = np.quantile(X, [self.share, 1 - self.share], axis=0)
         return self
-    def transform(self, X): return np.clip(X, self.low_, self.high_)
-class Chain:
-    def __init__(self, *steps): self.steps = steps
-    def fit(self, X):
-        for step in self.steps: X = step.fit(X).transform(X)
-        return self
+
     def transform(self, X):
-        for step in self.steps: X = step.transform(X)
+        return np.clip(X, self.low_, self.high_)
+
+class Chain:
+    def __init__(self, *steps):
+        self.steps = steps
+
+    def fit(self, X):
+        for step in self.steps:
+            X = step.fit(X).transform(X)
+        return self
+
+    def transform(self, X):
+        for step in self.steps:
+            X = step.transform(X)
         return X
+
 rng = np.random.default_rng(0)
 chain = Chain(ClipOutliers(0.1)).fit(rng.normal(size=(100, 2)))
 print(chain.transform(np.array([[9.0, -9.0], [0.1, 0.2]])).round(2))
@@ -382,19 +467,32 @@ Generators chain like pipes: each holds one element, so memory stays constant wh
 
 ```run Shuffle a stream that doesn't fit into memory. How good is it?
 import random
-def read(n): yield from range(n)
+
+def read(n):
+    yield from range(n)
+
 def shuffle(stream, buffer):
     held = []
     for x in stream:
-        if len(held) < buffer: held.append(x); continue
-        i = random.randrange(buffer); yield held[i]; held[i] = x
-    random.shuffle(held); yield from held
+        if len(held) < buffer:
+            held.append(x)
+            continue
+        i = random.randrange(buffer)
+        yield held[i]
+        held[i] = x
+    random.shuffle(held)
+    yield from held
+
 def batches(stream, size):
     batch = []
     for x in stream:
         batch.append(x)
-        if len(batch) == size: yield batch; batch = []
-    if batch: yield batch
+        if len(batch) == size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
 random.seed(0)
 for buffer in (1, 100, 5000):
     first = next(batches(shuffle(read(10_000), buffer), 1000))
@@ -421,9 +519,12 @@ In half a year *you* will be the stranger who reads your code. Be kind to that p
 | `# add 1 to i` | A comment that says *why* |
 
 ```run Read the first function. What does it do? Then read the second
-def f(a, b): return [x for x in a if x[1] >= b]
+def f(a, b):
+    return [x for x in a if x[1] >= b]
 
-def students_above(results: list[tuple[str, int]], limit: int) -> list[tuple[str, int]]:
+def students_above(
+    results: list[tuple[str, int]], limit: int
+) -> list[tuple[str, int]]:
     """All (name, marks) pairs that reach the limit."""
     return [(name, marks) for name, marks in results if marks >= limit]
 
@@ -452,16 +553,25 @@ Types are worth most when they make *wrong states impossible*:
 ### Shapes are types, too
 ```run Name the axes, and let the program check them
 import numpy as np
+
 def attention(q, k, v):
     """q: batch seq_q dim, k and v: batch seq_k dim -> batch seq_q dim"""
     b, n, d = q.shape
-    assert k.shape == v.shape and k.shape[0] == b and k.shape[2] == d, (q.shape, k.shape, v.shape)
-    s = np.einsum("bqd,bkd->bqk", q, k) / d ** 0.5
-    w = np.exp(s - s.max(-1, keepdims=True)); w /= w.sum(-1, keepdims=True)
+    assert k.shape == v.shape and k.shape[0] == b and k.shape[2] == d, (
+        q.shape,
+        k.shape,
+        v.shape,
+    )
+    s = np.einsum("bqd,bkd->bqk", q, k) / d**0.5
+    w = np.exp(s - s.max(-1, keepdims=True))
+    w /= w.sum(-1, keepdims=True)
     return np.einsum("bqk,bkd->bqd", w, v)
+
 print(attention(np.ones((2, 5, 8)), np.ones((2, 7, 8)), np.ones((2, 7, 8))).shape)
-try: attention(np.ones((2, 5, 8)), np.ones((2, 7, 8)), np.ones((2, 8, 7)))
-except AssertionError as e: print("stopped:", e)
+try:
+    attention(np.ones((2, 5, 8)), np.ones((2, 7, 8)), np.ones((2, 8, 7)))
+except AssertionError as e:
+    print("stopped:", e)
 ```
 
 Most silent bugs in deep learning are wrong broadcasts. A shape check costs one line.
@@ -475,6 +585,7 @@ A teacher adds 5 points for 40 pupils. She could go from one to the next, or say
 
 ```run Which students are above the average of the class?
 import numpy as np
+
 marks = np.array([82, 45, 67, 91])
 print(marks + 5)
 print(marks > 60)
@@ -503,15 +614,20 @@ An array is a block of memory with shape and **strides** (bytes to the next elem
 ### Pairwise distances: fast, small, stable
 ```run Three ways. Which one goes wrong for points that lie far out but close together?
 import numpy as np
+
 rng = np.random.default_rng(0)
 base = rng.normal(size=(200, 3)).astype(np.float32)
 for far in (0, 1000):
     A = base + np.float32(far)
-    direct = ((A[:, None] - A[None]) ** 2).sum(-1)                              # memory n·n·d
-    n2 = (A ** 2).sum(1); quick = n2[:, None] + n2[None] - 2 * A @ A.T            # memory n·n
-    centred = A - A.mean(0); n2 = (centred ** 2).sum(1)
+    direct = ((A[:, None] - A[None]) ** 2).sum(-1)  # memory n·n·d
+    n2 = (A**2).sum(1)
+    quick = n2[:, None] + n2[None] - 2 * A @ A.T  # memory n·n
+    centred = A - A.mean(0)
+    n2 = (centred**2).sum(1)
     better = n2[:, None] + n2[None] - 2 * centred @ centred.T
-    print(f"far out {far:4}: quick is off by {np.abs(quick - direct).max():.3g}, centred first by {np.abs(better - direct).max():.3g}")
+    print(
+        f"far out {far:4}: quick is off by {np.abs(quick - direct).max():.3g}, centred first by {np.abs(better - direct).max():.3g}"
+    )
 ```
 
 ‖a‖² + ‖b‖² − 2ab subtracts large, nearly equal numbers. Centre first, distances don't change.
@@ -535,6 +651,7 @@ Real programs run at night, on other computers, with nobody watching. Then three
 ```run How many days until the exam? Put in your own date
 from datetime import date, timedelta
 from pathlib import Path
+
 exam = date(2027, 2, 6)
 start = date(2026, 12, 25)
 print((exam - start).days, "days, the exam is on a", exam.strftime("%A"))
@@ -559,10 +676,18 @@ print(Path("data") / "2026" / "marks.csv")
 ```run A day isn't always 24 hours. Where, and when?
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
 for name in ("Asia/Kolkata", "Europe/Berlin"):
     zone = ZoneInfo(name)
-    a = datetime(2026, 3, 29, tzinfo=zone); b = datetime(2026, 3, 30, tzinfo=zone)
-    print(name, "real length:", b.astimezone(timezone.utc) - a.astimezone(timezone.utc), "| b - a says", b - a)
+    a = datetime(2026, 3, 29, tzinfo=zone)
+    b = datetime(2026, 3, 30, tzinfo=zone)
+    print(
+        name,
+        "real length:",
+        b.astimezone(timezone.utc) - a.astimezone(timezone.utc),
+        "| b - a says",
+        b - a,
+    )
 ```
 
 Subtracting two times of the *same* zone ignores the change of clocks. Convert to UTC first.

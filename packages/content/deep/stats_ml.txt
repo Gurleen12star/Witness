@@ -14,6 +14,7 @@ One boss moved the mean to a number that nobody earns. The median didn't notice.
 
 ```run Add one more normal salary, then one more boss. Which number jumps?
 import statistics as st
+
 salaries = [30, 32, 35, 38, 900]
 print("mean", st.mean(salaries), "| median", st.median(salaries))
 print("spread", round(st.pstdev(salaries)))
@@ -43,7 +44,9 @@ The mean minimises Σ(xᵢ − c)², the median Σ|xᵢ − c|. The **influence 
 A = {"small stones": (81, 87), "large stones": (192, 263)}
 B = {"small stones": (234, 270), "large stones": (55, 80)}
 for group in A:
-    print(f"{group}: A {A[group][0] / A[group][1]:.0%}, B {B[group][0] / B[group][1]:.0%}")
+    print(
+        f"{group}: A {A[group][0] / A[group][1]:.0%}, B {B[group][0] / B[group][1]:.0%}"
+    )
 total = lambda t: sum(a for a, _ in t.values()) / sum(b for _, b in t.values())
 print(f"all: A {total(A):.0%}, B {total(B):.0%}")
 ```
@@ -90,9 +93,10 @@ Test above: 1:99 × (0.90/0.09 = 10) = 10:99 ≈ 9%. A second, *independent* tes
 
 ```run Count one word five times. What happens to the certainty?
 import math
-prior, ratio = 0.2, 3.0                    # “free” is 3 times as likely in spam
+
+prior, ratio = 0.2, 3.0  # “free” is 3 times as likely in spam
 for copies in (1, 2, 5, 10):
-    odds = prior / (1 - prior) * ratio ** copies
+    odds = prior / (1 - prior) * ratio**copies
     print(f"{copies:2} copies of the same clue: spam {odds / (1 + odds):.2%}")
 ```
 
@@ -117,12 +121,14 @@ Throw one die often: each number comes up about equally. Throw two and add: 7 co
 
 ```run Throw three dice instead of two. What does the shape look like now?
 import random
+
 random.seed(1)
 count = {}
 for _ in range(3600):
     total = random.randint(1, 6) + random.randint(1, 6)
     count[total] = count.get(total, 0) + 1
-for total in sorted(count): print(f"{total:2} {'#' * (count[total] // 15)}")
+for total in sorted(count):
+    print(f"{total:2} {'#' * (count[total] // 15)}")
 ```
 
 ? A lottery ticket costs ₹10 and wins ₹5,000 with a chance of 1 in 1,000. Worth it on average?
@@ -149,10 +155,18 @@ for total in sorted(count): print(f"{total:2} {'#' * (count[total] // 15)}")
 
 ```run Rates that differ: is the variance still equal to the mean?
 import numpy as np
+
 rng = np.random.default_rng(0)
-same = rng.poisson(4, 200_000); mixed = rng.poisson(rng.gamma(2, 2, 200_000))
+same = rng.poisson(4, 200_000)
+mixed = rng.poisson(rng.gamma(2, 2, 200_000))
 print("one rate:   mean", same.mean().round(2), "variance", same.var().round(2))
-print("many rates: mean", mixed.mean().round(2), "variance", mixed.var().round(2), "(theory 4 + 8)")
+print(
+    "many rates: mean",
+    mixed.mean().round(2),
+    "variance",
+    mixed.var().round(2),
+    "(theory 4 + 8)",
+)
 ```
 
 **Heavy tails.** With P(X > x) ~ x^(−α): for α ≤ 2 there's no variance, for α ≤ 1 no mean. File sizes, incomes and losses come close to it. The average of such data tells you little.
@@ -195,6 +209,7 @@ Hoeffding holds for *every* n, not only in the limit: that's why learning theory
 
 ```run How many samples until the coverage of the usual interval is really 95%?
 import numpy as np
+
 rng = np.random.default_rng(0)
 for p in (0.5, 0.01):
     for n in (30, 1000, 10000):
@@ -246,13 +261,23 @@ For proportions Wilson's interval inverts the test and stays inside [0, 1]:
 
 ```run Zero errors in 50 tries. What does each say about the error rate?
 import math
-def wald(k, n): p = k / n; h = 1.96 * math.sqrt(p * (1 - p) / n); return p - h, p + h
+
+def wald(k, n):
+    p = k / n
+    h = 1.96 * math.sqrt(p * (1 - p) / n)
+    return p - h, p + h
+
 def wilson(k, n, z=1.96):
-    p = k / n; d = 1 + z * z / n
-    m = (p + z * z / (2 * n)) / d; h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    p = k / n
+    d = 1 + z * z / n
+    m = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
     return m - h, m + h
+
 for k in (0, 2, 25):
-    print(f"{k:2} of 50: simple {wald(k, 50)[0]:6.1%} to {wald(k, 50)[1]:.1%} | Wilson {max(0, wilson(k, 50)[0]):.1%} to {wilson(k, 50)[1]:.1%}")
+    print(
+        f"{k:2} of 50: simple {wald(k, 50)[0]:6.1%} to {wald(k, 50)[1]:.1%} | Wilson {max(0, wilson(k, 50)[0]):.1%} to {wilson(k, 50)[1]:.1%}"
+    )
 print("rule of three for 0 of 50:", f"{3 / 50:.0%}")
 ```
 
@@ -304,8 +329,10 @@ With 20 true nulls the chance of at least one false alarm is 1 − 0.95²⁰ = 6
 ### Peeking
 ```run How often are you fooled if you look 20 times? There's no real effect
 import numpy as np
+
 rng = np.random.default_rng(0)
-x = rng.normal(size=(4000, 2000)); n = np.arange(1, 2001)
+x = rng.normal(size=(4000, 2000))
+n = np.arange(1, 2001)
 z = np.abs(x.cumsum(1) / np.sqrt(n))
 for looks in (1, 5, 20, 100):
     at = np.linspace(2000 / looks, 2000, looks).astype(int) - 1
@@ -368,6 +395,7 @@ Not each additional variable helps. Controlling for a **collider** creates a lin
 
 ```run Talent and looks are independent. Now look only at the famous
 import numpy as np
+
 rng = np.random.default_rng(0)
 talent, looks = rng.normal(size=(2, 100_000))
 famous = talent + looks > 2
@@ -393,6 +421,7 @@ Work out the median -> Draw 40 with putting back : again
 
 ```run Use max in place of the median. Why does it work badly?
 import random, statistics as st
+
 random.seed(2)
 waits = [random.expovariate(1 / 20) for _ in range(40)]
 medians = sorted(st.median(random.choices(waits, k=40)) for _ in range(1000))
@@ -425,12 +454,14 @@ An observation is missing in a draw with probability (1 − 1/n)ⁿ → 36.8%: t
 
 ```run Compare two models on the same 300 questions: paired or not?
 import numpy as np
+
 rng = np.random.default_rng(0)
 hard = rng.uniform(size=300)
 a = (rng.uniform(size=300) > hard * 0.6).astype(int)
-b = np.where(rng.uniform(size=300) < 0.12, 1, a)          # b repairs some of a's mistakes
-i = rng.integers(0, 300, (5000, 300)); j = rng.integers(0, 300, (5000, 300))
-show = lambda d: f"{np.quantile(d, .025):+.3f} to {np.quantile(d, .975):+.3f}"
+b = np.where(rng.uniform(size=300) < 0.12, 1, a)  # b repairs some of a's mistakes
+i = rng.integers(0, 300, (5000, 300))
+j = rng.integers(0, 300, (5000, 300))
+show = lambda d: f"{np.quantile(d, 0.025):+.3f} to {np.quantile(d, 0.975):+.3f}"
 print("difference", round(b.mean() - a.mean(), 3))
 print("paired:  ", show(b[i].mean(1) - a[i].mean(1)))
 print("unpaired:", show(b[i].mean(1) - a[j].mean(1)))
@@ -457,6 +488,7 @@ With little data the prior counts, with much data the data.
 ```run Change the prior to 100 imaginary reviews. How stubborn is it now?
 def honest(average, n, believed=4.0, strength=10):
     return (strength * believed + n * average) / (strength + n)
+
 for average, n in ((5.0, 1), (4.8, 20), (4.8, 500)):
     print(n, "reviews of", average, "->", round(honest(average, n), 2))
 ```
@@ -483,11 +515,18 @@ The ratio in Metropolis needs no p(D). Detailed balance makes p the stationary d
 ### Partial pooling
 ```run Ten schools, few pupils each. Which guess is nearer to the truth?
 import numpy as np
-rng = np.random.default_rng(3); err = np.zeros(3); R = 2000
+
+rng = np.random.default_rng(3)
+err = np.zeros(3)
+R = 2000
 for _ in range(R):
-    true = rng.normal(60, 5, 10); mean = rng.normal(true, 8)        # noise 8, real spread 5
-    between = max(mean.var(ddof=1) - 64, 0); w = between / (between + 64)
-    for k, guess in enumerate((mean, np.full(10, mean.mean()), mean.mean() + w * (mean - mean.mean()))):
+    true = rng.normal(60, 5, 10)
+    mean = rng.normal(true, 8)  # noise 8, real spread 5
+    between = max(mean.var(ddof=1) - 64, 0)
+    w = between / (between + 64)
+    for k, guess in enumerate(
+        (mean, np.full(10, mean.mean()), mean.mean() + w * (mean - mean.mean()))
+    ):
         err[k] += ((guess - true) ** 2).mean() / R
 print("each alone, all the same, in between:", np.sqrt(err).round(2))
 ```
@@ -539,14 +578,26 @@ Identification from observations needs: SUTVA, **unconfoundedness** (Y(0), Y(1))
 
 ```run The naive difference is wrong. Does the doubly robust one repair it?
 import numpy as np
-rng = np.random.default_rng(0); n = 50_000
-x = rng.normal(size=n); e = 1 / (1 + np.exp(-1.2 * x))
-t = rng.uniform(size=n) < e; y = 2 * t + 3 * x + rng.normal(size=n)        # the truth is 2
-m1 = np.polyval(np.polyfit(x[t], y[t], 1), x); m0 = np.polyval(np.polyfit(x[~t], y[~t], 1), x)
+
+rng = np.random.default_rng(0)
+n = 50_000
+x = rng.normal(size=n)
+e = 1 / (1 + np.exp(-1.2 * x))
+t = rng.uniform(size=n) < e
+y = 2 * t + 3 * x + rng.normal(size=n)  # the truth is 2
+m1 = np.polyval(np.polyfit(x[t], y[t], 1), x)
+m0 = np.polyval(np.polyfit(x[~t], y[~t], 1), x)
 aipw = m1 - m0 + t * (y - m1) / e - ~t * (y - m0) / (1 - e)
-bad = np.full(n, t.mean())                                                  # a wrong propensity
+bad = np.full(n, t.mean())  # a wrong propensity
 aipw_bad = m1 - m0 + t * (y - m1) / bad - ~t * (y - m0) / (1 - bad)
-print("naive", (y[t].mean() - y[~t].mean()).round(2), "| AIPW", aipw.mean().round(2), "| with a wrong e(x)", aipw_bad.mean().round(2))
+print(
+    "naive",
+    (y[t].mean() - y[~t].mean()).round(2),
+    "| AIPW",
+    aipw.mean().round(2),
+    "| with a wrong e(x)",
+    aipw_bad.mean().round(2),
+)
 ```
 
 **Pearl's back-door rule**: adjust for a set that blocks all paths into T and contains no descendants of T. Mediators and colliders stay out.
@@ -597,16 +648,27 @@ An odds ratio of 2 isn't “twice as likely”: from 50% you go to 67%. And odds
 
 ```run Least squares from scratch, with standard errors that survive unequal noise
 import numpy as np
-rng = np.random.default_rng(0); inside = np.zeros(2)
+
+rng = np.random.default_rng(0)
+inside = np.zeros(2)
 for _ in range(2000):
-    x = rng.uniform(0, 1, 200); X = np.c_[np.ones(200), x]
-    y = 1 + 2 * x + rng.normal(size=200) * 3 * x ** 2             # noise grows with x
-    XtX = np.linalg.inv(X.T @ X); b = XtX @ X.T @ y; r = y - X @ b
+    x = rng.uniform(0, 1, 200)
+    X = np.c_[np.ones(200), x]
+    y = 1 + 2 * x + rng.normal(size=200) * 3 * x**2  # noise grows with x
+    XtX = np.linalg.inv(X.T @ X)
+    b = XtX @ X.T @ y
+    r = y - X @ b
     h = (X @ XtX * X).sum(1)
     plain = XtX * (r @ r) / 198
-    robust = XtX @ (X.T * (r / (1 - h)) ** 2) @ X @ XtX             # HC3
-    for k, V in enumerate((plain, robust)): inside[k] += abs(b[1] - 2) < 1.96 * V[1, 1] ** .5
-print("the 95% interval covers the truth: plain", inside[0] / 2000, "| HC3", inside[1] / 2000)
+    robust = XtX @ (X.T * (r / (1 - h)) ** 2) @ X @ XtX  # HC3
+    for k, V in enumerate((plain, robust)):
+        inside[k] += abs(b[1] - 2) < 1.96 * V[1, 1] ** 0.5
+print(
+    "the 95% interval covers the truth: plain",
+    inside[0] / 2000,
+    "| HC3",
+    inside[1] / 2000,
+)
 ```
 
 **Look before you believe**: residuals against fitted values (shape? funnel?), QQ plot, leverage hᵢᵢ and Cook's distance. After choosing variables by p-value the remaining p-values mean nothing: use a second part of the data, or selective inference.

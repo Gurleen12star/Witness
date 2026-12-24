@@ -35,9 +35,16 @@ Value for each use = p·V − (1 − p)·C − c − (review), with p: success r
 $ p* = (C + c + r)/(V + C)
 
 ```run Which use needs which accuracy? Rupees for each case
-cases = {"draft for a mail": (20, 3, .3, 2), "sort complaints": (15, 40, .2, 0), "refund without check": (30, 600, .4, 0), "refund, a person confirms": (30, 60, .4, 8), "medical advice alone": (200, 200_000, 1, 0)}
+cases = {
+    "draft for a mail": (20, 3, 0.3, 2),
+    "sort complaints": (15, 40, 0.2, 0),
+    "refund without check": (30, 600, 0.4, 0),
+    "refund, a person confirms": (30, 60, 0.4, 8),
+    "medical advice alone": (200, 200_000, 1, 0),
+}
 for name, (value, harm, run, review) in cases.items():
-    need = (harm + run + review) / (value + harm); print(f"{name:26} must be right in {min(need, 1):.1%} of cases")
+    need = (harm + run + review) / (value + harm)
+    print(f"{name:26} must be right in {min(need, 1):.1%} of cases")
 ```
 
 Look at rows 3 and 4: a person who confirms costs ₹8 and lowers the bar from 95% to 76%. **Design changes the required accuracy** more cheaply than a better model does.
@@ -89,13 +96,27 @@ People are polite. Asked “would you…?” they say yes. What they *did* is th
 
 ```run 8 of 8 interviewed like it. What does that say about all?
 import random
-random.seed(0); n = 8; fits = []
+
+random.seed(0)
+n = 8
+fits = []
 while len(fits) < 4000:
-    truth = random.random()                                          # every share equally likely beforehand
-    if all(random.random() < truth for _ in range(n)): fits.append(truth)
-fits.sort(); print(f"95% sure: more than {fits[200]:.0%} of all; and that only if the 8 were picked at random")
-polite = [t for t in (random.random() for _ in range(40000)) if all(random.random() < t + (1 - t) * .6 for _ in range(n))]
-polite.sort(); print(f"if 60% of the others say yes out of politeness: more than {polite[len(polite) // 20]:.0%}")
+    truth = random.random()  # every share equally likely beforehand
+    if all(random.random() < truth for _ in range(n)):
+        fits.append(truth)
+fits.sort()
+print(
+    f"95% sure: more than {fits[200]:.0%} of all; and that only if the 8 were picked at random"
+)
+polite = [
+    t
+    for t in (random.random() for _ in range(40000))
+    if all(random.random() < t + (1 - t) * 0.6 for _ in range(n))
+]
+polite.sort()
+print(
+    f"if 60% of the others say yes out of politeness: more than {polite[len(polite) // 20]:.0%}"
+)
 ```
 
 | Source | Tells | Hides |
@@ -153,7 +174,10 @@ Separate **can** (best of many) from **does** (each time). For products the seco
 | Larger model | Everything a bit | Price |
 
 ```run Ten steps in a row: which reliability does each step need?
-for goal in (.5, .9, .99): print(f"whole task right in {goal:.0%}: each of 10 steps in {goal ** .1:.1%}; with a check that catches 80% of the errors: {1 - (1 - goal ** .1) / .2:.1%}")
+for goal in (0.5, 0.9, 0.99):
+    print(
+        f"whole task right in {goal:.0%}: each of 10 steps in {goal**0.1:.1%}; with a check that catches 80% of the errors: {1 - (1 - goal**0.1) / 0.2:.1%}"
+    )
 ```
 
 (With a second try after each caught error that succeeds.) Checks between steps lower the demand on the model enormously.
@@ -204,11 +228,18 @@ Without watchdogs there's a cheap trick: simply hide the button “talk to a per
 **Resolution** needs a hard definition: no contact on the same topic within 7 days *and* no thumb down, checked by a sample. “Deflection” (didn't reach a person) counts those who gave up as a success.
 
 ```run Deflection looks great. What's really solved?
-chats = 10_000; handled = .70; gave_up = .25; again = .18          # of those handled: left annoyed, came back within 7 days
-solved = chats * handled * (1 - gave_up - again); cost_person, cost_bot = 60, 3
+chats = 10_000
+handled = 0.70
+gave_up = 0.25
+again = 0.18  # of those handled: left annoyed, came back within 7 days
+solved = chats * handled * (1 - gave_up - again)
+cost_person, cost_bot = 60, 3
 print(f"reported deflection {handled:.0%} | really solved {solved / chats:.0%}")
-claimed = chats * handled * cost_person - chats * cost_bot; real = solved * cost_person - chats * cost_bot
-print(f"claimed saving ₹{claimed:,.0f} | real ₹{real:,.0f} | and {chats * handled * gave_up:,.0f} annoyed people")
+claimed = chats * handled * cost_person - chats * cost_bot
+real = solved * cost_person - chats * cost_bot
+print(
+    f"claimed saving ₹{claimed:,.0f} | real ₹{real:,.0f} | and {chats * handled * gave_up:,.0f} annoyed people"
+)
 ```
 
 | Property of a good metric | Test |
@@ -263,10 +294,16 @@ The eval set **is the specification**. Whoever writes it decides what the produc
 
 ```run Before the launch: is 27 of 30 better than 24 of 30, or luck?
 from math import comb
+
 def lucky(only_new, only_old):
     """exact sign test on the cases where the two versions differ"""
-    n = only_new + only_old; return sum(comb(n, k) for k in range(only_new, n + 1)) / 2 ** n
-for better, worse in ((4, 1), (10, 7), (12, 2), (30, 15)): print(f"new solves {better} the old one missed, and misses {worse} it solved: luck would do that in {lucky(better, worse):.0%}")
+    n = only_new + only_old
+    return sum(comb(n, k) for k in range(only_new, n + 1)) / 2**n
+
+for better, worse in ((4, 1), (10, 7), (12, 2), (30, 15)):
+    print(
+        f"new solves {better} the old one missed, and misses {worse} it solved: luck would do that in {lucky(better, worse):.0%}"
+    )
 ```
 
 27 against 24 is usually (4, 1) or alike: 19% by luck. So more cases, or a bolder change.
@@ -319,10 +356,21 @@ Use is distributed like a power law: 5% of the users may cause 40% of the costs.
 
 ```run Flat rate, limit, or pay by use? The same 10,000 customers
 import random
-random.seed(0); use = [random.lognormvariate(3.2, 1.4) for _ in range(10_000)]; cost = .5
-top = sorted(use, reverse=True); print(f"the heaviest 5% cause {sum(top[:500]) / sum(use):.0%} of the costs")
-flat = sum(99 - u * cost for u in use); capped = sum(99 - min(u, 150) * cost for u in use); hybrid = sum(59 + max(0, u - 50) * 1.2 - u * cost for u in use)
-for name, profit in (("flat ₹99", flat), ("₹99, up to 150 uses", capped), ("₹59 + ₹1.2 from the 51st", hybrid)): print(f"{name:26} profit ₹{profit / 1e5:.1f} lakh")
+
+random.seed(0)
+use = [random.lognormvariate(3.2, 1.4) for _ in range(10_000)]
+cost = 0.5
+top = sorted(use, reverse=True)
+print(f"the heaviest 5% cause {sum(top[:500]) / sum(use):.0%} of the costs")
+flat = sum(99 - u * cost for u in use)
+capped = sum(99 - min(u, 150) * cost for u in use)
+hybrid = sum(59 + max(0, u - 50) * 1.2 - u * cost for u in use)
+for name, profit in (
+    ("flat ₹99", flat),
+    ("₹99, up to 150 uses", capped),
+    ("₹59 + ₹1.2 from the 51st", hybrid),
+):
+    print(f"{name:26} profit ₹{profit / 1e5:.1f} lakh")
 ```
 
 (Without anybody leaving. Test elasticity with real offers.)
@@ -372,12 +420,20 @@ The second line is brilliant: behind the chat sits a person and answers. The use
 
 == deep | Value of Information and Kill Criteria
 ```run Test first, or build at once? The value of a week's test
-build, gain, p = 30, 100, .25                                            # lakh; chance that the idea works
+build, gain, p = 30, 100, 0.25  # lakh; chance that the idea works
 at_once = p * gain - build
+
 def with_test(hit, false_alarm, cost):
-    go = p * hit + (1 - p) * false_alarm; return p * hit * gain - go * build - cost
+    go = p * hit + (1 - p) * false_alarm
+    return p * hit * gain - go * build - cost
+
 print(f"build at once: {at_once:+.1f} lakh | never: 0.0")
-for name, hit, fa, cost in (("5 friends", .9, .8, .1), ("Wizard of Oz, one week", .8, .2, 1.0), ("pilot, two months", .95, .1, 8.0)): print(f"{name:24} {with_test(hit, fa, cost):+.1f} lakh")
+for name, hit, fa, cost in (
+    ("5 friends", 0.9, 0.8, 0.1),
+    ("Wizard of Oz, one week", 0.8, 0.2, 1.0),
+    ("pilot, two months", 0.95, 0.1, 8.0),
+):
+    print(f"{name:24} {with_test(hit, fa, cost):+.1f} lakh")
 ```
 
 A project that's not worth it blind becomes good through a cheap, *telling* test. Asking friends brings nothing: they say yes to everything.
@@ -438,14 +494,41 @@ A classic requirement (“the system shall …”) doesn't fit a system that's *
 
 ```run Estimate the benefit as a range, and see which guess decides
 import random
-random.seed(0); N = 20000; tri = random.triangular
+
+random.seed(0)
+N = 20000
+tri = random.triangular
+
 def draw(fix=None):
-    v = {"bills a day": tri(300, 500, 400), "seconds now": tri(90, 150, 115), "seconds with AI": tri(20, 60, 30), "share usable": tri(.6, .95, .85), "share of clerks who use it": tri(.3, 1, .8)}
-    if fix: v.update(fix)
-    return v["bills a day"] * (v["seconds now"] - v["seconds with AI"]) * v["share usable"] * v["share of clerks who use it"] / 3600
-s = sorted(draw() for _ in range(N)); print(f"hours saved a day: {s[N // 2]:.1f}, 80% range {s[N // 10]:.1f} to {s[-N // 10]:.1f}")
-for name, lo, hi in (("bills a day", 300, 500), ("seconds with AI", 20, 60), ("share usable", .6, .95), ("share of clerks who use it", .3, 1)):
-    a, b = (sum(draw({name: v}) for _ in range(3000)) / 3000 for v in (lo, hi)); print(f"  {name:27} from {a:.1f} to {b:.1f}")
+    v = {
+        "bills a day": tri(300, 500, 400),
+        "seconds now": tri(90, 150, 115),
+        "seconds with AI": tri(20, 60, 30),
+        "share usable": tri(0.6, 0.95, 0.85),
+        "share of clerks who use it": tri(0.3, 1, 0.8),
+    }
+    if fix:
+        v.update(fix)
+    return (
+        v["bills a day"]
+        * (v["seconds now"] - v["seconds with AI"])
+        * v["share usable"]
+        * v["share of clerks who use it"]
+        / 3600
+    )
+
+s = sorted(draw() for _ in range(N))
+print(
+    f"hours saved a day: {s[N // 2]:.1f}, 80% range {s[N // 10]:.1f} to {s[-N // 10]:.1f}"
+)
+for name, lo, hi in (
+    ("bills a day", 300, 500),
+    ("seconds with AI", 20, 60),
+    ("share usable", 0.6, 0.95),
+    ("share of clerks who use it", 0.3, 1),
+):
+    a, b = (sum(draw({name: v}) for _ in range(3000)) / 3000 for v in (lo, hi))
+    print(f"  {name:27} from {a:.1f} to {b:.1f}")
 ```
 
 The widest bar is *adoption*, not the model. So put your effort into the workflow, training and trust.
@@ -491,11 +574,19 @@ Which questions come that nobody expected? Where do people stop? What do they ty
 
 ```run Four weeks of curiosity: what does the curve look like if you separate cohorts?
 import random
+
 random.seed(1)
-def stay(week): return .25 + .75 * 2.718 ** (-week / .8)                                           # curiosity fades, a quarter stays
+
+def stay(week):
+    return 0.25 + 0.75 * 2.718 ** (-week / 0.8)  # curiosity fades, a quarter stays
+
 new = [1000, 1500, 1800, 1200, 600, 300]
-total = [round(sum(new[c] * stay(w - c) for c in range(w + 1) if c < len(new))) for w in range(8)]
-print("active users each week:", total); print("one cohort by age:     ", [f"{stay(w):.0%}" for w in range(6)])
+total = [
+    round(sum(new[c] * stay(w - c) for c in range(w + 1) if c < len(new)))
+    for w in range(8)
+]
+print("active users each week:", total)
+print("one cohort by age:     ", [f"{stay(w):.0%}" for w in range(6)])
 ```
 
 The total rises for three weeks and then “collapses”, though *nothing* has changed: only fewer newcomers.
@@ -549,11 +640,24 @@ Model work is *research*: outcome and time are uncertain. Plan by **timebox and 
 
 ```run A plan of eight tasks: why “everything as expected” hardly ever happens
 import random
-random.seed(0); tasks = [5, 3, 8, 5, 2, 10, 4, 3]                                      # most likely days
-def real(d): return random.lognormvariate(0, .5) * d
-runs = sorted(sum(map(real, tasks)) for _ in range(20000)); plan = sum(tasks)
-print(f"plan: {plan} days | finished by then in {sum(r <= plan for r in runs) / 200:.0f}% of cases | half {runs[10000]:.0f} days | 85% sure {runs[17000]:.0f} days")
-par = sorted(max(sum(map(real, tasks[i::3])) for i in range(3)) for _ in range(20000)); print(f"three teams in parallel: plan {max(sum(tasks[i::3]) for i in range(3))} days, 85% sure {par[17000]:.0f}")
+
+random.seed(0)
+tasks = [5, 3, 8, 5, 2, 10, 4, 3]  # most likely days
+
+def real(d):
+    return random.lognormvariate(0, 0.5) * d
+
+runs = sorted(sum(map(real, tasks)) for _ in range(20000))
+plan = sum(tasks)
+print(
+    f"plan: {plan} days | finished by then in {sum(r <= plan for r in runs) / 200:.0f}% of cases | half {runs[10000]:.0f} days | 85% sure {runs[17000]:.0f} days"
+)
+par = sorted(
+    max(sum(map(real, tasks[i::3])) for i in range(3)) for _ in range(20000)
+)
+print(
+    f"three teams in parallel: plan {max(sum(tasks[i::3]) for i in range(3))} days, 85% sure {par[17000]:.0f}"
+)
 ```
 
 Tell people the 85% value, and say it's one. Parallel teams wait for the slowest.

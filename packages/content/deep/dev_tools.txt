@@ -37,17 +37,31 @@ Each program has three streams: 0 in, 1 out, 2 errors. `>` diverts 1, `2>&1` sen
 
 ```run What the shell does with your line before any program sees it
 import glob, os, shlex
+
 os.makedirs("t", exist_ok=True)
-for n in ("a.txt", "b.txt", "my file.txt"): open(f"t/{n}", "w").close()
+for n in ("a.txt", "b.txt", "my file.txt"):
+    open(f"t/{n}", "w").close()
+
 def expand(line, env):
     out = []
     for word in shlex.split(line, posix=False):
-        quoted = word[0] in "\"'"; word = word.strip("\"'")
-        for k, v in env.items(): word = word.replace("$" + k, v)
-        for part in ([word] if quoted else word.split() or [""]): out += sorted(glob.glob(part)) or [part] if "*" in part and not quoted else [part]
+        quoted = word[0] in "\"'"
+        word = word.strip("\"'")
+        for k, v in env.items():
+            word = word.replace("$" + k, v)
+        for part in [word] if quoted else word.split() or [""]:
+            out += (
+                sorted(glob.glob(part)) or [part]
+                if "*" in part and not quoted
+                else [part]
+            )
     return out
+
 env = {"name": "t/my file.txt"}
-print(expand("cat $name", env)); print(expand('cat "$name"', env)); print(expand("cat t/*.txt", env)); print(expand('cat "t/*.txt"', env))
+print(expand("cat $name", env))
+print(expand('cat "$name"', env))
+print(expand("cat t/*.txt", env))
+print(expand('cat "t/*.txt"', env))
 ```
 
 ```text Lines worth knowing by heart
@@ -98,18 +112,37 @@ The most frequent beginner's trouble: “I *have* installed it!” Yes, but in a
 Choosing versions that all constraints accept is **NP-complete** (3-SAT can be written as dependencies). Modern resolvers (PubGrub in uv) learn from conflicts and *explain* them.
 
 ```run A tiny resolver: backtracking until everything fits
-index = {"app": {1: {"web": {1, 2}, "data": {2, 3}}}, "web": {1: {"core": {1}}, 2: {"core": {2}}}, "data": {2: {"core": {1, 2}}, 3: {"core": {3}}}, "core": {1: {}, 2: {}, 3: {}}}
+index = {
+    "app": {1: {"web": {1, 2}, "data": {2, 3}}},
+    "web": {1: {"core": {1}}, 2: {"core": {2}}},
+    "data": {2: {"core": {1, 2}}, 3: {"core": {3}}},
+    "core": {1: {}, 2: {}, 3: {}},
+}
 tries = 0
+
 def solve(need, chosen):
     global tries
     open_ = [p for p in need if p not in chosen]
-    if not open_: return chosen
+    if not open_:
+        return chosen
     p = open_[0]
-    for v in sorted(need[p], reverse=True):                                    # the newest first
-        tries += 1; new = {k: set(s) for k, s in need.items()}
-        for dep, ok in index[p].get(v, {}).items(): new[dep] = new.get(dep, set(index[dep])) & ok
-        if all(new.values()) and all(chosen.get(k, next(iter(s))) in s for k, s in new.items() if k in chosen) and v in index[p]:
-            if (r := solve(new, {**chosen, p: v})): return r
+    for v in sorted(need[p], reverse=True):  # the newest first
+        tries += 1
+        new = {k: set(s) for k, s in need.items()}
+        for dep, ok in index[p].get(v, {}).items():
+            new[dep] = new.get(dep, set(index[dep])) & ok
+        if (
+            all(new.values())
+            and all(
+                chosen.get(k, next(iter(s))) in s
+                for k, s in new.items()
+                if k in chosen
+            )
+            and v in index[p]
+        ):
+            if r := solve(new, {**chosen, p: v}):
+                return r
+
 print(solve({"app": {1}}, {}), "after", tries, "tries")
 ```
 
@@ -159,13 +192,34 @@ A large study of notebooks on GitHub (Pimentel et al., 2019): only about a quart
 
 ```run Find hidden state: which cells use names that no earlier cell defines?
 import ast, builtins
-cells = ["import numpy as np\nx = np.ones(3)", "y = x * scale", "scale = 2", "def f(a):\n    return a + offset\nprint(f(y))"]
+
+cells = [
+    "import numpy as np\nx = np.ones(3)",
+    "y = x * scale",
+    "scale = 2",
+    "def f(a):\n    return a + offset\nprint(f(y))",
+]
 known = set(dir(builtins))
 for i, code in enumerate(cells, 1):
-    tree = ast.parse(code); made = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
-    made |= {(a.asname or a.name).split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names} | {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
-    print(i, "missing:", sorted(used - known - made) or "–"); known |= made
+    tree = ast.parse(code)
+    made = {
+        n.id
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    } | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
+    made |= {
+        (a.asname or a.name).split(".")[0]
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Import, ast.ImportFrom))
+        for a in n.names
+    } | {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    used = {
+        n.id
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+    }
+    print(i, "missing:", sorted(used - known - made) or "–")
+    known |= made
 ```
 
 | Trouble | Tool |
@@ -216,11 +270,29 @@ Git is a content-addressed store: **blob** (content), **tree** (names → hashes
 
 ```run Build Git's blob hash yourself, and see why equal files cost nothing
 import hashlib, zlib
-def blob(data): return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+def blob(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
 print(blob(b"hello\n"), "= what `git hash-object` says")
-def tree(entries): body = b"".join(b"100644 " + n.encode() + b"\0" + bytes.fromhex(h) for n, h in sorted(entries.items())); return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
-v1 = {"a.txt": blob(b"hello\n"), "b.txt": blob(b"hello\n")}; v2 = {**v1, "b.txt": blob(b"hallo\n")}
-print("two equal files, stored objects:", len(set(v1.values())), "| tree changes:", tree(v1)[:7], "->", tree(v2)[:7])
+
+def tree(entries):
+    body = b"".join(
+        b"100644 " + n.encode() + b"\0" + bytes.fromhex(h)
+        for n, h in sorted(entries.items())
+    )
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
+
+v1 = {"a.txt": blob(b"hello\n"), "b.txt": blob(b"hello\n")}
+v2 = {**v1, "b.txt": blob(b"hallo\n")}
+print(
+    "two equal files, stored objects:",
+    len(set(v1.values())),
+    "| tree changes:",
+    tree(v1)[:7],
+    "->",
+    tree(v2)[:7],
+)
 ```
 
 | Situation | Rescue |
@@ -281,14 +353,37 @@ Choose the right line, take out the signs, save, done.
 ```run A three-way merge by lines. And a merge without a conflict that's wrong all the same
 def merge(base, a, b):
     out = []
-    for o, x, y in zip(base, a, b): out.append(x if x == y or y == o else y if x == o else f"<<< {x} === {y} >>>")
+    for o, x, y in zip(base, a, b):
+        out.append(
+            x if x == y or y == o else y if x == o else f"<<< {x} === {y} >>>"
+        )
     return out
-base = ["def box(w, h): return f'{w} wide, {h} high'", "print(box(2, 3))", "", "tax = 5"]
-asha = ["def box(h, w): return f'{w} wide, {h} high'", "print(box(3, 2))", "", "tax = 12"]            # swaps the arguments, everywhere she sees them
-ravi = ["def box(w, h): return f'{w} wide, {h} high'", "print(box(2, 3))", "print(box(4, 5))", "tax = 5"]      # adds a call in the old order
-both = merge(base, asha, ravi); print("conflicts:", sum(l.startswith("<<<") for l in both))
-exec("\n".join(both))                                                    # Ravi wanted “4 wide, 5 high”
-print("the same line on both sides:", merge(["tax = 5"], ["tax = 12"], ["tax = 18"])[0])
+
+base = [
+    "def box(w, h): return f'{w} wide, {h} high'",
+    "print(box(2, 3))",
+    "",
+    "tax = 5",
+]
+asha = [
+    "def box(h, w): return f'{w} wide, {h} high'",
+    "print(box(3, 2))",
+    "",
+    "tax = 12",
+]  # swaps the arguments, everywhere she sees them
+ravi = [
+    "def box(w, h): return f'{w} wide, {h} high'",
+    "print(box(2, 3))",
+    "print(box(4, 5))",
+    "tax = 5",
+]  # adds a call in the old order
+both = merge(base, asha, ravi)
+print("conflicts:", sum(l.startswith("<<<") for l in both))
+exec("\n".join(both))  # Ravi wanted “4 wide, 5 high”
+print(
+    "the same line on both sides:",
+    merge(["tax = 5"], ["tax = 12"], ["tax = 18"])[0],
+)
 ```
 
 Git saw no conflict, and yet Ravi's box lies on its side. So use a **merge queue**: test the result of merging, not only the branch.
@@ -354,9 +449,18 @@ The answer usually comes as **JSON**: names and values, in curly brackets. It lo
 **What a request costs**: DNS (0–1 round trip) + TCP (1) + TLS 1.3 (1) + request (1). Reusing the connection saves the first three; HTTP/3 (QUIC) joins TCP and TLS and removes head-of-line blocking.
 
 ```run Mumbai to Virginia, 20 small requests: what does keeping the line open bring?
-rtt, server = .19, .03
-new_each = 20 * (3 * rtt + rtt + server); one_line = 3 * rtt + 20 * (rtt + server); at_once = 3 * rtt + rtt + server; near = 3 * .01 + .01 + server
-for name, t in (("a new connection each time", new_each), ("one connection, in turn", one_line), ("one connection, all at once (HTTP/2)", at_once), ("the same from a server in Mumbai", near)): print(f"{name:38} {t:5.2f} s")
+rtt, server = 0.19, 0.03
+new_each = 20 * (3 * rtt + rtt + server)
+one_line = 3 * rtt + 20 * (rtt + server)
+at_once = 3 * rtt + rtt + server
+near = 3 * 0.01 + 0.01 + server
+for name, t in (
+    ("a new connection each time", new_each),
+    ("one connection, in turn", one_line),
+    ("one connection, all at once (HTTP/2)", at_once),
+    ("the same from a server in Mumbai", near),
+):
+    print(f"{name:38} {t:5.2f} s")
 ```
 
 **Caching**: `Cache-Control: max-age=…, stale-while-revalidate`, validation by `ETag`/`If-None-Match` → 304. `private` for personal things, or the CDN shows Asha's page to Ravi (`Vary`, too).
@@ -394,6 +498,7 @@ key = os.environ["WEATHER_KEY"]
 
 ```run Practise taking apart a nested answer. How do you get the evening's rain?
 import json
+
 text = '{"city": "Pune", "days": [{"date": "2026-12-25", "parts": {"morning": {"rain": 0}, "evening": {"rain": 4}}}]}'
 data = json.loads(text)
 print(data["city"], len(data["days"]))
@@ -411,21 +516,41 @@ print(data["days"][0]["parts"]["evening"]["rain"], "mm")
 == deep | Clients That Survive Reality
 ```run Retry properly: what to repeat, how long to wait, when to give up
 import random
+
 class Clock:
     t = 0.0
-    def sleep(self, s): self.t += s
-def fetch(send, clock, deadline=20, base=.5, cap=8, rng=random.Random(0)):
+
+    def sleep(self, s):
+        self.t += s
+
+def fetch(send, clock, deadline=20, base=0.5, cap=8, rng=random.Random(0)):
     k = 0
     while True:
         status, after = send(clock)
-        if status < 400: return status, k
-        if status not in (408, 429, 500, 502, 503, 504): return f"{status}: no use repeating", k
-        pause = after if after is not None else rng.uniform(0, min(cap, base * 2 ** k)); k += 1
-        if clock.t + pause > deadline: return f"{status}: gave up after {clock.t:.1f} s", k
+        if status < 400:
+            return status, k
+        if status not in (408, 429, 500, 502, 503, 504):
+            return f"{status}: no use repeating", k
+        pause = (
+            after if after is not None else rng.uniform(0, min(cap, base * 2**k))
+        )
+        k += 1
+        if clock.t + pause > deadline:
+            return f"{status}: gave up after {clock.t:.1f} s", k
         clock.sleep(pause)
-def script(*steps): it = iter(steps); return lambda c: next(it, steps[-1])
-for name, s in {"short outage": script((503, None), (503, None), (200, None)), "too fast": script((429, 3), (200, None)), "wrong key": script((401, None)), "down for good": script((500, None))}.items():
-    c = Clock(); print(f"{name:14}", *fetch(s, c), f"| waited {c.t:.1f} s")
+
+def script(*steps):
+    it = iter(steps)
+    return lambda c: next(it, steps[-1])
+
+for name, s in {
+    "short outage": script((503, None), (503, None), (200, None)),
+    "too fast": script((429, 3), (200, None)),
+    "wrong key": script((401, None)),
+    "down for good": script((500, None)),
+}.items():
+    c = Clock()
+    print(f"{name:14}", *fetch(s, c), f"| waited {c.t:.1f} s")
 ```
 
 | Detail | |
@@ -452,12 +577,22 @@ You change something and wonder: does everything else still work? Try it all by 
 def discount(price, percent):
     return price - price * percent / 100
 
-def test_normal(): assert discount(200, 10) == 180
-def test_nothing(): assert discount(200, 0) == 200
-def test_everything(): assert discount(200, 100) == 0
+def test_normal():
+    assert discount(200, 10) == 180
 
-for test in (test_normal, test_nothing, test_everything):          # pytest finds and runs these by itself
-    test(); print("ok ", test.__name__)
+def test_nothing():
+    assert discount(200, 0) == 200
+
+def test_everything():
+    assert discount(200, 100) == 0
+
+for test in (
+    test_normal,
+    test_nothing,
+    test_everything,
+):  # pytest finds and runs these by itself
+    test()
+    print("ok ", test.__name__)
 ```
 
 In real life you write the tests into `test_shop.py` and type `pytest`. It finds everything that begins with `test_`.
@@ -488,27 +623,53 @@ What do you test? Three kinds: the **normal** case, the **edges** (0, empty, lar
 
 ```run A property finds what five examples don't, and shrinks it
 import random
-def encode(s):                                            # run-length: "aaab" -> "3a1b"
+
+def encode(s):  # run-length: "aaab" -> "3a1b"
     out, i = "", 0
     while i < len(s):
         j = i
-        while j < len(s) and s[j] == s[i]: j += 1
-        out += f"{j - i}{s[i]}"; i = j
+        while j < len(s) and s[j] == s[i]:
+            j += 1
+        out += f"{j - i}{s[i]}"
+        i = j
     return out
+
 def decode(t):
     out, n = "", ""
     for c in t:
-        if c.isdigit(): n += c
-        else: out += c * int(n or 0); n = ""
+        if c.isdigit():
+            n += c
+        else:
+            out += c * int(n or 0)
+            n = ""
     return out
-assert all(decode(encode(s)) == s for s in ("", "a", "aaab", "abc", "zzzz"))                     # the examples: all fine
-rng = random.Random(0); bad = next(s for s in ("".join(rng.choices("ab1", k=rng.randint(0, 12))) for _ in range(1000)) if decode(encode(s)) != s)
+
+assert all(
+    decode(encode(s)) == s for s in ("", "a", "aaab", "abc", "zzzz")
+)  # the examples: all fine
+rng = random.Random(0)
+bad = next(
+    s
+    for s in (
+        "".join(rng.choices("ab1", k=rng.randint(0, 12))) for _ in range(1000)
+    )
+    if decode(encode(s)) != s
+)
 i = 0
 while i < len(bad):
-    t = bad[:i] + bad[i + 1:]
-    if decode(encode(t)) != t: bad, i = t, 0
-    else: i += 1
-print("smallest counterexample:", repr(bad), "->", encode(bad), "->", repr(decode(encode(bad))))
+    t = bad[:i] + bad[i + 1 :]
+    if decode(encode(t)) != t:
+        bad, i = t, 0
+    else:
+        i += 1
+print(
+    "smallest counterexample:",
+    repr(bad),
+    "->",
+    encode(bad),
+    "->",
+    repr(decode(encode(bad))),
+)
 ```
 
 | Which double? | |
@@ -560,11 +721,31 @@ Reading is testing hypotheses: predict, look, correct. Experts read by *plans* (
 **Chesterton's fence**: don't take a fence away until you know why it's there. `git log -S"text"` finds the commit in which something came or went; `git blame -w -C` looks through moves.
 
 ```run Where to look first? Files that change often AND are complex
-history = {"orders.py": (94, 620), "utils.py": (12, 900), "pay.py": (61, 480), "logo.svg": (2, 40), "config.py": (70, 60), "legacy.py": (1, 2400)}       # changes in a year, lines
-print("hotspots:", sorted(history, key=lambda f: -history[f][0] * history[f][1])[:3])
-commits = [{"orders.py", "pay.py"}, {"orders.py", "pay.py", "mail.py"}, {"orders.py", "config.py"}, {"pay.py", "orders.py"}, {"mail.py"}]
-from collections import Counter; from itertools import combinations
-print("change together:", Counter(p for c in commits for p in combinations(sorted(c), 2)).most_common(2))
+history = {
+    "orders.py": (94, 620),
+    "utils.py": (12, 900),
+    "pay.py": (61, 480),
+    "logo.svg": (2, 40),
+    "config.py": (70, 60),
+    "legacy.py": (1, 2400),
+}  # changes in a year, lines
+print(
+    "hotspots:", sorted(history, key=lambda f: -history[f][0] * history[f][1])[:3]
+)
+commits = [
+    {"orders.py", "pay.py"},
+    {"orders.py", "pay.py", "mail.py"},
+    {"orders.py", "config.py"},
+    {"pay.py", "orders.py"},
+    {"mail.py"},
+]
+from collections import Counter
+from itertools import combinations
+
+print(
+    "change together:",
+    Counter(p for c in commits for p in combinations(sorted(c), 2)).most_common(2),
+)
 ```
 
 `legacy.py` is ugly, but nobody touches it: leave it. *Changing together* shows hidden coupling that no import tells.
@@ -626,21 +807,46 @@ uvicorn main:app --reload
 ```run An HTTP server from the bare socket, and its first client
 import json, socket, threading
 from urllib.parse import parse_qs, urlsplit
+
 def handle(raw):
-    verb, target, _ = raw.split("\r\n")[0].split(" "); u = urlsplit(target)
-    if u.path != "/count": code, body = "404 Not Found", {"error": "no such page"}
-    elif verb != "GET": code, body = "405 Method Not Allowed", {"error": "only GET"}
-    elif not (t := parse_qs(u.query).get("text")): code, body = "422 Unprocessable", {"error": "text is missing"}
-    else: code, body = "200 OK", {"words": len(t[0].split())}
-    b = json.dumps(body).encode(); return f"HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {len(b)}\r\nConnection: close\r\n\r\n".encode() + b
-s = socket.create_server(("127.0.0.1", 0)); port = s.getsockname()[1]
+    verb, target, _ = raw.split("\r\n")[0].split(" ")
+    u = urlsplit(target)
+    if u.path != "/count":
+        code, body = "404 Not Found", {"error": "no such page"}
+    elif verb != "GET":
+        code, body = "405 Method Not Allowed", {"error": "only GET"}
+    elif not (t := parse_qs(u.query).get("text")):
+        code, body = "422 Unprocessable", {"error": "text is missing"}
+    else:
+        code, body = "200 OK", {"words": len(t[0].split())}
+    b = json.dumps(body).encode()
+    return (
+        f"HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {len(b)}\r\nConnection: close\r\n\r\n".encode()
+        + b
+    )
+
+s = socket.create_server(("127.0.0.1", 0))
+port = s.getsockname()[1]
+
 def serve(n):
-    for _ in range(n): c, _a = s.accept(); c.sendall(handle(c.recv(65536).decode())); c.close()
+    for _ in range(n):
+        c, _a = s.accept()
+        c.sendall(handle(c.recv(65536).decode()))
+        c.close()
+
 threading.Thread(target=serve, args=(3,), daemon=True).start()
 for path in ("/count?text=I+love+tea", "/count", "/nothing"):
-    c = socket.create_connection(("127.0.0.1", port)); c.sendall(f"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n".encode()); a = b""
-    while p := c.recv(4096): a += p
-    print(path, "->", a.split(b"\r\n")[0].decode()[9:], a.split(b"\r\n\r\n")[1].decode())
+    c = socket.create_connection(("127.0.0.1", port))
+    c.sendall(f"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+    a = b""
+    while p := c.recv(4096):
+        a += p
+    print(
+        path,
+        "->",
+        a.split(b"\r\n")[0].decode()[9:],
+        a.split(b"\r\n\r\n")[1].decode(),
+    )
 ```
 
 (What's missing: long requests in several pieces, limits, timeouts, TLS. That's why one uses a finished one.)

@@ -35,17 +35,28 @@ Maximise E_π[Σ γᵗ r_t]. The **discount** γ < 1 makes the sum finite and se
 **Shaping without changing the goal**: F(s, s') = γΦ(s') − Φ(s) leaves the set of optimal policies unchanged (Ng, Harada and Russell, 1999). Any other extra reward can be exploited:
 
 ```run A reward for “getting closer” to the goal. Which version can be cheated?
-gamma = 0.99; goal = 5
+gamma = 0.99
+goal = 5
+
 def total(path, shaped):
     g = 0
     for t, (s, n) in enumerate(zip(path, path[1:])):
         r = 10 if n == goal else 0
-        if shaped == "closer": r += 1 if abs(goal - n) < abs(goal - s) else 0             # +1 for each step nearer
-        if shaped == "potential": r += gamma * -abs(goal - n) - -abs(goal - s)
-        g += gamma ** t * r
+        if shaped == "closer":
+            r += (
+                1 if abs(goal - n) < abs(goal - s) else 0
+            )  # +1 for each step nearer
+        if shaped == "potential":
+            r += gamma * -abs(goal - n) - -abs(goal - s)
+        g += gamma**t * r
     return g
-straight = [0, 1, 2, 3, 4, 5]; dance = [0, 1] + [0, 1] * 60
-for shaped in ("none", "closer", "potential"): print(f"{shaped:9} straight {total(straight, shaped):6.2f} | dancing to and fro {total(dance, shaped):6.2f}")
+
+straight = [0, 1, 2, 3, 4, 5]
+dance = [0, 1] + [0, 1] * 60
+for shaped in ("none", "closer", "potential"):
+    print(
+        f"{shaped:9} straight {total(straight, shaped):6.2f} | dancing to and fro {total(dance, shaped):6.2f}"
+    )
 ```
 
 **Compare**: bandits (no states), contextual bandits (states, but no consequences), MDPs (consequences), POMDPs (state hidden: the belief is the state).
@@ -70,12 +81,27 @@ Three tea stalls on your way. You've tried each once. The left one was good. Do 
 
 ```run Set eps to 0 and then to 0.5. What do you lose each time?
 import random
+
 random.seed(3)
-true = [0.4, 0.5, 0.7]; count = [0, 0, 0]; good = [0, 0, 0]; eps = 0.1
+true = [0.4, 0.5, 0.7]
+count = [0, 0, 0]
+good = [0, 0, 0]
+eps = 0.1
 for day in range(2000):
-    i = random.randrange(3) if random.random() < eps or 0 in count else max(range(3), key=lambda k: good[k] / count[k])
-    count[i] += 1; good[i] += random.random() < true[i]
-print("visits:", count, "| good teas:", sum(good), "of 2000 (best possible about 1400)")
+    i = (
+        random.randrange(3)
+        if random.random() < eps or 0 in count
+        else max(range(3), key=lambda k: good[k] / count[k])
+    )
+    count[i] += 1
+    good[i] += random.random() < true[i]
+print(
+    "visits:",
+    count,
+    "| good teas:",
+    sum(good),
+    "of 2000 (best possible about 1400)",
+)
 ```
 
 It's used daily: which headline, which advertisement, which medicine dose in a trial.
@@ -95,16 +121,36 @@ $ liminf R_T/ln T ≥ Σ_{a: Δ_a>0} Δ_a / KL(μ_a ‖ μ*)
 
 ```run Fixed exploration, UCB, Thompson: whose regret flattens?
 import numpy as np
-rng = np.random.default_rng(0); mu = np.array([.5, .55, .6]); T, R = 20000, 60
+
+rng = np.random.default_rng(0)
+mu = np.array([0.5, 0.55, 0.6])
+T, R = 20000, 60
 for name in ("eps 0.1", "UCB", "Thompson"):
-    n = np.zeros((R, 3)); s = np.zeros((R, 3)); reg = np.zeros(R); r = np.arange(R); out = []
+    n = np.zeros((R, 3))
+    s = np.zeros((R, 3))
+    reg = np.zeros(R)
+    r = np.arange(R)
+    out = []
     for t in range(1, T + 1):
         mean = s / np.maximum(n, 1)
-        if name == "UCB": idx = np.where(n == 0, 1e9, mean + np.sqrt(np.log(t) / (2 * np.maximum(n, 1))))
-        elif name == "Thompson": idx = rng.beta(s + 1, n - s + 1)
-        else: idx = np.where(rng.uniform(size=(R, 1)) < .1, rng.uniform(size=(R, 3)), mean + 1e-9 * rng.uniform(size=(R, 3)) + (n == 0))
-        a = idx.argmax(1); n[r, a] += 1; s[r, a] += rng.uniform(size=R) < mu[a]; reg += .6 - mu[a]
-        if t in (2000, 20000): out.append(float(reg.mean().round(1)))
+        if name == "UCB":
+            idx = np.where(
+                n == 0, 1e9, mean + np.sqrt(np.log(t) / (2 * np.maximum(n, 1)))
+            )
+        elif name == "Thompson":
+            idx = rng.beta(s + 1, n - s + 1)
+        else:
+            idx = np.where(
+                rng.uniform(size=(R, 1)) < 0.1,
+                rng.uniform(size=(R, 3)),
+                mean + 1e-9 * rng.uniform(size=(R, 3)) + (n == 0),
+            )
+        a = idx.argmax(1)
+        n[r, a] += 1
+        s[r, a] += rng.uniform(size=R) < mu[a]
+        reg += 0.6 - mu[a]
+        if t in (2000, 20000):
+            out.append(float(reg.mean().round(1)))
     print(f"{name:9} regret after 2,000 and 20,000: {out}")
 ```
 
@@ -151,9 +197,14 @@ For a fixed policy it's linear: V^π = (I − γP^π)⁻¹r^π.
 
 ```run Solve the corridor exactly, then ask how much each step is worth
 import numpy as np
-P = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 1.0]]); r = np.array([0, 0, 10, 0.0])
-for g in (0.9, 0.5): print(f"gamma {g}: V =", np.linalg.solve(np.eye(4) - g * P, r).round(2))
-slip = 0.8 * P + 0.2 * np.eye(4); slip[3] = [0, 0, 0, 1]; r2 = np.array([0, 0, 8, 0.0])
+
+P = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 1.0]])
+r = np.array([0, 0, 10, 0.0])
+for g in (0.9, 0.5):
+    print(f"gamma {g}: V =", np.linalg.solve(np.eye(4) - g * P, r).round(2))
+slip = 0.8 * P + 0.2 * np.eye(4)
+slip[3] = [0, 0, 0, 1]
+r2 = np.array([0, 0, 8, 0.0])
 print("20% slipping: V =", np.linalg.solve(np.eye(4) - 0.9 * slip, r2).round(2))
 ```
 
@@ -183,15 +234,20 @@ You know the city by heart: each street, each traffic jam. Then you needn't try 
 The news “the goal is here!” spreads by one square each round, like gossip.
 
 ```run Put a wall in the way, or a cost of 5 on a square. How does the path change?
-cost = [[1, 1, 1], [9, 9, 1], [1, 1, 1]]            # goal: bottom left
+cost = [[1, 1, 1], [9, 9, 1], [1, 1, 1]]  # goal: bottom left
 V = [[0.0] * 3 for _ in range(3)]
 for _ in range(20):
     for r in range(3):
         for c in range(3):
             if (r, c) != (2, 0):
-                near = [(r + a, c + b) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)) if 0 <= r + a < 3 and 0 <= c + b < 3]
+                near = [
+                    (r + a, c + b)
+                    for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))
+                    if 0 <= r + a < 3 and 0 <= c + b < 3
+                ]
                 V[r][c] = min(cost[a][b] + V[a][b] for a, b in near)
-for row in V: print(row)
+for row in V:
+    print(row)
 ```
 
 The numbers say how much it costs from there. Just follow the falling numbers: you've got the best way from *every* square, and it avoids the 9s.
@@ -212,18 +268,35 @@ Policy iteration is Newton's method on the Bellman equation; strongly polynomial
 
 ```run How many rounds does each need, when you look far ahead?
 import numpy as np
-rng = np.random.default_rng(0); S, A = 60, 4; P = rng.dirichlet(np.full(S, .05), (S, A)); R = rng.uniform(size=(S, A))
-for g in (.9, .99, .999):
-    V = np.zeros(S); k = 0
+
+rng = np.random.default_rng(0)
+S, A = 60, 4
+P = rng.dirichlet(np.full(S, 0.05), (S, A))
+R = rng.uniform(size=(S, A))
+for g in (0.9, 0.99, 0.999):
+    V = np.zeros(S)
+    k = 0
     while True:
-        N = (R + g * P @ V).max(1); k += 1; d = abs(N - V).max(); V = N
-        if d < 1e-6: break
-    pi = np.zeros(S, int); j = 0
+        N = (R + g * P @ V).max(1)
+        k += 1
+        d = abs(N - V).max()
+        V = N
+        if d < 1e-6:
+            break
+    pi = np.zeros(S, int)
+    j = 0
     while True:
-        W = np.linalg.solve(np.eye(S) - g * P[np.arange(S), pi], R[np.arange(S), pi]); new = (R + g * P @ W).argmax(1); j += 1
-        if (new == pi).all(): break
+        W = np.linalg.solve(
+            np.eye(S) - g * P[np.arange(S), pi], R[np.arange(S), pi]
+        )
+        new = (R + g * P @ W).argmax(1)
+        j += 1
+        if (new == pi).all():
+            break
         pi = new
-    print(f"gamma {g}: value iteration {k:5} rounds, policy iteration {j}, same policy: {bool(((R + g * P @ V).argmax(1) == pi).all())}")
+    print(
+        f"gamma {g}: value iteration {k:5} rounds, policy iteration {j}, same policy: {bool(((R + g * P @ V).argmax(1) == pi).all())}"
+    )
 ```
 
 **Asynchronous**: any order converges as long as each state keeps being updated. *Prioritised sweeping* takes first the state with the largest error.
@@ -265,17 +338,44 @@ Q(s, a) ← Q + α[r + γ max Q(s', ·) − Q]. **Converges** with probability 1
 
 ```run From A: right gives 0 for sure. Left: ten actions with mean -0.1 and much noise
 import numpy as np
-rng = np.random.default_rng(0); R, N = 3000, 300
+
+rng = np.random.default_rng(0)
+R, N = 3000, 300
 for double in (False, True):
-    qa = np.zeros((R, 2, 2)); qb = np.zeros((R, 2, 10)); left = np.zeros(N); r = np.arange(R)
+    qa = np.zeros((R, 2, 2))
+    qb = np.zeros((R, 2, 10))
+    left = np.zeros(N)
+    r = np.arange(R)
     for t in range(N):
         s = qa.sum(1) if double else qa[:, 0]
-        a = np.where(rng.uniform(size=R) < .1, rng.integers(0, 2, R), (s + 1e-9 * rng.uniform(size=(R, 2))).argmax(1)); left[t] = a.mean()          # 1 = left
-        k = rng.integers(0, 2, R) if double else np.zeros(R, int); o = 1 - k if double else k
-        sb = qb.sum(1) if double else qb[:, 0]; b = np.where(rng.uniform(size=R) < .1, rng.integers(0, 10, R), (sb + 1e-9 * rng.uniform(size=(R, 10))).argmax(1))
-        best = qb[r, k].argmax(1); target = np.where(a == 1, qb[r, o, best], 0.0); qa[r, k, a] += .1 * (target - qa[r, k, a])
-        g = a == 1; qb[r[g], k[g], b[g]] += .1 * (rng.normal(-.1, 1, g.sum()) - qb[r[g], k[g], b[g]])
-    print("double" if double else "simple", "- share of the wrong way after 50 and 300 runs:", left[49].round(2), left[-1].round(2), "(only from exploring: 0.05)")
+        a = np.where(
+            rng.uniform(size=R) < 0.1,
+            rng.integers(0, 2, R),
+            (s + 1e-9 * rng.uniform(size=(R, 2))).argmax(1),
+        )
+        left[t] = a.mean()  # 1 = left
+        k = rng.integers(0, 2, R) if double else np.zeros(R, int)
+        o = 1 - k if double else k
+        sb = qb.sum(1) if double else qb[:, 0]
+        b = np.where(
+            rng.uniform(size=R) < 0.1,
+            rng.integers(0, 10, R),
+            (sb + 1e-9 * rng.uniform(size=(R, 10))).argmax(1),
+        )
+        best = qb[r, k].argmax(1)
+        target = np.where(a == 1, qb[r, o, best], 0.0)
+        qa[r, k, a] += 0.1 * (target - qa[r, k, a])
+        g = a == 1
+        qb[r[g], k[g], b[g]] += 0.1 * (
+            rng.normal(-0.1, 1, g.sum()) - qb[r[g], k[g], b[g]]
+        )
+    print(
+        "double" if double else "simple",
+        "- share of the wrong way after 50 and 300 runs:",
+        left[49].round(2),
+        left[-1].round(2),
+        "(only from exploring: 0.05)",
+    )
 ```
 
 **n-step and TD(λ)** go between TD (biased, calm) and Monte Carlo (unbiased, noisy). **Sample complexity** for ε-optimal with a generative model: Θ̃(SA/((1 − γ)³ε²)); plain Q-learning needs (1 − γ)⁻⁴.
@@ -327,13 +427,20 @@ L = (r + γ max Q_target(s') − Q(s, a))². It's a *semi-gradient*: the target 
 *Rainbow* joins all; without n-step or priority it loses most.
 
 ```run Bootstrapping with shared weights: the smallest thing that blows up
-w, alpha, gamma = 1.0, 0.1, 0.99                     # two states share one weight: values w and 2w, rewards 0
+w, alpha, gamma = (
+    1.0,
+    0.1,
+    0.99,
+)  # two states share one weight: values w and 2w, rewards 0
 print("only this step, again and again (off-policy):", end=" ")
 for t in range(1, 101):
-    w += alpha * (gamma * 2 * w - w) * 1               # state 1 -> state 2; true values are 0
-    if t in (1, 10, 50, 100): print(f"{w:.3g}", end="  ")
+    w += alpha * (gamma * 2 * w - w) * 1  # state 1 -> state 2; true values are 0
+    if t in (1, 10, 50, 100):
+        print(f"{w:.3g}", end="  ")
 w = 1.0
-for t in range(100): w += alpha * (gamma * 2 * w - w) * 1; w += alpha * (0 - 2 * w) * 2      # state 2 -> end, too
+for t in range(100):
+    w += alpha * (gamma * 2 * w - w) * 1
+    w += alpha * (0 - 2 * w) * 2  # state 2 -> end, too
 print("\nboth steps, as often as they really occur:", f"{w:.3g}")
 ```
 
@@ -362,11 +469,17 @@ You always get between 90 and 100 points. Without comparison *each* move is prai
 
 ```run What happens without the baseline? Set it to 0
 import math, random
-random.seed(1); z = [0.0, 0.0]; pay = [90, 100]; base = 95
+
+random.seed(1)
+z = [0.0, 0.0]
+pay = [90, 100]
+base = 95
 for game in range(300):
-    p = 1 / (1 + math.exp(z[0] - z[1])); a = int(random.random() < p)          # p: chance of move 1
-    push = 0.02 * (pay[a] - base) * ((1 - p) if a else p)                      # surprise times reward
-    z[a] += push; z[1 - a] -= push
+    p = 1 / (1 + math.exp(z[0] - z[1]))
+    a = int(random.random() < p)  # p: chance of move 1
+    push = 0.02 * (pay[a] - base) * ((1 - p) if a else p)  # surprise times reward
+    z[a] += push
+    z[1 - a] -= push
 print("chance of the better move:", round(1 / (1 + math.exp(z[0] - z[1])), 2))
 ```
 
@@ -383,11 +496,20 @@ $ ∇J = E_π[ Σ_t ∇ln π(a_t ∣ s_t)·(G_t − b(s_t)) ]
 
 ```run Same mean, how different is the noise?
 import numpy as np
-rng = np.random.default_rng(0); p = np.array([.2, .5, .3]); pay = np.array([90., 95., 100.]); n = 200_000
-a = rng.choice(3, n, p=p); G = pay[a] + rng.normal(0, 2, n); score = np.eye(3)[a] - p
+
+rng = np.random.default_rng(0)
+p = np.array([0.2, 0.5, 0.3])
+pay = np.array([90.0, 95.0, 100.0])
+n = 200_000
+a = rng.choice(3, n, p=p)
+G = pay[a] + rng.normal(0, 2, n)
+score = np.eye(3)[a] - p
 true = p * (pay - p @ pay)
 for name, b in (("no baseline", 0), ("mean as baseline", p @ pay)):
-    g = score * (G - b)[:, None]; print(f"{name:17} mean {g.mean(0).round(2)} (exact {true.round(2)}), spread {np.sqrt(g.var(0).sum()):.1f}")
+    g = score * (G - b)[:, None]
+    print(
+        f"{name:17} mean {g.mean(0).round(2)} (exact {true.round(2)}), spread {np.sqrt(g.var(0).sum()):.1f}"
+    )
 ```
 
 | Estimator | Bias | Variance |
@@ -434,10 +556,12 @@ TRPO derives from the performance difference: a lower bound with a penalty on th
 
 ```run What the clip does: where does the gradient vanish?
 import numpy as np
+
 eps = 0.2
 for A in (1.0, -1.0):
     for rho in (0.7, 1.0, 1.3):
-        L = lambda r: min(r * A, np.clip(r, 1 - eps, 1 + eps) * A); g = (L(rho + 1e-6) - L(rho - 1e-6)) / 2e-6
+        L = lambda r: min(r * A, np.clip(r, 1 - eps, 1 + eps) * A)
+        g = (L(rho + 1e-6) - L(rho - 1e-6)) / 2e-6
         print(f"advantage {A:+.0f}, ratio {rho}: gradient {g:+.1f}")
 ```
 
@@ -489,10 +613,15 @@ $ GRPO: Â_i = (r_i − mean of the group)/(spread of the group)
 
 ```run Easy, right and hopeless questions: which ones teach the model something?
 import numpy as np
-rng = np.random.default_rng(0); G = 8
+
+rng = np.random.default_rng(0)
+G = 8
 for p in (0.0, 0.05, 0.5, 0.95, 1.0):
-    r = (rng.uniform(size=(20000, G)) < p).astype(float); useful = (r.std(1) > 0).mean()
-    print(f"right in {p:.0%} of tries: {useful:.0%} of the groups give a signal, p(1 - p) = {p * (1 - p):.3f}")
+    r = (rng.uniform(size=(20000, G)) < p).astype(float)
+    useful = (r.std(1) > 0).mean()
+    print(
+        f"right in {p:.0%} of tries: {useful:.0%} of the groups give a signal, p(1 - p) = {p * (1 - p):.3f}"
+    )
 ```
 
 So the difficulty must fit: throw out questions that are always or never solved, or raise the level as it learns.
@@ -541,11 +670,15 @@ Before you start, always ask: can a simple rule do it? A thermostat needs no rei
 
 ```run Weights over a long horizon: how much data is really left?
 import numpy as np
-rng = np.random.default_rng(0); n = 100_000
+
+rng = np.random.default_rng(0)
+n = 100_000
 for H in (1, 5, 20, 50):
-    a = rng.uniform(size=(n, H)) < .5                                     # old policy: 50/50, new one: 70/30
-    w = np.exp(np.where(a, np.log(.7 / .5), np.log(.3 / .5)).sum(1))
-    print(f"horizon {H:2}: mean weight {w.mean():.2f} (should be 1), effective samples {w.sum() ** 2 / (w ** 2).sum():,.0f} of {n:,}")
+    a = rng.uniform(size=(n, H)) < 0.5  # old policy: 50/50, new one: 70/30
+    w = np.exp(np.where(a, np.log(0.7 / 0.5), np.log(0.3 / 0.5)).sum(1))
+    print(
+        f"horizon {H:2}: mean weight {w.mean():.2f} (should be 1), effective samples {w.sum() ** 2 / (w**2).sum():,.0f} of {n:,}"
+    )
 ```
 
 Ways out: per-decision weights, marginalised (occupancy) weights, fitted Q evaluation. If the old policy never did something, *no* method can judge it.

@@ -36,7 +36,9 @@ Cleveland and McGill (1984) ordered encodings by how exactly people read them: p
 
 ```run How large does it look? The same doubling in three encodings
 for name, a in (("length", 1.0), ("area", 0.7), ("volume", 0.6)):
-    print(f"{name:7} doubled looks {2 ** a:.2f} times as large; to look doubled it must grow {2 ** (1 / a):.2f} times")
+    print(
+        f"{name:7} doubled looks {2**a:.2f} times as large; to look doubled it must grow {2 ** (1 / a):.2f} times"
+    )
 ```
 
 **Pre-attentive** features (colour, size, direction) stand out within 200 ms, whatever the number of points, but only *one* at a time: “red and round” must be searched for one by one.
@@ -92,11 +94,17 @@ All in matplotlib are *Artists* in a tree: Figure → Axes → Axis, Line2D, Tex
 
 ```run Choose nice ticks yourself. Try 0 to 7.3 or 98 to 103
 import math
+
 def ticks(low, high, about=5):
-    raw = (high - low) / about; power = 10 ** math.floor(math.log10(raw))
+    raw = (high - low) / about
+    power = 10 ** math.floor(math.log10(raw))
     step = min((1, 2, 5, 10), key=lambda m: abs(m * power - raw)) * power
     first = math.ceil(low / step - 1e-9) * step
-    return [round(first + i * step, 10) for i in range(int((high - first) / step + 1e-9) + 1)]
+    return [
+        round(first + i * step, 10)
+        for i in range(int((high - first) / step + 1e-9) + 1)
+    ]
+
 print(ticks(0, 7.3), ticks(98, 103), ticks(0, 0.034))
 ```
 
@@ -119,10 +127,12 @@ A mean of 50 marks can mean: all have 50. Or: half have 0, half 100. Only a pict
 ```
 
 ```run Same mean, another world. Change one of the groups
-a = [48, 50, 50, 50, 52]; b = [0, 5, 50, 95, 100]
+a = [48, 50, 50, 50, 52]
+b = [0, 5, 50, 95, 100]
 for name, group in (("a", a), ("b", b)):
     line = [" "] * 51
-    for x in group: line[x // 2] = "o" if line[x // 2] == " " else "8"
+    for x in group:
+        line[x // 2] = "o" if line[x // 2] == " " else "8"
     print(name, "|" + "".join(line) + "|", "mean", sum(group) / 5)
 ```
 
@@ -140,11 +150,18 @@ A histogram depends on the width *and* on the beginning of the bins. Freedman–
 
 ```run Two hills hide in this data. For which bandwidth do you see them?
 import numpy as np
-rng = np.random.default_rng(0); x = np.r_[rng.normal(-1.3, .6, 150), rng.normal(1.3, .6, 150)]; grid = np.linspace(-4, 4, 41)
+
+rng = np.random.default_rng(0)
+x = np.r_[rng.normal(-1.3, 0.6, 150), rng.normal(1.3, 0.6, 150)]
+grid = np.linspace(-4, 4, 41)
 for h in (0.05, 0.35, 1.5):
-    f = np.exp(-((grid[:, None] - x) / h) ** 2 / 2).mean(1); f /= f.max()
+    f = np.exp(-(((grid[:, None] - x) / h) ** 2) / 2).mean(1)
+    f /= f.max()
     hills = sum(f[i - 1] < f[i] > f[i + 1] for i in range(1, 40))
-    print(f"h = {h:<4} hills: {hills:2} ", "".join(" .:-=+*#%@"[int(v * 9)] for v in f))
+    print(
+        f"h = {h:<4} hills: {hills:2} ",
+        "".join(" .:-=+*#%@"[int(v * 9)] for v in f),
+    )
 ```
 
 ! Kernel estimates leak over borders: waiting times below 0. Violins draw smooth shapes from five points. With fewer than about 30 values show *the points*.
@@ -187,12 +204,24 @@ Equal steps should *look* equal. In RGB and HSV they don't; use CIELAB, CAM02-UC
 
 ```run Rainbow against a good scale: do equal steps in the data look equal?
 import numpy as np
+
 def lightness(rgb):
-    c = np.asarray(rgb, float); c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-    y = c @ [.2126, .7152, .0722]; return np.where(y > .008856, 116 * np.cbrt(y) - 16, 903.3 * y)
-rainbow = [(0, 0, .5), (0, 0, 1), (0, 1, 1), (1, 1, 0), (1, 0, 0), (.5, 0, 0)]
-viridis = [(.267, .005, .329), (.254, .265, .530), (.164, .471, .558), (.135, .659, .518), (.478, .821, .318), (.993, .906, .144)]
-for name, scale in (("rainbow", rainbow), ("viridis", viridis)): print(f"{name}: lightness", lightness(scale).round().astype(int))
+    c = np.asarray(rgb, float)
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    y = c @ [0.2126, 0.7152, 0.0722]
+    return np.where(y > 0.008856, 116 * np.cbrt(y) - 16, 903.3 * y)
+
+rainbow = [(0, 0, 0.5), (0, 0, 1), (0, 1, 1), (1, 1, 0), (1, 0, 0), (0.5, 0, 0)]
+viridis = [
+    (0.267, 0.005, 0.329),
+    (0.254, 0.265, 0.530),
+    (0.164, 0.471, 0.558),
+    (0.135, 0.659, 0.518),
+    (0.478, 0.821, 0.318),
+    (0.993, 0.906, 0.144),
+]
+for name, scale in (("rainbow", rainbow), ("viridis", viridis)):
+    print(f"{name}: lightness", lightness(scale).round().astype(int))
 ```
 
 **Contrast** (WCAG 2.2): (L₁ + 0.05)/(L₂ + 0.05) ≥ 4.5 for text, 3 for lines and marks.
@@ -232,13 +261,17 @@ In a car you see speed, fuel and warning lights. Not 60 dials. A good dashboard 
 
 ```run Which day deserves a question, and which only looks like it?
 import numpy as np
+
 orders = np.array([102, 97, 105, 99, 94, 108, 101, 96, 103, 98, 104, 71, 100, 97])
-sigma = np.abs(np.diff(orders)).mean() / 1.128; mid = np.median(orders)
+sigma = np.abs(np.diff(orders)).mean() / 1.128
+mid = np.median(orders)
 print(f"calm between {mid - 3 * sigma:.0f} and {mid + 3 * sigma:.0f}")
 for day, x in enumerate(orders, 1):
     change = "" if day == 1 else f"{(x - orders[day - 2]) / orders[day - 2]:+.0%}"
-    if abs(x - mid) > 3 * sigma: print("day", day, "->", x, change, "ask!")
-    elif day > 1 and abs(x - orders[day - 2]) / orders[day - 2] > .1: print("day", day, "->", x, change, "only noise")
+    if abs(x - mid) > 3 * sigma:
+        print("day", day, "->", x, change, "ask!")
+    elif day > 1 and abs(x - orders[day - 2]) / orders[day - 2] > 0.1:
+        print("day", day, "->", x, change, "only noise")
 ```
 
 Compare with the same weekday, and with a band and not with a line.
@@ -286,11 +319,20 @@ Tufte's **lie factor** = (size of the effect in the picture)/(size in the data).
 
 ```run Every school is equally good. Who comes out as best and worst?
 import numpy as np
+
 rng = np.random.default_rng(0)
-size = np.r_[np.full(50, 30), np.full(50, 1000)]; rate = rng.binomial(size, 0.6) / size; order = np.argsort(rate)
-print("worst five have", size[order[:5]], "pupils | best five have", size[order[-5:]])
-low, high = 0.6 - 2 * np.sqrt(.24 / size), 0.6 + 2 * np.sqrt(.24 / size)
-print("really unusual by the funnel:", int(((rate < low) | (rate > high)).sum()), "of 100 (expected about 5)")
+size = np.r_[np.full(50, 30), np.full(50, 1000)]
+rate = rng.binomial(size, 0.6) / size
+order = np.argsort(rate)
+print(
+    "worst five have", size[order[:5]], "pupils | best five have", size[order[-5:]]
+)
+low, high = 0.6 - 2 * np.sqrt(0.24 / size), 0.6 + 2 * np.sqrt(0.24 / size)
+print(
+    "really unusual by the funnel:",
+    int(((rate < low) | (rate > high)).sum()),
+    "of 100 (expected about 5)",
+)
 ```
 
 **Log scales** are honest for growth and ratios, but must be labelled: many read them as linear. No zero, no bars there.
@@ -334,7 +376,7 @@ Notice the order: first something everybody agrees with, then the trouble. A lis
 **Counterfactual**: each claim “because of our action” needs a comparison. Without an experiment write “since”, not “because of”, and name the best other explanation.
 
 ```run Words change numbers into decisions. The same facts, four ways to say them
-base, new, n = 2, 3, 1000                                   # cases per 1000
+base, new, n = 2, 3, 1000  # cases per 1000
 print(f"relative: {new / base - 1:+.0%}")
 print(f"absolute: {(new - base) / n * 100:+.1f} percentage points")
 print(f"natural : {base} of {n:,} become {new} of {n:,}")
@@ -378,9 +420,19 @@ A good test: look at your chart without touching it. Is the message still there?
 
 ```run A million points, 1,000 pixels: which reduction keeps the peak?
 import numpy as np
-rng = np.random.default_rng(0); y = np.sin(np.linspace(0, 20, 1_000_000)) + rng.normal(0, .05, 1_000_000); y[613_402] = 9
+
+rng = np.random.default_rng(0)
+y = np.sin(np.linspace(0, 20, 1_000_000)) + rng.normal(0, 0.05, 1_000_000)
+y[613_402] = 9
 parts = y.reshape(1000, 1000)
-print("every 1000th:", y[::1000].max().round(2), "| mean of each pixel:", parts.mean(1).max().round(2), "| min and max of each pixel:", parts.max(1).max())
+print(
+    "every 1000th:",
+    y[::1000].max().round(2),
+    "| mean of each pixel:",
+    parts.mean(1).max().round(2),
+    "| min and max of each pixel:",
+    parts.max(1).max(),
+)
 ```
 
 Min/max (M4) needs four values for each pixel column and gives the same picture as all the points.
@@ -426,8 +478,11 @@ Bars show SD (the people), SE (the mean; SD/√n) or a 95% interval (≈ 2 SE). 
 
 ```run The intervals overlap. Is the difference significant?
 import math
+
 a, b, se = 50.0, 53.4, 1.1
-print(f"A {a - 1.96 * se:.1f} to {a + 1.96 * se:.1f} | B {b - 1.96 * se:.1f} to {b + 1.96 * se:.1f}")
+print(
+    f"A {a - 1.96 * se:.1f} to {a + 1.96 * se:.1f} | B {b - 1.96 * se:.1f} to {b + 1.96 * se:.1f}"
+)
 d = 1.96 * se * math.sqrt(2)
 print(f"difference {b - a:.1f}: from {b - a - d:.1f} to {b - a + d:.1f}")
 ```
@@ -479,9 +534,14 @@ A doctor also says what's healthy. So name one thing that works before you start
 
 ```run Make a lineup in letters. Can you find the real one?
 import numpy as np
-rng = np.random.default_rng(7); x = np.arange(24); y = 0.09 * x + rng.normal(size=24); real = rng.integers(0, 6)
+
+rng = np.random.default_rng(7)
+x = np.arange(24)
+y = 0.09 * x + rng.normal(size=24)
+real = rng.integers(0, 6)
 for k in range(6):
-    s = y if k == real else rng.permutation(y); q = np.clip(((s - y.min()) / np.ptp(y) * 7.99).astype(int), 0, 7)
+    s = y if k == real else rng.permutation(y)
+    q = np.clip(((s - y.min()) / np.ptp(y) * 7.99).astype(int), 0, 7)
     print(k, "".join("▁▂▃▄▅▆▇█"[i] for i in q))
 print("it was number", real)
 ```
@@ -537,11 +597,15 @@ A high-level library *calculates* before it draws. Know what:
 
 ```run A bar with an error bar hides this. Reproduce what seaborn computes
 import numpy as np
+
 rng = np.random.default_rng(0)
-a = rng.normal(5, 1, 40); b = np.r_[rng.normal(2, .3, 20), rng.normal(8, .3, 20)]
+a = rng.normal(5, 1, 40)
+b = np.r_[rng.normal(2, 0.3, 20), rng.normal(8, 0.3, 20)]
 for name, v in (("a", a), ("b", b)):
     boot = rng.choice(v, (5000, len(v))).mean(1)
-    print(f"{name}: bar {v.mean():.1f}, interval {np.quantile(boot, .025):.1f} to {np.quantile(boot, .975):.1f}, values between 4 and 6: {((v > 4) & (v < 6)).mean():.0%}")
+    print(
+        f"{name}: bar {v.mean():.1f}, interval {np.quantile(boot, 0.025):.1f} to {np.quantile(boot, 0.975):.1f}, values between 4 and 6: {((v > 4) & (v < 6)).mean():.0%}"
+    )
 ```
 
 Both bars are about 5, but in b *nobody* is near 5. Show the points (`stripplot`, `swarmplot`) with the summary.

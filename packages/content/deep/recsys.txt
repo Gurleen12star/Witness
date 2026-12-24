@@ -31,13 +31,29 @@ The user × item matrix has mostly under 1% known cells, and they're **missing n
 
 ```run Same hits, other worlds: accuracy, catalogue and concentration
 import numpy as np
-rng = np.random.default_rng(0); U, I = 2000, 1000
-pop = 1 / np.arange(1, I + 1) ** .9; pop /= pop.sum(); taste = rng.gamma(.3, 1, (U, I)); p = pop * taste; p /= p.sum(1, keepdims=True)
-true = np.array([rng.choice(I, 5, False, r) for r in p]); mask = np.zeros((U, I), bool); mask[np.arange(U)[:, None], true] = True
+
+rng = np.random.default_rng(0)
+U, I = 2000, 1000
+pop = 1 / np.arange(1, I + 1) ** 0.9
+pop /= pop.sum()
+taste = rng.gamma(0.3, 1, (U, I))
+p = pop * taste
+p /= p.sum(1, keepdims=True)
+true = np.array([rng.choice(I, 5, False, r) for r in p])
+mask = np.zeros((U, I), bool)
+mask[np.arange(U)[:, None], true] = True
+
 def report(name, top):
-    n = np.bincount(top.ravel(), minlength=I); s = np.sort(n); gini = 1 - 2 * (s.cumsum() / s.sum()).mean() + 1 / I
-    print(f"{name:11} hit@10 {mask[np.arange(U)[:, None], top].any(1).mean():.0%}, shows {(n > 0).mean():.0%} of the catalogue, Gini {gini:.2f}")
-report("popular", np.tile(np.arange(10), (U, 1))); report("personal", np.argsort(-p, 1)[:, :10]); report("chance", rng.integers(0, I, (U, 10)))
+    n = np.bincount(top.ravel(), minlength=I)
+    s = np.sort(n)
+    gini = 1 - 2 * (s.cumsum() / s.sum()).mean() + 1 / I
+    print(
+        f"{name:11} hit@10 {mask[np.arange(U)[:, None], top].any(1).mean():.0%}, shows {(n > 0).mean():.0%} of the catalogue, Gini {gini:.2f}"
+    )
+
+report("popular", np.tile(np.arange(10), (U, 1)))
+report("personal", np.argsort(-p, 1)[:, :10])
+report("chance", rng.integers(0, I, (U, 10)))
 ```
 
 **What's optimised?** Rating → click → watch time → satisfaction (surveys) → staying. The farther to the right, the rarer and later the signal. Use quick proxies, but validate them against long-term experiments.
@@ -83,16 +99,30 @@ $ Bayes: (C·m + Σr)/(C + n)    lower Wilson bound    Thompson: draw from Beta(
 
 ```run Rank five items in three ways
 import math, numpy as np
+
 items = {"A": (2, 0), "B": (850, 50), "C": (40, 1), "D": (90, 30), "E": (0, 0)}
+
 def wilson(g, b, z=1.96):
     n = g + b
-    if n == 0: return 0.0
-    p = g / n; return (p + z * z / 2 / n - z * math.sqrt(p * (1 - p) / n + z * z / 4 / n / n)) / (1 + z * z / n)
+    if n == 0:
+        return 0.0
+    p = g / n
+    return (
+        p + z * z / 2 / n - z * math.sqrt(p * (1 - p) / n + z * z / 4 / n / n)
+    ) / (1 + z * z / n)
+
 rng = np.random.default_rng(0)
-print("mean:    ", sorted(items, key=lambda i: -(items[i][0] / max(1, sum(items[i])))))
+print(
+    "mean:    ", sorted(items, key=lambda i: -(items[i][0] / max(1, sum(items[i]))))
+)
 print("Wilson:  ", sorted(items, key=lambda i: -wilson(*items[i])))
-first = [max(items, key=lambda i: rng.beta(1 + items[i][0], 1 + items[i][1])) for _ in range(10000)]
-print("Thompson: share on place 1", {i: round(first.count(i) / 1e4, 2) for i in items})
+first = [
+    max(items, key=lambda i: rng.beta(1 + items[i][0], 1 + items[i][1]))
+    for _ in range(10000)
+]
+print(
+    "Thompson: share on place 1", {i: round(first.count(i) / 1e4, 2) for i in items}
+)
 ```
 
 Wilson is *careful* (new things never rise), Thompson *curious* (E gets its chance).
@@ -135,18 +165,38 @@ Not convex together, but convex in each half: **ALS** alternates ridge regressio
 
 ```run ALS from scratch: how many factors before it learns by heart?
 import numpy as np
-rng = np.random.default_rng(0); U, I = 300, 200
-R = 3.5 + rng.normal(0, .4, (U, 1)) + rng.normal(0, .4, (1, I)) + rng.normal(0, .6, (U, 3)) @ rng.normal(0, .6, (3, I)) + rng.normal(0, .4, (U, I))
-seen = rng.uniform(size=(U, I)) < .25; test = ~seen & (rng.uniform(size=(U, I)) < .1); mu = R[seen].mean()
+
+rng = np.random.default_rng(0)
+U, I = 300, 200
+R = (
+    3.5
+    + rng.normal(0, 0.4, (U, 1))
+    + rng.normal(0, 0.4, (1, I))
+    + rng.normal(0, 0.6, (U, 3)) @ rng.normal(0, 0.6, (3, I))
+    + rng.normal(0, 0.4, (U, I))
+)
+seen = rng.uniform(size=(U, I)) < 0.25
+test = ~seen & (rng.uniform(size=(U, I)) < 0.1)
+mu = R[seen].mean()
+
 def als(k, lam, rounds=12):
-    P, Q = rng.normal(0, .1, (U, k + 2)), rng.normal(0, .1, (I, k + 2)); P[:, 0] = 1; Q[:, 1] = 1                  # columns 0 and 1 carry the biases
+    P, Q = rng.normal(0, 0.1, (U, k + 2)), rng.normal(0, 0.1, (I, k + 2))
+    P[:, 0] = 1
+    Q[:, 1] = 1  # columns 0 and 1 carry the biases
     for _ in range(rounds):
-        for A, B, M, V, one in ((P, Q, seen, R - mu, 0), (Q, P, seen.T, (R - mu).T, 1)):
+        for A, B, M, V, one in (
+            (P, Q, seen, R - mu, 0),
+            (Q, P, seen.T, (R - mu).T, 1),
+        ):
             free = [c for c in range(k + 2) if c != one]
             for u in range(len(A)):
-                X = B[M[u]][:, free]; y = V[u, M[u]] - B[M[u], one]; A[u, free] = np.linalg.solve(X.T @ X + lam * np.eye(k + 1), X.T @ y)
+                X = B[M[u]][:, free]
+                y = V[u, M[u]] - B[M[u], one]
+                A[u, free] = np.linalg.solve(X.T @ X + lam * np.eye(k + 1), X.T @ y)
     return np.sqrt(((P @ Q.T + mu - R)[test] ** 2).mean())
-for k, lam in ((0, 3), (3, 3), (20, 3), (20, .1)): print(f"{k:2} factors, lambda {lam}: error {als(k, lam):.3f}")
+
+for k, lam in ((0, 3), (3, 3), (20, 3), (20, 0.1)):
+    print(f"{k:2} factors, lambda {lam}: error {als(k, lam):.3f}")
 ```
 
 (The noise itself is 0.4: nobody gets below.)
@@ -197,14 +247,33 @@ Without −ln q_i popular items are negatives too often and get punished.
 
 ```run Popularity correction: what happens to the favourites without it?
 import numpy as np
-rng = np.random.default_rng(0); I = 50; q = 1 / np.arange(1, I + 1.); q /= q.sum()
+
+rng = np.random.default_rng(0)
+I = 50
+q = 1 / np.arange(1, I + 1.0)
+q /= q.sum()
+
 def train(correct, steps=3000, B=64):
-    b = np.zeros(I)                                                    # only an item bias: the best answer is ln q + constant
+    b = np.zeros(I)  # only an item bias: the best answer is ln q + constant
     for _ in range(steps):
-        items = rng.choice(I, B, p=q); s = b[items] - (np.log(q[items]) if correct else 0)
-        p = np.exp(s - s.max()); p /= p.sum(); g = np.zeros(I); np.add.at(g, items, p - 1 / B); b -= 2.0 * g
+        items = rng.choice(I, B, p=q)
+        s = b[items] - (np.log(q[items]) if correct else 0)
+        p = np.exp(s - s.max())
+        p /= p.sum()
+        g = np.zeros(I)
+        np.add.at(g, items, p - 1 / B)
+        b -= 2.0 * g
     return b
-for c in (False, True): b = train(c); print("corrected  " if c else "uncorrected", "score of the favourite minus a rare one:", (b[0] - b[30]).round(2), "| should be", np.log(q[0] / q[30]).round(2))
+
+for c in (False, True):
+    b = train(c)
+    print(
+        "corrected  " if c else "uncorrected",
+        "score of the favourite minus a rare one:",
+        (b[0] - b[30]).round(2),
+        "| should be",
+        np.log(q[0] / q[30]).round(2),
+    )
 ```
 
 **Dimensional collapse** makes vectors use few directions: check the singular values of the item matrix. **Temperature** τ: small = hard negatives count more; learn or tune it.
@@ -234,11 +303,19 @@ Precision@5 = 2/5 = 40%. Recall@5 = 2/4 = 50%. First hit at place 1 → 1/1 = 1.
 
 ```run Move the good ones down. Which numbers react?
 from math import log2
+
 def report(marks, all_good):
-    hits = sum(marks); first = next((i for i, m in enumerate(marks, 1) if m), None)
-    gain = sum(m / log2(i + 1) for i, m in enumerate(marks, 1)); best = sum(1 / log2(i + 1) for i in range(1, min(all_good, len(marks)) + 1))
-    print(marks, f"precision {hits / len(marks):.0%}, recall {hits / all_good:.0%}, first {1 / first if first else 0:.2f}, NDCG {gain / best:.2f}")
-report([1, 0, 1, 0, 0], 4); report([0, 0, 0, 1, 1], 4)
+    hits = sum(marks)
+    first = next((i for i, m in enumerate(marks, 1) if m), None)
+    gain = sum(m / log2(i + 1) for i, m in enumerate(marks, 1))
+    best = sum(1 / log2(i + 1) for i in range(1, min(all_good, len(marks)) + 1))
+    print(
+        marks,
+        f"precision {hits / len(marks):.0%}, recall {hits / all_good:.0%}, first {1 / first if first else 0:.2f}, NDCG {gain / best:.2f}",
+    )
+
+report([1, 0, 1, 0, 0], 4)
+report([0, 0, 0, 1, 1], 4)
 ```
 
 @ Ranking | Ordering items by predicted value. | What comes first?
@@ -256,11 +333,17 @@ report([1, 0, 1, 0, 0], 4); report([0, 0, 0, 1, 1], 4)
 
 ```run Which model is better? Full ranking against 100 sampled negatives
 import numpy as np
-rng = np.random.default_rng(0); I, n = 20_000, 40_000
-rank_a = np.where(rng.uniform(size=n) < .10, rng.integers(1, 6, n), rng.integers(4000, I, n))                 # A: seldom right, but then on top
-rank_b = rng.integers(20, 2500, n)                                                                               # B: always quite good, never on top
-full = lambda r: (r <= 10).mean(); sampled = lambda r: (rng.binomial(100, (r - 1) / (I - 1)) + 1 <= 10).mean()
-for name, r in (("A", rank_a), ("B", rank_b)): print(f"{name}: hit@10 full {full(r):.1%}, with 100 samples {sampled(r):.1%}")
+
+rng = np.random.default_rng(0)
+I, n = 20_000, 40_000
+rank_a = np.where(
+    rng.uniform(size=n) < 0.10, rng.integers(1, 6, n), rng.integers(4000, I, n)
+)  # A: seldom right, but then on top
+rank_b = rng.integers(20, 2500, n)  # B: always quite good, never on top
+full = lambda r: (r <= 10).mean()
+sampled = lambda r: (rng.binomial(100, (r - 1) / (I - 1)) + 1 <= 10).mean()
+for name, r in (("A", rank_a), ("B", rank_b)):
+    print(f"{name}: hit@10 full {full(r):.1%}, with 100 samples {sampled(r):.1%}")
 ```
 
 **Counterfactual** estimates from logs with known probabilities:
@@ -289,7 +372,9 @@ The last line is the hard one. There are *thumbs up*, but no honest *thumbs down
 Not “yes or no” but “how *sure* am I?”. Watched three times: very sure yes. Never clicked: weakly no.
 
 ```run How sure are we? Change alpha
-def sure(times, alpha=10): return 1 + alpha * times
+def sure(times, alpha=10):
+    return 1 + alpha * times
+
 for what, times in {"never clicked": 0, "once": 1, "five times": 5}.items():
     print(f"{what:14} liked: {'yes' if times else 'no '}   how sure: {sure(times)}")
 ```
@@ -315,11 +400,23 @@ $ E[ (c/e)·δ⁺ + (1 − c/e)·δ⁻ ] = E[ relevant·δ⁺ + (1 − relevant)
 
 ```run Clicks under exposure bias: naive against corrected, and the price of it
 import numpy as np
-rng = np.random.default_rng(0); rel = np.array([.6, .5, .4, .3]); e = np.array([.9, .1, .5, .02]); n, R = 2000, 3000
+
+rng = np.random.default_rng(0)
+rel = np.array([0.6, 0.5, 0.4, 0.3])
+e = np.array([0.9, 0.1, 0.5, 0.02])
+n, R = 2000, 3000
 c = rng.binomial(n, rel * e, (R, 4)) / n
-print("truth:         ", rel); print("naive:         ", c.mean(0).round(2))
-print("divided by e:  ", (c / e).mean(0).round(2), "spread", (c / e).std(0).round(3))
-print("clipped at 0.1:", (c / np.maximum(e, .1)).mean(0).round(2), "spread", (c / np.maximum(e, .1)).std(0).round(3))
+print("truth:         ", rel)
+print("naive:         ", c.mean(0).round(2))
+print(
+    "divided by e:  ", (c / e).mean(0).round(2), "spread", (c / e).std(0).round(3)
+)
+print(
+    "clipped at 0.1:",
+    (c / np.maximum(e, 0.1)).mean(0).round(2),
+    "spread",
+    (c / np.maximum(e, 0.1)).std(0).round(3),
+)
 ```
 
 Clipping: a little bias for much less variance.
@@ -366,17 +463,32 @@ Why several nets? Each catches other fish. The first finds what's like the past,
 
 ```run Product quantisation by hand: 64 numbers in 8 bytes. What does re-checking bring?
 import numpy as np
-rng = np.random.default_rng(0); centre = rng.normal(size=(100, 64)); X = centre[rng.integers(0, 100, 8000)] + .6 * rng.normal(size=(8000, 64)); Q = X[:100] + .3 * rng.normal(size=(100, 64)); m, k = 8, 64
+
+rng = np.random.default_rng(0)
+centre = rng.normal(size=(100, 64))
+X = centre[rng.integers(0, 100, 8000)] + 0.6 * rng.normal(size=(8000, 64))
+Q = X[:100] + 0.3 * rng.normal(size=(100, 64))
+m, k = 8, 64
 code, book = [], []
 for part in np.split(X, m, 1):
     c = part[rng.choice(len(X), k, False)]
-    for _ in range(8): a = ((part ** 2).sum(1)[:, None] - 2 * part @ c.T + (c ** 2).sum(1)).argmin(1); c = np.array([part[a == j].mean(0) if (a == j).any() else c[j] for j in range(k)])
-    code.append(a); book.append(c)
-true = np.array([np.argsort(((X - q) ** 2).sum(1))[:10] for q in Q]); hit1 = hit2 = 0
+    for _ in range(8):
+        a = ((part**2).sum(1)[:, None] - 2 * part @ c.T + (c**2).sum(1)).argmin(1)
+        c = np.array(
+            [part[a == j].mean(0) if (a == j).any() else c[j] for j in range(k)]
+        )
+    code.append(a)
+    book.append(c)
+true = np.array([np.argsort(((X - q) ** 2).sum(1))[:10] for q in Q])
+hit1 = hit2 = 0
 for q, t in zip(Q, true):
-    d = sum(((b - s) ** 2).sum(1)[a] for a, b, s in zip(code, book, np.split(q, m))); near = np.argsort(d)[:100]
-    hit1 += len(set(near[:10]) & set(t)); hit2 += len(set(near[np.argsort(((X[near] - q) ** 2).sum(1))[:10]]) & set(t))
-print(f"recall@10 with codes only {hit1 / 1000:.0%}, best 100 checked exactly {hit2 / 1000:.0%}, memory 1/{64 * 4 // 8}")
+    d = sum(((b - s) ** 2).sum(1)[a] for a, b, s in zip(code, book, np.split(q, m)))
+    near = np.argsort(d)[:100]
+    hit1 += len(set(near[:10]) & set(t))
+    hit2 += len(set(near[np.argsort(((X[near] - q) ** 2).sum(1))[:10]]) & set(t))
+print(
+    f"recall@10 with codes only {hit1 / 1000:.0%}, best 100 checked exactly {hit2 / 1000:.0%}, memory 1/{64 * 4 // 8}"
+)
 ```
 
 **Filters** (in stock, language): afterwards may leave nothing; before breaks the graph; good indexes filter *while* walking.
@@ -423,18 +535,39 @@ For lists: the cascade model (looks from top to bottom until the click) gives fe
 
 ```run New songs come every day. Is exploring worth it? It depends on how often each is shown
 import numpy as np
+
 def world(policy, shows, seed, days=160, new=3, life=40):
-    rng = np.random.default_rng(seed); q = rng.beta(2, 18, days * new); g = np.zeros(days * new); n = np.zeros(days * new); total = 0
+    rng = np.random.default_rng(seed)
+    q = rng.beta(2, 18, days * new)
+    g = np.zeros(days * new)
+    n = np.zeros(days * new)
+    total = 0
     for d in range(life, days):
         alive = np.arange((d - life) * new, d * new)
         for _ in range(shows):
-            s = rng.beta(1 + g[alive], 9 + n[alive] - g[alive]) if policy == "Thompson" else (g[alive] + 1) / (n[alive] + 10)
+            s = (
+                rng.beta(1 + g[alive], 9 + n[alive] - g[alive])
+                if policy == "Thompson"
+                else (g[alive] + 1) / (n[alive] + 10)
+            )
             i = alive[np.argsort(-s)[:10]]
-            if policy == "2 of 10 by chance": i = np.r_[i[:8], rng.choice(alive, 2)]
-            c = rng.uniform(size=10) < q[i]; np.add.at(g, i, c); np.add.at(n, i, 1); total += c.sum()
+            if policy == "2 of 10 by chance":
+                i = np.r_[i[:8], rng.choice(alive, 2)]
+            c = rng.uniform(size=10) < q[i]
+            np.add.at(g, i, c)
+            np.add.at(n, i, 1)
+            total += c.sum()
     return total / ((days - life) * shows * 10)
+
 for shows in (3, 100):
-    print(shows, "lists a day:", {p: f"{np.mean([world(p, shows, s) for s in range(3)]):.1%}" for p in ("best so far", "2 of 10 by chance", "Thompson")})
+    print(
+        shows,
+        "lists a day:",
+        {
+            p: f"{np.mean([world(p, shows, s) for s in range(3)]):.1%}"
+            for p in ("best so far", "2 of 10 by chance", "Thompson")
+        },
+    )
 ```
 
 With few lists a day a song's life is over before exploring pays back, so a careful “best so far” wins. With many, exploring wins clearly. The value of information is the number of times you can still *use* it.
@@ -481,15 +614,21 @@ Rich-get-richer is a Pólya urn: the share converges, but to a *random* limit. S
 
 ```run Eight worlds, ten equally good songs. Who becomes the hit?
 import numpy as np
+
 rng = np.random.default_rng(0)
+
 def hits(strength, worlds=8, steps=5000):
     out = []
     for _ in range(worlds):
         n = np.ones(10)
-        for _ in range(steps): p = n ** strength; n[rng.choice(10, p=p / p.sum())] += 1
+        for _ in range(steps):
+            p = n**strength
+            n[rng.choice(10, p=p / p.sum())] += 1
         out.append((int(n.argmax()), round(float(n.max() / n.sum()), 2)))
     return out
-print("ranking by clicks:   ", hits(1.0)); print("weaker feedback (0.5):", hits(.5))
+
+print("ranking by clicks:   ", hits(1.0))
+print("weaker feedback (0.5):", hits(0.5))
 ```
 
 **Fairness of exposure** (Singh and Joachims, 2018): exposure in proportion to relevance, averaged over many requests; stochastic rankings make it possible, a single fixed list can't. **Two-sided**: users want relevance, providers exposure: a minimum for each provider as a constraint (matching with a Lagrange price).
@@ -521,12 +660,21 @@ print("ranking by clicks:   ", hits(1.0)); print("weaker feedback (0.5):", hits(
 
 ```run A recommender in ten lines. Add yourself with your own taste
 from collections import Counter
-liked = {"Asha": {"trains", "comedy1", "cricket"}, "Ravi": {"trains", "comedy1", "comedy2"}, "Zoya": {"space", "robots"}, "Dev": {"robots", "space", "cricket"}}
+
+liked = {
+    "Asha": {"trains", "comedy1", "cricket"},
+    "Ravi": {"trains", "comedy1", "comedy2"},
+    "Zoya": {"space", "robots"},
+    "Dev": {"robots", "space", "cricket"},
+}
+
 def suggest(mine, k=2):
     points = Counter()
     for other in liked.values():
-        for film in other - mine: points[film] += len(mine & other)          # the more in common, the more weight
+        for film in other - mine:
+            points[film] += len(mine & other)  # the more in common, the more weight
     return points.most_common(k)
+
 print(suggest({"trains"}))
 print(suggest({"robots"}))
 ```
@@ -550,12 +698,30 @@ Going up a stage only pays when the *measured* gain exceeds the upkeep.
 
 ```run EASE: a strong model in five lines. Does it beat popularity?
 import numpy as np
-rng = np.random.default_rng(0); U, I = 3000, 300; group = rng.integers(0, 6, U); kind = rng.integers(0, 6, I); pop = 1 / (1 + np.arange(I)) ** .6
-p = pop * np.where(group[:, None] == kind, 6.0, .6); X = (rng.uniform(size=(U, I)) < np.clip(p * .35, 0, .9)).astype(float)
-test = np.array([rng.choice(np.flatnonzero(r)) if r.sum() > 1 else -1 for r in X]); ok = test >= 0; train = X.copy(); train[np.flatnonzero(ok), test[ok]] = 0
-P = np.linalg.inv(train.T @ train + 100 * np.eye(I)); B = -P / np.diag(P); np.fill_diagonal(B, 0)
-def hit(S): S = np.where(train > 0, -1e9, S); top = np.argpartition(-S, 10, 1)[:, :10]; return (top == test[:, None]).any(1)[ok].mean()
-print(f"popular: hit@10 {hit(np.tile(train.sum(0), (U, 1))):.0%} | EASE: {hit(train @ B):.0%}")
+
+rng = np.random.default_rng(0)
+U, I = 3000, 300
+group = rng.integers(0, 6, U)
+kind = rng.integers(0, 6, I)
+pop = 1 / (1 + np.arange(I)) ** 0.6
+p = pop * np.where(group[:, None] == kind, 6.0, 0.6)
+X = (rng.uniform(size=(U, I)) < np.clip(p * 0.35, 0, 0.9)).astype(float)
+test = np.array([rng.choice(np.flatnonzero(r)) if r.sum() > 1 else -1 for r in X])
+ok = test >= 0
+train = X.copy()
+train[np.flatnonzero(ok), test[ok]] = 0
+P = np.linalg.inv(train.T @ train + 100 * np.eye(I))
+B = -P / np.diag(P)
+np.fill_diagonal(B, 0)
+
+def hit(S):
+    S = np.where(train > 0, -1e9, S)
+    top = np.argpartition(-S, 10, 1)[:, :10]
+    return (top == test[:, None]).any(1)[ok].mean()
+
+print(
+    f"popular: hit@10 {hit(np.tile(train.sum(0), (U, 1))):.0%} | EASE: {hit(train @ B):.0%}"
+)
 ```
 
 **Checklist before the launch**: filter seen, sold out, blocked *at the end once more*; standard list if a service fails; log what was *shown* with place, score, model and probability; test for new users apart; limit on each source; latency p99.

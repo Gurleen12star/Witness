@@ -14,8 +14,13 @@ Go very near to a screen: little dots. Each dot has a brightness from 0 (black) 
 
 ```run Turn the picture upside down, or mirror it with [:, ::-1]
 import numpy as np
-one = np.array([[0, 0, 255, 0], [0, 255, 255, 0], [0, 0, 255, 0], [0, 255, 255, 255]])
-show = lambda image: print("\n".join("".join("#" if p > 127 else "." for p in row) for row in image), "\n")
+
+one = np.array(
+    [[0, 0, 255, 0], [0, 255, 255, 0], [0, 0, 255, 0], [0, 255, 255, 255]]
+)
+show = lambda image: print(
+    "\n".join("".join("#" if p > 127 else "." for p in row) for row in image), "\n"
+)
 show(one)
 show(255 - one)
 print("size:", one.shape, "| darkest and brightest:", one.min(), one.max())
@@ -34,9 +39,12 @@ A pixel's value isn't proportional to the light. Sensors measure linearly behind
 
 ```run Make a picture smaller: average black and white. What brightness is right?
 import numpy as np
+
 to_light = lambda s: np.where(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055) ** 2.4)
-to_srgb = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * l ** (1 / 2.4) - 0.055)
-fine = np.array([0.0, 1.0])                                    # black and white side by side
+to_srgb = lambda l: np.where(
+    l <= 0.0031308, l * 12.92, 1.055 * l ** (1 / 2.4) - 0.055
+)
+fine = np.array([0.0, 1.0])  # black and white side by side
 print("average of the numbers:", round(255 * fine.mean()))
 print("average of the light:  ", round(255 * float(to_srgb(to_light(fine).mean()))))
 ```
@@ -85,13 +93,19 @@ $ out = ⌊(in + 2p − d(k − 1) − 1)/s⌋ + 1
 
 ```run How much of the picture does one output see? Theory against what really counts
 import numpy as np
+
 def spread(layers, k=3):
     g = np.ones(1)
-    for _ in range(layers): g = np.convolve(g, np.ones(k) / k)
+    for _ in range(layers):
+        g = np.convolve(g, np.ones(k) / k)
     x = np.arange(len(g)) - len(g) // 2
     return len(g), 2 * 2 * np.sqrt((g * x * x).sum())
+
 for layers in (5, 20, 80):
-    full, real = spread(layers); print(f"{layers:2} layers: sees {full:3} pixels, 95% of the weight in {real:.0f}")
+    full, real = spread(layers)
+    print(
+        f"{layers:2} layers: sees {full:3} pixels, 95% of the weight in {real:.0f}"
+    )
 ```
 
 The theoretical field grows with the depth, the **effective** one only like its square root (Luo et al., 2016). That's a reason for large kernels (ConvNeXt, 7 × 7), dilation and attention.
@@ -136,10 +150,16 @@ Show a child ten cats and it knows the eleventh. Nobody explains: “pointed ear
 **Depthwise separable**: cost ratio 1/C + 1/k².
 
 ```run Count it: the same layer in two ways
-def usual(c_in, c_out, k, side): return c_in * c_out * k * k * side * side
-def split(c_in, c_out, k, side): return (c_in * k * k + c_in * c_out) * side * side
+def usual(c_in, c_out, k, side):
+    return c_in * c_out * k * k * side * side
+
+def split(c_in, c_out, k, side):
+    return (c_in * k * k + c_in * c_out) * side * side
+
 a, b = usual(128, 256, 3, 28), split(128, 256, 3, 28)
-print(f"usual {a / 1e6:.0f} million, split {b / 1e6:.0f} million: {a / b:.1f} times fewer")
+print(
+    f"usual {a / 1e6:.0f} million, split {b / 1e6:.0f} million: {a / b:.1f} times fewer"
+)
 ```
 
 Fewer operations aren't always faster: depthwise layers wait for memory. Measure on the target device.
@@ -185,13 +205,23 @@ Layers become more special with depth (Yosinski et al., 2014). **Linear probing*
 
 ```run Linear probe or 5 nearest? Few examples, features of different quality
 import numpy as np
+
 rng = np.random.default_rng(0)
-def data(n, gap): y = rng.integers(0, 2, n); X = rng.normal(size=(n, 64)); X[:, :4] += gap * (2 * y[:, None] - 1); return X, y
+
+def data(n, gap):
+    y = rng.integers(0, 2, n)
+    X = rng.normal(size=(n, 64))
+    X[:, :4] += gap * (2 * y[:, None] - 1)
+    return X, y
+
 for gap in (0.3, 0.8):
-    X, y = data(40, gap); T, z = data(4000, gap)
+    X, y = data(40, gap)
+    T, z = data(4000, gap)
     w = np.linalg.solve(X.T @ X + 20 * np.eye(64), X.T @ (2 * y - 1))
     near = np.argsort(((T[:, None] - X) ** 2).sum(-1), 1)[:, :5]
-    print(f"features with gap {gap}: probe {((T @ w > 0) == z).mean():.0%}, neighbours {((y[near].mean(1) > .5) == z).mean():.0%}")
+    print(
+        f"features with gap {gap}: probe {((T @ w > 0) == z).mean():.0%}, neighbours {((y[near].mean(1) > 0.5) == z).mean():.0%}"
+    )
 ```
 
 **Which base?** CLIP/SigLIP for open labels in words; DINOv2/v3 for dense tasks and image search without labels; a model of your field (pathology, satellites) if there is one. Large models with frozen features and a linear head are today's strong baseline, and take minutes.
@@ -214,9 +244,14 @@ Rule: **would a person still give the same answer?** If not, leave it out.
 
 ```run Which changes would make a "b" into another letter?
 import numpy as np
+
 b = np.array([[1, 0, 0], [1, 0, 0], [1, 1, 1], [1, 0, 1], [1, 1, 1]])
-show = lambda t, i: print(t, *("  " + "".join("#" if p else "." for p in r) for r in i), sep="\n")
-show("b", b); show("mirrored", b[:, ::-1]); show("upside down", b[::-1])
+show = lambda t, i: print(
+    t, *("  " + "".join("#" if p else "." for p in r) for r in i), sep="\n"
+)
+show("b", b)
+show("mirrored", b[:, ::-1])
+show("upside down", b[::-1])
 ```
 
 ! Only for training. The test photos stay as they are.
@@ -238,22 +273,37 @@ Augmenting minimises E_g[L(f(gx), y)]. If the data distribution is invariant und
 
 ```run Mixup on two half moons: is the border calmer?
 import numpy as np
+
 rng = np.random.default_rng(1)
+
 def moons(n, s=0.25):
-    t = rng.uniform(0, np.pi, n); y = rng.integers(0, 2, n)
-    X = np.c_[np.cos(t) * (1 - 2 * y) + y, np.sin(t) * (1 - 2 * y) + 0.5 * y]; return X + s * rng.normal(size=(n, 2)), y
-W0, b0 = 3 * rng.normal(size=(2, 200)), rng.uniform(-3, 3, 200); phi = lambda X: np.tanh(X @ W0 + b0)
+    t = rng.uniform(0, np.pi, n)
+    y = rng.integers(0, 2, n)
+    X = np.c_[np.cos(t) * (1 - 2 * y) + y, np.sin(t) * (1 - 2 * y) + 0.5 * y]
+    return X + s * rng.normal(size=(n, 2)), y
+
+W0, b0 = 3 * rng.normal(size=(2, 200)), rng.uniform(-3, 3, 200)
+phi = lambda X: np.tanh(X @ W0 + b0)
+
 def fit(mix, X, y, steps=4000):
     w = np.zeros(200)
     for _ in range(steps):
-        lam = rng.beta(0.4, 0.4, (len(X), 1)) if mix else 1.0; j = rng.permutation(len(X))
-        F = phi(lam * X + (1 - lam) * X[j]); t = (lam * y[:, None] + (1 - lam) * y[j][:, None])[:, 0] if mix else y
+        lam = rng.beta(0.4, 0.4, (len(X), 1)) if mix else 1.0
+        j = rng.permutation(len(X))
+        F = phi(lam * X + (1 - lam) * X[j])
+        t = (lam * y[:, None] + (1 - lam) * y[j][:, None])[:, 0] if mix else y
         w -= 0.05 * F.T @ (1 / (1 + np.exp(-F @ w)) - t) / len(X)
     return w
-X, y = moons(40); T, z = moons(4000)
+
+X, y = moons(40)
+T, z = moons(4000)
 for mix in (False, True):
-    p = 1 / (1 + np.exp(-phi(T) @ fit(mix, X, y))); q = np.clip(np.where(z == 1, p, 1 - p), 1e-6, 1)
-    print("mixup  " if mix else "without", f"accuracy {((p > .5) == z).mean():.1%}, log loss {-np.log(q).mean():.3f}")
+    p = 1 / (1 + np.exp(-phi(T) @ fit(mix, X, y)))
+    q = np.clip(np.where(z == 1, p, 1 - p), 1e-6, 1)
+    print(
+        "mixup  " if mix else "without",
+        f"accuracy {((p > 0.5) == z).mean():.1%}, log loss {-np.log(q).mean():.3f}",
+    )
 ```
 
 **Test-time augmentation** averages over a few changed copies: some tenths of a per cent for several times the cost.
@@ -283,7 +333,9 @@ def iou(a, b):
     both = w * h
     area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
     return both / (area(a) + area(b) - both)
-for shift in (0, 2, 4, 5, 10): print(shift, round(iou((0, 0, 10, 10), (shift, 0, 10 + shift, 10)), 2))
+
+for shift in (0, 2, 4, 5, 10):
+    print(shift, round(iou((0, 0, 10, 10), (shift, 0, 10 + shift, 10)), 2))
 ```
 
 ? Two frames don't touch. IoU?
@@ -306,13 +358,23 @@ for shift in (0, 2, 4, 5, 10): print(shift, round(iou((0, 0, 10, 10), (shift, 0,
 
 ```run Greedy NMS: two people close together. What does the threshold cost?
 import numpy as np
-box = np.array([[0, 0, 10, 20], [1, 0, 11, 20], [4, 0, 14, 20], [40, 0, 50, 20]], float); score = np.array([.9, .8, .85, .7])
+
+box = np.array(
+    [[0, 0, 10, 20], [1, 0, 11, 20], [4, 0, 14, 20], [40, 0, 50, 20]], float
+)
+score = np.array([0.9, 0.8, 0.85, 0.7])
+
 def iou(a, b):
-    wh = np.clip(np.minimum(a[2:], b[:, 2:]) - np.maximum(a[:2], b[:, :2]), 0, None); i = wh.prod(1)
+    wh = np.clip(np.minimum(a[2:], b[:, 2:]) - np.maximum(a[:2], b[:, :2]), 0, None)
+    i = wh.prod(1)
     return i / ((a[2:] - a[:2]).prod() + (b[:, 2:] - b[:, :2]).prod(1) - i)
+
 for limit in (0.3, 0.5, 0.95):
     left, keep = list(np.argsort(-score)), []
-    while left: i = left.pop(0); keep.append(int(i)); left = [j for j in left if iou(box[i], box[[j]])[0] <= limit]
+    while left:
+        i = left.pop(0)
+        keep.append(int(i))
+        left = [j for j in left if iou(box[i], box[[j]])[0] <= limit]
     print(f"threshold {limit}: keeps {keep}")
 print("true people: 0, 2 and 3 (1 is a double of 0)")
 ```
@@ -353,11 +415,23 @@ Both put models in the same order for *one* picture, but not after averaging ove
 
 ```run The same Dice, very different use: a shifted mask against one with a lost lesion
 import numpy as np
-true = np.zeros((60, 60), bool); true[10:30, 10:30] = True; true[45:50, 45:50] = True      # one large, one small lesion
-shift = np.roll(true, 1, 0); lost = true.copy(); lost[45:50, 45:50] = False; lost[10:11, 10:30] = False
+
+true = np.zeros((60, 60), bool)
+true[10:30, 10:30] = True
+true[45:50, 45:50] = True  # one large, one small lesion
+shift = np.roll(true, 1, 0)
+lost = true.copy()
+lost[45:50, 45:50] = False
+lost[10:11, 10:30] = False
 dice = lambda a, b: 2 * (a & b).sum() / (a.sum() + b.sum())
 for name, m in (("moved by one pixel", shift), ("small lesion missing", lost)):
-    found = sum((m & region).any() for region in (np.pad(np.ones((20, 20), bool), ((10, 30), (10, 30))), np.pad(np.ones((5, 5), bool), ((45, 10), (45, 10)))))
+    found = sum(
+        (m & region).any()
+        for region in (
+            np.pad(np.ones((20, 20), bool), ((10, 30), (10, 30))),
+            np.pad(np.ones((5, 5), bool), ((45, 10), (45, 10))),
+        )
+    )
     print(f"{name:21} Dice {dice(true, m):.3f}, lesions found {found} of 2")
 ```
 
@@ -405,12 +479,20 @@ Attention over n patches costs O(n²): double the side of the picture and it's 1
 
 ```run Zero-shot with made-up vectors: more prompts, less noise
 import numpy as np
-rng = np.random.default_rng(0); d, C = 64, 20
+
+rng = np.random.default_rng(0)
+d, C = 64, 20
 norm = lambda x: x / np.linalg.norm(x, axis=-1, keepdims=True)
-idea = norm(rng.normal(size=(C, d))); y = rng.integers(0, C, 4000); image = norm(idea[y] + 0.25 * rng.normal(size=(4000, d)))
+idea = norm(rng.normal(size=(C, d)))
+y = rng.integers(0, C, 4000)
+image = norm(idea[y] + 0.25 * rng.normal(size=(4000, d)))
 for k in (1, 5, 50):
-    text = norm(norm(idea[:, None] + 0.25 * rng.normal(size=(C, k, d))).mean(1))         # “a photo of a …”, “a drawing of a …”
-    print(f"{k:2} prompts for each class: {((image @ text.T).argmax(1) == y).mean():.1%}")
+    text = norm(
+        norm(idea[:, None] + 0.25 * rng.normal(size=(C, k, d))).mean(1)
+    )  # “a photo of a …”, “a drawing of a …”
+    print(
+        f"{k:2} prompts for each class: {((image @ text.T).argmax(1) == y).mean():.1%}"
+    )
 ```
 
 **Limits of CLIP**: counting, left and right, “no dog in the picture”: it treats a sentence nearly like a bag of words. Vision-language models with a decoder do better, but still fail on simple geometry.
@@ -450,18 +532,25 @@ $ p(y ∣ x) = Σ_{π: B(π) = y} Πₜ p(πₜ ∣ x) | B removes doubles, then
 
 ```run Greedy decoding: why is the blank needed in "too"?
 def collapse(path):
-    out = []; last = None
+    out = []
+    last = None
     for c in path:
-        if c != last and c != "-": out.append(c)
+        if c != last and c != "-":
+            out.append(c)
         last = c
     return "".join(out)
-for path in ("tt-oo-oo", "ttoooo", "t-o--o-"): print(path, "->", collapse(path))
+
+for path in ("tt-oo-oo", "ttoooo", "t-o--o-"):
+    print(path, "->", collapse(path))
+
 def cer(a, b):
     row = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
         prev, row[0] = row[0], i
-        for j, y in enumerate(b, 1): prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
     return row[-1] / len(a)
+
 print(f"character error rate: {cer('Total 1,250.00', 'Tota1 1,250.0O'):.0%}")
 ```
 
@@ -507,15 +596,25 @@ Devanagari: the head line joins letters, so segmenting letter by letter fails; l
 
 ```run Predict through a gap: with speed or without?
 import numpy as np
+
 rng = np.random.default_rng(0)
-F = np.array([[1, 1], [0, 1.0]]); H = np.array([[1, 0.0]]); Q = 0.01 * np.eye(2); R = 4.0
-x, P = np.zeros(2), 100 * np.eye(2); last = 0
+F = np.array([[1, 1], [0, 1.0]])
+H = np.array([[1, 0.0]])
+Q = 0.01 * np.eye(2)
+R = 4.0
+x, P = np.zeros(2), 100 * np.eye(2)
+last = 0
 for t in range(1, 31):
-    x, P = F @ x, F @ P @ F.T + Q                               # predict
-    if t <= 20:                                                     # hidden behind a tree from 21 to 30
-        z = 3 * t + rng.normal(0, 2); last = z
-        K = P @ H.T / (H @ P @ H.T + R); x = x + (K * (z - H @ x)).ravel(); P = P - K @ H @ P
-print(f"true place 90 | Kalman {x[0]:.0f} ± {P[0, 0] ** .5:.0f} | last seen {last:.0f}")
+    x, P = F @ x, F @ P @ F.T + Q  # predict
+    if t <= 20:  # hidden behind a tree from 21 to 30
+        z = 3 * t + rng.normal(0, 2)
+        last = z
+        K = P @ H.T / (H @ P @ H.T + R)
+        x = x + (K * (z - H @ x)).ravel()
+        P = P - K @ H @ P
+print(
+    f"true place 90 | Kalman {x[0]:.0f} ± {P[0, 0] ** 0.5:.0f} | last seen {last:.0f}"
+)
 ```
 
 **Video models**: two streams with optical flow → 3D convolution (I3D) → space-time attention (TimeSformer, VideoMAE). Many benchmarks can be solved from *one* picture; test with frames in the wrong order.
@@ -548,15 +647,23 @@ Before you count people or recognise faces: is it allowed (DPDP Act), is it need
 
 ```run Counting with nothing but NumPy: how many islands of 1s are there?
 import numpy as np
-image = np.array([[1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [0, 0, 1, 0, 0], [0, 1, 1, 0, 0]])
+
+image = np.array(
+    [[1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [0, 0, 1, 0, 0], [0, 1, 1, 0, 0]]
+)
 seen, coins = set(), 0
+
 def walk(r, c):
     if 0 <= r < 4 and 0 <= c < 5 and image[r, c] and (r, c) not in seen:
         seen.add((r, c))
-        for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)): walk(r + dr, c + dc)
+        for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            walk(r + dr, c + dc)
+
 for r in range(4):
     for c in range(5):
-        if image[r, c] and (r, c) not in seen: walk(r, c); coins += 1
+        if image[r, c] and (r, c) not in seen:
+            walk(r, c)
+            coins += 1
 print(coins, "islands")
 ```
 
@@ -575,14 +682,28 @@ $ N = ln(1 − p) / ln(1 − wˢ) | p: wanted certainty, w: share of good points
 
 ```run Half of the points are nonsense. Least squares against RANSAC
 import numpy as np, math
+
 rng = np.random.default_rng(0)
-x = rng.uniform(0, 10, 200); y = 2 * x + 1 + rng.normal(0, .1, 200); bad = rng.uniform(size=200) < .5; y[bad] = rng.uniform(0, 60, bad.sum())
+x = rng.uniform(0, 10, 200)
+y = 2 * x + 1 + rng.normal(0, 0.1, 200)
+bad = rng.uniform(size=200) < 0.5
+y[bad] = rng.uniform(0, 60, bad.sum())
 print("least squares:", np.polyfit(x, y, 1).round(2))
-tries = math.ceil(math.log(1 - .999) / math.log(1 - .5 ** 2)); best = np.zeros(200, bool)
+tries = math.ceil(math.log(1 - 0.999) / math.log(1 - 0.5**2))
+best = np.zeros(200, bool)
 for _ in range(tries):
-    i, j = rng.choice(200, 2, False); m = (y[j] - y[i]) / (x[j] - x[i]); good = abs(y - m * x - (y[i] - m * x[i])) < .3
-    if good.sum() > best.sum(): best = good
-print("RANSAC:", np.polyfit(x[best], y[best], 1).round(2), "after", tries, "tries (truth 2 and 1)")
+    i, j = rng.choice(200, 2, False)
+    m = (y[j] - y[i]) / (x[j] - x[i])
+    good = abs(y - m * x - (y[i] - m * x[i])) < 0.3
+    if good.sum() > best.sum():
+        best = good
+print(
+    "RANSAC:",
+    np.polyfit(x[best], y[best], 1).round(2),
+    "after",
+    tries,
+    "tries (truth 2 and 1)",
+)
 ```
 
 | Classical wins when | Learned wins when |

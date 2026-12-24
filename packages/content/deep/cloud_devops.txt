@@ -44,10 +44,17 @@ Everything is a file descriptor: files, pipes, sockets. A process forks, execs, 
 ```run Read a log like a pro: errors by minute, and the slowest percentile
 import random, re
 from collections import Counter
+
 random.seed(0)
-log = [f"10:{m:02d}:{random.randrange(60):02d} {'ERROR' if m in (7, 8) and random.random() < .4 else 'INFO'} /ask {int(random.lognormvariate(5, .6))}ms" for m in range(15) for _ in range(200)]
-errors = Counter(l[:5] for l in log if " ERROR " in l); print("errors:", errors.most_common(3))
-ms = sorted(int(re.search(r"(\d+)ms", l)[1]) for l in log); print("median", ms[len(ms) // 2], "ms, p99", ms[int(.99 * len(ms))], "ms")
+log = [
+    f"10:{m:02d}:{random.randrange(60):02d} {'ERROR' if m in (7, 8) and random.random() < 0.4 else 'INFO'} /ask {int(random.lognormvariate(5, 0.6))}ms"
+    for m in range(15)
+    for _ in range(200)
+]
+errors = Counter(l[:5] for l in log if " ERROR " in l)
+print("errors:", errors.most_common(3))
+ms = sorted(int(re.search(r"(\d+)ms", l)[1]) for l in log)
+print("median", ms[len(ms) // 2], "ms, p99", ms[int(0.99 * len(ms))], "ms")
 ```
 
 **Robust scripts**: `set -euo pipefail`, quote variables, `mktemp`, `trap … EXIT`, `flock` against running twice. **systemd** restarts, limits memory (`MemoryMax=`), collects logs.
@@ -92,9 +99,13 @@ A container is a closed house. `-p` cuts a door: whoever knocks at 8000 outside 
 An image = manifest + ordered layers (tar files) + config, all addressed by SHA-256 (OCI). Each instruction gives a layer; the cache key is instruction + parents + hashes of the copied files.
 
 ```run Two stages: what stays in the final image?
-base, tools, wheels, code, cache = 75, 420, 380, 2, 260                          # MB
+base, tools, wheels, code, cache = 75, 420, 380, 2, 260  # MB
 print("one stage, all RUN lines apart:", base + tools + wheels + code + cache, "MB")
-print("cache deleted in a LATER line: ", base + tools + wheels + code + cache, "MB (the layer below still holds it)")
+print(
+    "cache deleted in a LATER line: ",
+    base + tools + wheels + code + cache,
+    "MB (the layer below still holds it)",
+)
 print("two stages:                    ", base + wheels + code, "MB")
 ```
 
@@ -155,14 +166,25 @@ Compose makes a bridge network with a DNS server at 127.0.0.11. `depends_on` wit
 ```run Retry with pauses: all at the same moment, or with jitter?
 import random
 from collections import Counter
+
 random.seed(0)
+
 def storm(jitter, clients=1000, tries=6):
     at = Counter()
     for _ in range(clients):
         t = 0.0
-        for k in range(tries): pause = min(30, .5 * 2 ** k); t += random.uniform(0, pause) if jitter else pause; at[round(t, 1)] += 1
+        for k in range(tries):
+            pause = min(30, 0.5 * 2**k)
+            t += random.uniform(0, pause) if jitter else pause
+            at[round(t, 1)] += 1
     return max(at.values())
-print("largest crowd within 0.1 s: without jitter", storm(False), "| with full jitter", storm(True))
+
+print(
+    "largest crowd within 0.1 s: without jitter",
+    storm(False),
+    "| with full jitter",
+    storm(True),
+)
 ```
 
 | Several containers need | |
@@ -219,10 +241,16 @@ def finish(work_ms, limit, threads, period=100):
     """work_ms: CPU time in total; limit: cores; a quota for each period of 100 ms"""
     quota, t = limit * period, 0.0
     while work_ms > 0:
-        can = min(work_ms, quota); spent = can / threads; work_ms -= can
+        can = min(work_ms, quota)
+        spent = can / threads
+        work_ms -= can
         t += spent if work_ms <= 0 else period
     return t
-for limit, threads in ((8, 8), (2, 8), (2, 2)): print(f"limit {limit} cores, {threads} threads: 300 ms of CPU work take {finish(300, limit, threads):.0f} ms")
+
+for limit, threads in ((8, 8), (2, 8), (2, 2)):
+    print(
+        f"limit {limit} cores, {threads} threads: 300 ms of CPU work take {finish(300, limit, threads):.0f} ms"
+    )
 ```
 
 | Probe | If it fails | Mistake |
@@ -270,18 +298,35 @@ HPA: replicas = ⌈current · metric/target⌉, every 15 s, with a stabilisation
 
 ```run Same load curve, three rules. What do users feel, what do you pay?
 import math
+
 def run(target, start_delay, floor=2, each=50):
     ready, coming, queue, lost_time, paid = floor, [], 0.0, 0.0, 0.0
     for t in range(0, 3600, 5):
-        load = 100 + 900 / (1 + math.exp(-(t - 900) / 40)) - 900 / (1 + math.exp(-(t - 2700) / 40))
-        ready += sum(n for at, n in coming if at == t); coming = [(at, n) for at, n in coming if at > t]
-        queue = max(0, queue + (load - ready * each) * 5); lost_time = max(lost_time, queue / (ready * each)); paid += (ready + sum(n for _, n in coming)) * 5 / 3600
-        want = max(floor, math.ceil(load / each / target)); have = ready + sum(n for _, n in coming)
-        if want > have: coming.append((t + start_delay, want - have))
-        elif want < ready and not coming: ready = max(want, ready - 1)
+        load = (
+            100
+            + 900 / (1 + math.exp(-(t - 900) / 40))
+            - 900 / (1 + math.exp(-(t - 2700) / 40))
+        )
+        ready += sum(n for at, n in coming if at == t)
+        coming = [(at, n) for at, n in coming if at > t]
+        queue = max(0, queue + (load - ready * each) * 5)
+        lost_time = max(lost_time, queue / (ready * each))
+        paid += (ready + sum(n for _, n in coming)) * 5 / 3600
+        want = max(floor, math.ceil(load / each / target))
+        have = ready + sum(n for _, n in coming)
+        if want > have:
+            coming.append((t + start_delay, want - have))
+        elif want < ready and not coming:
+            ready = max(want, ready - 1)
     return lost_time, paid
-for name, target, delay in (("90% full, start 180 s", .9, 180), ("60% full, start 180 s", .6, 180), ("90% full, start 20 s", .9, 20)):
-    w, p = run(target, delay); print(f"{name:22} longest wait {w:5.1f} s, {p:.1f} machine hours")
+
+for name, target, delay in (
+    ("90% full, start 180 s", 0.9, 180),
+    ("60% full, start 180 s", 0.6, 180),
+    ("90% full, start 20 s", 0.9, 20),
+):
+    w, p = run(target, delay)
+    print(f"{name:22} longest wait {w:5.1f} s, {p:.1f} machine hours")
 ```
 
 A quicker start is worth more than a reserve. For models: weights on a local disk, images already pulled, snapshots, or a pool of warm machines.
@@ -340,11 +385,17 @@ jobs:
 
 ```run Split tests over 4 robots: by number, or by time?
 import random
-random.seed(2); times = [random.lognormvariate(1.5, 1.1) for _ in range(120)]
+
+random.seed(2)
+times = [random.lognormvariate(1.5, 1.1) for _ in range(120)]
 by_number = max(sum(times[i::4]) for i in range(4))
 robots = [0.0] * 4
-for t in sorted(times, reverse=True): i = robots.index(min(robots)); robots[i] += t
-print(f"alone {sum(times):.0f} s | by number {by_number:.0f} s | longest first {max(robots):.0f} s | ideal {sum(times) / 4:.0f} s")
+for t in sorted(times, reverse=True):
+    i = robots.index(min(robots))
+    robots[i] += t
+print(
+    f"alone {sum(times):.0f} s | by number {by_number:.0f} s | longest first {max(robots):.0f} s | ideal {sum(times) / 4:.0f} s"
+)
 ```
 
 “Longest first” (LPT) is at most 4/3 of the optimum.
@@ -399,20 +450,42 @@ Because it's text, it can lie in Git: you see who changed what and why, a friend
 Terraform/OpenTofu builds a DAG from references, compares config, state and reality, and works in parallel along the graph. The **state** is the weak spot: contains secrets in plain text, must be locked and versioned.
 
 ```run Plan and apply in small: order, replacement and what falls with it
-want = {"network": {"range": "10.0/16"}, "db": {"size": 50, "zone": "b", "in": "network"}, "app": {"copies": 3, "in": "db"}}
-have = {"network": {"range": "10.0/16"}, "db": {"size": 20, "zone": "a", "in": "network"}, "old": {"copies": 1}}
-FORCE = {"db": {"zone"}}                                    # can't be changed in place
+want = {
+    "network": {"range": "10.0/16"},
+    "db": {"size": 50, "zone": "b", "in": "network"},
+    "app": {"copies": 3, "in": "db"},
+}
+have = {
+    "network": {"range": "10.0/16"},
+    "db": {"size": 20, "zone": "a", "in": "network"},
+    "old": {"copies": 1},
+}
+FORCE = {"db": {"zone"}}  # can't be changed in place
 order, seen = [], set()
+
 def visit(n):
-    if n in seen: return
-    seen.add(n); d = want[n].get("in"); visit(d) if d else None; order.append(n)
-for n in want: visit(n)
+    if n in seen:
+        return
+    seen.add(n)
+    d = want[n].get("in")
+    visit(d) if d else None
+    order.append(n)
+
+for n in want:
+    visit(n)
 for n in order:
-    if n not in have: print("+", n)
+    if n not in have:
+        print("+", n)
     else:
         diff = {k for k in want[n] if want[n][k] != have[n].get(k)}
-        if diff: print("-/+ REPLACE (data lost!)" if diff & FORCE.get(n, set()) else "~", n, sorted(diff))
-for n in have.keys() - want.keys(): print("-", n)
+        if diff:
+            print(
+                "-/+ REPLACE (data lost!)" if diff & FORCE.get(n, set()) else "~",
+                n,
+                sorted(diff),
+            )
+for n in have.keys() - want.keys():
+    print("-", n)
 ```
 
 | Practice | |
@@ -461,14 +534,29 @@ A pilot flies by instruments. Without them he'd only notice trouble when it's to
 
 ```run The average of p99s isn't the p99. And what do coarse buckets do?
 import numpy as np
+
 rng = np.random.default_rng(0)
-a, b = rng.lognormal(3, .3, 90_000), rng.lognormal(5.5, .5, 10_000); both = np.r_[a, b]
-q = lambda x: np.quantile(x, .99)
-print(f"p99 of A {q(a):.0f}, of B {q(b):.0f}, mean of both {(q(a) + q(b)) / 2:.0f}, true p99 {q(both):.0f} ms")
+a, b = rng.lognormal(3, 0.3, 90_000), rng.lognormal(5.5, 0.5, 10_000)
+both = np.r_[a, b]
+q = lambda x: np.quantile(x, 0.99)
+print(
+    f"p99 of A {q(a):.0f}, of B {q(b):.0f}, mean of both {(q(a) + q(b)) / 2:.0f}, true p99 {q(both):.0f} ms"
+)
+
 def from_buckets(x, edges):
-    c = np.array([(x <= e).sum() for e in edges]); want = .99 * len(x); i = int(np.searchsorted(c, want)); lo = edges[i - 1] if i else 0; before = c[i - 1] if i else 0
+    c = np.array([(x <= e).sum() for e in edges])
+    want = 0.99 * len(x)
+    i = int(np.searchsorted(c, want))
+    lo = edges[i - 1] if i else 0
+    before = c[i - 1] if i else 0
     return lo + (edges[i] - lo) * (want - before) / (c[i] - before)
-print("coarse buckets:", round(from_buckets(both, [50, 100, 500, 5000])), "| fine:", round(from_buckets(both, list(np.geomspace(5, 5000, 40)))))
+
+print(
+    "coarse buckets:",
+    round(from_buckets(both, [50, 100, 500, 5000])),
+    "| fine:",
+    round(from_buckets(both, list(np.geomspace(5, 5000, 40)))),
+)
 ```
 
 (Native histograms have exponential buckets and spare you the choice.)
@@ -522,11 +610,26 @@ A GPU for ₹250 an hour. You train for 3 hours: ₹750. You forget to switch it
 
 ```run Commit how much? Load swings between day and night
 import numpy as np
-hours = np.arange(24 * 30); need = np.round(20 + 15 * np.sin((hours % 24 - 9) / 24 * 2 * np.pi) + np.random.default_rng(0).normal(0, 2, len(hours))).clip(0)
-def cost(c, demand=1.0, committed=.6): return (c * committed + np.maximum(need - c, 0) * demand).mean()
+
+hours = np.arange(24 * 30)
+need = np.round(
+    20
+    + 15 * np.sin((hours % 24 - 9) / 24 * 2 * np.pi)
+    + np.random.default_rng(0).normal(0, 2, len(hours))
+).clip(0)
+
+def cost(c, demand=1.0, committed=0.6):
+    return (c * committed + np.maximum(need - c, 0) * demand).mean()
+
 best = min(range(0, 41), key=cost)
-print(f"no commitment {cost(0):.1f} | for the peak ({need.max():.0f}) {cost(need.max()):.1f} | best: {best} machines -> {cost(best):.1f}")
-print("share of hours with need above that:", (need > best).mean().round(2), "(theory: equals 0.6 / 1.0)")
+print(
+    f"no commitment {cost(0):.1f} | for the peak ({need.max():.0f}) {cost(need.max()):.1f} | best: {best} machines -> {cost(best):.1f}"
+)
+print(
+    "share of hours with need above that:",
+    (need > best).mean().round(2),
+    "(theory: equals 0.6 / 1.0)",
+)
 ```
 
 The rule: commit up to the level that's needed in at least a share *price committed ÷ price on demand* of the hours.
@@ -585,15 +688,32 @@ A house has a front door for guests, and a safe that isn't in the garden. A netw
 
 ```run Which path leads from outside to the data? A search over the graph of rights
 from collections import deque
-can = {"internet": ["web"], "web": ["api", "logs"], "api": ["secrets", "db"], "logs": [], "ci robot": ["registry", "admin role"], "registry": ["web"], "admin role": ["db", "secrets"], "laptop": ["ci robot"], "secrets": ["admin role"], "db": []}
+
+can = {
+    "internet": ["web"],
+    "web": ["api", "logs"],
+    "api": ["secrets", "db"],
+    "logs": [],
+    "ci robot": ["registry", "admin role"],
+    "registry": ["web"],
+    "admin role": ["db", "secrets"],
+    "laptop": ["ci robot"],
+    "secrets": ["admin role"],
+    "db": [],
+}
+
 def paths(start, goal):
     todo, found = deque([[start]]), []
     while todo:
         p = todo.popleft()
-        if p[-1] == goal: found.append(" > ".join(p)); continue
+        if p[-1] == goal:
+            found.append(" > ".join(p))
+            continue
         todo += [p + [n] for n in can[p[-1]] if n not in p]
     return found
-for start in ("internet", "laptop"): print(start, *paths(start, "db"), sep="\n  ")
+
+for start in ("internet", "laptop"):
+    print(start, *paths(start, "db"), sep="\n  ")
 ```
 
 Defence means: cut edges that many paths share.

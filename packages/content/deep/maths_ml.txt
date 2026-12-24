@@ -34,7 +34,7 @@ In finite dimensions all norms are equivalent, but the constants grow with d, an
 
 ```run How much of an orange is peel, if the peel is 5% of the radius?
 for d in (2, 3, 10, 100, 1000):
-    print(f"{d:4} dimensions: {1 - 0.95 ** d:.1%} is peel")
+    print(f"{d:4} dimensions: {1 - 0.95**d:.1%} is peel")
 ```
 
 **Johnson–Lindenstrauss**: n points can be put into O(ln n / ε²) dimensions by a random projection, with all distances kept to within 1 ± ε. The original dimension doesn't matter.
@@ -82,9 +82,14 @@ A function k(x, y) is an inner product in *some* Hilbert space exactly when all 
 
 ```run Is it a kernel? Look at the smallest eigenvalue
 import numpy as np
+
 x = np.random.default_rng(0).normal(size=(40, 3))
 d2 = ((x[:, None] - x) ** 2).sum(-1)
-for name, K in {"exp(-d²)": np.exp(-d2), "-d": -np.sqrt(d2), "(1 + x·y)²": (1 + x @ x.T) ** 2}.items():
+for name, K in {
+    "exp(-d²)": np.exp(-d2),
+    "-d": -np.sqrt(d2),
+    "(1 + x·y)²": (1 + x @ x.T) ** 2,
+}.items():
     print(f"{name:11} smallest eigenvalue {np.linalg.eigvalsh(K).min():9.4f}")
 ```
 
@@ -130,10 +135,17 @@ A network's Lipschitz constant is at most the product of its layers' spectral no
 
 ```run A matrix that hardly looks special. How much can it stretch?
 import numpy as np
+
 A = np.array([[1, 100], [0, 1]])
 U, s, Vt = np.linalg.svd(A)
 print("eigenvalues", np.linalg.eigvals(A), "| singular values", s.round(3))
-print("strongest direction", Vt[0].round(3), "is stretched", np.linalg.norm(A @ Vt[0]).round(2), "times")
+print(
+    "strongest direction",
+    Vt[0].round(3),
+    "is stretched",
+    np.linalg.norm(A @ Vt[0]).round(2),
+    "times",
+)
 ```
 
 Eigenvalues 1 and 1, and yet it stretches a hundredfold: for non-normal matrices eigenvalues say little about growth in a few steps.
@@ -161,7 +173,9 @@ $ 2t + s = 50,  t + s = 35
 
 ```run Make the second equation the double of the first. What does Python say?
 import numpy as np
-A = np.array([[2, 1], [1, 1]]); b = np.array([50, 35])
+
+A = np.array([[2, 1], [1, 1]])
+b = np.array([50, 35])
 print("tea and samosa:", np.linalg.solve(A, b))
 print("rank:", np.linalg.matrix_rank(A))
 ```
@@ -186,10 +200,13 @@ With κ = 10ᵏ you lose about k digits.
 
 ```run The Hilbert matrix: how many right digits are left at n = 12?
 import numpy as np
+
 for n in (4, 8, 12):
     H = np.array([[1 / (i + j + 1) for j in range(n)] for i in range(n)])
     x = np.linalg.solve(H, H @ np.ones(n))
-    print(f"n = {n:2}: condition {np.linalg.cond(H):.0e}, largest error {np.abs(x - 1).max():.0e}")
+    print(
+        f"n = {n:2}: condition {np.linalg.cond(H):.0e}, largest error {np.abs(x - 1).max():.0e}"
+    )
 ```
 
 **Low-rank updates** (Sherman–Morrison): (A + uvᵀ)⁻¹ = A⁻¹ − A⁻¹uvᵀA⁻¹/(1 + vᵀA⁻¹u). It's what makes leave-one-out errors and online regression cheap.
@@ -234,13 +251,18 @@ $ λ_max = max_{‖x‖=1} xᵀAx | Rayleigh; the k-th by Courant–Fischer
 
 ```run Two nearly equal variances: does the first direction survive a small change?
 import numpy as np
+
 rng = np.random.default_rng(0)
 for second in (0.5, 0.98):
-    S = np.diag([1.0, second]); angles = []
+    S = np.diag([1.0, second])
+    angles = []
     for _ in range(300):
-        E = rng.normal(0, 0.02, (2, 2)); v = np.linalg.eigh(S + (E + E.T) / 2)[1][:, -1]
+        E = rng.normal(0, 0.02, (2, 2))
+        v = np.linalg.eigh(S + (E + E.T) / 2)[1][:, -1]
         angles.append(np.degrees(np.arccos(min(1, abs(v[0])))))
-    print(f"variances 1 and {second}: the direction moves by {np.mean(angles):.1f} degrees on average")
+    print(
+        f"variances 1 and {second}: the direction moves by {np.mean(angles):.1f} degrees on average"
+    )
 ```
 
 **Dynamics.** xₖ = Aᵏx₀ stays bounded only if all |λ| ≤ 1. That's the reason for vanishing and exploding gradients in recurrent networks, and for the largest stable learning rate 2/λ_max of the Hessian.
@@ -279,12 +301,18 @@ The one-sided quotient has an error of O(h), the central one, (f(x + h) − f(x 
 
 ```run Make h smaller and smaller. Where does it turn, and which one never does?
 import cmath, math
+
 f = lambda x: cmath.exp(x) / x
-true = (math.e ** 1.5) * (1.5 - 1) / 1.5 ** 2
+true = (math.e**1.5) * (1.5 - 1) / 1.5**2
 for k in (1, 3, 5, 8, 12, 15):
-    h = 10.0 ** -k; x = 1.5
-    one = (f(x + h) - f(x)).real / h; two = (f(x + h) - f(x - h)).real / (2 * h); step = f(x + 1j * h).imag / h
-    print(f"h = 1e-{k:<2}  one side {abs(one - true):.0e}  both sides {abs(two - true):.0e}  complex {abs(step - true):.0e}")
+    h = 10.0**-k
+    x = 1.5
+    one = (f(x + h) - f(x)).real / h
+    two = (f(x + h) - f(x - h)).real / (2 * h)
+    step = f(x + 1j * h).imag / h
+    print(
+        f"h = 1e-{k:<2}  one side {abs(one - true):.0e}  both sides {abs(two - true):.0e}  complex {abs(step - true):.0e}"
+    )
 ```
 
 ### Where there's no derivative
@@ -336,8 +364,9 @@ For f: ℝⁿ → ℝᵐ the derivative at x is the linear map J with f(x + h) =
 
 ```run Check perpendicular: walk along the level line of x² + 4y²
 import numpy as np
+
 t = np.linspace(0, 2 * np.pi, 7)[:-1]
-points = np.c_[2 * np.cos(t), np.sin(t)]                 # on x² + 4y² = 4
+points = np.c_[2 * np.cos(t), np.sin(t)]  # on x² + 4y² = 4
 along = np.c_[-2 * np.sin(t), np.cos(t)]
 gradient = np.c_[2 * points[:, 0], 8 * points[:, 1]]
 print((along * gradient).sum(1).round(12) + 0.0)
@@ -387,7 +416,12 @@ $ dual: g(λ) = min_x f(x) + Σλᵢgᵢ(x) ≤ f* | equality for convex problem
 # minimise (x-3)² subject to x ≤ c; for c < 3: x = c and λ = 2(3 - c)
 best = lambda c: (min(c, 3) - 3) ** 2
 c = 1.0
-print("lambda:", 2 * (3 - c), "| gain for each unit more room:", round((best(c) - best(c + 1e-6)) / 1e-6, 3))
+print(
+    "lambda:",
+    2 * (3 - c),
+    "| gain for each unit more room:",
+    round((best(c) - best(c + 1e-6)) / 1e-6, 3),
+)
 ```
 
 Read further: Boyd and Vandenberghe, *Convex Optimization* (free online).
@@ -408,6 +442,7 @@ The slope with respect to W has the **same shape as W**. If W is 100 × 10, X is
 
 ```run Break the rule on purpose: write X @ E. What does NumPy say?
 import numpy as np
+
 X, E = np.ones((32, 100)), np.ones((32, 10))
 print("shape of the slope for W:", (X.T @ E).shape)
 ```
@@ -431,12 +466,16 @@ $ d = tr(Σ⁻¹dΣ) − tr(Σ⁻¹dΣ Σ⁻¹S) = tr( (Σ⁻¹ − Σ⁻¹SΣ�
 
 ```run Check ∇ ln det X = X⁻ᵀ with tiny nudges
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = rng.normal(size=(3, 3)) + 3 * np.eye(3); G = np.zeros((3, 3)); h = 1e-6
+X = rng.normal(size=(3, 3)) + 3 * np.eye(3)
+G = np.zeros((3, 3))
+h = 1e-6
 f = lambda M: np.linalg.slogdet(M)[1]
 for i in range(3):
     for j in range(3):
-        D = np.zeros((3, 3)); D[i, j] = h
+        D = np.zeros((3, 3))
+        D[i, j] = h
         G[i, j] = (f(X + D) - f(X - D)) / (2 * h)
 print("largest difference:", np.abs(G - np.linalg.inv(X).T).max().round(9))
 ```
@@ -488,9 +527,16 @@ $ H(p) = −Σ p ln p,  H(p, q) = −Σ p ln q = H(p) + KL(p ‖ q)
 
 ```run Compress with a good and a bad belief. How many bits does the wrong one cost?
 import numpy as np
+
 p = np.array([0.5, 0.25, 0.125, 0.125])
-for name, q in (("the truth", p), ("all alike", np.ones(4) / 4), ("upside down", p[::-1])):
-    print(f"believing {name:11}: {-(p * np.log2(q)).sum():.2f} bits a symbol, wasted {(p * np.log2(p / q)).sum():.2f}")
+for name, q in (
+    ("the truth", p),
+    ("all alike", np.ones(4) / 4),
+    ("upside down", p[::-1]),
+):
+    print(
+        f"believing {name:11}: {-(p * np.log2(q)).sum():.2f} bits a symbol, wasted {(p * np.log2(p / q)).sum():.2f}"
+    )
 ```
 
 Estimating entropy or mutual information in high dimensions from samples is provably hard: any distribution-free lower bound with high confidence is at most O(ln n) (McAllester and Stratos, 2020). Distrust large estimates.

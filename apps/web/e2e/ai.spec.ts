@@ -274,11 +274,10 @@ test("a problem opens in the coding workspace, also from an old link", async ({ 
   await expect(rows).toHaveCount(100);
   await page.getByRole("button", { name: "Show 100 more" }).click();
   await expect(rows).toHaveCount(200);
-  await page.getByLabel("Search problems").fill("softmax");
-  await page.getByRole("link", { name: "Softmax With Temperature" }).click();
-  await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
-  await expect(page.getByRole("heading", { name: "Softmax With Temperature" })).toBeVisible();
-  await expect(page.getByText("Equal logits, equal chances").first()).toBeAttached();
+  await page.getByLabel("Search problems").fill("only the likely ones");
+  await page.getByRole("link", { name: "Keep Only the Likely Ones" }).click();
+  await page.waitForURL(/\/learn\/\?task=pb-/);
+  await expect(page.getByRole("heading", { name: "Keep Only the Likely Ones" })).toBeVisible();
   await expectNoSidewaysScroll(page, "workspace");
   await page.goto("ai/?tab=practice&task=ai-gen-1-easy");
   await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
@@ -347,9 +346,9 @@ test("a practice set opens on its own page, filters, and keeps a note", async ({
   await page.getByRole("button", { name: "Hard", exact: true }).click();
   expect(await rows.count()).toBeLessThan(all);
   await page.getByRole("button", { name: "All levels" }).click();
-  await page.getByLabel("Search problems").fill("analog");
+  await page.getByLabel("Search problems").fill("best tag");
   await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText(/Analogies by Vector Arithmetic/i);
+  await expect(rows.first()).toContainText(/The Best Tag for Every Word/i);
   await rows
     .first()
     .getByRole("button", { name: /^Add a note/ })

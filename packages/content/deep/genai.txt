@@ -42,15 +42,25 @@ Scores 2, 1, 0. At temperature 1: e², e¹, e⁰ = 7.39, 2.72, 1 → 67%, 24%, 9
 
 ```run Set the temperature to 0.1, then to 3. What does top-p do then?
 import numpy as np
-words, scores = ["time", "day", "midnight", "potato"], np.array([5.0, 3.5, 3.0, 0.0])
+
+words, scores = (
+    ["time", "day", "midnight", "potato"],
+    np.array([5.0, 3.5, 3.0, 0.0]),
+)
+
 def chances(temperature=1.0, top_p=1.0):
-    p = np.exp(scores / temperature); p /= p.sum()
+    p = np.exp(scores / temperature)
+    p /= p.sum()
     order = np.argsort(-p)
     keep = order[: np.searchsorted(np.cumsum(p[order]), top_p) + 1]
-    out = np.zeros_like(p); out[keep] = p[keep]
+    out = np.zeros_like(p)
+    out[keep] = p[keep]
     return (out / out.sum()).round(3)
+
 for t, tp in ((1.0, 1.0), (0.5, 1.0), (1.5, 1.0), (1.5, 0.9)):
-    print(f"temperature {t}, top-p {tp}:", dict(zip(words, chances(t, tp).tolist())))
+    print(
+        f"temperature {t}, top-p {tp}:", dict(zip(words, chances(t, tp).tolist()))
+    )
 ```
 
 ! Temperature 0 doesn't guarantee the same answer every time. Rounding on parallel hardware and other users' requests in the same batch can tip a close race.
@@ -87,7 +97,9 @@ Kirchenbauer et al. (2023): hash the last token to a “green” half of the voc
 for green in (0.55, 0.60, 0.70):
     for tokens in (50, 200, 800):
         z = (green - 0.5) * tokens / (tokens / 4) ** 0.5
-        print(f"{green:.0%} green, {tokens:3} tokens: z = {z:4.1f} {'clear' if z > 4 else ''}")
+        print(
+            f"{green:.0%} green, {tokens:3} tokens: z = {z:4.1f} {'clear' if z > 4 else ''}"
+        )
 ```
 
 ### Reversal curse
@@ -158,6 +170,7 @@ What makes it good: each category has a border, the hard case is an example, the
 
 ```run Two prompts, 30 cases each. Is B really better? Try 300 cases
 from math import sqrt
+
 n, a, b = 30, 0.80, 0.87
 error = sqrt(a * (1 - a) / n + b * (1 - b) / n)
 print(f"difference {b - a:.0%}, uncertainty ±{1.96 * error:.0%}")
@@ -274,11 +287,15 @@ Train with the loss at several prefixes of the vector (64, 128, …, 1024). Then
 
 ```run Random directions in high dimensions: how unusual is a cosine of 0.2?
 import numpy as np
+
 rng = np.random.default_rng(0)
 for d in (3, 30, 300, 3000):
-    v = rng.normal(size=(1000, d)); v /= np.linalg.norm(v, axis=1, keepdims=True)
+    v = rng.normal(size=(1000, d))
+    v /= np.linalg.norm(v, axis=1, keepdims=True)
     c = (v[:500] * v[500:]).sum(1)
-    print(f"{d:4} dimensions: typical cosine ±{c.std():.3f}, theory {1 / d ** 0.5:.3f}")
+    print(
+        f"{d:4} dimensions: typical cosine ±{c.std():.3f}, theory {1 / d**0.5:.3f}"
+    )
 ```
 
 ### Inversion
@@ -383,13 +400,27 @@ is unbiased however bad the judge is, and its interval gets shorter the better i
 
 ```run 2,000 judged by a model, 100 by people. Make the judge kinder with bias 0.2
 import numpy as np
-rng = np.random.default_rng(0); truth, bias, est = 0.70, 0.10, []
+
+rng = np.random.default_rng(0)
+truth, bias, est = 0.70, 0.10, []
 for _ in range(2000):
     y = rng.random(2100) < truth
-    j = np.where(rng.random(2100) < bias, True, y)        # sometimes says “fine” to anything
-    est.append((j[100:].mean(), y[:100].mean(), j[100:].mean() + (y[:100].astype(float) - j[:100]).mean()))
-for name, e in zip(("judge alone", "people alone", "both together"), np.array(est).T):
-    print(f"{name:14} average {e.mean():.3f}, spread {e.std():.3f}   (truth {truth})")
+    j = np.where(
+        rng.random(2100) < bias, True, y
+    )  # sometimes says “fine” to anything
+    est.append(
+        (
+            j[100:].mean(),
+            y[:100].mean(),
+            j[100:].mean() + (y[:100].astype(float) - j[:100]).mean(),
+        )
+    )
+for name, e in zip(
+    ("judge alone", "people alone", "both together"), np.array(est).T
+):
+    print(
+        f"{name:14} average {e.mean():.3f}, spread {e.std():.3f}   (truth {truth})"
+    )
 ```
 
 Read further: Gao et al., “Retrieval-Augmented Generation for Large Language Models: A Survey” (2023).
@@ -445,11 +476,14 @@ A matrix of 4,096 × 4,096 has 16.8 million weights. With rank 16 you train 2 ×
 Compare three things on the 100 kept aside: old model with your best prompt, new model, and what each costs. Then a few *general* questions, to see if it has forgotten something.
 
 ```run From how many calls a month does fine-tuning a small model pay?
-large, small = 0.60, 0.05           # rupees for one call
-training, upkeep = 25_000, 4_000    # rupees once, and each month
+large, small = 0.60, 0.05  # rupees for one call
+training, upkeep = 25_000, 4_000  # rupees once, and each month
 for calls in (5_000, 20_000, 100_000):
     gain = calls * (large - small) - upkeep
-    print(f"{calls:7,} calls: saves {gain:9,.0f} a month", "never pays" if gain <= 0 else f"pays after {training / gain:.1f} months")
+    print(
+        f"{calls:7,} calls: saves {gain:9,.0f} a month",
+        "never pays" if gain <= 0 else f"pays after {training / gain:.1f} months",
+    )
 ```
 
 ? What matters most in fine-tuning?
@@ -535,7 +569,9 @@ judge = [1] * 16 + [0] * 2 + [1] * 3 + [0] * 9
 n = len(people)
 agree = sum(a == b for a, b in zip(people, judge)) / n
 chance = sum((people.count(v) / n) * (judge.count(v) / n) for v in (0, 1))
-print(f"agree {agree:.0%}, by chance {chance:.0%}, kappa {(agree - chance) / (1 - chance):.2f}")
+print(
+    f"agree {agree:.0%}, by chance {chance:.0%}, kappa {(agree - chance) / (1 - chance):.2f}"
+)
 ```
 
 | Old measures | What they count | Trouble |
@@ -577,9 +613,15 @@ It finds *arbitrary* errors, not consistent misconceptions.
 
 ```run Five answers each. Which question is the model unsure about?
 from math import log
-answers = {"capital of France?": ["Paris", "paris", "It's Paris", "Paris.", "Paris"],
-           "year the mill was built?": ["1887", "1912", "1887", "1903", "1895"]}
-def meaning(a): return a.lower().strip(".").replace("it's ", "")
+
+answers = {
+    "capital of France?": ["Paris", "paris", "It's Paris", "Paris.", "Paris"],
+    "year the mill was built?": ["1887", "1912", "1887", "1903", "1895"],
+}
+
+def meaning(a):
+    return a.lower().strip(".").replace("it's ", "")
+
 for q, list_ in answers.items():
     groups = [meaning(a) for a in list_]
     p = [groups.count(g) / len(groups) for g in set(groups)]
@@ -789,11 +831,15 @@ $ KV bytes = 2 · layers · KV heads · head size · tokens · users · bytes
 
 ```run A Llama-like 8B model. How many users with 8,000 tokens fit on 24 GB? And with 4-bit weights?
 layers, kv_heads, head = 32, 8, 128
-weights = 8e9 * 2                                   # 2 bytes each
-per_token = 2 * layers * kv_heads * head * 2        # keys and values, 2 bytes
-print(f"cache per token: {per_token / 1024:.0f} KB, for 8,000 tokens: {per_token * 8000 / 1e9:.2f} GB")
+weights = 8e9 * 2  # 2 bytes each
+per_token = 2 * layers * kv_heads * head * 2  # keys and values, 2 bytes
+print(
+    f"cache per token: {per_token / 1024:.0f} KB, for 8,000 tokens: {per_token * 8000 / 1e9:.2f} GB"
+)
 free = 24e9 * 0.9 - weights
-print(f"free: {free / 1e9:.1f} GB, so {int(free // (per_token * 8000))} users at once")
+print(
+    f"free: {free / 1e9:.1f} GB, so {int(free // (per_token * 8000))} users at once"
+)
 ```
 
 ### What helps with what
@@ -834,9 +880,13 @@ so the *variance* of the lengths counts. Shortest-first with predicted lengths h
 ```run How full may the machine be? Compare 50%, 80%, 95%
 service = 1.0
 for load in (0.5, 0.7, 0.8, 0.9, 0.95):
-    wait_calm = load * service / (1 - load) / 2          # all answers equally long
-    wait_wild = load * 5 * service / (1 - load) / 2      # a few very long ones: E[S^2] = 5
-    print(f"load {load:.0%}: waiting {wait_calm:5.1f} s if all are equal, {wait_wild:5.1f} s with a long tail")
+    wait_calm = load * service / (1 - load) / 2  # all answers equally long
+    wait_wild = (
+        load * 5 * service / (1 - load) / 2
+    )  # a few very long ones: E[S^2] = 5
+    print(
+        f"load {load:.0%}: waiting {wait_calm:5.1f} s if all are equal, {wait_wild:5.1f} s with a long tail"
+    )
 ```
 
 ### Prefill and decode apart
@@ -950,14 +1000,17 @@ So you may look as often as you like.
 
 ```run Look after every case, stop at “significant”: how often is a false alarm raised?
 import numpy as np
+
 rng = np.random.default_rng(0)
 runs, n = 2000, 400
-x = rng.normal(size=(runs, n))                       # no real difference
+x = rng.normal(size=(runs, n))  # no real difference
 t = np.arange(1, n + 1)
 z = np.abs(x.cumsum(1)) / np.sqrt(t)
 print("look once at the end:  ", (z[:, -1] > 1.96).mean())
 print("look after each case:  ", (z[:, 9:] > 1.96).any(1).mean())
-e = np.exp(x.cumsum(1) ** 2 / (2 * (t + 100))) * np.sqrt(100 / (t + 100))      # mixture e-value
+e = np.exp(x.cumsum(1) ** 2 / (2 * (t + 100))) * np.sqrt(
+    100 / (t + 100)
+)  # mixture e-value
 print("e-value, look any time:", (e >= 20).any(1).mean())
 ```
 
@@ -1016,8 +1069,10 @@ $ memory ≈ parameters × bytes per weight × 1.2 | plus room for the conversat
 ```run A card costs 60 rupees an hour. How many calls a day until it pays?
 card_per_day = 60 * 24
 for tokens in (500, 2000):
-    api = tokens * 25 / 1_000_000                   # 25 rupees for a million tokens
-    print(f"{tokens} tokens a call: own machine pays above {card_per_day / api:,.0f} calls a day")
+    api = tokens * 25 / 1_000_000  # 25 rupees for a million tokens
+    print(
+        f"{tokens} tokens a call: own machine pays above {card_per_day / api:,.0f} calls a day"
+    )
 ```
 
 And that's without the person who looks after it.
@@ -1042,17 +1097,23 @@ Sensitive tensors (embeddings, the last layer, some feed-forward outputs) get mo
 ```run A rotation tames an outlier. Make it 40 times as large: does it still help?
 import numpy as np
 from numpy.linalg import qr
+
 rng = np.random.default_rng(0)
-x = rng.normal(size=(2000, 64)); x[:, 7] *= 10                 # one huge channel
+x = rng.normal(size=(2000, 64))
+x[:, 7] *= 10  # one huge channel
+
 def four_bits(a):
     s = np.abs(a).max() / 7
     return np.round(a / s).clip(-7, 7) * s
+
 R = qr(rng.normal(size=(64, 64)))[0]
 plain = x - four_bits(x)
 turned = x - four_bits(x @ R) @ R.T
 for name, e in (("plain", plain), ("rotated", turned)):
     others = np.delete(e, 7, axis=1)
-    print(f"{name:8} error on the 63 normal channels: {np.sqrt((others ** 2).mean()):.2f}")
+    print(
+        f"{name:8} error on the 63 normal channels: {np.sqrt((others**2).mean()):.2f}"
+    )
 ```
 
 The rotation shares the outlier among all channels: the largest value falls, and with it the step. With an extreme outlier the shared part is itself too large, and the ordinary channels lose. That's why real methods combine rotations with better clipping.
@@ -1132,11 +1193,15 @@ labels = [model.config.id2label[i] for i in scores.argmax(-1).tolist()]
 
 ```run Texts of 40, 60 and 900 tokens in one batch. How much is wasted? Sort them first
 lengths = [40, 60, 900, 45, 55, 880, 50, 42]
+
 def waste(order, size=4):
-    batches = [order[i:i + size] for i in range(0, len(order), size)]
+    batches = [order[i : i + size] for i in range(0, len(order), size)]
     room = sum(max(b) * len(b) for b in batches)
     return 1 - sum(order) / room
-print(f"as they come: {waste(lengths):.0%} empty, sorted: {waste(sorted(lengths)):.0%} empty")
+
+print(
+    f"as they come: {waste(lengths):.0%} empty, sorted: {waste(sorted(lengths)):.0%} empty"
+)
 ```
 
 ### How do I choose?
@@ -1161,8 +1226,12 @@ Unigram gives a *distribution* over segmentations; sampling from it (BPE-dropout
 Petrov et al. (2023): the same sentence can take up to 15 times more tokens in one language than in another. For Indian scripts one letter with its vowel sign is often three code points of 3 bytes each. The consequences: higher price, less context, slower answers. Count it for your users:
 
 ```run Bytes tell the story before any tokenizer: which language pays most?
-for name, text in {"English": "How are you today?", "Hindi": "आज आप कैसे हैं?",
-                   "Tamil": "இன்று நீங்கள் எப்படி இருக்கிறீர்கள்?", "Hinglish": "aaj aap kaise hain?"}.items():
+for name, text in {
+    "English": "How are you today?",
+    "Hindi": "आज आप कैसे हैं?",
+    "Tamil": "இன்று நீங்கள் எப்படி இருக்கிறீர்கள்?",
+    "Hinglish": "aaj aap kaise hain?",
+}.items():
     print(f"{name:9} {len(text):3} characters, {len(text.encode()):3} bytes")
 ```
 
@@ -1217,18 +1286,24 @@ A million vectors with 1,536 dimensions: 6.1 GB, plus about 0.3 GB of links.
 
 ```run Quarters by hand: how many quarters must you search for 95%?
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = rng.normal(size=(5000, 16)); Q = rng.normal(size=(100, 16))
-C = X[rng.choice(5000, 50, replace=False)]                            # 50 quarters
+X = rng.normal(size=(5000, 16))
+Q = rng.normal(size=(100, 16))
+C = X[rng.choice(5000, 50, replace=False)]  # 50 quarters
 for _ in range(5):
     home = ((X[:, None] - C) ** 2).sum(-1).argmin(1)
-    C = np.array([X[home == i].mean(0) if (home == i).any() else C[i] for i in range(50)])
+    C = np.array(
+        [X[home == i].mean(0) if (home == i).any() else C[i] for i in range(50)]
+    )
 home = ((X[:, None] - C) ** 2).sum(-1).argmin(1)
 true = ((Q[:, None] - X) ** 2).sum(-1).argmin(1)
 order = ((Q[:, None] - C) ** 2).sum(-1).argsort(1)
 for probe in (1, 5, 10, 20, 50):
     hit = np.mean([home[t] in o[:probe] for t, o in zip(true, order)])
-    print(f"search {probe:2} of 50 quarters: found {hit:.0%}, looked at about {probe / 50:.0%} of the data")
+    print(
+        f"search {probe:2} of 50 quarters: found {hit:.0%}, looked at about {probe / 50:.0%} of the data"
+    )
 ```
 
 ### Filters are harder than they look
@@ -1269,10 +1344,13 @@ Maximum inner product isn't a metric: a point needn't be its own nearest. Reduct
 
 ```run Check the trick: does the extra coordinate give the same winner?
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = rng.normal(size=(1000, 8)) * rng.uniform(0.2, 3, (1000, 1)); q = rng.normal(size=8)
+X = rng.normal(size=(1000, 8)) * rng.uniform(0.2, 3, (1000, 1))
+q = rng.normal(size=8)
 M = np.linalg.norm(X, axis=1).max()
-X2 = np.column_stack([X, np.sqrt(np.maximum(0, M ** 2 - (X ** 2).sum(1)))]); q2 = np.append(q, 0)
+X2 = np.column_stack([X, np.sqrt(np.maximum(0, M**2 - (X**2).sum(1)))])
+q2 = np.append(q, 0)
 print("largest inner product:", (X @ q).argmax())
 print("nearest, plain:       ", ((X - q) ** 2).sum(1).argmin())
 print("nearest, one more dim:", ((X2 - q2) ** 2).sum(1).argmin())

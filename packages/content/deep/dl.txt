@@ -33,8 +33,9 @@ The oldest way to learn weights, from 1958: go through the examples, and change 
 
 ```run Change the labels to those of XOR: [-1, 1, 1, -1]. Does it ever finish?
 import numpy as np
+
 X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
-y = np.array([-1, -1, -1, 1])             # AND
+y = np.array([-1, -1, -1, 1])  # AND
 w, b = np.zeros(2), 0.0
 for round_ in range(1, 21):
     mistakes = 0
@@ -42,7 +43,8 @@ for round_ in range(1, 21):
         if t * (w @ x + b) <= 0:
             w, b, mistakes = w + t * x, b + t, mistakes + 1
     print(f"round {round_}: mistakes {mistakes}, w = {w}, b = {b}")
-    if not mistakes: break
+    if not mistakes:
+        break
 ```
 
 ### Activation functions you'll meet
@@ -115,18 +117,23 @@ Check shapes before anything else. Most errors in deep learning code are shape e
 
 ```run Remove the ReLU. Can it still tell the ring from the middle?
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = rng.normal(size=(400, 2)); y = (np.linalg.norm(X, axis=1) > 1.1).astype(float)[:, None]
+X = rng.normal(size=(400, 2))
+y = (np.linalg.norm(X, axis=1) > 1.1).astype(float)[:, None]
 W1, b1 = rng.normal(size=(2, 16)), np.zeros(16)
 W2, b2 = rng.normal(size=(16, 1)) * 0.1, np.zeros(1)
 for step in range(1501):
-    h = np.maximum(0, X @ W1 + b1)                   # 400 x 16
-    p = 1 / (1 + np.exp(-(h @ W2 + b2)))             # 400 x 1
+    h = np.maximum(0, X @ W1 + b1)  # 400 x 16
+    p = 1 / (1 + np.exp(-(h @ W2 + b2)))  # 400 x 1
     d2 = (p - y) / len(X)
     d1 = (d2 @ W2.T) * (h > 0)
-    W2 -= 1.0 * h.T @ d2; b2 -= 1.0 * d2.sum(0)
-    W1 -= 1.0 * X.T @ d1; b1 -= 1.0 * d1.sum(0)
-    if step % 500 == 0: print(step, "right:", ((p > 0.5) == y).mean().round(3))
+    W2 -= 1.0 * h.T @ d2
+    b2 -= 1.0 * d2.sum(0)
+    W1 -= 1.0 * X.T @ d1
+    b1 -= 1.0 * d1.sum(0)
+    if step % 500 == 0:
+        print(step, "right:", ((p > 0.5) == y).mean().round(3))
 ```
 
 ### Why the bend is needed
@@ -166,13 +173,16 @@ $ number of linear pieces ≤ O( (n/d)^{d(L−1)} · n^d ) | width n, depth L, i
 
 ```run Folding with depth: how many bends does each layer add?
 import numpy as np
+
 x = np.linspace(0, 1, 200_001)
-tent = lambda t: 2 * np.maximum(0, t) - 4 * np.maximum(0, t - 0.5)      # only two ReLUs
+tent = lambda t: 2 * np.maximum(0, t) - 4 * np.maximum(0, t - 0.5)  # only two ReLUs
 y = x
 for depth in range(1, 9):
     y = tent(y)
     slope = np.sign(np.diff(y))
-    print(f"depth {depth}: {2 * depth:2} ReLUs, {int((slope[1:] * slope[:-1] < 0).sum()) + 1:3} pieces")
+    print(
+        f"depth {depth}: {2 * depth:2} ReLUs, {int((slope[1:] * slope[:-1] < 0).sum()) + 1:3} pieces"
+    )
 ```
 
 Read further: *Deep Learning*, chapter 6.4; Telgarsky, *Deep Learning Theory Lecture Notes* (free online).
@@ -222,8 +232,16 @@ def loss(w1, w2, x=2.0, y=1.0):
     return (w2 * max(0.0, w1 * x) - y) ** 2
 
 eps = 1e-5
-print("d/dw1 by nudging:", round((loss(0.5 + eps, 2) - loss(0.5 - eps, 2)) / (2 * eps), 6), " by hand: 8")
-print("d/dw2 by nudging:", round((loss(0.5, 2 + eps) - loss(0.5, 2 - eps)) / (2 * eps), 6), " by hand: 2")
+print(
+    "d/dw1 by nudging:",
+    round((loss(0.5 + eps, 2) - loss(0.5 - eps, 2)) / (2 * eps), 6),
+    " by hand: 8",
+)
+print(
+    "d/dw2 by nudging:",
+    round((loss(0.5, 2 + eps) - loss(0.5, 2 - eps)) / (2 * eps), 6),
+    " by hand: 2",
+)
 ```
 
 ### Patterns that save time
@@ -428,8 +446,9 @@ for epoch in range(20):
 
 ```run The silent shape mistake, in numpy as in PyTorch. Repair it with one word
 import numpy as np
-guess = np.array([[1.0], [2.0], [3.0]])     # shape (3, 1)
-truth = np.array([1.0, 2.0, 3.0])           # shape (3,)
+
+guess = np.array([[1.0], [2.0], [3.0]])  # shape (3, 1)
+truth = np.array([1.0, 2.0, 3.0])  # shape (3,)
 print("shape of the difference:", (guess - truth).shape)
 print("loss:", ((guess - truth) ** 2).mean(), "although every guess is right")
 ```
@@ -456,10 +475,18 @@ A tensor is a flat piece of memory with a shape and strides. `x[i, j]` sits at i
 
 ```run Strides, visible in numpy. Which operations copy?
 import numpy as np
+
 x = np.arange(12, dtype=np.int64).reshape(3, 4)
-for name, t in {"x": x, "x.T": x.T, "x[:, ::2]": x[:, ::2], "one row, 5 times": np.broadcast_to(x[0], (5, 4)),
-                "x.T.reshape(12)": x.T.reshape(12)}.items():
-    print(f"{name:18} shape {str(t.shape):8} strides {str(t.strides):9} shares memory: {np.shares_memory(x, t)}")
+for name, t in {
+    "x": x,
+    "x.T": x.T,
+    "x[:, ::2]": x[:, ::2],
+    "one row, 5 times": np.broadcast_to(x[0], (5, 4)),
+    "x.T.reshape(12)": x.T.reshape(12),
+}.items():
+    print(
+        f"{name:18} shape {str(t.shape):8} strides {str(t.strides):9} shares memory: {np.shares_memory(x, t)}"
+    )
 ```
 
 ### torch.compile
@@ -523,6 +550,7 @@ A large network can memorise a phone book. To make it *understand*, you make its
 
 ```run Dropout must keep the average. Leave out the division: what changes in use?
 import numpy as np
+
 rng = np.random.default_rng(0)
 h, p = np.ones(100_000) * 3.0, 0.5
 keep = rng.random(h.size) >= p
@@ -557,10 +585,17 @@ Without a word about regularisation, gradient descent on an under-determined lin
 
 ```run 5 equations, 20 unknowns: descent finds the smallest of infinitely many solutions
 import numpy as np
+
 rng = np.random.default_rng(0)
 A, b, w = rng.normal(size=(5, 20)), rng.normal(size=5), np.zeros(20)
-for _ in range(5000): w -= 0.01 * A.T @ (A @ w - b)
-print("error:", np.abs(A @ w - b).max().round(8), "| same as the pseudoinverse:", np.allclose(w, np.linalg.pinv(A) @ b))
+for _ in range(5000):
+    w -= 0.01 * A.T @ (A @ w - b)
+print(
+    "error:",
+    np.abs(A @ w - b).max().round(8),
+    "| same as the pseudoinverse:",
+    np.allclose(w, np.linalg.pinv(A) @ b),
+)
 ```
 
 ### Double descent and grokking
@@ -614,9 +649,13 @@ $ h = x + F(x) | the residual connection: if F learns nothing, x still gets thro
 
 ```run A filter for upright edges. Turn it on its side with .T: which lines does it find now?
 import numpy as np
-img = np.zeros((7, 9)); img[1:6, 3:6] = 1                       # a bright box
+
+img = np.zeros((7, 9))
+img[1:6, 3:6] = 1  # a bright box
 k = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]])
-out = np.array([[(img[i:i + 3, j:j + 3] * k).sum() for j in range(7)] for i in range(5)])
+out = np.array(
+    [[(img[i : i + 3, j : j + 3] * k).sum() for j in range(7)] for i in range(5)]
+)
 print(out.astype(int))
 ```
 
@@ -706,7 +745,9 @@ State-space models such as Mamba take the idea of a constant memory up again and
 
 ```run How quickly does the memory fade? Try 1.05 instead of 0.9
 for factor in (0.9, 0.99, 1.0, 1.01):
-    print(f"factor {factor}: after 10 steps {factor ** 10:.3f}, after 100 {factor ** 100:.3f}, after 1000 {factor ** 1000:.3g}")
+    print(
+        f"factor {factor}: after 10 steps {factor**10:.3f}, after 100 {factor**100:.3f}, after 1000 {factor**1000:.3g}"
+    )
 ```
 
 ### Practical things
@@ -741,13 +782,18 @@ $ (A₂, b₂) ∘ (A₁, b₁) = (A₂A₁, A₂b₁ + b₂)
 
 ```run The same recurrence, once step by step, once as a tree of halves
 import numpy as np
+
 rng = np.random.default_rng(0)
 a, x = rng.uniform(0.5, 1, 8), rng.normal(size=8)
 h = 0.0
-for i in range(8): h = a[i] * h + x[i]
+for i in range(8):
+    h = a[i] * h + x[i]
 pairs = list(zip(a, x))
-while len(pairs) > 1:                      # each round could run in parallel
-    pairs = [(a2 * a1, a2 * b1 + b2) for (a1, b1), (a2, b2) in zip(pairs[::2], pairs[1::2])]
+while len(pairs) > 1:  # each round could run in parallel
+    pairs = [
+        (a2 * a1, a2 * b1 + b2)
+        for (a1, b1), (a2, b2) in zip(pairs[::2], pairs[1::2])
+    ]
 print("step by step:", h.round(10), "| tree, 3 rounds:", pairs[0][1].round(10))
 ```
 
@@ -797,13 +843,17 @@ One query scores 2 and 0 against two keys (after division by √d). Softmax: 0.8
 
 ```run Remove the mask. Which row now sees the future?
 import numpy as np
+
 np.random.seed(0)
 T, d = 4, 8
 Q, K, V = (np.random.normal(size=(T, d)) for _ in range(3))
 score = Q @ K.T / np.sqrt(d)
-score[np.triu_indices(T, 1)] = -np.inf               # no looking ahead
-w = np.exp(score - score.max(1, keepdims=True)); w /= w.sum(1, keepdims=True)
-print(w.round(2)); print("each row adds up to", w.sum(1)); print("output", (w @ V).shape)
+score[np.triu_indices(T, 1)] = -np.inf  # no looking ahead
+w = np.exp(score - score.max(1, keepdims=True))
+w /= w.sum(1, keepdims=True)
+print(w.round(2))
+print("each row adds up to", w.sum(1))
+print("output", (w @ V).shape)
 ```
 
 ### Three kinds
@@ -838,10 +888,14 @@ so only the **distance** counts, and no parameter is needed.
 
 ```run Move both words by 100 places. Does the score change?
 import numpy as np
+
 def rot(v, m):
     a = m * 10000.0 ** (-np.arange(0, len(v), 2) / len(v))
     x, y = v[::2], v[1::2]
-    return np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)], 1).ravel()
+    return np.stack(
+        [x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)], 1
+    ).ravel()
+
 q, k = np.random.default_rng(1).normal(size=(2, 16))
 for m, n in ((3, 7), (103, 107), (3, 8)):
     print(f"positions {m}, {n}: {rot(q, m) @ rot(k, n):.6f}")
@@ -905,6 +959,7 @@ $ ε = ε_without + s · (ε_with − ε_without) | s about 5 to 8; higher: more
 
 ```run Watch a point cloud turn into noise. After which step is the ring gone?
 import numpy as np
+
 rng = np.random.default_rng(0)
 angle = rng.uniform(0, 2 * np.pi, 2000)
 x0 = np.column_stack([np.cos(angle), np.sin(angle)])
@@ -912,7 +967,9 @@ keep = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
 for t in (0, 100, 300, 600, 999):
     x = np.sqrt(keep[t]) * x0 + np.sqrt(1 - keep[t]) * rng.normal(size=x0.shape)
     r = np.linalg.norm(x, axis=1)
-    print(f"step {t:3}: signal {np.sqrt(keep[t]):.2f}, distance from the middle {r.mean():.2f} ± {r.std():.2f}")
+    print(
+        f"step {t:3}: signal {np.sqrt(keep[t]):.2f}, distance from the middle {r.mean():.2f} ± {r.std():.2f}"
+    )
 ```
 
 ! Made-up pictures of real people do real harm. Say that a picture is made by AI, and don't imitate people who haven't agreed.
@@ -1000,12 +1057,15 @@ Weights from −1.2 to 0.9. The largest absolute value is 1.2, so scale = 1.2 / 
 
 ```run One huge outlier: put 30.0 into the weights. What happens to all the others?
 import numpy as np
+
 w = np.random.default_rng(0).normal(0, 0.4, 1000)
 for bits in (8, 6, 4, 3, 2):
     top = 2 ** (bits - 1) - 1
     scale = np.abs(w).max() / top
     back = np.round(w / scale).clip(-top, top) * scale
-    print(f"{bits} bits: {top * 2 + 1:3} steps, error {np.sqrt(np.mean((w - back) ** 2)) / w.std():.1%} of the spread")
+    print(
+        f"{bits} bits: {top * 2 + 1:3} steps, error {np.sqrt(np.mean((w - back) ** 2)) / w.std():.1%} of the spread"
+    )
 ```
 
 This is why one scale for *each channel* is better than one for all.
@@ -1046,14 +1106,25 @@ $ (1 − a^(γ+1)) / (1 − a)
 
 ```run Proof by dice: does the trick change the distribution?
 import numpy as np
+
 rng = np.random.default_rng(0)
-p, q = np.array([0.6, 0.3, 0.1]), np.array([0.2, 0.5, 0.3])      # large, small model
-rest = np.maximum(p - q, 0); rest /= rest.sum()
+p, q = np.array([0.6, 0.3, 0.1]), np.array([0.2, 0.5, 0.3])  # large, small model
+rest = np.maximum(p - q, 0)
+rest /= rest.sum()
 n = 200_000
 x = rng.choice(3, n, p=q)
 ok = rng.random(n) < np.minimum(1, p[x] / q[x])
 x = np.where(ok, x, rng.choice(3, n, p=rest))
-print("wanted", p, "| got", (np.bincount(x) / n).round(3), "| accepted", ok.mean().round(2), "=", np.minimum(p, q).sum())
+print(
+    "wanted",
+    p,
+    "| got",
+    (np.bincount(x) / n).round(3),
+    "| accepted",
+    ok.mean().round(2),
+    "=",
+    np.minimum(p, q).sum(),
+)
 ```
 
 Read further: Gholami et al., “A Survey of Quantization Methods” (2021); Hinton, Vinyals and Dean, “Distilling the Knowledge in a Neural Network” (2015).
@@ -1096,11 +1167,14 @@ Loss, learning rate, **gradient norm**, the ratio of update to weight for each l
 
 ```run Ten layers of sigmoid. Replace it by ReLU with factor 2 ** 0.5: does the blame arrive?
 import numpy as np
+
 rng = np.random.default_rng(0)
 h, layers = rng.normal(size=(64, 100)), []
 for _ in range(10):
     W = rng.normal(size=(100, 100)) / 10
-    z = h @ W; h = 1 / (1 + np.exp(-z)); layers.append((W, h * (1 - h)))
+    z = h @ W
+    h = 1 / (1 + np.exp(-z))
+    layers.append((W, h * (1 - h)))
 g = np.ones_like(h)
 for i, (W, slope) in reversed(list(enumerate(layers, 1))):
     print(f"layer {i:2}: size of the gradient {np.abs(g).mean():.1e}")
@@ -1188,14 +1262,17 @@ $ hᵢ' = f( W₁hᵢ + W₂ · average of the neighbours hⱼ )
 
 ```run Two groups, one bridge, one known member in each. Who belongs where after 1, 2, 5 rounds?
 import numpy as np
+
 edges = [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4), (3, 5), (4, 5)]
 A = np.eye(6)
-for i, j in edges: A[i, j] = A[j, i] = 1
-P = A / A.sum(1, keepdims=True)                 # average over myself and my neighbours
-h = np.array([1.0, 0, 0, 0, 0, -1.0])           # 0 is in group +, 5 is in group -
+for i, j in edges:
+    A[i, j] = A[j, i] = 1
+P = A / A.sum(1, keepdims=True)  # average over myself and my neighbours
+h = np.array([1.0, 0, 0, 0, 0, -1.0])  # 0 is in group +, 5 is in group -
 for r in range(1, 31):
     h = P @ h
-    if r in (1, 2, 5, 30): print(f"round {r:2}:", h.round(3))
+    if r in (1, 2, 5, 30):
+        print(f"round {r:2}:", h.round(3))
 ```
 
 After 30 rounds everyone is almost the same. That's **over-smoothing**: two to four layers are usually enough.
@@ -1217,17 +1294,22 @@ The 1-WL test colours nodes repeatedly by the multiset of their neighbours' colo
 
 ```run See it: two triangles and one hexagon, coloured round by round
 def colours(edges, n, rounds=4):
-    nb = {i: [b if a == i else a for a, b in edges if i in (a, b)] for i in range(n)}
+    nb = {
+        i: [b if a == i else a for a, b in edges if i in (a, b)] for i in range(n)
+    }
     c = [0] * n
     for _ in range(rounds):
         keys = [(c[i], tuple(sorted(c[j] for j in nb[i]))) for i in range(n)]
         names = {k: v for v, k in enumerate(sorted(set(keys)))}
         c = [names[k] for k in keys]
     return sorted(c)
+
 two = [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5)]
 ring = [(i, (i + 1) % 6) for i in range(6)]
 path = [(i, i + 1) for i in range(5)]
-print("two triangles", colours(two, 6)); print("hexagon      ", colours(ring, 6)); print("path         ", colours(path, 6))
+print("two triangles", colours(two, 6))
+print("hexagon      ", colours(ring, 6))
+print("path         ", colours(path, 6))
 ```
 
 Remedies: positional encodings from Laplacian eigenvectors, higher-order tensors, counts of small substructures.
@@ -1310,9 +1392,13 @@ callbacks = [
 
 ```run Why validation_split hurts with sorted data: which classes are in the last 10%?
 import numpy as np
-y = np.sort(np.random.default_rng(0).integers(0, 10, 1000))       # sorted by class
+
+y = np.sort(np.random.default_rng(0).integers(0, 10, 1000))  # sorted by class
 print("last 10% as it is:   ", np.unique(y[-100:]))
-print("shuffled beforehand: ", np.unique(np.random.default_rng(1).permutation(y)[-100:]))
+print(
+    "shuffled beforehand: ",
+    np.unique(np.random.default_rng(1).permutation(y)[-100:]),
+)
 ```
 
 ? Labels are 0 to 9, the last layer has no softmax. Which loss?
@@ -1344,10 +1430,13 @@ Fusion joins elementwise operations into one loop, so that intermediate values s
 
 ```run Attention scores in three ways. Are all of them equal?
 import numpy as np
+
 Q, K = np.random.default_rng(0).normal(size=(2, 2, 3, 4))
 a = np.einsum("bqd,bkd->bqk", Q, K)
 b = Q @ K.transpose(0, 2, 1)
-c = np.array([[[Q[i, q] @ K[i, k] for k in range(3)] for q in range(3)] for i in range(2)])
+c = np.array(
+    [[[Q[i, q] @ K[i, k] for k in range(3)] for q in range(3)] for i in range(2)]
+)
 print(a.shape, np.allclose(a, b), np.allclose(a, c))
 ```
 

@@ -39,11 +39,24 @@ print("May against May:  ", f"{year2[4] / year1[4] - 1:+.0%}", "(real growth)")
 
 ```run Two random walks that have nothing to do with each other
 import numpy as np
-rng = np.random.default_rng(0); n, R = 200, 2000
-a, b = rng.normal(size=(2, R, n)); corr = lambda x, y: (((x - x.mean(1, keepdims=True)) * (y - y.mean(1, keepdims=True))).mean(1) / x.std(1) / y.std(1))
-print(f"white noise:  correlation over 0.5 in {(np.abs(corr(a, b)) > .5).mean():.0%} of the pairs")
-print(f"random walks: correlation over 0.5 in {(np.abs(corr(a.cumsum(1), b.cumsum(1))) > .5).mean():.0%} of the pairs")
-print(f"their steps:  correlation over 0.5 in {(np.abs(corr(np.diff(a.cumsum(1)), np.diff(b.cumsum(1)))) > .5).mean():.0%}")
+
+rng = np.random.default_rng(0)
+n, R = 200, 2000
+a, b = rng.normal(size=(2, R, n))
+corr = lambda x, y: (
+    ((x - x.mean(1, keepdims=True)) * (y - y.mean(1, keepdims=True))).mean(1)
+    / x.std(1)
+    / y.std(1)
+)
+print(
+    f"white noise:  correlation over 0.5 in {(np.abs(corr(a, b)) > 0.5).mean():.0%} of the pairs"
+)
+print(
+    f"random walks: correlation over 0.5 in {(np.abs(corr(a.cumsum(1), b.cumsum(1))) > 0.5).mean():.0%} of the pairs"
+)
+print(
+    f"their steps:  correlation over 0.5 in {(np.abs(corr(np.diff(a.cumsum(1)), np.diff(b.cumsum(1)))) > 0.5).mean():.0%}"
+)
 ```
 
 **Unit root tests**: ADF (H₀: unit root) and KPSS (H₀: stationary); use both. A break in the level looks like a unit root (Perron).
@@ -65,9 +78,34 @@ print(f"their steps:  correlation over 0.5 in {(np.abs(corr(np.diff(a.cumsum(1))
 | Mean of the last 7 | Calm series |
 
 ```run Which dumb guess is best here? Add the mean of the last 7 days
-sales = [100, 95, 98, 102, 130, 180, 170, 104, 99, 97, 108, 134, 185, 176, 107, 101, 103, 109, 140, 190, 181]
-def error(guess): 
-    e = [abs(sales[t] - guess(t)) for t in range(7, len(sales))]; return round(sum(e) / len(e), 1)
+sales = [
+    100,
+    95,
+    98,
+    102,
+    130,
+    180,
+    170,
+    104,
+    99,
+    97,
+    108,
+    134,
+    185,
+    176,
+    107,
+    101,
+    103,
+    109,
+    140,
+    190,
+    181,
+]
+
+def error(guess):
+    e = [abs(sales[t] - guess(t)) for t in range(7, len(sales))]
+    return round(sum(e) / len(e), 1)
+
 print("like yesterday:      off by", error(lambda t: sales[t - 1]))
 print("like a week ago:     off by", error(lambda t: sales[t - 7]))
 ```
@@ -98,10 +136,14 @@ print("like a week ago:     off by", error(lambda t: sales[t - 7]))
 
 ```run Which constant is “best” for skewed demand? It depends on the measure
 import numpy as np
-y = np.random.default_rng(0).lognormal(3, .8, 100_000); c = np.linspace(2, 60, 581)
+
+y = np.random.default_rng(0).lognormal(3, 0.8, 100_000)
+c = np.linspace(2, 60, 581)
 best = lambda loss: c[np.argmin([loss(k) for k in c])]
 print(f"mean {y.mean():.1f}, median {np.median(y):.1f}")
-print(f"MAE likes {best(lambda k: np.abs(y - k).mean()):.1f} | RMSE likes {best(lambda k: ((y - k) ** 2).mean()):.1f} | MAPE likes {best(lambda k: (np.abs(y - k) / y).mean()):.1f}")
+print(
+    f"MAE likes {best(lambda k: np.abs(y - k).mean()):.1f} | RMSE likes {best(lambda k: ((y - k) ** 2).mean()):.1f} | MAPE likes {best(lambda k: (np.abs(y - k) / y).mean()):.1f}"
+)
 ```
 
 Whoever optimises MAPE orders far too little.
@@ -145,11 +187,25 @@ For horizon h and labels that look h ahead: leave a **gap** ≥ h between learni
 
 ```run Random folds on a trending series: the great illusion
 import numpy as np
-rng = np.random.default_rng(0); n = 1000; y = rng.normal(size=n).cumsum(); X = np.c_[np.arange(n)]
-def knn(tr, te, k=3): d = np.abs(X[te] - X[tr].T); i = np.argsort(d, 1)[:, :k]; return np.abs(y[tr][i].mean(1) - y[te]).mean()
-idx = rng.permutation(n); shuffled = np.mean([knn(np.setdiff1d(idx, f), f) for f in np.array_split(idx, 5)])
-rolling = np.mean([knn(np.arange(o), np.arange(o, o + 50)) for o in range(500, 950, 50)])
-print(f"shuffled folds: error {shuffled:.2f} | rolling origin, 50 ahead: {rolling:.2f}")
+
+rng = np.random.default_rng(0)
+n = 1000
+y = rng.normal(size=n).cumsum()
+X = np.c_[np.arange(n)]
+
+def knn(tr, te, k=3):
+    d = np.abs(X[te] - X[tr].T)
+    i = np.argsort(d, 1)[:, :k]
+    return np.abs(y[tr][i].mean(1) - y[te]).mean()
+
+idx = rng.permutation(n)
+shuffled = np.mean([knn(np.setdiff1d(idx, f), f) for f in np.array_split(idx, 5)])
+rolling = np.mean(
+    [knn(np.arange(o), np.arange(o, o + 50)) for o in range(500, 950, 50)]
+)
+print(
+    f"shuffled folds: error {shuffled:.2f} | rolling origin, 50 ahead: {rolling:.2f}"
+)
 ```
 
 **Compare two models**: Diebold–Mariano on the loss differences d_t with a long-run variance (h − 1 autocovariances), for small n with the Harvey correction:
@@ -184,8 +240,10 @@ def smooth(values, alpha, level):
         level = alpha * v + (1 - alpha) * level
         out.append(round(level, 1))
     return out
+
 values = [120, 90, 130, 100, 200, 100, 100]
-for alpha in (0.1, 0.5, 0.9): print(alpha, smooth(values, alpha, 100))
+for alpha in (0.1, 0.5, 0.9):
+    print(alpha, smooth(values, alpha, 100))
 ```
 
 A large α believes each piece of news at once; a small one is hard to impress. With a trend and a season added it's called **Holt–Winters**.
@@ -207,11 +265,16 @@ And **ARIMA**? It asks: how much does today depend on the days before (AR), do I
 
 ```run How wide is the forecast? One step, ten steps, for ever
 import numpy as np
+
 phi = 0.8
 for h in (1, 2, 5, 20, 1000):
-    ar = sum(phi ** (2 * j) for j in range(h)) ** .5; rw = h ** .5; s = (1 + (h - 1) * .3 ** 2) ** .5
-    print(f"h = {h:4}: AR(1) ±{1.96 * ar:5.2f} | smoothing with alpha 0.3 ±{1.96 * s:6.2f} | random walk ±{1.96 * rw:6.2f}")
-print("AR(1) limit:", round(1.96 / (1 - phi ** 2) ** .5, 2))
+    ar = sum(phi ** (2 * j) for j in range(h)) ** 0.5
+    rw = h**0.5
+    s = (1 + (h - 1) * 0.3**2) ** 0.5
+    print(
+        f"h = {h:4}: AR(1) ±{1.96 * ar:5.2f} | smoothing with alpha 0.3 ±{1.96 * s:6.2f} | random walk ±{1.96 * rw:6.2f}"
+    )
+print("AR(1) limit:", round(1.96 / (1 - phi**2) ** 0.5, 2))
 ```
 
 A stationary series returns to its mean, a random walk never does: the choice of d decides on the long-term interval, more than anything else.
@@ -239,8 +302,17 @@ From here everything's as you know it: the last column is to be learnt from the 
 sales = [100, 95, 98, 102, 130, 180, 170, 104, 99, 97, 108, 134, 185, 176, 107, 101]
 rows = []
 for t in range(7, len(sales)):
-    rows.append({"yesterday": sales[t - 1], "week_ago": sales[t - 7], "mean7": round(sum(sales[t - 7:t]) / 7), "weekday": t % 7, "sales": sales[t]})
-for row in rows[:3]: print(row)
+    rows.append(
+        {
+            "yesterday": sales[t - 1],
+            "week_ago": sales[t - 7],
+            "mean7": round(sum(sales[t - 7 : t]) / 7),
+            "weekday": t % 7,
+            "sales": sales[t],
+        }
+    )
+for row in rows[:3]:
+    print(row)
 ```
 
 Look closely: `sales[t - 7:t]` ends *before* t. Today's sales are never among the clues. That would be cheating.
@@ -267,17 +339,44 @@ Look closely: `sales[t - 7:t]` ends *before* t. Today's sales are never among th
 
 ```run A growing series: raw values, or relative to the recent level?
 import numpy as np
-rng = np.random.default_rng(0); t = np.arange(400); y = 50 + .5 * t + 8 * np.sin(2 * np.pi * t / 7) + rng.normal(0, 2, 400)
+
+rng = np.random.default_rng(0)
+t = np.arange(400)
+y = 50 + 0.5 * t + 8 * np.sin(2 * np.pi * t / 7) + rng.normal(0, 2, 400)
+
 def tree(X, z, Xt, depth=6):
-    if depth == 0 or len(z) < 10: return np.full(len(Xt), z.mean())
+    if depth == 0 or len(z) < 10:
+        return np.full(len(Xt), z.mean())
     best = None
     for j in range(X.shape[1]):
-        o = np.argsort(X[:, j]); s = z[o].cumsum(); n = np.arange(1, len(z)); g = s[:-1] ** 2 / n + (s[-1] - s[:-1]) ** 2 / (len(z) - n); g[X[o, j][1:] == X[o, j][:-1]] = -1; i = g.argmax()
-        if best is None or g[i] > best[0]: best = (g[i], j, (X[o[i], j] + X[o[i + 1], j]) / 2)
-    _, j, c = best; L, R = X[:, j] <= c, Xt[:, j] <= c; out = np.empty(len(Xt)); out[R] = tree(X[L], z[L], Xt[R], depth - 1); out[~R] = tree(X[~L], z[~L], Xt[~R], depth - 1); return out
-lag = np.array([y[i - 14:i - 7] for i in range(14, 400)]); target = y[14:]; level = lag.mean(1); cut = 300
-raw = tree(lag[:cut], target[:cut], lag[cut:]); rel = level[cut:] + tree(lag[:cut] - level[:cut, None], target[:cut] - level[:cut], lag[cut:] - level[cut:, None])
-print(f"raw: error {np.abs(raw - target[cut:]).mean():.1f} | relative to the level: {np.abs(rel - target[cut:]).mean():.1f} | like last week: {np.abs(lag[cut:, 6] - target[cut:]).mean():.1f}")
+        o = np.argsort(X[:, j])
+        s = z[o].cumsum()
+        n = np.arange(1, len(z))
+        g = s[:-1] ** 2 / n + (s[-1] - s[:-1]) ** 2 / (len(z) - n)
+        g[X[o, j][1:] == X[o, j][:-1]] = -1
+        i = g.argmax()
+        if best is None or g[i] > best[0]:
+            best = (g[i], j, (X[o[i], j] + X[o[i + 1], j]) / 2)
+    _, j, c = best
+    L, R = X[:, j] <= c, Xt[:, j] <= c
+    out = np.empty(len(Xt))
+    out[R] = tree(X[L], z[L], Xt[R], depth - 1)
+    out[~R] = tree(X[~L], z[~L], Xt[~R], depth - 1)
+    return out
+
+lag = np.array([y[i - 14 : i - 7] for i in range(14, 400)])
+target = y[14:]
+level = lag.mean(1)
+cut = 300
+raw = tree(lag[:cut], target[:cut], lag[cut:])
+rel = level[cut:] + tree(
+    lag[:cut] - level[:cut, None],
+    target[:cut] - level[:cut],
+    lag[cut:] - level[cut:, None],
+)
+print(
+    f"raw: error {np.abs(raw - target[cut:]).mean():.1f} | relative to the level: {np.abs(rel - target[cut:]).mean():.1f} | like last week: {np.abs(lag[cut:, 6] - target[cut:]).mean():.1f}"
+)
 ```
 
 Difference, divide by the level, or take logs: that's the most important trick for trees.
@@ -318,12 +417,21 @@ With the summing matrix S: ỹ = S(SᵀW⁻¹S)⁻¹SᵀW⁻¹ŷ (MinT: W = cova
 
 ```run Bottom-up, separately, or reconciled: whose error is smallest?
 import numpy as np
-rng = np.random.default_rng(0); S = np.array([[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1.0]]); R = 50_000
-true = np.array([50, 30, 20.]); sd = np.array([4., 5, 5, 5])                                     # the total can be forecast more exactly
-hat = S @ true + rng.normal(size=(R, 4)) * sd; W = np.diag(1 / sd ** 2)
-G = np.linalg.inv(S.T @ W @ S) @ S.T @ W; mint = hat @ (S @ G).T; bottom = hat[:, 1:] @ S.T
+
+rng = np.random.default_rng(0)
+S = np.array([[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1.0]])
+R = 50_000
+true = np.array([50, 30, 20.0])
+sd = np.array([4.0, 5, 5, 5])  # the total can be forecast more exactly
+hat = S @ true + rng.normal(size=(R, 4)) * sd
+W = np.diag(1 / sd**2)
+G = np.linalg.inv(S.T @ W @ S) @ S.T @ W
+mint = hat @ (S @ G).T
+bottom = hat[:, 1:] @ S.T
 rmse = lambda f: np.sqrt(((f - S @ true) ** 2).mean(0)).round(2)
-print("separately:", rmse(hat)); print("bottom-up: ", rmse(bottom)); print("reconciled:", rmse(mint))
+print("separately:", rmse(hat))
+print("bottom-up: ", rmse(bottom))
+print("reconciled:", rmse(mint))
 ```
 
 **Global models** see more data and may be more complex; even unlike series can share one (Montero-Manso and Hyndman, 2021). Scale each series by its level; IDs as embeddings; cluster if groups behave in opposite ways.
@@ -373,13 +481,27 @@ The last row of the table is new. Models such as Chronos, TimesFM or Moirai were
 
 ```run Linear from window to future: how far does one layer get?
 import numpy as np
-rng = np.random.default_rng(0); n = 3000; t = np.arange(n); y = 10 * np.sin(2 * np.pi * t / 24) + 5 * np.sin(2 * np.pi * t / 168) + .01 * t
+
+rng = np.random.default_rng(0)
+n = 3000
+t = np.arange(n)
+y = 10 * np.sin(2 * np.pi * t / 24) + 5 * np.sin(2 * np.pi * t / 168) + 0.01 * t
 e = np.zeros(n)
-for i in range(1, n): e[i] = .8 * e[i - 1] + rng.normal()
-y = y + e; L, H = 336, 24; W = np.lib.stride_tricks.sliding_window_view(y, L + H); X, Y = W[:, :L], W[:, L:]; cut = 2000
-last = X[:, -1:]; A = np.c_[X[:cut] - last[:cut], np.ones(cut)]; B = np.linalg.solve(A.T @ A + 50 * np.eye(L + 1), A.T @ (Y[:cut] - last[:cut]))
-te = slice(cut + H, None); pred = np.c_[X[te] - last[te], np.ones(len(X[te]))] @ B + last[te]
-print(f"linear: {np.abs(pred - Y[te]).mean():.2f} | like yesterday: {np.abs(X[te][:, -24:] - Y[te]).mean():.2f} | like last week: {np.abs(X[te][:, -168:-144] - Y[te]).mean():.2f}")
+for i in range(1, n):
+    e[i] = 0.8 * e[i - 1] + rng.normal()
+y = y + e
+L, H = 336, 24
+W = np.lib.stride_tricks.sliding_window_view(y, L + H)
+X, Y = W[:, :L], W[:, L:]
+cut = 2000
+last = X[:, -1:]
+A = np.c_[X[:cut] - last[:cut], np.ones(cut)]
+B = np.linalg.solve(A.T @ A + 50 * np.eye(L + 1), A.T @ (Y[:cut] - last[:cut]))
+te = slice(cut + H, None)
+pred = np.c_[X[te] - last[te], np.ones(len(X[te]))] @ B + last[te]
+print(
+    f"linear: {np.abs(pred - Y[te]).mean():.2f} | like yesterday: {np.abs(X[te][:, -24:] - Y[te]).mean():.2f} | like last week: {np.abs(X[te][:, -168:-144] - Y[te]).mean():.2f}"
+)
 ```
 
 Subtracting the last value (RevIN in general) carries over level shifts and is worth more than most layers.
@@ -402,12 +524,14 @@ Every night your heart beats at about 60. Tonight at 3: 130. A doctor pricks up 
 
 ```run Set the limit to 2 and then to 6. What's the price of each?
 import statistics as st
+
 beats = [61, 60, 62, 59, 61, 63, 60, 130, 61, 60, 58, 62]
 middle = st.median(beats)
 usual = st.median(abs(b - middle) for b in beats)
 limit = 4
 for i, b in enumerate(beats):
-    if abs(b - middle) > limit * 1.48 * usual: print("position", i, "value", b, "- unusual!")
+    if abs(b - middle) > limit * 1.48 * usual:
+        print("position", i, "value", b, "- unusual!")
 print("middle", middle, "usual distance", usual)
 ```
 
@@ -429,13 +553,28 @@ Why the median and not the mean? The odd value itself would pull the mean up and
 
 ```run A shift of only one sigma. When does each method notice?
 import numpy as np
-rng = np.random.default_rng(0); R, n, start = 4000, 400, 200; z = rng.normal(size=(R, n)); z[:, start:] += 1.0
+
+rng = np.random.default_rng(0)
+R, n, start = 4000, 400, 200
+z = rng.normal(size=(R, n))
+z[:, start:] += 1.0
+
 def cusum(z, k, h):
-    s = np.zeros(len(z)); first = np.full(len(z), n)
-    for t in range(z.shape[1]): s = np.maximum(0, s + z[:, t] - k); hit = (s > h) & (first == n); first[hit] = t
+    s = np.zeros(len(z))
+    first = np.full(len(z), n)
+    for t in range(z.shape[1]):
+        s = np.maximum(0, s + z[:, t] - k)
+        hit = (s > h) & (first == n)
+        first[hit] = t
     return first
-single = np.where((z > 3.09).any(1), (z > 3.09).argmax(1), n); cs = cusum(z, .5, 5.0)
-for name, f in (("single value > 3.09", single), ("CUSUM", cs)): ok = f >= start; print(f"{name:20} false alarm before the shift {1 - ok.mean():.0%}, delay after it: median {np.median(f[ok] - start):.0f} steps")
+
+single = np.where((z > 3.09).any(1), (z > 3.09).argmax(1), n)
+cs = cusum(z, 0.5, 5.0)
+for name, f in (("single value > 3.09", single), ("CUSUM", cs)):
+    ok = f >= start
+    print(
+        f"{name:20} false alarm before the shift {1 - ok.mean():.0%}, delay after it: median {np.median(f[ok] - start):.0f} steps"
+    )
 ```
 
 **Extreme value theory** for the threshold: fit a generalised Pareto to the excesses over a high quantile (SPOT) and read off the limit for a wanted probability; more honest than “3 sigma” with heavy tails.
@@ -465,10 +604,17 @@ $ enough on (loss if missing) ÷ (loss if missing + loss if left over) of the da
 
 ```run What does each number of breads bring? Find the best
 import random
+
 random.seed(0)
 days = [max(0, random.gauss(50, 8)) for _ in range(5000)]
-def profit(baked): return sum(30 * min(baked, d) - 10 * max(0, baked - d) for d in days) / len(days)
-for baked in (45, 50, 55, 60, 65): print(baked, "breads:", round(profit(baked)), "rupees a day")
+
+def profit(baked):
+    return sum(30 * min(baked, d) - 10 * max(0, baked - d) for d in days) / len(
+        days
+    )
+
+for baked in (45, 50, 55, 60, 65):
+    print(baked, "breads:", round(profit(baked)), "rupees a day")
 ```
 
 @ Prediction interval | A range that contains the future value with a given probability. | “Nearly surely between …”
@@ -489,13 +635,28 @@ for baked in (45, 50, 55, 60, 65): print(baked, "breads:", round(profit(baked)),
 
 ```run The noise doubles in the middle. Fixed width against adaptive
 import numpy as np
-rng = np.random.default_rng(0); n = 4000; s = np.where(np.arange(n) < 2000, 1.0, 2.0); r = np.abs(rng.normal(0, s)); q0 = np.quantile(r[:500], .9)
-a, hit, wide = .1, [], []
+
+rng = np.random.default_rng(0)
+n = 4000
+s = np.where(np.arange(n) < 2000, 1.0, 2.0)
+r = np.abs(rng.normal(0, s))
+q0 = np.quantile(r[:500], 0.9)
+a, hit, wide = 0.1, [], []
 for t in range(500, n):
-    past = r[max(0, t - 500):t]; q = np.quantile(past, np.clip(1 - a, 0, 1)); err = r[t] > q; a += .02 * (.1 - err); hit.append(not err); wide.append(q)
-f = r[500:] <= q0; hit = np.array(hit)
-print(f"fixed:    first half {f[:1500].mean():.0%}, after the change {f[1500:].mean():.0%}")
-print(f"adaptive: first half {hit[:1500].mean():.0%}, after the change {hit[1500:].mean():.0%}, first 200 after it {hit[1500:1700].mean():.0%}")
+    past = r[max(0, t - 500) : t]
+    q = np.quantile(past, np.clip(1 - a, 0, 1))
+    err = r[t] > q
+    a += 0.02 * (0.1 - err)
+    hit.append(not err)
+    wide.append(q)
+f = r[500:] <= q0
+hit = np.array(hit)
+print(
+    f"fixed:    first half {f[:1500].mean():.0%}, after the change {f[1500:].mean():.0%}"
+)
+print(
+    f"adaptive: first half {hit[:1500].mean():.0%}, after the change {hit[1500:].mean():.0%}, first 200 after it {hit[1500:1700].mean():.0%}"
+)
 ```
 
 | Source of uncertainty | In the usual interval? |
@@ -545,13 +706,35 @@ z from the wanted service level. **Cycle service** (no gap) ≠ **fill rate** (s
 
 ```run Simulate the shop: does a better forecast or a better reserve bring more?
 import numpy as np
-rng = np.random.default_rng(0); n = 730; day = np.arange(n); base = 80 * np.array([.8, .8, .85, .9, 1.05, 1.4, 1.2])[day % 7]; festival = np.zeros(n); festival[[300, 301, 302, 660, 661, 662]] = 150
-demand = rng.poisson(base + festival + 10 * np.sin(day / 58)); err = lambda f: demand[60:] - f[60:]
+
+rng = np.random.default_rng(0)
+n = 730
+day = np.arange(n)
+base = 80 * np.array([0.8, 0.8, 0.85, 0.9, 1.05, 1.4, 1.2])[day % 7]
+festival = np.zeros(n)
+festival[[300, 301, 302, 660, 661, 662]] = 150
+demand = rng.poisson(base + festival + 10 * np.sin(day / 58))
+err = lambda f: demand[60:] - f[60:]
 naive = np.r_[np.full(7, 80), demand[:-7]].astype(float)
-good = np.array([demand[max(0, t - 28):t][::-1][6::7].mean() if t >= 28 else 80 for t in range(n)]) + festival * .8
-def money(order): d = demand[60:]; return (60 * np.minimum(order, d) - 40 * np.maximum(order - d, 0)).mean()
+good = (
+    np.array(
+        [
+            demand[max(0, t - 28) : t][::-1][6::7].mean() if t >= 28 else 80
+            for t in range(n)
+        ]
+    )
+    + festival * 0.8
+)
+
+def money(order):
+    d = demand[60:]
+    return (60 * np.minimum(order, d) - 40 * np.maximum(order - d, 0)).mean()
+
 for name, f in (("like last week", naive), ("mean of 4 weeks + festival", good)):
-    q = np.quantile(err(f)[:300], .6); print(f"{name:27} off by {np.abs(err(f)).mean():4.1f} | earns ₹{money(f[60:]):.0f} ordering the forecast, ₹{money(f[60:] + q):.0f} with a reserve")
+    q = np.quantile(err(f)[:300], 0.6)
+    print(
+        f"{name:27} off by {np.abs(err(f)).mean():4.1f} | earns ₹{money(f[60:]):.0f} ordering the forecast, ₹{money(f[60:] + q):.0f} with a reserve"
+    )
 print(f"with perfect knowledge ₹{money(demand[60:]):.0f}")
 ```
 

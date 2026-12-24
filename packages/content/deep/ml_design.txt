@@ -31,12 +31,19 @@ Numbers to know: a day has ~10⁵ seconds; 1 million requests a day ≈ 12/s, at
 ```run Estimate a system in ten lines. Change the users to 100 million
 users, per_user, peak = 10_000_000, 20, 3
 rps = users * per_user / 86_400 * peak
-candidates, us_each, cores = 500, 20, 16                             # score 500 things at 20 microseconds
-work = rps * candidates * us_each / 1e6                                  # seconds of work in each second
+candidates, us_each, cores = 500, 20, 16  # score 500 things at 20 microseconds
+work = rps * candidates * us_each / 1e6  # seconds of work in each second
 print(f"peak: {rps:,.0f} requests/s")
-print(f"ranking: {work:,.0f} cores busy, at 60% load {work / .6 / cores:,.0f} machines")
-items = 50_000_000; print(f"vectors: {items * 768 * 4 / 1e9:,.0f} GB as float32, {items * 96 / 1e9:.0f} GB with product quantisation")
-print(f"logs: {users * per_user * candidates * 100 / 1e12:,.0f} TB a day if you store all candidates")
+print(
+    f"ranking: {work:,.0f} cores busy, at 60% load {work / 0.6 / cores:,.0f} machines"
+)
+items = 50_000_000
+print(
+    f"vectors: {items * 768 * 4 / 1e9:,.0f} GB as float32, {items * 96 / 1e9:.0f} GB with product quantisation"
+)
+print(
+    f"logs: {users * per_user * candidates * 100 / 1e12:,.0f} TB a day if you store all candidates"
+)
 ```
 
 The last line is a typical hidden problem: store features only for what was *shown*, plus a sample.
@@ -84,11 +91,20 @@ $ τ(x) = E[Y(1) − Y(0) ∣ x]
 
 ```run A voucher for the riskiest, or for those it helps? 1,000 vouchers
 import numpy as np
-rng = np.random.default_rng(0); n = 10_000
-risk = rng.uniform(size=n)                                                # chance to leave without a voucher
-effect = np.where(risk > .8, .02, np.where(risk > .4, .25, .0)) - .05 * (risk < .1)         # the lost, the undecided, sleeping dogs
-for name, score in (("highest risk", risk), ("highest effect", effect), ("anyone", rng.uniform(size=n))):
-    chosen = np.argsort(-score)[:1000]; print(f"{name:15} keeps {effect[chosen].sum():.0f} of 1,000 customers")
+
+rng = np.random.default_rng(0)
+n = 10_000
+risk = rng.uniform(size=n)  # chance to leave without a voucher
+effect = np.where(risk > 0.8, 0.02, np.where(risk > 0.4, 0.25, 0.0)) - 0.05 * (
+    risk < 0.1
+)  # the lost, the undecided, sleeping dogs
+for name, score in (
+    ("highest risk", risk),
+    ("highest effect", effect),
+    ("anyone", rng.uniform(size=n)),
+):
+    chosen = np.argsort(-score)[:1000]
+    print(f"{name:15} keeps {effect[chosen].sum():.0f} of 1,000 customers")
 ```
 
 For uplift you need *randomised* data: give some a voucher by chance.
@@ -146,11 +162,24 @@ $ p = p' / ( p' + (1 − p')/w ) | the odds are multiplied by w
 
 ```run Keep one in ten “no” answers, then repair the probability
 import numpy as np
-rng = np.random.default_rng(0); n = 2_000_000; w = 0.1
-y = rng.uniform(size=n) < 0.002; keep = y | (rng.uniform(size=n) < w); p = y[keep].mean()
-print(f"rows {n:,} -> {keep.sum():,} | seems {p:.2%} | corrected {p / (p + (1 - p) / w):.3%} (truth 0.2%)")
-clicks = np.array([.30, .18, .10]); look = np.array([1.0, .6, .35])
-print("clicks by place:", clicks, "| after dividing by the chance of being looked at:", (clicks / look).round(2))
+
+rng = np.random.default_rng(0)
+n = 2_000_000
+w = 0.1
+y = rng.uniform(size=n) < 0.002
+keep = y | (rng.uniform(size=n) < w)
+p = y[keep].mean()
+print(
+    f"rows {n:,} -> {keep.sum():,} | seems {p:.2%} | corrected {p / (p + (1 - p) / w):.3%} (truth 0.2%)"
+)
+clicks = np.array([0.30, 0.18, 0.10])
+look = np.array([1.0, 0.6, 0.35])
+print(
+    "clicks by place:",
+    clicks,
+    "| after dividing by the chance of being looked at:",
+    (clicks / look).round(2),
+)
 ```
 
 **Position bias**: people click what's on top. P(click) = P(looked ∣ place)·P(relevant ∣ item). Estimate the first by swapping neighbours at random; weight with its inverse, or give the place as an input and fix it when serving.
@@ -200,13 +229,32 @@ Why mix at the end? If you like one cricket video, the ten best might *all* be c
 
 ```run Mixing with MMR: how much quality do you pay for variety?
 import numpy as np
-rng = np.random.default_rng(0); n = 200; topic = rng.integers(0, 8, n); rel = rng.uniform(size=n) + .5 * (topic == 3)
+
+rng = np.random.default_rng(0)
+n = 200
+topic = rng.integers(0, 8, n)
+rel = rng.uniform(size=n) + 0.5 * (topic == 3)
+
 def mmr(lam, k=10):
     chosen = []
     while len(chosen) < k:
-        s = [(-9 if i in chosen else lam * rel[i] - (1 - lam) * sum(topic[i] == topic[j] for j in chosen) / k) for i in range(n)]; chosen.append(int(np.argmax(s)))
+        s = [
+            (
+                -9
+                if i in chosen
+                else lam * rel[i]
+                - (1 - lam) * sum(topic[i] == topic[j] for j in chosen) / k
+            )
+            for i in range(n)
+        ]
+        chosen.append(int(np.argmax(s)))
     return chosen
-for lam in (1.0, .7, .3): c = mmr(lam); print(f"lambda {lam}: relevance {rel[c].mean():.2f}, topics {len(set(topic[c]))}")
+
+for lam in (1.0, 0.7, 0.3):
+    c = mmr(lam)
+    print(
+        f"lambda {lam}: relevance {rel[c].mean():.2f}, topics {len(set(topic[c]))}"
+    )
 ```
 
 | Trouble | Answer |
@@ -256,12 +304,22 @@ Labels come after 30 to 90 days (chargebacks). Young negatives are *not yet* neg
 
 ```run The same probability, another amount: one threshold, or one for each payment?
 import numpy as np
-rng = np.random.default_rng(0); n = 1_000_000
-fraud = rng.uniform(size=n) < .002; amount = np.where(fraud, rng.lognormal(8.3, 1, n), rng.lognormal(6.5, 1, n))
-z = np.where(fraud, 2.2, 0) + rng.normal(size=n); odds = .002 / .998 * np.exp(2.2 * z - 2.42); p = odds / (1 + odds)
-def cost(stop): return (amount[fraud & ~stop].sum() + 60 * (~fraud & stop).sum()) / 1e7
-best = min((cost(p > t), t) for t in np.linspace(.005, .5, 60))
-print(f"nothing: {cost(np.zeros(n, bool)):.2f} crore | best single threshold: {best[0]:.2f} | by amount: {cost(p * amount > (1 - p) * 60):.2f}")
+
+rng = np.random.default_rng(0)
+n = 1_000_000
+fraud = rng.uniform(size=n) < 0.002
+amount = np.where(fraud, rng.lognormal(8.3, 1, n), rng.lognormal(6.5, 1, n))
+z = np.where(fraud, 2.2, 0) + rng.normal(size=n)
+odds = 0.002 / 0.998 * np.exp(2.2 * z - 2.42)
+p = odds / (1 + odds)
+
+def cost(stop):
+    return (amount[fraud & ~stop].sum() + 60 * (~fraud & stop).sum()) / 1e7
+
+best = min((cost(p > t), t) for t in np.linspace(0.005, 0.5, 60))
+print(
+    f"nothing: {cost(np.zeros(n, bool)):.2f} crore | best single threshold: {best[0]:.2f} | by amount: {cost(p * amount > (1 - p) * 60):.2f}"
+)
 ```
 
 **Features**: velocities over windows (1 min, 1 h, 1 day) in a stream, for card, device, address, merchant; distances in time and space; *graph* features (how many cards share this device?), GNNs or label propagation for rings.
@@ -314,11 +372,18 @@ How do you find out whether a search is good? Three ways: people judge results (
 
 ```run NDCG by hand: a swap at the top against a swap at the bottom
 from math import log2
+
 def ndcg(rel, k=10):
-    dcg = lambda r: sum((2 ** x - 1) / log2(i + 2) for i, x in enumerate(r[:k])); return dcg(rel) / dcg(sorted(rel, reverse=True))
+    dcg = lambda r: sum((2**x - 1) / log2(i + 2) for i, x in enumerate(r[:k]))
+    return dcg(rel) / dcg(sorted(rel, reverse=True))
+
 good = [3, 2, 2, 1, 0, 0, 0, 1, 0, 0]
-swap = lambda i, j: [good[j] if k == i else good[i] if k == j else x for k, x in enumerate(good)]
-print(f"as it is {ndcg(good):.3f} | places 1 and 4 swapped {ndcg(swap(0, 3)):.3f} | places 5 and 8 swapped {ndcg(swap(4, 7)):.3f}")
+swap = lambda i, j: [
+    good[j] if k == i else good[i] if k == j else x for k, x in enumerate(good)
+]
+print(
+    f"as it is {ndcg(good):.3f} | places 1 and 4 swapped {ndcg(swap(0, 3)):.3f} | places 5 and 8 swapped {ndcg(swap(4, 7)):.3f}"
+)
 ```
 
 **Hybrid**: BM25 + vectors by RRF or learned weights; then a cross-encoder on 50 to 100. **Distil** its scores into the bi-encoder.
@@ -361,10 +426,22 @@ The most frequent mistake isn't the model. It's old or contradictory documents: 
 
 == deep | Architecture With Numbers
 ```run Where do time and money go? 50,000 questions a day
-stage = {"rewrite question": (250, .02), "embed + search": (60, .002), "rerank 50": (120, .01), "answer": (1800, .30), "check sources": (500, .06)}      # ms, rupees
-total_ms, total = sum(t for t, _ in stage.values()), sum(c for _, c in stage.values())
-for name, (ms, rs) in stage.items(): print(f"{name:17} {ms:5} ms {ms / total_ms:4.0%} | ₹{rs:.3f} {rs / total:4.0%}")
-print(f"together {total_ms / 1000:.1f} s, ₹{total * 50_000 * 30 / 1e5:.1f} lakh a month; first word after {(250 + 60 + 120 + 400) / 1000:.1f} s")
+stage = {
+    "rewrite question": (250, 0.02),
+    "embed + search": (60, 0.002),
+    "rerank 50": (120, 0.01),
+    "answer": (1800, 0.30),
+    "check sources": (500, 0.06),
+}  # ms, rupees
+total_ms, total = (
+    sum(t for t, _ in stage.values()),
+    sum(c for _, c in stage.values()),
+)
+for name, (ms, rs) in stage.items():
+    print(f"{name:17} {ms:5} ms {ms / total_ms:4.0%} | ₹{rs:.3f} {rs / total:4.0%}")
+print(
+    f"together {total_ms / 1000:.1f} s, ₹{total * 50_000 * 30 / 1e5:.1f} lakh a month; first word after {(250 + 60 + 120 + 400) / 1000:.1f} s"
+)
 ```
 
 | Decision | Default | Change if |
@@ -414,11 +491,21 @@ Recommendations for the morning mail: compute at night, cheaply. The answer to a
 
 ```run A second request after p95: how much tail does it cut, for how much more work?
 import numpy as np
-rng = np.random.default_rng(0); n = 200_000
-draw = lambda: np.where(rng.uniform(size=(n,)) < .02, rng.uniform(200, 1000, n), rng.gamma(9, 1.2, n))
-a = draw(); p95 = np.quantile(a, .95); b = np.where(a > p95, np.minimum(a, p95 + draw()), a)
-print(f"alone:  p50 {np.median(a):.0f} p99 {np.quantile(a, .99):.0f} p99.9 {np.quantile(a, .999):.0f} ms")
-print(f"hedged: p50 {np.median(b):.0f} p99 {np.quantile(b, .99):.0f} p99.9 {np.quantile(b, .999):.0f} ms, {(a > p95).mean():.0%} more requests")
+
+rng = np.random.default_rng(0)
+n = 200_000
+draw = lambda: np.where(
+    rng.uniform(size=(n,)) < 0.02, rng.uniform(200, 1000, n), rng.gamma(9, 1.2, n)
+)
+a = draw()
+p95 = np.quantile(a, 0.95)
+b = np.where(a > p95, np.minimum(a, p95 + draw()), a)
+print(
+    f"alone:  p50 {np.median(a):.0f} p99 {np.quantile(a, 0.99):.0f} p99.9 {np.quantile(a, 0.999):.0f} ms"
+)
+print(
+    f"hedged: p50 {np.median(b):.0f} p99 {np.quantile(b, 0.99):.0f} p99.9 {np.quantile(b, 0.999):.0f} ms, {(a > p95).mean():.0%} more requests"
+)
 ```
 
 | Scaling signal | Good for |
@@ -467,11 +554,15 @@ In each interview it comes: “And why not X?” That's not an attack. They want
 Put both on one scale, mostly money or users, and look for the **break-even point**.
 
 ```run Batch or live? At which share of returning users does it turn over?
-users, per_call = 5_000_000, 0.0004                               # rupees for one prediction
-for active in (.02, .2, .8):
+users, per_call = 5_000_000, 0.0004  # rupees for one prediction
+for active in (0.02, 0.2, 0.8):
     visits = 3
-    batch = users * per_call; live = users * active * visits * per_call * 1.6       # live: +60% for peaks
-    print(f"{active:.0%} come each day: overnight ₹{batch:,.0f}, live ₹{live:,.0f} ->", "live" if live < batch else "overnight")
+    batch = users * per_call
+    live = users * active * visits * per_call * 1.6  # live: +60% for peaks
+    print(
+        f"{active:.0%} come each day: overnight ₹{batch:,.0f}, live ₹{live:,.0f} ->",
+        "live" if live < batch else "overnight",
+    )
 ```
 
 **Pareto front**: keep only solutions that nobody beats in *all* respects, then ask which point fits the requirement. **Marginal thinking**: what do the next 10 ms bring, what does the next 1% cost?
@@ -524,9 +615,19 @@ Practise with a clock: 40 minutes, aloud, recorded. Listening to yourself is unp
 
 ```run Which number should you promise? Late costs 3 times as much as early
 import numpy as np
-rng = np.random.default_rng(0); t = 20 + rng.gamma(4, 3, 100_000)
+
+rng = np.random.default_rng(0)
+t = 20 + rng.gamma(4, 3, 100_000)
 cost = lambda q: (3 * np.maximum(t - q, 0) + np.maximum(q - t, 0)).mean()
-for name, q in (("mean", t.mean()), ("median", np.median(t)), ("75% quantile", np.quantile(t, .75)), ("90% quantile", np.quantile(t, .9))): print(f"{name:13} {q:.0f} min, late in {(t > q).mean():.0%}, cost {cost(q):.2f}")
+for name, q in (
+    ("mean", t.mean()),
+    ("median", np.median(t)),
+    ("75% quantile", np.quantile(t, 0.75)),
+    ("90% quantile", np.quantile(t, 0.9)),
+):
+    print(
+        f"{name:13} {q:.0f} min, late in {(t > q).mean():.0%}, cost {cost(q):.2f}"
+    )
 ```
 
 The best is the quantile 3/(3 + 1) = 75%: exactly the newsvendor formula.

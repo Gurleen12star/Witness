@@ -223,7 +223,7 @@ const statusOf = (entry: AiTaskProgress): Exclude<Status, "all"> =>
 const PAGE = 100;
 
 const COLUMNS =
-  "md:grid-cols-[1.75rem_4.75rem_minmax(0,1fr)_5rem_5.5rem_7.5rem_minmax(8rem,13rem)] md:items-center md:gap-4";
+  "lg:grid-cols-[1.75rem_4.75rem_minmax(0,1fr)_5rem_5.5rem_7.5rem_minmax(8rem,13rem)] lg:items-center lg:gap-4";
 
 /** One practice set, on a page of its own: how far you are, and every problem in it. */
 export function PracticeSet({
@@ -471,7 +471,7 @@ export function PracticeSet({
           <div className="min-w-0 overflow-hidden rounded-2xl border border-line">
             <div
               aria-hidden="true"
-              className={`hidden border-b border-line bg-surface px-5 py-2.5 text-[0.75rem] font-medium text-muted md:grid ${COLUMNS}`}
+              className={`hidden border-b border-line bg-surface px-5 py-2.5 text-[0.75rem] font-medium text-muted lg:grid ${COLUMNS}`}
             >
               <span />
               <span>ID</span>
@@ -492,7 +492,7 @@ export function PracticeSet({
                     className={`dash-row group relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-surface sm:px-5 ${COLUMNS}`}
                     style={{ "--dash-delay": `${Math.min(i, 16) * 18}ms` } as CSSProperties}
                   >
-                    <span className="mt-0.5 md:mt-0">
+                    <span className="mt-0.5 lg:mt-0">
                       <DoneMark
                         done={entry.solved}
                         label={
@@ -500,7 +500,7 @@ export function PracticeSet({
                         }
                       />
                     </span>
-                    <span className="hidden font-mono text-[0.8125rem] text-muted tabular-nums md:block">
+                    <span className="hidden font-mono text-[0.8125rem] text-muted tabular-nums lg:block">
                       {problem.code}
                     </span>{" "}
                     <div className="min-w-0">
@@ -519,23 +519,23 @@ export function PracticeSet({
                       </p>
                     </div>
                     <p
-                      className={`col-start-2 text-[0.8125rem] font-medium md:col-start-auto ${LEVEL_TONE[problem.difficulty]}`}
+                      className={`col-start-2 text-[0.8125rem] font-medium lg:col-start-auto ${LEVEL_TONE[problem.difficulty]}`}
                     >
                       {LEVEL_NAME[problem.difficulty]}
                       {/* On a phone the time and date follow on the same line. */}
-                      <span className="font-normal text-muted md:hidden">
+                      <span className="font-normal text-muted lg:hidden">
                         {entry.seconds > 0 && `, ${timeText(entry.seconds)}`}
                         {entry.solvedAt && `, solved ${dayText(entry.solvedAt)}`}
                       </span>
                     </p>
-                    <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
+                    <p className="hidden text-[0.8125rem] text-muted tabular-nums lg:block">
                       {entry.seconds > 0
                         ? timeText(entry.seconds)
                         : at === "todo"
                           ? "Not started"
                           : "Not timed"}
                     </p>
-                    <p className="hidden text-[0.8125rem] text-muted tabular-nums md:block">
+                    <p className="hidden text-[0.8125rem] text-muted tabular-nums lg:block">
                       {entry.solvedAt
                         ? dayText(entry.solvedAt)
                         : entry.solved
@@ -544,7 +544,7 @@ export function PracticeSet({
                             ? `${entry.tries} ${entry.tries === 1 ? "try" : "tries"}`
                             : "Not yet"}
                     </p>
-                    <div className="col-start-2 min-w-0 md:col-start-auto">
+                    <div className="col-start-2 min-w-0 lg:col-start-auto">
                       <Note
                         title={problem.title}
                         value={entry.note}

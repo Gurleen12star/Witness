@@ -32,10 +32,20 @@ $ speed ≤ min( peak FLOP/s, bandwidth × intensity ) | intensity = FLOPs for e
 A card with 1,000 TFLOP/s and 3.3 TB/s needs ~300 FLOP/byte (in 16 bits) to be busy. A large matrix product of n × n has n/3 FLOPs a byte (2n³ over 3·2n² bytes); adding two vectors 1/6.
 
 ```run Which steps are limited by memory, which by computing?
-peak, band = 1000e12, 3.35e12                                    # FLOP/s in 16 bits, byte/s
-def look(name, flops, bytes_): t = max(flops / peak, bytes_ / band); print(f"{name:32} {flops / bytes_:7.2f} FLOP/byte, {flops / t / peak:5.1%} of the peak")
-n = 4096; look("matrix product 4096", 2 * n ** 3, 3 * n * n * 2); look("matrix product 256", 2 * 256 ** 3, 3 * 256 ** 2 * 2)
-look("add two tensors", 1e9, 3 * 2 * 1e9); look("LLM writes 1 token, batch 1", 2 * 7e9, 2 * 7e9); look("LLM writes, batch 64", 64 * 2 * 7e9, 2 * 7e9)
+peak, band = 1000e12, 3.35e12  # FLOP/s in 16 bits, byte/s
+
+def look(name, flops, bytes_):
+    t = max(flops / peak, bytes_ / band)
+    print(
+        f"{name:32} {flops / bytes_:7.2f} FLOP/byte, {flops / t / peak:5.1%} of the peak"
+    )
+
+n = 4096
+look("matrix product 4096", 2 * n**3, 3 * n * n * 2)
+look("matrix product 256", 2 * 256**3, 3 * 256**2 * 2)
+look("add two tensors", 1e9, 3 * 2 * 1e9)
+look("LLM writes 1 token, batch 1", 2 * 7e9, 2 * 7e9)
+look("LLM writes, batch 64", 64 * 2 * 7e9, 2 * 7e9)
 ```
 
 That's why writing with a batch of 1 uses under 1% of the card, and why a batch of 64 costs hardly more time.
@@ -86,13 +96,31 @@ print("use, 16 bits:", card / 2 / 1e9, "| use, 4 bits:", card / 0.5 / 1e9)
 Activations of a transformer for each block and token (fp16, with checkpoints of nothing) ≈ 30–40·d bytes; with flash attention no T² term.
 
 ```run A budget for full training, LoRA and QLoRA of a 7B model
-def budget(name, N=7e9, L=32, d=4096, B=4, T=2048, weight=2, train=1.0, state=12, ckpt=False):
-    w, opt = N * weight, N * train * (state + 2)                                        # states + gradient
-    act = (L * B * T * d * 34) if not ckpt else (L * B * T * d * 2 + B * T * d * 34)          # keep only the inputs of the blocks
+def budget(
+    name,
+    N=7e9,
+    L=32,
+    d=4096,
+    B=4,
+    T=2048,
+    weight=2,
+    train=1.0,
+    state=12,
+    ckpt=False,
+):
+    w, opt = N * weight, N * train * (state + 2)  # states + gradient
+    act = (
+        (L * B * T * d * 34) if not ckpt else (L * B * T * d * 2 + B * T * d * 34)
+    )  # keep only the inputs of the blocks
     logits = B * T * 32000 * 4
-    print(f"{name:22} weights {w / 1e9:5.1f} + optimiser {opt / 1e9:5.1f} + activations {act / 1e9:5.1f} + logits {logits / 1e9:.1f} = {(w + opt + act + logits) / 1e9:6.1f} GB")
-budget("full, bf16 + fp32 copy"); budget("the same, checkpoints", ckpt=True)
-budget("LoRA", train=.003, ckpt=True); budget("QLoRA (4 bits)", weight=.55, train=.003, ckpt=True)
+    print(
+        f"{name:22} weights {w / 1e9:5.1f} + optimiser {opt / 1e9:5.1f} + activations {act / 1e9:5.1f} + logits {logits / 1e9:.1f} = {(w + opt + act + logits) / 1e9:6.1f} GB"
+    )
+
+budget("full, bf16 + fp32 copy")
+budget("the same, checkpoints", ckpt=True)
+budget("LoRA", train=0.003, ckpt=True)
+budget("QLoRA (4 bits)", weight=0.55, train=0.003, ckpt=True)
 ```
 
 | Lever | Saves | Costs |
@@ -122,10 +150,12 @@ Do you need “3.14159265” when 3.14 is enough? Networks are astonishingly ins
 
 ```run What's left of a small step when digits are missing?
 import numpy as np
+
 big, small = np.float16(2048), np.float16(1)
 print("float16: 2048 + 1 =", big + small)
 print("float16: 1 + 0.0001 =", np.float16(1) + np.float16(0.0001))
-with np.errstate(over="ignore"): print("float16: 300 * 300 =", np.float16(300) * np.float16(300))
+with np.errstate(over="ignore"):
+    print("float16: 300 * 300 =", np.float16(300) * np.float16(300))
 ```
 
 See? 2048 + 1 stays 2048. That's why the *weights* are kept in float32: thousands of tiny steps must add up. Only the hard work in between is done in short numbers.
@@ -145,12 +175,31 @@ A float: (−1)ˢ·2^{e − bias}·(1 + m/2^p). Unit roundoff u = 2^{−(p+1)}: 
 
 ```run A simulation of bf16: add a small step a thousand times
 import numpy as np
-def bf16(x): return (np.asarray(x, np.float32).view(np.uint32) + 0x8000 & 0xFFFF0000).astype(np.uint32).view(np.float32)
+
+def bf16(x):
+    return (
+        (np.asarray(x, np.float32).view(np.uint32) + 0x8000 & 0xFFFF0000)
+        .astype(np.uint32)
+        .view(np.float32)
+    )
+
 w32, w16 = np.float32(1.0), np.float32(1.0)
-for _ in range(1000): w32 = np.float32(w32 + 1e-3); w16 = bf16(np.float32(w16 + 1e-3)).item(); w16 = np.float32(w16)
-print("1 + 1000 × 0.001 in fp32:", round(float(w32), 4), "| weight itself in bf16:", float(w16))
-rng = np.random.default_rng(0); keep = 0
-hits = [float(np.floor((1 + 1e-3) * 128 + rng.uniform()) / 128) for _ in range(20000)]; print("stochastic rounding, mean of one step:", round(np.mean(hits), 4))
+for _ in range(1000):
+    w32 = np.float32(w32 + 1e-3)
+    w16 = bf16(np.float32(w16 + 1e-3)).item()
+    w16 = np.float32(w16)
+print(
+    "1 + 1000 × 0.001 in fp32:",
+    round(float(w32), 4),
+    "| weight itself in bf16:",
+    float(w16),
+)
+rng = np.random.default_rng(0)
+keep = 0
+hits = [
+    float(np.floor((1 + 1e-3) * 128 + rng.uniform()) / 128) for _ in range(20000)
+]
+print("stochastic rounding, mean of one step:", round(np.mean(hits), 4))
 ```
 
 The bf16 weight never moves: the spacing at 1 is 1/128. *Stochastic rounding* is right on average.
@@ -184,7 +233,9 @@ Your card can work through 1,000 photos a second. But opening, cutting and turni
 gpu, one_helper = 1000, 130
 for helpers in (1, 4, 8, 12):
     speed = min(gpu, helpers * one_helper)
-    print(f"{helpers:2} helpers: {speed:4} photos/s, the card works {speed / gpu:.0%} of the time")
+    print(
+        f"{helpers:2} helpers: {speed:4} photos/s, the card works {speed / gpu:.0%} of the time"
+    )
 ```
 
 ### How do you notice it?
@@ -202,10 +253,17 @@ Give the card *invented* data in place of photos. If training suddenly gets much
 Pipeline: throughput = min over the stages; latency = sum. Time per step ≈ max(data/workers, GPU) if prefetched, or data + GPU without.
 
 ```run Random file by file, or shards in one go? The arithmetic of a disk
-size = 100e3                                             # bytes a photo
-for name, seek, band in (("hard disk", 8e-3, 200e6), ("SSD", 80e-6, 3e9), ("object store", 40e-3, 1e9)):
-    single = 1 / (seek + size / band); shard = 1 / (seek / 2000 + size / band)
-    print(f"{name:13} one by one {single:8,.0f}/s | shards of 2,000 {shard:8,.0f}/s | {min(64 * single, band / size):9,.0f}/s with 64 at a time")
+size = 100e3  # bytes a photo
+for name, seek, band in (
+    ("hard disk", 8e-3, 200e6),
+    ("SSD", 80e-6, 3e9),
+    ("object store", 40e-3, 1e9),
+):
+    single = 1 / (seek + size / band)
+    shard = 1 / (seek / 2000 + size / band)
+    print(
+        f"{name:13} one by one {single:8,.0f}/s | shards of 2,000 {shard:8,.0f}/s | {min(64 * single, band / size):9,.0f}/s with 64 at a time"
+    )
 ```
 
 | | |
@@ -254,11 +312,18 @@ Hardly ever. Each second of talking is missing for work. If they work 90% of the
 Ring all-reduce: each card sends 2(p − 1)/p·M bytes, *independent of p*; latency grows with p. Trees are better for small messages.
 
 ```run How long does each step talk? 7B model, 8 cards
-M = 7e9 * 2                                                   # gradients in bf16
-compute = 0.9                                                    # seconds for forward and backward
-for name, band in (("NVLink 900 GB/s", 450e9), ("InfiniBand 400 Gbit/s", 50e9), ("Ethernet 25 Gbit/s", 3e9)):
+M = 7e9 * 2  # gradients in bf16
+compute = 0.9  # seconds for forward and backward
+for name, band in (
+    ("NVLink 900 GB/s", 450e9),
+    ("InfiniBand 400 Gbit/s", 50e9),
+    ("Ethernet 25 Gbit/s", 3e9),
+):
     for p in (8,):
-        talk = 2 * (p - 1) / p * M / band; print(f"{name:22} talk {talk:5.2f} s, efficiency {compute / (compute + talk):.0%} without overlap, {compute / max(compute, talk):.0%} with full overlap")
+        talk = 2 * (p - 1) / p * M / band
+        print(
+            f"{name:22} talk {talk:5.2f} s, efficiency {compute / (compute + talk):.0%} without overlap, {compute / max(compute, talk):.0%} with full overlap"
+        )
 ```
 
 | Kind | Cuts | Talks | Use |
@@ -315,10 +380,14 @@ With 16,000 GPUs of 50,000 h each, one fails every ~3 hours. Meta counted 419 un
 
 ```run Optimal interval as the cluster grows, slow and fast saving
 from math import sqrt
+
 for gpus in (8, 1024, 16384):
-    mtbf = 50_000 / gpus * 60                                             # minutes
-    for save in (10, .5):
-        t = sqrt(2 * save * mtbf); print(f"{gpus:6} GPUs, failure every {mtbf / 60:7.1f} h, saving {save:4} min: every {t:6.0f} min, lost {save / t + t / 2 / mtbf:.1%}")
+    mtbf = 50_000 / gpus * 60  # minutes
+    for save in (10, 0.5):
+        t = sqrt(2 * save * mtbf)
+        print(
+            f"{gpus:6} GPUs, failure every {mtbf / 60:7.1f} h, saving {save:4} min: every {t:6.0f} min, lost {save / t + t / 2 / mtbf:.1%}"
+        )
 ```
 
 So saving fast matters more than failing less: **asynchronous** (copy to CPU memory, write in the background), in parallel by each rank, on local disks with a copy at a neighbour.
@@ -366,10 +435,20 @@ Uniform: q = round(x/s) + z. MSE ≈ s²/12 inside the range, plus clipping outs
 
 ```run Clip or not? The best range for 4 bits
 import numpy as np
-x = np.random.default_rng(0).normal(size=200_000); x[:20] *= 12                      # a few outliers
-def mse(c, bits=4): n = 2 ** (bits - 1) - 1; s = c / n; return ((np.clip(np.round(x / s), -n, n) * s - x) ** 2).mean()
-grid = np.linspace(1, 40, 400); best = min(grid, key=mse)
-print(f"up to the maximum ({np.abs(x).max():.0f}): error {mse(np.abs(x).max()):.3f} | best clip {best:.1f}: {mse(best):.4f} | gain ×{mse(np.abs(x).max()) / mse(best):.0f}")
+
+x = np.random.default_rng(0).normal(size=200_000)
+x[:20] *= 12  # a few outliers
+
+def mse(c, bits=4):
+    n = 2 ** (bits - 1) - 1
+    s = c / n
+    return ((np.clip(np.round(x / s), -n, n) * s - x) ** 2).mean()
+
+grid = np.linspace(1, 40, 400)
+best = min(grid, key=mse)
+print(
+    f"up to the maximum ({np.abs(x).max():.0f}): error {mse(np.abs(x).max()):.3f} | best clip {best:.1f}: {mse(best):.4f} | gain ×{mse(np.abs(x).max()) / mse(best):.0f}"
+)
 ```
 
 **GPTQ** minimises ‖WX − ŴX‖² for each row: after rounding one weight, the others are adjusted by −(error)·H⁻¹_{:,q}/H⁻¹_{qq} with H = XXᵀ (optimal brain surgeon, 1993!). **AWQ** scales channels with large activations. **SmoothQuant** moves difficulty from activations into weights. **QAT** with a straight-through estimator is best below 4 bits.
@@ -417,13 +496,26 @@ The model was exported with a photo of 224 × 224. Then someone sends 640 × 480
 ```run Tracing in 15 lines: how the branch disappears
 class T:
     log = []
-    def __init__(self, v, n): self.v, self.n = v, n
-    def op(self, s, v): T.log.append(f"t{len(T.log)} = {s}"); return T(v, f"t{len(T.log) - 1}")
-    def __mul__(self, k): return self.op(f"{self.n} * {k}", self.v * k)
-    def __neg__(self): return self.op(f"-{self.n}", -self.v)
-    def __gt__(self, k): return self.v > k                                    # an ordinary bool: the tracer sees nothing
+
+    def __init__(self, v, n):
+        self.v, self.n = v, n
+
+    def op(self, s, v):
+        T.log.append(f"t{len(T.log)} = {s}")
+        return T(v, f"t{len(T.log) - 1}")
+
+    def __mul__(self, k):
+        return self.op(f"{self.n} * {k}", self.v * k)
+
+    def __neg__(self):
+        return self.op(f"-{self.n}", -self.v)
+
+    def __gt__(self, k):
+        return self.v > k  # an ordinary bool: the tracer sees nothing
+
 f = lambda x: x * 2 if x > 0 else -x
-f(T(3, "x")); print("recorded with 3:", T.log)
+f(T(3, "x"))
+print("recorded with 3:", T.log)
 print("real f(-5) =", f(-5), "| recorded program gives", -5 * 2)
 ```
 
@@ -472,10 +564,30 @@ It then talks like the well-known web services, so your program hardly needs cha
 Concurrent sequences ≈ (VRAM·0.9 − weights)/(KV bytes for a token × mean length).
 
 ```run How many conversations fit, and what do the usual levers bring?
-def fit(vram=80, params=8e9, bytes_w=2, layers=36, kv_heads=8, head=128, bytes_kv=2, length=4000):
-    per = 2 * layers * kv_heads * head * bytes_kv * length; free = vram * .9e9 - params * bytes_w
+def fit(
+    vram=80,
+    params=8e9,
+    bytes_w=2,
+    layers=36,
+    kv_heads=8,
+    head=128,
+    bytes_kv=2,
+    length=4000,
+):
+    per = 2 * layers * kv_heads * head * bytes_kv * length
+    free = vram * 0.9e9 - params * bytes_w
     return int(free / per)
-print("as it is:", fit(), "| weights in 4 bits:", fit(bytes_w=.55), "| KV in 8 bits:", fit(bytes_kv=1), "| 32,000 tokens long:", fit(length=32000))
+
+print(
+    "as it is:",
+    fit(),
+    "| weights in 4 bits:",
+    fit(bytes_w=0.55),
+    "| KV in 8 bits:",
+    fit(bytes_kv=1),
+    "| 32,000 tokens long:",
+    fit(length=32000),
+)
 ```
 
 Look: for an 8B model on 80 GB, 4-bit weights bring little and an 8-bit cache doubles it.
@@ -534,16 +646,25 @@ print(f"with rehearsals and failures (×1.5): ₹{int(gpus * hours * rupees * 1.
 
 ```run Fit on small runs, predict the big one, and give a range
 import numpy as np
-rng = np.random.default_rng(0); D = np.array([1, 2, 4, 8, 16.]); true = lambda d: 1.8 + 1.6 * d ** -.25
+
+rng = np.random.default_rng(0)
+D = np.array([1, 2, 4, 8, 16.0])
+true = lambda d: 1.8 + 1.6 * d**-0.25
+
 def fit(y):
     best = None
     for c in np.linspace(0, 2.6, 261):
         if (y > c).all():
-            b, a = np.polyfit(np.log(D), np.log(y - c), 1); r = ((c + np.exp(a) * D ** b - y) ** 2).sum()
-            if best is None or r < best[0]: best = (r, c, a, b)
+            b, a = np.polyfit(np.log(D), np.log(y - c), 1)
+            r = ((c + np.exp(a) * D**b - y) ** 2).sum()
+            if best is None or r < best[0]:
+                best = (r, c, a, b)
     return best[1] + np.exp(best[2]) * 256 ** best[3]
-guess = [fit(true(D) + rng.normal(0, .004, 5)) for _ in range(300)]
-print(f"loss at 256: predicted {np.median(guess):.2f}, 80% between {np.quantile(guess, .1):.2f} and {np.quantile(guess, .9):.2f}, truth {true(256):.2f}")
+
+guess = [fit(true(D) + rng.normal(0, 0.004, 5)) for _ in range(300)]
+print(
+    f"loss at 256: predicted {np.median(guess):.2f}, 80% between {np.quantile(guess, 0.1):.2f} and {np.quantile(guess, 0.9):.2f}, truth {true(256):.2f}"
+)
 ```
 
 A noise of 0.004 in the small runs already opens the range: more seeds at small size are the cheapest insurance.

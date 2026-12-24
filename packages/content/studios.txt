@@ -49,7 +49,9 @@ w = sum((a - mx) * (c - my) for a, c in zip(x, y)) / sum((a - mx) ** 2 for a in 
 b = my - w * mx
 print(f"w = {w:.2f}, b = {b:.2f}")
 for a, c in zip(x, y):
-    print(f"x = {a}: guess {w * a + b:.2f}, truth {c}, residual {c - w * a - b:+.2f}")
+    print(
+        f"x = {a}: guess {w * a + b:.2f}, truth {c}, residual {c - w * a - b:+.2f}"
+    )
 ```
 
 ### The numbers beside the board
@@ -79,11 +81,15 @@ Spreading the x values out does as much for you as more points. The 95% interval
 
 ```run Slope with its uncertainty. Set the noise to 3: does the interval contain 0?
 import numpy as np
+
 rng = np.random.default_rng(1)
-x = rng.uniform(0, 10, 18); y = 0.5 * x + 3 + rng.normal(0, 1, 18)
+x = rng.uniform(0, 10, 18)
+y = 0.5 * x + 3 + rng.normal(0, 1, 18)
 sxx = ((x - x.mean()) ** 2).sum()
-w = ((x - x.mean()) * (y - y.mean())).sum() / sxx; b = y.mean() - w * x.mean()
-s = np.sqrt(((y - w * x - b) ** 2).sum() / (len(x) - 2)); se = s / np.sqrt(sxx)
+w = ((x - x.mean()) * (y - y.mean())).sum() / sxx
+b = y.mean() - w * x.mean()
+s = np.sqrt(((y - w * x - b) ** 2).sum() / (len(x) - 2))
+se = s / np.sqrt(sxx)
 print(f"w = {w:.2f} ± {2.12 * se:.2f}, truth 0.5")
 h = 1 / len(x) + (x - x.mean()) ** 2 / sxx
 print("largest leverage", h.max().round(2), "at x =", x[h.argmax()].round(1))
@@ -136,11 +142,13 @@ You stand at x = 2 in the bowl; the slope there is 2. With a learning rate of 0.
 def run(rate, keep=0.0, steps=60):
     x, y, vx, vy = -2.5, 1.0, 0.0, 0.0
     for _ in range(steps):
-        gx, gy = 0.24 * x, 3.2 * y              # slopes of 0.12 x² + 1.6 y²
+        gx, gy = 0.24 * x, 3.2 * y  # slopes of 0.12 x² + 1.6 y²
         vx, vy = keep * vx + gx, keep * vy + gy
         x, y = x - rate * vx, y - rate * vy
-        if abs(y) > 50: return "flies off"
+        if abs(y) > 50:
+            return "flies off"
     return f"loss {0.12 * x * x + 1.6 * y * y:.5f}"
+
 for rate in (0.05, 0.3, 0.6, 0.65):
     print(f"rate {rate}: plain {run(rate):15} momentum {run(rate, 0.8)}")
 ```
@@ -169,13 +177,20 @@ For isotropic noise the long-run density is ∝ exp(−2L/(ησ²)): wide valley
 
 ```run The wide valley against the narrow one, equally deep. Where does a noisy ball spend its time?
 import numpy as np
+
 rng = np.random.default_rng(0)
 # depth 1 at -2 (wide) and at +2 (narrow)
-slope = lambda x: (x + 2) / 0.64 * np.exp(-(x + 2) ** 2 / 1.28) + (x - 2) / 0.04 * np.exp(-(x - 2) ** 2 / 0.08) + 0.4 * np.sign(x) * (np.abs(x) > 3)
+slope = lambda x: (
+    (x + 2) / 0.64 * np.exp(-((x + 2) ** 2) / 1.28)
+    + (x - 2) / 0.04 * np.exp(-((x - 2) ** 2) / 0.08)
+    + 0.4 * np.sign(x) * (np.abs(x) > 3)
+)
 x = rng.uniform(-3, 3, 4000)
 for _ in range(20_000):
     x -= 0.01 * slope(x) - 0.095 * rng.normal(size=x.size)
-print(f"in the wide valley {np.mean(np.abs(x + 2) < 0.8):.0%}, in the narrow one {np.mean(np.abs(x - 2) < 0.2):.0%}")
+print(
+    f"in the wide valley {np.mean(np.abs(x + 2) < 0.8):.0%}, in the narrow one {np.mean(np.abs(x - 2) < 0.2):.0%}"
+)
 ```
 
 Read further: Nocedal and Wright, *Numerical Optimization*; Goh, “Why Momentum Really Works” (Distill, 2017).
@@ -226,10 +241,13 @@ import numpy as np
 from sklearn.datasets import make_moons
 from sklearn.model_selection import cross_val_score
 from sklearn.neighbors import KNeighborsClassifier
+
 X, y = make_moons(200, noise=0.35, random_state=0)
 for k in (1, 5, 15, 45, 101):
     m = KNeighborsClassifier(k)
-    print(f"k = {k:3}: on known dots {m.fit(X, y).score(X, y):.0%}, on held-back dots {cross_val_score(m, X, y, cv=5).mean():.0%}")
+    print(
+        f"k = {k:3}: on known dots {m.fit(X, y).score(X, y):.0%}, on held-back dots {cross_val_score(m, X, y, cv=5).mean():.0%}"
+    )
 ```
 
 With k = 1 it's perfect on known dots: each is its own nearest neighbour. That says nothing.
@@ -259,13 +277,23 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.tree import DecisionTreeClassifier
+
 rng = np.random.default_rng(0)
+
 def draw(n):
     y = rng.integers(0, 2, n)
     return rng.normal(size=(n, 2)) + np.where(y[:, None], 1.0, -1.0) * 0.7, y
+
 (X, y), (Xt, yt) = draw(200), draw(50_000)
 print(f"best possible: {((Xt.sum(1) > 0) == yt).mean():.1%}")
-for m in (LogisticRegression(), GaussianNB(), KNeighborsClassifier(1), KNeighborsClassifier(31), DecisionTreeClassifier(random_state=0), DecisionTreeClassifier(max_depth=3)):
+for m in (
+    LogisticRegression(),
+    GaussianNB(),
+    KNeighborsClassifier(1),
+    KNeighborsClassifier(31),
+    DecisionTreeClassifier(random_state=0),
+    DecisionTreeClassifier(max_depth=3),
+):
     print(f"{str(m):45} {m.fit(X, y).score(Xt, yt):.1%}")
 ```
 
@@ -315,10 +343,19 @@ Nothing but this: after each round, all the weights are a tiny bit different, so
 import numpy as np
 from sklearn.datasets import make_circles
 from sklearn.neural_network import MLPClassifier
-import warnings; warnings.filterwarnings("ignore")
+import warnings
+
+warnings.filterwarnings("ignore")
 X, y = make_circles(200, noise=0.08, factor=0.4, random_state=0)
 for n in (1, 2, 3, 6):
-    scores = [MLPClassifier((n,), activation="tanh", solver="lbfgs", max_iter=800, random_state=s).fit(X, y).score(X, y) for s in range(5)]
+    scores = [
+        MLPClassifier(
+            (n,), activation="tanh", solver="lbfgs", max_iter=800, random_state=s
+        )
+        .fit(X, y)
+        .score(X, y)
+        for s in range(5)
+    ]
     print(f"{n} neurons:", " ".join(f"{s:.0%}" for s in scores))
 ```
 
@@ -342,17 +379,26 @@ Garipov et al. (2018) and Draxler et al. (2018) found paths of nearly constant l
 
 ```run Multiply the output by alpha. The larger it is, the less the first layer has to move
 import numpy as np
-X = np.random.default_rng(0).normal(size=(200, 2)); y = np.sign(X[:, 0] * X[:, 1])
+
+X = np.random.default_rng(0).normal(size=(200, 2))
+y = np.sign(X[:, 0] * X[:, 1])
 for alpha in (0.5, 5, 50):
     rng = np.random.default_rng(1)
     W, a = rng.normal(size=(2, 100)), rng.normal(size=100)
     W0, start = W.copy(), np.tanh(X @ W) @ a / 10
     for _ in range(4000):
         h = np.tanh(X @ W)
-        e = (alpha * (h @ a / 10 - start) - y) / len(X) / alpha       # the output, minus what it was at the start
-        a, W = a - 2 * h.T @ e / 10, W - 2 * X.T @ (np.outer(e, a) * (1 - h ** 2)) / 10
+        e = (
+            (alpha * (h @ a / 10 - start) - y) / len(X) / alpha
+        )  # the output, minus what it was at the start
+        a, W = (
+            a - 2 * h.T @ e / 10,
+            W - 2 * X.T @ (np.outer(e, a) * (1 - h**2)) / 10,
+        )
     out = np.tanh(X @ W) @ a / 10 - start
-    print(f"alpha {alpha:4}: first layer moved by {np.linalg.norm(W - W0) / np.linalg.norm(W0):6.1%}, right {(np.sign(out) == y).mean():.0%}")
+    print(
+        f"alpha {alpha:4}: first layer moved by {np.linalg.norm(W - W0) / np.linalg.norm(W0):6.1%}, right {(np.sign(out) == y).mean():.0%}"
+    )
 ```
 
 Read further: Chizat, Oyallon and Bach, “On Lazy Training” (2019); *Deep Learning*, chapter 8.
@@ -397,14 +443,21 @@ Inertia always falls with a larger k; with one centre for each dot it's 0. Look 
 import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
+
 rng = np.random.default_rng(0)
-clouds = {"three groups": np.vstack([rng.normal(c, 0.6, (60, 2)) for c in ((0, 0), (5, 0), (2, 4))]),
-          "one cloud": rng.normal(0, 1.5, (180, 2))}
+clouds = {
+    "three groups": np.vstack(
+        [rng.normal(c, 0.6, (60, 2)) for c in ((0, 0), (5, 0), (2, 4))]
+    ),
+    "one cloud": rng.normal(0, 1.5, (180, 2)),
+}
 for name, X in clouds.items():
     print(name)
     for k in (2, 3, 4, 5):
         m = KMeans(k, n_init=10, random_state=0).fit(X)
-        print(f"  k = {k}: inertia {m.inertia_:6.0f}, silhouette {silhouette_score(X, m.labels_):.2f}")
+        print(
+            f"  k = {k}: inertia {m.inertia_:6.0f}, silhouette {silhouette_score(X, m.labels_):.2f}"
+        )
 ```
 
 Near 0.6 and higher: real groups. Around 0.3: k-means has only cut a cloud into slices.
@@ -427,8 +480,12 @@ Arbitrarily bad. Take the corners of a rectangle of width w ≫ height 1, k = 2,
 
 ```run Four corners: start wrongly, and see that it never recovers
 import numpy as np
+
 X = np.array([[0, 0], [0, 1], [10, 0], [10, 1.0]])
-for name, C in (("bad start", np.array([[5, 0.0], [5, 1.0]])), ("good start", np.array([[0, 0.0], [10, 0.0]]))):
+for name, C in (
+    ("bad start", np.array([[5, 0.0], [5, 1.0]])),
+    ("good start", np.array([[0, 0.0], [10, 0.0]])),
+):
     for _ in range(20):
         g = ((X[:, None] - C) ** 2).sum(-1).argmin(1)
         C = np.array([X[g == k].mean(0) for k in range(2)])
@@ -478,14 +535,24 @@ Hold a hand between a lamp and the wall. From the side you see a thin stroke, fr
 import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+
 rng = np.random.default_rng(0)
 size = rng.normal(size=300)
-X = np.column_stack([168 + 8 * size + rng.normal(0, 4, 300),            # cm
-                     65_000 + 9_000 * size + rng.normal(0, 5_000, 300),  # grams
-                     40 + 2 * size + rng.normal(0, 1, 300)])
-for name, data in (("scaled", StandardScaler().fit_transform(X)), ("not scaled", X)):
+X = np.column_stack(
+    [
+        168 + 8 * size + rng.normal(0, 4, 300),  # cm
+        65_000 + 9_000 * size + rng.normal(0, 5_000, 300),  # grams
+        40 + 2 * size + rng.normal(0, 1, 300),
+    ]
+)
+for name, data in (
+    ("scaled", StandardScaler().fit_transform(X)),
+    ("not scaled", X),
+):
     p = PCA().fit(data)
-    print(f"{name:10} shares {p.explained_variance_ratio_.round(2)}, first direction {p.components_[0].round(2)}")
+    print(
+        f"{name:10} shares {p.explained_variance_ratio_.round(2)}, first direction {p.components_[0].round(2)}"
+    )
 ```
 
 | Use it for | Don't use it for |
@@ -510,9 +577,12 @@ So with n = 200 and p = 100 pure noise alone gives eigenvalues from 0.09 to 2.9.
 
 ```run Pure noise, 100 columns, 200 rows: is there “structure”?
 import numpy as np
+
 X = np.random.default_rng(0).normal(size=(200, 100))
 ev = np.linalg.eigvalsh(np.cov(X.T))
-print(f"smallest {ev[0]:.2f}, largest {ev[-1]:.2f}; theory {(1 - 0.5 ** 0.5) ** 2:.2f} to {(1 + 0.5 ** 0.5) ** 2:.2f}")
+print(
+    f"smallest {ev[0]:.2f}, largest {ev[-1]:.2f}; theory {(1 - 0.5**0.5) ** 2:.2f} to {(1 + 0.5**0.5) ** 2:.2f}"
+)
 print(f"the first 10 of 100 components “explain” {ev[-10:].sum() / ev.sum():.0%}")
 ```
 
@@ -563,10 +633,18 @@ $ size out = size in − filter + 1 | 28 − 3 + 1 = 26, and pooling halves it t
 
 ```run Turn the filter by hand: swap the sign of every number. What changes in the output?
 import numpy as np
-picture = np.zeros((6, 8)); picture[:, 4:] = 1
+
+picture = np.zeros((6, 8))
+picture[:, 4:] = 1
 kernel = np.array([[-1, 0, 1]] * 3)
-out = np.array([[(picture[i:i + 3, j:j + 3] * kernel).sum() for j in range(6)] for i in range(4)])
-print("feature map:\n", out.astype(int)); print("after ReLU:\n", np.maximum(0, out).astype(int))
+out = np.array(
+    [
+        [(picture[i : i + 3, j : j + 3] * kernel).sum() for j in range(6)]
+        for i in range(4)
+    ]
+)
+print("feature map:\n", out.astype(int))
+print("after ReLU:\n", np.maximum(0, out).astype(int))
 ```
 
 ### Two honest questions
@@ -587,10 +665,18 @@ A 3 × 3 box is a rough low-pass; −1 0 1 a derivative, whose response grows as
 
 ```run Which frequencies does each filter let through? 0 is flat, 1 is the finest stripes
 import numpy as np
+
 w = np.linspace(0, np.pi, 5)
-for name, k in {"blur 1/3 1/3 1/3": [1 / 3] * 3, "edge -1 0 1": [-1, 0, 1], "sharpen -1 3 -1": [-1, 3, -1]}.items():
+for name, k in {
+    "blur 1/3 1/3 1/3": [1 / 3] * 3,
+    "edge -1 0 1": [-1, 0, 1],
+    "sharpen -1 3 -1": [-1, 3, -1],
+}.items():
     gain = np.abs(sum(c * np.exp(-1j * w * (i - 1)) for i, c in enumerate(k)))
-    print(f"{name:17}", dict(zip((w / np.pi).round(2).tolist(), gain.round(2).tolist())))
+    print(
+        f"{name:17}",
+        dict(zip((w / np.pi).round(2).tolist(), gain.round(2).tolist())),
+    )
 ```
 
 ### Separable filters
@@ -654,8 +740,8 @@ A diamond becomes `if` or `while`, a box becomes a line or a function.
 
 ```run The tea as a program. Set heat to 0: which line saves you from waiting for ever?
 temperature, heat, minutes = 25, 15, 0
-while temperature < 100:              # the diamond
-    temperature += heat               # wait a little
+while temperature < 100:  # the diamond
+    temperature += heat  # wait a little
     minutes += 1
     if minutes > 20:
         print("It never boils. Is the stove on?")
@@ -687,14 +773,22 @@ For an arbitrary program no algorithm can decide whether it ends (Turing, 1936).
 ```run Is it really linear, or quadratic? Measure, double, compare
 from time import perf_counter
 import numpy as np
+
 rng = np.random.default_rng(0)
+
 def timed(f):
-    t = perf_counter(); f(); return perf_counter() - t
+    t = perf_counter()
+    f()
+    return perf_counter() - t
+
 previous = None
 for n in (400, 800, 1600):
     X = rng.normal(size=(n, 16))
     s = min(timed(lambda: X @ X.T) for _ in range(9))
-    print(f"n = {n}: {s * 1000:7.2f} ms", "" if previous is None else f"x {s / previous:.1f} for twice as many")
+    print(
+        f"n = {n}: {s * 1000:7.2f} ms",
+        "" if previous is None else f"x {s / previous:.1f} for twice as many",
+    )
     previous = s
 ```
 

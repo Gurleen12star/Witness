@@ -22,10 +22,17 @@ LIMIT 10;
 
 ```run Ask for all products over 100, the most expensive first
 import sqlite3
+
 db = sqlite3.connect(":memory:")
 db.executescript("""CREATE TABLE products(name TEXT, price INT, city TEXT);
-INSERT INTO products VALUES ('Tea', 40, 'Pune'), ('Lamp', 450, NULL), ('Chair', 1900, 'Delhi'), ('Pen', 10, 'Pune');""")
-print(db.execute("SELECT name, price FROM products WHERE price < 500 ORDER BY price").fetchall())
+INSERT INTO products VALUES
+  ('Tea', 40, 'Pune'), ('Lamp', 450, NULL), ('Chair', 1900, 'Delhi'),
+  ('Pen', 10, 'Pune');""")
+print(
+    db.execute(
+        "SELECT name, price FROM products WHERE price < 500 ORDER BY price"
+    ).fetchall()
+)
 ```
 
 ? You want all rows without a city. What do you write?
@@ -43,13 +50,27 @@ A relation is a *set*; SQL works with **multisets** (doubles stay). Selection σ
 
 ```run The classic trap: NOT IN with one NULL inside
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE customers(id); INSERT INTO customers VALUES (1), (2), (3);
-CREATE TABLE orders(customer); INSERT INTO orders VALUES (1), (NULL);""")
+db.executescript("""CREATE TABLE customers(id);
+INSERT INTO customers VALUES (1), (2), (3);
+CREATE TABLE orders(customer);
+INSERT INTO orders VALUES (1), (NULL);""")
 q = lambda s: db.execute(s).fetchall()
-print("NOT IN:    ", q("SELECT id FROM customers WHERE id NOT IN (SELECT customer FROM orders)"))
-print("NOT EXISTS:", q("SELECT id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer = c.id)"))
-print("sizes that aren't 5:", q("WITH t(x) AS (VALUES (5), (6), (NULL)) SELECT x FROM t WHERE x <> 5"))
+print(
+    "NOT IN:    ",
+    q("SELECT id FROM customers WHERE id NOT IN (SELECT customer FROM orders)"),
+)
+print(
+    "NOT EXISTS:",
+    q(
+        "SELECT id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer = c.id)"
+    ),
+)
+print(
+    "sizes that aren't 5:",
+    q("WITH t(x) AS (VALUES (5), (6), (NULL)) SELECT x FROM t WHERE x <> 5"),
+)
 ```
 
 `IS DISTINCT FROM` compares NULLs the way one expects. Deep paging with `OFFSET 100000` reads all rows before; use a *keyset*: `WHERE (price, id) > (450, 17)`.
@@ -77,10 +98,14 @@ HAVING SUM(amount) > 180;
 
 ```run Which city has the highest average? Use AVG(amount)
 import sqlite3
+
 db = sqlite3.connect(":memory:")
 db.executescript("""CREATE TABLE sales(city TEXT, amount INT);
 INSERT INTO sales VALUES ('Pune', 100), ('Delhi', 200), ('Pune', 50), ('Agra', 90);""")
-for row in db.execute("SELECT city, COUNT(*), SUM(amount) FROM sales GROUP BY city ORDER BY 3 DESC"): print(row)
+for row in db.execute(
+    "SELECT city, COUNT(*), SUM(amount) FROM sales GROUP BY city ORDER BY 3 DESC"
+):
+    print(row)
 ```
 
 ? Only cities with more than 100 bills. Where does the condition go?
@@ -100,13 +125,26 @@ for row in db.execute("SELECT city, COUNT(*), SUM(amount) FROM sales GROUP BY ci
 
 ```run Average order for the country: from shop means, or from sums?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE orders(shop, amount); INSERT INTO orders VALUES ('big', 100), ('big', 100), ('big', 100), ('big', 100), ('small', 900), ('small', NULL);""")
+db.executescript("""CREATE TABLE orders(shop, amount);
+INSERT INTO orders VALUES
+  ('big', 100), ('big', 100), ('big', 100), ('big', 100), ('small', 900),
+  ('small', NULL);""")
 one = lambda s: db.execute(s).fetchone()[0]
-print("mean of the shops' means:", one("SELECT AVG(m) FROM (SELECT AVG(amount) m FROM orders GROUP BY shop)"))
+print(
+    "mean of the shops' means:",
+    one("SELECT AVG(m) FROM (SELECT AVG(amount) m FROM orders GROUP BY shop)"),
+)
 print("mean of all orders:      ", one("SELECT AVG(amount) FROM orders"))
-print("NULL counted as 0:       ", round(one("SELECT 1.0 * SUM(amount) / COUNT(*) FROM orders"), 1))
-print("big orders in one pass:  ", one("SELECT SUM(CASE WHEN amount > 500 THEN 1 ELSE 0 END) FROM orders"))
+print(
+    "NULL counted as 0:       ",
+    round(one("SELECT 1.0 * SUM(amount) / COUNT(*) FROM orders"), 1),
+)
+print(
+    "big orders in one pass:  ",
+    one("SELECT SUM(CASE WHEN amount > 500 THEN 1 ELSE 0 END) FROM orders"),
+)
 ```
 
 **Conditional aggregation** (or `FILTER (WHERE …)`) answers ten questions in one pass. `GROUPING SETS`, `ROLLUP` and `CUBE` deliver subtotals in one query. `HAVING` without `GROUP BY` treats the whole table as one group.
@@ -129,10 +167,16 @@ In one list there are customers, in the other their orders. Who ordered what? Pu
 
 ```run Find the customers without any order: add WHERE o.item IS NULL
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE customers(id, name); INSERT INTO customers VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Zoya');
-CREATE TABLE orders(customer, item); INSERT INTO orders VALUES (1, 'Lamp'), (1, 'Chair'), (2, 'Tea');""")
-for row in db.execute("SELECT c.name, o.item FROM customers c LEFT JOIN orders o ON o.customer = c.id"): print(row)
+db.executescript("""CREATE TABLE customers(id, name);
+INSERT INTO customers VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Zoya');
+CREATE TABLE orders(customer, item);
+INSERT INTO orders VALUES (1, 'Lamp'), (1, 'Chair'), (2, 'Tea');""")
+for row in db.execute(
+    "SELECT c.name, o.item FROM customers c LEFT JOIN orders o ON o.customer = c.id"
+):
+    print(row)
 ```
 
 ? How many rows does Asha give in this result?
@@ -146,12 +190,23 @@ for row in db.execute("SELECT c.name, o.item FROM customers c LEFT JOIN orders o
 
 ```run Two tables hang on the customer. Which total is right?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE orders(c, amount); INSERT INTO orders VALUES (1, 100), (1, 200);
-CREATE TABLE payments(c, paid); INSERT INTO payments VALUES (1, 50), (1, 100), (1, 150);""")
-print("join, then sum:", db.execute("SELECT SUM(amount), SUM(paid) FROM orders o JOIN payments p ON p.c = o.c").fetchone())
-print("sum, then join:", db.execute("""SELECT o.a, p.b FROM (SELECT c, SUM(amount) a FROM orders GROUP BY c) o
-JOIN (SELECT c, SUM(paid) b FROM payments GROUP BY c) p ON p.c = o.c""").fetchone())
+db.executescript("""CREATE TABLE orders(c, amount);
+INSERT INTO orders VALUES (1, 100), (1, 200);
+CREATE TABLE payments(c, paid);
+INSERT INTO payments VALUES (1, 50), (1, 100), (1, 150);""")
+print(
+    "join, then sum:",
+    db.execute(
+        "SELECT SUM(amount), SUM(paid) FROM orders o JOIN payments p ON p.c = o.c"
+    ).fetchone(),
+)
+print(
+    "sum, then join:",
+    db.execute("""SELECT o.a, p.b FROM (SELECT c, SUM(amount) a FROM orders GROUP BY c) o
+JOIN (SELECT c, SUM(paid) b FROM payments GROUP BY c) p ON p.c = o.c""").fetchone(),
+)
 ```
 
 Rule: before each join say the *grain* of both sides aloud, and check that the key is unique on one side.
@@ -189,10 +244,17 @@ SELECT city FROM totals WHERE total > 1000;
 
 ```run Change the question: who earns less than half of the best paid?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("CREATE TABLE staff(name, salary); INSERT INTO staff VALUES ('Asha', 90), ('Ravi', 40), ('Zoya', 60), ('Dev', 50);")
+db.executescript(
+    "CREATE TABLE staff(name, salary); INSERT INTO staff VALUES ('Asha', 90), ('Ravi', 40), ('Zoya', 60), ('Dev', 50);"
+)
 print(db.execute("SELECT AVG(salary) FROM staff").fetchone())
-print(db.execute("SELECT name, salary FROM staff WHERE salary > (SELECT AVG(salary) FROM staff)").fetchall())
+print(
+    db.execute(
+        "SELECT name, salary FROM staff WHERE salary > (SELECT AVG(salary) FROM staff)"
+    ).fetchall()
+)
 ```
 
 ? What's the main advantage of a CTE?
@@ -208,14 +270,25 @@ A **correlated** subquery refers to the outer row; run naively it's executed onc
 
 ```run Who's under whom? And why does UNION (not UNION ALL) save you from a circle?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE staff(name, boss); INSERT INTO staff VALUES ('Rao', NULL), ('Asha', 'Rao'), ('Ravi', 'Rao'), ('Zoya', 'Asha'), ('Dev', 'Zoya');
-CREATE TABLE flight(a, b); INSERT INTO flight VALUES ('Pune', 'Delhi'), ('Delhi', 'Agra'), ('Agra', 'Pune');""")
+db.executescript("""CREATE TABLE staff(name, boss);
+INSERT INTO staff VALUES
+  ('Rao', NULL), ('Asha', 'Rao'), ('Ravi', 'Rao'), ('Zoya', 'Asha'),
+  ('Dev', 'Zoya');
+CREATE TABLE flight(a, b);
+INSERT INTO flight VALUES ('Pune', 'Delhi'), ('Delhi', 'Agra'), ('Agra', 'Pune');""")
 for row in db.execute("""WITH RECURSIVE t(name, depth, path) AS (
   SELECT name, 0, name FROM staff WHERE boss IS NULL
-  UNION ALL SELECT s.name, depth + 1, path || ' > ' || s.name FROM staff s JOIN t ON s.boss = t.name)
-SELECT depth, path FROM t ORDER BY path"""): print(row)
-print(db.execute("WITH RECURSIVE r(x) AS (SELECT 'Pune' UNION SELECT b FROM flight JOIN r ON a = x) SELECT group_concat(x) FROM r").fetchone())
+  UNION ALL SELECT s.name, depth + 1, path || ' > ' || s.name FROM staff s
+  JOIN t ON s.boss = t.name)
+SELECT depth, path FROM t ORDER BY path"""):
+    print(row)
+print(
+    db.execute(
+        "WITH RECURSIVE r(x) AS (SELECT 'Pune' UNION SELECT b FROM flight JOIN r ON a = x) SELECT group_concat(x) FROM r"
+    ).fetchone()
+)
 ```
 
 **Optimisation fence**: PostgreSQL before 12 always computed CTEs separately; now they're merged if used once. `MATERIALIZED` forces it: useful for an expensive step used several times.
@@ -247,9 +320,13 @@ FROM days;
 
 ```run Rank within each city: add PARTITION BY city
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("CREATE TABLE s(city, name, sold); INSERT INTO s VALUES ('Pune', 'Asha', 9), ('Pune', 'Ravi', 5), ('Agra', 'Zoya', 7);")
-for row in db.execute("SELECT city, name, RANK() OVER (ORDER BY sold DESC) FROM s"): print(row)
+db.executescript(
+    "CREATE TABLE s(city, name, sold); INSERT INTO s VALUES ('Pune', 'Asha', 9), ('Pune', 'Ravi', 5), ('Agra', 'Zoya', 7);"
+)
+for row in db.execute("SELECT city, name, RANK() OVER (ORDER BY sold DESC) FROM s"):
+    print(row)
 ```
 
 ? What does a window function do with the number of rows?
@@ -271,10 +348,16 @@ Rows in a streak share the value *day − row number*:
 
 ```run The longest streak of days with practice
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("CREATE TABLE p(who, day INT); INSERT INTO p VALUES ('Asha',1),('Asha',2),('Asha',3),('Asha',7),('Asha',8),('Ravi',2),('Ravi',4);")
-for row in db.execute("""WITH marked AS (SELECT who, day, day - ROW_NUMBER() OVER (PARTITION BY who ORDER BY day) AS island FROM p)
-SELECT who, MIN(day), MAX(day), COUNT(*) AS streak FROM marked GROUP BY who, island ORDER BY streak DESC, who"""): print(row)
+db.executescript(
+    "CREATE TABLE p(who, day INT); INSERT INTO p VALUES ('Asha',1),('Asha',2),('Asha',3),('Asha',7),('Asha',8),('Ravi',2),('Ravi',4);"
+)
+for row in db.execute("""WITH marked AS (SELECT who, day, day - ROW_NUMBER() OVER (PARTITION BY who
+  ORDER BY day) AS island FROM p)
+SELECT who, MIN(day), MAX(day), COUNT(*) AS streak FROM marked GROUP BY who,
+  island ORDER BY streak DESC, who"""):
+    print(row)
 ```
 
 **Sessions** by a gap in time: mark a new beginning with `CASE WHEN t − LAG(t) > 1800 THEN 1 ELSE 0 END`, then a running SUM gives the session's number.
@@ -314,15 +397,24 @@ Read across: how many stay? Read down: is it getting better? Here yes: 40 → 45
 
 ```run A cohort table in one query. Month 2 of the last cohort isn't 0 but unknown!
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE v(who, m INT); INSERT INTO v VALUES ('a',1),('a',2),('a',3),('b',1),('b',3),('c',1),('d',2),('d',3),('e',2),('f',3);""")
+db.executescript("""CREATE TABLE v(who, m INT);
+INSERT INTO v VALUES
+  ('a',1),('a',2),('a',3),('b',1),('b',3),('c',1),('d',2),('d',3),('e',2),('f',3);""")
 rows = db.execute("""WITH first AS (SELECT who, MIN(m) AS start FROM v GROUP BY who),
 size AS (SELECT start, COUNT(*) AS n FROM first GROUP BY start)
-SELECT f.start, v.m - f.start AS age, ROUND(100.0 * COUNT(DISTINCT v.who) / s.n) FROM v JOIN first f USING (who) JOIN size s ON s.start = f.start
+SELECT f.start, v.m - f.start AS age,
+  ROUND(100.0 * COUNT(DISTINCT v.who) / s.n) FROM v JOIN first f USING (who)
+  JOIN size s ON s.start = f.start
 GROUP BY 1, 2 ORDER BY 1, 2""").fetchall()
 for start in (1, 2, 3):
     got = {age: pct for s, age, pct in rows if s == start}
-    print("month", start, [got.get(age, 0) if start + age <= 3 else "?" for age in range(3)])
+    print(
+        "month",
+        start,
+        [got.get(age, 0) if start + age <= 3 else "?" for age in range(3)],
+    )
 ```
 
 **Censoring**: young cohorts haven't lived long enough. The Kaplan–Meier estimate S(t) = Π(1 − dᵢ/nᵢ) uses them correctly as far as they go.
@@ -348,7 +440,11 @@ A shop online: 1,000 look at a product, 300 put it into the basket, 100 pay. Whe
 steps = {"looked": 1000, "basket": 300, "address": 250, "paid": 100}
 before = None
 for name, people in steps.items():
-    print(f"{name:8}{people:5}", "" if before is None else f"{people / before:.0%}", "#" * (people // 25))
+    print(
+        f"{name:8}{people:5}",
+        "" if before is None else f"{people / before:.0%}",
+        "#" * (people // 25),
+    )
     before = people
 ```
 
@@ -363,14 +459,28 @@ A real funnel asks for *order* and a *time limit*: basket after looking, within 
 
 ```run Ravi paid before he looked (a bug in tracking). Does your funnel notice?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.executescript("""CREATE TABLE e(who, what, t INT); INSERT INTO e VALUES
-('Asha','look',1),('Asha','basket',2),('Asha','pay',4), ('Ravi','pay',1),('Ravi','look',5),('Zoya','look',1),('Zoya','basket',30),('Dev','look',2);""")
-print("without order:", db.execute("SELECT COUNT(DISTINCT CASE WHEN what='look' THEN who END), COUNT(DISTINCT CASE WHEN what='basket' THEN who END), COUNT(DISTINCT CASE WHEN what='pay' THEN who END) FROM e").fetchone())
-print("in order, 7 days:", db.execute("""WITH a AS (SELECT who, MIN(t) t FROM e WHERE what='look' GROUP BY who),
-b AS (SELECT a.who, MIN(e.t) t, a.t t0 FROM a JOIN e ON e.who=a.who AND what='basket' AND e.t>a.t AND e.t<=a.t+7 GROUP BY a.who, a.t),
-c AS (SELECT b.who FROM b JOIN e ON e.who=b.who AND what='pay' AND e.t>b.t AND e.t<=b.t0+7 GROUP BY b.who)
-SELECT (SELECT COUNT(*) FROM a), (SELECT COUNT(*) FROM b), (SELECT COUNT(*) FROM c)""").fetchone())
+db.executescript("""CREATE TABLE e(who, what, t INT);
+INSERT INTO e VALUES
+('Asha','look',1),('Asha','basket',2),('Asha','pay',4),
+  ('Ravi','pay',1),('Ravi','look',5),('Zoya','look',1),('Zoya','basket',30),('Dev','look',2);""")
+print(
+    "without order:",
+    db.execute(
+        "SELECT COUNT(DISTINCT CASE WHEN what='look' THEN who END), COUNT(DISTINCT CASE WHEN what='basket' THEN who END), COUNT(DISTINCT CASE WHEN what='pay' THEN who END) FROM e"
+    ).fetchone(),
+)
+print(
+    "in order, 7 days:",
+    db.execute("""WITH a AS (SELECT who, MIN(t) t FROM e WHERE what='look' GROUP BY who),
+b AS (SELECT a.who, MIN(e.t) t, a.t t0 FROM a
+  JOIN e ON e.who=a.who AND what='basket' AND e.t>a.t AND e.t<=a.t+7
+  GROUP BY a.who, a.t),
+c AS (SELECT b.who FROM b
+  JOIN e ON e.who=b.who AND what='pay' AND e.t>b.t AND e.t<=b.t0+7 GROUP BY b.who)
+SELECT (SELECT COUNT(*) FROM a), (SELECT COUNT(*) FROM b), (SELECT COUNT(*) FROM c)""").fetchone(),
+)
 ```
 
 **Ratios need care.** Clicks/views for each user isn't clicks/views in total. In an A/B test the unit of randomisation is the *user*; for a ratio of sums use the delta method:
@@ -393,12 +503,24 @@ Look for “Zoya” in a phone book: quick, since it's sorted by name. Look for 
 
 ```run Take away the index. What does the plan say then?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
 db.execute("CREATE TABLE people(id, name, city)")
-db.executemany("INSERT INTO people VALUES (?, ?, ?)", ((i, f"name{i}", "Pune") for i in range(1000)))
-print(db.execute("EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'").fetchone()[3])
+db.executemany(
+    "INSERT INTO people VALUES (?, ?, ?)",
+    ((i, f"name{i}", "Pune") for i in range(1000)),
+)
+print(
+    db.execute(
+        "EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'"
+    ).fetchone()[3]
+)
 db.execute("CREATE INDEX by_name ON people(name)")
-print(db.execute("EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'").fetchone()[3])
+print(
+    db.execute(
+        "EXPLAIN QUERY PLAN SELECT * FROM people WHERE name = 'name7'"
+    ).fetchone()[3]
+)
 ```
 
 ! An index costs something: each new row must be entered there as well. Don't put one on every column.
@@ -424,10 +546,22 @@ A **B⁺-tree** with a fan-out of some hundreds has 3 to 4 levels for a billion 
 
 ```run Order of the columns: which queries can use (city, age)?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
-db.execute("CREATE TABLE p(city, age, name)"); db.execute("CREATE INDEX i ON p(city, age)")
-for where in ("city = 'Pune'", "city = 'Pune' AND age > 30", "age > 30", "city > 'P' AND age = 30"):
-    print(f"{where:28}", db.execute(f"EXPLAIN QUERY PLAN SELECT * FROM p WHERE {where}").fetchone()[3])
+db.execute("CREATE TABLE p(city, age, name)")
+db.execute("CREATE INDEX i ON p(city, age)")
+for where in (
+    "city = 'Pune'",
+    "city = 'Pune' AND age > 30",
+    "age > 30",
+    "city > 'P' AND age = 30",
+):
+    print(
+        f"{where:28}",
+        db.execute(f"EXPLAIN QUERY PLAN SELECT * FROM p WHERE {where}").fetchone()[
+            3
+        ],
+    )
 ```
 
 **Reading `EXPLAIN ANALYZE`**: compare *estimated* with *actual* rows; a factor of 100 is the reason for a bad plan. Cause: columns that depend on each other (city and pin code), which the planner treats as independent. Remedy: extended statistics.
@@ -468,11 +602,20 @@ You can sum up in SQL, and in Python with pandas. Same thinking, other words:
 
 ```run The same join, two results
 import sqlite3, pandas as pd
-a = pd.DataFrame({"k": [1, None], "x": ["a", "b"]}); b = pd.DataFrame({"k": [1, None], "y": ["c", "d"]})
-db = sqlite3.connect(":memory:"); a.to_sql("a", db, index=False); b.to_sql("b", db, index=False)
+
+a = pd.DataFrame({"k": [1, None], "x": ["a", "b"]})
+b = pd.DataFrame({"k": [1, None], "y": ["c", "d"]})
+db = sqlite3.connect(":memory:")
+a.to_sql("a", db, index=False)
+b.to_sql("b", db, index=False)
 print("SQL rows:   ", len(pd.read_sql("SELECT * FROM a JOIN b ON a.k = b.k", db)))
 print("pandas rows:", len(a.merge(b, on="k")))
-print("groups:", len(pd.read_sql("SELECT k, COUNT(*) FROM a GROUP BY k", db)), "against", len(a.groupby("k").size()))
+print(
+    "groups:",
+    len(pd.read_sql("SELECT k, COUNT(*) FROM a GROUP BY k", db)),
+    "against",
+    len(a.groupby("k").size()),
+)
 ```
 
 `merge(…, validate="one_to_many")` stops at a broken key; `indicator=True` shows who found no partner. SQL has no such alarm: check with a count.
@@ -517,12 +660,25 @@ You write bills. Do you note the customer's address on *every* bill? Then he mov
 
 ```run Asha moved in March. To which city does the February order belong?
 import sqlite3
+
 db = sqlite3.connect(":memory:")
 db.executescript("""CREATE TABLE customer(id, city, valid_from, valid_to);
-INSERT INTO customer VALUES (1, 'Pune', '2026-01-01', '2026-03-01'), (1, 'Delhi', '2026-03-01', '9999-12-31');
-CREATE TABLE orders(customer, day, amount); INSERT INTO orders VALUES (1, '2026-02-10', 100), (1, '2026-04-02', 300);""")
-print("today's city:", db.execute("SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND valid_to = '9999-12-31' GROUP BY 1").fetchall())
-print("city of the day:", db.execute("SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND day >= valid_from AND day < valid_to GROUP BY 1").fetchall())
+INSERT INTO customer VALUES
+  (1, 'Pune', '2026-01-01', '2026-03-01'), (1, 'Delhi', '2026-03-01', '9999-12-31');
+CREATE TABLE orders(customer, day, amount);
+INSERT INTO orders VALUES (1, '2026-02-10', 100), (1, '2026-04-02', 300);""")
+print(
+    "today's city:",
+    db.execute(
+        "SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND valid_to = '9999-12-31' GROUP BY 1"
+    ).fetchall(),
+)
+print(
+    "city of the day:",
+    db.execute(
+        "SELECT city, SUM(amount) FROM orders JOIN customer c ON c.id = customer AND day >= valid_from AND day < valid_to GROUP BY 1"
+    ).fetchall(),
+)
 ```
 
 For machine learning the second is the only right one: features as they were *at that moment*, or the future leaks in.

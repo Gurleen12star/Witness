@@ -35,13 +35,26 @@ Why not simply ask the shop's database directly? Because it's busy selling. If y
 | Events | Rich in meaning | Nobody can prove completeness |
 
 ```run Loading by updated_at: which changes slip through?
-source = {1: ("Asha", 10), 2: ("Ravi", 12), 3: ("Zoya", 14)}; copy, mark = {}, 0
+source = {1: ("Asha", 10), 2: ("Ravi", 12), 3: ("Zoya", 14)}
+copy, mark = {}, 0
+
 def sync():
     global mark
-    new = {k: v for k, v in source.items() if v[1] > mark}; copy.update(new); mark = max([mark] + [v[1] for v in new.values()]); return sorted(new)
+    new = {k: v for k, v in source.items() if v[1] > mark}
+    copy.update(new)
+    mark = max([mark] + [v[1] for v in new.values()])
+    return sorted(new)
+
 print("first load:", sync())
-source[1] = ("Asha K", 20); del source[2]; source[4] = ("Dev", 14)             # changed, deleted, and one that was committed late with an older time
-print("second load:", sync(), "| copy has", sorted(copy), "| truth is", sorted(source))
+source[1] = ("Asha K", 20)
+del source[2]
+source[4] = (
+    "Dev",
+    14,
+)  # changed, deleted, and one that was committed late with an older time
+print(
+    "second load:", sync(), "| copy has", sorted(copy), "| truth is", sorted(source)
+)
 ```
 
 Remedies: an overlap window + merge by key, CDC, a weekly full comparison of counts and sums.
@@ -63,9 +76,10 @@ A good job can run as often as you like, and the result stays the same. Like a l
 ```run Run it a third time. Which store is still right?
 bills = [("b1", 100), ("b2", 250)]
 adding, replacing = [], {}
-for night in range(2):                       # the job runs twice by mistake
-    adding += bills                          # simply append
-    for number, amount in bills: replacing[number] = amount     # overwrite by number
+for night in range(2):  # the job runs twice by mistake
+    adding += bills  # simply append
+    for number, amount in bills:
+        replacing[number] = amount  # overwrite by number
 print("append:", sum(amount for _, amount in adding))
 print("replace:", sum(replacing.values()))
 ```
@@ -95,9 +109,18 @@ A pure function of its *time interval*: output(day) = f(input(day)). Then a back
 
 ```run Late data: how long must you wait to be 99% complete?
 import numpy as np
-rng = np.random.default_rng(0); n = 200_000
-event = rng.uniform(0, 24, n); delay = np.where(rng.uniform(size=n) < .97, rng.exponential(.05, n), rng.exponential(10, n)); arrival = event + delay       # hours; 3% of the phones were offline
-for wait in (0, 1, 6, 24, 48): print(f"closing {wait:2} h after midnight: {(arrival <= 24 + wait).mean():.2%} there")
+
+rng = np.random.default_rng(0)
+n = 200_000
+event = rng.uniform(0, 24, n)
+delay = np.where(
+    rng.uniform(size=n) < 0.97, rng.exponential(0.05, n), rng.exponential(10, n)
+)
+arrival = event + delay  # hours; 3% of the phones were offline
+for wait in (0, 1, 6, 24, 48):
+    print(
+        f"closing {wait:2} h after midnight: {(arrival <= 24 + wait).mean():.2%} there"
+    )
 ```
 
 So close early *and* recompute the last three days each night.
@@ -148,9 +171,17 @@ Store numerator and denominator, sketches (HLL) for distinct counts.
 
 ```run Distinct customers can't be added up. The error grows with the months
 import numpy as np
-rng = np.random.default_rng(0); customers = 5000; p = rng.beta(.6, 2, customers)          # some come often, some seldom
+
+rng = np.random.default_rng(0)
+customers = 5000
+p = rng.beta(0.6, 2, customers)  # some come often, some seldom
 visits = rng.uniform(size=(12, customers)) < p
-print("sum of the monthly numbers:", int(visits.sum()), "| real customers in the year:", int(visits.any(0).sum()))
+print(
+    "sum of the monthly numbers:",
+    int(visits.sum()),
+    "| real customers in the year:",
+    int(visits.any(0).sum()),
+)
 ```
 
 **Kinds of facts**: transaction, periodic snapshot (stock each night), accumulating snapshot (an order with columns for each step; good for lead times), factless (who was present).
@@ -178,14 +209,23 @@ A king had a taster: nothing reached the table untested. Data needs one, too. Fo
 | Fresh | The newest row is from yesterday |
 
 ```run Which three rows would you not let through? Add a test for the city
-rows = [{"id": 1, "age": 19, "city": "Pune"}, {"id": 2, "age": 190, "city": "Delhi"}, {"id": 2, "age": 25, "city": "Agra"}, {"id": 4, "age": None, "city": "Pune"}]
+rows = [
+    {"id": 1, "age": 19, "city": "Pune"},
+    {"id": 2, "age": 190, "city": "Delhi"},
+    {"id": 2, "age": 25, "city": "Agra"},
+    {"id": 4, "age": None, "city": "Pune"},
+]
 seen = set()
 for row in rows:
     problems = []
-    if row["id"] in seen: problems.append("double number")
-    if row["age"] is None: problems.append("age missing")
-    elif not 0 <= row["age"] <= 120: problems.append("impossible age")
-    seen.add(row["id"]); print(row["id"], problems or "ok")
+    if row["id"] in seen:
+        problems.append("double number")
+    if row["age"] is None:
+        problems.append("age missing")
+    elif not 0 <= row["age"] <= 120:
+        problems.append("impossible age")
+    seen.add(row["id"])
+    print(row["id"], problems or "ok")
 ```
 
 ```diagram What to do with bad rows?
@@ -207,12 +247,25 @@ for row in rows:
 
 ```run Expected row counts: a fixed limit, or one that knows the weekday?
 import numpy as np
-rng = np.random.default_rng(0); week = np.array([100, 98, 101, 103, 120, 60, 40]); days = 70
-rows = week[np.arange(days) % 7] * rng.normal(1, .03, days) * 1000; rows[64] *= .6                  # day 64 is a Tuesday with lost data
+
+rng = np.random.default_rng(0)
+week = np.array([100, 98, 101, 103, 120, 60, 40])
+days = 70
+rows = week[np.arange(days) % 7] * rng.normal(1, 0.03, days) * 1000
+rows[64] *= 0.6  # day 64 is a Tuesday with lost data
 fixed = np.abs(rows - rows[:56].mean()) > 3 * rows[:56].std()
 by_day = np.zeros(days, bool)
-for d in range(28, days): past = rows[d % 7:d:7]; by_day[d] = abs(rows[d] - np.median(past)) > 5 * 1.4826 * np.median(np.abs(past - np.median(past))) + .06 * np.median(past)
-print("fixed limit rings on days", np.where(fixed)[0], "| by weekday on", np.where(by_day)[0])
+for d in range(28, days):
+    past = rows[d % 7 : d : 7]
+    by_day[d] = abs(rows[d] - np.median(past)) > 5 * 1.4826 * np.median(
+        np.abs(past - np.median(past))
+    ) + 0.06 * np.median(past)
+print(
+    "fixed limit rings on days",
+    np.where(fixed)[0],
+    "| by weekday on",
+    np.where(by_day)[0],
+)
 ```
 
 | Dimension | Test |
@@ -265,12 +318,29 @@ A run with `data_interval` [Monday 0:00, Tuesday 0:00) starts *after* Tuesday 0:
 **Asset-based** (Dagster, Airflow assets, dbt): one declares *what* should exist and from what; the run follows from it. Then “is this table fresh?” is a question the system can answer.
 
 ```run Critical path: which task should you make faster to be ready earlier?
-tasks = {"sales": (40, []), "weather": (5, []), "clean": (25, ["sales"]), "features": (30, ["clean", "weather"]), "report": (10, ["clean"]), "train": (60, ["features"])}
+tasks = {
+    "sales": (40, []),
+    "weather": (5, []),
+    "clean": (25, ["sales"]),
+    "features": (30, ["clean", "weather"]),
+    "report": (10, ["clean"]),
+    "train": (60, ["features"]),
+}
 end = {}
-def finish(t): d, needs = tasks[t]; end[t] = end.get(t) or d + max((finish(n) for n in needs), default=0); return end[t]
-total = max(finish(t) for t in tasks); late = {}
-for t in sorted(tasks, key=lambda t: -end[t]): late[t] = min((late[u] - tasks[u][0] for u in tasks if t in tasks[u][1]), default=total)
-print("ready after", total, "min"); print({t: f"slack {late[t] - end[t]}" for t in tasks})
+
+def finish(t):
+    d, needs = tasks[t]
+    end[t] = end.get(t) or d + max((finish(n) for n in needs), default=0)
+    return end[t]
+
+total = max(finish(t) for t in tasks)
+late = {}
+for t in sorted(tasks, key=lambda t: -end[t]):
+    late[t] = min(
+        (late[u] - tasks[u][0] for u in tasks if t in tasks[u][1]), default=total
+    )
+print("ready after", total, "min")
+print({t: f"slack {late[t] - end[t]}" for t in tasks})
 ```
 
 Slack 0 = critical path. Halving “weather” or “report” brings nothing.
@@ -340,17 +410,43 @@ An incremental model must give the *same* as a full rebuild. Test that:
 
 ```run Incremental against full: when do they drift apart?
 import random
-random.seed(0); events, t = [], 0
-for i in range(3000): t += random.random(); events.append((i, t + (random.expovariate(1 / 40) if random.random() < .05 else 0), random.randint(1, 9)))       # some arrive late
+
+random.seed(0)
+events, t = [], 0
+for i in range(3000):
+    t += random.random()
+    events.append(
+        (
+            i,
+            t + (random.expovariate(1 / 40) if random.random() < 0.05 else 0),
+            random.randint(1, 9),
+        )
+    )  # some arrive late
+
 def build(overlap, by):
     table, mark = {}, -1
     for now in range(100, 1700, 100):
         for i, loaded, v in events:
-            stamp = loaded if by == "loaded" else i / 2                             # event time instead of loading time
-            if loaded <= now and stamp > mark - overlap: table[i] = v
-        mark = max((l if by == "loaded" else i / 2) for i, l, v in events if i in table)
+            stamp = (
+                loaded if by == "loaded" else i / 2
+            )  # event time instead of loading time
+            if loaded <= now and stamp > mark - overlap:
+                table[i] = v
+        mark = max(
+            (l if by == "loaded" else i / 2) for i, l, v in events if i in table
+        )
     return sum(table.values())
-print("full:", sum(v for _, l, v in events if l <= 1600), "| by loading time:", build(0, "loaded"), "| by event time:", build(0, "event"), "| by event time, overlap 150:", build(150, "event"))
+
+print(
+    "full:",
+    sum(v for _, l, v in events if l <= 1600),
+    "| by loading time:",
+    build(0, "loaded"),
+    "| by event time:",
+    build(0, "event"),
+    "| by event time, overlap 150:",
+    build(150, "event"),
+)
 ```
 
 **CI**: build only changed models and their children (`state:modified+`), with `--defer` against production data; compare old and new (`audit_helper`, data diff) and put the difference into the pull request.
@@ -392,13 +488,30 @@ Narrow transformations (filter, map) run in one stage; wide ones (groupBy, join)
 ```run A skewed join: which remedy brings the slowest task down?
 import random
 from collections import Counter
-random.seed(0); keys = ["big"] * 400_000 + [f"k{random.randrange(5000)}" for _ in range(600_000)]; P = 100
-load = Counter(hash(("s", k)) % P for k in keys); print("plain hash:        slowest task", max(load.values()), "rows, mean", len(keys) // P)
-salted = Counter(hash((k, i % 40 if k == "big" else 0)) % P for i, k in enumerate(keys)); print("salt of 40 on “big”: slowest task", max(salted.values()))
+
+random.seed(0)
+keys = ["big"] * 400_000 + [f"k{random.randrange(5000)}" for _ in range(600_000)]
+P = 100
+load = Counter(hash(("s", k)) % P for k in keys)
+print(
+    "plain hash:        slowest task",
+    max(load.values()),
+    "rows, mean",
+    len(keys) // P,
+)
+salted = Counter(
+    hash((k, i % 40 if k == "big" else 0)) % P for i, k in enumerate(keys)
+)
+print("salt of 40 on “big”: slowest task", max(salted.values()))
 partial = Counter()
-for p in range(P):                                                                   # sum up on each input partition first
-    for k in set(keys[p::P]): partial[hash(("s", k)) % P] += 1
-print("map-side combine:  slowest task", max(partial.values()), "(only for sums, not for joins)")
+for p in range(P):  # sum up on each input partition first
+    for k in set(keys[p::P]):
+        partial[hash(("s", k)) % P] += 1
+print(
+    "map-side combine:  slowest task",
+    max(partial.values()),
+    "(only for sums, not for joins)",
+)
 ```
 
 | Lever | |
@@ -457,17 +570,38 @@ Order holds only *within a partition*; the key decides (hash(key) mod partitions
 
 ```run Event time and watermark: how much is counted wrongly if you don't wait?
 import random
-random.seed(0); events = []
-for i in range(20000): t = i * .1; events.append((t, t + (random.expovariate(1 / 3) if random.random() < .9 else random.expovariate(1 / 60))))     # (happened, arrived), seconds
-events.sort(key=lambda e: e[1]); true = {}
-for t, _ in events: true[int(t // 60)] = true.get(int(t // 60), 0) + 1
+
+random.seed(0)
+events = []
+for i in range(20000):
+    t = i * 0.1
+    events.append(
+        (
+            t,
+            t
+            + (
+                random.expovariate(1 / 3)
+                if random.random() < 0.9
+                else random.expovariate(1 / 60)
+            ),
+        )
+    )  # (happened, arrived), seconds
+events.sort(key=lambda e: e[1])
+true = {}
+for t, _ in events:
+    true[int(t // 60)] = true.get(int(t // 60), 0) + 1
 for wait in (0, 10, 60, 300):
     seen, late, newest = {}, 0, 0
     for t, a in events:
-        newest = max(newest, t); w = int(t // 60)
-        if (w + 1) * 60 <= newest - wait: late += 1                                   # window already closed
-        else: seen[w] = seen.get(w, 0) + 1
-    print(f"wait {wait:3} s: {late / len(events):6.2%} too late, result {wait} s later")
+        newest = max(newest, t)
+        w = int(t // 60)
+        if (w + 1) * 60 <= newest - wait:
+            late += 1  # window already closed
+        else:
+            seen[w] = seen.get(w, 0) + 1
+    print(
+        f"wait {wait:3} s: {late / len(events):6.2%} too late, result {wait} s later"
+    )
 ```
 
 Watermark = “I believe nothing older than T will still come”. Late ones: drop, correct (retract), or a side output.
@@ -513,12 +647,30 @@ You want to learn from 3 March. So you need the clue *as it was on 3 March*, not
 
 ```run Sliding 7-day sums for many customers: from scratch, or by adding and taking away?
 import numpy as np
-rng = np.random.default_rng(0); days, people = 60, 2000; x = rng.poisson(.3, (days, people)).astype(float)
-c = np.vstack([np.zeros(people), x.cumsum(0)]); fast = np.array([c[d] - c[max(0, d - 7)] for d in range(days)])            # up to yesterday
-slow = np.array([x[max(0, d - 7):d].sum(0) for d in range(days)])
-print("the same:", np.allclose(fast, slow), "| cells touched:", days * people * 2, "instead of", days * people * 7)
-leak = np.array([x[max(0, d - 6):d + 1].sum(0) for d in range(days)])                                                     # contains today
-print("correlation with today's orders: until yesterday", round(np.corrcoef(fast[10:].ravel(), x[10:].ravel())[0, 1], 2), "| with today inside", round(np.corrcoef(leak[10:].ravel(), x[10:].ravel())[0, 1], 2))
+
+rng = np.random.default_rng(0)
+days, people = 60, 2000
+x = rng.poisson(0.3, (days, people)).astype(float)
+c = np.vstack([np.zeros(people), x.cumsum(0)])
+fast = np.array([c[d] - c[max(0, d - 7)] for d in range(days)])  # up to yesterday
+slow = np.array([x[max(0, d - 7) : d].sum(0) for d in range(days)])
+print(
+    "the same:",
+    np.allclose(fast, slow),
+    "| cells touched:",
+    days * people * 2,
+    "instead of",
+    days * people * 7,
+)
+leak = np.array(
+    [x[max(0, d - 6) : d + 1].sum(0) for d in range(days)]
+)  # contains today
+print(
+    "correlation with today's orders: until yesterday",
+    round(np.corrcoef(fast[10:].ravel(), x[10:].ravel())[0, 1], 2),
+    "| with today inside",
+    round(np.corrcoef(leak[10:].ravel(), x[10:].ravel())[0, 1], 2),
+)
 ```
 
 **Backfill a new feature**: compute it for the past *with the logic of that time*, `known_at` included. If the source only keeps the newest state (customer's address), history is lost: begin with snapshots today.
@@ -566,15 +718,30 @@ Treat the index as a *derived table*: index = f(documents, parser version, chunk
 
 ```run Only do what changed: one sentence altered, one document deleted
 import hashlib
+
 h = lambda *p: hashlib.sha256("|".join(map(str, p)).encode()).hexdigest()[:8]
+
 def plan(docs, index, version):
-    want = {h(version, name, i, part): (name, i) for name, text in docs.items() for i, part in enumerate(text.split("\n\n"))}
+    want = {
+        h(version, name, i, part): (name, i)
+        for name, text in docs.items()
+        for i, part in enumerate(text.split("\n\n"))
+    }
     return want, len(want.keys() - index.keys()), len(index.keys() - want.keys())
+
 docs = {"leave.md": "Rule A\n\nRule B\n\nRule C", "travel.md": "Trains\n\nPlanes"}
-index, add, drop = plan(docs, {}, "v1"); print("first time: embed", add)
-docs["leave.md"] = "Rule A\n\nRule B2\n\nRule C"; del docs["travel.md"]
-new, add, drop = plan(docs, index, "v1"); print("after changes: embed", add, "| delete", drop); index = new
-print("new embedding model: embed", plan(docs, index, "v2")[1], "(build beside it, then swap)")
+index, add, drop = plan(docs, {}, "v1")
+print("first time: embed", add)
+docs["leave.md"] = "Rule A\n\nRule B2\n\nRule C"
+del docs["travel.md"]
+new, add, drop = plan(docs, index, "v1")
+print("after changes: embed", add, "| delete", drop)
+index = new
+print(
+    "new embedding model: embed",
+    plan(docs, index, "v2")[1],
+    "(build beside it, then swap)",
+)
 ```
 
 | Step | Practice |

@@ -51,16 +51,28 @@ print(two_sum([3, 3], 6))
 
 ```run Pieces with sum k, also with negative numbers. Check against brute force
 import random
+
 def count(a, k):
     seen, total, out = {0: 1}, 0, 0
-    for x in a: total += x; out += seen.get(total - k, 0); seen[total] = seen.get(total, 0) + 1
+    for x in a:
+        total += x
+        out += seen.get(total - k, 0)
+        seen[total] = seen.get(total, 0) + 1
     return out
-slow = lambda a, k: sum(sum(a[i:j]) == k for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+
+slow = lambda a, k: sum(
+    sum(a[i:j]) == k for i in range(len(a)) for j in range(i + 1, len(a) + 1)
+)
 random.seed(0)
 for _ in range(3000):
-    a = [random.randint(-3, 3) for _ in range(random.randint(0, 9))]; k = random.randint(-4, 4)
+    a = [random.randint(-3, 3) for _ in range(random.randint(0, 9))]
+    k = random.randint(-4, 4)
     assert count(a, k) == slow(a, k), (a, k)
-print("3,000 random tests passed;", count([1, -1, 0, 3], 0), "pieces of [1, -1, 0, 3] sum to 0")
+print(
+    "3,000 random tests passed;",
+    count([1, -1, 0, 3], 0),
+    "pieces of [1, -1, 0, 3] sum to 0",
+)
 ```
 
 Random tests against brute force find more than any thinking: 20 seconds in an interview if you're allowed to run code.
@@ -82,6 +94,7 @@ AI roles live on text: read a log, pull a number out of an answer, cut a documen
 
 ```run Find the names, too: a word that follows “user=”
 import re
+
 line = "2026-12-25 10:31 ERROR user=asha took 350 ms"
 print(line.split()[2])
 print(int(re.search(r"(\d+) ms", line)[1]))
@@ -111,22 +124,39 @@ Regular expressions recognise regular languages: no nested brackets, thus no com
 
 ```run Find the first complete JSON object in any text, in one pass
 import json
+
 def first_json(text):
-    start = depth = 0; inside = escaped = False
+    start = depth = 0
+    inside = escaped = False
     for i, c in enumerate(text):
         if depth == 0:
-            if c == "{": start, depth = i, 1
-        elif escaped: escaped = False
-        elif inside: escaped = c == "\\"; inside = c != '"'
-        elif c == '"': inside = True
-        elif c == "{": depth += 1
+            if c == "{":
+                start, depth = i, 1
+        elif escaped:
+            escaped = False
+        elif inside:
+            escaped = c == "\\"
+            inside = c != '"'
+        elif c == '"':
+            inside = True
+        elif c == "{":
+            depth += 1
         elif c == "}":
             depth -= 1
             if depth == 0:
-                try: return json.loads(text[start:i + 1])
-                except json.JSONDecodeError: pass
+                try:
+                    return json.loads(text[start : i + 1])
+                except json.JSONDecodeError:
+                    pass
     return "nothing complete"
-print(first_json('Sure! Here it is:\n{"say": "a } inside \\" quotes", "n": {"x": 1}}\nDone.')); print(first_json('{"cut off": [1, 2')); print(first_json('{oops} then {"ok": true}'))
+
+print(
+    first_json(
+        'Sure! Here it is:\n{"say": "a } inside \\" quotes", "n": {"x": 1}}\nDone.'
+    )
+)
+print(first_json('{"cut off": [1, 2'))
+print(first_json('{oops} then {"ok": true}'))
 ```
 
 **Streams**: a token may end in the middle of a character, a tag or a stop word. Hold back the longest suffix that could still *become* the stop word (KMP failure function), and give out the rest.
@@ -158,7 +188,7 @@ b = a
 c = a[:]
 b.append(4)
 print(a, c)
-x = (1)
+x = 1
 y = (1,)
 print(type(x).__name__, type(y).__name__)
 print([i for i in range(5) if i % 2])
@@ -188,15 +218,22 @@ Take a sheet, draw a box for each variable, an arrow to each list. Go line by li
 
 ```run Seven lines that people quarrel about. Explain each with a rule
 t = ([1, 2], 3)
-try: t[0] += [9]
-except TypeError as e: print("error, and yet:", t)
+try:
+    t[0] += [9]
+except TypeError as e:
+    print("error, and yet:", t)
 print(False == False in [False], True + True, round(2.5), round(3.5))
+
 def f():
-    try: return "try"
-    finally: return "finally"
+    try:
+        return "try"
+    finally:
+        return "finally"
+
 print(f(), sum([[1], [2]], []), {True: "a", 1: "b", 1.0: "c"})
-g = (x for x in [1, 2, 3]); print(2 in g, list(g))
-print("a" "b" + "c", [*range(3)][-1:], (lambda *a, **k: (a, k))(1, z=2))
+g = (x for x in [1, 2, 3])
+print(2 in g, list(g))
+print("ab" + "c", [*range(3)][-1:], (lambda *a, **k: (a, k))(1, z=2))
 ```
 
 `t[0] += [9]` first changes the list, then tries to assign to the tuple: both happen. Rounding goes to the *even* number (banker's rounding). `False == False in [False]` means `(False == False) and (False in [False])`.
@@ -224,7 +261,14 @@ Data rounds nearly always bring the same kind: a small table, and then “the be
 
 ```run Now the second best in each team
 import pandas as pd
-df = pd.DataFrame({"name": ["Asha", "Ravi", "Zoya", "Dev"], "team": ["A", "A", "B", "B"], "salary": [90, 70, 60, 80]})
+
+df = pd.DataFrame(
+    {
+        "name": ["Asha", "Ravi", "Zoya", "Dev"],
+        "team": ["A", "A", "B", "B"],
+        "salary": [90, 70, 60, 80],
+    }
+)
 print(df.loc[df.groupby("team")["salary"].idxmax()])
 df["place"] = df.groupby("team")["salary"].rank(ascending=False)
 print(df)
@@ -255,12 +299,21 @@ print(df)
 
 ```run Most rooms in use at once: SQL and Python must agree
 import sqlite3
+
 rows = [(9, 11), (10, 12), (11, 13), (10, 10.5), (12, 14)]
-db = sqlite3.connect(":memory:"); db.execute("CREATE TABLE b(s, e)"); db.executemany("INSERT INTO b VALUES (?, ?)", rows)
-print("SQL:", db.execute("""WITH ev AS (SELECT s AS t, 1 AS d FROM b UNION ALL SELECT e, -1 FROM b)
-SELECT MAX(n) FROM (SELECT SUM(d) OVER (ORDER BY t, d ROWS UNBOUNDED PRECEDING) AS n FROM ev)""").fetchone()[0])
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE b(s, e)")
+db.executemany("INSERT INTO b VALUES (?, ?)", rows)
+print(
+    "SQL:",
+    db.execute("""WITH ev AS (SELECT s AS t, 1 AS d FROM b UNION ALL SELECT e, -1 FROM b)
+SELECT MAX(n) FROM (SELECT SUM(d) OVER (ORDER BY t,
+  d ROWS UNBOUNDED PRECEDING) AS n FROM ev)""").fetchone()[0],
+)
 now = best = 0
-for t, d in sorted([(s, 1) for s, _ in rows] + [(e, -1) for _, e in rows]): now += d; best = max(best, now)
+for t, d in sorted([(s, 1) for s, _ in rows] + [(e, -1) for _, e in rows]):
+    now += d
+    best = max(best, now)
 print("Python:", best)
 ```
 
@@ -286,6 +339,7 @@ The order `t, d` puts −1 before +1: whoever leaves at 11 frees the room for 11
 
 ```run k-NN in five lines. Write it from memory tomorrow
 import numpy as np
+
 def knn(X, y, new, k=3):
     distance = ((X - new) ** 2).sum(axis=1)
     nearest = np.argsort(distance)[:k]
@@ -313,19 +367,41 @@ While writing say the *shapes* aloud: “X is 5 by 2, new is 2, the difference 5
 
 ```run k-means++ with everything an interviewer asks for afterwards
 import numpy as np
-def dist2(X, C): return np.maximum((X ** 2).sum(1)[:, None] - 2 * X @ C.T + (C ** 2).sum(1), 0)
+
+def dist2(X, C):
+    return np.maximum((X**2).sum(1)[:, None] - 2 * X @ C.T + (C**2).sum(1), 0)
+
 def kmeans(X, k, rng, rounds=100):
     C = X[[rng.integers(len(X))]]
-    for _ in range(k - 1): d = dist2(X, C).min(1); C = np.vstack([C, X[rng.choice(len(X), p=d / d.sum())]])        # far away = likely
+    for _ in range(k - 1):
+        d = dist2(X, C).min(1)
+        C = np.vstack(
+            [C, X[rng.choice(len(X), p=d / d.sum())]]
+        )  # far away = likely
     last = np.inf
     for _ in range(rounds):
-        D = dist2(X, C); a = D.argmin(1); loss = D[np.arange(len(X)), a].sum(); assert loss <= last * (1 + 1e-9)                 # must never rise
-        if last - loss < 1e-9 * max(loss, 1e-12): break
+        D = dist2(X, C)
+        a = D.argmin(1)
+        loss = D[np.arange(len(X)), a].sum()
+        assert loss <= last * (1 + 1e-9)  # must never rise
+        if last - loss < 1e-9 * max(loss, 1e-12):
+            break
         last = loss
-        for j in range(k): m = a == j; C[j] = X[m].mean(0) if m.any() else X[D.min(1).argmax()]                           # empty cluster: take the farthest
+        for j in range(k):
+            m = a == j
+            C[j] = (
+                X[m].mean(0) if m.any() else X[D.min(1).argmax()]
+            )  # empty cluster: take the farthest
     return a, loss
-rng = np.random.default_rng(0); X = np.vstack([rng.normal(c, .5, (100, 2)) for c in ((0, 0), (5, 0), (0, 5), (5, 5))])
-print("losses of five starts:", [round(float(kmeans(X, 4, np.random.default_rng(s))[1]), 1) for s in range(5)])
+
+rng = np.random.default_rng(0)
+X = np.vstack(
+    [rng.normal(c, 0.5, (100, 2)) for c in ((0, 0), (5, 0), (0, 5), (5, 5))]
+)
+print(
+    "losses of five starts:",
+    [round(float(kmeans(X, 4, np.random.default_rng(s))[1]), 1) for s in range(5)],
+)
 ```
 
 Even with careful starts, one of the five got stuck. So run it several times and keep the smallest loss. (If all points are equal, `d.sum()` is 0: say it.)
@@ -356,12 +432,14 @@ Even with careful starts, one of the five got stuck. So run it several times and
 
 ```run One neuron learns “or”. Then try “and”: only y changes
 import numpy as np
-X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); y = np.array([0, 1, 1, 1])
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([0, 1, 1, 1])
 w, b = np.zeros(2), 0.0
 for step in range(2000):
-    guess = 1 / (1 + np.exp(-(X @ w + b)))        # forward
-    error = guess - y                              # compare
-    w -= 0.5 * X.T @ error / 4                     # backward and correct
+    guess = 1 / (1 + np.exp(-(X @ w + b)))  # forward
+    error = guess - y  # compare
+    w -= 0.5 * X.T @ error / 4  # backward and correct
     b -= 0.5 * error.mean()
 print(guess.round(2))
 ```
@@ -387,19 +465,47 @@ Asked most often: attention with a mask, LayerNorm/BatchNorm, dropout (inverted)
 
 ```run Attention with padding and causal mask, and four tests that prove it
 import numpy as np
-def softmax(s): e = np.exp(s - s.max(-1, keepdims=True)); return e / e.sum(-1, keepdims=True)
+
+def softmax(s):
+    e = np.exp(s - s.max(-1, keepdims=True))
+    return e / e.sum(-1, keepdims=True)
+
 def attention(q, k, v, pad=None, causal=False):
     """q (B,Tq,d), k and v (B,Tk,d), pad (B,Tk): True = real token"""
-    s = q @ k.transpose(0, 2, 1) / q.shape[-1] ** .5; ok = np.ones(s.shape, bool)
-    if causal: ok &= np.tril(np.ones(s.shape[-2:], bool))
-    if pad is not None: ok &= pad[:, None, :]
+    s = q @ k.transpose(0, 2, 1) / q.shape[-1] ** 0.5
+    ok = np.ones(s.shape, bool)
+    if causal:
+        ok &= np.tril(np.ones(s.shape[-2:], bool))
+    if pad is not None:
+        ok &= pad[:, None, :]
     return softmax(np.where(ok, s, -1e30)) @ v, ok
-rng = np.random.default_rng(0); x = rng.normal(size=(2, 5, 8)); pad = np.array([[1, 1, 1, 0, 0], [1] * 5], bool)
-out, _ = attention(x, x, x, pad, True); y = x.copy(); y[0, 3:] = 99; z = x.copy(); z[:, 4] = 7
-print("padding can't be seen:", np.allclose(attention(y, y, y, pad, True)[0][0, :3], out[0, :3]))
-print("the future can't be seen:", np.allclose(attention(z, z, z, pad, True)[0][:, :4], out[:, :4]))
-print("one alone = in the batch:", np.allclose(attention(x[:1, :3], x[:1, :3], x[:1, :3], None, True)[0], out[:1, :3]))
-print("uniform if all keys equal:", np.allclose(attention(x, np.ones_like(x), x)[0], x.mean(1, keepdims=True)))
+
+rng = np.random.default_rng(0)
+x = rng.normal(size=(2, 5, 8))
+pad = np.array([[1, 1, 1, 0, 0], [1] * 5], bool)
+out, _ = attention(x, x, x, pad, True)
+y = x.copy()
+y[0, 3:] = 99
+z = x.copy()
+z[:, 4] = 7
+print(
+    "padding can't be seen:",
+    np.allclose(attention(y, y, y, pad, True)[0][0, :3], out[0, :3]),
+)
+print(
+    "the future can't be seen:",
+    np.allclose(attention(z, z, z, pad, True)[0][:, :4], out[:, :4]),
+)
+print(
+    "one alone = in the batch:",
+    np.allclose(
+        attention(x[:1, :3], x[:1, :3], x[:1, :3], None, True)[0], out[:1, :3]
+    ),
+)
+print(
+    "uniform if all keys equal:",
+    np.allclose(attention(x, np.ones_like(x), x)[0], x.mean(1, keepdims=True)),
+)
 ```
 
 | Trap | |
@@ -451,16 +557,47 @@ What must the *first* loss be? With 10 classes and no knowledge: ln 10 = 2.3. If
 
 ```run Which bug has which fingerprint? The same net, five ways to break it
 import numpy as np
+
 def train(bug, steps=300):
-    rng = np.random.default_rng(0); X = rng.normal(size=(400, 10)); y = (X[:, :5] @ rng.normal(size=(5, 4))).argmax(1); W1, W2 = rng.normal(0, .3, (10, 32)), rng.normal(0, .3 if bug != "init" else 6, (32, 4)); hist = []; G = [0, 0]
-    if bug == "labels": y = rng.permutation(y)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(400, 10))
+    y = (X[:, :5] @ rng.normal(size=(5, 4))).argmax(1)
+    W1, W2 = (
+        rng.normal(0, 0.3, (10, 32)),
+        rng.normal(0, 0.3 if bug != "init" else 6, (32, 4)),
+    )
+    hist = []
+    G = [0, 0]
+    if bug == "labels":
+        y = rng.permutation(y)
     for _ in range(steps):
-        i = rng.integers(0, 400, 64); h = np.maximum(X[i] @ W1, 0); z = h @ W2; s = lambda v: np.exp(v - v.max(1, keepdims=True)) / np.exp(v - v.max(1, keepdims=True)).sum(1, keepdims=True); p = s(z); q = s(p) if bug == "softmax twice" else p
-        hist.append(-np.log(q[np.arange(64), y[i]] + 1e-12).mean()); e = q.copy(); e[np.arange(64), y[i]] -= 1; e /= 64
-        if bug == "softmax twice": e = p * (e - (p * e).sum(1, keepdims=True))
-        g2 = h.T @ e; g1 = X[i].T @ ((e @ W2.T) * (h > 0)); G = [G[0] + g1, G[1] + g2] if bug == "no zero_grad" else [g1, g2]; W1 -= .5 * G[0]; W2 -= .5 * G[1]
+        i = rng.integers(0, 400, 64)
+        h = np.maximum(X[i] @ W1, 0)
+        z = h @ W2
+        s = lambda v: (
+            np.exp(v - v.max(1, keepdims=True))
+            / np.exp(v - v.max(1, keepdims=True)).sum(1, keepdims=True)
+        )
+        p = s(z)
+        q = s(p) if bug == "softmax twice" else p
+        hist.append(-np.log(q[np.arange(64), y[i]] + 1e-12).mean())
+        e = q.copy()
+        e[np.arange(64), y[i]] -= 1
+        e /= 64
+        if bug == "softmax twice":
+            e = p * (e - (p * e).sum(1, keepdims=True))
+        g2 = h.T @ e
+        g1 = X[i].T @ ((e @ W2.T) * (h > 0))
+        G = [G[0] + g1, G[1] + g2] if bug == "no zero_grad" else [g1, g2]
+        W1 -= 0.5 * G[0]
+        W2 -= 0.5 * G[1]
     return hist
-for bug in ("none", "init", "labels", "softmax twice", "no zero_grad"): h = train(bug); print(f"{bug:14} first {h[0]:5.2f}  after 20 {np.mean(h[15:25]):5.2f}  at the end {np.mean(h[-30:]):5.2f}")
+
+for bug in ("none", "init", "labels", "softmax twice", "no zero_grad"):
+    h = train(bug)
+    print(
+        f"{bug:14} first {h[0]:5.2f}  after 20 {np.mean(h[15:25]):5.2f}  at the end {np.mean(h[-30:]):5.2f}"
+    )
 ```
 
 (ln 4 = 1.39.) Learn these fingerprints by heart: they save the first ten minutes.
@@ -497,12 +634,19 @@ def shorten(messages, limit, count=lambda m: len(m["content"].split())):
     system, rest = messages[:1], messages[1:]
     room = limit - sum(map(count, system))
     kept = []
-    for m in reversed(rest):                 # the newest first
-        if count(m) > room: break
-        kept.append(m); room -= count(m)
+    for m in reversed(rest):  # the newest first
+        if count(m) > room:
+            break
+        kept.append(m)
+        room -= count(m)
     return system + kept[::-1]
 
-talk = [{"role": "system", "content": "Be brief"}, {"role": "user", "content": "tell me a very long story please"}, {"role": "assistant", "content": "Once upon a time"}, {"role": "user", "content": "go on"}]
+talk = [
+    {"role": "system", "content": "Be brief"},
+    {"role": "user", "content": "tell me a very long story please"},
+    {"role": "assistant", "content": "Once upon a time"},
+    {"role": "user", "content": "go on"},
+]
 print([m["content"] for m in shorten(talk, 9)])
 ```
 
@@ -520,26 +664,42 @@ Then come the questions behind it: what if the system message alone is too long?
 == deep | Robust Clients: Limits, Streams and Concurrency
 ```run A rate limiter for requests AND tokens, tested without waiting (a clock of our own)
 class Bucket:
-    def __init__(self, per_minute, now): self.cap = self.level = per_minute; self.rate = per_minute / 60; self.at = now
+    def __init__(self, per_minute, now):
+        self.cap = self.level = per_minute
+        self.rate = per_minute / 60
+        self.at = now
+
     def wait_for(self, n, now):
-        if n > self.cap: raise ValueError("larger than the bucket: can never pass")
-        self.level = min(self.cap, self.level + (now - self.at) * self.rate); self.at = now
+        if n > self.cap:
+            raise ValueError("larger than the bucket: can never pass")
+        self.level = min(self.cap, self.level + (now - self.at) * self.rate)
+        self.at = now
         return max(0.0, (n - self.level) / self.rate)
-    def take(self, n): self.level -= n
+
+    def take(self, n):
+        self.level -= n
+
 class Limiter:
-    def __init__(self, rpm, tpm, now=0.0): self.b = [Bucket(rpm, now), Bucket(tpm, now)]
+    def __init__(self, rpm, tpm, now=0.0):
+        self.b = [Bucket(rpm, now), Bucket(tpm, now)]
+
     def admit(self, tokens, now):
         """seconds to wait; 0 = go (and booked). Books both or none."""
         w = max(b.wait_for(n, now) for b, n in zip(self.b, (1, tokens)))
-        if w == 0: [b.take(n) for b, n in zip(self.b, (1, tokens))]
+        if w == 0:
+            [b.take(n) for b, n in zip(self.b, (1, tokens))]
         return w
+
 lim, t, starts = Limiter(rpm=60, tpm=6000), 0.0, []
 for tokens in [3000, 3000, 3000, 100, 100]:
-    while (w := lim.admit(tokens, t)) > 0: t += w + 1e-9
+    while (w := lim.admit(tokens, t)) > 0:
+        t += w + 1e-9
     starts.append(round(t, 1))
 print("start times:", starts)
-try: lim.admit(7000, t)
-except ValueError as e: print("7000 tokens:", e)
+try:
+    lim.admit(7000, t)
+except ValueError as e:
+    print("7000 tokens:", e)
 ```
 
 Passing the *clock* in makes it testable: a sign of experience.
@@ -578,17 +738,23 @@ More and more companies ask: “Here's an empty editor. Build an assistant that 
 | 50–60 | Show it, and say what's missing |
 
 ```run An agent in miniature. The “model” is pretended, the loop is real
-def look_up(order): return {"4711": "on its way"}.get(order, "not found")
-def model(history):                                   # later: a real one
-    if history[-1][0] == "user": return ("tool", "look_up", "4711")
+def look_up(order):
+    return {"4711": "on its way"}.get(order, "not found")
+
+def model(history):  # later: a real one
+    if history[-1][0] == "user":
+        return ("tool", "look_up", "4711")
     return ("answer", f"Your order is {history[-1][1]}.")
+
 def run(question, max_steps=5):
     history = [("user", question)]
     for _ in range(max_steps):
         kind, *rest = model(history)
-        if kind == "answer": return rest[0]
+        if kind == "answer":
+            return rest[0]
         history.append(("tool", {"look_up": look_up}[rest[0]](rest[1])))
     return "I couldn't finish it."
+
 print(run("Where is my order 4711?"))
 ```
 
@@ -612,27 +778,60 @@ A pretended model is clever, not cheating: you can test without internet and wit
 
 ```run The core with validation, errors as observations, approval and a loop detector
 import json
+
 class Tool:
-    def __init__(self, fn, schema, effect=False): self.fn, self.schema, self.effect = fn, schema, effect
+    def __init__(self, fn, schema, effect=False):
+        self.fn, self.schema, self.effect = fn, schema, effect
+
 def call(tools, name, args, approve):
-    if name not in tools: return f"error: no tool “{name}”, choose from {sorted(tools)}"
-    t = tools[name]; bad = [k for k, typ in t.schema.items() if not isinstance(args.get(k), typ)] + [k for k in args if k not in t.schema]
-    if bad: return f"error: wrong arguments {bad}"
-    if t.effect and not approve(name, args): return "error: a person said no"
-    try: return json.dumps(t.fn(**args))
-    except Exception as e: return f"error: {type(e).__name__}: {e}"
+    if name not in tools:
+        return f"error: no tool “{name}”, choose from {sorted(tools)}"
+    t = tools[name]
+    bad = [k for k, typ in t.schema.items() if not isinstance(args.get(k), typ)] + [
+        k for k in args if k not in t.schema
+    ]
+    if bad:
+        return f"error: wrong arguments {bad}"
+    if t.effect and not approve(name, args):
+        return "error: a person said no"
+    try:
+        return json.dumps(t.fn(**args))
+    except Exception as e:
+        return f"error: {type(e).__name__}: {e}"
+
 def agent(model, tools, question, approve=lambda n, a: False, steps=6):
     log, seen = [("user", question)], {}
     for i in range(steps):
         act = model(log)
-        if "answer" in act: return act["answer"], log
-        key = json.dumps(act, sort_keys=True); seen[key] = seen.get(key, 0) + 1
-        log.append(("tool", "error: you've already tried exactly that twice" if seen[key] > 2 else call(tools, act["tool"], act["args"], approve)))
+        if "answer" in act:
+            return act["answer"], log
+        key = json.dumps(act, sort_keys=True)
+        seen[key] = seen.get(key, 0) + 1
+        log.append(
+            (
+                "tool",
+                "error: you've already tried exactly that twice"
+                if seen[key] > 2
+                else call(tools, act["tool"], act["args"], approve),
+            )
+        )
     return "stopped: step limit", log
-tools = {"price": Tool(lambda item: {"tea": 40}[item], {"item": str}), "refund": Tool(lambda amount: "done", {"amount": int}, effect=True)}
-script = iter([{"tool": "price", "args": {"item": 5}}, {"tool": "price", "args": {"item": "milk"}}, {"tool": "refund", "args": {"amount": 40}}, {"answer": "I can't refund that myself."}])
+
+tools = {
+    "price": Tool(lambda item: {"tea": 40}[item], {"item": str}),
+    "refund": Tool(lambda amount: "done", {"amount": int}, effect=True),
+}
+script = iter(
+    [
+        {"tool": "price", "args": {"item": 5}},
+        {"tool": "price", "args": {"item": "milk"}},
+        {"tool": "refund", "args": {"amount": 40}},
+        {"answer": "I can't refund that myself."},
+    ]
+)
 answer, log = agent(lambda log: next(script), tools, "Refund my tea")
-print(answer); [print(" ", r, "->", t) for r, t in log]
+print(answer)
+[print(" ", r, "->", t) for r, t in log]
 ```
 
 **Then they add on**: parallel tool calls; memory over several sessions; streaming; a second agent (first ask: what for?); evaluation (20 tasks, pass^3); costs; injection through a tool result.
@@ -687,14 +886,24 @@ What interviewers write down: problem solving, code quality, verification, commu
 
 ```run Which plan leaves most in your head on the day of the interview?
 import math
+
 def recall(days, exam=30):
     strength, last, r = 1.5, None, 0
     for d in days:
-        if last is not None: r = math.exp(-(d - last) / strength); strength *= 1.4 + 1.6 * (1 - r)       # harder recall strengthens more
+        if last is not None:
+            r = math.exp(-(d - last) / strength)
+            strength *= 1.4 + 1.6 * (1 - r)  # harder recall strengthens more
         last = d
     return math.exp(-(exam - last) / strength)
-for name, days in {"5 times on day 29": [29] * 5, "5 times on day 1": [1] * 5, "spread 1, 2, 5, 12, 26": [1, 2, 5, 12, 26]}.items():
-    print(f"{name:24} on day 30: {recall(days):.0%}, a month later: {recall(days, 60):.0%}")
+
+for name, days in {
+    "5 times on day 29": [29] * 5,
+    "5 times on day 1": [1] * 5,
+    "spread 1, 2, 5, 12, 26": [1, 2, 5, 12, 26],
+}.items():
+    print(
+        f"{name:24} on day 30: {recall(days):.0%}, a month later: {recall(days, 60):.0%}"
+    )
 ```
 
 A toy model of memory, but the direction (spacing effect) is one of the best-supported results of psychology.

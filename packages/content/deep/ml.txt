@@ -75,7 +75,7 @@ grid = np.linspace(-1.5, 1.5, 50)
 print("degree  bias^2  variance  sum + noise")
 for degree in (1, 3, 5, 9):
     fits = []
-    for _ in range(300):                       # 300 training sets
+    for _ in range(300):  # 300 training sets
         x = rng.uniform(-1.7, 1.7, 25)
         y = truth(x) + rng.normal(0, 0.3, 25)
         fits.append(np.polyval(np.polyfit(x, y, degree), grid))
@@ -129,7 +129,12 @@ X = np.column_stack([size, np.ones(len(size))])
 guess = X @ [w, b]
 print(f"price = {w:.4f} * size + {b:.1f}")
 print("one sq ft more costs", round(w * 100_000), "rupees")
-print("R squared:", round(1 - ((price - guess) ** 2).sum() / ((price - price.mean()) ** 2).sum(), 3))
+print(
+    "R squared:",
+    round(
+        1 - ((price - guess) ** 2).sum() / ((price - price.mean()) ** 2).sum(), 3
+    ),
+)
 print("residuals:", (price - guess).round(1))
 ```
 
@@ -252,9 +257,15 @@ $ pₖ = e^(zₖ) / Σⱼ e^(zⱼ)
 
 ```run Raise the score of “ripe” by 1. How do all the three chances change?
 import numpy as np
-z = np.array([2.0, 1.0, -1.0])          # ripe, unripe, rotten
-p = np.exp(z - z.max()); p /= p.sum()   # taking the maximum away avoids overflow
-print(dict(zip(["ripe", "unripe", "rotten"], p.round(3).tolist())), "sum", p.sum().round(6))
+
+z = np.array([2.0, 1.0, -1.0])  # ripe, unripe, rotten
+p = np.exp(z - z.max())
+p /= p.sum()  # taking the maximum away avoids overflow
+print(
+    dict(zip(["ripe", "unripe", "rotten"], p.round(3).tolist())),
+    "sum",
+    p.sum().round(6),
+)
 ```
 
 ### In practice
@@ -291,15 +302,20 @@ If a hyperplane separates the classes perfectly, scaling β up always lowers L, 
 
 ```run Compare: the length of w keeps growing, its direction settles
 import numpy as np
+
 rng = np.random.default_rng(0)
-X = np.vstack([rng.normal([2, 1], 0.5, (40, 2)), rng.normal([-2, -1], 0.5, (40, 2))])
+X = np.vstack(
+    [rng.normal([2, 1], 0.5, (40, 2)), rng.normal([-2, -1], 0.5, (40, 2))]
+)
 y = np.array([1] * 40 + [0] * 40)
 w = np.zeros(2)
 for step in range(1, 100_001):
     p = 1 / (1 + np.exp(-X @ w))
     w -= 0.5 * X.T @ (p - y) / len(y)
     if step in (10, 100, 1000, 10_000, 100_000):
-        print(f"{step:7} length {np.linalg.norm(w):6.2f}  direction {(w / np.linalg.norm(w)).round(3)}")
+        print(
+            f"{step:7} length {np.linalg.norm(w):6.2f}  direction {(w / np.linalg.norm(w)).round(3)}"
+        )
 ```
 
 ### Generative or discriminative?
@@ -389,13 +405,29 @@ $ χ² = (∣b − c∣ − 1)² / (b + c) | compare with 3.84 for the 5% level
 
 ```run Two models, 1,000 cases: is the better one really better?
 import numpy as np
+
 rng = np.random.default_rng(4)
 a = rng.random(1000) < 0.90
-b = np.where(rng.random(1000) < 0.95, a, ~a)       # agrees with a nearly always
+b = np.where(rng.random(1000) < 0.95, a, ~a)  # agrees with a nearly always
 only_a, only_b = int((a & ~b).sum()), int((~a & b).sum())
-print("accuracy", a.mean(), b.mean(), "| only a right:", only_a, "| only b right:", only_b)
-print("McNemar:", round((abs(only_a - only_b) - 1) ** 2 / (only_a + only_b), 2), "(needs 3.84)")
-boot = [a[i].mean() - b[i].mean() for i in (rng.integers(0, 1000, 1000) for _ in range(2000))]
+print(
+    "accuracy",
+    a.mean(),
+    b.mean(),
+    "| only a right:",
+    only_a,
+    "| only b right:",
+    only_b,
+)
+print(
+    "McNemar:",
+    round((abs(only_a - only_b) - 1) ** 2 / (only_a + only_b), 2),
+    "(needs 3.84)",
+)
+boot = [
+    a[i].mean() - b[i].mean()
+    for i in (rng.integers(0, 1000, 1000) for _ in range(2000))
+]
 print("95% interval of the difference:", np.percentile(boot, [2.5, 97.5]).round(4))
 ```
 
@@ -444,7 +476,7 @@ from sklearn.linear_model import Lasso, LinearRegression, Ridge
 
 rng = np.random.default_rng(3)
 X = rng.normal(size=(40, 8))
-y = 3 * X[:, 0] - 2 * X[:, 1] + rng.normal(0, 1, 40)      # only two features matter
+y = 3 * X[:, 0] - 2 * X[:, 1] + rng.normal(0, 1, 40)  # only two features matter
 for model in (LinearRegression(), Ridge(alpha=10), Lasso(alpha=0.3)):
     print(f"{type(model).__name__:17}", model.fit(X, y).coef_.round(2))
 ```
@@ -486,12 +518,14 @@ import numpy as np
 from sklearn.linear_model import Lasso
 
 rng = np.random.default_rng(1)
-X = rng.normal(size=(100, 6)); X = (X - X.mean(0)) / X.std(0)
-y = X @ [3, 0, -2, 0, 0, 1] + rng.normal(0, 0.5, 100); y -= y.mean()
+X = rng.normal(size=(100, 6))
+X = (X - X.mean(0)) / X.std(0)
+y = X @ [3, 0, -2, 0, 0, 1] + rng.normal(0, 0.5, 100)
+y -= y.mean()
 lam, beta = 0.4, np.zeros(6)
 for _ in range(50):
     for j in range(6):
-        rest = y - X @ beta + X[:, j] * beta[j]       # what the others don't explain
+        rest = y - X @ beta + X[:, j] * beta[j]  # what the others don't explain
         z = X[:, j] @ rest / len(y)
         beta[j] = np.sign(z) * max(abs(z) - lam, 0)
 print("mine:   ", beta.round(4))
@@ -590,14 +624,20 @@ import numpy as np
 from sklearn.tree import DecisionTreeRegressor
 
 rng = np.random.default_rng(0)
-X = rng.uniform(-3, 3, (400, 1)); y = np.sin(X[:, 0]) * X[:, 0] + rng.normal(0, 0.3, 400)
+X = rng.uniform(-3, 3, (400, 1))
+y = np.sin(X[:, 0]) * X[:, 0] + rng.normal(0, 0.3, 400)
 Xt, yt, X, y = X[:200], y[:200], X[200:], y[200:]
 F, Ft, rate = np.full(200, y.mean()), np.full(200, y.mean()), 0.1
 for step in range(1, 301):
-    tree = DecisionTreeRegressor(max_depth=2).fit(X, y - F)      # the residual is the gradient
-    F += rate * tree.predict(X); Ft += rate * tree.predict(Xt)
+    tree = DecisionTreeRegressor(max_depth=2).fit(
+        X, y - F
+    )  # the residual is the gradient
+    F += rate * tree.predict(X)
+    Ft += rate * tree.predict(Xt)
     if step in (1, 10, 50, 100, 300):
-        print(f"{step:4} trees: train {np.mean((y - F) ** 2):.3f}  test {np.mean((yt - Ft) ** 2):.3f}")
+        print(
+            f"{step:4} trees: train {np.mean((y - F) ** 2):.3f}  test {np.mean((yt - Ft) ** 2):.3f}"
+        )
 ```
 
 ### Consistency and importance
@@ -644,11 +684,14 @@ Points on a line at −2, −1, 1, 2; the outer ones are red, the inner ones blu
 from sklearn.datasets import make_circles
 from sklearn.model_selection import train_test_split
 from sklearn.svm import SVC
+
 X, y = make_circles(400, noise=0.1, factor=0.4, random_state=0)
 Xa, Xb, ya, yb = train_test_split(X, y, random_state=0)
 for kernel, gamma in [("linear", "scale"), ("poly", "scale"), ("rbf", "scale")]:
     m = SVC(kernel=kernel, gamma=gamma, degree=2, coef0=1).fit(Xa, ya)
-    print(f"{kernel:7} train {m.score(Xa, ya):.2f} test {m.score(Xb, yb):.2f} support vectors {m.n_support_.sum()}")
+    print(
+        f"{kernel:7} train {m.score(Xa, ya):.2f} test {m.score(Xb, yb):.2f} support vectors {m.n_support_.sum()}"
+    )
 ```
 
 ### When to use what
@@ -741,12 +784,20 @@ For one point, let a be its average distance to its own group and b that to the 
 from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
 from sklearn.datasets import make_blobs, make_moons
 from sklearn.metrics import adjusted_rand_score
-sets = {"round": make_blobs(300, centers=2, cluster_std=0.6, random_state=0),
-        "moons": make_moons(300, noise=0.05, random_state=0)}
+
+sets = {
+    "round": make_blobs(300, centers=2, cluster_std=0.6, random_state=0),
+    "moons": make_moons(300, noise=0.05, random_state=0),
+}
 for name, (X, y) in sets.items():
-    for m in (KMeans(2, n_init=10, random_state=0), DBSCAN(eps=0.25 if name == "moons" else 0.6),
-              AgglomerativeClustering(2, linkage="single")):
-        print(f"{name:6} {type(m).__name__:24} agrees with the truth: {adjusted_rand_score(y, m.fit_predict(X)):.2f}")
+    for m in (
+        KMeans(2, n_init=10, random_state=0),
+        DBSCAN(eps=0.25 if name == "moons" else 0.6),
+        AgglomerativeClustering(2, linkage="single"),
+    ):
+        print(
+            f"{name:6} {type(m).__name__:24} agrees with the truth: {adjusted_rand_score(y, m.fit_predict(X)):.2f}"
+        )
 ```
 
 ### PCA: a shadow that keeps the most
@@ -820,18 +871,34 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 rng = np.random.default_rng(0)
 n = 400
-df = pd.DataFrame({"age": rng.integers(18, 60, n).astype(float), "city": rng.choice(["Pune", "Agra", "Kochi"], n)})
+df = pd.DataFrame(
+    {
+        "age": rng.integers(18, 60, n).astype(float),
+        "city": rng.choice(["Pune", "Agra", "Kochi"], n),
+    }
+)
 y = (df["age"] + 15 * (df["city"] == "Pune") + rng.normal(0, 8, n) > 45).astype(int)
 df.loc[rng.random(n) < 0.1, "age"] = np.nan
 
-prepare = ColumnTransformer([
-    ("numbers", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), ["age"]),
-    ("words", OneHotEncoder(handle_unknown="ignore"), ["city"]),
-])
+prepare = ColumnTransformer(
+    [
+        (
+            "numbers",
+            make_pipeline(SimpleImputer(strategy="median"), StandardScaler()),
+            ["age"],
+        ),
+        ("words", OneHotEncoder(handle_unknown="ignore"), ["city"]),
+    ]
+)
 model = make_pipeline(prepare, LogisticRegression())
-search = GridSearchCV(model, {"logisticregression__C": [0.01, 0.1, 1, 10]}, cv=5).fit(df, y)
+search = GridSearchCV(
+    model, {"logisticregression__C": [0.01, 0.1, 1, 10]}, cv=5
+).fit(df, y)
 print("best C:", search.best_params_, "| score:", round(search.best_score_, 3))
-print("a city it never saw:", search.predict(pd.DataFrame({"age": [40.0], "city": ["Surat"]})))
+print(
+    "a city it never saw:",
+    search.predict(pd.DataFrame({"age": [40.0], "city": ["Surat"]})),
+)
 ```
 
 | Leak | How it happens | Cure |
@@ -864,11 +931,14 @@ With σ = 1% and M = 100 it's three points too good, for nothing. Selection by v
 
 ```run A hundred models that only guess. How good does the best one look?
 import numpy as np
+
 rng = np.random.default_rng(7)
 truth = rng.integers(0, 2, 500)
 scores = [(rng.integers(0, 2, 500) == truth).mean() for _ in range(100)]
 best = max(scores)
-print(f"average {np.mean(scores):.3f}, the best {best:.3f}, theory {0.5 + 0.5 / 500 ** 0.5 * (2 * np.log(100)) ** 0.5:.3f}")
+print(
+    f"average {np.mean(scores):.3f}, the best {best:.3f}, theory {0.5 + 0.5 / 500**0.5 * (2 * np.log(100)) ** 0.5:.3f}"
+)
 ```
 
 ### Optimism and Cp
@@ -926,14 +996,22 @@ from sklearn.datasets import make_classification
 from sklearn.metrics import brier_score_loss
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
-X, y = make_classification(6000, 20, n_informative=4, n_redundant=10, weights=[0.8], random_state=1)
+
+X, y = make_classification(
+    6000, 20, n_informative=4, n_redundant=10, weights=[0.8], random_state=1
+)
 Xa, Xb, ya, yb = train_test_split(X, y, random_state=1)
 raw = GaussianNB().fit(Xa, ya)
 good = CalibratedClassifierCV(GaussianNB(), method="isotonic", cv=5).fit(Xa, ya)
 for name, m in (("raw", raw), ("calibrated", good)):
     p = m.predict_proba(Xb)[:, 1]
     print(f"{name:10} Brier {brier_score_loss(yb, p):.3f}", end="  ")
-    print([f"says {p[k].mean():.2f}, is {yb[k].mean():.2f}" for k in (p < 0.2, (p >= 0.4) & (p < 0.6), p >= 0.8)])
+    print(
+        [
+            f"says {p[k].mean():.2f}, is {yb[k].mean():.2f}"
+            for k in (p < 0.2, (p >= 0.4) & (p < 0.6), p >= 0.8)
+        ]
+    )
 ```
 
 | Repair | Needs | Shape |
@@ -977,6 +1055,7 @@ import numpy as np
 from sklearn.datasets import load_digits
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
+
 X, y = load_digits(return_X_y=True)
 Xa, Xr, ya, yr = train_test_split(X / 16, y, test_size=0.7, random_state=0)
 Xc, Xt, yc, yt = train_test_split(Xr, yr, test_size=0.5, random_state=0)
@@ -984,7 +1063,12 @@ m, alpha = LogisticRegression(max_iter=500, C=0.01).fit(Xa, ya), 0.1
 s = 1 - m.predict_proba(Xc)[np.arange(len(yc)), yc]
 q = np.quantile(s, np.ceil((len(s) + 1) * (1 - alpha)) / len(s))
 sets = 1 - m.predict_proba(Xt) <= q
-print("covered:", sets[np.arange(len(yt)), yt].mean().round(3), "| average size:", sets.sum(1).mean().round(2))
+print(
+    "covered:",
+    sets[np.arange(len(yt)), yt].mean().round(3),
+    "| average size:",
+    sets.sum(1).mean().round(2),
+)
 ```
 
 Read further: Elkan, “The Foundations of Cost-Sensitive Learning” (2001); Angelopoulos and Bates, “A Gentle Introduction to Conformal Prediction” (2021).
@@ -1032,14 +1116,17 @@ The average guess for all flats is 70 lakh. For yours it's 82. SHAP splits the 1
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.inspection import permutation_importance
+
 rng = np.random.default_rng(0)
 size = rng.normal(1000, 200, 600)
-rooms = size / 400 + rng.normal(0, 0.3, 600)       # nearly the same information
+rooms = size / 400 + rng.normal(0, 0.3, 600)  # nearly the same information
 luck = rng.normal(size=600)
 X, y = np.column_stack([size, rooms, luck]), 0.08 * size + rng.normal(0, 5, 600)
 m = RandomForestRegressor(200, random_state=0).fit(X[:400], y[:400])
 r = permutation_importance(m, X[400:], y[400:], random_state=0)
-for name, tree, perm in zip(("size", "rooms", "luck"), m.feature_importances_, r.importances_mean):
+for name, tree, perm in zip(
+    ("size", "rooms", "luck"), m.feature_importances_, r.importances_mean
+):
     print(f"{name:6} built-in {tree:.2f}   shuffled {perm:.2f}")
 ```
 
@@ -1124,10 +1211,18 @@ New mail: “win money”. Spam: 3/5 × 4/14 × 3/14 = 0.0367. Normal: 2/5 × 1/
 
 ```run Add “meeting” to the new mail. When does it stop being spam?
 from math import exp, log
-spam, normal = "win win money win prize money now".split(), "meeting now money report".split()
+
+spam, normal = (
+    "win win money win prize money now".split(),
+    "meeting now money report".split(),
+)
 words = set(spam + normal) | {"lunch"}
+
 def score(mail, texts, prior):
-    return log(prior) + sum(log((texts.count(w) + 1) / (len(texts) + len(words))) for w in mail)
+    return log(prior) + sum(
+        log((texts.count(w) + 1) / (len(texts) + len(words))) for w in mail
+    )
+
 mail = "win money".split()
 s, n = score(mail, spam, 3 / 5), score(mail, normal, 2 / 5)
 print(f"spam {s:.2f}, normal {n:.2f}, chance of spam {1 / (1 + exp(n - s)):.0%}")
@@ -1356,13 +1451,18 @@ The same idea repairs the *prediction shift* of ordinary boosting, where residua
 
 ```run See the leak: a category that means nothing, encoded in two ways
 import numpy as np
+
 rng = np.random.default_rng(0)
-cat, y = rng.integers(0, 1500, 3000), rng.integers(0, 2, 3000).astype(float)      # pure noise
+cat, y = (
+    rng.integers(0, 1500, 3000),
+    rng.integers(0, 2, 3000).astype(float),
+)  # pure noise
 greedy = np.array([y[cat == c].mean() for c in cat])
 total, count, ordered = np.zeros(1500), np.zeros(1500), np.zeros(3000)
 for i, c in enumerate(cat):
     ordered[i] = (total[c] + 0.5) / (count[c] + 1)
-    total[c] += y[i]; count[c] += 1
+    total[c] += y[i]
+    count[c] += 1
 for name, x in (("own label included", greedy), ("only rows before", ordered)):
     print(f"{name:19} correlation with y: {np.corrcoef(x, y)[0, 1]:.2f}")
 ```

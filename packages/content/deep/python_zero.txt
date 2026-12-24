@@ -42,8 +42,10 @@ Python isn't run by the processor directly. The text goes through stages:
 
 ```run See the small steps behind one line. What does Python do before it adds?
 import dis
+
 def add_tax(price):
     return price * 1.18 + 5
+
 dis.dis(add_tax)
 ```
 
@@ -90,7 +92,8 @@ first = [1, 2]
 second = first
 second.append(3)
 print(first, first is second)
-x = 256; y = 256
+x = 256
+y = 256
 print(x is y, id(x) == id(y))
 ```
 
@@ -161,10 +164,14 @@ With n independent conditions there are 2ⁿ combinations. *Modified condition/d
 
 ```run Find the pairs: which cases show that c alone matters?
 from itertools import product
-def allowed(a, b, c): return (a or b) and c
+
+def allowed(a, b, c):
+    return (a or b) and c
+
 for case in product([False, True], repeat=3):
     other = (*case[:2], not case[2])
-    if allowed(*case) != allowed(*other): print(case, "against", other)
+    if allowed(*case) != allowed(*other):
+        print(case, "against", other)
 ```
 
 Chained comparisons `0 <= x < 10` evaluate x once. Floats bring a third state: every comparison with `nan` is False, `nan == nan` too, so `if x < 0 … else …` sends nan silently to the else.
@@ -218,6 +225,7 @@ A **loop invariant** is a sentence that's true before each round. For the sum: �
 
 ```run Double n. Which one takes four times as long?
 from time import perf_counter
+
 for n in (2000, 4000):
     items, kinds = list(range(n)), set(range(n))
     for name, place in (("list", items), ("set", kinds)):
@@ -268,6 +276,7 @@ It stores references in one block. When it's full, a larger block is made, about
 ### A letter isn't always one letter
 ```run How many signs do you see, and how many does Python count?
 import unicodedata
+
 for word in ("नमस्ते", "é", "e\u0301", "👨‍👩‍👧"):
     print(word, len(word), len(word.encode()), "bytes")
 print("é" == "e\u0301", unicodedata.normalize("NFC", "e\u0301") == "é")
@@ -319,8 +328,11 @@ adders = [lambda: i for i in range(3)]
 print([f() for f in adders])
 fixed = [lambda i=i: i for i in range(3)]
 print([f() for f in fixed])
+
 def remember(x, seen=[]):
-    seen.append(x); return seen
+    seen.append(x)
+    return seen
+
 print(remember(1), remember(2))
 ```
 
@@ -373,11 +385,15 @@ Consequences:
 
 ```run The birthday problem: how soon do two keys share one of 365 places?
 import random
+
 random.seed(1)
+
 def until_double(places):
     seen = set()
-    while (p := random.randrange(places)) not in seen: seen.add(p)
+    while (p := random.randrange(places)) not in seen:
+        seen.add(p)
     return len(seen) + 1
+
 print("average over 5000 runs:", sum(until_double(365) for _ in range(5000)) / 5000)
 print("theory:", round((3.14159 * 365 / 2) ** 0.5 + 2 / 3, 1))
 ```
@@ -423,15 +439,19 @@ A bug is a gap between what you *believe* and what *is*. So work like a scientis
 **Bisection.** If something worked in version 1 and fails in version 1,000, ten tests are enough: log₂ 1000 ≈ 10 (`git bisect`). It works on data as well: halve the input that fails.
 
 ```run Delta debugging in small: what's the shortest list that still fails?
-def fails(items): return 7 in items and 3 in items          # an unknown bug
+def fails(items):
+    return 7 in items and 3 in items  # an unknown bug
+
 items = list(range(20))
 step = len(items) // 2
 while step:
     i = 0
     while i < len(items):
-        smaller = items[:i] + items[i + step:]
-        if fails(smaller): items = smaller
-        else: i += step
+        smaller = items[:i] + items[i + step :]
+        if fails(smaller):
+            items = smaller
+        else:
+            i += step
     step //= 2
 print("smallest failing input:", items)
 ```
@@ -480,9 +500,11 @@ Put the rules into functions without `input` or `print` (a “functional core”
 ```run The core is tested in one line each. Add a case for a tip of 10%
 def share(paise, people):
     """Split an amount fairly: nobody loses a paisa."""
-    if people < 1: raise ValueError("at least one person")
+    if people < 1:
+        raise ValueError("at least one person")
     each, rest = divmod(paise, people)
     return [each + (i < rest) for i in range(people)]
+
 assert share(100, 3) == [34, 33, 33]
 assert sum(share(99_999, 7)) == 99_999
 print(share(1000, 6))
@@ -534,18 +556,24 @@ Write a new one beside it and rename it: on one file system a rename is **atomic
 
 ```run Break the writing in the middle: is the old file still good?
 import json, os, tempfile
+
 def save(path, data):
     handle, temp = tempfile.mkstemp(dir=os.path.dirname(path) or ".")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as f:
             json.dump(data, f)
-            f.flush(); os.fsync(f.fileno())
-        os.replace(temp, path)                       # all or nothing
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, path)  # all or nothing
     except BaseException:
-        os.unlink(temp); raise
+        os.unlink(temp)
+        raise
+
 save("state.json", {"day": 1})
-try: save("state.json", {"day": 2, "bad": object()})
-except TypeError as e: print("failed:", e)
+try:
+    save("state.json", {"day": 2, "bad": object()})
+except TypeError as e:
+    print("failed:", e)
 print(json.load(open("state.json")))
 ```
 

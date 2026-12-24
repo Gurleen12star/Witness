@@ -19,9 +19,11 @@ Yesterday your model reached 91%. Today you run the same program: 88%. What was 
 
 ```run Leave out the seed. Do you get the same numbers twice?
 import random
+
 def train(seed):
     random.seed(seed)
     return round(0.90 + random.gauss(0, 0.01), 3)
+
 print([train(42) for _ in range(3)])
 print([train(s) for s in (1, 2, 3, 4)])
 ```
@@ -46,9 +48,13 @@ The second line shows something important: the same recipe varies by one or two 
 
 ```run Tuned 50 times against 5 times: who's really better, if both are equal?
 import numpy as np
+
 rng = np.random.default_rng(0)
-a = rng.normal(.90, .01, (20000, 5)).max(1); b = rng.normal(.90, .01, (20000, 50)).max(1)
-print(f"best of 5: {a.mean():.3f}, best of 50: {b.mean():.3f}, b looks better in {(b > a).mean():.0%} of cases")
+a = rng.normal(0.90, 0.01, (20000, 5)).max(1)
+b = rng.normal(0.90, 0.01, (20000, 50)).max(1)
+print(
+    f"best of 5: {a.mean():.3f}, best of 50: {b.mean():.3f}, b looks better in {(b > a).mean():.0%} of cases"
+)
 ```
 
 So compare with the *same* tuning budget, and give the expected maximum as a function of the number of trials (Dodge et al., 2019). The final number comes from a set that nobody has tuned on.
@@ -69,6 +75,7 @@ Git is great for code, but bad for 50 GB of photos. So one stores the photos els
 
 ```run Change a single letter. How much of the fingerprint stays?
 import hashlib
+
 mark = lambda text: hashlib.sha256(text.encode()).hexdigest()[:12]
 print(mark("name,marks\nAsha,82"))
 print(mark("name,marks\nAsha,83"))
@@ -99,11 +106,26 @@ If a customer complains about an answer from May, you can find out in a minute: 
 
 ```run A manifest for a folder: what changed between two versions?
 import hashlib
-def manifest(files): return {n: hashlib.sha256(c).hexdigest()[:8] for n, c in sorted(files.items())}
-def root(m): return hashlib.sha256("".join(k + v for k, v in m.items()).encode()).hexdigest()[:8]
-old = manifest({"1.jpg": b"cat", "2.jpg": b"dog", "3.jpg": b"cow"}); new = manifest({"1.jpg": b"cat", "2.jpg": b"dog!", "4.jpg": b"hen"})
+
+def manifest(files):
+    return {n: hashlib.sha256(c).hexdigest()[:8] for n, c in sorted(files.items())}
+
+def root(m):
+    return hashlib.sha256(
+        "".join(k + v for k, v in m.items()).encode()
+    ).hexdigest()[:8]
+
+old = manifest({"1.jpg": b"cat", "2.jpg": b"dog", "3.jpg": b"cow"})
+new = manifest({"1.jpg": b"cat", "2.jpg": b"dog!", "4.jpg": b"hen"})
 print("versions:", root(old), "->", root(new))
-print("added", new.keys() - old.keys(), "| gone", old.keys() - new.keys(), "| changed", {k for k in old.keys() & new.keys() if old[k] != new[k]})
+print(
+    "added",
+    new.keys() - old.keys(),
+    "| gone",
+    old.keys() - new.keys(),
+    "| changed",
+    {k for k in old.keys() & new.keys() if old[k] != new[k]},
+)
 ```
 
 **Lineage** answers two questions: *where does this number come from* (backwards), and *what's affected if this source was wrong* (forwards). OpenLineage collects it from the jobs.
@@ -150,13 +172,29 @@ Your model runs on your laptop. On the server: error. Another version of a libra
 
 ```run A parity test: does the parcel say the same as training did?
 import json, math
-def prepare(row, cfg): return [(row[c] - m) / s for c, m, s in cfg["columns"]]
-def predict(row, cfg): return 1 / (1 + math.exp(-sum(w * x for w, x in zip(cfg["weights"], prepare(row, cfg)))))
-cfg = {"columns": [["age", 40.0, 12.0], ["income", 50.0, 20.0]], "weights": [0.7, -1.1]}
+
+def prepare(row, cfg):
+    return [(row[c] - m) / s for c, m, s in cfg["columns"]]
+
+def predict(row, cfg):
+    return 1 / (
+        1 + math.exp(-sum(w * x for w, x in zip(cfg["weights"], prepare(row, cfg))))
+    )
+
+cfg = {
+    "columns": [["age", 40.0, 12.0], ["income", 50.0, 20.0]],
+    "weights": [0.7, -1.1],
+}
 golden = [({"age": 52, "income": 30}, predict({"age": 52, "income": 30}, cfg))]
-loaded = json.loads(json.dumps(cfg)); wrong = json.loads(json.dumps(cfg)); wrong["columns"].reverse()
+loaded = json.loads(json.dumps(cfg))
+wrong = json.loads(json.dumps(cfg))
+wrong["columns"].reverse()
 for name, c in (("parcel", loaded), ("columns swapped", wrong)):
-    worst = max(abs(predict(r, c) - y) for r, y in golden); print(f"{name:16} largest difference {worst:.2e}", "ok" if worst < 1e-6 else "STOP")
+    worst = max(abs(predict(r, c) - y) for r, y in golden)
+    print(
+        f"{name:16} largest difference {worst:.2e}",
+        "ok" if worst < 1e-6 else "STOP",
+    )
 ```
 
 Put a few *golden* examples into the parcel; the server checks them at the start and refuses to run if they fail.
@@ -207,18 +245,30 @@ The class `Flat` is the doorman: whatever doesn't fit never reaches the model. A
 
 ```run Collect requests for a moment and compute them together. When is it worth it?
 import random
-def simulate(rate, limit, wait, n=40000, fixed=.020, each=.001):
-    random.seed(0); t, arrivals = 0, []
-    for _ in range(n): t += random.expovariate(rate); arrivals.append(t)
+
+def simulate(rate, limit, wait, n=40000, fixed=0.020, each=0.001):
+    random.seed(0)
+    t, arrivals = 0, []
+    for _ in range(n):
+        t += random.expovariate(rate)
+        arrivals.append(t)
     free, i, lat = 0, 0, []
     while i < n:
-        start = max(free, arrivals[i] + (wait if limit > 1 else 0)); j = i
-        while j < n and j - i < limit and arrivals[j] <= start: j += 1
-        free = start + fixed + each * (j - i); lat += [free - a for a in arrivals[i:j]]; i = j
-    lat.sort(); return lat[n // 2] * 1000, lat[int(.99 * n)] * 1000
+        start = max(free, arrivals[i] + (wait if limit > 1 else 0))
+        j = i
+        while j < n and j - i < limit and arrivals[j] <= start:
+            j += 1
+        free = start + fixed + each * (j - i)
+        lat += [free - a for a in arrivals[i:j]]
+        i = j
+    lat.sort()
+    return lat[n // 2] * 1000, lat[int(0.99 * n)] * 1000
+
 for rate in (20, 45, 400):
-    one, many = simulate(rate, 1, 0), simulate(rate, 32, .005)
-    print(f"{rate:3}/s  single: p50 {one[0]:6.0f} p99 {one[1]:7.0f} ms | in batches: p50 {many[0]:3.0f} p99 {many[1]:3.0f} ms")
+    one, many = simulate(rate, 1, 0), simulate(rate, 32, 0.005)
+    print(
+        f"{rate:3}/s  single: p50 {one[0]:6.0f} p99 {one[1]:7.0f} ms | in batches: p50 {many[0]:3.0f} p99 {many[1]:3.0f} ms"
+    )
 ```
 
 **Overload**: a queue without a limit turns a peak into a total failure: all answers come too late. So a limited queue, 429 with `Retry-After`, a *deadline* that's passed on, and throw away work nobody is waiting for any more.
@@ -264,12 +314,27 @@ A container is a *process* with its own view: **namespaces** (pid, net, mnt, use
 **Layers** are diffs on an overlay file system; deleting a file in a later layer doesn't make the image smaller, and a secret once copied stays inside. For secrets: `RUN --mount=type=secret`.
 
 ```run Why the order of the lines counts: minutes in a week of 50 builds
-steps = {"base": (30, 0.02), "libraries": (240, 0.05), "code": (3, 1.0), "model": (60, 0.04)}      # seconds, chance that it changed
+steps = {
+    "base": (30, 0.02),
+    "libraries": (240, 0.05),
+    "code": (3, 1.0),
+    "model": (60, 0.04),
+}  # seconds, chance that it changed
+
 def week(order, builds=50):
     total, p_same = 0, 1.0
-    for name in order: sec, change = steps[name]; p_same *= 1 - change; total += builds * sec * (1 - p_same)
+    for name in order:
+        sec, change = steps[name]
+        p_same *= 1 - change
+        total += builds * sec * (1 - p_same)
     return total / 60
-for order in (["base", "code", "libraries", "model"], ["base", "libraries", "code", "model"], ["base", "libraries", "model", "code"]): print(f"{week(order):4.0f} min", order)
+
+for order in (
+    ["base", "code", "libraries", "model"],
+    ["base", "libraries", "code", "model"],
+    ["base", "libraries", "model", "code"],
+):
+    print(f"{week(order):4.0f} min", order)
 ```
 
 | Smaller and safer | |
@@ -323,13 +388,24 @@ $ pass if lower bound of (new − old) > −δ
 
 ```run A gate, 1,000 test cases: how often does each kind of model pass?
 import numpy as np
-rng = np.random.default_rng(0); n, R = 1000, 4000
+
+rng = np.random.default_rng(0)
+n, R = 1000, 4000
+
 def gate(gain, rule):
-    old = rng.uniform(size=(R, n)) < .85; flip = rng.uniform(size=(R, n))
-    new = np.where(old, flip > .05, flip < (.0425 + gain) / .15)                      # the two differ in about 8% of cases
-    d = new.astype(float) - old; m, se = d.mean(1), d.std(1) / n ** .5
-    return (m >= 0).mean() if rule == "naive" else (m - 1.645 * se > -.02).mean()
-for gain in (-.04, -.02, 0, .01): print(f"true gain {gain:+.0%}: “not worse than old” passes {gate(gain, 'naive'):.0%} | with a margin of 2 points {gate(gain, 'margin'):.0%}")
+    old = rng.uniform(size=(R, n)) < 0.85
+    flip = rng.uniform(size=(R, n))
+    new = np.where(
+        old, flip > 0.05, flip < (0.0425 + gain) / 0.15
+    )  # the two differ in about 8% of cases
+    d = new.astype(float) - old
+    m, se = d.mean(1), d.std(1) / n**0.5
+    return (m >= 0).mean() if rule == "naive" else (m - 1.645 * se > -0.02).mean()
+
+for gain in (-0.04, -0.02, 0, 0.01):
+    print(
+        f"true gain {gain:+.0%}: “not worse than old” passes {gate(gain, 'naive'):.0%} | with a margin of 2 points {gate(gain, 'margin'):.0%}"
+    )
 ```
 
 The second rule passes good models and stops harmful ones; the margin δ is a decision for people, not for statistics.
@@ -387,12 +463,18 @@ P(x, y) = P(y ∣ x)P(x): covariate shift changes P(x), label shift P(y), concep
 ```run Significant isn't important: a tiny shift, more and more rows
 import numpy as np
 from math import erfc, sqrt
+
 rng = np.random.default_rng(0)
+
 def psi(a, b, k=10):
-    cut = np.quantile(a, np.linspace(0, 1, k + 1)[1:-1]); p = np.bincount(np.searchsorted(cut, a), minlength=k) / len(a); q = np.bincount(np.searchsorted(cut, b), minlength=k) / len(b)
+    cut = np.quantile(a, np.linspace(0, 1, k + 1)[1:-1])
+    p = np.bincount(np.searchsorted(cut, a), minlength=k) / len(a)
+    q = np.bincount(np.searchsorted(cut, b), minlength=k) / len(b)
     return ((p - q) * np.log(np.maximum(p, 1e-4) / np.maximum(q, 1e-4))).sum()
+
 for n in (200, 10_000, 1_000_000):
-    a, b = rng.normal(0, 1, n), rng.normal(.02, 1, n); z = (b.mean() - a.mean()) / sqrt(2 / n)
+    a, b = rng.normal(0, 1, n), rng.normal(0.02, 1, n)
+    z = (b.mean() - a.mean()) / sqrt(2 / n)
     print(f"n = {n:9,}: p-value {erfc(abs(z) / sqrt(2)):.3f}, PSI {psi(a, b):.4f}")
 ```
 
@@ -439,9 +521,11 @@ How long must a canary run? To notice a rise of the error rate from p to p + δ 
 
 ```run 1% of 100,000 requests a day: after how many hours do you notice?
 z = (1.645 + 0.84) ** 2
-for p, worse in ((.01, .02), (.01, .012), (.001, .002)):
+for p, worse in ((0.01, 0.02), (0.01, 0.012), (0.001, 0.002)):
     n = z * p * (1 - p) / (worse - p) ** 2
-    print(f"errors {p:.1%} -> {worse:.1%}: {n:7,.0f} requests = {n / (100_000 * .01) * 24:6.1f} hours at 1%, {n / (100_000 * .1) * 24:5.1f} at 10%")
+    print(
+        f"errors {p:.1%} -> {worse:.1%}: {n:7,.0f} requests = {n / (100_000 * 0.01) * 24:6.1f} hours at 1%, {n / (100_000 * 0.1) * 24:5.1f} at 10%"
+    )
 ```
 
 Small losses need a long time at 1%: raise the share as trust grows, and test sequentially (alpha spending), as you look all the time.
@@ -490,17 +574,28 @@ A **gateway** in front of all models: keys, limits for each team, retries, fallb
 
 ```run Retry or go elsewhere? What two suppliers do for availability and waiting
 import random
-random.seed(0); N = 100_000
-def call(p_fail): return (random.random() > p_fail, random.lognormvariate(0, .5) if random.random() > .02 else 12)      # 2% very slow
+
+random.seed(0)
+N = 100_000
+
+def call(p_fail):
+    return (
+        random.random() > p_fail,
+        random.lognormvariate(0, 0.5) if random.random() > 0.02 else 12,
+    )  # 2% very slow
+
 for name in ("one supplier", "one retry, 5 s limit", "second supplier, 5 s limit"):
     good, times = 0, []
     for _ in range(N):
-        down = random.random() < .01                                     # bad minutes: supplier A is down altogether
-        ok, t = call(1 if down else .005)
+        down = random.random() < 0.01  # bad minutes: supplier A is down altogether
+        ok, t = call(1 if down else 0.005)
         if name != "one supplier" and (not ok or t > 5):
-            ok2, t2 = call(1 if down and "retry" in name else .005); ok, t = ok2, min(t, 5) + t2
-        good += ok; times.append(t)
-    times.sort(); print(f"{name:28} works {good / N:.2%}, p99 {times[int(.99 * N)]:.1f} s")
+            ok2, t2 = call(1 if down and "retry" in name else 0.005)
+            ok, t = ok2, min(t, 5) + t2
+        good += ok
+        times.append(t)
+    times.sort()
+    print(f"{name:28} works {good / N:.2%}, p99 {times[int(0.99 * N)]:.1f} s")
 ```
 
 A retry doesn't help against an outage; another supplier does, but then the prompt must be tested on both.
@@ -546,8 +641,12 @@ And nobody is blamed. If people fear punishment, they hide mistakes, and then th
 ```run Alarm by burn rate: how much of the month's budget is gone when it rings?
 budget = 0.001
 for errors in (0.0005, 0.002, 0.0144, 0.10):
-    burn = errors / budget; hours = 720 / burn
-    print(f"{errors:.2%} errors: burns {burn:5.1f}× as fast, budget gone in {hours:6.1f} h ->", "wake someone" if burn > 14 else "ticket" if burn >= 1 else "all fine")
+    burn = errors / budget
+    hours = 720 / burn
+    print(
+        f"{errors:.2%} errors: burns {burn:5.1f}× as fast, budget gone in {hours:6.1f} h ->",
+        "wake someone" if burn > 14 else "ticket" if burn >= 1 else "all fine",
+    )
 ```
 
 Two windows together (1 h and 5 min): quick to ring, quick to calm down.
@@ -597,10 +696,16 @@ For each label at time t take the last value with `known_at ≤ t`: not the even
 
 ```run A payment on day 5 only arrived in the system on day 8. What did we know on day 6?
 import pandas as pd
-facts = pd.DataFrame({"who": 1, "happened": [1, 5], "known_at": [1, 8], "paid": [100, 900]})
+
+facts = pd.DataFrame(
+    {"who": 1, "happened": [1, 5], "known_at": [1, 8], "paid": [100, 900]}
+)
 labels = pd.DataFrame({"who": 1, "asked": [6, 9]})
 for key in ("happened", "known_at"):
-    j = pd.merge_asof(labels, facts.sort_values(key), left_on="asked", right_on=key, by="who"); print(f"by {key:9}", dict(zip(j.asked, j.paid)))
+    j = pd.merge_asof(
+        labels, facts.sort_values(key), left_on="asked", right_on=key, by="who"
+    )
+    print(f"by {key:9}", dict(zip(j.asked, j.paid)))
 ```
 
 Joining by `happened` gives day 6 a value nobody had. This *late data leak* is found in many models that are great offline and poor online.
@@ -653,14 +758,25 @@ $ NPV = Σ_t (benefit_t − cost_t)/(1 + r)ᵗ − investment
 
 ```run Not one number but a range: how likely is a loss after two years?
 import numpy as np
-rng = np.random.default_rng(0); n = 100_000
-build = rng.lognormal(np.log(6), .4, n); works = rng.uniform(size=n) < .6                     # in lakh; 6 of 10 projects reach users
-save = rng.triangular(.3, .8, 1.1, n); care = rng.lognormal(np.log(.3), .3, n)
+
+rng = np.random.default_rng(0)
+n = 100_000
+build = rng.lognormal(np.log(6), 0.4, n)
+works = rng.uniform(size=n) < 0.6  # in lakh; 6 of 10 projects reach users
+save = rng.triangular(0.3, 0.8, 1.1, n)
+care = rng.lognormal(np.log(0.3), 0.3, n)
+
 def value(stop_early):
     v = np.where(works, 24 * (save - care) - build, -build)
-    return np.where(works, v, -1.5) - (stop_early & works) * 1.0 if stop_early else v              # a trial for 1 lakh shows failures early
+    return (
+        np.where(works, v, -1.5) - (stop_early & works) * 1.0 if stop_early else v
+    )  # a trial for 1 lakh shows failures early
+
 for name, s in (("build at once", False), ("small trial first", True)):
-    v = value(s); print(f"{name:18} mean {v.mean():+.1f} lakh, loss in {(v < 0).mean():.0%} of cases, worst tenth {np.quantile(v, .1):+.1f}")
+    v = value(s)
+    print(
+        f"{name:18} mean {v.mean():+.1f} lakh, loss in {(v < 0).mean():.0%} of cases, worst tenth {np.quantile(v, 0.1):+.1f}"
+    )
 ```
 
 The trial costs money and yet raises the mean: information has a price *and* a value.
@@ -719,16 +835,25 @@ All three are free and run on your laptop. For your first project take only MLfl
 
 ```run The heart of it in 15 lines. Which stages run after each change?
 import hashlib, json
+
 h = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()[:8]
-stages = {"clean": (["raw"], ["drop"]), "train": (["clean"], ["depth"]), "report": (["train", "clean"], [])}
+stages = {
+    "clean": (["raw"], ["drop"]),
+    "train": (["clean"], ["depth"]),
+    "report": (["train", "clean"], []),
+}
 cache, store = {}, {}
+
 def repro(raw, params):
     out, ran = {"raw": h(raw)}, []
     for name, (inputs, keys) in stages.items():
         key = h([name, [out[i] for i in inputs], {k: params[k] for k in keys}])
-        if key not in cache: ran.append(name); cache[key] = h(["result of", name, key])
+        if key not in cache:
+            ran.append(name)
+            cache[key] = h(["result of", name, key])
         out[name] = cache[key]
     return ran
+
 print("first time:   ", repro([1, 2], {"drop": 0, "depth": 6}))
 print("nothing new:  ", repro([1, 2], {"drop": 0, "depth": 6}))
 print("deeper tree:  ", repro([1, 2], {"drop": 0, "depth": 8}))
