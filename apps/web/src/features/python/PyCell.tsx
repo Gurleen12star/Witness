@@ -120,7 +120,7 @@ export function PyCell({
           </button>
         </div>
       </div>
-      <div className="max-h-[22rem] overflow-auto">
+      <div className="max-h-[42rem] overflow-auto">
         <PlainEditor value={text} onChange={setText} label="Python cell" fontSize={14} indent={4} />
       </div>
       {(busy || output) && (

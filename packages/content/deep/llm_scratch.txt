@@ -437,7 +437,7 @@ At the start the loss must be near ln(number of tokens): for 65 letters 4.17. If
 
 == deep | The Recipe and Its Reasons
 | Piece | Value | Reason |
-| AdamW | β = (0.9, 0.95), decay 0.1 (only matrices) | |
+| AdamW | β = (0.9, 0.95), decay 0.1 (only matrices) | A step size of its own for each weight |
 | Rate | Warm-up, then cosine | Adam's second moment is unreliable at first |
 | Clipping | Norm 1.0 | Rare spikes |
 | Precision | bf16 | Range as fp32 |

@@ -1,25 +1,23 @@
 # AI and ML track: what's in it, and what isn't yet
 
-As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
+As of 25 Dec 2026, on `feat/api`. Counts come from the built content package.
 
-## Planned against built
+## What's built
 
-| Part                      | Asked for                            | Built                                                                                                                                     |
-| ------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Courses                   | 27                                   | 27                                                                                                                                        |
-| Modules                   | 280                                  | **281, all open**                                                                                                                         |
-| Modules in the full shape | 3 theory, 2 labs, a check with links | **10** (all of Python from the First Line, and gradient descent)                                                                          |
-| Modules in a middle shape |                                      | **20** (Machine Learning and Deep Learning, modules 4 to 13): 3 lessons, the third a long worked example with a program and two questions |
-| The other modules         |                                      | 251 in a shorter shape: mostly 2 lessons of about 170 words each, with a program to run and a question: 5 to 8 minutes                    |
-| Graded problems           | 350                                  | **456**: 195 made for their module, 261 in the problem bank. Every module has at least one                                                |
-| Simulation rounds         | About 200                            | **204**: 36 written one by one, and 24 kinds with 7 companies each                                                                        |
-| Lab modules               | 90 to 100                            | **94**                                                                                                                                    |
-| Papers                    | More                                 | **240** (was 120): five kinds of test, and five single subjects                                                                           |
-| Drills                    |                                      | 56 by hand with new numbers each time, 40 graphs, 34 broken models, 99 quick questions                                                    |
-| Repo rounds, full stack   | In the simulation room               | 343, each with a client, a board, a clock, tests and questions at the end                                                                 |
-| Videos                    | One English and one Hindi each       | Only in the 10 full modules, where a link could be checked                                                                                |
-| GATE DA                   | Questions come from the founder      | A roadmap only                                                                                                                            |
-| OpenAI key                | Last                                 | Built and tested against a stand-in. Not yet tried with a real key                                                                        |
+| Part                    | Built                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Courses                 | 28, grouped as beginner, intermediate and advanced                                                                 |
+| Modules                 | 305, all open: theory, a lab in the editor, a quiz and three tasks each                                            |
+| Theory                  | An easy start and a deep dive for every module, plus the older notes; five courses also have a lesson “at work”    |
+| In the long lessons     | About 186,000 words, tables and formulas included, 422 programs that run in the page, 165 flowcharts               |
+| Practice                | 455 problems that are in no module, each with an ID such as `CV-P07`, and 2,205 questions as quizzes of ten        |
+| Simulation rounds       | 214. Ten of them are AI agent rounds with hundreds of rows, a flawed agent to watch and a playground for one's own |
+| Visualizations          | 94 lab modules and 8 studios; every point says its values and what they mean                                       |
+| Papers and drills       | 240 papers; 56 drills by hand, 40 graphs, 34 broken models, 99 quick questions                                     |
+| Repo rounds, full stack | 343, each with a client, a board, a clock, tests and questions at the end                                          |
+| Videos                  | Only where a link could be checked                                                                                 |
+| GATE DA                 | A roadmap only: the questions come from the founder                                                                |
+| OpenAI key              | Built and tested against a stand-in. Not yet tried with a real key                                                 |
 
 ## Rules the content follows
 
@@ -32,17 +30,23 @@ As of 23 Dec 2026, on `feat/api`. Counts come from the built content package.
 
 ## How to add or change a lesson
 
-Most lessons are plain text files: `packages/content/notes/<course>.txt`. The format is described at
-the top of `packages/content/src/ai/notes/parse.ts`. Change the file, run `pnpm gen:ai`, then
-`pnpm test` in `packages/content`: every program in a lesson is run, and every problem's solution is
-graded.
+Everything is plain text in `packages/content`:
 
-The 65 older modules are written with the helpers in `packages/content/src/ai/parts.ts`.
+| Folder                  | Holds                                                                       |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `deep/<course>.txt`     | The long lessons: `== start`, `== core` and `== deep` under each `# module` |
+| `notes/<course>.txt`    | The shorter notes and which bank problems a module uses                     |
+| `workbook/<course>.txt` | Labs, questions and tasks of the modules                                    |
+| `practice/<course>.txt` | Problems that are only in Practice                                          |
+| `studios.txt`           | The theory beside the big visualizations                                    |
 
-New problems go into `packages/content/src/ai/bank/`, one call each. Name them in a module's
-`tasks:` line to place them there; without that, they're in Practice only.
+The format of lessons is described at the top of `src/ai/notes/parse.ts`, that of problems at the top
+of `src/ai/workbook/parse.ts`. After a change run `pnpm gen:ai` and `pnpm gen:titles`, then
+`pnpm test`: every program in a lesson is run, and every problem's solution is graded.
+
+Agent rounds are written in `src/sim/agent-rounds-*.private.ts`; run `pnpm gen:sims` after a change.
 
 ## Size
 
-The AI pages load about 415 KB (compressed) at first. A course's notes (about 10 KB compressed)
-are downloaded when its first lesson is opened, so new modules hardly add to the first load.
+A tab's code is downloaded when the pointer or a finger comes near it, a course's text when its first
+lesson opens. `pnpm size` in `apps/web` checks the limits.
