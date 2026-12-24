@@ -1,0 +1,553 @@
+# 1
+== start | Which Picture for Which Question?
+First the question, then the picture. Never the other way round.
+
+| Question | Picture |
+| Which is larger? | Bars |
+| How does it change? | Line |
+| Do two things go together? | Points |
+| How are the values spread? | Histogram, box |
+| Which part of the whole? | Bars again (pie only with 2 or 3 parts) |
+| Where? | Map |
+| One number? | Just the number, large |
+
+```diagram A quick way to choose.
+(What do you ask?) -> {Over time?}
+{Over time?} -> (Line) : yes
+{Over time?} -> {Two numbers for each thing?} : no
+{Two numbers for each thing?} -> (Points) : yes
+{Two numbers for each thing?} -> (Bars, sorted) : no
+```
+
+@ Encoding | The mapping of data values to visual properties such as position, length or colour. | How a number becomes something you see.
+
+> Sort bars by size, not by the alphabet. Then the picture reads itself.
+
+? You compare the sales of 12 cities. Which picture?
+* Horizontal bars, sorted
+- A pie
+- A line
+= Nobody can compare 12 slices.
+
+== deep | Perception Measured
+Cleveland and McGill (1984) ordered encodings by how exactly people read them: position on a common scale > on separate scales > length > angle, slope > area > volume > colour. Heer and Bostock repeated it with hundreds of people on the web (2010).
+
+**Stevens' power law**: perceived = k·Iᵃ, with a ≈ 1 for length and 0.7 for area. A circle with double the area looks only 1.6 times as large. **Weber**: we notice *relative* differences; hence bars of 100 and 103 look alike, points on a cut axis don't.
+
+```run How large does it look? The same doubling in three encodings
+for name, a in (("length", 1.0), ("area", 0.7), ("volume", 0.6)):
+    print(f"{name:7} doubled looks {2 ** a:.2f} times as large; to look doubled it must grow {2 ** (1 / a):.2f} times")
+```
+
+**Pre-attentive** features (colour, size, direction) stand out within 200 ms, whatever the number of points, but only *one* at a time: “red and round” must be searched for one by one.
+
+| Data | Good channels |
+| Amounts | Position, length |
+| Order | Position, brightness |
+| Kinds | Colour (≤ 7), place, shape |
+
+**Grammar of graphics** (Wilkinson): data + mapping + geometry + statistic + scale + coordinates + facets. A pie is a stacked bar in polar coordinates. With this grammar you can *invent* charts instead of choosing them from a menu.
+
+# 2
+== start | Paper, Frame and Pencil
+In **matplotlib** you have a sheet of paper (`Figure`) with one or several frames (`Axes`). You draw in a frame.
+
+```text The four lines you'll always need
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots()             # a sheet with one frame
+ax.plot(days, sales)                 # draw
+ax.set(title="Sales are growing", xlabel="Day", ylabel="Rupees")
+fig.savefig("sales.png", dpi=200)    # keep
+```
+
+| Drawing | Command |
+| Line | `ax.plot(x, y)` |
+| Points | `ax.scatter(x, y)` |
+| Bars | `ax.barh(names, values)` |
+| Histogram | `ax.hist(values, bins=30)` |
+
+@ Figure | The whole drawing surface. | The sheet of paper.
+@ Axes | One plotting area with its own scales. | A frame on the sheet.
+
+! `plt.show()` empties the sheet. Save *before* you show.
+
+Why two things, sheet and frame? With `plt.subplots(1, 2)` one sheet gets two frames side by side, and you draw into `ax[0]` and `ax[1]`. Each has its own title and its own scales. Beginners who only use `plt.plot` get lost as soon as they want two pictures.
+
+? What belongs into the title?
+* What one should see: “Sales doubled in May”
+- “Chart 1”
+- The name of the file
+= A title that says the message saves the reader half the work.
+
+== deep | Artists, Transforms and Reproducible Figures
+All in matplotlib are *Artists* in a tree: Figure → Axes → Axis, Line2D, Text. Each has a **transform**: `transData`, `transAxes` (0–1 in the frame), `transFigure`. Mixed ones (`ax.get_xaxis_transform()`) make a band over the entire height at a date.
+
+**Sizes are physical**: figsize in inches × dpi = pixels. For a journal column of 3.4 inches make the figure 3.4 inches wide with 8-point letters, and never scale it afterwards.
+
+| Format | For |
+| PDF, SVG | Lines and letters: sharp at each size |
+| PNG | More than ~10,000 points (`rasterized=True` for only that layer) |
+
+**Ticks**: `MaxNLocator`, `FuncFormatter`; the classic algorithm looks for steps from 1, 2, 5 × 10ᵏ:
+
+```run Choose nice ticks yourself. Try 0 to 7.3 or 98 to 103
+import math
+def ticks(low, high, about=5):
+    raw = (high - low) / about; power = 10 ** math.floor(math.log10(raw))
+    step = min((1, 2, 5, 10), key=lambda m: abs(m * power - raw)) * power
+    first = math.ceil(low / step - 1e-9) * step
+    return [round(first + i * step, 10) for i in range(int((high - first) / step + 1e-9) + 1)]
+print(ticks(0, 7.3), ticks(98, 103), ticks(0, 0.034))
+```
+
+**Reproducible**: one script for each figure, from saved data, with a style file (`plt.style.use`); no clicking. In servers the backend `Agg`, `plt.close(fig)` against growing memory. `constrained_layout` avoids cut labels.
+
+**Uneven aspect**: “banking to 45°”: slopes are compared best if the average line rises at about 45 degrees.
+
+# 3
+== start | The Shape of Many Numbers
+A mean of 50 marks can mean: all have 50. Or: half have 0, half 100. Only a picture shows that.
+
+| Picture | Shows |
+| Histogram | How many in each drawer? |
+| Box | Middle half, median, outliers |
+| Points | Each one |
+
+```text How to read a box
+      |------[====|======]----------|      o
+    lowest   25%  median  75%    highest   outlier
+```
+
+```run Same mean, another world. Change one of the groups
+a = [48, 50, 50, 50, 52]; b = [0, 5, 50, 95, 100]
+for name, group in (("a", a), ("b", b)):
+    line = [" "] * 51
+    for x in group: line[x // 2] = "o" if line[x // 2] == " " else "8"
+    print(name, "|" + "".join(line) + "|", "mean", sum(group) / 5)
+```
+
+### Two numbers for each thing
+Points: size of a flat to the right, price upwards. If the cloud rises, larger flats cost more. One point far off? Look at it: an error or a story.
+
+? A histogram has two hills. What may that mean?
+* Two groups are mixed, e.g. children and adults
+- A mistake in drawing
+- Nothing
+= Separate them and look again.
+
+== deep | Density, Bandwidth and Overplotting
+A histogram depends on the width *and* on the beginning of the bins. Freedman–Diaconis: h = 2·IQR·n^(−1/3). The kernel estimate f̂(x) = (1/nh)ΣK((x − xᵢ)/h) has bias O(h²) and variance O(1/nh), so the best h ~ n^(−1/5) and the error is O(n^(−4/5)).
+
+```run Two hills hide in this data. For which bandwidth do you see them?
+import numpy as np
+rng = np.random.default_rng(0); x = np.r_[rng.normal(-1.3, .6, 150), rng.normal(1.3, .6, 150)]; grid = np.linspace(-4, 4, 41)
+for h in (0.05, 0.35, 1.5):
+    f = np.exp(-((grid[:, None] - x) / h) ** 2 / 2).mean(1); f /= f.max()
+    hills = sum(f[i - 1] < f[i] > f[i + 1] for i in range(1, 40))
+    print(f"h = {h:<4} hills: {hills:2} ", "".join(" .:-=+*#%@"[int(v * 9)] for v in f))
+```
+
+! Kernel estimates leak over borders: waiting times below 0. Violins draw smooth shapes from five points. With fewer than about 30 values show *the points*.
+
+**ECDF** needs no choice: each value is shown, quantiles can be read off, two groups compare well. **QQ plots** compare with a theory.
+
+**Too many points**: transparency, hexbins, contour lines, or datashader. With integers add a little jitter, and say so.
+
+**Relations**: a smooth line (LOESS, GAM) with a band shows bends which a correlation hides. Anscombe's quartet and the “Datasaurus” have the same mean, spread and correlation, and look utterly different.
+
+# 4
+== start | One Small Picture for Each
+Eight lines in one picture look like spaghetti. Better: eight small pictures side by side, all with the same scales. The eye jumps from one to the next.
+
+```text Small multiples: same axes, one city in each
+Pune      Delhi     Agra      Kochi
+  __/       \__       ___       /\_
+_/            \     _/        _/
+```
+
+@ Small multiples (facets) | A grid of charts with the same design and scales, each showing one subset. | The same picture for each group.
+
+### Colour with a purpose
+| Kind of data | Colours |
+| Kinds (cities) | Different hues, 7 at most |
+| Little to much | One hue, light to dark |
+| Below and above zero | Two hues, with grey in the middle |
+| One thing matters | It in orange, all else in grey |
+
+> About 1 man in 12 sees red and green badly. Never let colour *alone* carry the meaning: add a label or a shape.
+
+? You want people to see Pune among 12 cities. How?
+* Pune in colour, the others grey
+- 12 colours
+- Pune in a separate file
+= Emphasis needs calm around it.
+
+== deep | Colour Spaces and Accessibility
+Equal steps should *look* equal. In RGB and HSV they don't; use CIELAB, CAM02-UCS or OKLCH. Rainbow scales (“jet”) make false edges at yellow and cyan and hide true ones; `viridis` and `cividis` rise evenly in lightness.
+
+```run Rainbow against a good scale: do equal steps in the data look equal?
+import numpy as np
+def lightness(rgb):
+    c = np.asarray(rgb, float); c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+    y = c @ [.2126, .7152, .0722]; return np.where(y > .008856, 116 * np.cbrt(y) - 16, 903.3 * y)
+rainbow = [(0, 0, .5), (0, 0, 1), (0, 1, 1), (1, 1, 0), (1, 0, 0), (.5, 0, 0)]
+viridis = [(.267, .005, .329), (.254, .265, .530), (.164, .471, .558), (.135, .659, .518), (.478, .821, .318), (.993, .906, .144)]
+for name, scale in (("rainbow", rainbow), ("viridis", viridis)): print(f"{name}: lightness", lightness(scale).round().astype(int))
+```
+
+**Contrast** (WCAG 2.2): (L₁ + 0.05)/(L₂ + 0.05) ≥ 4.5 for text, 3 for lines and marks.
+
+**Simultaneous contrast**: the same grey looks different on different grounds; so a reader misjudges values on a heat map. Write numbers into the cells if they matter.
+
+**Shared or free scales?** Shared ones allow comparing sizes, free ones shapes. If free, say so in the caption. Order the panels by a value, not by the alphabet.
+
+**Many categories**: group into 5 + “other”, name lines directly at their end, let the rest be grey. Keep a colour for the *thing*, not for the rank: Pune stays orange, in all charts and with each filter.
+
+# 5
+== start | A Dashboard Is a Dashboard
+In a car you see speed, fuel and warning lights. Not 60 dials. A good dashboard answers *one* question at a glance: is everything all right? If not: where should I look?
+
+```text A layout that works
+[ Sales today ₹4.2 lakh ▲ 8% ]  [ Orders 312 ▼ 2% ]  [ Complaints 4 ]
+[ Sales in the last 30 days, line, with last month in grey          ]
+[ By city, bars              ]  [ By product, bars                 ]
+```
+
+| Place | What goes there |
+| Top left | The most important number |
+| Beside each number | Compared with what? |
+| Middle | The course over time |
+| Bottom | Details for those who ask |
+
+@ KPI | Key performance indicator: a measure tied to a goal. | The number that decides whether it goes well.
+
+? “Sales: 4.2 lakh.” What's missing?
+* Compared with what: yesterday, the goal, last year
+- More digits
+- A picture of money
+= A number alone is neither good nor bad.
+
+== deep | Alerts, Noise and Trust
+**Common cause or special cause?** Most ups and downs are noise. A control chart (Shewhart) separates: x̄ ± 3·(mean moving range)/1.128.
+
+```run Which day deserves a question, and which only looks like it?
+import numpy as np
+orders = np.array([102, 97, 105, 99, 94, 108, 101, 96, 103, 98, 104, 71, 100, 97])
+sigma = np.abs(np.diff(orders)).mean() / 1.128; mid = np.median(orders)
+print(f"calm between {mid - 3 * sigma:.0f} and {mid + 3 * sigma:.0f}")
+for day, x in enumerate(orders, 1):
+    change = "" if day == 1 else f"{(x - orders[day - 2]) / orders[day - 2]:+.0%}"
+    if abs(x - mid) > 3 * sigma: print("day", day, "->", x, change, "ask!")
+    elif day > 1 and abs(x - orders[day - 2]) / orders[day - 2] > .1: print("day", day, "->", x, change, "only noise")
+```
+
+Compare with the same weekday, and with a band and not with a line.
+
+**Who decides what with it?** For each tile: name a decision that would change. No decision, no tile. Strategic (monthly), operational (hourly) and analytical dashboards need different designs; one for all serves nobody.
+
+**Trust** dies with one wrong number. Show the time of the last update, the definition on hover, the source; take numbers from *one* semantic layer; test the data before it's shown.
+
+**Speed**: precompute, cache, query only what's visible. Over about 5 seconds people stop asking. **Watch usage**: remove tiles that nobody has opened in three months.
+
+**Goodhart** again: put a counterweight beside each goal (speed of answers *and* repeat questions).
+
+# 6
+== start | How Pictures Lie
+```text The same two numbers: 98 and 100
+Axis from 0:            Axis from 97:
+A ##################    A ###
+B ###################   B #########
+```
+
+On the right B looks three times as large. In truth it's 2% more. *Nobody wrote a false number*, and yet one is deceived.
+
+| Trick | Look out for |
+| Cut axis on bars | Does it begin at 0? |
+| Two axes with different scales | Lines cross where the drawer wants |
+| Only a part of the time | What came before? |
+| 3D | The front looks larger |
+| “Up 100%!” | From 1 to 2? |
+| Area for length | A doubled bag of money is four times as big |
+
+> Bars must begin at zero, since their *length* counts. Lines needn't, but then say so.
+
+Ask three questions of each chart in the news: where does the axis begin, which time is shown, and who made it? You'll find something nearly every day.
+
+? “Accidents doubled!” What do you ask first?
+* From how many to how many?
+- Who's to blame?
+- In what colour?
+= From 1 to 2 is also “doubled”.
+
+== deep | Denominators, Baselines and Uncertainty
+Tufte's **lie factor** = (size of the effect in the picture)/(size in the data). Above: (9/3 − 1)/(100/98 − 1) = 98.
+
+**Rate or number?** A map of absolute counts is a map of the population. And rates in small places jump about: the highest *and* the lowest cancer rates are found in small districts (de Moivre's equation, σ/√n). Shrink towards the mean, or draw a funnel plot:
+
+```run Every school is equally good. Who comes out as best and worst?
+import numpy as np
+rng = np.random.default_rng(0)
+size = np.r_[np.full(50, 30), np.full(50, 1000)]; rate = rng.binomial(size, 0.6) / size; order = np.argsort(rate)
+print("worst five have", size[order[:5]], "pupils | best five have", size[order[-5:]])
+low, high = 0.6 - 2 * np.sqrt(.24 / size), 0.6 + 2 * np.sqrt(.24 / size)
+print("really unusual by the funnel:", int(((rate < low) | (rate > high)).sum()), "of 100 (expected about 5)")
+```
+
+**Log scales** are honest for growth and ratios, but must be labelled: many read them as linear. No zero, no bars there.
+
+**Two y axes**: two scales freely chosen can make any two lines “agree”. Draw two panels, or index both to 100.
+
+**Missing data** must be visible: a gap, not a straight line across. **Uncertain** numbers need their range; “51% against 49%, ± 3” is a draw.
+
+**Order matters as well**: showing all choices (time, subset, scale) and why is more honest than the prettiest picture. A *specification curve* shows the result for all reasonable choices at once.
+
+# 7
+== start | From a Chart to a Story
+“Here are 12 charts.” People fall asleep. “We lose every third customer on the payment page, and here's how to stop it.” People listen.
+
+: Situation | Everybody agrees: “We have 1,000 visitors a day.”
+: Trouble | “But only 100 buy, and at the payment page 60% leave.”
+: Cause | “UPI is missing. Look at the messages.”
+: Proposal | “Build in UPI: two weeks, about 40 more orders a day.”
+
+| Before | After |
+| Title: “Conversion Q3” | “Every second customer gives up when paying” |
+| 8 colours | One orange, the rest grey |
+| Legend at the edge | Name right at the line |
+| 14 numbers | The one that matters |
+
+> Say the main thing *first*. The boss may be called away after a minute.
+
+Notice the order: first something everybody agrees with, then the trouble. A listener who has nodded once goes on listening.
+
+? You have ten interesting findings. How many go into a talk of five minutes?
+* One, perhaps two
+- All ten
+- None
+= What do you want them to remember tomorrow?
+
+== deep | Rhetoric, Evidence and Cognitive Load
+**Assertion–evidence** (Alley): a full sentence as a title, a picture as proof, hardly any text. Experiments show better understanding than with lists. **Split attention** and **redundancy** (Sweller, Mayer): text far from the picture costs memory; reading aloud what's on the slide disturbs.
+
+**The pyramid** (Minto): answer → reasons → data. For sceptical listeners turn it round: evidence first, together to the conclusion.
+
+**Counterfactual**: each claim “because of our action” needs a comparison. Without an experiment write “since”, not “because of”, and name the best other explanation.
+
+```run Words change numbers into decisions. The same facts, four ways to say them
+base, new, n = 2, 3, 1000                                   # cases per 1000
+print(f"relative: {new / base - 1:+.0%}")
+print(f"absolute: {(new - base) / n * 100:+.1f} percentage points")
+print(f"natural : {base} of {n:,} become {new} of {n:,}")
+print(f"needed  : {n // (new - base):,} people for one more case")
+```
+
+Give both relative and absolute numbers; natural frequencies are understood best (Gigerenzer).
+
+**A one-page memo** beats a deck when a decision is needed: question, answer, three reasons with numbers, risks, what you want from the reader, by when. An appendix for the method.
+
+**Ethics**: leaving out what contradicts is a lie as well. Put the strongest objection into your own text; it raises credibility.
+
+# 8
+== start | Let the Reader Ask
+On paper a chart says one thing. On a screen one may *touch* it: hover over a point, choose a city, zoom in.
+
+| Action | Good for |
+| Hover | The exact number |
+| Filter | “Only my city” |
+| Zoom | Many points |
+| Slider | “What if…?” |
+
+@ Tooltip | A small box that appears on hover with details. | The label that shows up when you point.
+
+! Whoever only looks must still understand the main thing. What's hidden behind a click, nine out of ten never see.
+
+“Overview first, zoom and filter, then details on demand”: that's an old and good rule.
+
+A good test: look at your chart without touching it. Is the message still there? If not, put it into the title. Then add hover for those who want to know more. On a phone there's no mouse, so hover alone would leave half of your readers with nothing.
+
+? Your report gets printed. Where does the important number belong?
+* Visible in the picture
+- Into the tooltip
+- Behind a button
+= Paper can't hover.
+
+== deep | Latency, State and Scale
+**Speed changes behaviour**: 500 ms more delay leads people to try less and find less (Liu and Heer, 2014). Goals: 16 ms for brushing, 100 ms for reacting, 1 s for a new view.
+
+**SVG** keeps an element for each mark (up to ~2,000), **Canvas** paints pixels (~100,000), **WebGL** millions. Beyond this: sum up on the server, and send only what the screen can show:
+
+```run A million points, 1,000 pixels: which reduction keeps the peak?
+import numpy as np
+rng = np.random.default_rng(0); y = np.sin(np.linspace(0, 20, 1_000_000)) + rng.normal(0, .05, 1_000_000); y[613_402] = 9
+parts = y.reshape(1000, 1000)
+print("every 1000th:", y[::1000].max().round(2), "| mean of each pixel:", parts.mean(1).max().round(2), "| min and max of each pixel:", parts.max(1).max())
+```
+
+Min/max (M4) needs four values for each pixel column and gives the same picture as all the points.
+
+**Vega-Lite** describes interaction as data: selections are parameters, and views refer to them. Linked views (brushing in one highlights in all) turn several charts into *one* tool.
+
+**State in the address** (URL): so a view can be shared, and the back button works. **Keyboard and screen readers**: focus, ARIA labels, a table as an alternative; on touch screens there's no hover, so targets of 24 px and more.
+
+**What-if tools** must say what's held fixed: a slider on “price” isn't a causal effect if the model only learned correlations.
+
+# 9
+== start | “About 40, Give or Take 5”
+“It'll rain 12.4 mm tomorrow.” Really, so exactly? Honest forecasts show how unsure they are.
+
+| Drawing | Looks like | Says |
+| Error bar | A line with ends | Range |
+| Band | A pale strip along the line | Range over time |
+| Many thin lines | A bundle | “It could go like this, or this” |
+| Words | “7 out of 10” | For everybody |
+
+```text A forecast that opens like a funnel
+                     ....----
+now ______________===_________  best guess
+                     ''''----
+```
+
+The farther ahead, the wider. If a forecast *doesn't* get wider, be suspicious.
+
+! Always write what the bar means: spread of the people? Uncertainty of the mean? 95%? The three differ a lot.
+
+People plan better when they know the range. “20 to 30 minutes to the airport” helps more than “24 minutes”: whoever must not miss the flight takes 30 and a little more. The single number sounds clever, but it takes away exactly what one needs to decide.
+
+? Shop A: 50 ± 2. Shop B: 52 ± 10. Is B better?
+* One can't tell
+- Yes
+- No
+= B could also be 42.
+
+== deep | What Error Bars Do to Readers
+Bars show SD (the people), SE (the mean; SD/√n) or a 95% interval (≈ 2 SE). Mixed up, conclusions turn round. Even researchers misjudge them (Belia et al., 2005).
+
+**Overlap rule**: two 95% intervals that *don't* overlap: surely different. That overlap: still possibly p < 0.05. The right thing is the interval of the *difference*:
+
+```run The intervals overlap. Is the difference significant?
+import math
+a, b, se = 50.0, 53.4, 1.1
+print(f"A {a - 1.96 * se:.1f} to {a + 1.96 * se:.1f} | B {b - 1.96 * se:.1f} to {b + 1.96 * se:.1f}")
+d = 1.96 * se * math.sqrt(2)
+print(f"difference {b - a:.1f}: from {b - a - d:.1f} to {b - a + d:.1f}")
+```
+
+**Hypothetical outcome plots** (Hullman et al., 2015) show draws one after the other; people judge chances better than with bars. **Quantile dot plots** make probability countable: 20 dots, 3 of them behind the bus's departure.
+
+**Visual traps**: people take a hurricane's cone for its *size*; bars suggest “equally likely inside, impossible outside”. Fade the band (50%, 80%, 95%).
+
+**Say which uncertainty is missing**: model choice, bias, a changing world. A narrow band around a wrong model is worse than none, since it feels like knowledge. Check calibration: 90% bands must have caught 90% of the past.
+
+# 10
+== start | The Chart Doctor
+A chart comes to your practice. Look at it in this order:
+
+1. **What does it want to say?** One sentence. If you can't, there's the illness.
+2. **Is it the right kind?** Pie with 9 slices → bars.
+3. **Is it honest?** Zero line, scale, time.
+4. **Is it readable?** Letters, labels, colours.
+5. **What can go?** Grid, frame, shadow, 3D.
+
+| Patient | Diagnosis | Treatment |
+| Pie, 9 slices | Can't be compared | Sorted bars |
+| Legend with 7 lines | The eye runs back and forth | Name at the line |
+| Letters turned by 90° | Neck ache | Horizontal bars |
+| “Figure 3” | No message | Title as a sentence |
+
+> Try it out: show the chart to a friend for five seconds, take it away, and ask what it said.
+
+A doctor also says what's healthy. So name one thing that works before you start cutting; you'll need it in the new version.
+
+? What do you remove first?
+* What carries no information, such as 3D and shadows
+- The title
+- The axis labels
+= Then what matters stands out by itself.
+
+== deep | Testing Charts Like Software
+**Critique by task**: list what readers must do (compare, find, estimate, see a trend), and test each: right answers and time, with 5 to 10 people. Taste isn't an argument, a wrong answer is.
+
+| Test | Finds |
+| 5 seconds | Missing message |
+| Print in grey | Colour as the only carrier |
+| Simulation of colour blindness | Red–green |
+| 320 px wide | Labels on top of each other |
+| Extreme data: 0, one value, 1,000 categories, −5, a gap | Breaks in templates |
+| Lineup | Patterns that aren't there |
+
+**Lineup protocol** (Buja et al., 2009): hide your plot among 19 made from data with shuffled labels. If people don't find it, the pattern is imagination. That's a test with p = 1/20.
+
+```run Make a lineup in letters. Can you find the real one?
+import numpy as np
+rng = np.random.default_rng(7); x = np.arange(24); y = 0.09 * x + rng.normal(size=24); real = rng.integers(0, 6)
+for k in range(6):
+    s = y if k == real else rng.permutation(y); q = np.clip(((s - y.min()) / np.ptp(y) * 7.99).astype(int), 0, 7)
+    print(k, "".join("▁▂▃▄▅▆▇█"[i] for i in q))
+print("it was number", real)
+```
+
+**Data–ink ratio** isn't a law: experiments (Bateman et al., 2010) found decorated charts were read as exactly and remembered *better*. Decoration that supports the topic may stay; what distorts must go.
+
+**Automate**: chart templates with fixed rules (order, zero, contrast) in a style package, visual regression tests in CI. So 200 reports are good, and not only the one that you looked at.
+
+# 11
+== start | Pretty in One Line, Alive in Two
+On top of matplotlib there are helpers:
+
+| | Seaborn | Plotly |
+| Good at | Statistics, beautiful at once | Moves: hover, zoom |
+| Goes into | Papers, slides | Web pages, dashboards |
+| One line | `sns.boxplot(data=df, x="city", y="price")` | `px.scatter(df, x="size", y="price", color="city")` |
+
+```diagram Which one?
+(I need a chart) -> {Should it react to the mouse?}
+{Should it react to the mouse?} -> (Plotly) : yes
+{Should it react to the mouse?} -> {Groups, spreads, relations?} : no
+{Groups, spreads, relations?} -> (Seaborn) : yes
+{Groups, spreads, relations?} -> (matplotlib: full control) : no
+```
+
+Both want a **long** table: one row for each observation.
+
+| city | month | sales |
+| Pune | Jan | 100 |
+| Pune | Feb | 120 |
+| Delhi | Jan | 90 |
+
+Then “colour = city” is enough, and you get one line for each city.
+
+If your picture needs one odd detail that seaborn doesn't offer, you can still change it by hand, because below it's all matplotlib.
+
+? Your table has a column for each month. What do you do first?
+* `melt` it into a long one
+- Draw 12 charts
+- Rename the columns
+= Tidy data: each variable in its own column.
+
+== deep | What the Defaults Compute
+A high-level library *calculates* before it draws. Know what:
+
+| Call | Does silently |
+| `sns.barplot` | Mean + 95% bootstrap interval |
+| `sns.lineplot` | Mean over equal x + interval |
+| `sns.regplot` | OLS line + bootstrap band |
+| `sns.kdeplot` | Gaussian kernel, Scott's rule |
+| `px.box` | Quartiles (method can be chosen) |
+| `px.histogram` | Bins; sums if y is given |
+
+```run A bar with an error bar hides this. Reproduce what seaborn computes
+import numpy as np
+rng = np.random.default_rng(0)
+a = rng.normal(5, 1, 40); b = np.r_[rng.normal(2, .3, 20), rng.normal(8, .3, 20)]
+for name, v in (("a", a), ("b", b)):
+    boot = rng.choice(v, (5000, len(v))).mean(1)
+    print(f"{name}: bar {v.mean():.1f}, interval {np.quantile(boot, .025):.1f} to {np.quantile(boot, .975):.1f}, values between 4 and 6: {((v > 4) & (v < 6)).mean():.0%}")
+```
+
+Both bars are about 5, but in b *nobody* is near 5. Show the points (`stripplot`, `swarmplot`) with the summary.
+
+**Repeated measurements** of the same person aren't independent: seaborn's interval doesn't know that. Aggregate for each person first (`units=`), or use the interval of a mixed model.
+
+**Plotly** sends the *data* into the page: personal data and all. Remove columns before you share it, and mind the size (3–4 MB for the library, `include_plotlyjs="cdn"`).
+
+**Theme once, use everywhere**: `sns.set_theme(rc=…)`, a Plotly template. Altair is the third way: the grammar of graphics in Python, the chart as a small JSON.

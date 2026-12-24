@@ -328,6 +328,8 @@ After an accident one opens the flight recorder. Your AI system needs one, too: 
 
 Without the trace you'd blame the model. With it you see: the *page* was old.
 
+Without records, people argue: “It's the model!” “No, the prompt!” With a record, you open the one request and see it in a minute. So switch the recorder on *before* the first user comes. Afterwards you can't get it back, and the interesting mistake was yesterday.
+
 ? An answer is wrong. Where do you look first?
 * At the trace of that request
 - At the prompt

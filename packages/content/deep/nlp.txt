@@ -225,6 +225,8 @@ Why B and I? In “I met Asha Ravi and Zoya” one must see where a name begins 
 | Which words are medicines? | Each word |
 | How does “but” link the halves? | A pair |
 
+Where's it used? A hospital finds names of medicines in doctors' letters. A newspaper links each politician to a page. A bank blacks out account numbers before anyone reads the text. In all three, one wrong border (“Reserve Bank” without “of India”) makes the result useless, so borders count as much as the label.
+
 ? “Reserve Bank of India”: how many entities?
 * One, with B at the beginning and I for the rest
 - Four
@@ -374,6 +376,8 @@ That's Hindi in Latin letters with an English word in it. Millions write so ever
 
 > Test with what your users *really* write: with typing mistakes, short forms and emojis.
 
+Even people disagree about how to spell it, so collect the variants from real messages.
+
 ? Your chatbot works well for Hindi in Devanagari. What about “mujhe refund chahiye”?
 * It must be tested on its own
 - It works, it's Hindi, too
@@ -520,6 +524,8 @@ You needn't build everything yourself. Two well-known boxes of tools:
 
 @ Lemma | The dictionary form of a word. | “flew”, “flies” and “flying” belong to **fly**.
 @ Stemming | Cutting off endings by rules. | Quick and rough: “studies” → “studi”.
+
+Try both on the same sentence and compare. NLTK shows you each single step, which is good for learning. spaCy gives you the finished result, which is good for work. Many people learn with the first and then build with the second. Both are free, and both have models for several languages.
 
 ? What does lemmatising need that stemming doesn't?
 * Knowledge of the language

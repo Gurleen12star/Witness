@@ -145,14 +145,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   data_analysis: {
     title: "Data Analysis with NumPy and pandas",
     blurb: "Load, clean, reshape and explore a messy dataset until it tells you something true.",
-    hours: 23,
+    hours: 25,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   data_viz: {
     title: "Visualisation and Storytelling",
     blurb: "Charts that answer a question at a glance, and a story a manager can act on.",
-    hours: 23,
+    hours: 24,
     needs: ["data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },
