@@ -59,6 +59,8 @@ export type AiRoute = {
   mode?: SimMode | undefined;
   /** An open Lab module. */
   lab?: string | undefined;
+  /** A language or tool in Learn, with its modules from every course. */
+  tool?: string | undefined;
   /** An open practice set: a course's problems, or `all`. */
   set?: string | undefined;
   /** The part of Hiring or Practice that's open. */
@@ -94,6 +96,7 @@ export function routeFromSearch(search: string): AiRoute {
     round: pick("round"),
     mode: params.get("mode") === "timed" ? "timed" : undefined,
     lab: pick("lab"),
+    tool: pick("tool"),
     set: pick("set"),
     view: pick("view"),
     drill: pick("drill"),
@@ -117,6 +120,7 @@ export function searchFor(route: AiRoute): string {
     "round",
     "mode",
     "lab",
+    "tool",
     "set",
     "view",
     "drill",
@@ -161,6 +165,15 @@ export const courseById = (id: AiCourseId): Course | undefined =>
 export function modulesWithLevel(course: Course) {
   return course.levels.flatMap((level) => level.modules.map((module) => ({ level, module })));
 }
+
+/** Every module of every course, by its id. */
+export const AI_MODULES: ReadonlyMap<string, { course: Course; module: Module }> = new Map(
+  AI_COURSES.flatMap((course) =>
+    course.levels.flatMap((level) =>
+      level.modules.map((module) => [module.id, { course, module }] as const),
+    ),
+  ),
+);
 
 /** The course, level and module a lesson or task belongs to. */
 export function placeOf(

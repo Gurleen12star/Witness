@@ -3,6 +3,9 @@ const SMALL = new Set(
   "a an the and or but nor of in on to for with by at as vs via per than".split(" "),
 );
 
+/** Names that are written small by the people who made them. */
+const OWN_CASE = new Set(["pgvector", "statsmodels", "dbt", "pytest", "vLLM"]);
+
 /**
  * A title in Title Case. Words that carry their own capitals or symbols (`NumPy`, `k-means`,
  * `np.dot`, `R\u00b2`) are left exactly as written, and so is anything in backticks.
@@ -25,6 +28,7 @@ export function titleCase(title: string): string {
         return word;
       }
       const bare = word.replace(/[^a-z']/g, "");
+      if (OWN_CASE.has(bare)) return word;
       if (SMALL.has(bare) && !opens && index !== words.length - 1) return word;
       return word.replace(/[a-z]/, (c) => c.toUpperCase());
     })

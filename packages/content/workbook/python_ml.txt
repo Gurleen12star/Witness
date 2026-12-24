@@ -1,0 +1,724 @@
+# 1
+== Lab: A week at a tea stall
+You have a week of sales as plain Python. You'll answer three questions the owner really asks.
+```run Which day would you close, and which number tells you so?
+week = [("Mon", 84, 12.0), ("Tue", 80, 12.0), ("Wed", 77, 12.0), ("Thu", 90, 12.0),
+        ("Fri", 112, 13.5), ("Sat", 131, 13.5), ("Sun", 58, 13.5)]
+total = 0
+for day, cups, price in week:
+    money = cups * price
+    total += money
+    bar = "#" * (cups // 5)
+    print(f"{day} {cups:4} cups  ₹{money:7.1f}  {bar}")
+print(f"week: ₹{total:,.1f}")
+```
+1. Print the best and the worst day by money, not by cups.
+2. What would the week bring if the weekend price were ₹15 and 5% fewer cups were sold then?
+3. A new row arrives as `("Mon", "91", 12.0)`. What goes wrong, and at which line?
+> Look at the type of what you load. `"91"` and `91` look the same when printed.
+== Questions
+? What is `7 // 2 * 2 + 7 % 2`?
+* 7
+- 8
+- 6
+= 3 × 2 + 1. Whole division and remainder always put the number back together.
+? `0.1 + 0.2 == 0.3` is False. How do you compare instead?
+* `math.isclose(0.1 + 0.2, 0.3)`
+- `str(0.1 + 0.2) == "0.3"`
+- `0.1 + 0.2 is 0.3`
+= Decimals are stored in base 2 and are a hair off. Compare with a small tolerance.
+? `rows = other` and then `rows.append(1)`. What happens to `other`?
+* It has the new item too
+- Nothing
+- It becomes empty
+= Both names mean the same list. Use `rows = list(other)` for a copy.
+?? Why does the type of a column matter before you calculate with it?
++ Text and numbers behave differently | text, string, str, join, concatenate, "9"
++ Errors may be silent or late | silent, wrong, error, late, sort, crash
+= Text that looks like a number is joined and sorted as text: “9” comes after “10”. Sometimes that raises an error, and sometimes it quietly gives a wrong result.
+# 2
+== Lab: One job for each function
+This program mixes everything. You'll cut it into functions that can be tested one by one.
+```run Cut it into `clean`, `average` and `report`. Which one can you test without printing anything?
+raw = " 71, 64 ,, 88, absent, 90 "
+numbers = []
+for part in raw.split(","):
+    part = part.strip()
+    if part.isdigit():
+        numbers.append(int(part))
+mean = sum(numbers) / len(numbers)
+print("marks:", numbers)
+print("average:", round(mean, 1))
+print("above average:", [n for n in numbers if n > mean])
+```
+1. Give `average` an empty list. What should it do: return 0, return None, or raise an error? Decide, and write it in the docstring.
+2. Which of your functions change something outside themselves?
+3. Add a parameter `ignore=("absent",)`. Why a tuple and not a list?
+> A function that returns its answer can be used again. One that prints it can't.
+== Questions
+? What's wrong with `def add(x, seen=[])`?
+* All calls share the same list
+- Lists can't be defaults
+- `seen` is a reserved word
+= The default is made once. Use `None` and make the list inside.
+? What does a function without `return` give back?
+* `None`
+- 0
+- The last value it calculated
+= That's why `x = print("hi")` leaves None in `x`.
+? Which function is easiest to test?
+* One whose answer depends only on its inputs
+- One that reads a file and prints
+- One that uses the current time
+= Such functions are called pure: same inputs, same answer.
+?? Your function takes nine parameters. What does that tell you?
++ It does too many things | too many, several, more than one, split, jobs
++ Group what belongs together | group, dataclass, dict, object, config, settings
+= It probably does several jobs and should be split. Values that always travel together, such as the settings of a chart, can become one object.
+# 3
+== Lab: The right box for the job
+Four boxes, one question each. You'll time them and see that the choice isn't a matter of taste.
+```run Look up 5 numbers in place of 300. Does the difference still matter?
+import time
+
+ids = list(range(200_000))
+as_set = set(ids)
+wanted = range(0, 200_000, 667)
+
+def clock(name, work):
+    start = time.perf_counter()
+    work()
+    print(f"{name:14}{(time.perf_counter() - start) * 1000:9.3f} ms")
+
+clock("in a list", lambda: [w in ids for w in wanted])
+clock("in a set", lambda: [w in as_set for w in wanted])
+clock("making a set", lambda: set(ids))
+```
+1. When is it worth making a set first?
+2. You need the number of visits for each student. Which box, and why?
+3. Try to use a list as a key of a dictionary. What does Python say, and what do you use instead?
+> Asking “is it there?” or “which one belongs to this name?” again and again calls for a set or a dictionary.
+== Questions
+? You need unique cities in the order they first appear. What works?
+* `list(dict.fromkeys(cities))`
+- `set(cities)`
+- `sorted(cities)`
+= A dictionary keeps its order and holds each key once. A set forgets the order.
+? What does `Counter("banana").most_common(1)` return?
+* `[("a", 3)]`
+- `"a"`
+- `{"a": 3}`
+= A list of pairs, the most frequent first.
+? `d["x"]` fails if the key is missing. Which one gives 0 instead?
+* `d.get("x", 0)`
+- `d.x or 0`
+- `d["x", 0]`
+= `get` takes what to return when the key isn't there.
+?? When is a tuple better than a list?
++ It can't change | change, immutable, fixed, constant
++ It can be a key or in a set | key, dictionary, dict, set, hash
+= For a few values that belong together and never change, such as a point. A tuple can also be a dictionary key, which a list can't.
+# 4
+== Lab: The file that lies
+Real CSV files have commas inside names, empty cells and numbers with symbols. You'll read one properly.
+```run Read it with `line.split(",")` first. Which row breaks? Then use the `csv` module.
+import csv, io
+
+text = '''name,city,fee
+"Rao, Asha",Kochi,"1,200"
+Ravi,,950
+Meera,Pune,n/a
+'''
+for row in csv.DictReader(io.StringIO(text)):
+    fee = row["fee"].replace(",", "")
+    row["fee"] = float(fee) if fee.replace(".", "").isdigit() else None
+    print(row)
+```
+1. Count the rows without a fee and without a city. Say what you'd do about each.
+2. Turn the rows into JSON with `json.dumps(rows, indent=2)`. What happens to `None`?
+3. Write a check that stops the program if a column is missing from the first line.
+> Write down how many rows you read and how many you dropped. A silent loss is found months later.
+== Questions
+? What's the difference between `json.load` and `json.loads`?
+* `load` reads from a file, `loads` from a text
+- `loads` is for many files
+- There's none
+= The s stands for string.
+? Which Python value can't be written as JSON directly?
+* A date
+- None
+- A list of dictionaries
+= Write it as text such as `"2026-06-04"` and read it back.
+? A file shows `Ã©` where `é` belongs. What happened?
+* It was read with the wrong encoding
+- The file is damaged
+- Python can't handle accents
+= Open it with `encoding="utf-8"`, or with the encoding it was written in.
+?? When would you save data as CSV, and when as JSON?
++ CSV for flat tables | table, rows, columns, flat, excel, spreadsheet
++ JSON for nested data with types | nested, inside, lists, types, tree, api, structure
+= CSV for a plain table that others open in a spreadsheet; all its values are text. JSON when things lie inside each other, such as an order with its items, or when numbers and missing values must stay what they are.
+@ medium pf-flatten | From JSON to a Table | json, tables
+Orders come as `{"id": 1, "city": "Pune", "items": [{"name": "tea", "qty": 2}]}`. Write `rows(orders)`: one list `[id, city, name, qty]` for each item, in order. A missing city becomes `"?"`, a missing quantity 1. An order without items gives one row with `"-"` and 0.
+def rows(orders):
+    out = []
+    for order in orders:
+        items = order.get("items") or [{"name": "-", "qty": 0}]
+        for item in items:
+            out.append([order["id"], order.get("city", "?"), item["name"], item.get("qty", 1)])
+    return out
+> rows([{"id": 1, "city": "Pune", "items": [{"name": "tea", "qty": 2}, {"name": "rusk"}]}]) :: Two items, two rows
+> rows([{"id": 2}]) :: Nothing ordered yet
+--
+> rows([])
+> rows([{"id": 3, "items": []}, {"id": 4, "city": "Surat", "items": [{"name": "ink", "qty": 0}]}])
+? Two loops: over the orders, and over the items of each. | `get` with a second value handles what's missing.
+! Losing orders that have no items: the count of orders is then wrong.
+@ hard pf-csv-line | Write a CSV Reader | csv, parsing
+Write `read_line(line)`: cut one CSV line into its cells. A cell in double quotes may contain commas, and two quotes in a row inside it stand for one quote.
+def read_line(line):
+    cells, now, inside, i = [], "", False, 0
+    while i < len(line):
+        c = line[i]
+        if inside:
+            if c == '"' and line[i + 1:i + 2] == '"':
+                now += '"'
+                i += 1
+            elif c == '"':
+                inside = False
+            else:
+                now += c
+        elif c == '"':
+            inside = True
+        elif c == ",":
+            cells.append(now)
+            now = ""
+        else:
+            now += c
+        i += 1
+    return cells + [now]
+> read_line('a,"b,c",d') :: A comma inside quotes
+> read_line('"say ""hi""",2') :: Quotes inside quotes
+--
+> read_line("")
+> read_line(',,"",x,')
+> read_line('"a","","b, ""c"", d"')
+? Go letter by letter and remember whether you're inside quotes. | Inside, look one letter ahead when you meet a quote.
+! Using `split(",")`, which breaks every name with a comma.
+# 5
+== Lab: Fail where it's wrong
+A wrong value travels far before anything breaks. You'll stop it at the door.
+```run The error appears in `advice`, but the cause is elsewhere. Add a check where the value comes in.
+def read_weight(text):
+    return float(text)
+
+def bmi(weight, height):
+    return weight / height**2
+
+def advice(value):
+    limits = [(18.5, "low"), (25, "normal"), (60, "high")]
+    return next(word for limit, word in limits if value < limit)
+
+print(advice(bmi(read_weight("61"), 1.65)))
+print(advice(bmi(read_weight("61"), 165)))      # centimetres!
+try:
+    print(advice(bmi(read_weight("61"), 0.165)))
+except StopIteration:
+    print("crash far away from the mistake")
+```
+1. The second line gives an answer. Why is that worse than a crash?
+2. Raise a `ValueError` in `bmi` for heights outside 0.4 to 2.5 metres, with a message that says what to do.
+3. Write three tests: a normal value, one at the limit, one that must fail.
+> A good error message has the value, what was expected, and where it came from.
+== Questions
+? What's wrong with `except: pass`?
+* It hides every error, also the ones you didn't expect
+- It's slow
+- It needs a semicolon
+= Catch the one error you know how to handle, and let the others be seen.
+? When does the `finally` part run?
+* Always, with or without an error
+- Only after an error
+- Only without an error
+= It's the place to close or clean up.
+? What are assertions for?
+* Things that can only be false if the program has a bug
+- Checking what users type
+- Making code faster
+= They can be switched off, so checks on inputs need a real `raise`.
+?? Should a function that can't find a customer return None or raise an error?
++ It depends on whether missing is normal | normal, expected, usual, depends, common
++ The caller must not be able to miss it | caller, forget, clear, document, later, check
+= If “not there” is an ordinary outcome, return None and say so in the type hint, `Customer | None`. If it means that something is broken, raise an error, so nobody works on with nothing.
+@ easy pe-first-bad | Find the First Bad Row | validation, errors
+Write `first_bad(rows)`: every row is `[name, age]`. Return a text for the first problem: `row 2: name is empty`, `row 3: age -4 is not between 0 and 120`. Rows count from 1. Return `"ok"` if all are fine.
+def first_bad(rows):
+    for number, (name, age) in enumerate(rows, 1):
+        if not name.strip():
+            return f"row {number}: name is empty"
+        if not 0 <= age <= 120:
+            return f"row {number}: age {age} is not between 0 and 120"
+    return "ok"
+> first_bad([["Asha", 21], ["  ", 30]]) :: Spaces aren't a name
+> first_bad([["Asha", 21]]) :: Nothing wrong
+--
+> first_bad([])
+> first_bad([["A", 0], ["B", 120], ["C", 121], ["", 5]])
+> first_bad([["", 500]])
+? `enumerate(rows, 1)` counts from 1. | Return at the first problem you meet.
+! A message such as “invalid data”, which helps nobody to find the row.
+@ hard pe-retry-report | Collect Errors, Don't Drown in Them | errors, reports
+Write `convert(values, tries)`: `tries` is a list of functions. For each value use the first function that works (one that raises `ValueError` or `TypeError` didn't work). Return `[good, bad]`: `good` is the list of results, `bad` a dictionary from the value written with `repr` to how often it failed with all functions. Other errors must not be caught.
+def convert(values, tries):
+    good, bad = [], {}
+    for value in values:
+        for f in tries:
+            try:
+                good.append(f(value))
+                break
+            except (ValueError, TypeError):
+                pass
+        else:
+            bad[repr(value)] = bad.get(repr(value), 0) + 1
+    return [good, bad]
+> convert(["4", "4.5", "x"], [int, float]) :: Try int first, then float
+> convert(["x", "x", None], [int]) :: The same trouble twice
+--
+> convert([], [int])
+> convert(["7", 7.9, "", "0x1"], [int])
+> convert(["1,200", "15"], [int, lambda t: int(t.replace(",", ""))])
+? A loop over the functions inside the loop over the values. | The `else` of a `for` runs only if no `break` happened.
+! Catching every error, which would also hide a typing mistake in one of the functions.
+# 6
+== Lab: An account that can't go wrong
+A dictionary lets anyone write anything. You'll build a thing that protects its own rules.
+```run Try `account.balance = -500`. Then make the balance readable but not writable from outside.
+from dataclasses import dataclass, field
+
+@dataclass
+class Account:
+    owner: str
+    balance: float = 0
+    log: list = field(default_factory=list)
+
+    def pay_in(self, amount):
+        if amount <= 0:
+            raise ValueError(f"can't pay in {amount}")
+        self.balance += amount
+        self.log.append(("in", amount))
+
+    def take_out(self, amount):
+        if amount > self.balance:
+            raise ValueError(f"only {self.balance} left")
+        self.balance -= amount
+        self.log.append(("out", amount))
+
+account = Account("Asha")
+account.pay_in(500)
+account.take_out(120)
+print(account)
+```
+1. Rename the field to `_balance` and add a `@property` called `balance`.
+2. Why does the class say `field(default_factory=list)` and not `log: list = []`?
+3. Write a test: after any payments, the balance equals the sum of the log.
+> Put a rule next to the data it protects. Then it holds everywhere.
+== Questions
+? What is `self`?
+* The object the method was called on
+- The class
+- A keyword that copies the object
+= `account.pay_in(5)` is short for `Account.pay_in(account, 5)`.
+? What does `@dataclass` write for you?
+* `__init__`, a readable `print` and `==`
+- A database table
+- Tests
+= You name the fields with their types and get the usual methods free.
+? When do you *not* need a class?
+* When it would have one method and no data to keep
+- When there are more than two fields
+- In data science
+= A function is simpler. Classes are for data that lives on, together with what may be done to it.
+?? “Has a” or “is a”: when do you use inheritance?
++ Only if it really is a special case | is a, kind of, special, replace, everywhere
++ Otherwise keep one object inside another | has a, inside, composition, contains, field
+= Inherit when the new thing can be used everywhere the old one can: a savings account is an account. If it only uses the other, let it have one as a field: a customer has an account.
+@ easy pc-point | A Vector You Can Add | classes, operators
+Write a class `Vec(x, y)` with `+`, `==` and a method `length()`. Then write `path(steps)`: add up all steps, which are `(x, y)` pairs, as `Vec`s, and return `[x, y, length]` with the length rounded to 2 digits.
+class Vec:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def __add__(self, other):
+        return Vec(self.x + other.x, self.y + other.y)
+
+    def __eq__(self, other):
+        return (self.x, self.y) == (other.x, other.y)
+
+    def length(self):
+        return (self.x**2 + self.y**2) ** 0.5
+
+def path(steps):
+    at = Vec(0, 0)
+    for step in steps:
+        at = at + Vec(*step)
+    return [at.x, at.y, round(at.length(), 2)]
+> path([(3, 0), (0, 4)]) :: Three right, four up
+> path([]) :: Not moved at all
+--
+> path([(1, 1), (-1, -1)])
+> path([(2, 5), (1, -9), (0.5, 0)])
+? `a + b` calls `a.__add__(b)`. | Return a new `Vec`; don't change the one you have.
+! Changing `self` inside `__add__`: then `a + b` changes `a`.
+@ hard pc-inventory | A Stock That Remembers | classes, history
+Write `play(commands)` with a class of your own. Commands: `("add", item, n)`, `("take", item, n)`, which does nothing if there aren't enough, `("undo",)`, which takes back the last command that changed something, and `("count", item)`. Return the list of answers to the counts.
+class Stock:
+    def __init__(self):
+        self.items, self.done = {}, []
+
+    def change(self, item, n):
+        if self.items.get(item, 0) + n < 0:
+            return
+        self.items[item] = self.items.get(item, 0) + n
+        self.done.append((item, n))
+
+    def undo(self):
+        if self.done:
+            item, n = self.done.pop()
+            self.items[item] -= n
+
+def play(commands):
+    stock, out = Stock(), []
+    for name, *rest in commands:
+        if name == "count":
+            out.append(stock.items.get(rest[0], 0))
+        elif name == "undo":
+            stock.undo()
+        else:
+            stock.change(rest[0], rest[1] if name == "add" else -rest[1])
+    return out
+> play([("add", "pen", 5), ("take", "pen", 9), ("count", "pen"), ("undo",), ("count", "pen")]) :: The failed one isn't undone
+> play([("undo",), ("count", "ink")]) :: Nothing to take back
+--
+> play([("add", "a", 2), ("take", "a", 1), ("undo",), ("undo",), ("count", "a")])
+> play([("add", "a", 1), ("add", "b", 3), ("take", "b", 3), ("undo",), ("count", "a"), ("count", "b")])
+> play([])
+? Keep a list of changes that really happened. | Undoing means applying the opposite of the last one.
+! Putting commands that failed on the list, so undo takes back something that never happened.
+# 7
+== Lab: A river, not a lake
+A log with a million lines doesn't have to fit in memory. You'll read it as a stream.
+```run Print something inside `lines`. How many lines are really made before the program stops?
+def lines():
+    for i in range(1_000_000):
+        yield f"{i} {'ERROR' if i % 700 == 699 else 'ok'} user{i % 5}"
+
+def only_errors(stream):
+    for line in stream:
+        if " ERROR " in line:
+            yield line
+
+def first(stream, n):
+    for _ in range(n):
+        yield next(stream)
+
+for line in first(only_errors(lines()), 3):
+    print(line)
+```
+1. Turn `lines()` into a list first. What changes for the memory and for the time?
+2. Use the same generator twice in a row. What does the second loop print?
+3. Replace `first` by something from `itertools`.
+> Each step pulls one line through the whole chain. Nothing is stored in between.
+== Questions
+? What does calling a function with `yield` do at once?
+* Nothing yet: you get a generator
+- It runs to the first `yield`
+- It runs to the end
+= The code starts when somebody asks for the first value.
+? `sum(x * x for x in range(10**7))`: why no square brackets?
+* No list has to be built first
+- It's a syntax error with brackets
+- The result would be different
+= The values are added one at a time and forgotten.
+? A generator was used in one loop. What does a second loop see?
+* Nothing: it's used up
+- The same values again
+- An error
+= Make a new one, or keep the values in a list if you need them twice.
+?? When is a list the better choice?
++ You need the values more than once | twice, again, more than once, reuse
++ You need the length, an index or sorting | len, length, index, sort, last, random
+= When the data is small enough and you go through it more than once, or need its length, a certain place in it, or a sorted order. A generator gives each value once, from front to back.
+@ hard pg-merge-sessions | Cut a Stream Into Sessions | generators, streams
+`events` is a stream of `(user, second)` ordered by time and possibly very long. A user's session ends when that user is silent for more than `gap` seconds. Write a generator `sessions(events, gap)` that yields `(user, start, end, count)` as soon as an event at a later time shows that a session is over; open ones come at the end. If several are over at once, yield by start, then by user. Then `collect(events, gap)` returns the list of all.
+def sessions(events, gap):
+    live = {}
+    for user, now in events:
+        over = [(s[0], u) for u, s in live.items() if now - s[1] > gap]
+        for start, u in sorted(over):
+            yield (u, *live.pop(u))
+        start, _, n = live.get(user, (now, now, 0))
+        live[user] = (start, now, n + 1)
+    for u, s in sorted(live.items(), key=lambda e: (e[1][0], e[0])):
+        yield (u, *s)
+
+def collect(events, gap):
+    return list(sessions(iter(events), gap))
+> collect([("a", 0), ("a", 5), ("a", 30)], 10) :: One user, two sessions
+> collect([("a", 0), ("b", 1), ("b", 50)], 10) :: The event of b ends the session of a
+--
+> collect([], 5)
+> collect([("a", 0), ("a", 10), ("a", 20)], 10)
+> collect([("b", 0), ("a", 0), ("c", 100), ("a", 100)], 20)
+? Keep one open session for each user: start, last time and count. | At each event, look which open sessions are now too old.
+! Collecting everything in a list first, which a stream without an end never allows.
+# 8
+== Lab: Names that need no comment
+This code is right, and nobody can read it. You'll repair it without changing what it does.
+```run Rename, add type hints, and use a constant for the strange number. The output must stay the same.
+def f(l, x):
+    r = []
+    for i in l:
+        if i[1] > x * 0.4047:
+            r.append(i[0])
+    return r
+
+print(f([("north", 1.2), ("mill", 0.3), ("lake", 2.0)], 1))
+```
+1. What could 0.4047 mean? (Think of fields and acres.) Put the answer in a name.
+2. Write the signature with hints: `list[tuple[str, float]]` in, `list[str]` out.
+3. Replace the loop by a comprehension. Is it still easy to read?
+> Read your function's call aloud: `fields_larger_than(fields, acres=1)` explains itself.
+== Questions
+? Do type hints stop a wrong call when the program runs?
+* No, a checker such as mypy or your editor finds it before
+- Yes, always
+- Only for numbers
+= Python ignores them while running. Their value is in reading and checking.
+? What does `str | None` say?
+* The caller must be ready for None
+- The function prints or returns
+- It may be any type
+= The checker then complains if you use the result without a check.
+? Which name is best for a list of ages in years?
+* `ages_years`
+- `data2`
+- `l`
+= It says what's inside and in which unit.
+?? What's a good comment, if not a description of what the code does?
++ It says why | why, reason, because, decision
++ Something the code can't show | source, link, unit, surprising, trap, bug, rule
+= One that gives the reason for something surprising: a rule from the tax office, a bug in a library, a unit. What the code does, the code already says.
+@ medium pt-bind | Which Value Goes Where? | functions, arguments
+Write `bind(names, defaults, args, named)`: how Python matches a call. `names` are the parameters, `defaults` a dictionary with the defaults of some of them, `args` the values without a name and `named` those with one. Return the dictionary in the order of `names`, or a text: `too many`, `twice x`, `unknown x` or `missing x`, whichever comes first in this order.
+def bind(names, defaults, args, named):
+    if len(args) > len(names):
+        return "too many"
+    out = dict(zip(names, args))
+    for name in named:
+        if name in out:
+            return f"twice {name}"
+    for name in named:
+        if name not in names:
+            return f"unknown {name}"
+    out.update(named)
+    for name in names:
+        if name not in out:
+            if name not in defaults:
+                return f"missing {name}"
+            out[name] = defaults[name]
+    return {name: out[name] for name in names}
+> bind(["x", "y", "z"], {"z": 0}, [1], {"y": 2}) :: A value, a name and a default
+> bind(["x"], {}, [1], {"x": 2}) :: The same one twice
+--
+> bind(["x", "y"], {}, [1], {})
+> bind(["x"], {}, [1, 2], {})
+> bind(["x", "y"], {"y": 5}, [], {"z": 1, "x": 3})
+? The values without a name go to the first parameters. | Check the mistakes in the order they're listed.
+! Filling in the defaults first, so a missing value is never noticed.
+@ hard pt-typecheck | A Tiny Type Checker | typing, recursion
+Write `fits(value, hint)`: does a value fit a hint written as text? Hints are `int`, `str`, `float` (an int fits too), `bool`, `None`, `list[X]`, `dict[X, Y]` and `X | Y`. True isn't an `int`. A `|` or a comma may stand inside brackets.
+def split(hint, mark):
+    out, depth, now = [], 0, ""
+    for c in hint:
+        depth += (c == "[") - (c == "]")
+        if c == mark and depth == 0:
+            out.append(now.strip())
+            now = ""
+        else:
+            now += c
+    return out + [now.strip()]
+
+def fits(value, hint):
+    choices = split(hint, "|")
+    if len(choices) > 1:
+        return any(fits(value, c) for c in choices)
+    hint = choices[0]
+    if hint.startswith("list["):
+        return isinstance(value, list) and all(fits(v, hint[5:-1]) for v in value)
+    if hint.startswith("dict["):
+        k, v = split(hint[5:-1], ",")
+        return isinstance(value, dict) and all(fits(a, k) and fits(b, v) for a, b in value.items())
+    if hint == "float":
+        return type(value) in (int, float)
+    return value is None if hint == "None" else type(value).__name__ == hint
+> fits([1, None], "list[int | None]") :: A choice inside brackets
+> fits({"a": [1, "b"]}, "dict[str, list[int]]") :: One wrong value deep inside
+--
+> fits(True, "int")
+> fits({"a": 1, "b": 2.5}, "dict[str, float] | None")
+> fits([], "list[str]")
+> fits(None, "str | list[int]")
+? Cut the text only at marks that aren't inside brackets: count the brackets. | A list fits when each of its values fits the inner hint.
+! Using `hint.split("|")`, which cuts through the middle of `list[int | None]`.
+# 9
+== Lab: The same sum, a hundred times faster
+You'll write one calculation in two ways and find out what NumPy saves.
+```run Make the arrays ten times longer. Which of the two times grows by ten?
+import time
+import numpy as np
+
+rng = np.random.default_rng(0)
+price, count = rng.uniform(10, 500, 200_000), rng.integers(1, 9, 200_000)
+
+def loop():
+    total = 0.0
+    for p, c in zip(price, count):
+        if c > 4:
+            total += p * c * 0.9
+        else:
+            total += p * c
+    return total
+
+def vector():
+    return (price * count * np.where(count > 4, 0.9, 1.0)).sum()
+
+for f in (loop, vector):
+    start = time.perf_counter()
+    answer = f()
+    print(f"{f.__name__:7} {answer:,.2f} in {(time.perf_counter() - start) * 1000:7.2f} ms")
+```
+1. Explain `np.where` in one sentence.
+2. Add: no discount at all if the price is below 50.
+3. The two answers may differ in the last digits. Why, and how would you test that they agree?
+> Think about whole columns. “Multiply the prices by the counts” is shorter than “for each row”.
+== Questions
+? What does `a[a > 0]` do for an array?
+* It keeps the positive values
+- It returns True or False
+- It sets the others to 0
+= `a > 0` is an array of True and False, and it picks the places.
+? `x = a[:3]; x[0] = 99`. What happens to `a` in NumPy?
+* It changes too
+- Nothing
+- An error
+= A slice is a view on the same memory. Use `.copy()` if you want your own.
+? Which loop can't simply be replaced by a vector operation?
+* One where each step needs the result of the step before
+- Adding two columns
+- Counting values above a limit
+= Such loops need special functions such as `cumsum`, or a compiler like Numba.
+?? A colleague's loop over 100 million rows takes an hour. What do you suggest?
++ Replace it by operations on whole arrays | vector, numpy, array, whole, column
++ Measure first, and work in pieces if memory is short | measure, profile, chunk, memory, pieces, batch
+= Measure which line takes the time, then replace it by an operation on whole arrays. If the arrays between don't fit in memory, work in pieces of a few million rows.
+@ easy vz-where | Prices With a Condition | numpy, vectorisation
+Write `bill(prices, counts)` without a loop: `price × count`, with 10% off where the count is 5 or more. Return a list, each value rounded to 2 digits.
+import numpy as np
+
+def bill(prices, counts):
+    p, c = np.array(prices, float), np.array(counts)
+    return np.round(p * c * np.where(c >= 5, 0.9, 1.0), 2).tolist()
+~ bill([100, 100], [4, 5]) :: The second gets the discount
+~ bill([19.99], [10]) :: Ten of them
+--
+~ bill([1, 2, 3], [1, 1, 1])
+~ bill([12.5, 80, 7], [5, 0, 6])
+? `np.where(condition, a, b)` picks a value for each place. | Multiply the three arrays, then round.
+! Writing `if counts >= 5`, which asks one question about a whole array.
+@ hard vz-runs | Lengths of Equal Runs, Without a Loop | numpy, diff
+Write `runs(values)` using NumPy and no Python loop over the values: return `[[value, length], …]` for each stretch of equal neighbours.
+import numpy as np
+
+def runs(values):
+    a = np.array(values)
+    if len(a) == 0:
+        return []
+    starts = np.r_[0, np.flatnonzero(a[1:] != a[:-1]) + 1]
+    lengths = np.diff(np.r_[starts, len(a)])
+    return [[v, n] for v, n in zip(a[starts].tolist(), lengths.tolist())]
+> runs([3, 3, 1, 1, 1, 3]) :: Three stretches
+> runs([7]) :: Only one value
+--
+> runs([])
+> runs([1, 2, 3])
+> runs([0, 0, 0, 0, 5, 5, 0])
+? A new stretch starts where a value differs from the one before. | The distances between the starts are the lengths.
+! Forgetting the first start or the end of the last stretch.
+# 10
+== Lab: A script for every night
+You'll turn a few lines into a script that others can run without reading it.
+```run Call it with a wrong day. Then make the message tell the user what a right one looks like.
+import argparse, logging
+from datetime import date, timedelta
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", force=True)
+log = logging.getLogger("report")
+
+def main(arguments):
+    parser = argparse.ArgumentParser(description="Report of one day")
+    parser.add_argument("--day", default="yesterday")
+    parser.add_argument("--limit", type=int, default=3)
+    options = parser.parse_args(arguments)
+    today = date(2026, 6, 4)
+    day = today - timedelta(days=1) if options.day == "yesterday" else date.fromisoformat(options.day)
+    log.info("reading %s", day)
+    if day.weekday() == 6:
+        log.warning("%s was a Sunday, sales are low", day)
+    print("top", options.limit, "products of", day.strftime("%d %B %Y"))
+
+main([])
+main(["--day", "2026-05-31", "--limit", "5"])
+```
+1. Why does `main` take the arguments as a list? Think of tests.
+2. Which messages belong in the log, and which in the output?
+3. Use `pathlib.Path("reports") / f"{day}.csv"`. What's better about it than joining texts with `+`?
+> At night nobody watches. The log is the only witness, so write what was read, how much, and what was odd.
+== Questions
+? Why use `logging` and not `print` in a nightly job?
+* You get a time and a level, and can turn details on and off
+- It's faster
+- `print` doesn't work at night
+= And errors can be sent somewhere, while plain output gets lost.
+? What's special about `date(2026, 1, 31) + one month`?
+* There's no single right answer, so you must choose a rule
+- It's 3 March
+- Python gives an error for January
+= Months have different lengths. Decide: the last day of the next month, or 30 days.
+? A script stores times. Which form is safest?
+* UTC with the time zone, shown in local time later
+- Local time without a zone
+- Text such as “5 pm”
+= Then a server in another country, or a change of the clock, can't confuse it.
+?? A nightly script failed yesterday. How should it behave when you start it again?
++ It can be run for a given day | day, date, parameter, argument, choose
++ Running twice does no harm | twice, again, same, overwrite, duplicate, idempotent
+= It should take the day as an argument, so you can run it for yesterday. And running it twice must give the same result as once: overwrite that day's output, don't add to it.
+@ easy ps-late | Which Reports Are Missing? | dates, files
+Files are called `sales-2026-06-04.csv`. Write `missing(files, start, end)`: the dates from `start` to `end`, both as `"2026-06-04"` texts and included, that have no file. Other file names may be in the list.
+from datetime import date, timedelta
+
+def missing(files, start, end):
+    have, out = set(files), []
+    day = date.fromisoformat(start)
+    while day <= date.fromisoformat(end):
+        if f"sales-{day}.csv" not in have:
+            out.append(str(day))
+        day += timedelta(days=1)
+    return out
+> missing(["sales-2026-06-04.csv", "notes.txt"], "2026-06-03", "2026-06-05") :: Two are missing
+> missing(["sales-2026-06-04.csv"], "2026-06-04", "2026-06-04") :: Complete
+--
+> missing([], "2026-02-27", "2026-03-01")
+> missing(["sales-2027-01-01.csv"], "2026-12-31", "2027-01-01")
+? `date.fromisoformat` reads such a text. | Go forward one day at a time with `timedelta(days=1)`.
+! Counting up the day as a number, which goes wrong at the end of a month.

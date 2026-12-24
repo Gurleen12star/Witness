@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
 import type { LearnSource } from "@/features/workspace/source";
 import { lessonsById, nextStep, placeForStep, placeOf, tasksById, type AiRoute } from "./model";
+import { PartIcon } from "./ModuleSteps";
 import { DoneMark } from "./parts";
+import { partsOf } from "./steps";
 import { StepLink } from "./StepLink";
 import { primaryButton, quietButton } from "./styles";
 
@@ -145,25 +147,33 @@ export function LessonView({
         )}
       </article>
       <aside aria-label="This module" className="hidden min-w-0 lg:block">
-        <div className="sticky top-24 grid gap-1 rounded-2xl border border-line p-3">
-          <p className="px-2 pb-1 text-[0.78rem] font-medium text-muted">
+        <div className="sticky top-20 grid max-h-[calc(100dvh-6rem)] gap-4 overflow-y-auto rounded-2xl border border-line p-3">
+          <p className="px-2 text-[0.8125rem] font-medium text-muted">
             Module {place.module.number}
           </p>
-          {[
-            ...place.module.lessonIds.map((step) => ({ kind: "lesson" as const, id: step })),
-            ...place.module.taskIds.map((step) => ({ kind: "task" as const, id: step })),
-          ].map((step) => (
-            <Step
-              key={step.id}
-              step={step}
-              active={step.id === id}
-              done={(step.kind === "lesson" ? doneLessons : solvedTasks).has(step.id)}
-              title={
-                (step.kind === "lesson" ? lessonsById.get(step.id) : tasksById.get(step.id))
-                  ?.title ?? "Step"
-              }
-              onNavigate={onNavigate}
-            />
+          {partsOf(place.module, { lessons: doneLessons, tasks: solvedTasks }).map((part) => (
+            <section key={part.id} aria-label={part.title} className="grid gap-0.5">
+              <h2
+                data-part={part.id}
+                className="module-part flex items-center gap-2 px-2 pb-1 text-[0.8125rem] font-semibold"
+              >
+                <PartIcon id={part.id} className="size-4 text-[var(--part)]" />
+                {part.title}
+              </h2>
+              {part.steps.map((step) => (
+                <Step
+                  key={step.id}
+                  step={step}
+                  active={step.id === id}
+                  done={(step.kind === "lesson" ? doneLessons : solvedTasks).has(step.id)}
+                  title={
+                    (step.kind === "lesson" ? lessonsById.get(step.id) : tasksById.get(step.id))
+                      ?.title ?? "Step"
+                  }
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </section>
           ))}
         </div>
       </aside>

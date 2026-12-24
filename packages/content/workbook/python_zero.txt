@@ -1,0 +1,63 @@
+# 10
+== Lab: A diary that remembers
+You'll write to a file, read it back, and see what happens when a line isn't what you expect.
+```run Add a line without a colon to the list. What breaks, and how can the program skip it?
+notes = ["Mon: gym", "Tue: maths test", "Wed: gym"]
+with open("diary.txt", "w", encoding="utf-8") as file:
+    for note in notes:
+        file.write(note + "\n")
+
+with open("diary.txt", encoding="utf-8") as file:
+    for line in file:
+        day, what = line.strip().split(": ")
+        print(day, "->", what)
+```
+1. Change `"w"` to `"a"` and run it twice. What's in the file now, and why?
+2. Count how often “gym” appears, reading from the file and not from the list.
+3. Remove `.strip()`. Where does the extra empty line come from?
+> Always open files with `with`. It closes them even when the program stops with an error in the middle.
+== Questions
+? You open an existing file with mode `"w"`. What happens to its old content?
+* It's gone at once
+- The new text is added at the end
+- Python asks first
+= `"w"` empties the file when it opens. Use `"a"` to add at the end.
+? What does `line.strip()` remove when you read a file line by line?
+* The line break and spaces at both ends
+- All spaces in the line
+- The first word
+= Every line but maybe the last one ends with a line break you can't see.
+? `open("marks.txt")` says FileNotFoundError, but the file exists. What's the likely cause?
+* The program runs in another folder
+- The file is too large
+- Python can't read text files
+= A short name is looked up in the folder the program was started from.
+?? Why do programs save to a file and not only keep a list?
++ A list is gone when the program ends | ends, closed, lost, gone, memory, disappears
++ A file can be used again later or by others | later, again, other, share, tomorrow, keep
+= A list lives in memory and disappears when the program ends. A file stays, so the next run or another program can read it.
+@ hard zb-ledger | A Shop's Notebook | files, text
+A shopkeeper writes lines such as `+120 rice` and `-45 bus`. Other lines are notes and don't count, and neither do lines whose amount isn't a whole number. Write `balance(text)`: return `[money in, money out, lines that didn't count]`. Empty lines are ignored completely.
+def balance(text):
+    came, went, odd = 0, 0, 0
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line:
+            continue
+        amount = line.split()[0]
+        if line[0] in "+-" and amount[1:].isdigit():
+            if line[0] == "+":
+                came += int(amount[1:])
+            else:
+                went += int(amount[1:])
+        else:
+            odd += 1
+    return [came, went, odd]
+> balance("+120 rice\n-45 bus") :: Money in and out
+> balance("holiday\n+10\n\n+x sugar") :: Two lines that don't count
+--
+> balance("")
+> balance("+5 a\n+7 b\n-3 c\n  -2 d  \n5 e")
+> balance("-1.5 tea\n-10 tea")
+? Look at one line at a time, and skip empty ones first. | `"120".isdigit()` tells you if a piece of text is a whole number.
+! Turning the amount into a number before checking it, so that “+x” stops the program.

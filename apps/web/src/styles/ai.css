@@ -9,17 +9,57 @@
 .module-steps[data-open="true"] {
   grid-template-rows: 1fr;
 }
-.module-road-line {
-  transition: background-color 500ms ease;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="on"]) :is(.module-steps, .module-road-line) {
+  :root:not([data-motion="on"]) .module-steps {
     transition: none;
   }
 }
-:root[data-motion="off"] :is(.module-steps, .module-road-line) {
+:root[data-motion="off"] .module-steps {
   transition: none;
+}
+
+/* The parts of a module: each has a colour of its own, readable in both themes. */
+.module-part[data-part="theory"] {
+  --part: light-dark(#1d4ed8, #8ab4ff);
+}
+.module-part[data-part="lab"] {
+  --part: light-dark(#b45309, #fbbf62);
+}
+.module-part[data-part="questions"] {
+  --part: light-dark(#7c3aed, #c4a5ff);
+}
+.module-part[data-part="tasks"] {
+  --part: light-dark(#0f7a4d, #6fd6a4);
+}
+.module-part-icon {
+  color: var(--part);
+  background: color-mix(in srgb, var(--part) 13%, transparent);
+}
+.module-part-icon.module-part-full {
+  color: var(--canvas);
+  background: var(--part);
+}
+.module-pane {
+  animation: module-pane 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.module-pane .module-part {
+  animation: module-pane 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms + 60ms);
+}
+@keyframes module-pane {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) :is(.module-pane, .module-pane .module-part) {
+    animation: none;
+  }
+}
+:root[data-motion="off"] :is(.module-pane, .module-pane .module-part) {
+  animation: none;
 }
 
 /* -------------------------------------------------------------- Repo rounds: cards */

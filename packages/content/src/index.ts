@@ -91,6 +91,7 @@ export { OUTLINES as AI_OUTLINES } from "./ai/outlines.js";
 export * from "./ai/interview.js";
 export * from "./ai/role-paths.js";
 export { ALONGSIDE } from "./ai/alongside.js";
+export { AI_TOOLS, AI_TOOL_GROUPS, aiTool, type AiTool, type AiToolGroupId } from "./ai/tools.js";
 export * from "./ai/company-check.js";
 export {
   isLabModuleId,

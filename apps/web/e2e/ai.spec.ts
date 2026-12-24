@@ -178,7 +178,11 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
   const views = [
     ["", "home"],
     ["?tab=learn", "learn"],
+    ["?tab=learn&view=stage-llm", "a stage"],
+    ["?tab=learn&view=tools", "every language and tool"],
+    ["?tab=learn&tool=langgraph", "a tool"],
     ["?tab=learn&course=nlp", "a course"],
+    ["?tab=learn&course=agents&view=m13", "a course open at a module"],
     ["?tab=learn&lesson=ai-gen-1-l1", "a lesson with a lab"],
     ["?tab=roadmaps", "roadmaps"],
     ["?tab=roadmaps&roadmap=goal-gate", "the GATE roadmap"],
@@ -256,7 +260,7 @@ test("a lesson marks done and moves on", async ({ page }) => {
 test("a problem opens in the coding workspace, also from an old link", async ({ page }) => {
   await withPlan(page);
   await page.goto("ai/?tab=practice&set=all");
-  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await expect(page.locator("[data-problem-list] li").first()).toBeVisible();
   await page.getByLabel("Search problems").fill("softmax");
   await page.getByRole("link", { name: "Softmax With Temperature" }).click();
   await page.waitForURL(/\/learn\/\?task=ai-gen-1-easy/);
@@ -342,8 +346,30 @@ test("the track switch links the dashboard and the AI page both ways", async ({ 
   await page.waitForURL(/\/dashboard\//);
   await page.goto("ai/?tab=learn");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
-    /AI and Machine Learning Courses/i,
+    /Learn AI and Machine Learning/i,
   );
+});
+
+test("learning by tool: search, open one, and land on its module with all four parts", async ({
+  page,
+}) => {
+  await withPlan(page);
+  await page.goto("ai/?tab=learn");
+  await page.getByRole("link", { name: "By language and tool" }).click();
+  await page.getByRole("searchbox", { name: "Search tools and modules" }).fill("mcp");
+  await page.getByRole("link", { name: /^MCP/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("MCP");
+  await page.getByRole("link", { name: /MCP: Write Your Own Server/ }).click();
+  await expect(page).toHaveURL(/course=agents&view=m15/);
+  const phone = (page.viewportSize()?.width ?? 1280) < 1024;
+  const inside = phone
+    ? page.getByRole("navigation", { name: "Modules" })
+    : page.getByRole("region", { name: "MCP: Write Your Own Server" });
+  for (const part of ["Theory", "Lab", "Questions", "Tasks"])
+    await expect(inside.getByRole("heading", { level: 3, name: part })).toBeVisible();
+  // Another module opens in its place, and the address follows.
+  await page.getByRole("button", { name: /Module 14: LangGraph/ }).click();
+  await expect(page).toHaveURL(/view=m14/);
 });
 
 test("a drill marks a number, and a paper marks itself", async ({ page }) => {

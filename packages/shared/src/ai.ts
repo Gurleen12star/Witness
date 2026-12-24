@@ -91,7 +91,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   python_zero: {
     title: "Python From the First Line",
     blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
-    hours: 30,
+    hours: 31,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -99,7 +99,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Developer Tools: Terminal, Git and APIs",
     blurb:
       "The terminal, Git, virtual environments, notebooks and calling an API like a developer.",
-    hours: 8,
+    hours: 19,
     needs: ["python_zero"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -107,7 +107,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Python for Data and ML",
     blurb:
       "The Python you actually use in data work: clean functions, collections, files and classes.",
-    hours: 12,
+    hours: 20,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
