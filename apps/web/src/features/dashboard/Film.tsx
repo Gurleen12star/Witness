@@ -107,6 +107,7 @@ export function Film({
       >
         <div
           aria-hidden="true"
+          data-film=""
           className={`relative overflow-hidden rounded-2xl border text-[0.75rem] shadow-xl ${
             look === "terminal"
               ? "h-[300px] border-[#2a2f3a] bg-[#0f1219] font-mono text-[#cbd5e1] sm:h-[320px]"

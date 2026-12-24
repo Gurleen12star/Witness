@@ -14,7 +14,12 @@ import {
 import { AI_TASKS } from "../index.js";
 import { BANK_CARDS } from "./cards.js";
 import { BANK_BUILT, BANK_FROM_SOURCE } from "./private.js";
-import { BANK_TASKS } from "./tasks.generated.js";
+import { BANK_FILES } from "./load.js";
+import { WORK_ROWS } from "../workbook/generated/all.private.js";
+
+const BANK_TASKS = (
+  await Promise.all(Object.values(BANK_FILES).map(async (file) => (await file()).TASKS))
+).flat();
 
 /** Runs files and checks through the real harness in CPython, as the server does. */
 function run(files: Files, checks: readonly Check[]) {
@@ -39,7 +44,8 @@ function run(files: Files, checks: readonly Check[]) {
 
 describe("the problem bank", () => {
   it("matches its sources: run `pnpm gen:ai` after changing a problem", () => {
-    expect(BANK_TASKS).toEqual(BANK_FROM_SOURCE);
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    expect([...BANK_TASKS].sort(byId)).toEqual([...BANK_FROM_SOURCE].sort(byId));
     expect(BANK_CARDS.map((card) => card.id)).toEqual(BANK_FROM_SOURCE.map((task) => task.id));
   });
 
@@ -64,7 +70,14 @@ describe("the problem bank", () => {
   });
 });
 
-describe.each(BANK_BUILT.map((built) => [built.task.id, built] as const))("%s", (_, built) => {
+/**
+ * Every workbook problem was solved by its own solution when its answers were worked out, so only a
+ * sample of those goes through the real harness here; the hand-written ones all do.
+ */
+const rows = new Set(WORK_ROWS.map((row) => `pb-${row.slug}`));
+const SAMPLED = BANK_BUILT.filter(({ task }, i) => !rows.has(task.id) || i % 23 === 0);
+
+describe.each(SAMPLED.map((built) => [built.task.id, built] as const))("%s", (_, built) => {
   const { task, secret } = built;
   it("is solved by its solution", () => {
     const answer = run(secret.solution, [...task.visibleChecks, ...secret.hiddenChecks]);

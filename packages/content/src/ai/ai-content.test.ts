@@ -196,6 +196,8 @@ describe("the full modules", () => {
 
   it("end with an English and a Hindi video, or say in words why one is missing", () => {
     for (const lesson of AI_LESSONS.filter((entry) => entry.id.endsWith("-check"))) {
+      // The workbook's questions come after notes, which name their own videos.
+      if (NOTE_LESSONS.some((entry) => entry.id === lesson.id)) continue;
       const videos = lesson.blocks.flatMap((block) => (block.type === "videos" ? block.items : []));
       const languages = videos.map((video) => video.language);
       if (languages.length === 0) {

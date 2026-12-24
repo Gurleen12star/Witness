@@ -1,6 +1,9 @@
 import type { AiCourseId, Difficulty, Task } from "@witness/shared";
 
-export { BANK_CARDS } from "./cards.js";
+import { BANK_CARDS } from "./cards.js";
+import { BANK_FILES } from "./load.js";
+
+export { BANK_CARDS };
 
 /** One problem of the bank as the practice list shows it. */
 export type BankCard = {
@@ -11,8 +14,12 @@ export type BankCard = {
   tags: string[];
 };
 
-/** One problem, without its hidden tests and solution. Downloaded when the first one is opened. */
+let courseOf: Map<string, AiCourseId> | null = null;
+
+/** One problem, without its hidden tests and solution. Downloaded with its course. */
 export async function loadBankTask(id: string): Promise<Task | undefined> {
-  const { BANK_TASKS } = await import("./tasks.generated.js");
-  return BANK_TASKS.find((task) => task.id === id);
+  courseOf ??= new Map(BANK_CARDS.map((card) => [card.id, card.course]));
+  const course = courseOf.get(id);
+  const file = course && BANK_FILES[course];
+  return file ? (await file()).TASKS.find((task) => task.id === id) : undefined;
 }

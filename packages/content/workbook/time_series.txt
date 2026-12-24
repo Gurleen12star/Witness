@@ -1,0 +1,1357 @@
+# 1
+@ easy ts-gaps | Find the Missing Days | dates, checks
+Write `gaps(days)`: `days` is a sorted list of day numbers on which a shop sent its sales. Return the day numbers in between that are missing.
+def gaps(days):
+    have = set(days)
+    return [d for d in range(days[0], days[-1]) if d not in have]
+> gaps([1, 2, 5]) :: Days 3 and 4 never came
+> gaps([4, 5, 6]) :: Nothing missing
+--
+> gaps([10])
+> gaps([1, 4, 6])
+? Which days should there be between the first and the last? | A set answers “is it there?” quickly.
+! Counting the days before the first one as missing.
+@ easy ts-diff | How Much Did It Change? | differences
+Write `changes(y)`: the change from each value to the next one, so the list is one shorter.
+def changes(y):
+    return [b - a for a, b in zip(y, y[1:])]
+> changes([5, 8, 6]) :: Up 3, down 2
+> changes([4, 4]) :: No change is a 0
+--
+> changes([7])
+> changes([1, 2, 4, 8])
+? Look at two neighbours at a time. | `zip(y, y[1:])` gives every pair of neighbours.
+! Subtracting the wrong way round, so a rise looks like a fall.
+@ easy ts-week-total | From Days to Weeks | resampling
+Write `weekly(y)`: add up every 7 days from the start. Leave out a last week that isn't complete.
+def weekly(y):
+    return [sum(y[i:i + 7]) for i in range(0, len(y) - 6, 7)]
+> weekly([1] * 14) :: Two full weeks
+> weekly([1] * 10) :: Three days are left over
+--
+> weekly([2, 2, 2])
+> weekly(list(range(21)))
+? Where does each week start? | The last start must leave seven days after it.
+! Keeping a half week, which then looks like a crash in sales.
+@ medium ts-seasonal-means | What a Normal Tuesday Looks Like | seasonality
+Write `profile(y, period)`: the average of all values that share a place in the cycle. With `period=7`, item 0 is the average of days 0, 7, 14 and so on.
+def profile(y, period):
+    return [sum(y[i::period]) / len(y[i::period]) for i in range(period)]
+~ profile([10, 20, 14, 24], 2) :: Even places, then odd places
+~ profile([1, 2, 3], 3) :: One full cycle
+--
+~ profile([5, 0, 0, 7, 0, 3], 3)
+~ profile([1, 2, 3, 4, 5], 2)
+? A slice with a step picks every seventh value. | Divide by how many there are, which can differ at the end.
+! Dividing each place by the same number when the last cycle is short.
+@ medium ts-longest-run | The Longest Climb | runs
+Write `longest_climb(y)`: the largest number of steps in a row on which the value went up.
+def longest_climb(y):
+    best = now = 0
+    for a, b in zip(y, y[1:]):
+        now = now + 1 if b > a else 0
+        best = max(best, now)
+    return best
+> longest_climb([1, 2, 3, 2, 5]) :: Up twice in a row
+> longest_climb([5, 4, 3]) :: Never up
+--
+> longest_climb([1, 1, 2])
+> longest_climb([3, 1, 2, 3, 4, 0, 9])
+? Keep two numbers: the climb now, and the best so far. | A step that isn't up sets the climb back to 0.
+! Counting the points instead of the steps between them.
+@ hard ts-classic-split | Take a Series Apart | trend, seasonality
+Write `split(y, period)` for an odd `period`. The trend at a place is the average of the `period` values around it. Subtract it, then average what's left for each place in the cycle, using only places that have a trend. Return those averages, one for each place in the cycle, shifted so that they add up to 0.
+def split(y, period):
+    half = period // 2
+    left = {i: [] for i in range(period)}
+    for i in range(half, len(y) - half):
+        trend = sum(y[i - half:i + half + 1]) / period
+        left[i % period].append(y[i] - trend)
+    means = [sum(v) / len(v) for v in left.values()]
+    shift = sum(means) / period
+    return [m - shift for m in means]
+~ split([1, 5, 3, 1, 5, 3, 1, 5, 3], 3) :: A pattern with no trend
+~ split([0, 3, 0, 3, 6, 3, 6, 9, 6], 3) :: The same pattern on a rising trend
+--
+~ split([2, 4, 9, 5, 7, 12, 8, 10, 15, 11], 3)
+~ split([1, 1, 7, 1, 1, 1, 1, 7, 1, 1, 1, 1, 7, 1, 1], 5)
+? The trend needs values on both sides, so the ends have none. | Collect what's left over by `i % period`.
+! Averaging the ends too, where the trend was never worked out.
+@ hard ts-irregular | Put Uneven Readings on a Clock | resampling, joins
+A sensor sends `(minute, value)` whenever it likes, in order. Write `on_clock(readings, step, end)`: the last known value at minutes `0, step, 2*step, …` up to and including `end`. Use `None` before the first reading.
+def on_clock(readings, step, end):
+    out, last, i = [], None, 0
+    for t in range(0, end + 1, step):
+        while i < len(readings) and readings[i][0] <= t:
+            last = readings[i][1]
+            i += 1
+        out.append(last)
+    return out
+> on_clock([(3, 20), (12, 22)], 5, 15) :: Nothing is known at minute 0
+> on_clock([(0, 1)], 10, 20) :: One reading holds until the next
+--
+> on_clock([(1, 5), (2, 6), (3, 7)], 4, 8)
+> on_clock([], 5, 10)
+> on_clock([(5, 1), (10, 2)], 5, 10)
+? Walk through the clock and the readings together. | Move past every reading that is already old at this minute.
+! Using a reading that comes after the minute: that's looking into the future.
+# 2
+== Lab: Beat the dull forecast
+You have 20 weeks of a tea stall's sales. Your job is to find the dullest forecast that's hard to beat, before anyone builds a model.
+```run Add a fourth forecast of your own to the list. Does it beat “same day last week”?
+import numpy as np
+
+rng = np.random.default_rng(4)
+days = np.arange(140)
+week = np.array([0, -4, -2, 0, 6, 22, 28])
+sales = 80 + 0.12 * days + week[days % 7] + rng.normal(0, 5, 140)
+past, real = sales[:-28], sales[-28:]
+
+forecasts = {
+    "last value": np.full(28, past[-1]),
+    "average": np.full(28, past.mean()),
+    "same day last week": np.tile(past[-7:], 4),
+}
+for name, guess in forecasts.items():
+    print(f"{name:20} off by {np.abs(guess - real).mean():5.1f} cups a day")
+```
+1. Run it, and write down the best number.
+2. Change `+ 0.12 * days` to `+ 0.8 * days`. Which forecast suffers most from a trend, and why?
+3. Average the last four same weekdays instead of taking one. When is that calmer forecast better?
+> Keep the winning number. From now on every model you build has to beat it on the same 28 days.
+== Questions
+? A café has strong weekends. Which baseline should you try first?
+* The same weekday of last week
+- Yesterday's value
+- The average of all days
+= The pattern repeats every seven days, so the same weekday already carries it.
+? Your model is off by 9.8 cups and the seasonal naive forecast by 10.0. What would you tell the owner?
+* The model isn't worth running yet
+- The model is ready
+- The model is 98% accurate
+= Two hundredths of a cup is within the noise, and the simple forecast is free and can't break.
+? When does “drift” beat “last value”?
+* When the series keeps rising or falling at a steady pace
+- When the series jumps about without direction
+- Always, because it uses more data
+= Drift adds the average step. Without a steady direction, that step is only noise.
+?? A teammate skips the baseline because “our model is obviously better”. What do you say?
++ A number needs something to compare with | compare, comparison, baseline, relative
++ Models often lose to simple rules | lose, worse, beat, simple, naive
++ It costs almost nothing | cheap, minutes, free, quick, easy
+= An error means nothing alone. A seasonal naive forecast takes two lines, and if the model can't clearly beat it on the same days, we've saved ourselves a system to look after.
+@ easy ts-naive | Repeat the Last Value | baselines
+Write `naive(y, h)`: a forecast for the next `h` steps that repeats the last value.
+def naive(y, h):
+    return [y[-1]] * h
+> naive([3, 9], 2) :: The last value, twice
+> naive([5], 3) :: One value is enough
+--
+> naive([1, 2, 3], 1)
+> naive([0, 0, 7], 4)
+? Only one value of the past matters here. | A list can be multiplied by a number.
+! Returning the average, which is another baseline.
+@ easy ts-drift | Follow the Average Step | baselines
+Write `drift(y, h)`: start at the last value and keep adding the average step between neighbours.
+def drift(y, h):
+    step = (y[-1] - y[0]) / (len(y) - 1)
+    return [y[-1] + step * k for k in range(1, h + 1)]
+~ drift([1, 2, 3], 2) :: One more each time
+~ drift([10, 4], 1) :: Going down
+--
+~ drift([0, 5, 3, 9], 3)
+~ drift([2, 2, 2], 2)
+? The steps in between cancel out: only the first and last value count. | There's one step fewer than there are values.
+! Dividing by the number of values instead of the number of steps.
+@ medium ts-mase | Better Than Dull? | metrics, baselines
+Write `mase(past, real, guess, m)`: the mean absolute error of `guess` on `real`, divided by the mean absolute error the “same as `m` steps ago” rule makes inside `past`.
+def mase(past, real, guess, m):
+    mine = sum(abs(r - g) for r, g in zip(real, guess)) / len(real)
+    dull = [abs(past[i] - past[i - m]) for i in range(m, len(past))]
+    return mine / (sum(dull) / len(dull))
+~ mase([1, 3, 1, 3], [1, 3], [2, 2], 1) :: Half as wrong as the dull rule
+~ mase([0, 2, 4, 6], [8], [4], 1) :: Twice as wrong
+--
+~ mase([5, 9, 6, 11], [7, 12], [6, 10], 2)
+~ mase([1, 2, 4, 7, 11], [16], [14], 1)
+? The dull rule is judged on the past, not on the days you forecast. | Start at place `m`: before it there's nothing to look back to.
+! Dividing by the error of the dull rule on the future, which you can't know yet.
+@ medium ts-calm-weekday | Four Same Days, Averaged | baselines, seasonality
+Write `calm(y, m, k, h)`: forecast each of the next `h` steps by the average of the last `k` values at the same place in the cycle of length `m`. For steps beyond the first cycle, repeat the forecast.
+def calm(y, m, k, h):
+    n = len(y)
+    out = []
+    for step in range(h):
+        i = n - m + step % m
+        same = [y[i - m * j] for j in range(k)]
+        out.append(sum(same) / k)
+    return out
+~ calm([1, 10, 3, 20], 2, 2, 2) :: The average of two evens, then two odds
+~ calm([1, 10, 3, 20], 2, 1, 3) :: With k = 1 it's the plain seasonal rule
+--
+~ calm([5, 6, 7, 8, 9, 10], 3, 2, 4)
+~ calm([4, 0, 0, 8, 0, 0, 12, 3, 0], 3, 3, 3)
+? Find the same place in the last cycle, then walk back `m` at a time. | `step % m` makes the forecast repeat.
+! Averaging neighbouring days instead of the same day of earlier weeks.
+@ hard ts-best-dull | Let the Past Choose the Baseline | baselines, selection
+Write `best_dull(y, m, h)`: hold back the last `h` values, forecast them with three rules, and return the name with the lowest mean absolute error. The rules are `"average"` (mean of what's left), `"last"` (repeat the last value) and `"season"` (same place in the last cycle of length `m`, repeated). On a tie, prefer the earlier name in that order.
+def best_dull(y, m, h):
+    past, real = y[:-h], y[-h:]
+    rules = {
+        "average": [sum(past) / len(past)] * h,
+        "last": [past[-1]] * h,
+        "season": [past[len(past) - m + i % m] for i in range(h)],
+    }
+    error = lambda guess: sum(abs(r - g) for r, g in zip(real, guess))
+    return min(rules, key=lambda name: error(rules[name]))
+> best_dull([1, 9, 1, 9, 1, 9], 2, 2) :: A clear cycle
+> best_dull([1, 2, 3, 4, 5, 5, 5], 3, 2) :: It settled down
+--
+> best_dull([4, 6, 5, 3, 7, 5, 5], 2, 1)
+> best_dull([2, 2, 2, 2, 2], 2, 2)
+> best_dull([1, 5, 9, 1, 5, 9, 1, 5, 9, 1], 3, 4)
+? Forecast with each rule from the same past, then compare. | `min` with a key keeps the first of several equal ones.
+! Letting a rule see the values it's being judged on.
+# 3
+== Lab: Stand in the past, five times
+One test period can be lucky. Here you move the day on which you stand, and see how much a score can change by itself.
+```run Change `starts` to ten different days. Does the average settle down?
+import numpy as np
+
+rng = np.random.default_rng(8)
+t = np.arange(200)
+y = 50 + 10 * np.sin(2 * np.pi * t / 7) + np.cumsum(rng.normal(0, 1.2, 200))
+starts = [120, 135, 150, 165, 180]
+scores = []
+for cut in starts:
+    past, real = y[:cut], y[cut:cut + 14]
+    guess = np.tile(past[-7:], 2)
+    scores.append(np.abs(guess - real).mean())
+    print(f"standing on day {cut}: off by {scores[-1]:.1f}")
+print(f"average {np.mean(scores):.1f}, from {min(scores):.1f} to {max(scores):.1f}")
+```
+1. If you had tested only on day 165, what would you have told your boss? And on the worst day?
+2. Now cheat: shuffle all days and test on a random tenth. Why is that score so good, and worth nothing?
+3. Leave a gap of 3 days between `past` and `real`, as if the data arrived late. How much does it cost you?
+== Questions
+? Why must a forecast never be tested on shuffled rows?
+* Training rows from after the test day give the answer away
+- Shuffling makes the data set smaller
+- Forecasting models can't read shuffled files
+= Knowing Wednesday and Friday makes Thursday easy. In real life Friday isn't there yet.
+? Your data arrives two days late. What should the backtest do?
+* Leave a gap of two days between training and test
+- Nothing, the model will learn it
+- Drop two random days
+= The test has to be as blind as the real job, or the score is too good.
+? What's the difference between an expanding and a sliding window?
+* Expanding keeps all of the past; sliding drops the oldest days
+- Sliding uses more data
+- Expanding is only for daily data
+= Sliding is better when the old days no longer look like today.
+?? Your backtest gives five scores: 4, 5, 4, 19 and 5. What do you report, and what do you do next?
++ Show the spread, not only the average | spread, range, worst, all, each
++ Look at what happened in the bad period | look, check, investigate, happened, why, period
++ It's a real risk for the user | risk, again, holiday, event, real
+= I'd report the usual error of about 5 and the one of 19 beside it. Then I'd look at that period: a festival or a broken feed can happen again, so the user should know and the model may need that information.
+@ easy ts-holdout | Hold Back the End | validation
+Write `hold_back(y, h)`: return a pair of lists: everything but the last `h` values, and the last `h` values. `h` is at least 1.
+def hold_back(y, h):
+    return y[:-h], y[-h:]
+> hold_back([1, 2, 3, 4], 1) :: The newest value is the test
+> hold_back([1, 2, 3, 4], 3) :: Three to test on
+--
+> hold_back([9, 8], 1)
+> hold_back(list(range(10)), 4)
+? Time decides, never chance. | Negative places in a slice count from the end.
+! Picking the test values at random.
+@ easy ts-cutoffs | Where Will You Stand? | validation
+Write `cutoffs(n, first, h, step)`: the places at which a backtest stands in a series of length `n`. Start at `first`, move by `step`, and stop while `h` values still fit after the cut.
+def cutoffs(n, first, h, step):
+    return list(range(first, n - h + 1, step))
+> cutoffs(10, 4, 2, 2) :: The last cut leaves exactly two values
+> cutoffs(10, 9, 2, 1) :: No room for a test
+--
+> cutoffs(30, 10, 7, 7)
+> cutoffs(5, 3, 1, 1)
+? A cut at `c` tests the places `c` to `c + h - 1`. | The largest allowed cut is `n - h`.
+! Allowing a last test that is shorter than the others.
+@ medium ts-rolling-folds | A Window That Slides | validation
+Write `folds(n, train, gap, test)`: a list of `(train_from, train_to, test_from, test_to)` with ends left out, as in slices. Each fold trains on `train` places, skips `gap`, and tests on `test`. The next fold starts `test` places later. Stop when a fold doesn't fit.
+def folds(n, train, gap, test):
+    out, start = [], 0
+    while start + train + gap + test <= n:
+        a = start + train
+        out.append((start, a, a + gap, a + gap + test))
+        start += test
+    return out
+> folds(10, 4, 1, 2) :: Two folds fit
+> folds(5, 4, 1, 1) :: Too short for even one
+--
+> folds(12, 6, 0, 3)
+> folds(20, 5, 2, 4)
+? Work out the end of a fold first and check that it fits. | The tests should follow each other without holes.
+! Letting the next fold start `train` places later, which leaves most days untested.
+@ medium ts-refit | Refit at Every Cut | validation, backtest
+Write `backtest(y, first, h, forecast)`: for each cut from `first`, moving by `h`, while a full test fits, call `forecast(past, h)` and take its mean absolute error. Return the list of errors.
+def backtest(y, first, h, forecast):
+    errors = []
+    for cut in range(first, len(y) - h + 1, h):
+        guess = forecast(y[:cut], h)
+        real = y[cut:cut + h]
+        errors.append(sum(abs(g - r) for g, r in zip(guess, real)) / h)
+    return errors
+~ backtest([1, 2, 3, 4, 5], 2, 1, lambda p, h: [p[-1]] * h) :: Always one behind
+~ backtest([1, 1, 1, 7], 2, 2, lambda p, h: [p[-1]] * h) :: One surprise at the end
+--
+~ backtest([2, 4, 6, 8, 10, 12], 2, 2, lambda p, h: [2 * p[-1] - p[-2]] * h)
+~ backtest([5, 3, 5, 3, 5, 3], 2, 2, lambda p, h: p[-2:])
+? The forecast may only see `y[:cut]`. | Move by `h`, so every value is tested once.
+! Handing the whole series to `forecast`.
+@ hard ts-purge | No Row That Knows the Answer | validation, leakage
+Each row uses the `lags` values before it as inputs and the value `h` steps after it as its target. Write `clean_train(rows, test_from, lags, h)`: which of the row numbers `0` to `rows - 1` may be trained on, if testing starts at row `test_from`? A row is allowed only if its inputs exist (row number at least `lags`) and its target lies before `test_from`.
+def clean_train(rows, test_from, lags, h):
+    return [i for i in range(rows) if i >= lags and i + h < test_from]
+> clean_train(10, 6, 2, 1) :: Row 5 has its target in the test
+> clean_train(10, 6, 0, 3) :: A longer look ahead costs more rows
+--
+> clean_train(8, 3, 2, 1)
+> clean_train(12, 10, 3, 2)
+? Two things can go wrong with a row: its inputs, or its target. | The target of row `i` is at `i + h`.
+! Cutting at `test_from` only, so the last targets come from the test period.
+@ hard ts-skill | Is It Skill or Luck? | validation, statistics
+Two models were tested on the same folds. Write `wins(a, b)`: given their errors, return `(share, middle)`: the share of folds in which `a` has the lower error, counting a tie as half, and the median of `b - a`.
+def wins(a, b):
+    points = [1 if x < y else 0.5 if x == y else 0 for x, y in zip(a, b)]
+    gaps = sorted(y - x for x, y in zip(a, b))
+    n = len(gaps)
+    middle = gaps[n // 2] if n % 2 else (gaps[n // 2 - 1] + gaps[n // 2]) / 2
+    return (sum(points) / len(points), middle)
+~ wins([1, 2, 9], [2, 3, 3]) :: Better twice, and once much worse
+~ wins([1, 1], [1, 3]) :: A tie and a win
+--
+~ wins([4, 4, 4, 4], [5, 3, 6, 4])
+~ wins([2.0], [1.5])
+? Compare fold by fold, never only the averages. | For an even number of gaps, the median is the mean of the middle two.
+! Comparing the two averages, which one bad fold can decide.
+# 4
+== Lab: Teach smoothing how much to remember
+Exponential smoothing has one dial, α. Near 1 it believes only today; near 0 it hardly moves. You'll let the past pick it.
+```run Make the noise three times larger. Which α wins now, and why does that make sense?
+import numpy as np
+
+rng = np.random.default_rng(3)
+level = 100 + np.cumsum(rng.normal(0, 1.0, 160))     # the true level wanders slowly
+y = level + rng.normal(0, 4.0, 160)                  # what we see is noisy
+
+def one_step_error(y, alpha):
+    guess, errors = y[0], []
+    for value in y[1:]:
+        errors.append(abs(value - guess))
+        guess = alpha * value + (1 - alpha) * guess
+    return np.mean(errors)
+
+for alpha in (0.02, 0.1, 0.2, 0.4, 0.7, 1.0):
+    print(f"alpha {alpha:4}: off by {one_step_error(y, alpha):.2f}")
+```
+1. Which value of α is the naive forecast from module 2?
+2. Set the wandering (`1.0`) to `0`. What does the best α become?
+3. Multiply the wandering by 5. Now what?
+> α isn't a matter of taste. It answers: how much of today's surprise will still be true tomorrow?
+== Questions
+? With α = 1, simple exponential smoothing is the same as…
+* Repeating the last value
+- The average of everything
+- A forecast of zero
+= All the weight is on the newest value, so the past is forgotten at once.
+? What does Holt add to simple smoothing?
+* A trend that's smoothed too
+- A season
+- A second α for weekends
+= Holt keeps a level and a slope. Holt and Winters add the season.
+? What does the “I” in ARIMA do?
+* It takes differences until the level stops wandering
+- It adds information from other series
+- It inverts the forecast
+= Differencing turns a series with a changing level into one that stays around the same place.
+? A damped trend flattens out over time. Why is that often a better long forecast?
+* Growth rarely goes on for ever
+- It uses less memory
+- It always gives lower numbers
+= A straight line extended for a year gets absurd. Damping says: the further ahead, the less I trust the slope.
+?? Explain exponential smoothing to a shopkeeper who has never heard of it.
++ Mix today with what you believed before | mix, today, yesterday, before, blend, update
++ New days count more than old ones | recent, new, more, weight, old
++ One dial decides how fast it changes its mind | alpha, dial, fast, quickly, how much
+= Each evening you change your guess a little towards what you sold today. How far you move is one number: a lot if your shop changes quickly, a little if one odd day shouldn't fool you. Older days fade by themselves.
+@ easy ts-ses | One Dial, One Forecast | smoothing
+Write `smooth(y, alpha)`: start with the first value as your guess. For each later value, the new guess is `alpha * value + (1 - alpha) * guess`. Return the last guess.
+def smooth(y, alpha):
+    guess = y[0]
+    for value in y[1:]:
+        guess = alpha * value + (1 - alpha) * guess
+    return guess
+~ smooth([10, 20], 0.5) :: Halfway between
+~ smooth([10, 20, 30], 1) :: Believes only the newest
+--
+~ smooth([4, 8, 2], 0.25)
+~ smooth([7], 0.3)
+? Carry one number through the list. | The old guess keeps the weight that today doesn't get.
+! Starting the guess at 0, which drags the whole forecast down.
+@ easy ts-weights | How Much Does Last Week Count? | smoothing
+In exponential smoothing the newest value has weight `alpha`, the one before it `alpha * (1 - alpha)`, and so on. Write `weights(alpha, n)`: the weights of the newest `n` values, newest first.
+def weights(alpha, n):
+    return [alpha * (1 - alpha) ** k for k in range(n)]
+~ weights(0.5, 3) :: Each half of the one before
+~ weights(1, 2) :: Only today counts
+--
+~ weights(0.2, 5)
+~ weights(0.9, 1)
+? Each step back multiplies by the same number. | The power starts at 0 for the newest value.
+! Starting the power at 1.
+@ medium ts-holt | A Level and a Slope | smoothing, trend
+Write `holt(y, alpha, beta, h)`. Start with level `y[0]` and slope `y[1] - y[0]`. For each value from the second on: the new level is `alpha * value + (1 - alpha) * (level + slope)`; the new slope is `beta * (new level - old level) + (1 - beta) * slope`. Return the forecast `h` steps ahead: `level + h * slope`.
+def holt(y, alpha, beta, h):
+    level, slope = y[0], y[1] - y[0]
+    for value in y[1:]:
+        new = alpha * value + (1 - alpha) * (level + slope)
+        slope = beta * (new - level) + (1 - beta) * slope
+        level = new
+    return level + h * slope
+~ holt([1, 2, 3], 0.5, 0.5, 2) :: A straight line goes on straight
+~ holt([10, 10, 16], 0.5, 0.5, 1) :: A jump moves both
+--
+~ holt([3, 5, 4, 8], 0.3, 0.1, 3)
+~ holt([9, 7, 5, 6], 0.8, 0.2, 1)
+? The slope needs both the old and the new level, so don't overwrite too early. | On a perfect line nothing should change.
+! Updating the level first and then using the new one twice.
+@ medium ts-acf | Does the Series Remember? | autocorrelation
+Write `acf(y, k)`: the autocorrelation at lag `k`. Take each value minus the mean of all of `y`. Add up the products of values `k` apart, and divide by the sum of all squares.
+def acf(y, k):
+    mean = sum(y) / len(y)
+    d = [v - mean for v in y]
+    return sum(d[i] * d[i - k] for i in range(k, len(d))) / sum(v * v for v in d)
+~ acf([1, 2, 3, 4], 0) :: A series always agrees with itself
+~ acf([1, 5, 1, 5], 1) :: Up and down: neighbours disagree
+--
+~ acf([1, 5, 1, 5, 1, 5], 2)
+~ acf([2, 4, 7, 5, 3], 1)
+? Use the mean of the whole series for both sides. | At lag `k` there are `k` products fewer.
+! Taking a separate mean for each side: that's a plain correlation.
+@ medium ts-damped | A Trend That Tires | smoothing, trend
+Write `damped(level, slope, phi, h)`: the forecasts for steps 1 to `h` when the slope shrinks by the factor `phi` every step. Step 1 adds `phi * slope`, step 2 adds `phi**2 * slope` more, and so on.
+def damped(level, slope, phi, h):
+    out, now = [], level
+    for k in range(1, h + 1):
+        now += phi ** k * slope
+        out.append(now)
+    return out
+~ damped(100, 10, 0.5, 3) :: Each step is half the last
+~ damped(100, 10, 1, 2) :: Without damping it's a straight line
+--
+~ damped(0, 8, 0.9, 4)
+~ damped(50, -5, 0.8, 2)
+? Keep a running value and add a smaller step each time. | The first step is already damped once.
+! Multiplying the whole forecast by `phi` instead of only the step.
+@ hard ts-ar1 | Fit an AR(1) by Hand | arima, regression
+Write `ar1(y, h)`: fit `y[t] = a + b * y[t-1]` by least squares on all neighbouring pairs, then forecast `h` steps, feeding each forecast into the next. If all the earlier values are the same, use `b = 0`.
+def ar1(y, h):
+    x, z = y[:-1], y[1:]
+    mx, mz = sum(x) / len(x), sum(z) / len(z)
+    sxx = sum((v - mx) ** 2 for v in x)
+    b = sum((v - mx) * (w - mz) for v, w in zip(x, z)) / sxx if sxx else 0
+    a = mz - b * mx
+    out, now = [], y[-1]
+    for _ in range(h):
+        now = a + b * now
+        out.append(now)
+    return out
+~ ar1([16, 8, 4, 2], 2) :: It halves every step
+~ ar1([1, 2, 3, 4], 2) :: Always one more
+--
+~ ar1([5, 5, 5], 2)
+~ ar1([10, 6, 9, 5, 8], 3)
+? Line up each value with the one before it: that's an ordinary regression. | Step 2 uses the forecast of step 1 as its input.
+! Forecasting every step from the last real value.
+@ hard ts-winters | Level, Slope and Season | smoothing, seasonality
+Write `winters(y, m, alpha, gamma)`: smoothing with an adding season and no trend. Start with the level as the mean of the first `m` values and season `i` as `y[i] - level`. For each later place `t`, with `s` its place in the cycle: the new level is `alpha * (y[t] - season[s]) + (1 - alpha) * level`, then the new `season[s]` is `gamma * (y[t] - new level) + (1 - gamma) * season[s]`. Return the forecast for the next `m` steps.
+def winters(y, m, alpha, gamma):
+    level = sum(y[:m]) / m
+    season = [v - level for v in y[:m]]
+    for t in range(m, len(y)):
+        s = t % m
+        level = alpha * (y[t] - season[s]) + (1 - alpha) * level
+        season[s] = gamma * (y[t] - level) + (1 - gamma) * season[s]
+    return [level + season[(len(y) + i) % m] for i in range(m)]
+~ winters([1, 5, 1, 5], 2, 0.5, 0.5) :: A steady cycle goes on
+~ winters([1, 5, 3, 7], 2, 1, 0) :: The level rose by two
+--
+~ winters([10, 20, 30, 12, 22, 35, 11], 3, 0.4, 0.3)
+~ winters([4, 4], 2, 0.5, 0.5)
+? Take the season away before you update the level. | The first forecast belongs to place `len(y) % m`.
+! Starting the forecast at season 0 even when the series ends in the middle of a cycle.
+# 5
+== Lab: Turn a calendar into columns
+A tree can't see time. You'll give it the past as columns, and find out which ones carry the forecast.
+```run Remove "lag 7" from the list. How much worse is it, and what takes its place?
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+
+rng = np.random.default_rng(1)
+t = np.arange(400)
+y = 60 + 18 * np.isin(t % 7, (5, 6)) + 6 * np.sin(2 * np.pi * t / 90) + rng.normal(0, 3, 400)
+names = ["lag 1", "lag 7", "mean of 7", "weekday"]
+rows = np.array([[y[i - 1], y[i - 7], y[i - 7:i].mean(), i % 7] for i in range(7, 400)])
+target = y[7:]
+model = GradientBoostingRegressor(random_state=0).fit(rows[:-60], target[:-60])
+print(f"off by {np.abs(model.predict(rows[-60:]) - target[-60:]).mean():.2f}")
+for name, share in sorted(zip(names, model.feature_importances_), key=lambda p: -p[1]):
+    print(f"{name:10} {share:.0%}")
+```
+1. Change `y[i - 7:i]` to `y[i - 6:i + 1]`. The error drops. Why should that worry you?
+2. Forecast two weeks ahead instead of one day. Which of these columns can you still fill in honestly?
+3. Add “is it the first of the month?”. What would you expect it to do for a grocery shop?
+== Questions
+? You forecast 14 days ahead. Which column is honest?
+* The value 14 days before the target day
+- The value the day before the target day
+- The average of the target week
+= On the day you forecast, only values from at least 14 days before the target are known.
+? Why give a tree the hour as sine and cosine, or as separate columns?
+* So that 23:00 and 00:00 can be close together
+- Trees can't read whole numbers
+- It makes training faster
+= As a plain number, 23 and 0 are as far apart as they can be, though they're neighbours.
+? A tree learned on sales between 20 and 80. What will it predict in a record month?
+* At most about 80
+- The trend, extended
+- Nothing: it raises an error
+= A tree answers with averages of what it saw. Give it changes or ratios if the level grows.
+?? A rolling mean improved your score a lot. How do you check that it isn't cheating?
++ See exactly which days go into it | window, days, which, shift, includes
++ The target day must not be inside | target, today, current, future, itself
++ Test it as it would run | backtest, live, production, known, at the time
+= I'd take one row and write out the dates in its window. The last one must be a day that's known when the forecast is made, so the mean has to be shifted. Then I'd rebuild that row with only the data available at that moment and compare the two numbers.
+@ easy ts-lag | Look Back k Steps | features
+Write `lag(y, k)`: a list of the same length in which every place holds the value `k` steps earlier, and `None` where there is none.
+def lag(y, k):
+    return [y[i - k] if i >= k else None for i in range(len(y))]
+> lag([5, 6, 7], 1) :: The first has no past
+> lag([5, 6, 7], 2) :: Two without a past
+--
+> lag([1, 2], 5)
+> lag([9, 8, 7, 6], 3)
+? The list keeps its length. | A negative place would quietly read from the end of the list.
+! Letting `y[i - k]` wrap around to the end.
+@ easy ts-weekend | Mark the Weekends | features, dates
+Day 0 is a Monday. Write `weekend(days)`: 1 for each day number that falls on a Saturday or Sunday, otherwise 0.
+def weekend(days):
+    return [1 if d % 7 >= 5 else 0 for d in days]
+> weekend([0, 5, 6, 7]) :: Monday, Saturday, Sunday, Monday
+> weekend([12, 13, 14]) :: The second week
+--
+> weekend([])
+> weekend([4, 19, 20, 21])
+? The remainder after dividing by 7 tells the weekday. | Count from Monday as 0.
+! Counting from 1, which moves the weekend by a day.
+@ medium ts-rolling-shifted | An Average That Doesn't Peek | features, leakage
+Write `past_mean(y, k)`: for each place, the average of the `k` values before it, not counting its own. Use `None` where there are fewer than `k`.
+def past_mean(y, k):
+    return [sum(y[i - k:i]) / k if i >= k else None for i in range(len(y))]
+> past_mean([2, 4, 6, 8], 2) :: The mean of 2 and 4 belongs to place 2
+> past_mean([1, 3], 1) :: The value before
+--
+> past_mean([5, 5], 3)
+> past_mean([1, 2, 3, 4, 5], 4)
+? A slice ends before its last number, which helps here. | Count how many values a place has behind it.
+! Including the value of the place itself, which gives the answer away.
+@ medium ts-circle | Hours on a Circle | features
+Write `on_circle(values, period)`: a pair `(sin, cos)` for each value, where a full turn is one `period`.
+import math
+def on_circle(values, period):
+    return [(math.sin(2 * math.pi * v / period), math.cos(2 * math.pi * v / period)) for v in values]
+~ on_circle([0, 6], 24) :: Midnight and six in the morning
+~ on_circle([12], 24) :: Noon is opposite midnight
+--
+~ on_circle([23, 1], 24)
+~ on_circle([3], 7)
+? One full turn is 2π. | Divide by the period first.
+! Using degrees, where Python's `sin` expects radians.
+@ medium ts-to-table | From a Series to a Table | features
+Write `table(y, lags, h)`: return `(rows, targets)`. For each place `i` that has all its lags and a value `h` steps ahead, the row is `[y[i - l] for l in lags]` and the target is `y[i + h]`. A lag of 0 is the value at `i`.
+def table(y, lags, h):
+    rows, targets = [], []
+    for i in range(max(lags), len(y) - h):
+        rows.append([y[i - l] for l in lags])
+        targets.append(y[i + h])
+    return rows, targets
+> table([1, 2, 3, 4], [0, 1], 1) :: Two rows
+> table([1, 2, 3], [0], 2) :: Two steps ahead
+--
+> table([1, 2], [0, 1], 1)
+> table([1, 2, 3, 4, 5, 6], [0, 2], 2)
+? The longest lag decides where you can start, and `h` where you must stop. | Build the row and its target from the same `i`.
+! Starting at 0, so that early rows read values from the end.
+@ hard ts-recursive | One Model, Many Steps | forecasting
+A model `f` predicts the next value from the last `k` values, oldest first. Write `recursive(y, k, h, f)`: `h` forecasts, each made from the last `k` values including earlier forecasts.
+def recursive(y, k, h, f):
+    known = list(y)
+    for _ in range(h):
+        known.append(f(known[-k:]))
+    return known[len(y):]
+~ recursive([1, 1], 2, 4, sum) :: Each is the sum of the two before
+~ recursive([8], 1, 3, lambda w: w[0] / 2) :: Halving
+--
+~ recursive([2, 4, 6], 3, 2, lambda w: sum(w) / 3)
+~ recursive([1, 2, 3], 2, 3, lambda w: 2 * w[1] - w[0])
+? Put each forecast at the end, as if it were real. | Return only the new values.
+! Changing the caller's list: work on a copy.
+@ hard ts-target-by-group | A Weekday's Average, Without Cheating | features, leakage
+Write `so_far(days, y)`: for each row, the mean of `y` over the earlier rows with the same day in `days`. For the first row of a day use the mean of all earlier rows, and `0` for the very first row.
+def so_far(days, y):
+    out, sums, counts, total = [], {}, {}, 0
+    for i, (d, v) in enumerate(zip(days, y)):
+        if counts.get(d):
+            out.append(sums[d] / counts[d])
+        else:
+            out.append(total / i if i else 0)
+        sums[d] = sums.get(d, 0) + v
+        counts[d] = counts.get(d, 0) + 1
+        total += v
+    return out
+~ so_far(["Mon", "Tue", "Mon"], [10, 20, 30]) :: Tuesday has only Monday to look at
+~ so_far(["Mon", "Mon", "Mon"], [1, 3, 5]) :: The mean grows with time
+--
+~ so_far(["a"], [9])
+~ so_far(["a", "b", "a", "b", "c"], [4, 8, 6, 2, 1])
+? Work out the answer for a row before you add the row itself. | Keep a sum and a count for each day, and one for all.
+! Adding the row first, so its own value is part of its feature.
+# 6
+== Lab: A thousand shops, one evening
+With one series you can look at it. With thousands you need rules that hold for all of them, and one number to judge them by.
+```run Sort the shops by their own error instead. Are the worst ones the largest ones?
+import numpy as np
+
+rng = np.random.default_rng(2)
+size = rng.lognormal(3, 1.2, 300)                       # most shops are small, a few are huge
+history = size[:, None] * (1 + rng.normal(0, 0.25, (300, 60)))
+real = size[:, None] * (1 + rng.normal(0, 0.25, (300, 14)))
+guess = history[:, -14:].mean(axis=1, keepdims=True).repeat(14, axis=1)
+
+error = np.abs(guess - real).mean(axis=1)
+print(f"average error in units: {error.mean():.1f}")
+top = np.argsort(-size)[:15]
+print(f"the 15 largest shops make {error[top].sum() / error.sum():.0%} of that error")
+print(f"WAPE, error over sales: {np.abs(guess - real).sum() / real.sum():.1%}")
+```
+1. Why does one plain average hide what happens in small shops?
+2. Give each shop its own MASE. Which shops lose to the naive forecast?
+3. Ten shops opened last week and have five days of history. What would you forecast for them?
+== Questions
+? What's a global model?
+* One model trained on all series together
+- A model of world sales
+- One model for each series
+= It learns what shops have in common, so a new shop with a short past can still get a forecast.
+? The forecasts for four regions add up to 960, the forecast for the country is 1,000. What do you do?
+* Reconcile them, so the levels agree
+- Report both
+- Delete the regions
+= Plans are made at every level. If they don't add up, someone orders the wrong amount.
+? A part sells 0, 0, 0, 5, 0, 0, 3. Which way of judging a forecast fails?
+* Percent error
+- Absolute error
+- Error over total sales
+= Dividing by zero sales is impossible, and by tiny ones absurd.
+?? You must forecast 40,000 products every night. What do you watch, since you can't look at them all?
++ A summary weighted by what matters | weighted, wape, total, revenue, important
++ The worst cases each day | worst, largest, top, outlier, list
++ A fallback for broken or new ones | fallback, baseline, naive, default, new
+= I'd follow one weighted error for the whole, the list of the twenty worst products by money lost, and how many fell back to the naive rule. A sudden change in any of the three means I look closer that morning.
+@ easy ts-wape | One Number for All Shops | metrics
+Write `wape(real, guess)`: the sum of absolute errors divided by the sum of the real values.
+def wape(real, guess):
+    return sum(abs(r - g) for r, g in zip(real, guess)) / sum(real)
+~ wape([100, 0], [90, 5]) :: A day with no sales is no problem
+~ wape([10, 10], [10, 10]) :: Perfect
+--
+~ wape([50, 150, 200], [60, 120, 210])
+~ wape([3], [6])
+? Add first, divide once. | It never divides by a single day's value.
+! Averaging the percentage of each day, which breaks at zero.
+@ easy ts-intermittent | How Often Does It Sell? | demand
+Write `gap_and_size(y)`: for a product that rarely sells, return the share of days with a sale, and the average amount on those days. Return `(0, 0)` if it never sold.
+def gap_and_size(y):
+    sold = [v for v in y if v > 0]
+    if not sold:
+        return (0, 0)
+    return (len(sold) / len(y), sum(sold) / len(sold))
+~ gap_and_size([0, 0, 4, 0]) :: One day in four
+~ gap_and_size([2, 4]) :: Every day
+--
+~ gap_and_size([0, 0])
+~ gap_and_size([0, 3, 0, 0, 5, 0, 1, 0])
+? Two questions: how often, and how much. | Leave the zeros out of the second one only.
+! Averaging the amount over all days, which mixes the two up.
+@ medium ts-topdown | Share It Out | hierarchies
+Write `top_down(total, history)`: `history` maps each shop to its past sales. Split the forecast `total` over the shops by their share of all past sales.
+def top_down(total, history):
+    sums = {shop: sum(y) for shop, y in history.items()}
+    everything = sum(sums.values())
+    return {shop: total * s / everything for shop, s in sums.items()}
+> top_down(100, {"A": [1, 2], "B": [4, 5]}) :: A quarter and three quarters
+> top_down(10, {"A": [5]}) :: Only one shop
+--
+> top_down(60, {"A": [1], "B": [2], "C": [3]})
+> top_down(8, {"x": [0, 0], "y": [2, 2]})
+? Find each shop's total first. | The shares add up to 1, so the result adds up to `total`.
+! Averaging daily shares, which lets a tiny day count as much as a large one.
+@ medium ts-scale-each | Put Every Shop on the Same Scale | global models
+Write `scale_each(series)`: divide each series by its own mean, so small and large shops can train one model. Return a list of `(scaled, mean)`. If a mean is 0, leave the series as it is and return 1 as its mean.
+def scale_each(series):
+    out = []
+    for y in series:
+        mean = sum(y) / len(y)
+        if mean == 0:
+            mean = 1
+        out.append(([v / mean for v in y], mean))
+    return out
+> scale_each([[2, 4, 6], [100, 300]]) :: Both now move around 1
+> scale_each([[0, 0]]) :: Nothing to divide by
+--
+> scale_each([[5]])
+> scale_each([[1, 3], [0, 0, 0], [8, 8]])
+? Keep the mean: you need it to turn forecasts back into units. | What should happen to a shop that never sold?
+! Dividing everything by one common mean, which leaves the small shops tiny.
+@ medium ts-cold-start | A Shop With Five Days | cold start
+Write `blend(own, similar, k)`: a forecast for a new shop. Mix its own mean with the mean of similar shops. Its own mean gets the weight `n / (n + k)`, where `n` is how many days it has. With no days, use the similar shops alone.
+def blend(own, similar, k):
+    group = sum(similar) / len(similar)
+    n = len(own)
+    if n == 0:
+        return group
+    weight = n / (n + k)
+    return weight * (sum(own) / n) + (1 - weight) * group
+~ blend([20, 20], [10, 10], 2) :: Two days against k = 2: half and half
+~ blend([], [10, 30], 5) :: Nothing of its own yet
+--
+~ blend([8] * 18, [2], 2)
+~ blend([5], [9, 11], 4)
+? The more days a shop has, the more you believe it. | `k` is how many days the group is worth.
+! Always averaging the two means, however much history there is.
+@ hard ts-croston | Forecast What Rarely Sells | demand, smoothing
+Write `croston(y, alpha)`. Smooth two things only on days with a sale: the size of the sale, and the number of days since the last one. The first sale sets the size to its amount and the interval to its place counted from 1. Afterwards each becomes `alpha * new + (1 - alpha) * old`. Return size divided by interval, or 0 if nothing was ever sold.
+def croston(y, alpha):
+    size = interval = None
+    since = 0
+    for v in y:
+        since += 1
+        if v > 0:
+            if size is None:
+                size, interval = v, since
+            else:
+                size = alpha * v + (1 - alpha) * size
+                interval = alpha * since + (1 - alpha) * interval
+            since = 0
+    return size / interval if size is not None else 0
+~ croston([0, 0, 6], 0.5) :: Six every three days
+~ croston([4, 4], 0.5) :: Four every day
+--
+~ croston([0, 0], 0.3)
+~ croston([0, 2, 0, 0, 5, 1, 0], 0.4)
+? Count the days since the last sale, and set the count back after one. | Quiet days change neither number.
+! Smoothing over the zeros, so the forecast sinks every quiet day.
+@ hard ts-reconcile | Make the Levels Agree | hierarchies
+The total was forecast as `total`, and its parts as `parts`. Write `reconcile(total, parts)`: meet in the middle by plain least squares, trusting all `n + 1` forecasts equally. Each part moves by `(total - sum(parts)) / (n + 1)`. Return `(new_total, new_parts)`, where the new total is the sum of the new parts.
+def reconcile(total, parts):
+    step = (total - sum(parts)) / (len(parts) + 1)
+    new = [p + step for p in parts]
+    return (sum(new), new)
+> reconcile(10, [2, 4]) :: Off by four: everyone moves
+> reconcile(6, [2, 4]) :: Already in agreement
+--
+> reconcile(100, [50, 20, 6])
+> reconcile(0, [4])
+? How far apart are the total and the parts? | After the move, the new total has moved as well.
+! Changing only the parts, as if the total were surely right.
+# 7
+== Lab: What a sequence network has to beat
+Before a deep model, look at what it needs: windows, scaling, and enough of them. Here you prepare them and try the smallest “network” there is.
+```run Raise the window from 14 to 28. More past, fewer examples: which wins?
+import numpy as np
+
+rng = np.random.default_rng(6)
+t = np.arange(600)
+y = 40 + 9 * np.sin(2 * np.pi * t / 7) + 5 * np.sin(2 * np.pi * t / 30) + rng.normal(0, 2, 600)
+window = 14
+mean, spread = y[:480].mean(), y[:480].std()        # from the training part only
+z = (y - mean) / spread
+X = np.array([z[i - window:i] for i in range(window, 600)])
+target = z[window:]
+cut = 480 - window
+weights = np.linalg.lstsq(np.c_[X[:cut], np.ones(cut)], target[:cut], rcond=None)[0]
+guess = np.c_[X[cut:], np.ones(len(X) - cut)] @ weights
+print(f"{cut} training windows")
+print(f"one linear layer: off by {np.abs(guess - target[cut:]).mean() * spread:.2f}")
+print(f"same day last week: off by {np.abs(X[cut:, -7] - target[cut:]).mean() * spread:.2f}")
+```
+1. Why are `mean` and `spread` taken from the first 480 values only?
+2. How many windows would you have with only 60 days? Is that enough for a network with 10,000 weights?
+3. The linear layer is hard to beat here. What would the series need for an LSTM or a transformer to win?
+== Questions
+? You have 150 days of one shop. Which is the sensible choice?
+* A seasonal baseline or a small regression
+- A transformer
+- An LSTM with three layers
+= Deep models need many windows, usually from many series. One short series can't feed them.
+? What does teacher forcing mean while training?
+* The network gets the real previous value, not its own guess
+- A person checks every forecast
+- The learning rate is fixed
+= It trains faster that way, but in use it has to live with its own guesses, which can drift.
+? Why does a causal convolution look only backwards?
+* So that no output can depend on a later value
+- It's cheaper
+- The future is always zero
+= A filter that reaches forward would read the answer while training and have nothing to read later.
+?? When is a deep model worth it for forecasting?
++ Many related series or a lot of data | many, thousands, series, data, lots
++ Extra inputs such as price or weather | price, weather, inputs, covariates, promotion, extra
++ It beats the simple one in a backtest | baseline, backtest, beat, better, measured
+= When there are thousands of related series, when prices, promotions or weather matter in ways that are hard to write down, and when a backtest shows it clearly beats gradient boosting and the seasonal naive rule. Otherwise it's more to run for the same number.
+@ easy ts-windows | Cut a Series Into Windows | sequences
+Write `windows(y, size)`: every run of `size` neighbouring values, in order.
+def windows(y, size):
+    return [y[i:i + size] for i in range(len(y) - size + 1)]
+> windows([1, 2, 3, 4], 2) :: Three windows overlap
+> windows([1, 2], 3) :: Too short
+--
+> windows([7, 8, 9], 3)
+> windows([1, 2, 3, 4, 5], 4)
+? How many places can a window start at? | The last start is `len(y) - size`.
+! Keeping shorter windows at the end.
+@ easy ts-standardise | Scale With the Past Only | sequences, leakage
+Write `standardise(y, cut)`: subtract the mean and divide by the standard deviation of the first `cut` values, for the whole series. Divide by the number of values in the variance, not one less.
+def standardise(y, cut):
+    past = y[:cut]
+    mean = sum(past) / cut
+    spread = (sum((v - mean) ** 2 for v in past) / cut) ** 0.5
+    return [(v - mean) / spread for v in y]
+~ standardise([1, 3, 5], 2) :: The third value is far outside
+~ standardise([2, 4, 6, 8], 4) :: All of it is past
+--
+~ standardise([10, 20, 30, 100], 3)
+~ standardise([0, 1, 0, 1, 9], 4)
+? Work out two numbers from the first part, then use them everywhere. | A value after the cut may be far from 0, and that's fine.
+! Using the mean of the whole series, which tells the model about the future.
+@ medium ts-causal-conv | A Filter That Can't See Ahead | sequences, convolution
+Write `causal(y, kernel, dilation)`: output `t` is the sum of `kernel[k] * y[t - k * dilation]`, where values before the start count as 0. The output is as long as `y`.
+def causal(y, kernel, dilation):
+    out = []
+    for t in range(len(y)):
+        total = 0
+        for k, w in enumerate(kernel):
+            i = t - k * dilation
+            if i >= 0:
+                total += w * y[i]
+        out.append(total)
+    return out
+> causal([1, 2, 3, 4], [1, 1], 1) :: Each with the one before
+> causal([1, 2, 3, 4], [1, 1], 2) :: Each with the one two before
+--
+> causal([5, 0, 0, 0], [1, 2, 3], 1)
+> causal([1, 2, 3, 4, 5, 6], [1, 0, -1], 2)
+? `kernel[0]` belongs to the value at `t` itself. | Dilation makes the steps back longer.
+! Letting a negative place read from the end of the list.
+@ medium ts-reach | How Far Back Can It See? | sequences, convolution
+Causal layers are stacked with kernel size `k` and the dilations in `dilations`. Write `reach(k, dilations)`: how many input values the last output depends on.
+def reach(k, dilations):
+    return 1 + sum((k - 1) * d for d in dilations)
+> reach(2, [1, 2, 4]) :: Eight values from three layers
+> reach(3, [1]) :: One layer sees its kernel
+--
+> reach(2, [1, 1, 1, 1])
+> reach(3, [1, 2, 4, 8])
+> reach(1, [5, 5])
+? One layer reaches `(k - 1) * dilation` steps further back. | The value itself counts too.
+! Multiplying the layers' reaches instead of adding them.
+@ medium ts-early-stop | When Did It Stop Getting Better? | training
+Write `best_epoch(losses, patience)`: training stops after `patience` epochs in a row without a new lowest validation loss. Return `(best, stopped)`: the number of the best epoch, and of the last epoch that ran, counted from 0.
+def best_epoch(losses, patience):
+    best = 0
+    for i, loss in enumerate(losses):
+        if loss < losses[best]:
+            best = i
+        elif i - best >= patience:
+            return (best, i)
+    return (best, len(losses) - 1)
+> best_epoch([5, 4, 3, 4, 5, 6], 2) :: Two without progress after epoch 2
+> best_epoch([3, 2, 1], 2) :: Never stopped
+--
+> best_epoch([4, 5, 3, 6, 2, 9, 9], 2)
+> best_epoch([1, 1, 1, 1], 3)
+? Remember where the lowest one was. | An equal loss isn't progress.
+! Keeping the weights of the last epoch instead of the best one.
+@ hard ts-gru-step | One Step of a GRU | sequences, recurrent
+With one number as memory, a GRU does this for each input `x`: the update gate is `z = s(wz*x + uz*h)`, the reset gate `r = s(wr*x + ur*h)`, the new idea `n = tanh(wn*x + un*(r*h))`, and the memory becomes `(1 - z)*h + z*n`. `s` is the sigmoid. Write `gru(xs, w)`, where `w` is `(wz, uz, wr, ur, wn, un)`, starting from memory 0. Return the memory after every input.
+import math
+def gru(xs, w):
+    wz, uz, wr, ur, wn, un = w
+    s = lambda v: 1 / (1 + math.exp(-v))
+    h, out = 0.0, []
+    for x in xs:
+        z = s(wz * x + uz * h)
+        r = s(wr * x + ur * h)
+        n = math.tanh(wn * x + un * (r * h))
+        h = (1 - z) * h + z * n
+        out.append(h)
+    return out
+~ gru([1, 0], (0, 0, 0, 0, 1, 0)) :: Gates half open
+~ gru([1, 1], (9, 0, 0, 0, 1, 0)) :: The update gate is wide open
+--
+~ gru([0.5, -1, 2], (1, 0.5, -0.5, 1, 0.8, -0.3))
+~ gru([1, 1, 1], (-9, 0, 0, 0, 1, 1))
+? All three gates use the old memory, so change it last. | With `z` near 0 the old memory stays.
+! Swapping the two sides of the last line, so the gate keeps what it should replace.
+@ hard ts-attention-time | Attend to the Past, Never the Future | sequences, attention
+Write `attend(scores, values)`: `scores[t][i]` says how much step `t` cares about step `i`. For each `t`, use only `i <= t`, turn those scores into shares with softmax, and return the weighted sum of `values`.
+import math
+def attend(scores, values):
+    out = []
+    for t, row in enumerate(scores):
+        seen = row[:t + 1]
+        top = max(seen)
+        e = [math.exp(v - top) for v in seen]
+        out.append(sum(w * v for w, v in zip(e, values)) / sum(e))
+    return out
+~ attend([[0, 9], [0, 0]], [10, 20]) :: Step 0 can't look at step 1
+~ attend([[0, 0, 0], [0, 0, 0], [0, 0, 0]], [3, 6, 9]) :: Equal scores give running means
+--
+~ attend([[1, 0, 0], [2, 1, 0], [0, 1, 2]], [1, 2, 4])
+~ attend([[800, 0], [800, 801]], [1, 5])
+? Cut each row before the softmax, not after it. | Subtracting the largest score first keeps `exp` small.
+! Setting the future's shares to 0 after the softmax, so the rest no longer adds up to 1.
+# 8
+== Lab: Which spike is a real problem?
+An alarm that rings every night gets switched off. Here you set one that a tired engineer can trust.
+```run Find the limit that catches both real problems with the fewest false alarms.
+import numpy as np
+
+rng = np.random.default_rng(9)
+load = 200 + 60 * np.sin(2 * np.pi * np.arange(24 * 21) / 24) + rng.normal(0, 8, 24 * 21)
+load[250] += 90          # a real problem at a busy hour
+load[372] += 75          # and one in the middle of the night
+
+hour = np.arange(len(load)) % 24
+usual = np.array([np.median(load[hour == h]) for h in range(24)])
+off = load - usual[hour]
+spread = 1.4826 * np.median(np.abs(off - np.median(off)))
+for limit in (2, 3, 4, 6):
+    rings = np.flatnonzero(np.abs(off) > limit * spread)
+    caught = len({250, 372} & set(rings.tolist()))
+    print(f"limit {limit}: {len(rings):3} alarms, {caught} of 2 real ones caught")
+```
+1. Use `load.mean()` and `load.std()` instead of each hour's own middle. Which of the two problems disappears?
+2. Why the median and not the mean? Put one value of 100,000 in and try both.
+3. Ring only when two hours in a row are over the limit. What do you win, and what do you miss?
+== Questions
+? Why compare a value with the same hour of other days?
+* 300 is normal at noon and alarming at three in the morning
+- Hours are easier to sort
+- It needs less memory
+= What's unusual depends on when it happens.
+? Why use the median and MAD to find outliers?
+* The outliers themselves hardly move them
+- They're faster to compute
+- They're always smaller
+= One huge value drags the mean and stretches the standard deviation until it hides itself.
+? Only 1 hour in 2,000 is truly broken, and your alarm is right 99% of the time on each hour. What are most alarms?
+* False
+- Real
+- Half and half
+= One percent of 1,999 healthy hours is about 20 false alarms for each real one.
+?? Your team ignores the alarm channel. What do you change?
++ Fewer, more certain alarms | fewer, limit, threshold, certain, precision
++ Say what to do about it | action, runbook, what to do, owner, who
++ Learn from each alarm | review, feedback, label, weekly, useful
+= First I'd count how many alarms led to an action. Then I'd raise the limit or ask for two hits in a row, send only what someone must act on, with a link that says what to do, and go through last week's alarms every Monday to remove the useless ones.
+@ easy ts-zscore-alarm | Too Far From Normal | anomalies
+Write `alarms(y, limit)`: the places where a value is more than `limit` standard deviations from the mean. Divide by the number of values in the variance. If all values are equal, return an empty list.
+def alarms(y, limit):
+    mean = sum(y) / len(y)
+    spread = (sum((v - mean) ** 2 for v in y) / len(y)) ** 0.5
+    return [i for i, v in enumerate(y) if spread and abs(v - mean) > limit * spread]
+> alarms([1, 1, 1, 1, 9], 1.5) :: One stands out
+> alarms([5, 5, 5], 1) :: Nothing varies
+--
+> alarms([1, 2, 3], 1)
+> alarms([0, 10, 0, 10, 0, -40], 2)
+? Both directions count: use the distance. | Return places, not values.
+! Dividing by a spread of 0.
+@ easy ts-range-alarm | Outside the Allowed Range | anomalies
+Write `outside(y, low, high)`: the share of values below `low` or above `high`. The limits themselves are fine.
+def outside(y, low, high):
+    return sum(v < low or v > high for v in y) / len(y)
+~ outside([1, 5, 9], 2, 8) :: Two of three
+~ outside([2, 8], 2, 8) :: On the line is allowed
+--
+~ outside([0, 0, 0, 100], 0, 50)
+~ outside([7], 1, 3)
+? A comparison is 1 when it's true and 0 when it isn't. | The limits belong to the good side.
+! Using “at most” where “below” was meant.
+@ medium ts-mad | An Alarm the Outlier Can't Fool | anomalies, robust
+Write `robust(y, limit)`: the places where the distance to the median is more than `limit` times the median of all those distances. If that median distance is 0, flag every value that isn't the median.
+def median(v):
+    s = sorted(v)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+def robust(y, limit):
+    m = median(y)
+    far = [abs(v - m) for v in y]
+    mad = median(far)
+    return [i for i, d in enumerate(far) if (d > limit * mad if mad else d > 0)]
+> robust([10, 11, 9, 10, 12, 500], 4) :: The huge value doesn't hide itself
+> robust([3, 3, 3, 4], 3) :: Most values are equal
+--
+> robust([1, 2, 3, 4, 5], 3)
+> robust([1, 2, 3, 4, 100, 200], 5)
+? You need the median twice: of the values, and of their distances. | Think about what happens when more than half are equal.
+! Dividing by a median distance of 0.
+@ medium ts-debounce | Ring Once, Not Forty Times | anomalies, alerts
+`hot` is a list of 0 and 1, one for each minute. Write `rings(hot, need, quiet)`: ring at the minute when `need` ones in a row are complete, then stay silent for the next `quiet` minutes. The count of ones in a row starts again from 0 after a ring and doesn't grow during the silence. Return the minutes of the rings.
+def rings(hot, need, quiet):
+    out, row, until = [], 0, -1
+    for t, h in enumerate(hot):
+        if t <= until:
+            continue
+        row = row + 1 if h else 0
+        if row == need:
+            out.append(t)
+            row, until = 0, t + quiet
+    return out
+> rings([1, 1, 1, 1, 1, 1], 2, 2) :: Rings at 1, silent for 2 and 3, rings at 5
+> rings([1, 0, 1, 0], 2, 0) :: Never two in a row
+--
+> rings([1, 1, 1], 1, 0)
+> rings([0, 1, 1, 0, 1, 1, 1, 1], 2, 3)
+? Keep the row of ones and the end of the silence. | During the silence nothing is counted.
+! Ringing again every minute for the same problem.
+@ medium ts-alarm-cost | The Price of an Alarm | anomalies, decisions
+Write `best_limit(scores, real, limits, miss, false)`: an alarm rings when a score is at least the limit. Every missed problem costs `miss` and every false alarm costs `false`. Return the limit with the lowest total cost; on a tie, the highest limit.
+def best_limit(scores, real, limits, miss, false):
+    def cost(limit):
+        total = 0
+        for s, r in zip(scores, real):
+            if r and s < limit:
+                total += miss
+            if not r and s >= limit:
+                total += false
+        return total
+    return min(limits, key=lambda limit: (cost(limit), -limit))
+> best_limit([1, 5, 6, 9], [0, 0, 1, 1], [2, 6, 8], 100, 1) :: Six separates them
+> best_limit([1, 5, 6, 9], [0, 1, 0, 1], [2, 6, 8], 100, 1) :: Missing one is expensive
+--
+> best_limit([1, 5, 6, 9], [0, 1, 0, 1], [2, 6, 8], 1, 100)
+> best_limit([3, 4], [0, 0], [1, 5, 9], 10, 1)
+? Work out the cost of one limit first. | A tuple as the key settles ties.
+! Choosing the limit with the most right answers, as if both mistakes cost the same.
+@ hard ts-cusum | Catch a Slow Slide | anomalies, drift
+Small steps in the same direction never cross a limit alone. Write `cusum(y, target, slack, limit)`: keep `high = max(0, high + y - target - slack)` and `low = max(0, low + target - y - slack)`. Return the first place where either is above `limit`, or `-1`.
+def cusum(y, target, slack, limit):
+    high = low = 0
+    for i, v in enumerate(y):
+        high = max(0, high + v - target - slack)
+        low = max(0, low + target - v - slack)
+        if high > limit or low > limit:
+            return i
+    return -1
+> cusum([10, 12, 12, 12, 12], 10, 1, 2) :: One extra each time, until it's over
+> cusum([10, 11, 9, 10], 10, 1, 2) :: Ups and downs cancel out
+--
+> cusum([10, 7, 7, 7], 10, 0.5, 6)
+> cusum([5, 5, 30], 5, 1, 10)
+> cusum([], 0, 1, 1)
+? Two sums: one collects what's too high, one what's too low. | `max(0, …)` lets the past be forgiven.
+! Using one sum for both directions, so a rise can hide a later fall.
+@ hard ts-regime | Find the Day Everything Changed | anomalies, change points
+Write `change_point(y)`: the place `c` (from 1 to `len(y) - 1`) that splits the series into two parts whose squared distances to their own means add up to the least. Return the first best place.
+def change_point(y):
+    def spread(part):
+        mean = sum(part) / len(part)
+        return sum((v - mean) ** 2 for v in part)
+    return min(range(1, len(y)), key=lambda c: round(spread(y[:c]) + spread(y[c:]), 9))
+> change_point([1, 1, 1, 9, 9]) :: The new level starts at place 3
+> change_point([5, 0, 0, 0]) :: Only the first is different
+--
+> change_point([2, 3, 2, 3, 8, 7, 8, 9])
+> change_point([1, 2])
+? Each side should be calm around its own mean. | Try every place; `min` keeps the first of equal ones.
+! Looking for the largest single jump, which one outlier can fake.
+# 9
+== Lab: Say how sure you are
+“120 loaves” is a guess. “Between 95 and 150, nine days in ten” is something a baker can plan with. You'll build that range and check that it tells the truth.
+```run Ask for an 80% range and then 99%. How much wider does the promise get?
+import numpy as np
+
+rng = np.random.default_rng(12)
+t = np.arange(500)
+y = 120 + 15 * np.sin(2 * np.pi * t / 7) + rng.gamma(2, 9, 500)     # surprises are mostly upwards
+guess = np.roll(y, 7)
+off = (y - guess)[7:]
+learn, test = off[:350], off[350:]
+low, high = np.quantile(learn, [0.05, 0.95])
+inside = np.mean((test >= low) & (test <= high))
+print(f"range: {low:+.0f} to {high:+.0f} around the forecast")
+print(f"promised 90%, kept {inside:.0%} of the time")
+```
+1. Take ±1.64 standard deviations instead. Is the range still right when surprises lean to one side?
+2. Forecast 14 days ahead by using `np.roll(y, 14)`. Should the range grow?
+3. A baker loses ₹4 on each loaf left over and ₹12 on each one missing. Which quantile should she bake?
+== Questions
+? A 90% range contains the real value 71% of the time. What's wrong?
+* It's too narrow: the forecast is too sure of itself
+- It's too wide
+- Nothing, 71% is close
+= The promise was 90%. Someone who planned for the range was surprised three times as often.
+? You order the 80% quantile of demand. How often do you expect to run out?
+* About one day in five
+- About four days in five
+- Never
+= Demand is at or below the 80% quantile on 80% of days, and above it on the rest.
+? Why does uncertainty usually grow further ahead?
+* Every step adds a surprise you can't know yet
+- Computers round more
+- The data gets older
+= Tomorrow hides one surprise, next month hides thirty.
+?? Your manager wants “one number, not a range”. How do you answer?
++ Ask what the number is for | decision, for what, use, order, plan
++ Different uses need different numbers | quantile, high, low, safe, cost
++ Keep the risk visible | risk, range, chance, how often, surprise
+= I'd ask what gets decided with it. For ordering bread I'd give a number that's enough on nine days in ten, for the budget the average. And I'd say it with the number: “210, which should be enough nine days out of ten.”
+@ easy ts-coverage | Did the Range Keep Its Promise? | uncertainty
+Write `coverage(real, low, high)`: the share of real values inside their range, the ends included.
+def coverage(real, low, high):
+    return sum(a <= r <= b for r, a, b in zip(real, low, high)) / len(real)
+~ coverage([5, 9], [4, 4], [8, 8]) :: One of two
+~ coverage([4], [4], [8]) :: The end counts
+--
+~ coverage([1, 2, 3, 4], [0, 0, 0, 0], [3, 3, 3, 3])
+~ coverage([10], [1], [2])
+? Python can compare three values at once. | Divide by how many there are.
+! Counting only values strictly between the ends.
+@ easy ts-interval-width | How Wide Is Too Wide? | uncertainty
+Write `sharpness(low, high, typical)`: the average width of the ranges, divided by `typical`, the usual size of a value.
+def sharpness(low, high, typical):
+    return sum(h - l for l, h in zip(low, high)) / len(low) / typical
+~ sharpness([90, 80], [110, 120], 100) :: Widths of 20 and 40
+~ sharpness([5], [5], 10) :: A range with no width
+--
+~ sharpness([0, 0, 0], [3, 6, 9], 2)
+~ sharpness([-5], [5], 20)
+? First the average width, then compare it. | A range from 0 to a million always keeps its promise, and helps nobody.
+! Reporting coverage alone, which the widest range always wins.
+@ medium ts-pinball | Punish the Wrong Side More | uncertainty, metrics
+Write `pinball(real, guess, q)`: the average quantile loss. When the real value is above the guess, the miss counts `q` times; when it's below, `1 - q` times.
+def pinball(real, guess, q):
+    return sum(q * (r - g) if r >= g else (1 - q) * (g - r) for r, g in zip(real, guess)) / len(real)
+~ pinball([10], [8], 0.9) :: Too low is expensive
+~ pinball([8], [10], 0.9) :: Too high is cheap
+--
+~ pinball([1, 2, 3], [2, 2, 2], 0.5)
+~ pinball([100, 50, 0], [80, 80, 80], 0.8)
+? There are two cases, with two different prices. | Both parts are zero or more.
+! Using the absolute error for both sides, which gives the median and not the quantile.
+@ medium ts-empirical | A Range From Past Mistakes | uncertainty
+`errors` are past values of real minus forecast. Write `range_from(errors, guess, share)`: sort them, leave out the same number at each end, and add the outermost ones that stay to `guess`. Leave out `int(n * (1 - share) / 2 + 1e-9)` at each end.
+def range_from(errors, guess, share):
+    s = sorted(errors)
+    out = int(len(s) * (1 - share) / 2 + 1e-9)
+    return (guess + s[out], guess + s[len(s) - 1 - out])
+> range_from([-5, -1, 0, 1, 2, 3, 4, 5, 6, 40], 100, 0.8) :: One is left out at each end
+> range_from([-2, 3], 10, 0.9) :: Too few to leave any out
+--
+> range_from([0, 0, 0, 9], 5, 0.5)
+> range_from(list(range(-10, 10)), 0, 0.9)
+? The errors may lean to one side; the range should too. | Count from both ends of the sorted list.
+! Taking ± the same number, which hides that surprises are mostly upwards.
+@ medium ts-newsvendor | How Many Should You Bake? | uncertainty, decisions
+Too many costs `over` each, too few costs `under` each. Write `order(demand, over, under)`: from past days, return the smallest amount among them that covers at least the share `under / (under + over)` of the days.
+def order(demand, over, under):
+    s = sorted(demand)
+    need = under / (under + over)
+    for i, d in enumerate(s):
+        if (i + 1) / len(s) >= need - 1e-9:
+            return d
+> order([10, 20, 30, 40], 1, 3) :: Covers three days in four
+> order([10, 20, 30, 40], 1, 1) :: Both mistakes cost the same
+--
+> order([5, 5, 80], 9, 1)
+> order([12, 7, 9, 15, 11], 2, 8)
+? If running out hurts more, order more than usual. | Walk up the sorted days until enough are covered.
+! Ordering the average, which is only right when both mistakes cost the same.
+@ hard ts-fan | How the Range Grows | uncertainty, simulation
+A series moves by a random step each day. `steps` are the steps seen so far. Write `fan(last, steps, h, z)`: for each day 1 to `h`, return `(low, high)`: the expected value plus and minus `z` standard deviations. After `k` days the mean has moved by `k` times the mean step, and the variance is `k` times the step variance (divide by the number of steps).
+def fan(last, steps, h, z):
+    n = len(steps)
+    mean = sum(steps) / n
+    var = sum((s - mean) ** 2 for s in steps) / n
+    return [(last + k * mean - z * (k * var) ** 0.5, last + k * mean + z * (k * var) ** 0.5) for k in range(1, h + 1)]
+~ fan(100, [2, -2], 4, 1) :: After four days the range is twice as wide
+~ fan(10, [1, 1], 2, 2) :: No surprise in the steps
+--
+~ fan(0, [3, 1, 2], 3, 1.64)
+~ fan(50, [-4, 0], 1, 1)
+? Variances add up; standard deviations don't. | The root comes last.
+! Multiplying the standard deviation by the number of days.
+@ hard ts-conformal | A Promise for Any Model | uncertainty, conformal
+Write `conformal(real, guess, new, share)`: take the absolute errors on past days, sort them, and pick number `ceil((n + 1) * share)`, counted from 1, but at most the largest. Return `(new - that, new + that)` for a new forecast.
+import math
+def conformal(real, guess, new, share):
+    off = sorted(abs(r - g) for r, g in zip(real, guess))
+    k = min(len(off), math.ceil((len(off) + 1) * share - 1e-9))
+    return (new - off[k - 1], new + off[k - 1])
+> conformal([10, 12, 15, 9], [10, 10, 10, 10], 20, 0.8) :: The fourth of four errors
+> conformal([1, 2, 3], [1, 1, 1], 5, 0.5) :: The second of three
+--
+> conformal([0, 0, 0, 0, 8], [0, 1, 2, 3, 4], 100, 0.6)
+> conformal([7], [5], 0, 0.9)
+? It never asks how the model works, only how wrong it was. | The `+ 1` makes up for the new day being unknown.
+! Using a plain quantile of the errors, which keeps slightly less than it promises.
+# 10
+== Lab: Order for next week
+This is the whole job in one cell: a forecast, a range, and an order that weighs both mistakes.
+```run Double the price of running out. What happens to the order and to the waste?
+import numpy as np
+
+rng = np.random.default_rng(21)
+t = np.arange(24 * 7)
+demand = 150 + 40 * np.isin(t % 7, (4, 5)) + rng.normal(0, 14, len(t))
+past, week = demand[:-7], demand[-7:]
+over, under = 5, 20                                   # rupees for each one left, each one missing
+
+same = past.reshape(-1, 7)[-8:]                       # the last eight weeks, one row each
+order = np.quantile(same, under / (under + over), axis=0)
+left = np.maximum(0, order - week).sum()
+missing = np.maximum(0, week - order).sum()
+print("order:", np.round(order).astype(int))
+print(f"{left:.0f} left over, {missing:.0f} missing: costs ₹{left * over + missing * under:,.0f}")
+flat = np.maximum(0, same.mean(0) - week).sum() * over + np.maximum(0, week - same.mean(0)).sum() * under
+print(f"ordering the average would cost ₹{flat:,.0f}")
+```
+1. Move the festival to next week: add 60 to the last Saturday. Could any of this have known?
+2. What would you ask the shop owner before going live?
+3. Write down three numbers you'd look at every Monday to see if it still works.
+== Questions
+? The model is 20% better and nobody uses its orders. What's the likely reason?
+* The person who orders wasn't part of building it
+- The error metric is wrong
+- The model is too small
+= A forecast is worth something only when it changes a decision, and people change decisions they trust.
+? Diwali moves every year. How do you teach it to a model?
+* With a column that counts the days to the festival
+- With the day of the year
+- By removing those weeks
+= The date changes; the distance to it doesn't.
+? A product sold 0 for a week because the shelf was empty. What was demand?
+* Unknown, and probably not 0
+- 0
+- The average of other weeks, exactly
+= Sales can't show what people wanted to buy. Mark those days, or the model learns to order nothing.
+?? You take over a forecast that's been running for a year. What do you check in the first week?
++ How it does against a simple baseline | baseline, naive, compare, last week
++ Whether the inputs still arrive and mean the same | inputs, data, missing, late, changed
++ How its numbers are used | used, decision, order, people, override
+= I'd compare the last three months with the same-day-last-week rule, look for late or changed inputs, and sit beside the person who uses it: how often they overrule the number, and whether they're right.
+@ easy ts-bias | Always a Little Too Low? | metrics, monitoring
+Write `bias(real, guess)`: the average of forecast minus real. Below 0 means the forecast is usually too low.
+def bias(real, guess):
+    return sum(g - r for r, g in zip(real, guess)) / len(real)
+~ bias([10, 10], [8, 9]) :: Too low
+~ bias([10, 10], [5, 15]) :: Large misses, no bias
+--
+~ bias([3, 6, 9], [4, 7, 10])
+~ bias([1], [0])
+? Keep the sign: that's the whole point. | Forecast first, then real.
+! Taking the absolute value, which measures something else.
+@ easy ts-festival | Days to the Festival | features, dates
+Write `days_to(day, festivals)`: the days from `day` to the next festival, counting 0 on the day itself, or `-1` if there's none left. `festivals` isn't sorted.
+def days_to(day, festivals):
+    ahead = [f - day for f in festivals if f >= day]
+    return min(ahead) if ahead else -1
+> days_to(10, [30, 14]) :: Four days
+> days_to(14, [14]) :: Today
+--
+> days_to(20, [3, 14])
+> days_to(0, [9, 7, 8])
+? Festivals in the past don't count. | What if the list of coming ones is empty?
+! Calling `min` on an empty list.
+@ medium ts-stockout | Empty Shelves Aren't Low Demand | demand, cleaning
+Write `repair(sales, stock)`: where the stock at the end of a day was 0, sales can't show the demand. Replace those sales by the average of the days that had stock left, if that's higher. If no day had stock left, change nothing.
+def repair(sales, stock):
+    fine = [s for s, left in zip(sales, stock) if left > 0]
+    if not fine:
+        return list(sales)
+    mean = sum(fine) / len(fine)
+    return [max(s, mean) if left == 0 else s for s, left in zip(sales, stock)]
+> repair([10, 2, 14], [5, 0, 3]) :: Two was all there was
+> repair([10, 20], [1, 0]) :: Already above the average
+--
+> repair([4, 5], [0, 0])
+> repair([6, 0, 0, 8], [2, 0, 9, 4])
+? Which days tell the truth about demand? | A sold-out day sold at least that much.
+! Leaving the low numbers in, so the model orders too little again.
+@ medium ts-override | Was the Human Right? | monitoring
+A planner may change the forecast. Write `value_of_changes(real, model, final)`: over the days where `final` differs from `model`, the model's total absolute error minus the final one. Above 0 means the changes helped. Return 0 if nothing was changed.
+def value_of_changes(real, model, final):
+    return sum(abs(r - m) - abs(r - f) for r, m, f in zip(real, model, final) if m != f)
+> value_of_changes([100, 50], [80, 50], [95, 50]) :: Fifteen closer
+> value_of_changes([10], [10], [30]) :: Made it worse
+--
+> value_of_changes([1, 2], [5, 5], [5, 5])
+> value_of_changes([40, 60, 80], [30, 70, 80], [45, 90, 80])
+? Compare the two distances to what really happened. | Days nobody touched add nothing.
+! Judging the changes by the days on which they were large.
+@ medium ts-price-of-error | What Did the Week Cost? | decisions
+Write `week_cost(demand, order, over, under)`: for each day, every unit left over costs `over` and every missing one costs `under`. Return `(total, served)`: the total cost and the share of demand that was served.
+def week_cost(demand, order, over, under):
+    cost = sum(over * max(0, o - d) + under * max(0, d - o) for d, o in zip(demand, order))
+    served = sum(min(d, o) for d, o in zip(demand, order)) / sum(demand)
+    return (cost, served)
+~ week_cost([10, 10], [12, 5], 1, 4) :: Two left, five missing
+~ week_cost([4], [4], 1, 1) :: Just right
+--
+~ week_cost([100, 50, 80], [90, 60, 80], 2, 6)
+~ week_cost([5, 5], [0, 0], 1, 2)
+? On any day, only one of the two mistakes can happen. | You can't sell more than you have or than people want.
+! Letting a day's surplus make up for another day's shortage.
+@ hard ts-reorder | When Must You Order Again? | decisions, inventory
+Write `reorder_point(demand, lead, z)`: demand varies from day to day and a delivery takes `lead` days. Order when the stock falls to the expected demand over the lead time plus `z` standard deviations of it. Divide by the number of days in the variance, and round the result up.
+import math
+def reorder_point(demand, lead, z):
+    n = len(demand)
+    mean = sum(demand) / n
+    var = sum((d - mean) ** 2 for d in demand) / n
+    return math.ceil(round(lead * mean + z * math.sqrt(lead * var), 9))
+> reorder_point([10, 10, 10], 3, 2) :: Nothing varies
+> reorder_point([8, 12], 4, 1) :: A small reserve on top
+--
+> reorder_point([0, 20, 10], 2, 1.64)
+> reorder_point([5], 1, 3)
+? Two parts: what you expect to sell, and a reserve for surprises. | Over several days the variances add up.
+! Multiplying the reserve by the lead time instead of its root.
+@ hard ts-pick-model | Choose a Model for Every Shop | selection, monitoring
+`errors` maps each shop to a dictionary of model name to its list of backtest errors. Write `choose(errors, safe, margin)`: for each shop pick the model with the lowest mean error, but only if it beats the model called `safe` by more than the share `margin`; otherwise pick `safe`.
+def choose(errors, safe, margin):
+    out = {}
+    for shop, models in errors.items():
+        mean = {name: sum(e) / len(e) for name, e in models.items()}
+        best = min(mean, key=mean.get)
+        out[shop] = best if mean[best] < mean[safe] * (1 - margin) else safe
+    return out
+> choose({"A": {"naive": [10, 10], "tree": [7, 7]}}, "naive", 0.1) :: Thirty percent better
+> choose({"A": {"naive": [10], "tree": [9.5]}}, "naive", 0.1) :: Not enough to be worth it
+--
+> choose({"A": {"naive": [4], "tree": [5]}, "B": {"naive": [8], "tree": [2], "net": [1]}}, "naive", 0.2)
+> choose({}, "naive", 0.1)
+? Work out one mean for each model first. | A small win isn't worth a model that can break.
+! Always taking the lowest number, which is often only luck.

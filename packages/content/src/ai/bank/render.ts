@@ -1,7 +1,10 @@
 import { BANK_BUILT } from "./private.js";
 
-/** The two generated files of the problem bank: the cards of the list, and the public tasks. */
-export function renderBank(): { cards: string; tasks: string } {
+/**
+ * The generated files of the problem bank, by path: the cards of the list, and each course's
+ * problems without their solutions, so opening one problem downloads one course.
+ */
+export function renderBank(): Record<string, string> {
   const head = "/** Written by `pnpm gen:ai`: don't edit. */\n// prettier-ignore\n";
   const cards = BANK_BUILT.map(({ course, task }) =>
     JSON.stringify({
@@ -12,8 +15,17 @@ export function renderBank(): { cards: string; tasks: string } {
       tags: task.tags ?? [],
     }),
   );
-  return {
-    cards: `import type { BankCard } from "./index.js";\n\n${head}export const BANK_CARDS: BankCard[] = [\n${cards.map((c) => `  ${c},`).join("\n")}\n];\n`,
-    tasks: `import type { Task } from "@witness/shared";\n\n${head}export const BANK_TASKS: Task[] = [\n${BANK_BUILT.map((b) => `  ${JSON.stringify(b.task)},`).join("\n")}\n];\n`,
+  const courses = [...new Set(BANK_BUILT.map((built) => built.course))].sort();
+  const files: Record<string, string> = {
+    "cards.ts": `import type { BankCard } from "./index.js";\n\n${head}export const BANK_CARDS: BankCard[] = [\n${cards.map((c) => `  ${c},`).join("\n")}\n];\n`,
+    "load.ts": `import type { Task } from "@witness/shared";\n\n${head}export const BANK_FILES: Record<string, () => Promise<{ TASKS: Task[] }>> = {\n${courses.map((course) => `  ${course}: () => import("./text/${course}.js"),`).join("\n")}\n};\n`,
   };
+  for (const course of courses)
+    files[`text/${course}.ts`] =
+      `import type { Task } from "@witness/shared";\n\n${head}export const TASKS: Task[] = [\n${BANK_BUILT.filter(
+        (built) => built.course === course,
+      )
+        .map((built) => `  ${JSON.stringify(built.task)},`)
+        .join("\n")}\n];\n`;
+  return files;
 }

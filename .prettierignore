@@ -9,3 +9,8 @@ packages/content/src/ai/generated
 packages/content/src/ai/tasks.generated.ts
 packages/content/notes
 apps/webfs
+packages/content/workbook
+packages/content/src/ai/workbook/generated
+packages/content/src/ai/bank/text
+packages/content/src/ai/bank/cards.ts
+packages/content/src/ai/bank/load.ts

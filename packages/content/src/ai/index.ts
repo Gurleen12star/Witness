@@ -59,6 +59,10 @@ const WRITTEN: Partial<Record<AiCourseId, Outline>> = {
 const toSpecs = (rows: Outline[LevelId]): ModuleSpec[] =>
   rows.map(([title, summary, lessons]) => [titleCase(title), summary, lessons ? [...lessons] : []]);
 
+/** The three problems written for a module itself. */
+const ownTasks = (id: AiCourseId, module: number) =>
+  (["easy", "medium", "hard"] as const).map((level) => `${AI_PREFIX[id]}-${module}-${level}`);
+
 /** The outline with the notes' lessons in it, and the modules that only the notes have at its end. */
 function levelsOf(id: AiCourseId): Record<LevelId, ModuleSpec[]> {
   const outline = WRITTEN[id] ?? OUTLINES[id];
@@ -71,7 +75,10 @@ function levelsOf(id: AiCourseId): Record<LevelId, ModuleSpec[]> {
   for (const card of NOTE_CARDS[id] ?? []) {
     const lessons = card.lessons.map(([lesson]) => lesson);
     const known = all[card.number - 1];
-    if (known) known.splice(2, 2, lessons, card.tasks);
+    // A module written by hand keeps its lessons and problems; the workbook adds to them.
+    if (known?.[2]?.length)
+      known.splice(2, 2, [...known[2], ...lessons], [...ownTasks(id, card.number), ...card.tasks]);
+    else if (known) known.splice(2, 2, lessons, card.tasks);
     else
       levels.advanced.push([titleCase(card.title ?? ""), card.summary ?? "", lessons, card.tasks]);
   }

@@ -1,28 +1,88 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { renderAiTasks } from "../src/ai/render.js";
-import { renderBank } from "../src/ai/bank/render.js";
+import { AI_PREFIX } from "../src/ai/prefix.js";
 import { readNotes, renderNotes } from "../src/ai/notes/render.js";
+import {
+  problemsOf,
+  readWorkbook,
+  renderWorkbook,
+  unanswered,
+  withWorkbook,
+  type Answers,
+} from "../src/ai/workbook/render.js";
 
-/** Writes the public half of the AI tasks and the problem bank: solutions stay on the server. */
+/**
+ * Writes everything the AI courses generate: the public half of the tasks and the problem bank
+ * (solutions stay on the server), the notes, the workbook, and the lists the website opens with.
+ */
+const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const write = (path: string, text: string) => {
-  const target = fileURLToPath(new URL(path, import.meta.url));
+  const target = at(path);
+  mkdirSync(fileURLToPath(new URL(".", new URL(path, import.meta.url))), { recursive: true });
+  if (existsSync(target) && readFileSync(target, "utf8") === text) return;
   writeFileSync(target, text);
-  console.log(`Wrote ${target}`);
+  console.log(`Wrote ${path.replace("../", "")}`);
 };
-write("../src/ai/tasks.generated.ts", renderAiTasks());
-const bank = renderBank();
-write("../src/ai/bank/cards.ts", bank.cards);
-write("../src/ai/bank/tasks.generated.ts", bank.tasks);
-const notes = readNotes((course) => {
-  const file = fileURLToPath(new URL(`../notes/${course}.txt`, import.meta.url));
+const read = (folder: string) => (course: string) => {
+  const file = at(`../${folder}/${course}.txt`);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
-});
-for (const [path, text] of Object.entries(renderNotes(notes)))
+};
+
+// The workbook first: its problems are part of the bank. Only new or changed ones are run.
+const book = readWorkbook(read("workbook"));
+const answersFile = "../workbook/answers.json";
+const known: Answers = existsSync(at(answersFile))
+  ? (JSON.parse(readFileSync(at(answersFile), "utf8")) as Answers)
+  : {};
+const todo = unanswered(book, known);
+if (todo.length) {
+  const done = spawnSync("python3", ["-I", at("answers.py")], {
+    input: JSON.stringify(
+      todo.map(({ slug, code, shown, hidden }) => ({
+        slug,
+        code,
+        calls: [...shown, ...hidden].map(({ call, close }) => [call, close]),
+      })),
+    ),
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+  const found = JSON.parse(done.stdout || "{}") as Record<string, Record<string, string>>;
+  for (const problem of todo) {
+    const answers = found[problem.slug];
+    if (answers) known[problem.slug] = { code: problem.code, answers };
+  }
+  if (done.status !== 0) {
+    console.error(done.stderr);
+    process.exit(1);
+  }
+}
+const slugs = new Set(problemsOf(book).map((problem) => problem.slug));
+const kept = Object.fromEntries(
+  Object.entries(known)
+    .filter(([slug]) => slugs.has(slug))
+    .sort(([a], [b]) => a.localeCompare(b)),
+);
+write(answersFile, `${JSON.stringify(kept, null, 1)}\n`);
+for (const [path, text] of Object.entries(renderWorkbook(book, kept)))
+  write(`../src/ai/workbook/${path}`, text);
+
+const { renderAiTasks } = await import("../src/ai/render.js");
+write("../src/ai/tasks.generated.ts", renderAiTasks());
+const { renderBank } = await import("../src/ai/bank/render.js");
+for (const [path, text] of Object.entries(renderBank())) write(`../src/ai/bank/${path}`, text);
+
+const { AI_TASKS_BY_MODULE, levelsIn } = await import("../src/ai/workbook/levels.js");
+const notes = readNotes(read("notes"));
+const levels = levelsIn(notes, AI_TASKS_BY_MODULE);
+const full = withWorkbook(notes, book, (course, number) =>
+  levels(`${AI_PREFIX[course]}-${number}`),
+);
+for (const [path, text] of Object.entries(renderNotes(full)))
   write(`../src/ai/notes/${path}`, text);
 
 // Last, because it reads the files above.
 const { renderAiCards } = await import("../src/ai/generated-render.js");
-mkdirSync(fileURLToPath(new URL("../src/ai/generated/text", import.meta.url)), { recursive: true });
 for (const [path, text] of Object.entries(renderAiCards()))
   write(`../src/ai/generated/${path}`, text);

@@ -8,25 +8,13 @@ import {
 import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { HoverHeading } from "@/components/effects/HoverHeading";
 import { Ring } from "@/features/dashboard/parts";
-import { LabArt } from "./LabArt";
+import { STUDIOS } from "../labs/studio/registry";
+import { Cover } from "./Cover";
 import { plainClick, searchFor, type AiRoute } from "./model";
 import { Arrow, ViewHead } from "./parts";
 import { primaryButton } from "./styles";
 
-const COLOURS: Record<LabShelfId, string> = {
-  maths: "#7c3aed",
-  learning: "#2563eb",
-  classic: "#0f766e",
-  networks: "#c2381c",
-  language: "#0b7a5f",
-  training: "#b45309",
-  images: "#6d28d9",
-  rewards: "#166534",
-  agents: "#0369a1",
-  production: "#be185d",
-};
-
-/** The Lab: shelves of small modules, each built around one moving simulation. */
+/** Visualization: studios where the student brings the data, then shelves of small modules. */
 export function LabTab({
   state,
   onNavigate,
@@ -53,11 +41,11 @@ export function LabTab({
   return (
     <div className="grid min-w-0 gap-8">
       <ViewHead
-        title="Lab"
-        lead="Read one idea, move it with your own hands, then prove you understood it. Nothing here counts towards your readiness score, so be curious."
+        title="Visualization"
+        lead="See how machine learning works by touching it. Place the points, turn the landscape, train the network, and watch every number move with you."
         action={
           <div className="flex items-center gap-4">
-            <Ring share={done.size / LAB_CARDS.length} size={84} label="Lab modules finished" />
+            <Ring share={done.size / LAB_CARDS.length} size={84} label="Modules finished" />
             <p className="text-[0.875rem] text-muted">
               <span className="block font-mono text-[1.25rem] font-semibold text-ink tabular-nums">
                 {done.size} of {LAB_CARDS.length}
@@ -68,9 +56,11 @@ export function LabTab({
         }
       />
 
+      {shelf === "all" && !search && <Studios onNavigate={onNavigate} />}
+
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <label className="relative min-w-0 flex-1 basis-64 sm:max-w-sm">
-          <span className="sr-only">Search the Lab</span>
+          <span className="sr-only">Search visualizations</span>
           <svg
             aria-hidden="true"
             viewBox="0 0 20 20"
@@ -148,17 +138,10 @@ export function LabTab({
                     event.preventDefault();
                     onNavigate({ tab: "lab", lab: card.id });
                   }}
-                  className="dash-rise dash-lift lab-tile group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
-                  style={
-                    {
-                      "--dash-delay": `${Math.min(i + 1, 10) * 45}ms`,
-                      "--shelf": COLOURS[entry.id],
-                    } as CSSProperties
-                  }
+                  className="dash-rise dash-lift cover-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
+                  style={{ "--dash-delay": `${Math.min(i + 1, 10) * 45}ms` } as CSSProperties}
                 >
-                  <span className="lab-tile-art block border-b border-line px-4 py-3">
-                    <LabArt sim={card.sim} />
-                  </span>
+                  <Cover name={card.sim} className="border-b border-line" />
                   <span className="flex min-w-0 flex-1 flex-col p-4">
                     <span className="text-[1.0625rem] leading-snug font-semibold break-words">
                       {card.title}
@@ -198,6 +181,54 @@ export function LabTab({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The studios, first on the page: the places where a student brings their own data. */
+function Studios({ onNavigate }: { onNavigate: (route: AiRoute) => void }) {
+  return (
+    <section aria-label="Studios" className="grid min-w-0 gap-4">
+      <div>
+        <HoverHeading className="text-[1.375rem] font-semibold tracking-[-0.01em]">
+          Studios
+        </HoverHeading>
+        <p className="mt-1 text-[0.9375rem] text-muted">
+          Bring your own points, pictures and settings. Nothing is recorded; it all answers to you.
+        </p>
+      </div>
+      <ul className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        {STUDIOS.map((studio, i) => (
+          <li key={studio.id} className={`min-w-0 ${i < 2 ? "lg:col-span-2" : ""}`}>
+            <a
+              href={searchFor({ tab: "lab", lab: `studio-${studio.id}` })}
+              onClick={(event) => {
+                if (!plainClick(event)) return;
+                event.preventDefault();
+                onNavigate({ tab: "lab", lab: `studio-${studio.id}` });
+              }}
+              className="dash-rise dash-lift cover-card group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-canvas"
+              style={{ "--dash-delay": `${(i + 1) * 55}ms` } as CSSProperties}
+            >
+              <Cover name={`studio-${studio.id}`} className="border-b border-line" />
+              <span className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+                <span
+                  className={`leading-snug font-semibold ${i < 2 ? "text-[1.25rem]" : "text-[1.0625rem]"}`}
+                >
+                  {studio.title}
+                </span>
+                <span className="mt-1.5 text-[0.875rem] leading-snug text-pretty text-muted">
+                  {studio.hook}
+                </span>
+                <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.875rem] font-medium text-signal">
+                  Open the studio
+                  <Arrow />
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -1,0 +1,609 @@
+{
+ "ts-acf": {
+  "code": "def acf(y, k):\n    mean = sum(y) / len(y)\n    d = [v - mean for v in y]\n    return sum(d[i] * d[i - k] for i in range(k, len(d))) / sum(v * v for v in d)\n",
+  "answers": {
+   "acf([1, 2, 3, 4], 0)": "1.0",
+   "acf([1, 5, 1, 5], 1)": "-0.75",
+   "acf([1, 5, 1, 5, 1, 5], 2)": "0.666667",
+   "acf([2, 4, 7, 5, 3], 1)": "0.078378"
+  }
+ },
+ "ts-alarm-cost": {
+  "code": "def best_limit(scores, real, limits, miss, false):\n    def cost(limit):\n        total = 0\n        for s, r in zip(scores, real):\n            if r and s < limit:\n                total += miss\n            if not r and s >= limit:\n                total += false\n        return total\n    return min(limits, key=lambda limit: (cost(limit), -limit))\n",
+  "answers": {
+   "best_limit([1, 5, 6, 9], [0, 0, 1, 1], [2, 6, 8], 100, 1)": "6",
+   "best_limit([1, 5, 6, 9], [0, 1, 0, 1], [2, 6, 8], 100, 1)": "2",
+   "best_limit([1, 5, 6, 9], [0, 1, 0, 1], [2, 6, 8], 1, 100)": "8",
+   "best_limit([3, 4], [0, 0], [1, 5, 9], 10, 1)": "9"
+  }
+ },
+ "ts-ar1": {
+  "code": "def ar1(y, h):\n    x, z = y[:-1], y[1:]\n    mx, mz = sum(x) / len(x), sum(z) / len(z)\n    sxx = sum((v - mx) ** 2 for v in x)\n    b = sum((v - mx) * (w - mz) for v, w in zip(x, z)) / sxx if sxx else 0\n    a = mz - b * mx\n    out, now = [], y[-1]\n    for _ in range(h):\n        now = a + b * now\n        out.append(now)\n    return out\n",
+  "answers": {
+   "ar1([16, 8, 4, 2], 2)": "[1.0, 0.5]",
+   "ar1([1, 2, 3, 4], 2)": "[5.0, 6.0]",
+   "ar1([5, 5, 5], 2)": "[5.0, 5.0]",
+   "ar1([10, 6, 9, 5, 8], 3)": "[6.676471, 7.532872, 6.97873]"
+  }
+ },
+ "ts-attention-time": {
+  "code": "import math\ndef attend(scores, values):\n    out = []\n    for t, row in enumerate(scores):\n        seen = row[:t + 1]\n        top = max(seen)\n        e = [math.exp(v - top) for v in seen]\n        out.append(sum(w * v for w, v in zip(e, values)) / sum(e))\n    return out\n",
+  "answers": {
+   "attend([[0, 9], [0, 0]], [10, 20])": "[10.0, 15.0]",
+   "attend([[0, 0, 0], [0, 0, 0], [0, 0, 0]], [3, 6, 9])": "[3.0, 4.5, 6.0]",
+   "attend([[1, 0, 0], [2, 1, 0], [0, 1, 2]], [1, 2, 4])": "[1.0, 1.268941, 3.240451]",
+   "attend([[800, 0], [800, 801]], [1, 5])": "[1.0, 3.924234]"
+  }
+ },
+ "ts-best-dull": {
+  "code": "def best_dull(y, m, h):\n    past, real = y[:-h], y[-h:]\n    rules = {\n        \"average\": [sum(past) / len(past)] * h,\n        \"last\": [past[-1]] * h,\n        \"season\": [past[len(past) - m + i % m] for i in range(h)],\n    }\n    error = lambda guess: sum(abs(r - g) for r, g in zip(real, guess))\n    return min(rules, key=lambda name: error(rules[name]))\n",
+  "answers": {
+   "best_dull([1, 9, 1, 9, 1, 9], 2, 2)": "'season'",
+   "best_dull([1, 2, 3, 4, 5, 5, 5], 3, 2)": "'last'",
+   "best_dull([4, 6, 5, 3, 7, 5, 5], 2, 1)": "'average'",
+   "best_dull([2, 2, 2, 2, 2], 2, 2)": "'average'",
+   "best_dull([1, 5, 9, 1, 5, 9, 1, 5, 9, 1], 3, 4)": "'season'"
+  }
+ },
+ "ts-bias": {
+  "code": "def bias(real, guess):\n    return sum(g - r for r, g in zip(real, guess)) / len(real)\n",
+  "answers": {
+   "bias([10, 10], [8, 9])": "-1.5",
+   "bias([10, 10], [5, 15])": "0.0",
+   "bias([3, 6, 9], [4, 7, 10])": "1.0",
+   "bias([1], [0])": "-1.0"
+  }
+ },
+ "ts-calm-weekday": {
+  "code": "def calm(y, m, k, h):\n    n = len(y)\n    out = []\n    for step in range(h):\n        i = n - m + step % m\n        same = [y[i - m * j] for j in range(k)]\n        out.append(sum(same) / k)\n    return out\n",
+  "answers": {
+   "calm([1, 10, 3, 20], 2, 2, 2)": "[2.0, 15.0]",
+   "calm([1, 10, 3, 20], 2, 1, 3)": "[3.0, 20.0, 3.0]",
+   "calm([5, 6, 7, 8, 9, 10], 3, 2, 4)": "[6.5, 7.5, 8.5, 6.5]",
+   "calm([4, 0, 0, 8, 0, 0, 12, 3, 0], 3, 3, 3)": "[8.0, 1.0, 0.0]"
+  }
+ },
+ "ts-causal-conv": {
+  "code": "def causal(y, kernel, dilation):\n    out = []\n    for t in range(len(y)):\n        total = 0\n        for k, w in enumerate(kernel):\n            i = t - k * dilation\n            if i >= 0:\n                total += w * y[i]\n        out.append(total)\n    return out\n",
+  "answers": {
+   "causal([1, 2, 3, 4], [1, 1], 1)": "[1, 3, 5, 7]",
+   "causal([1, 2, 3, 4], [1, 1], 2)": "[1, 2, 4, 6]",
+   "causal([5, 0, 0, 0], [1, 2, 3], 1)": "[5, 10, 15, 0]",
+   "causal([1, 2, 3, 4, 5, 6], [1, 0, -1], 2)": "[1, 2, 3, 4, 4, 4]"
+  }
+ },
+ "ts-circle": {
+  "code": "import math\ndef on_circle(values, period):\n    return [(math.sin(2 * math.pi * v / period), math.cos(2 * math.pi * v / period)) for v in values]\n",
+  "answers": {
+   "on_circle([0, 6], 24)": "[(0.0, 1.0), (1.0, 0.0)]",
+   "on_circle([12], 24)": "[(0.0, -1.0)]",
+   "on_circle([23, 1], 24)": "[(-0.258819, 0.965926), (0.258819, 0.965926)]",
+   "on_circle([3], 7)": "[(0.433884, -0.900969)]"
+  }
+ },
+ "ts-classic-split": {
+  "code": "def split(y, period):\n    half = period // 2\n    left = {i: [] for i in range(period)}\n    for i in range(half, len(y) - half):\n        trend = sum(y[i - half:i + half + 1]) / period\n        left[i % period].append(y[i] - trend)\n    means = [sum(v) / len(v) for v in left.values()]\n    shift = sum(means) / period\n    return [m - shift for m in means]\n",
+  "answers": {
+   "split([1, 5, 3, 1, 5, 3, 1, 5, 3], 3)": "[-2.0, 2.0, 0.0]",
+   "split([0, 3, 0, 3, 6, 3, 6, 9, 6], 3)": "[0.0, 2.0, -2.0]",
+   "split([2, 4, 9, 5, 7, 12, 8, 10, 15, 11], 3)": "[-2.0, -1.0, 3.0]",
+   "split([1, 1, 7, 1, 1, 1, 1, 7, 1, 1, 1, 1, 7, 1, 1], 5)": "[-1.2, -1.2, 4.8, -1.2, -1.2]"
+  }
+ },
+ "ts-cold-start": {
+  "code": "def blend(own, similar, k):\n    group = sum(similar) / len(similar)\n    n = len(own)\n    if n == 0:\n        return group\n    weight = n / (n + k)\n    return weight * (sum(own) / n) + (1 - weight) * group\n",
+  "answers": {
+   "blend([20, 20], [10, 10], 2)": "15.0",
+   "blend([], [10, 30], 5)": "20.0",
+   "blend([8] * 18, [2], 2)": "7.4",
+   "blend([5], [9, 11], 4)": "9.0"
+  }
+ },
+ "ts-conformal": {
+  "code": "import math\ndef conformal(real, guess, new, share):\n    off = sorted(abs(r - g) for r, g in zip(real, guess))\n    k = min(len(off), math.ceil((len(off) + 1) * share - 1e-9))\n    return (new - off[k - 1], new + off[k - 1])\n",
+  "answers": {
+   "conformal([10, 12, 15, 9], [10, 10, 10, 10], 20, 0.8)": "(15, 25)",
+   "conformal([1, 2, 3], [1, 1, 1], 5, 0.5)": "(4, 6)",
+   "conformal([0, 0, 0, 0, 8], [0, 1, 2, 3, 4], 100, 0.6)": "(97, 103)",
+   "conformal([7], [5], 0, 0.9)": "(-2, 2)"
+  }
+ },
+ "ts-coverage": {
+  "code": "def coverage(real, low, high):\n    return sum(a <= r <= b for r, a, b in zip(real, low, high)) / len(real)\n",
+  "answers": {
+   "coverage([5, 9], [4, 4], [8, 8])": "0.5",
+   "coverage([4], [4], [8])": "1.0",
+   "coverage([1, 2, 3, 4], [0, 0, 0, 0], [3, 3, 3, 3])": "0.75",
+   "coverage([10], [1], [2])": "0.0"
+  }
+ },
+ "ts-croston": {
+  "code": "def croston(y, alpha):\n    size = interval = None\n    since = 0\n    for v in y:\n        since += 1\n        if v > 0:\n            if size is None:\n                size, interval = v, since\n            else:\n                size = alpha * v + (1 - alpha) * size\n                interval = alpha * since + (1 - alpha) * interval\n            since = 0\n    return size / interval if size is not None else 0\n",
+  "answers": {
+   "croston([0, 0, 6], 0.5)": "2.0",
+   "croston([4, 4], 0.5)": "4.0",
+   "croston([0, 0], 0.3)": "0",
+   "croston([0, 2, 0, 0, 5, 1, 0], 0.4)": "1.26087"
+  }
+ },
+ "ts-cusum": {
+  "code": "def cusum(y, target, slack, limit):\n    high = low = 0\n    for i, v in enumerate(y):\n        high = max(0, high + v - target - slack)\n        low = max(0, low + target - v - slack)\n        if high > limit or low > limit:\n            return i\n    return -1\n",
+  "answers": {
+   "cusum([10, 12, 12, 12, 12], 10, 1, 2)": "3",
+   "cusum([10, 11, 9, 10], 10, 1, 2)": "-1",
+   "cusum([10, 7, 7, 7], 10, 0.5, 6)": "3",
+   "cusum([5, 5, 30], 5, 1, 10)": "2",
+   "cusum([], 0, 1, 1)": "-1"
+  }
+ },
+ "ts-cutoffs": {
+  "code": "def cutoffs(n, first, h, step):\n    return list(range(first, n - h + 1, step))\n",
+  "answers": {
+   "cutoffs(10, 4, 2, 2)": "[4, 6, 8]",
+   "cutoffs(10, 9, 2, 1)": "[]",
+   "cutoffs(30, 10, 7, 7)": "[10, 17]",
+   "cutoffs(5, 3, 1, 1)": "[3, 4]"
+  }
+ },
+ "ts-damped": {
+  "code": "def damped(level, slope, phi, h):\n    out, now = [], level\n    for k in range(1, h + 1):\n        now += phi ** k * slope\n        out.append(now)\n    return out\n",
+  "answers": {
+   "damped(100, 10, 0.5, 3)": "[105.0, 107.5, 108.75]",
+   "damped(100, 10, 1, 2)": "[110, 120]",
+   "damped(0, 8, 0.9, 4)": "[7.2, 13.68, 19.512, 24.7608]",
+   "damped(50, -5, 0.8, 2)": "[46.0, 42.8]"
+  }
+ },
+ "ts-debounce": {
+  "code": "def rings(hot, need, quiet):\n    out, row, until = [], 0, -1\n    for t, h in enumerate(hot):\n        if t <= until:\n            continue\n        row = row + 1 if h else 0\n        if row == need:\n            out.append(t)\n            row, until = 0, t + quiet\n    return out\n",
+  "answers": {
+   "rings([1, 1, 1, 1, 1, 1], 2, 2)": "[1, 5]",
+   "rings([1, 0, 1, 0], 2, 0)": "[]",
+   "rings([1, 1, 1], 1, 0)": "[0, 1, 2]",
+   "rings([0, 1, 1, 0, 1, 1, 1, 1], 2, 3)": "[2, 7]"
+  }
+ },
+ "ts-diff": {
+  "code": "def changes(y):\n    return [b - a for a, b in zip(y, y[1:])]\n",
+  "answers": {
+   "changes([5, 8, 6])": "[3, -2]",
+   "changes([4, 4])": "[0]",
+   "changes([7])": "[]",
+   "changes([1, 2, 4, 8])": "[1, 2, 4]"
+  }
+ },
+ "ts-drift": {
+  "code": "def drift(y, h):\n    step = (y[-1] - y[0]) / (len(y) - 1)\n    return [y[-1] + step * k for k in range(1, h + 1)]\n",
+  "answers": {
+   "drift([1, 2, 3], 2)": "[4.0, 5.0]",
+   "drift([10, 4], 1)": "[-2.0]",
+   "drift([0, 5, 3, 9], 3)": "[12.0, 15.0, 18.0]",
+   "drift([2, 2, 2], 2)": "[2.0, 2.0]"
+  }
+ },
+ "ts-early-stop": {
+  "code": "def best_epoch(losses, patience):\n    best = 0\n    for i, loss in enumerate(losses):\n        if loss < losses[best]:\n            best = i\n        elif i - best >= patience:\n            return (best, i)\n    return (best, len(losses) - 1)\n",
+  "answers": {
+   "best_epoch([5, 4, 3, 4, 5, 6], 2)": "(2, 4)",
+   "best_epoch([3, 2, 1], 2)": "(2, 2)",
+   "best_epoch([4, 5, 3, 6, 2, 9, 9], 2)": "(4, 6)",
+   "best_epoch([1, 1, 1, 1], 3)": "(0, 3)"
+  }
+ },
+ "ts-empirical": {
+  "code": "def range_from(errors, guess, share):\n    s = sorted(errors)\n    out = int(len(s) * (1 - share) / 2 + 1e-9)\n    return (guess + s[out], guess + s[len(s) - 1 - out])\n",
+  "answers": {
+   "range_from([-5, -1, 0, 1, 2, 3, 4, 5, 6, 40], 100, 0.8)": "(99, 106)",
+   "range_from([-2, 3], 10, 0.9)": "(8, 13)",
+   "range_from([0, 0, 0, 9], 5, 0.5)": "(5, 5)",
+   "range_from(list(range(-10, 10)), 0, 0.9)": "(-9, 8)"
+  }
+ },
+ "ts-fan": {
+  "code": "def fan(last, steps, h, z):\n    n = len(steps)\n    mean = sum(steps) / n\n    var = sum((s - mean) ** 2 for s in steps) / n\n    return [(last + k * mean - z * (k * var) ** 0.5, last + k * mean + z * (k * var) ** 0.5) for k in range(1, h + 1)]\n",
+  "answers": {
+   "fan(100, [2, -2], 4, 1)": "[(98.0, 102.0), (97.171573, 102.828427), (96.535898, 103.464102), (96.0, 104.0)]",
+   "fan(10, [1, 1], 2, 2)": "[(11.0, 11.0), (12.0, 12.0)]",
+   "fan(0, [3, 1, 2], 3, 1.64)": "[(0.660946, 3.339054), (2.106291, 5.893709), (3.68069, 8.31931)]",
+   "fan(50, [-4, 0], 1, 1)": "[(46.0, 50.0)]"
+  }
+ },
+ "ts-festival": {
+  "code": "def days_to(day, festivals):\n    ahead = [f - day for f in festivals if f >= day]\n    return min(ahead) if ahead else -1\n",
+  "answers": {
+   "days_to(10, [30, 14])": "4",
+   "days_to(14, [14])": "0",
+   "days_to(20, [3, 14])": "-1",
+   "days_to(0, [9, 7, 8])": "7"
+  }
+ },
+ "ts-gaps": {
+  "code": "def gaps(days):\n    have = set(days)\n    return [d for d in range(days[0], days[-1]) if d not in have]\n",
+  "answers": {
+   "gaps([1, 2, 5])": "[3, 4]",
+   "gaps([4, 5, 6])": "[]",
+   "gaps([10])": "[]",
+   "gaps([1, 4, 6])": "[2, 3, 5]"
+  }
+ },
+ "ts-gru-step": {
+  "code": "import math\ndef gru(xs, w):\n    wz, uz, wr, ur, wn, un = w\n    s = lambda v: 1 / (1 + math.exp(-v))\n    h, out = 0.0, []\n    for x in xs:\n        z = s(wz * x + uz * h)\n        r = s(wr * x + ur * h)\n        n = math.tanh(wn * x + un * (r * h))\n        h = (1 - z) * h + z * n\n        out.append(h)\n    return out\n",
+  "answers": {
+   "gru([1, 0], (0, 0, 0, 0, 1, 0))": "[0.380797, 0.190399]",
+   "gru([1, 1], (9, 0, 0, 0, 1, 0))": "[0.7615, 0.761594]",
+   "gru([0.5, -1, 2], (1, 0.5, -0.5, 1, 0.8, -0.3))": "[0.236503, -0.034795, 0.806258]",
+   "gru([1, 1, 1], (-9, 0, 0, 0, 1, 1))": "[9.4e-05, 0.000188, 0.000282]"
+  }
+ },
+ "ts-holdout": {
+  "code": "def hold_back(y, h):\n    return y[:-h], y[-h:]\n",
+  "answers": {
+   "hold_back([1, 2, 3, 4], 1)": "([1, 2, 3], [4])",
+   "hold_back([1, 2, 3, 4], 3)": "([1], [2, 3, 4])",
+   "hold_back([9, 8], 1)": "([9], [8])",
+   "hold_back(list(range(10)), 4)": "([0, 1, 2, 3, 4, 5], [6, 7, 8, 9])"
+  }
+ },
+ "ts-holt": {
+  "code": "def holt(y, alpha, beta, h):\n    level, slope = y[0], y[1] - y[0]\n    for value in y[1:]:\n        new = alpha * value + (1 - alpha) * (level + slope)\n        slope = beta * (new - level) + (1 - beta) * slope\n        level = new\n    return level + h * slope\n",
+  "answers": {
+   "holt([1, 2, 3], 0.5, 0.5, 2)": "5.0",
+   "holt([10, 10, 16], 0.5, 0.5, 1)": "14.5",
+   "holt([3, 5, 4, 8], 0.3, 0.1, 3)": "13.7361",
+   "holt([9, 7, 5, 6], 0.8, 0.2, 1)": "3.88"
+  }
+ },
+ "ts-intermittent": {
+  "code": "def gap_and_size(y):\n    sold = [v for v in y if v > 0]\n    if not sold:\n        return (0, 0)\n    return (len(sold) / len(y), sum(sold) / len(sold))\n",
+  "answers": {
+   "gap_and_size([0, 0, 4, 0])": "(0.25, 4.0)",
+   "gap_and_size([2, 4])": "(1.0, 3.0)",
+   "gap_and_size([0, 0])": "(0, 0)",
+   "gap_and_size([0, 3, 0, 0, 5, 0, 1, 0])": "(0.375, 3.0)"
+  }
+ },
+ "ts-interval-width": {
+  "code": "def sharpness(low, high, typical):\n    return sum(h - l for l, h in zip(low, high)) / len(low) / typical\n",
+  "answers": {
+   "sharpness([90, 80], [110, 120], 100)": "0.3",
+   "sharpness([5], [5], 10)": "0.0",
+   "sharpness([0, 0, 0], [3, 6, 9], 2)": "3.0",
+   "sharpness([-5], [5], 20)": "0.5"
+  }
+ },
+ "ts-irregular": {
+  "code": "def on_clock(readings, step, end):\n    out, last, i = [], None, 0\n    for t in range(0, end + 1, step):\n        while i < len(readings) and readings[i][0] <= t:\n            last = readings[i][1]\n            i += 1\n        out.append(last)\n    return out\n",
+  "answers": {
+   "on_clock([(3, 20), (12, 22)], 5, 15)": "[None, 20, 20, 22]",
+   "on_clock([(0, 1)], 10, 20)": "[1, 1, 1]",
+   "on_clock([(1, 5), (2, 6), (3, 7)], 4, 8)": "[None, 7, 7]",
+   "on_clock([], 5, 10)": "[None, None, None]",
+   "on_clock([(5, 1), (10, 2)], 5, 10)": "[None, 1, 2]"
+  }
+ },
+ "ts-lag": {
+  "code": "def lag(y, k):\n    return [y[i - k] if i >= k else None for i in range(len(y))]\n",
+  "answers": {
+   "lag([5, 6, 7], 1)": "[None, 5, 6]",
+   "lag([5, 6, 7], 2)": "[None, None, 5]",
+   "lag([1, 2], 5)": "[None, None]",
+   "lag([9, 8, 7, 6], 3)": "[None, None, None, 9]"
+  }
+ },
+ "ts-longest-run": {
+  "code": "def longest_climb(y):\n    best = now = 0\n    for a, b in zip(y, y[1:]):\n        now = now + 1 if b > a else 0\n        best = max(best, now)\n    return best\n",
+  "answers": {
+   "longest_climb([1, 2, 3, 2, 5])": "2",
+   "longest_climb([5, 4, 3])": "0",
+   "longest_climb([1, 1, 2])": "1",
+   "longest_climb([3, 1, 2, 3, 4, 0, 9])": "3"
+  }
+ },
+ "ts-mad": {
+  "code": "def median(v):\n    s = sorted(v)\n    n = len(s)\n    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2\ndef robust(y, limit):\n    m = median(y)\n    far = [abs(v - m) for v in y]\n    mad = median(far)\n    return [i for i, d in enumerate(far) if (d > limit * mad if mad else d > 0)]\n",
+  "answers": {
+   "robust([10, 11, 9, 10, 12, 500], 4)": "[5]",
+   "robust([3, 3, 3, 4], 3)": "[3]",
+   "robust([1, 2, 3, 4, 5], 3)": "[]",
+   "robust([1, 2, 3, 4, 100, 200], 5)": "[4, 5]"
+  }
+ },
+ "ts-mase": {
+  "code": "def mase(past, real, guess, m):\n    mine = sum(abs(r - g) for r, g in zip(real, guess)) / len(real)\n    dull = [abs(past[i] - past[i - m]) for i in range(m, len(past))]\n    return mine / (sum(dull) / len(dull))\n",
+  "answers": {
+   "mase([1, 3, 1, 3], [1, 3], [2, 2], 1)": "0.5",
+   "mase([0, 2, 4, 6], [8], [4], 1)": "2.0",
+   "mase([5, 9, 6, 11], [7, 12], [6, 10], 2)": "1.0",
+   "mase([1, 2, 4, 7, 11], [16], [14], 1)": "0.8"
+  }
+ },
+ "ts-naive": {
+  "code": "def naive(y, h):\n    return [y[-1]] * h\n",
+  "answers": {
+   "naive([3, 9], 2)": "[9, 9]",
+   "naive([5], 3)": "[5, 5, 5]",
+   "naive([1, 2, 3], 1)": "[3]",
+   "naive([0, 0, 7], 4)": "[7, 7, 7, 7]"
+  }
+ },
+ "ts-newsvendor": {
+  "code": "def order(demand, over, under):\n    s = sorted(demand)\n    need = under / (under + over)\n    for i, d in enumerate(s):\n        if (i + 1) / len(s) >= need - 1e-9:\n            return d\n",
+  "answers": {
+   "order([10, 20, 30, 40], 1, 3)": "30",
+   "order([10, 20, 30, 40], 1, 1)": "20",
+   "order([5, 5, 80], 9, 1)": "5",
+   "order([12, 7, 9, 15, 11], 2, 8)": "12"
+  }
+ },
+ "ts-override": {
+  "code": "def value_of_changes(real, model, final):\n    return sum(abs(r - m) - abs(r - f) for r, m, f in zip(real, model, final) if m != f)\n",
+  "answers": {
+   "value_of_changes([100, 50], [80, 50], [95, 50])": "15",
+   "value_of_changes([10], [10], [30])": "-20",
+   "value_of_changes([1, 2], [5, 5], [5, 5])": "0",
+   "value_of_changes([40, 60, 80], [30, 70, 80], [45, 90, 80])": "-15"
+  }
+ },
+ "ts-pick-model": {
+  "code": "def choose(errors, safe, margin):\n    out = {}\n    for shop, models in errors.items():\n        mean = {name: sum(e) / len(e) for name, e in models.items()}\n        best = min(mean, key=mean.get)\n        out[shop] = best if mean[best] < mean[safe] * (1 - margin) else safe\n    return out\n",
+  "answers": {
+   "choose({\"A\": {\"naive\": [10, 10], \"tree\": [7, 7]}}, \"naive\", 0.1)": "{'A': 'tree'}",
+   "choose({\"A\": {\"naive\": [10], \"tree\": [9.5]}}, \"naive\", 0.1)": "{'A': 'naive'}",
+   "choose({\"A\": {\"naive\": [4], \"tree\": [5]}, \"B\": {\"naive\": [8], \"tree\": [2], \"net\": [1]}}, \"naive\", 0.2)": "{'A': 'naive', 'B': 'net'}",
+   "choose({}, \"naive\", 0.1)": "{}"
+  }
+ },
+ "ts-pinball": {
+  "code": "def pinball(real, guess, q):\n    return sum(q * (r - g) if r >= g else (1 - q) * (g - r) for r, g in zip(real, guess)) / len(real)\n",
+  "answers": {
+   "pinball([10], [8], 0.9)": "1.8",
+   "pinball([8], [10], 0.9)": "0.2",
+   "pinball([1, 2, 3], [2, 2, 2], 0.5)": "0.333333",
+   "pinball([100, 50, 0], [80, 80, 80], 0.8)": "12.666667"
+  }
+ },
+ "ts-price-of-error": {
+  "code": "def week_cost(demand, order, over, under):\n    cost = sum(over * max(0, o - d) + under * max(0, d - o) for d, o in zip(demand, order))\n    served = sum(min(d, o) for d, o in zip(demand, order)) / sum(demand)\n    return (cost, served)\n",
+  "answers": {
+   "week_cost([10, 10], [12, 5], 1, 4)": "(22, 0.75)",
+   "week_cost([4], [4], 1, 1)": "(0, 1.0)",
+   "week_cost([100, 50, 80], [90, 60, 80], 2, 6)": "(80, 0.956522)",
+   "week_cost([5, 5], [0, 0], 1, 2)": "(20, 0.0)"
+  }
+ },
+ "ts-purge": {
+  "code": "def clean_train(rows, test_from, lags, h):\n    return [i for i in range(rows) if i >= lags and i + h < test_from]\n",
+  "answers": {
+   "clean_train(10, 6, 2, 1)": "[2, 3, 4]",
+   "clean_train(10, 6, 0, 3)": "[0, 1, 2]",
+   "clean_train(8, 3, 2, 1)": "[]",
+   "clean_train(12, 10, 3, 2)": "[3, 4, 5, 6, 7]"
+  }
+ },
+ "ts-range-alarm": {
+  "code": "def outside(y, low, high):\n    return sum(v < low or v > high for v in y) / len(y)\n",
+  "answers": {
+   "outside([1, 5, 9], 2, 8)": "0.666667",
+   "outside([2, 8], 2, 8)": "0.0",
+   "outside([0, 0, 0, 100], 0, 50)": "0.25",
+   "outside([7], 1, 3)": "1.0"
+  }
+ },
+ "ts-reach": {
+  "code": "def reach(k, dilations):\n    return 1 + sum((k - 1) * d for d in dilations)\n",
+  "answers": {
+   "reach(2, [1, 2, 4])": "8",
+   "reach(3, [1])": "3",
+   "reach(2, [1, 1, 1, 1])": "5",
+   "reach(3, [1, 2, 4, 8])": "31",
+   "reach(1, [5, 5])": "1"
+  }
+ },
+ "ts-reconcile": {
+  "code": "def reconcile(total, parts):\n    step = (total - sum(parts)) / (len(parts) + 1)\n    new = [p + step for p in parts]\n    return (sum(new), new)\n",
+  "answers": {
+   "reconcile(10, [2, 4])": "(8.666666666666666, [3.333333333333333, 5.333333333333333])",
+   "reconcile(6, [2, 4])": "(6.0, [2.0, 4.0])",
+   "reconcile(100, [50, 20, 6])": "(94.0, [56.0, 26.0, 12.0])",
+   "reconcile(0, [4])": "(2.0, [2.0])"
+  }
+ },
+ "ts-recursive": {
+  "code": "def recursive(y, k, h, f):\n    known = list(y)\n    for _ in range(h):\n        known.append(f(known[-k:]))\n    return known[len(y):]\n",
+  "answers": {
+   "recursive([1, 1], 2, 4, sum)": "[2, 3, 5, 8]",
+   "recursive([8], 1, 3, lambda w: w[0] / 2)": "[4.0, 2.0, 1.0]",
+   "recursive([2, 4, 6], 3, 2, lambda w: sum(w) / 3)": "[4.0, 4.666667]",
+   "recursive([1, 2, 3], 2, 3, lambda w: 2 * w[1] - w[0])": "[4, 5, 6]"
+  }
+ },
+ "ts-refit": {
+  "code": "def backtest(y, first, h, forecast):\n    errors = []\n    for cut in range(first, len(y) - h + 1, h):\n        guess = forecast(y[:cut], h)\n        real = y[cut:cut + h]\n        errors.append(sum(abs(g - r) for g, r in zip(guess, real)) / h)\n    return errors\n",
+  "answers": {
+   "backtest([1, 2, 3, 4, 5], 2, 1, lambda p, h: [p[-1]] * h)": "[1.0, 1.0, 1.0]",
+   "backtest([1, 1, 1, 7], 2, 2, lambda p, h: [p[-1]] * h)": "[3.0]",
+   "backtest([2, 4, 6, 8, 10, 12], 2, 2, lambda p, h: [2 * p[-1] - p[-2]] * h)": "[1.0, 1.0]",
+   "backtest([5, 3, 5, 3, 5, 3], 2, 2, lambda p, h: p[-2:])": "[0.0, 0.0]"
+  }
+ },
+ "ts-regime": {
+  "code": "def change_point(y):\n    def spread(part):\n        mean = sum(part) / len(part)\n        return sum((v - mean) ** 2 for v in part)\n    return min(range(1, len(y)), key=lambda c: round(spread(y[:c]) + spread(y[c:]), 9))\n",
+  "answers": {
+   "change_point([1, 1, 1, 9, 9])": "3",
+   "change_point([5, 0, 0, 0])": "1",
+   "change_point([2, 3, 2, 3, 8, 7, 8, 9])": "4",
+   "change_point([1, 2])": "1"
+  }
+ },
+ "ts-reorder": {
+  "code": "import math\ndef reorder_point(demand, lead, z):\n    n = len(demand)\n    mean = sum(demand) / n\n    var = sum((d - mean) ** 2 for d in demand) / n\n    return math.ceil(round(lead * mean + z * math.sqrt(lead * var), 9))\n",
+  "answers": {
+   "reorder_point([10, 10, 10], 3, 2)": "30",
+   "reorder_point([8, 12], 4, 1)": "44",
+   "reorder_point([0, 20, 10], 2, 1.64)": "39",
+   "reorder_point([5], 1, 3)": "5"
+  }
+ },
+ "ts-rolling-folds": {
+  "code": "def folds(n, train, gap, test):\n    out, start = [], 0\n    while start + train + gap + test <= n:\n        a = start + train\n        out.append((start, a, a + gap, a + gap + test))\n        start += test\n    return out\n",
+  "answers": {
+   "folds(10, 4, 1, 2)": "[(0, 4, 5, 7), (2, 6, 7, 9)]",
+   "folds(5, 4, 1, 1)": "[]",
+   "folds(12, 6, 0, 3)": "[(0, 6, 6, 9), (3, 9, 9, 12)]",
+   "folds(20, 5, 2, 4)": "[(0, 5, 7, 11), (4, 9, 11, 15), (8, 13, 15, 19)]"
+  }
+ },
+ "ts-rolling-shifted": {
+  "code": "def past_mean(y, k):\n    return [sum(y[i - k:i]) / k if i >= k else None for i in range(len(y))]\n",
+  "answers": {
+   "past_mean([2, 4, 6, 8], 2)": "[None, None, 3.0, 5.0]",
+   "past_mean([1, 3], 1)": "[None, 1.0]",
+   "past_mean([5, 5], 3)": "[None, None]",
+   "past_mean([1, 2, 3, 4, 5], 4)": "[None, None, None, None, 2.5]"
+  }
+ },
+ "ts-scale-each": {
+  "code": "def scale_each(series):\n    out = []\n    for y in series:\n        mean = sum(y) / len(y)\n        if mean == 0:\n            mean = 1\n        out.append(([v / mean for v in y], mean))\n    return out\n",
+  "answers": {
+   "scale_each([[2, 4, 6], [100, 300]])": "[([0.5, 1.0, 1.5], 4.0), ([0.5, 1.5], 200.0)]",
+   "scale_each([[0, 0]])": "[([0.0, 0.0], 1)]",
+   "scale_each([[5]])": "[([1.0], 5.0)]",
+   "scale_each([[1, 3], [0, 0, 0], [8, 8]])": "[([0.5, 1.5], 2.0), ([0.0, 0.0, 0.0], 1), ([1.0, 1.0], 8.0)]"
+  }
+ },
+ "ts-seasonal-means": {
+  "code": "def profile(y, period):\n    return [sum(y[i::period]) / len(y[i::period]) for i in range(period)]\n",
+  "answers": {
+   "profile([10, 20, 14, 24], 2)": "[12.0, 22.0]",
+   "profile([1, 2, 3], 3)": "[1.0, 2.0, 3.0]",
+   "profile([5, 0, 0, 7, 0, 3], 3)": "[6.0, 0.0, 1.5]",
+   "profile([1, 2, 3, 4, 5], 2)": "[3.0, 3.0]"
+  }
+ },
+ "ts-ses": {
+  "code": "def smooth(y, alpha):\n    guess = y[0]\n    for value in y[1:]:\n        guess = alpha * value + (1 - alpha) * guess\n    return guess\n",
+  "answers": {
+   "smooth([10, 20], 0.5)": "15.0",
+   "smooth([10, 20, 30], 1)": "30",
+   "smooth([4, 8, 2], 0.25)": "4.25",
+   "smooth([7], 0.3)": "7"
+  }
+ },
+ "ts-skill": {
+  "code": "def wins(a, b):\n    points = [1 if x < y else 0.5 if x == y else 0 for x, y in zip(a, b)]\n    gaps = sorted(y - x for x, y in zip(a, b))\n    n = len(gaps)\n    middle = gaps[n // 2] if n % 2 else (gaps[n // 2 - 1] + gaps[n // 2]) / 2\n    return (sum(points) / len(points), middle)\n",
+  "answers": {
+   "wins([1, 2, 9], [2, 3, 3])": "(0.666667, 1)",
+   "wins([1, 1], [1, 3])": "(0.75, 1.0)",
+   "wins([4, 4, 4, 4], [5, 3, 6, 4])": "(0.625, 0.5)",
+   "wins([2.0], [1.5])": "(0.0, -0.5)"
+  }
+ },
+ "ts-standardise": {
+  "code": "def standardise(y, cut):\n    past = y[:cut]\n    mean = sum(past) / cut\n    spread = (sum((v - mean) ** 2 for v in past) / cut) ** 0.5\n    return [(v - mean) / spread for v in y]\n",
+  "answers": {
+   "standardise([1, 3, 5], 2)": "[-1.0, 1.0, 3.0]",
+   "standardise([2, 4, 6, 8], 4)": "[-1.341641, -0.447214, 0.447214, 1.341641]",
+   "standardise([10, 20, 30, 100], 3)": "[-1.224745, 0.0, 1.224745, 9.797959]",
+   "standardise([0, 1, 0, 1, 9], 4)": "[-1.0, 1.0, -1.0, 1.0, 17.0]"
+  }
+ },
+ "ts-stockout": {
+  "code": "def repair(sales, stock):\n    fine = [s for s, left in zip(sales, stock) if left > 0]\n    if not fine:\n        return list(sales)\n    mean = sum(fine) / len(fine)\n    return [max(s, mean) if left == 0 else s for s, left in zip(sales, stock)]\n",
+  "answers": {
+   "repair([10, 2, 14], [5, 0, 3])": "[10, 12.0, 14]",
+   "repair([10, 20], [1, 0])": "[10, 20]",
+   "repair([4, 5], [0, 0])": "[4, 5]",
+   "repair([6, 0, 0, 8], [2, 0, 9, 4])": "[6, 4.666666666666667, 0, 8]"
+  }
+ },
+ "ts-target-by-group": {
+  "code": "def so_far(days, y):\n    out, sums, counts, total = [], {}, {}, 0\n    for i, (d, v) in enumerate(zip(days, y)):\n        if counts.get(d):\n            out.append(sums[d] / counts[d])\n        else:\n            out.append(total / i if i else 0)\n        sums[d] = sums.get(d, 0) + v\n        counts[d] = counts.get(d, 0) + 1\n        total += v\n    return out\n",
+  "answers": {
+   "so_far([\"Mon\", \"Tue\", \"Mon\"], [10, 20, 30])": "[0, 10.0, 10.0]",
+   "so_far([\"Mon\", \"Mon\", \"Mon\"], [1, 3, 5])": "[0, 1.0, 2.0]",
+   "so_far([\"a\"], [9])": "[0]",
+   "so_far([\"a\", \"b\", \"a\", \"b\", \"c\"], [4, 8, 6, 2, 1])": "[0, 4.0, 4.0, 8.0, 5.0]"
+  }
+ },
+ "ts-to-table": {
+  "code": "def table(y, lags, h):\n    rows, targets = [], []\n    for i in range(max(lags), len(y) - h):\n        rows.append([y[i - l] for l in lags])\n        targets.append(y[i + h])\n    return rows, targets\n",
+  "answers": {
+   "table([1, 2, 3, 4], [0, 1], 1)": "([[2, 1], [3, 2]], [3, 4])",
+   "table([1, 2, 3], [0], 2)": "([[1]], [3])",
+   "table([1, 2], [0, 1], 1)": "([], [])",
+   "table([1, 2, 3, 4, 5, 6], [0, 2], 2)": "([[3, 1], [4, 2]], [5, 6])"
+  }
+ },
+ "ts-topdown": {
+  "code": "def top_down(total, history):\n    sums = {shop: sum(y) for shop, y in history.items()}\n    everything = sum(sums.values())\n    return {shop: total * s / everything for shop, s in sums.items()}\n",
+  "answers": {
+   "top_down(100, {\"A\": [1, 2], \"B\": [4, 5]})": "{'A': 25.0, 'B': 75.0}",
+   "top_down(10, {\"A\": [5]})": "{'A': 10.0}",
+   "top_down(60, {\"A\": [1], \"B\": [2], \"C\": [3]})": "{'A': 10.0, 'B': 20.0, 'C': 30.0}",
+   "top_down(8, {\"x\": [0, 0], \"y\": [2, 2]})": "{'x': 0.0, 'y': 8.0}"
+  }
+ },
+ "ts-wape": {
+  "code": "def wape(real, guess):\n    return sum(abs(r - g) for r, g in zip(real, guess)) / sum(real)\n",
+  "answers": {
+   "wape([100, 0], [90, 5])": "0.15",
+   "wape([10, 10], [10, 10])": "0.0",
+   "wape([50, 150, 200], [60, 120, 210])": "0.125",
+   "wape([3], [6])": "1.0"
+  }
+ },
+ "ts-week-total": {
+  "code": "def weekly(y):\n    return [sum(y[i:i + 7]) for i in range(0, len(y) - 6, 7)]\n",
+  "answers": {
+   "weekly([1] * 14)": "[7, 7]",
+   "weekly([1] * 10)": "[7]",
+   "weekly([2, 2, 2])": "[]",
+   "weekly(list(range(21)))": "[21, 70, 119]"
+  }
+ },
+ "ts-weekend": {
+  "code": "def weekend(days):\n    return [1 if d % 7 >= 5 else 0 for d in days]\n",
+  "answers": {
+   "weekend([0, 5, 6, 7])": "[0, 1, 1, 0]",
+   "weekend([12, 13, 14])": "[1, 1, 0]",
+   "weekend([])": "[]",
+   "weekend([4, 19, 20, 21])": "[0, 1, 1, 0]"
+  }
+ },
+ "ts-weights": {
+  "code": "def weights(alpha, n):\n    return [alpha * (1 - alpha) ** k for k in range(n)]\n",
+  "answers": {
+   "weights(0.5, 3)": "[0.5, 0.25, 0.125]",
+   "weights(1, 2)": "[1, 0]",
+   "weights(0.2, 5)": "[0.2, 0.16, 0.128, 0.1024, 0.08192]",
+   "weights(0.9, 1)": "[0.9]"
+  }
+ },
+ "ts-windows": {
+  "code": "def windows(y, size):\n    return [y[i:i + size] for i in range(len(y) - size + 1)]\n",
+  "answers": {
+   "windows([1, 2, 3, 4], 2)": "[[1, 2], [2, 3], [3, 4]]",
+   "windows([1, 2], 3)": "[]",
+   "windows([7, 8, 9], 3)": "[[7, 8, 9]]",
+   "windows([1, 2, 3, 4, 5], 4)": "[[1, 2, 3, 4], [2, 3, 4, 5]]"
+  }
+ },
+ "ts-winters": {
+  "code": "def winters(y, m, alpha, gamma):\n    level = sum(y[:m]) / m\n    season = [v - level for v in y[:m]]\n    for t in range(m, len(y)):\n        s = t % m\n        level = alpha * (y[t] - season[s]) + (1 - alpha) * level\n        season[s] = gamma * (y[t] - level) + (1 - gamma) * season[s]\n    return [level + season[(len(y) + i) % m] for i in range(m)]\n",
+  "answers": {
+   "winters([1, 5, 1, 5], 2, 0.5, 0.5)": "[1.0, 5.0]",
+   "winters([1, 5, 3, 7], 2, 1, 0)": "[3.0, 7.0]",
+   "winters([10, 20, 30, 12, 22, 35, 11], 3, 0.4, 0.3)": "[22.1328, 32.5864, 11.89376]",
+   "winters([4, 4], 2, 0.5, 0.5)": "[4.0, 4.0]"
+  }
+ },
+ "ts-zscore-alarm": {
+  "code": "def alarms(y, limit):\n    mean = sum(y) / len(y)\n    spread = (sum((v - mean) ** 2 for v in y) / len(y)) ** 0.5\n    return [i for i, v in enumerate(y) if spread and abs(v - mean) > limit * spread]\n",
+  "answers": {
+   "alarms([1, 1, 1, 1, 9], 1.5)": "[4]",
+   "alarms([5, 5, 5], 1)": "[]",
+   "alarms([1, 2, 3], 1)": "[0, 2]",
+   "alarms([0, 10, 0, 10, 0, -40], 2)": "[5]"
+  }
+ }
+}

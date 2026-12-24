@@ -7,6 +7,7 @@ import { RichText } from "@/features/workspace/blocks/RichText";
 import { WrittenQuestion } from "@/features/workspace/blocks/WrittenQuestion";
 import type { LearnSource } from "@/features/workspace/source";
 import { Lab } from "../labs/Lab";
+import { studioFor } from "../labs/studio/registry";
 import type { AiRoute } from "./model";
 import { Arrow } from "./parts";
 import { primaryButton, quietButton } from "./styles";
@@ -15,7 +16,7 @@ const PyCell = lazy(() => import("../python/PyCell").then((m) => ({ default: m.P
 
 const PARTS = [
   { id: "theory", title: "Theory", hint: "The idea, from the beginning" },
-  { id: "simulation", title: "Simulation", hint: "Move it yourself" },
+  { id: "simulation", title: "See It Move", hint: "Your hands on it" },
   { id: "meaning", title: "What It Means", hint: "What you just saw" },
   { id: "try", title: "Try It Yourself", hint: "A goal, then code" },
   { id: "read", title: "Read This Result", hint: "A new situation" },
@@ -58,6 +59,7 @@ export function LabModuleView({
     };
   }, [id, attempt]);
 
+  const studio = card ? studioFor(card.sim) : undefined;
   const index = PARTS.findIndex((entry) => entry.id === part);
   const shelf = LAB_SHELVES.find((entry) => entry.id === card?.shelf);
   const next = useMemo(() => {
@@ -88,7 +90,7 @@ export function LabModuleView({
             </button>
           )}
           <button type="button" className={quietButton} onClick={() => onNavigate({ tab: "lab" })}>
-            Back to the Lab
+            Back to Visualization
           </button>
         </div>
       </div>
@@ -133,7 +135,7 @@ export function LabModuleView({
             className="hover:text-ink"
             onClick={() => onNavigate({ tab: "lab" })}
           >
-            Lab
+            Visualization
           </button>
           <span aria-hidden="true">/</span>
           <span className="min-w-0 truncate">{shelf?.title}</span>
@@ -225,7 +227,18 @@ export function LabModuleView({
           )}
 
           {part === "simulation" &&
-            simulation(lab.goal, "Stay here until you can say what each control does.")}
+            (studio ? (
+              <Suspense
+                fallback={
+                  <div className="h-96 animate-pulse rounded-2xl bg-surface" aria-hidden="true" />
+                }
+              >
+                <p className="max-w-[72ch] text-[0.9375rem] text-muted">{studio.first}</p>
+                <studio.view />
+              </Suspense>
+            ) : (
+              simulation(lab.goal, "Stay here until you can say what each control does.")
+            ))}
 
           {part === "meaning" && (
             <Beside sim={simulation(lab.goal, "Keep it moving while you read.")}>
@@ -297,7 +310,7 @@ export function LabModuleView({
                     {finished
                       ? next
                         ? `Next on the shelf: ${next.title}.`
-                        : "That was the last module in the Lab."
+                        : "That was the last module."
                       : "This is practice. It never changes your readiness score."}
                   </p>
                   {saving === "failed" && (
@@ -315,7 +328,7 @@ export function LabModuleView({
                     className={`group ${primaryButton}`}
                     onClick={() => onNavigate({ tab: "lab", lab: next?.id })}
                   >
-                    {next ? "Next module" : "Back to the Lab"}
+                    {next ? "Next module" : "Back to Visualization"}
                     <Arrow />
                   </button>
                 ) : (

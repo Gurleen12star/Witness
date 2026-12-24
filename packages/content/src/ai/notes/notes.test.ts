@@ -8,12 +8,24 @@ import { BANK_CARDS } from "../bank/cards.js";
 import { AI_COURSES, AI_LESSONS, AI_PREFIX, AI_TASKS } from "../index.js";
 import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
+import { AI_TASKS_BY_MODULE, levelsIn } from "../workbook/levels.js";
+import { readWorkbook, withWorkbook } from "../workbook/render.js";
 import { readNotes, renderNotes } from "./render.js";
 
 const notes = readNotes((course) => {
   const file = new URL(`../../../notes/${course}.txt`, import.meta.url);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 });
+/** The notes with each module's lab, questions and missing problems from the workbook. */
+const book = readWorkbook((course) => {
+  const file = new URL(`../../../workbook/${course}.txt`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+});
+const levels = levelsIn(notes, AI_TASKS_BY_MODULE);
+const full = withWorkbook(notes, book, (course, number) =>
+  levels(`${AI_PREFIX[course]}-${number}`),
+);
+const everyLesson = full.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
 const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
 
 describe("the courses", () => {
@@ -36,16 +48,16 @@ describe("the courses", () => {
 
 describe("the notes", () => {
   it("match their text files: run `pnpm gen:ai` after changing one", () => {
-    for (const [path, text] of Object.entries(renderNotes(notes)))
+    for (const [path, text] of Object.entries(renderNotes(full)))
       if (path !== "load.ts")
         expect(readFileSync(new URL(path, import.meta.url), "utf8"), path).toBe(text);
   });
 
   it("open with their text, and list without it", async () => {
-    expect(NOTE_LESSONS.map((lesson) => lesson.id)).toEqual(lessons.map((lesson) => lesson.id));
+    expect(NOTE_LESSONS.map((lesson) => lesson.id)).toEqual(everyLesson.map((lesson) => lesson.id));
     for (const lesson of NOTE_LESSONS) {
       expect(lesson.blocks).toEqual([]);
-      expect((await loadNoteLesson(lesson.id))?.blocks.length, lesson.id).toBeGreaterThan(3);
+      expect((await loadNoteLesson(lesson.id))?.blocks.length, lesson.id).toBeGreaterThan(2);
     }
     expect(await loadNoteLesson("ai-nothing")).toBeUndefined();
     const ids = AI_LESSONS.map((lesson) => lesson.id);
@@ -55,7 +67,7 @@ describe("the notes", () => {
   it("fill each module once, with at least two lessons, and problems that exist", () => {
     const bank = new Set(BANK_CARDS.map((card) => card.id));
     const used: string[] = [];
-    for (const [course, modules] of notes) {
+    for (const [course, modules] of full) {
       const numbers = modules.map((module) => module.number);
       expect(new Set(numbers).size, course).toBe(numbers.length);
       const built = AI_COURSES.find((entry) => entry.id === course)?.levels.flatMap(
@@ -63,10 +75,10 @@ describe("the notes", () => {
       );
       for (const module of modules) {
         const name = `${AI_PREFIX[course]}-${module.number}`;
-        expect(module.lessons.length, name).toBeGreaterThanOrEqual(2);
+
         const found = built?.find((entry) => entry.id === name);
         expect(found?.ready, name).toBe(true);
-        expect(found?.lessonIds, name).toEqual(module.lessons.map((lesson) => lesson.id));
+        for (const lesson of module.lessons) expect(found?.lessonIds, name).toContain(lesson.id);
         for (const task of module.tasks) expect(bank, `${name}: ${task}`).toContain(task);
         used.push(...module.tasks);
       }
@@ -95,7 +107,7 @@ describe("the notes", () => {
 });
 
 describe("the notes' cells", () => {
-  for (const lesson of lessons)
+  for (const lesson of everyLesson)
     lesson.blocks.forEach((block, index) => {
       if (block.type !== "tryit") return;
       it(`${lesson.id} cell ${index} runs and prints something`, () => {

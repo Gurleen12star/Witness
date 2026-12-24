@@ -45,6 +45,8 @@ async function expectAccessible(page: Page, where: string) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     // Monaco's own hidden textarea and its decorations are checked upstream.
     .exclude(".monaco-editor")
+    // A film's words fade in; the same words are beside it as text.
+    .exclude("[data-film]")
     .analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
@@ -192,7 +194,15 @@ test("every tab and view opens cleanly in both themes", async ({ page }) => {
     ["?tab=practice&view=drills&drill=bug-zero-grad", "a fix-the-model drill"],
     ["?tab=practice&view=drills&drill=hand-bayes", "a drill by hand"],
     ["?tab=practice&view=papers", "papers"],
-    ["?tab=simulation", "simulations"],
+    ["?tab=simulation", "repo rounds"],
+    ["?tab=lab&lab=studio-regression", "the regression studio"],
+    ["?tab=lab&lab=studio-descent", "the 3D studio"],
+    ["?tab=lab&lab=studio-classify", "the classifier studio"],
+    ["?tab=lab&lab=studio-network", "the network studio"],
+    ["?tab=lab&lab=studio-clusters", "the clustering studio"],
+    ["?tab=lab&lab=studio-pca", "the PCA studio"],
+    ["?tab=lab&lab=studio-filters", "the filter studio"],
+    ["?tab=lab&lab=studio-flowcharts", "the flowcharts"],
     ["?tab=simulation&round=sim-next-word", "a round's lobby"],
     ["?tab=lab", "the lab"],
     ["?tab=lab&lab=lab-gradient-descent", "a lab module"],
@@ -245,7 +255,7 @@ test("a lesson marks done and moves on", async ({ page }) => {
 
 test("a problem opens in the coding workspace, also from an old link", async ({ page }) => {
   await withPlan(page);
-  await page.goto("ai/?tab=practice");
+  await page.goto("ai/?tab=practice&set=all");
   await expect(page.locator("tbody tr").first()).toBeVisible();
   await page.getByLabel("Search problems").fill("softmax");
   await page.getByRole("link", { name: "Softmax With Temperature" }).click();
@@ -520,7 +530,7 @@ test("the plan is a workflow that can start anywhere", async ({ page }) => {
   const flow = page.getByRole("group", { name: "Your courses as a workflow" });
   await flow.getByRole("button", { name: /Deep Learning/ }).click();
   await page.getByRole("button", { name: "Start my plan here" }).click();
-  await expect(page.getByRole("status")).toContainText("starts at Deep Learning");
+  await expect(page.getByText(/Your plan now starts at Deep Learning/)).toBeVisible();
   await expect(flow.getByRole("button", { name: /Deep Learning/ })).toContainText("Start here");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(flow.getByRole("button", { name: /Deep Learning/ })).not.toContainText("Start here");
@@ -541,4 +551,28 @@ test("a college syllabus becomes a roadmap of AI modules", async ({ page }) => {
   });
   await expect(page.getByText("Linear Regression From Scratch")).toBeVisible();
   await expect(page.getByText("quantum annealing", { exact: true })).toBeVisible();
+});
+
+test("points placed by hand move the best line", async ({ page }) => {
+  await withPlan(page);
+  await page.goto("/ai/?tab=lab&lab=studio-regression");
+  await page.getByRole("button", { name: "Clear" }).click();
+  const board = page.locator("svg.touch-none");
+  const box = await board.boundingBox();
+  if (!box) throw new Error("No board to click.");
+  const click = (x: number, y: number) =>
+    board.click({ position: { x: box.width * x, y: box.height * y } });
+  await click(0.2, 0.8);
+  await expect(page.getByText("One more point makes a line")).toBeVisible();
+  await click(0.8, 0.2);
+  await expect(page.getByText(/^y = \d/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Point \d/ })).toHaveCount(2);
+  // The keyboard can do the same: move a point, then take it away.
+  const first = page.getByRole("button", { name: /^Point 1 / });
+  const before = await first.getAttribute("aria-label");
+  await first.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(first).not.toHaveAttribute("aria-label", before ?? "");
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("button", { name: /^Point \d/ })).toHaveCount(1);
 });

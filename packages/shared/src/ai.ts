@@ -122,7 +122,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   stats_ml: {
     title: "Probability and Statistics",
     blurb: "Distributions, sampling, estimation and testing, so you can tell a signal from noise.",
-    hours: 13,
+    hours: 12,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -172,21 +172,21 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   cv: {
     title: "Computer Vision",
     blurb: "Images as numbers, convolutions, classifiers and detectors, trained on a free GPU.",
-    hours: 12,
+    hours: 11,
     needs: ["dl"],
     tracks: ["ai_ml"],
   },
   genai: {
     title: "Generative AI and LLMs",
     blurb: "Tokens, prompting, fine-tuning ideas, retrieval and how to judge what a model writes.",
-    hours: 14,
+    hours: 13,
     needs: ["nlp"],
     tracks: ["ai_ml"],
   },
   agents: {
     title: "AI Engineering and Agents",
     blurb: "Ship LLM apps: RAG, tool use, agent loops, evaluation, guardrails and cost.",
-    hours: 15,
+    hours: 14,
     needs: ["genai"],
     tracks: ["ai_ml"],
   },
@@ -200,7 +200,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   time_series: {
     title: "Time Series and Forecasting",
     blurb: "Trends, seasonality and forecasts that hold up next month, not just on last year.",
-    hours: 9,
+    hours: 20,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -216,7 +216,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   rl: {
     title: "Reinforcement Learning",
     blurb: "Agents that learn by trying: bandits, value functions and policy gradients.",
-    hours: 10,
+    hours: 9,
     needs: ["dl"],
     tracks: ["ai_ml"],
     elective: true,
@@ -234,7 +234,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "LLMs From Scratch",
     blurb:
       "Build a small language model yourself: tokenizer, attention, training, sampling, tuning.",
-    hours: 15,
+    hours: 14,
     needs: ["nlp"],
     tracks: ["ai_ml"],
     elective: true,
@@ -242,7 +242,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   llm_eval: {
     title: "LLM Evaluation and Monitoring",
     blurb: "Prove an AI feature works: test sets, judges you can trust, tracing, cost and latency.",
-    hours: 9,
+    hours: 8,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,
@@ -250,7 +250,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ml_design: {
     title: "ML System Design",
     blurb: "Design feeds, fraud checks and search end to end, the way interviews ask for it.",
-    hours: 9,
+    hours: 8,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -258,7 +258,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_safety: {
     title: "AI Safety and Responsible AI",
     blurb: "Prompt injection, privacy, bias and guardrails: ship AI that people can trust.",
-    hours: 9,
+    hours: 8,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,
@@ -275,7 +275,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   dl_ops: {
     title: "Deep Learning Ops",
     blurb: "GPU memory, multi-GPU training, quantisation and fast serving for big models.",
-    hours: 9,
+    hours: 8,
     needs: ["dl", "mlops"],
     tracks: ["ai_ml"],
     elective: true,
@@ -283,7 +283,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_pm: {
     title: "AI Product Management",
     blurb: "Decide where AI helps, set launch limits, count the cost and write the proposal.",
-    hours: 8,
+    hours: 7,
     needs: [],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -292,7 +292,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Coding Rounds for AI Roles",
     blurb:
       "The coding asked in AI interviews: arrays to k-means, broken training loops and agents.",
-    hours: 10,
+    hours: 9,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

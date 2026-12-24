@@ -13,183 +13,16 @@
   transition: background-color 500ms ease;
 }
 
-/* ---------------------------------------------------------------------- Lab cards */
-.lab-tile-art {
-  background:
-    radial-gradient(
-      120% 130% at 85% 0%,
-      color-mix(in srgb, var(--shelf) 20%, transparent),
-      transparent 62%
-    ),
-    var(--surface);
-}
-.lab-art {
-  --art-cool: color-mix(in srgb, var(--shelf, var(--ink)) 66%, var(--ink));
-}
-.lab-art .art-line {
-  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
-}
-.lab-art .art-faint {
-  stroke: color-mix(in srgb, var(--ink) 16%, transparent);
-}
-.lab-art .art-hot {
-  stroke: var(--signal);
-}
-.lab-art .art-warm,
-.lab-art .art-dot {
-  fill: var(--signal);
-}
-.lab-art .art-cool {
-  fill: var(--art-cool);
-}
-.lab-art .art-box {
-  fill: var(--canvas);
-  stroke: color-mix(in srgb, var(--art-cool) 80%, transparent);
-  stroke-width: 2;
-}
-.lab-art .art-wall {
-  fill: color-mix(in srgb, var(--ink) 72%, transparent);
-}
-.lab-art .art-wash {
-  fill: color-mix(in srgb, var(--shelf) 12%, transparent);
-}
-.lab-art .art-wash-cool {
-  fill: color-mix(in srgb, var(--shelf) 20%, transparent);
-}
-.lab-art .art-roll {
-  offset-distance: 8%;
-}
-.lab-art .art-bar {
-  transform-box: fill-box;
-  transform-origin: bottom;
-}
-
-@keyframes art-roll {
-  0% {
-    offset-distance: 2%;
-  }
-  45% {
-    offset-distance: 58%;
-  }
-  65% {
-    offset-distance: 44%;
-  }
-  85%,
-  100% {
-    offset-distance: 50%;
-  }
-}
-@keyframes art-sway {
-  50% {
-    transform: translateY(-5px) rotate(-2deg);
-  }
-}
-@keyframes art-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes art-bar {
-  50% {
-    transform: scaleY(0.55);
-  }
-}
-@keyframes art-blink {
-  50% {
-    filter: brightness(1.35);
-    opacity: 0.25;
-  }
-}
-@keyframes art-turn {
-  50% {
-    transform: rotate(16deg);
-  }
-}
-@keyframes art-orbit {
-  to {
-    stroke-dashoffset: -239;
-  }
-}
-@keyframes art-march {
-  from {
-    stroke-dashoffset: 200;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes art-slide {
-  50% {
-    transform: translateX(-30px);
-  }
-}
-@keyframes art-chip {
-  50% {
-    transform: translateY(-4px);
-  }
-}
-@keyframes art-pulse {
-  50% {
-    transform: scale(1.14);
-  }
-}
-
-:is(.lab-tile:hover, .lab-tile:focus-visible) {
-  .art-roll {
-    animation: art-roll 2.4s cubic-bezier(0.45, 0.05, 0.4, 1) both;
-  }
-  .art-sway {
-    animation: art-sway 1.8s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .art-draw {
-    stroke-dasharray: 1;
-    animation: art-draw 1.3s ease both;
-  }
-  .art-bar {
-    animation: art-bar 1.2s ease-in-out infinite;
-  }
-  .art-blink {
-    animation: art-blink 1.4s ease-in-out infinite;
-  }
-  .art-turn {
-    animation: art-turn 1.9s ease-in-out infinite;
-  }
-  .art-orbit {
-    animation: art-orbit 1.8s linear infinite;
-  }
-  .art-march {
-    animation: art-march 1.4s linear infinite;
-  }
-  .art-slide {
-    animation: art-slide 2.2s ease-in-out infinite;
-  }
-  .art-chip {
-    animation: art-chip 0.9s ease-in-out infinite;
-  }
-  .art-pulse {
-    animation: art-pulse 1.5s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="on"]) :is(.lab-art *, .module-steps, .module-road-line) {
-    animation: none !important;
+  :root:not([data-motion="on"]) :is(.module-steps, .module-road-line) {
     transition: none;
   }
 }
-:root[data-motion="off"] :is(.lab-art *, .module-steps, .module-road-line) {
-  animation: none !important;
+:root[data-motion="off"] :is(.module-steps, .module-road-line) {
   transition: none;
 }
 
-/* -------------------------------------------------------------- Simulation: cards */
+/* -------------------------------------------------------------- Repo rounds: cards */
 .sim-card-scene {
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--signal) 7%, transparent), transparent 70%),
@@ -947,4 +780,54 @@ button.bug-row:focus-visible {
 }
 :where(:root[data-motion="off"]) .play-bar {
   animation: none;
+}
+
+/* ---------- Visualization: covers and studios ---------- */
+.cover-zoom {
+  /* A hair larger than its frame, so a neighbour on the sheet never shows at the edge. */
+  transform: scale(1.015);
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.cover-card:hover .cover-zoom,
+.cover-card:focus-visible .cover-zoom {
+  transform: scale(1.07);
+}
+.studio-dot {
+  cursor: grab;
+  transition: r 120ms ease;
+}
+.studio-dot:is(:hover, [data-held]) {
+  r: 8.5px;
+}
+.studio-axis {
+  font-size: 11px;
+}
+@media (max-width: 40rem) {
+  /* The board shrinks on a phone; its numbers and points must not. */
+  .studio-axis {
+    font-size: 19px;
+  }
+  .studio-dot {
+    r: 10px;
+  }
+}
+.studio-dot:focus-visible,
+.studio-node:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+.studio-centre {
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.studio-link {
+  transition: stroke 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="on"]))
+    :is(.cover-zoom, .studio-dot, .studio-centre, .studio-link) {
+    transition: none;
+  }
+}
+:where(:root[data-motion="off"]) :is(.cover-zoom, .studio-dot, .studio-centre, .studio-link) {
+  transition: none;
 }

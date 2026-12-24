@@ -28,6 +28,7 @@ import { defaultAuthConfig, type AuthConfig } from "@/features/auth/auth";
 import { WittyOrb } from "@/features/workspace/coach/WittyOrb";
 import { LearnError, sourceFor, type LearnSource } from "@/features/workspace/source";
 import { Stopped } from "@/features/workspace/Stopped";
+import { studioById } from "../labs/studio/registry";
 import { AiShell } from "./AiShell";
 import { HomeTab } from "./HomeTab";
 import {
@@ -50,6 +51,7 @@ const LabTab = lazy(() => import("./LabTab").then((m) => ({ default: m.LabTab })
 const LabModuleView = lazy(() =>
   import("./LabModuleView").then((m) => ({ default: m.LabModuleView })),
 );
+const StudioView = lazy(() => import("./StudioView").then((m) => ({ default: m.StudioView })));
 const SimulationTab = lazy(() =>
   import("../sim/SimulationTab").then((m) => ({ default: m.SimulationTab })),
 );
@@ -341,6 +343,7 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
       </Suspense>
     );
 
+  const studio = route.lab?.startsWith("studio-") ? studioById(route.lab.slice(7)) : undefined;
   const upNext = nextUp(ai);
   const writeNext =
     upNext && (upNext.kind === "task" || opensInEditor(upNext.id))
@@ -441,7 +444,9 @@ export function AiPage({ config = defaultAuthConfig }: { config?: AuthConfig }) 
           ) : route.tab === "simulation" ? (
             <SimulationTab state={ai} role={route.role} onNavigate={navigate} />
           ) : route.tab === "lab" ? (
-            route.lab ? (
+            studio ? (
+              <StudioView studio={studio} onNavigate={navigate} />
+            ) : route.lab ? (
               <LabModuleView
                 key={route.lab}
                 id={route.lab}
