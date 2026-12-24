@@ -1,0 +1,776 @@
+# 2
+== Lab: What's in the box?
+An image is a stack of layers. You'll weigh one and make it five times smaller.
+```run Move the tools for building into a first stage and copy only the result. How large is the last image?
+layers = [("FROM python:3.13", 1010), ("RUN apt-get install gcc", 240), ("COPY . /app", 380), ("RUN pip install -r requirements.txt", 420), ("RUN rm -rf /app/.git", 0)]
+inside = {"code": 12, ".git": 210, "data/": 150, "tests/": 8}
+def show(title, layers):
+    print(title)
+    for text, mb in layers:
+        print(f"  {mb:5} MB {'█' * (mb // 40):26} {text}")
+    print(f"  {sum(mb for _, mb in layers):5} MB in all\n")
+show("as it is", layers)
+ignored = {".git", "data/", "tests/"}
+small = sum(mb for name, mb in inside.items() if name not in ignored)
+show("slim base, .dockerignore, no tools kept", [("FROM python:3.13-slim", 125), ("COPY requirements.txt .", 0), ("RUN pip install --no-cache-dir …", 310), ("COPY . /app", small)])
+```
+1. The last line removes `.git`. Why does the image stay as large as before?
+2. Where do 310 MB of packages come from? What would you look at?
+3. Why does size matter when a server starts ten copies at once?
+> Look into your image once: `docker history` shows what each line costs.
+== Questions
+? `docker run -p 8080:80` means…
+* Port 80 in the container is reached at 8080 outside
+- The other way round
+- 8,080 copies
+= Outside first, inside second.
+? The tag `latest` is a problem because…
+* It means something else tomorrow
+- It's old
+- It's large
+= Pin a version, or the digest.
+? A container stops at once after starting. You look first at…
+* `docker logs`
+- The internet
+- The size
+= Usually the main program ended with an error.
+?? Why put one program into each container and not all into one?
++ Each can be restarted, scaled and updated alone | restart, scale, update, alone, separately, independent
++ Logs and failures stay clear | logs, failure, clear, crash, health, simple
+= Then I can restart, update or multiply the web server without touching the database. When something fails I see which part it was, and its log contains only its own lines.
+@ easy dc-size | How Large Is the Image? | docker, images
+Write `image_size(lines)`: each line is `(added MB, removed MB, stage)`. Only the last stage's layers count. Files that were added in an earlier layer and removed later still take their room: so removed MB never reduce the size. Return the MB of the image.
+def image_size(lines):
+    last = lines[-1][2] if lines else ""
+    return sum(added for added, _, stage in lines if stage == last)
+> image_size([(100, 0, "run"), (400, 0, "run"), (0, 400, "run")]) :: Deleted, and still there
+> image_size([(900, 0, "build"), (120, 0, "run"), (15, 0, "run")]) :: Only the last stage is shipped
+--
+> image_size([])
+> image_size([(50, 10, "a"), (5, 5, "b"), (7, 0, "a")])
+? Which stage is the last one? | What's removed is only hidden.
+! Subtracting what a later line deletes.
+@ hard dc-diff | Which Layers Must Travel? | docker, registries
+A server already has some layers. `images` maps a name to its list of `(layer id, MB)` from bottom to top. Write `pull(images, have, wanted)`: `have` is a list of image names on the server, `wanted` the names to pull in order. For each return the MB to download (layers the server already has, also from earlier pulls, are skipped). Then return `[list of MB, MB that can be freed if only `wanted` images are kept]`.
+def pull(images, have, wanted):
+    there = {i: mb for name in have for i, mb in images[name]}
+    out = []
+    for name in wanted:
+        new = {i: mb for i, mb in images[name] if i not in there}
+        out.append(sum(new.values()))
+        there.update(new)
+    keep = {i for name in wanted for i, _ in images[name]}
+    return [out, sum(mb for i, mb in there.items() if i not in keep)]
+> pull({"v1": [("base", 120), ("deps", 300), ("app1", 10)], "v2": [("base", 120), ("deps", 300), ("app2", 11)]}, ["v1"], ["v2"]) :: Only the top layer is new
+> pull({"a": [("x", 5), ("x", 5)]}, [], ["a", "a"]) :: The same layer twice
+--
+> pull({"a": [("p", 1)]}, ["a"], [])
+> pull({"a": [("1", 10), ("2", 20)], "b": [("1", 10), ("3", 30)], "c": [("4", 40), ("3", 30)]}, ["a"], ["b", "c"])
+? Remember the layers by id. | What's kept is what the wanted images need.
+! Adding up whole images: shared layers exist only once.
+# 3
+== Lab: Three parts, one file
+A web app, a database and a cache. You'll start them in the right order and pass settings the right way.
+```run The database needs 6 seconds. Does “started” suffice for the web app, or must it be “healthy”?
+services = {"web": {"needs": {"db": "healthy", "cache": "started"}, "start": 1, "healthy": 2, "env": {"DB_URL": "postgres://${DB_USER}:${DB_PASSWORD}@db/shop", "DEBUG": "${DEBUG:-false}"}},
+            "db": {"needs": {}, "start": 1, "healthy": 6, "env": {}}, "cache": {"needs": {}, "start": 1, "healthy": 1, "env": {}}}
+secrets = {"DB_USER": "shop", "DB_PASSWORD": "s3cret"}
+import re
+def fill(text):
+    return re.sub(r"\$\{(\w+)(?::-([^}]*))?\}", lambda m: secrets.get(m[1]) or (m[2] if m[2] is not None else f"<{m[1]} IS MISSING>"), text)
+times = {}
+def ready(name):
+    if name not in times:
+        s = services[name]
+        begin = max((ready(n)[how] for n, how in s["needs"].items()), default=0)
+        times[name] = {"started": begin + s["start"], "healthy": begin + s["start"] + s["healthy"]}
+    return times[name]
+for name in services:
+    print(f"{name:6} started at {ready(name)['started']:2} s, healthy at {ready(name)['healthy']:2} s", {k: fill(v).replace("s3cret", "****") for k, v in services[name]["env"].items()})
+```
+1. In the address, the host is `db`. Why does that work inside Compose?
+2. Where do the secrets come from, and where must they never appear?
+3. You remove everything with `docker compose down`. Is the data gone?
+> Settings from outside, secrets from a safe place, data in a volume.
+== Questions
+? Containers of one Compose file reach each other by…
+* The service's name
+- An IP you must guess
+- The internet
+= Compose makes a network with names.
+? A `.env` file with passwords belongs…
+* Into .gitignore, with an example file beside it
+- Into git
+- Into the image
+= Others see which settings exist, not your values.
+? Compose is a good choice for…
+* Development and small setups on one machine
+- A thousand machines
+- Nothing
+= For many machines there's Kubernetes or a managed service.
+?? The app works on your machine and can't find the database on the server. What do you check?
++ Address and settings | host, address, localhost, name, setting, env, url
++ Network, firewall and whether it runs | network, firewall, port, running, logs, reachable, start
+= First the address: `localhost` inside a container means the container itself. Then whether the settings really arrived, whether the database runs and is ready, and whether network and firewall let the port through. The log of the app usually says which one it is.
+@ medium cm-env | Which Setting Wins? | configuration, compose
+Settings come from several places; later ones win. Write `resolve(layers, needed)`: `layers` is a list of dictionaries from weakest to strongest; a value of `None` removes the setting. Values may contain `${NAME}`, which is replaced by the final value of that setting (once; no nesting). Return the dictionary of all settings sorted by name, or `"missing: A, B"` (sorted) if a needed one, or one that's referred to, isn't there.
+import re
+
+def resolve(layers, needed):
+    final = {}
+    for layer in layers:
+        for k, v in layer.items():
+            if v is None:
+                final.pop(k, None)
+            else:
+                final[k] = v
+    asked = set(needed) | {n for v in final.values() for n in re.findall(r"\$\{(\w+)\}", str(v))}
+    lost = sorted(asked - set(final))
+    if lost:
+        return "missing: " + ", ".join(lost)
+    return {k: re.sub(r"\$\{(\w+)\}", lambda m: str(final[m[1]]), str(final[k])) for k in sorted(final)}
+> resolve([{"PORT": "80", "URL": "http://x:${PORT}"}, {"PORT": "8080"}], ["URL"]) :: The stronger port goes into the address
+> resolve([{"A": "1"}, {"A": None}], ["A"]) :: Removed, and needed
+--
+> resolve([], [])
+> resolve([{"X": "${Y}-${Z}", "Y": "a"}], ["W"])
+? First decide who wins, then fill in. | Use the final values, not those of the same layer.
+! Filling in while you go through the layers: old values then get stuck.
+@ hard cm-boot | Start in the Right Order | compose, orchestration
+`services` maps a name to `(seconds to become healthy, list of needed services, crashes)`: it can begin when all needed ones are healthy, and `crashes` is how many times it fails first; each failure takes 1 second and is followed by a pause of 1, 2, 4… seconds before the next try. After more than `most` crashes it's given up. Write `boot(services, most)`: a dictionary from name to the second at which it's healthy, or `-1` if it was given up or needs something that never gets healthy. Sorted by name; there are no circles.
+def boot(services, most):
+    done = {}
+    def ready(name):
+        if name not in done:
+            seconds, needs, crashes = services[name]
+            begin = [ready(n) for n in needs]
+            if -1 in begin or crashes > most:
+                done[name] = -1
+            else:
+                done[name] = max(begin, default=0) + sum(1 + 2**i for i in range(crashes)) + seconds
+        return done[name]
+    return {n: ready(n) for n in sorted(services)}
+> boot({"db": (6, [], 0), "web": (2, ["db"], 1)}, 3) :: One crash costs two seconds
+> boot({"db": (6, [], 9), "web": (2, ["db"], 0)}, 3) :: The web app waits in vain
+--
+> boot({}, 1)
+> boot({"a": (1, [], 3), "b": (5, [], 0), "c": (1, ["a", "b"], 2), "d": (1, ["c"], 0)}, 3)
+? Work out what a service needs first. | A crash costs one second and then a growing pause.
+! Starting all at once and hoping that the database is quicker.
+# 4
+== Lab: Make it so
+You say what you want, and a loop makes it true. You'll write that loop and kill things.
+```run Set the wish to 1 and let node n2 die in the same round. What does the loop do?
+import itertools
+
+wish = {"web": 3, "worker": 1}
+pods, number = {}, itertools.count(1)
+nodes = {"n1": 3, "n2": 3}
+def reconcile():
+    for app, n in wish.items():
+        mine = [p for p, (a, node) in pods.items() if a == app]
+        for p in mine[n:]:
+            print("   stop", p); del pods[p]
+        for _ in range(n - len(mine)):
+            free = {k: room - sum(node == k for _, node in pods.values()) for k, room in nodes.items()}
+            node = max(free, key=free.get, default=None)
+            if node is None or free[node] <= 0:
+                print("   no room for", app); continue
+            pods[f"{app}-{next(number)}"] = (app, node)
+            print("   start", list(pods)[-1], "on", node)
+print("first round"); reconcile()
+del pods["web-2"]; print("web-2 crashed"); reconcile()
+gone = nodes.pop("n1"); pods = {p: v for p, v in pods.items() if v[1] != "n1"}; print("node n1 died"); reconcile()
+```
+1. The loop never asks what happened, only what's missing. Why is that so sturdy?
+2. Which app would you keep if there's room for three only?
+3. A pod is alive but can't answer yet. Which probe keeps users away from it?
+> Don't tell Kubernetes what to do. Tell it how things should be.
+== Questions
+? A Service in Kubernetes gives…
+* A steady address in front of changing pods
+- Food
+- A new pod
+= Pods come and go, the name stays.
+? The readiness probe fails. Kubernetes…
+* Sends no traffic to that pod
+- Restarts it
+- Deletes the app
+= Restarting is what the liveness probe does.
+? A pod needs more memory than its limit. It's…
+* Killed and started again
+- Given more
+- Slowed down
+= For CPU it's slowed down, for memory it's killed.
+?? A small team asks whether they need Kubernetes. What do you say?
++ Probably not yet: it costs time to run | not yet, complex, overhead, time, learn, maintain
++ Yes with many services or special needs | many, services, scale, team, several, needs, managed
+= Probably not yet. With one app and two databases a managed service or a single server with containers is easier to run. It pays when there are many services, they must grow and shrink often, and somebody has time to look after it.
+@ medium ks-schedule | Where Does It Fit? | kubernetes, scheduling
+Write `place(pods, nodes)`: `pods` is a list of `(name, cpu, memory)` in order, `nodes` maps a name to `(cpu, memory)`. Put each pod on a node with enough of both left; choose the one with the most CPU left afterwards, ties by name. Return a dictionary from pod to node, or `"pending"`.
+def place(pods, nodes):
+    left = {n: list(r) for n, r in nodes.items()}
+    out = {}
+    for name, cpu, mem in pods:
+        fits = [n for n, (c, m) in left.items() if c >= cpu and m >= mem]
+        if not fits:
+            out[name] = "pending"
+            continue
+        best = min(fits, key=lambda n: (-(left[n][0] - cpu), n))
+        left[best][0] -= cpu
+        left[best][1] -= mem
+        out[name] = best
+    return out
+> place([("a", 2, 4), ("b", 2, 4), ("c", 3, 1)], {"n1": (4, 8), "n2": (4, 4)}) :: The third finds no place
+> place([("big", 1, 64)], {"n1": (16, 32)}) :: Enough CPU, too little memory
+--
+> place([], {"x": (1, 1)})
+> place([("p", 1, 1), ("q", 1, 1), ("r", 1, 6), ("s", 2, 2)], {"b": (3, 6), "a": (3, 4)})
+? Both must fit: CPU and memory. | Subtract after each placement.
+! Choosing by the free CPU before, not after: it's the same order here, but write down what you mean.
+@ hard ks-rollout | Never Fewer Than | kubernetes, updates
+A rolling update replaces `n` old pods with new ones. At most `extra` pods above `n` may exist, and at least `n - down` must be ready at any time. Work in rounds. In each round: first start as many new pods as allowed (total at most `n + extra`, new ones at most `n`); then stop as many old ones as allowed (ready pods must not fall below `n - down`; pods started in this round aren't ready yet); at the end of the round they get ready. Write `rounds(n, extra, down)`: a list of `[old, new]` after each round until old is 0; `[]` if `extra` and `down` are both 0.
+def rounds(n, extra, down):
+    if extra == down == 0:
+        return []
+    old, new, out = n, 0, []
+    while old:
+        start = min(n - new, n + extra - old - new)
+        stop = min(old, old + new - (n - down))
+        new += start
+        old -= stop
+        out.append([old, new])
+    return out
+> rounds(3, 1, 0) :: One more at a time
+> rounds(4, 0, 2) :: Without extra room, two may be missing
+--
+> rounds(1, 1, 0)
+> rounds(10, 3, 2)
+> rounds(5, 0, 0)
+? How many pods are ready at the start of the round? | Starting and stopping look at the same situation.
+! Counting pods as ready that have only just been started.
+# 5
+== Lab: Grow at noon, shrink at night
+You'll write an autoscaler and see why it must be slow to shrink.
+```run Remove the waiting time for shrinking. How often does the number change now?
+import math, random
+
+random.seed(2)
+load = [max(5, 60 + 55 * math.sin((h - 8) / 24 * 2 * math.pi) + random.gauss(0, 14)) for h in range(48)]
+def run(wait, target=0.6, each=10, least=2, most=30):
+    n, calm, changes, bad, cost = 3, 0, 0, 0, 0
+    for x in load:
+        busy = x / (n * each)
+        bad += busy > 1
+        want = min(most, max(least, math.ceil(n * busy / target)))
+        if want > n:
+            n, calm, changes = want, 0, changes + 1
+        elif want < n:
+            calm += 1
+            if calm > wait:
+                n, calm, changes = want, 0, changes + 1
+        else:
+            calm = 0
+        cost += n
+    return changes, bad, cost
+for name, wait in (("shrinks at once", 0), ("waits 3 hours", 3)):
+    print(f"{name:16} changes %2d, overloaded hours %d, machine hours %d" % run(wait))
+```
+1. A new copy needs 4 minutes to start. What does that mean for the target of 60%?
+2. Each evening at 7 the load doubles in a minute. What's better than reacting?
+3. What stops a bug from starting 500 machines?
+> Up quickly, down slowly, and with a ceiling.
+== Questions
+? Autoscaling by CPU is wrong if…
+* The work waits for something else, such as a queue or a GPU
+- It's hot
+- There are many users
+= Then scale by queue length or requests.
+? Scaling “to zero” saves money, but…
+* The first request waits for the start
+- It's forbidden
+- Data is lost
+= For a model of 10 GB that can be a minute.
+? A database is scaled harder than a web server because…
+* It holds state
+- It's older
+- It's written in C
+= Copies must agree on the data.
+?? A new version is live for 10% and looks fine. What do you compare before going on?
++ Errors, time and business numbers against the old one | errors, latency, conversion, compare, old, same time
++ Enough requests and also rare cases | enough, sample, rare, segments, time, hours, memory
+= I compare it with the old version in the same hours: errors, slow answers, memory, and a number that matters to the business, such as completed orders. I make sure that enough requests came, look at smaller groups such as old phones, and wait long enough to see slow leaks.
+@ easy as-desired | How Many Copies Now? | autoscaling, kubernetes
+Write `desired(now, busy, target, least, most)`: `ceil(now · busy / target)`, but no change if `busy / target` is within 10% of 1; then between `least` and `most`.
+import math
+
+def desired(now, busy, target, least, most):
+    ratio = busy / target
+    n = now if abs(ratio - 1) <= 0.1 + 1e-9 else math.ceil(now * ratio - 1e-9)
+    return min(most, max(least, n))
+> desired(4, 0.9, 0.6, 2, 10) :: Too busy
+> desired(4, 0.63, 0.6, 2, 10) :: Close enough
+--
+> desired(8, 0.05, 0.5, 2, 10)
+> desired(9, 1.5, 0.5, 1, 20)
+? The ratio says how far you are from the target. | A small gap isn't worth a change.
+! Reacting to every wobble.
+@ hard as-warm | Start Before They Come | autoscaling, planning
+`load[h]` is the expected work for hour `h`, one machine does `each`. A machine ordered in hour `h` works from hour `h + lead`; `start` machines run already. A machine can be stopped at the start of any hour, but once it's stopped it must be ordered again. Write `orders(load, each, lead, start)`: machines needed in hour `h` is `ceil(load/each)`. Keep exactly as many as needed whenever possible (stop the surplus). Return `[list of machines ordered in each hour, list of hours with too few]`: in hour `h` order what hour `h + lead` will need beyond those needed in hour `h + lead - 1` (or running at the start, for `h = 0`); nothing after the end. For the first `lead` hours only `start` machines (minus stopped ones) are there.
+import math
+
+def orders(load, each, lead, start):
+    need = [math.ceil(x / each) for x in load]
+    ordered, short, running = [0] * len(load), [], start
+    for h, n in enumerate(need):
+        if h >= lead:
+            ordered[h - lead] = max(0, n - running)
+            running = n
+        else:
+            if running < n:
+                short.append(h)
+            running = min(running, n)
+    return [ordered, short]
+> orders([10, 10, 50, 10], 10, 1, 1) :: Four are ordered one hour early
+> orders([30, 30, 30], 10, 2, 1) :: Too late for the first two hours
+--
+> orders([], 5, 1, 3)
+> orders([25, 5, 25, 60, 0, 10], 10, 1, 4)
+? What's needed later must be ordered now. | Follow how many are running from hour to hour.
+! Ordering when the rush is already there.
+# 6
+== Lab: From push to live
+A pipeline is a list of doors. You'll write one and find the slow door.
+```run Run lint, tests and types side by side. How long does a push take now? And which door is the longest?
+import time
+
+def lint(): return "TODO" not in code
+def tests(): return price(2) == 80
+def types(): return True
+def build(): return "image:" + version
+code, version = "def price(n): return n * 40", "a1b2c3"
+exec(code)
+jobs = [("lint", lint, 20, []), ("types", types, 35, []), ("tests", tests, 180, []), ("build", build, 90, ["lint", "types", "tests"]), ("deploy", lambda: True, 40, ["build"])]
+end, ok = {}, {}
+for name, f, seconds, needs in jobs:
+    if not all(ok.get(n) for n in needs):
+        ok[name] = False; print("skipped", name); continue
+    begin = max((end[n] for n in needs), default=max(end.values(), default=0))
+    ok[name], end[name] = bool(f()), begin + seconds
+    print(f"{'pass' if ok[name] else 'FAIL'} {name:7} from {begin:3} to {end[name]:3} s")
+print("a push takes", max(end.values()) // 60, "min", max(end.values()) % 60, "s")
+```
+1. Break the price. Which jobs still run?
+2. Three tests take 150 of the 180 seconds. What do you do?
+3. Which secrets does this pipeline have, and who could read them with a pull request?
+> Keep it under ten minutes, or people stop waiting for it.
+== Questions
+? A flaky test should be…
+* Repaired or set apart at once
+- Run until it passes
+- Ignored
+= Otherwise people learn to ignore red.
+? Caching in a pipeline is keyed by…
+* The hash of the lock file
+- The date
+- The author
+= New packages, new cache.
+? An action from a stranger in your workflow should be pinned to…
+* A commit hash
+- `main`
+- Nothing
+= A tag can be moved to other code.
+?? Who may deploy on Friday at 6 pm?
++ Anyone, if going back is quick and somebody watches | anyone, rollback, watch, monitor, automatic, safe, confidence
++ Otherwise nobody | nobody, wait, monday, weekend, risk, on call
+= Anyone, if deploys are small, checked, watched and can be taken back with one click, and someone is there to look for an hour. If that's not so, better wait until Monday, and use the time to make it so.
+@ easy gh-matrix | Which Combinations Run? | ci, github actions
+Write `matrix(axes, exclude, include)`: `axes` is a dictionary from name to values. Return all combinations as dictionaries in the order of the axes (the last axis changes fastest), without those that match an entry of `exclude` (all its fields equal), and then the ones in `include`.
+from itertools import product
+
+def matrix(axes, exclude, include):
+    all_ = [dict(zip(axes, v)) for v in product(*axes.values())] if axes else []
+    kept = [c for c in all_ if not any(all(c.get(k) == v for k, v in e.items()) for e in exclude)]
+    return kept + list(include)
+> matrix({"os": ["linux", "mac"], "py": [12, 13]}, [{"os": "mac", "py": 12}], []) :: Three of four
+> matrix({}, [], [{"os": "win"}]) :: Only the extra one
+--
+> matrix({"a": [1, 2]}, [{"a": 1}], [{"a": 9, "b": 0}])
+> matrix({"x": [1], "y": [2, 3], "z": [4, 5]}, [{"y": 3}], [])
+? `itertools.product` goes through all combinations. | An exclude with one field removes several.
+! Testing everything with everything: 5 × 4 × 3 is sixty jobs for each push.
+@ hard gh-affected | Test Only What Changed | ci, monorepo
+`packages` maps a package to `(folder, list of packages it uses)`. Write `affected(packages, files, everything)`: a changed file belongs to the package with the longest folder it lies in. If a changed file begins with one of `everything` (such as `"lock.yaml"`), all packages are affected. Otherwise return the changed packages and all that use them, directly or not. Return a list of groups that can be tested in this order, where the packages of one group don't use each other and all affected ones they use come in earlier groups; each group sorted.
+def affected(packages, files, everything):
+    if any(f.startswith(e) for f in files for e in everything):
+        hit = set(packages)
+    else:
+        hit = set()
+        for f in files:
+            own = [p for p, (folder, _) in packages.items() if f.startswith(folder + "/")]
+            if own:
+                hit.add(max(own, key=lambda p: len(packages[p][0])))
+        while True:
+            more = {p for p, (_, uses) in packages.items() if set(uses) & hit} - hit
+            if not more:
+                break
+            hit |= more
+    groups, done = [], set()
+    while done != hit:
+        ready = sorted(p for p in hit - done if not (set(packages[p][1]) & hit) - done)
+        groups.append(ready)
+        done |= set(ready)
+    return groups
+> affected({"shared": ("packages/shared", []), "api": ("apps/api", ["shared"]), "web": ("apps/web", ["shared"])}, ["packages/shared/src/x.ts"], ["lock"]) :: The base changed: all follow
+> affected({"shared": ("packages/shared", []), "web": ("apps/web", ["shared"])}, ["apps/web/a.ts", "README.md"], []) :: Only the web app
+--
+> affected({"a": ("a", [])}, ["b/x"], [])
+> affected({"a": ("p", []), "b": ("p/b", ["a"]), "c": ("c", ["b"]), "d": ("d", [])}, ["p/b/x"], [])
+> affected({"a": ("a", []), "b": ("b", ["a"])}, ["lock.yaml"], ["lock"])
+? Go from the changed ones to those that use them until nothing's added. | Then peel off group after group.
+! Forgetting users of users.
+# 7
+== Lab: Plan before you touch
+Infrastructure as code compares three things: what you wrote, what it remembers, what's really there.
+```run Someone changed the size by hand (real: 200). What does the plan say, and what's the danger?
+written = {"server": {"size": "small", "zone": "mumbai"}, "disk": {"gb": 100}, "bucket": {"public": False}}
+remembered = {"server": {"size": "small", "zone": "mumbai"}, "disk": {"gb": 50}, "old-db": {"gb": 20}}
+real = {"server": {"size": "small", "zone": "mumbai"}, "disk": {"gb": 50}, "old-db": {"gb": 20}}
+must_rebuild = {("server", "zone"), ("disk", "type")}
+for name in sorted(written.keys() | real.keys()):
+    want, have = written.get(name), real.get(name)
+    if have is None:
+        print(f"  + make    {name} {want}")
+    elif want is None:
+        print(f"  - DELETE  {name}" if name in remembered else f"  ? unknown {name}: not made by us")
+    else:
+        for k in want:
+            if want[k] != have.get(k):
+                print(f"  {'-/+ REBUILD' if (name, k) in must_rebuild else '~ change'}  {name}.{k}: {have.get(k)} -> {want[k]}")
+        if have != remembered.get(name):
+            print(f"  ! someone changed {name} by hand: {remembered.get(name)} -> {have}")
+```
+1. Change the server's zone. What happens to what's stored on it?
+2. How do you protect the old database from the line “DELETE”?
+3. Two people apply at the same time. What must the state have?
+> Read the plan like a contract. The word “destroy” deserves a minute.
+== Questions
+? The state file must be…
+* Stored centrally, locked and protected
+- In git
+- On your laptop
+= It can contain secrets, and two copies contradict each other.
+? “Drift” in infrastructure means…
+* Reality differs from the code
+- The servers move
+- Slow networks
+= Usually someone clicked something in a hurry.
+? A module is…
+* A reusable group of resources with inputs
+- A server
+- A bill
+= So test and production are built alike.
+?? Why write servers as code when clicking is quicker?
++ It can be repeated, reviewed and undone | repeat, review, undo, history, same, version, reproduce
++ Everyone sees what's there | see, know, documented, team, read, audit
+= The first time, clicking is quicker. But code can be read, reviewed and run again: for a second environment, after a disaster or by a new colleague. And I see who changed what and when, and can go back.
+@ easy tf-plan | What Would Happen? | terraform, planning
+Write `plan(want, have, rebuild)`: both map a resource to a dictionary of settings; `rebuild` is a list of settings that can't be changed in place. Return a dictionary from resource to `"create"`, `"delete"`, `"replace"` or `"update"`, sorted, without unchanged ones. Compare all settings that occur on either side.
+def plan(want, have, rebuild):
+    out = {}
+    for name in sorted({*want, *have}):
+        a, b = want.get(name), have.get(name)
+        if b is None:
+            out[name] = "create"
+        elif a is None:
+            out[name] = "delete"
+        else:
+            changed = {k for k in {*a, *b} if a.get(k) != b.get(k)}
+            if changed:
+                out[name] = "replace" if changed & set(rebuild) else "update"
+    return out
+> plan({"vm": {"size": "l", "zone": "b"}}, {"vm": {"size": "s", "zone": "a"}, "db": {}}, ["zone"]) :: One is rebuilt, one deleted
+> plan({"vm": {"size": "s"}}, {"vm": {"size": "s"}}, []) :: Nothing to do
+--
+> plan({}, {}, [])
+> plan({"a": {"x": 1}, "b": {"y": 2}}, {"b": {"y": 2, "z": 3}}, ["y"])
+? Look at names from both sides. | One change that needs a rebuild makes the whole a rebuild.
+! Overlooking a “replace”: for a disk it means empty.
+@ hard tf-state | Merge Two People's Work | terraform, state
+The state has a number that rises with each write. `log` is a list of `(person, "read")` or `(person, "write", {resource: value or None})`. A write is accepted only if the person's last read (or own accepted write) saw the present number; otherwise it's rejected, and the person must read again. `None` deletes. Write `replay(log)`: return `[final state sorted by name, final number, list of places in the log (from 0) that were rejected]`. The state begins empty with number 0; nobody has read yet.
+def replay(log):
+    state, number, seen, rejected = {}, 0, {}, []
+    for i, (who, kind, *rest) in enumerate(log):
+        if kind == "read":
+            seen[who] = number
+        elif seen.get(who) != number:
+            rejected.append(i)
+        else:
+            for name, value in rest[0].items():
+                if value is None:
+                    state.pop(name, None)
+                else:
+                    state[name] = value
+            number += 1
+            seen[who] = number
+    return [dict(sorted(state.items())), number, rejected]
+> replay([("asha", "read"), ("ravi", "read"), ("asha", "write", {"vm": 1}), ("ravi", "write", {"vm": 2})]) :: Ravi looked at an old state
+> replay([("asha", "write", {"vm": 1})]) :: Never read it
+--
+> replay([])
+> replay([("a", "read"), ("a", "write", {"x": 1, "y": 2}), ("a", "write", {"x": None}), ("b", "read"), ("b", "write", {"z": 3}), ("a", "write", {"q": 1})])
+? Remember for each person which number they saw. | An accepted write means they've seen the new state too.
+! Letting the last writer win: the first one's servers are then forgotten and cost money for ever.
+# 8
+== Lab: Numbers over time
+A counter only grows, and starts at 0 after a crash. You'll turn it into a rate and an alarm.
+```run Let the alarm ring only after three bad minutes in a row. Which of the two peaks still rings?
+import random
+
+random.seed(3)
+total = errors = 0
+samples = []
+for minute in range(30):
+    if minute == 12:
+        total = errors = 0                               # the server restarted
+    n = random.randint(280, 320)
+    total += n
+    errors += round(n * (0.09 if minute == 6 or 20 <= minute < 26 else 0.004))
+    samples.append((total, errors))
+def rate(values):
+    return [b - a if b >= a else b for a, b in zip(values, values[1:])]
+requests, failed = rate([s[0] for s in samples]), rate([s[1] for s in samples])
+for minute, (r, f) in enumerate(zip(requests, failed), 1):
+    share = f / r
+    if share > 0.02 or minute % 6 == 0:
+        print(f"minute {minute:2}: {r:4} requests, {share:5.1%} errors {'!' * int(share * 100)}")
+```
+1. What would `b - a` give at the restart without the special case?
+2. Which peak should wake somebody at night, and which should wait until morning?
+3. The average answer takes 90 ms. Why do you want the 99th percentile too?
+> Alarm on what users feel: errors and waiting. Look at CPU only to find out why.
+== Questions
+? The four golden signals are…
+* Latency, traffic, errors, saturation
+- CPU, RAM, disk, network
+- Red, green, blue, grey
+= They describe what users feel and how full the system is.
+? A label with the user's id on every metric is…
+* A bad idea: it makes millions of series
+- Helpful
+- Needed
+= Put ids into logs, not into metrics.
+? An SLO is…
+* A goal such as “99.9% of requests succeed in a month”
+- A contract with fines
+- A server
+= The contract with fines is the SLA.
+?? An alarm “CPU above 80%” rings every night during the backup. What do you do?
++ Nobody has to act, so it's a bad alarm | nobody, no action, useless, noise, fatigue, ignore
++ Alarm on errors or slow answers instead | errors, slow, latency, users, symptom, remove
+= Nobody needs to do anything, so the alarm teaches people to ignore alarms. I'd remove it and alarm on what users notice, such as slow answers or errors, and keep the CPU on a chart for finding causes.
+@ easy pm-rate | From a Counter to a Rate | monitoring, prometheus
+Write `rate(samples)`: `samples` is a list of `(second, counter)` in order. A counter that falls was restarted at 0. Return the growth over the whole time divided by the seconds, rounded to 3 digits; 0.0 for fewer than two samples.
+def rate(samples):
+    if len(samples) < 2:
+        return 0.0
+    grown = sum(b - a if b >= a else b for (_, a), (_, b) in zip(samples, samples[1:]))
+    return round(grown / (samples[-1][0] - samples[0][0]), 3)
+> rate([(0, 100), (60, 160)]) :: One a second
+> rate([(0, 100), (60, 160), (120, 30)]) :: It was restarted in between
+--
+> rate([(5, 9)])
+> rate([(0, 5), (10, 5), (20, 2), (40, 12)])
+? Look at neighbours. | After a restart, all of the new value is growth.
+! Last minus first: after a restart that's negative.
+@ hard pm-burn | Burning the Budget Too Fast | monitoring, slo
+You promise a share `goal` of good requests over 30 days. `errors[i]` is the share of bad requests in minute `i`. The burn rate of a window is its mean error share divided by `1 - goal`. Write `pages(errors, goal, rules)`: each rule is `(long minutes, short minutes, burn)`: it's on at minute `i` if both the last `long` and the last `short` minutes (up to and including `i`; both windows must be complete) burn at least `burn` times too fast. Return the list of `[minute, number of the rule]` at which a rule switches from off to on.
+def pages(errors, goal, rules):
+    out, on = [], [False] * len(rules)
+    total = [0]
+    for e in errors:
+        total.append(total[-1] + e)
+    for i in range(len(errors)):
+        for k, (long_, short, burn) in enumerate(rules):
+            now = i + 1 >= max(long_, short) and all(
+                (total[i + 1] - total[i + 1 - w]) / w / (1 - goal) >= burn - 1e-9 for w in (long_, short)
+            )
+            if now and not on[k]:
+                out.append([i, k])
+            on[k] = now
+    return out
+> pages([0, 0, 0.05, 0.05, 0.05, 0, 0], 0.99, [(3, 1, 3)]) :: It rings once and stops by itself
+> pages([0.02] * 5, 0.99, [(5, 2, 1.5), (3, 1, 10)]) :: Slow, but too fast for the budget
+--
+> pages([], 0.9, [(1, 1, 1)])
+> pages([0.1, 0, 0.1, 0, 0.1], 0.95, [(1, 1, 2), (2, 1, 1)])
+? Running sums give each window's mean at once. | The short window lets the alarm stop soon after the trouble ends.
+! Only a long window: the alarm then rings for an hour after all is well.
+# 9
+== Lab: Read the bill
+A cloud bill has forgotten things in it. You'll find three in a list.
+```run Which one change saves most? And which one carries a risk?
+bill = [("web server", "vm", 730, 6.5, 0.12), ("training GPU", "gpu", 730, 210, 0.06), ("old test server", "vm", 730, 13, 0.00), ("database", "db", 730, 28, 0.55),
+        ("disk nobody uses", "disk", 730, 0.9, None), ("data sent to the internet", "traffic", 1, 9400, None)]
+total = sum(h * p for _, _, h, p, _ in bill)
+print(f"₹{total:,.0f} a month")
+for name, kind, hours, price, busy in sorted(bill, key=lambda b: -b[2] * b[3]):
+    cost = hours * price
+    if busy == 0:
+        idea, save = "switch it off", cost
+    elif kind == "gpu" and busy < 0.3:
+        idea, save = "only when training", cost * (1 - busy * 1.2)
+    elif kind == "disk":
+        idea, save = "copy it, then delete it", cost
+    elif busy and busy > 0.4:
+        idea, save = "reserve it for a year", cost * 0.35
+    else:
+        idea, save = "smaller, or leave it", cost * 0.3
+    print(f"{name:27} ₹{cost:9,.0f}  {idea:24} saves ₹{save:9,.0f}")
+```
+1. Why do nobody's servers stay on for years? What would a tag “owner” change?
+2. Reserving for a year is cheaper. When is it a trap?
+3. Traffic out costs, traffic in is free. What does that do to your plans to leave?
+> Set an alarm on the bill before you start the first server.
+== Questions
+? Spot machines suit…
+* Work that can be interrupted and resumed
+- Databases
+- Payment services
+= Up to 90% cheaper, and gone within minutes.
+? “Serverless” means…
+* You pay for use and don't look after servers
+- There are no servers
+- It's free
+= Cheap for little use, dear for constant load.
+? Region and zone: two zones protect against…
+* The failure of one data centre
+- Wrong code
+- High prices
+= Two regions protect against more, at a higher price.
+?? The cloud bill doubled this month. How do you find out why?
++ Split by service, project and day | service, split, day, project, tag, compare, breakdown
++ Look for new, forgotten or growing things | new, forgotten, growth, traffic, idle, change, bug, loop
+= I'd compare both months by service, then by project and day, to see where and when it began. Usually it's one thing: a forgotten GPU, a loop that calls a paid API, or much more traffic out. Then I'd stop it and set an alarm for next time.
+@ easy cb-idle | Pay Only When It's Used | cost, cloud
+Write `saving(machines)`: every machine is `(name, price an hour, hours used a day, needed at once)`. If `needed at once` is False, it could run only while used (rounded up to whole hours). Return `[monthly saving for 30 days, rounded to a whole number, names by saving, largest first, ties by name]`, only names with a saving above 0.
+import math
+
+def saving(machines):
+    out = {}
+    for name, price, used, always in machines:
+        if not always:
+            save = price * (24 - math.ceil(used)) * 30
+            if save > 0:
+                out[name] = save
+    return [round(sum(out.values())), sorted(out, key=lambda n: (-out[n], n))]
+> saving([("gpu", 200, 3.5, False), ("web", 6, 5, True)]) :: The web server must stay
+> saving([("batch", 10, 24, False)]) :: Always busy
+--
+> saving([])
+> saving([("b", 1, 0, False), ("a", 1, 0, False), ("c", 9, 23.2, False)])
+? 24 hours minus the used ones. | A machine that waits for users can't be switched off.
+! Comparing prices an hour and forgetting the hours.
+@ hard cb-reserve | How Much Should You Reserve? | cost, optimisation
+`need[h]` is how many machines run in hour `h`. A reserved one costs `cheap` in each hour, used or not; an extra one costs `dear` for each hour used. Write `reserve(need, cheap, dear)`: the number `r` with the lowest total cost, and that cost: `[r, cost]`, rounded to 2 digits; ties for the smaller `r`.
+def reserve(need, cheap, dear):
+    best = None
+    for r in range(max(need, default=0) + 1):
+        cost = round(sum(r * cheap + max(0, n - r) * dear for n in need), 2)
+        if best is None or cost < best[1]:
+            best = [r, cost]
+    return best
+> reserve([2, 2, 2, 10], 6, 10) :: Only what's always needed
+> reserve([1, 0, 0, 0], 6, 10) :: Better to rent by the hour
+--
+> reserve([], 1, 2)
+> reserve([5, 6, 7, 8, 3, 3, 9, 9], 4, 10)
+? A reserved machine pays if it's used in more than cheap/dear of the hours. | Trying all numbers is easy and safe.
+! Reserving for the peak.
+# 10
+== Lab: What happens when you type an address
+You'll follow a request through DNS, a firewall and a load balancer, and block the wrong ones.
+```run Open port 22 only for your office (203.0.113.0/24). Who can still get in?
+import ipaddress
+
+dns = {"shop.example.in": "lb.example.in", "lb.example.in": "198.51.100.7"}
+def look_up(name):
+    steps = [name]
+    while name in dns:
+        name = dns[name]; steps.append(name)
+    return steps
+rules = [("allow", "0.0.0.0/0", 443), ("deny", "10.6.0.0/16", 5432), ("allow", "10.0.0.0/8", 5432), ("allow", "0.0.0.0/0", 22)]
+def firewall(source, port):
+    for what, net, p in rules:
+        if p == port and ipaddress.ip_address(source) in ipaddress.ip_network(net):
+            return what
+    return "deny"
+print(" -> ".join(look_up("shop.example.in")))
+for who, source, port in (("a customer", "49.36.1.2", 443), ("our web server", "10.1.0.4", 5432), ("the test network", "10.6.3.3", 5432), ("a stranger", "185.220.1.1", 5432), ("a stranger", "185.220.1.1", 22)):
+    print(f"{who:17} {source:13} port {port:5} {firewall(source, port)}")
+```
+1. The order of the rules matters. Swap the two for port 5432 and explain.
+2. What does TLS add between the browser and the load balancer?
+3. Which two doors do attackers try first on a new server?
+> Closed by default, open what's needed, and write down why.
+== Questions
+? `/24` in 10.1.2.0/24 leaves how many addresses?
+* 256
+- 24
+- 65,536
+= 32 − 24 = 8 bits, so 2⁸.
+? A database should be reachable from…
+* The servers that need it, never from the internet
+- Everywhere, with a password
+- Your phone
+= Strangers scan the whole internet all day.
+? “Least privilege” means…
+* Each program may do only what it needs
+- Few users
+- Weak passwords
+= Then a stolen key opens one door, not all.
+?? You find an access key in a public repository. What now, in which order?
++ Make it useless at once | revoke, disable, rotate, delete the key, invalidate, block
++ See what was done with it, then prevent it | log, check, used, audit, prevent, scan, secret store
+= First I revoke the key, at once, before I clean anything. Then I look in the logs at what was done with it since it became public. After that I replace it properly, remove it from the code, and add a check that stops keys before they're committed.
+@ easy nw-subnet | Which Network Is It In? | networks, addresses
+Write `network(address, prefix)`: return `[first address of its network, last address, number of addresses]` for an IPv4 address such as `"10.1.2.77"` and a prefix such as 26. Work with whole numbers of 32 bits.
+def network(address, prefix):
+    n = 0
+    for part in address.split("."):
+        n = n * 256 + int(part)
+    size = 2 ** (32 - prefix)
+    first = n // size * size
+    text = lambda v: ".".join(str(v >> s & 255) for s in (24, 16, 8, 0))
+    return [text(first), text(first + size - 1), size]
+> network("10.1.2.77", 26) :: 64 addresses
+> network("192.168.0.1", 32) :: Only itself
+--
+> network("172.16.99.5", 12)
+> network("8.8.8.8", 0)
+? Turn the address into one large number. | Rounding down to a multiple of the size gives the first.
+! Cutting the text at the dots: a /26 ends in the middle of the last part.
+@ medium nw-firewall | First Rule That Fits | security, firewall
+Write `decide(rules, packets)`: `rules` is a list of `(action, network, low port, high port)` such as `("allow", "10.0.0.0/8", 443, 443)`; the first that fits decides, and if none does it's `"deny"`. `packets` is a list of `(address, port)`. Return `[list of decisions, places of rules that never decided]`.
+import ipaddress
+
+def decide(rules, packets):
+    nets = [ipaddress.ip_network(r[1]) for r in rules]
+    out, used = [], set()
+    for address, port in packets:
+        ip = ipaddress.ip_address(address)
+        for i, (action, _, low, high) in enumerate(rules):
+            if low <= port <= high and ip in nets[i]:
+                out.append(action)
+                used.add(i)
+                break
+        else:
+            out.append("deny")
+    return [out, [i for i in range(len(rules)) if i not in used]]
+> decide([("deny", "10.6.0.0/16", 0, 65535), ("allow", "10.0.0.0/8", 5432, 5432)], [("10.6.1.1", 5432), ("10.1.1.1", 5432), ("8.8.8.8", 80)]) :: Order matters
+> decide([], [("1.1.1.1", 80)]) :: Closed by default
+--
+> decide([("allow", "0.0.0.0/0", 443, 443), ("deny", "49.0.0.0/8", 443, 443)], [("49.1.1.1", 443)])
+> decide([("allow", "192.168.1.0/24", 20, 25)], [("192.168.1.9", 22), ("192.168.2.9", 22), ("192.168.1.9", 26)])
+? The `else` of a `for` runs when nothing fitted. | A rule that never decides may stand behind a wider one.
+! Going on after the first match, so the last rule wins.

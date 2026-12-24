@@ -267,7 +267,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Cloud, Docker and DevOps for AI",
     blurb:
       "Containers, Kubernetes, CI/CD, monitoring and the cloud, taught for people who ship models.",
-    hours: 9,
+    hours: 20,
     needs: ["dev_tools"],
     tracks: ["ai_ml"],
     elective: true,
@@ -275,7 +275,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   dl_ops: {
     title: "Deep Learning Ops",
     blurb: "GPU memory, multi-GPU training, quantisation and fast serving for big models.",
-    hours: 8,
+    hours: 20,
     needs: ["dl", "mlops"],
     tracks: ["ai_ml"],
     elective: true,

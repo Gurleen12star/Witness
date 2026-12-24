@@ -1,0 +1,776 @@
+# 2
+== Lab: Where does the memory go?
+A model of 200 MB fills a card of 16 GB. You'll find out how.
+```run Use checkpointing: keep the activations of every fourth layer only. What do you save, and what does it cost?
+layers, width, length, batch = 12, 768, 512, 32
+params = layers * (12 * width**2) + 50_000 * width
+GB = 1e9
+parts = {
+    "weights": params * 4,
+    "gradients": params * 4,
+    "Adam's two averages": params * 8,
+    "activations": layers * batch * length * width * 4 * 14,           # about 14 tensors of this size in each layer
+    "attention tables": layers * batch * 12 * length**2 * 4,
+}
+for name, b in parts.items():
+    print(f"{name:21} {b / GB:6.2f} GB {'█' * int(b / GB * 4)}")
+print(f"{'together':21} {sum(parts.values()) / GB:6.2f} GB")
+fixed = sum(list(parts.values())[:3])
+each = sum(list(parts.values())[3:]) / batch
+print("largest batch on 16 GB:", int((16 * GB * 0.92 - fixed) // each))
+```
+1. Which part grows with the batch, which with the square of the length?
+2. For just using the model, which parts remain?
+3. Your card is full at batch 8 and you want 32. Name two ways.
+> Do this sum before you rent a card. It's never exact, and nearly always good enough.
+== Questions
+? Gradient accumulation gives…
+* A large effective batch in small pieces
+- Faster training
+- Smaller weights
+= Four steps of 8 act like one of 32.
+? Checkpointing activations trades…
+* Memory for extra computing
+- Quality for speed
+- Nothing
+= About a third more time for much less memory.
+? “CUDA out of memory” after an hour of stable training is often…
+* A list that keeps tensors with their graph
+- Dust
+- Too small a model
+= Use `.item()` or `.detach()` when you keep values.
+?? How do you make a model fit that needs 30 GB when you have 24?
++ Fewer bits, smaller batch, checkpointing | precision, bf16, 8 bit, batch, checkpoint, accumulate, shorter
++ Check first what really takes the room | measure, profile, which, where, activations, optimizer
+= First I'd see what takes the room. If it's activations: smaller batches with accumulation, half precision or checkpointing. If it's the optimizer: a lighter one. If it's the weights themselves: LoRA on frozen weights with few bits, or several cards.
+@ medium mm-train | How Much for Training? | memory, training
+Write `training_gb(params, bytes_, optimizer, activations, batch, extra)`: weights and gradients take `params · bytes_` each; the optimizer keeps `optimizer` numbers of 4 bytes for each weight; activations take `activations` bytes for each example. Add a share `extra` on top of everything. Return GB (1e9), rounded to 2 digits, and the largest batch (whole number, at least 0) that fits on a card of 24 GB: `[gb, batch]`.
+def training_gb(params, bytes_, optimizer, activations, batch, extra):
+    fixed = params * (2 * bytes_ + 4 * optimizer)
+    total = (fixed + activations * batch) * (1 + extra)
+    room = 24e9 / (1 + extra) - fixed
+    return [round(total / 1e9, 2), max(0, int(room // activations))]
+> training_gb(1e9, 2, 2, 5e8, 8, 0.1) :: A billion weights with Adam
+> training_gb(7e9, 2, 2, 5e8, 1, 0.1) :: Seven billion don't fit
+--
+> training_gb(1e8, 4, 0, 1e8, 16, 0)
+> training_gb(3e9, 2, 2, 1e9, 1, 0.0)
+? Fixed parts and parts for each example. | Turn the sum round for the batch.
+! Forgetting the optimizer, which often takes more than the weights.
+@ hard mm-checkpoint | Which Layers to Keep? | memory, checkpointing
+`sizes` is the memory of each layer's activation, in order. With checkpointing you keep some and recompute the others. Split the layers into stretches; only the last activation of each stretch is kept. On the way back, a stretch is recomputed and needs all its activations at once. The peak is the sum of the kept ones plus the largest sum of the not-kept ones inside a single stretch. Write `best_split(sizes, stretches)`: the smallest peak with at most `stretches` stretches, and the sizes of the stretches: `[peak, lengths]`; ties: fewer stretches, then the lexicographically smallest list of lengths. At most 12 layers.
+from itertools import combinations
+
+def best_split(sizes, stretches):
+    n, best = len(sizes), None
+    for k in range(1, min(stretches, n) + 1):
+        for cuts in combinations(range(1, n), k - 1):
+            edges = [0, *cuts, n]
+            parts = [sizes[a:b] for a, b in zip(edges, edges[1:])]
+            peak = sum(p[-1] for p in parts) + max(sum(p[:-1]) for p in parts)
+            key = (peak, k, [len(p) for p in parts])
+            if best is None or key < best:
+                best = key
+    return [best[0], best[2]]
+> best_split([1] * 9, 9) :: Three times three
+> best_split([5, 1, 5, 1], 4) :: Keep the small ones
+--
+> best_split([7], 3)
+> best_split([4, 2, 9, 3, 3, 8, 1, 6], 3)
+? Each split is a choice of places to cut. | Kept: the last of each stretch. Recomputed: the rest of the largest one.
+! Keeping every second layer blindly, also the largest ones.
+# 3
+== Lab: When numbers fall off the edge
+Half precision is quick, and small gradients become zero. You'll rescue them.
+```run Take the scale up to 1e8. What happens at the other edge?
+import numpy as np
+
+true = np.array([3e-2, 2e-5, 4e-8, 6e-9])
+print("16 bits hold sizes from about 6e-8 to 65504")
+print("as they are:   ", np.float16(true))
+scale = 2.0**15
+saved = np.float16(true * scale).astype(np.float64) / scale
+print("with a scale:  ", saved)
+print("lost without:", int((np.float16(true) == 0).sum()), " lost with:", int((saved == 0).sum()))
+print("too large:", np.float16(true * 1e7))
+total = np.float16(0)
+for _ in range(5000):
+    total += np.float16(0.01)
+print("5000 x 0.01 in 16 bits:", total, " (should be 50)")
+```
+1. Why does the sum stop growing? Which numbers must therefore stay in 32 bits?
+2. bf16 has the range of 32 bits and fewer digits. Which of the two troubles above disappears?
+3. What does the scaler do when it meets an infinite gradient?
+> On new cards take bf16 and forget the scaler. On old ones you need it.
+== Questions
+? In mixed precision, the loss and the sums are kept in…
+* 32 bits
+- 16 bits
+- 8 bits
+= Many small additions need the digits.
+? Matrix products in 16 bits are faster mainly because…
+* More numbers fit through the memory and the units at once
+- They're rounder
+- The loss is smaller
+= Often two to three times.
+? Loss is `nan` only with fp16. You try first…
+* bf16, or a smaller scale
+- A larger rate
+- More data
+= Then look for divisions and logarithms.
+?? What does a loss scaler do, in plain words?
++ Makes the loss larger so small slopes survive | larger, multiply, small, survive, underflow, zero
++ Divides again before the step, and skips bad steps | divide, unscale, back, skip, inf, lower
+= It multiplies the loss by a large number, so that small gradients don't become zero in 16 bits. Before the weights are changed, the gradients are divided by the same number. If something became infinite, it skips that step and uses a smaller number.
+@ easy mp-round | What's Left in Few Digits? | precision, floats
+Write `keep_bits(x, bits)`: round `x` to `bits` binary digits after the leading one: write `x = m · 2^e` with `1 <= |m| < 2`, round `m · 2^bits` to the nearest whole number (ties to even, as Python's `round` does), and put it together again. 0 stays 0. bf16 has 7 such bits, fp16 has 10.
+import math
+
+def keep_bits(x, bits):
+    if x == 0:
+        return 0.0
+    e = math.floor(math.log2(abs(x)))
+    return round(x / 2.0**e * 2**bits) / 2**bits * 2.0**e
+> keep_bits(3.14159, 7) :: Pi in bf16
+> keep_bits(257, 7) :: One more than 256 is lost
+--
+> keep_bits(0, 7)
+> keep_bits(-0.1, 3)
+> keep_bits(1000.5, 10)
+? The exponent is the whole part of the binary logarithm. | Large numbers have large gaps between them.
+! Rounding to decimal digits instead of binary ones.
+@ hard mp-scaler | Write the Scaler | precision, training
+`grads` is a list of gradient sizes, one for each step. A step overflows if `gradient · scale > 65504`. Then it's skipped and the scale is halved. After `grow` good steps in a row the scale doubles (and counting starts again). A good step loses its gradient (counts as “lost”) if `gradient · scale < 6e-8` and the gradient isn't 0. Write `scaler(grads, scale, grow)`: return `[final scale, places of skipped steps, places of lost ones]`.
+def scaler(grads, scale, grow):
+    skipped, lost, good = [], [], 0
+    for i, g in enumerate(grads):
+        if g * scale > 65504:
+            skipped.append(i)
+            scale /= 2
+            good = 0
+            continue
+        if g and g * scale < 6e-8:
+            lost.append(i)
+        good += 1
+        if good == grow:
+            scale *= 2
+            good = 0
+    return [scale, skipped, lost]
+> scaler([1, 1, 1, 1], 32768, 2) :: It grows, overflows and comes back
+> scaler([1e-12, 0], 1, 9) :: Too small to be seen
+--
+> scaler([], 8, 1)
+> scaler([100, 100, 100, 1e-14, 5, 5, 5], 1024, 3)
+? Overflow first, then the rest. | A skipped step breaks the row of good ones.
+! Taking the step with infinite gradients and wondering about `nan`.
+# 4
+== Lab: The hungry GPU
+The card waits while pictures are read. You'll feed it with helpers and a queue.
+```run Reading takes 40 ms now. How many helpers do you need until the card is busy?
+def run(helpers, read=20, work=30, ahead=2, batches=200):
+    """Milliseconds until all batches are done; each helper reads one batch at a time."""
+    free, ready, gpu, waited = [0] * max(1, helpers), [], 0, 0
+    for b in range(batches):
+        if helpers == 0:
+            gpu += read + work; waited += read; continue
+        i = free.index(min(free))
+        may = ready[b - helpers * ahead] if b >= helpers * ahead else 0       # the queue is full until then
+        done = max(free[i], may) + read * 3
+        free[i] = done
+        begin = max(gpu, done)
+        waited += begin - gpu
+        gpu = begin + work
+        ready.append(begin)
+    return gpu, waited
+for helpers in (0, 1, 2, 4):
+    total, waited = run(helpers)
+    print(f"{helpers} helpers: {total / 1000:5.1f} s, card waits {waited / total:4.0%} of the time")
+```
+1. Helpers read three times slower here than the main program. Still they win. Why?
+2. More helpers don't help beyond some number. What limits you then?
+3. A million small files on a network drive: what would you do before training?
+> First measure if the card is waiting. Only then add helpers.
+== Questions
+? GPU use shows 35%. The first thing to check is…
+* Whether it waits for data
+- The colour of the case
+- The loss
+= Time the loop with a fake, ready batch and compare.
+? `pin_memory=True` speeds up…
+* Copying from normal memory to the card
+- Reading from disk
+- The model
+= Together with `non_blocking=True`.
+? Packing pictures into large archives (shards) helps since…
+* Reading one large file is far quicker than opening thousands
+- They get smaller
+- It's prettier
+= Especially on network drives.
+?? How do you find out whether data loading is the bottleneck?
++ Time it with a ready-made batch | fake, same batch, synthetic, constant, without loading, compare
++ Look at the use of card and processor | use, utilisation, cpu, gpu, idle, profile, wait
+= I'd train a few hundred steps on one batch that stays in memory. If that's much quicker, loading is the brake. Then I'd watch the use of card and processor, and see which step takes the time: reading, decoding or changing the pictures.
+@ medium ld-shuffle | Shuffle What Doesn't Fit | data loading, shuffling
+Write `shuffled(items, size, picks)`: keep a buffer of `size` items. Fill it with the first ones. Then for each further item take the next number from `picks` (`p % size`), give out the item at that place and put the new one there. At the end give out what's left: again and again the item at place `p % (items left)` (remove it), with the next numbers. Return the order.
+def shuffled(items, size, picks):
+    picks, buffer, out = iter(picks), [], []
+    for x in items:
+        if len(buffer) < size:
+            buffer.append(x)
+            continue
+        p = next(picks) % size
+        out.append(buffer[p])
+        buffer[p] = x
+    while buffer:
+        out.append(buffer.pop(next(picks) % len(buffer)))
+    return out
+> shuffled([1, 2, 3, 4], 2, [0, 1, 1, 0]) :: Two at a time in the buffer
+> shuffled([1, 2, 3], 1, [5, 6, 7]) :: A buffer of one doesn't shuffle
+--
+> shuffled([], 3, [])
+> shuffled(list("abcdefg"), 3, [2, 0, 7, 1, 4, 3, 0])
+? The new item takes the place of the one given out. | At the end the buffer gets smaller and smaller.
+! A small buffer with sorted data: a batch then still holds one class only.
+@ hard ld-shards | Divide Shards Among Workers | data loading, distributed
+Several machines (`ranks`) with `workers` each read shards. Write `assign(shards, ranks, workers, epoch)`: `shards` is a list of `(name, samples)`. Sort by the CRC-32 of `f"{epoch}:{name}"` (ties by name). Give shard `i` to rank `i % ranks`; within a rank, its `j`-th shard goes to worker `j % workers`. Every rank must give the same number of samples: the smallest sum over the ranks. Return `[table[rank][worker] = list of names, samples for each rank, samples left out in all]`.
+import zlib
+
+def assign(shards, ranks, workers, epoch):
+    order = sorted(shards, key=lambda s: (zlib.crc32(f"{epoch}:{s[0]}".encode()), s[0]))
+    table = [[[] for _ in range(workers)] for _ in range(ranks)]
+    total = [0] * ranks
+    for i, (name, n) in enumerate(order):
+        rank, j = i % ranks, i // ranks
+        table[rank][j % workers].append(name)
+        total[rank] += n
+    each = min(total)
+    return [table, each, sum(total) - each * ranks]
+> assign([("s1", 100), ("s2", 100), ("s3", 100)], 2, 1, 0) :: Three shards for two ranks: one is too many
+> assign([("a", 5)], 1, 2, 3) :: One worker has nothing to do
+--
+> assign([(f"s{i}", 10 + i) for i in range(8)], 2, 2, 1)
+> assign([], 2, 1, 0)
+? The number of the epoch in the text makes a new order each time. | All ranks must stop together, or some wait for ever.
+! Letting each rank run until its shards are empty: the last one hangs.
+# 5
+== Lab: Four cards, one model
+Each card works on its own part, then they add up their slopes. You'll see that the result is the same.
+```run Give card 3 twice as much time for each step. How quick are the four together now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(0, 1, (64, 5)), rng.normal(0, 1, 64)
+w = np.zeros(5)
+slope = lambda X, y: 2 * X.T @ (X @ w - y) / len(y)
+alone = slope(X, y)
+parts = [slope(X[i::4], y[i::4]) for i in range(4)]
+print("same slope:", np.allclose(alone, np.mean(parts, axis=0)))
+
+def step(cards, work=400, weights=25e6, wire=10e9):
+    talk = 0 if cards == 1 else 2 * (cards - 1) / cards * weights * 4 * 8 / wire * 1000
+    return work / cards + talk
+for cards in (1, 2, 4, 8, 32):
+    t = step(cards)
+    print(f"{cards:2} cards: {t:6.1f} ms for a step, {step(1) / t:5.1f} times as fast, {step(1) / t / cards:4.0%} of what's possible")
+```
+1. Where does the time go with 32 cards? Which two numbers would you change?
+2. The batch for each card stays the same: is that the same training? What about the learning rate?
+3. A model doesn't fit on one card. Which two ways of cutting it are there?
+> Before you buy eight cards, make one card busy.
+== Questions
+? DDP keeps the copies equal because…
+* All start equal and apply the same averaged slopes
+- One card sends its weights each step
+- By luck
+= So after each step the weights agree.
+? Pipeline and tensor parallelism cut…
+* The model by layers, or inside each layer
+- The data
+- The labels
+= Data parallelism cuts the batch.
+? FSDP / ZeRO saves memory by…
+* Giving each card only a part of weights, slopes and optimizer
+- Deleting layers
+- Fewer epochs
+= They're fetched when needed.
+?? Training on 8 cards is only 3 times as fast. What do you look at?
++ Talking between cards or waiting for data | communication, network, talk, data, loading, wait, slowest
++ Batch for each card and the slowest card | batch, small, larger, straggler, slow card, balance
+= Whether the cards spend their time talking: small batches on each card with a slow connection do that. Then whether all wait for data or for one slow card. Larger batches for each card, a faster connection or talking less often usually help.
+@ easy ddp-speed | How Much Faster Really? | distributed, scaling
+Write `speedup(serial, parallel, talk, cards)`: one step takes `serial` ms that can't be divided and `parallel` ms that can; with more than one card, `talk` ms are added. Return `[times as fast as one card, efficiency = that / cards]`, rounded to 2 digits.
+def speedup(serial, parallel, talk, cards):
+    now = serial + parallel / cards + (talk if cards > 1 else 0)
+    s = (serial + parallel) / now
+    return [round(s, 2), round(s / cards, 2)]
+> speedup(10, 390, 20, 8) :: Not eight times
+> speedup(10, 390, 20, 1) :: One card talks to nobody
+--
+> speedup(0, 100, 0, 4)
+> speedup(50, 50, 5, 100)
+? Work out the time of a step first. | What can't be divided limits everything (Amdahl).
+! Expecting 32 cards to be 32 times as fast.
+@ medium ddp-ring | Around the Ring | distributed, all-reduce
+Cards stand in a ring and each has a list of `n` numbers, with `n` the number of cards. Write `ring(rows)`: in the first phase there are `n - 1` rounds; in round `r` (from 0) card `i` sends its number at place `(i - r) % n` to card `(i + 1) % n`, which adds it to its own (all send at the same time). Return `[rows after the first phase, sum of every place]`. After it, card `i` holds the full sum at place `(i + 1) % n`.
+def ring(rows):
+    n = len(rows)
+    now = [list(r) for r in rows]
+    for r in range(n - 1):
+        sent = [((i + 1) % n, (i - r) % n, now[i][(i - r) % n]) for i in range(n)]
+        for to, place, value in sent:
+            now[to][place] += value
+    return [now, [now[(p - 1) % n][p] for p in range(n)]]
+> ring([[1, 2], [10, 20]]) :: Two cards, one round
+> ring([[1, 0, 0], [0, 1, 0], [0, 0, 1]]) :: Every place adds up to 1
+--
+> ring([[7]])
+> ring([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]])
+? Collect all that's sent first, then add. | So nobody sends a number that was changed in the same round.
+! Sending everything to card 0: its connection then becomes the bottleneck.
+# 6
+== Lab: Save, and really go on
+Training stops at step 700. You'll find out what must be saved, so that it goes on as if nothing had happened.
+```run Save only the weights. Compare the end result with the uninterrupted run.
+import copy
+import numpy as np
+
+rng0 = np.random.default_rng(5)
+X = rng0.normal(0, 1, (500, 4)); y = X @ [1, -2, 0.5, 3] + rng0.normal(0, 0.1, 500)
+def start():
+    return {"w": np.zeros(4), "m": np.zeros(4), "step": 0, "rng": np.random.default_rng(1).bit_generator.state}
+def train(state, until):
+    s = copy.deepcopy(state)
+    rng = np.random.default_rng(); rng.bit_generator.state = s["rng"]
+    while s["step"] < until:
+        rows = rng.integers(500, size=8)
+        g = 2 * X[rows].T @ (X[rows] @ s["w"] - y[rows]) / 8
+        s["m"] = 0.9 * s["m"] + g
+        s["w"] = s["w"] - 0.004 * 0.999 ** s["step"] * s["m"]
+        s["step"] += 1
+    s["rng"] = rng.bit_generator.state
+    return s
+whole = train(start(), 1000)["w"]
+saved = train(start(), 700)
+print("everything saved:", np.abs(train(saved, 1000)["w"] - whole).max())
+print("without momentum:", np.abs(train({**saved, "m": np.zeros(4)}, 1000)["w"] - whole).max().round(6))
+```
+1. List everything a checkpoint needs. What's forgotten most often?
+2. The power fails while a checkpoint is written. How do you make sure an old good one is left?
+3. How many checkpoints do you keep, and which?
+> Test the restart on the first day, not on the day of the crash.
+== Questions
+? A checkpoint is written safely by…
+* Writing to a new file and renaming it at the end
+- Overwriting the old one
+- Hoping
+= Renaming happens at once or not at all.
+? Saving too often costs time, too seldom costs…
+* Lost work after a crash
+- Disk
+- Nothing
+= The best gap grows with the root of both numbers.
+? On 1,000 cards, failures are…
+* Daily business
+- Impossible
+- Always software
+= So restarting must be automatic.
+?? Your spot machine gives two minutes' notice before it's taken away. How do you use them?
++ Catch the signal, save at once, stop cleanly | signal, save, checkpoint, catch, stop, clean
++ Store it elsewhere, restart by itself | remote, bucket, elsewhere, restart, automatic, resume, other
+= The program listens for the signal, finishes the present step, saves everything to storage that survives the machine, and stops. A watcher then starts a new machine, which looks for the latest complete checkpoint and goes on.
+@ medium ck-keep | Which Ones Stay? | checkpoints, storage
+Write `keep(steps, latest, every, scores, best)`: `steps` is the sorted list of saved steps. Keep the last `latest`, all that are divisible by `every`, and the `best` ones with the highest score in `scores` (a dictionary; steps without a score can't be best; ties go to the later step). Return the sorted list of steps to delete.
+def keep(steps, latest, every, scores, best):
+    stay = set(steps[len(steps) - latest:] if latest else [])
+    stay |= {s for s in steps if s % every == 0}
+    known = [s for s in steps if s in scores]
+    stay |= set(sorted(known, key=lambda s: (-scores[s], -s))[:best])
+    return [s for s in steps if s not in stay]
+> keep([100, 200, 300, 400, 500], 1, 1000, {200: 0.9, 300: 0.7}, 1) :: The last and the best
+> keep([100, 200], 5, 100, {}, 2) :: Nothing to delete
+--
+> keep([], 2, 10, {}, 1)
+> keep([10, 20, 25, 30, 35, 40, 45], 2, 20, {10: 1, 25: 1, 30: 0}, 1)
+? Collect what stays, delete the rest. | `steps[-0:]` is the whole list: be careful.
+! Deleting the best one because it's old.
+@ hard ck-optimal | How Often, With Failures? | checkpoints, simulation
+A job needs `work` minutes. Every `gap` minutes of work it saves, which takes `save` minutes (not after the last bit). Failures happen at the clock times in `fails` (sorted); then everything since the last finished save is lost, and restarting takes `restart` minutes; failures while restarting are ignored. Write `total(work, gap, save, fails, restart)`: the clock time at the end.
+def total(work, gap, save, fails, restart):
+    now = done = 0
+    fails = list(fails)
+    while done < work:
+        piece = min(gap, work - done)
+        last = done + piece >= work
+        end = now + piece + (0 if last else save)
+        while fails and fails[0] < now:
+            fails.pop(0)
+        if fails and fails[0] < end:
+            now = fails.pop(0) + restart
+        else:
+            now = end
+            done += piece
+    return now
+> total(100, 50, 2, [60], 5) :: Eight minutes of work are lost
+> total(100, 100, 2, [99], 5) :: Never saved: all over again
+--
+> total(30, 10, 1, [], 9)
+> total(60, 20, 1, [10, 12, 40, 41], 3)
+> total(0, 5, 1, [], 1)
+? Go from save to save. | A failure during a save loses that piece too.
+! Counting the save as finished though the failure came in the middle of it.
+# 7
+== Lab: A student who's quicker
+A small model learns from a large one's shares, not only from labels. You'll see what that brings.
+```run Set the temperature to 1. What does the student learn less of now?
+import numpy as np
+
+rng = np.random.default_rng(0)
+centres = np.array([[0, 0], [1.6, 0.3], [6, 5]])              # classes 0 and 1 are alike, 2 is far away
+def data(n):
+    y = rng.integers(0, 3, n); return centres[y] + rng.normal(0, 1, (n, 2)), y
+soft = lambda s: np.exp(s - s.max(1, keepdims=True)) / np.exp(s - s.max(1, keepdims=True)).sum(1, keepdims=True)
+teacher = lambda X: -0.5 * ((X[:, None] - centres) ** 2).sum(-1)
+def train(targets, X, steps=800):
+    A, W = np.c_[X, np.ones(len(X))], np.zeros((3, 3))
+    for _ in range(steps):
+        W -= 0.05 * A.T @ (soft(A @ W) - targets) / len(X)
+    return W
+test_X, test_y = data(4000)
+score = lambda W: np.mean((np.c_[test_X, np.ones(4000)] @ W).argmax(1) == test_y)
+from_labels, from_teacher = [], []
+for _ in range(20):
+    X, y = data(15)
+    T = 2.0
+    from_labels.append(score(train(np.eye(3)[y], X)))
+    from_teacher.append(score(train(soft(teacher(X) / T), X)))
+print(f"teacher {np.mean(teacher(test_X).argmax(1) == test_y):.1%}, student from 15 labels {np.mean(from_labels):.1%}, from 15 shares of the teacher {np.mean(from_teacher):.1%}")
+print("a label says", np.eye(3)[y][0], " the teacher says", soft(teacher(X) / T)[0].round(2))
+```
+1. What does “70% cat, 28% lynx, 2% car” tell that “cat” doesn't?
+2. The teacher is wrong in 3% of the cases. Does the student learn that too?
+3. Which one first for a phone: distillation or fewer bits?
+> Measure what the user feels: speed on the phone, quality on their data.
+== Questions
+? Post-training quantisation needs…
+* A few hundred typical examples to set the ranges
+- New labels
+- A new model
+= They show how large the activations get.
+? Quantisation-aware training is worth it when…
+* Simple rounding costs too much quality
+- Always
+- Never
+= It trains with the rounding already in place.
+? GPTQ and AWQ are ways to…
+* Store language models with about 4 bits and little loss
+- Train faster
+- Clean data
+= They look at which weights matter most.
+?? Your quantised model has the same accuracy, but users complain. What may be wrong?
++ Certain groups or rare cases got worse | rare, group, class, segment, long, language, specific
++ Its chances or its speed on real devices | confidence, calibration, chances, slower, device, unsupported, operator
+= The average can hide that rare classes, long texts or one language got much worse, so I'd compare both models by group and look at the changed answers. Its chances may have shifted too, so old thresholds no longer fit. And on some phones an unsupported step may make it slower.
+@ easy qz-range | From Decimals to Whole Numbers | quantisation, ranges
+Write `quantise(values, bits)`: whole numbers from 0 to `2^bits - 1`. With `low = min(0, smallest)`, `high = max(0, largest)`: `scale = (high - low) / (2^bits - 1)` (1.0 if that's 0) and `zero = round(-low / scale)`. Each value becomes `round(v / scale) + zero`, kept in the range. Return `[list, scale rounded to 5 digits, zero]`.
+def quantise(values, bits):
+    most = 2**bits - 1
+    low, high = min(0, *values), max(0, *values)
+    scale = (high - low) / most or 1.0
+    zero = round(-low / scale)
+    return [[min(most, max(0, round(v / scale) + zero)) for v in values], round(scale, 5), zero]
+> quantise([0.0, 1.0, 2.55], 8) :: Only positive values
+> quantise([-1.0, 0.0, 3.0], 2) :: Four steps for everything
+--
+> quantise([0, 0], 8)
+> quantise([-5.0, -2.5, -0.1], 4)
+? Zero must be hit exactly, because it occurs so often. | The zero point says which whole number stands for 0.
+! Leaving 0 out of the range: padding then turns into a small number.
+@ hard qz-distill-loss | The Loss of a Student | distillation, loss
+Write `student_loss(student, teacher, right, T, share)`: for each row of scores: hard part: `-ln softmax(student)[right]`; soft part: `T² · Σ p·(ln p - ln q)` with `p = softmax(teacher / T)` and `q = softmax(student / T)`. The loss is `share · soft + (1 - share) · hard`. Return the mean over the rows, rounded to 4 digits.
+import math
+
+def student_loss(student, teacher, right, T, share):
+    def logs(row, t):
+        row = [v / t for v in row]
+        top = max(row)
+        whole = top + math.log(sum(math.exp(v - top) for v in row))
+        return [v - whole for v in row]
+    total = 0
+    for s, t, r in zip(student, teacher, right):
+        p, q = logs(t, T), logs(s, T)
+        soft = T * T * sum(math.exp(a) * (a - b) for a, b in zip(p, q))
+        total += share * soft - (1 - share) * logs(s, 1)[r]
+    return round(total / len(student), 4) + 0.0
+~ student_loss([[2, 1]], [[2, 1]], [0], 2, 1.0) :: The student agrees with the teacher
+~ student_loss([[0, 0]], [[4, 0]], [0], 2, 0.5) :: It knows nothing yet
+--
+~ student_loss([[1, 2, 3], [3, 1, 0]], [[1, 1, 5], [900, 0, 0]], [2, 0], 4, 0.7)
+~ student_loss([[0, 1]], [[5, -5]], [1], 1, 0.0)
+? Work with logarithms of softmax throughout. | T² keeps the soft part's slopes as large as the hard one's.
+! Forgetting the T²: with T = 4 the teacher is then hardly heard.
+# 8
+== Lab: Out of the notebook
+An exported model must answer like the original. You'll compare them on the right examples.
+```run The export forgot the scaling of the inputs. Which of the tests notices it, and which doesn't?
+import numpy as np
+
+rng = np.random.default_rng(0)
+W, b = rng.normal(0, 1, (6, 3)), rng.normal(0, 1, 3)
+mean, spread = np.full(6, 5.0), np.full(6, 2.0)
+def original(x): return ((x - mean) / spread) @ W + b
+W32, b32 = (W / spread[:, None]).astype(np.float32), (b - (mean / spread) @ W).astype(np.float32)
+def exported(x): return x.astype(np.float32) @ W32 + b32
+def compare(x):
+    a, c = original(x), exported(x)
+    return np.abs(a - c).max(), np.mean(a.argmax(1) == c.argmax(1))
+for name, x in {"random numbers near 0": rng.normal(0, 1, (1000, 6)), "real inputs": rng.normal(5, 2, (1000, 6)), "one row": rng.normal(5, 2, (1, 6)), "very large": rng.normal(5e6, 2, (1000, 6))}.items():
+    gap, same = compare(x)
+    print(f"{name:22} largest gap {gap:.1e}, same answer {same:.0%}")
+```
+1. Which gap is harmless rounding, and which is a fault?
+2. The model was exported with a batch of 1. What must you test?
+3. Name three things besides the weights that must be equal in both.
+> Keep ten real inputs with their right outputs beside the exported file.
+== Questions
+? ONNX is…
+* A common format that many runtimes can run
+- A model
+- A cloud
+= So you can train in PyTorch and run elsewhere.
+? `torch.compile` or TensorRT are quicker because they…
+* Join steps and fit them to the hardware
+- Leave out layers
+- Use fewer data
+= The first call is slow, so warm it up.
+? Dynamic shapes in an export mean…
+* It accepts other batch sizes and lengths
+- The model changes
+- It's random
+= Say so when you export, and test it.
+?? The model answers in 20 ms in your test and in 300 ms in production. What could be different?
++ Everything around the model | preprocessing, network, tokenizer, copy, queue, load
++ Cold start, threads or other hardware | cold, warm, threads, cpu, gpu, batch, hardware
+= Probably you only timed the model. In production there's reading and preparing the input, copying to the card, waiting in a queue and the network. The first requests are slow until it's warm, and another processor or a shared one with too many threads can do the rest. I'd time each step there.
+@ easy sv-latency | Throughput or Latency? | serving, batching
+Processing a batch of `n` takes `fixed + each · n` ms. Write `best_batch(fixed, each, limit, most)`: the largest `n` up to `most` whose time is at most `limit`; return `[n, time, requests a second rounded to a whole number]`, or `[0, 0, 0]` if even one takes too long.
+def best_batch(fixed, each, limit, most):
+    best = [0, 0, 0]
+    for n in range(1, most + 1):
+        time = fixed + each * n
+        if time <= limit:
+            best = [n, time, round(n / time * 1000)]
+    return best
+> best_batch(10, 2, 50, 64) :: Twenty at once
+> best_batch(60, 1, 50, 64) :: Too slow for one
+--
+> best_batch(5, 0, 5, 8)
+> best_batch(8, 0.5, 100, 32)
+? Larger batches share the fixed part. | The limit is what a user is willing to wait.
+! Choosing the batch with the best throughput and forgetting the user.
+@ hard sv-batcher | Wait a Little, Serve Many | serving, batching
+Requests arrive at the times in `arrive` (sorted). One card works on one batch at a time. A batch begins as soon as the card is free and either `most` requests are waiting or the oldest has waited `patience` ms; it takes the oldest ones, at most `most`. It needs `fixed + each · n` ms. Write `serve(arrive, most, patience, fixed, each)`: return `[list of batches as [start, size], time from arrival to the end for each request]`.
+def serve(arrive, most, patience, fixed, each):
+    batches, out, i, free = [], [], 0, 0
+    while i < len(arrive):
+        full = arrive[i + most - 1] if i + most <= len(arrive) else float("inf")
+        start = max(free, min(full, arrive[i] + patience))
+        n = 0
+        while i + n < len(arrive) and n < most and arrive[i + n] <= start:
+            n += 1
+        end = start + fixed + each * n
+        batches.append([start, n])
+        out += [end - t for t in arrive[i:i + n]]
+        i, free = i + n, end
+    return [batches, out]
+> serve([0, 1, 2, 50], 3, 10, 5, 1) :: Three at once, then one that waited
+> serve([0], 8, 10, 5, 1) :: Nobody else came
+--
+> serve([], 4, 5, 1, 1)
+> serve([0, 0, 0, 0, 3, 4, 30, 31], 2, 6, 4, 2)
+? When can the next batch begin? Free card, and full or out of patience. | Then take those who have arrived by that time.
+! Beginning with a full batch only: the last user waits for ever.
+# 9
+== Lab: A kitchen for language models
+Orders have different lengths. You'll compare serving in fixed groups with filling every free place.
+```run Add one request with 2,000 words. What does it do to the others in each of the two ways?
+import random
+
+random.seed(1)
+jobs = [random.choice([20, 40, 60, 300]) for _ in range(40)]
+def groups(jobs, seats=8):
+    now, waits, used = 0, [], 0
+    for i in range(0, len(jobs), seats):
+        part = jobs[i:i + seats]
+        waits += [now + n for n in part]; used += sum(part)
+        now += max(part)
+    return now, sum(waits) / len(waits), used / (now * seats)
+def flowing(jobs, seats=8):
+    queue, active, now, waits, used = list(jobs), [], 0, [], 0
+    while queue or active:
+        while queue and len(active) < seats:
+            active.append(queue.pop(0))
+        now += 1; used += len(active)
+        active = [n - 1 for n in active]
+        waits += [now] * active.count(0)
+        active = [n for n in active if n]
+    return now, sum(waits) / len(waits), used / (now * seats)
+for name, f in (("fixed groups", groups), ("filling free places", flowing)):
+    total, wait, use = f(jobs)
+    print(f"{name:20} done after {total:4} steps, average wait {wait:5.0f}, seats used {use:.0%}")
+```
+1. Why are seats empty in the first way?
+2. Memory for each guest grows while they eat. What does vLLM do when it runs out?
+3. 500 users share the same long system prompt. What's worth keeping?
+> Tune with your own mix of short and long requests. Nobody else's numbers fit.
+== Questions
+? PagedAttention stores the cache in…
+* Small blocks, so little memory is wasted
+- One large piece for each user
+- Files
+= As an operating system does with memory.
+? Prefix caching helps most when…
+* Many requests begin with the same text
+- Answers are long
+- Users are few
+= The shared beginning is read only once.
+? A higher `max_num_seqs` gives…
+* More throughput, and slower words for each user
+- Better answers
+- Less memory
+= Find the point where users are still content.
+?? Users say the answers stutter: words come, stop, then come again. What may be happening?
++ Long prompts of others get in between | long prompt, prefill, others, interrupt, block
++ Limit or cut them, or separate servers | chunk, limit, separate, split, priority, batch
+= While the server reads a new long prompt, the writing of all others pauses. Cutting long prompts into pieces (chunked prefill) lets both go on, or a separate server can read the prompts. If memory is short, some talks may also be thrown out and begun again, so I'd check that too.
+@ easy vl-blocks | How Many Talks Fit? | serving, memory
+Write `fit(lengths, block, blocks)`: each talk of `length` tokens needs `ceil(length / block)` blocks. Take talks in order while they fit; stop at the first that doesn't. Return `[number of talks, blocks used, share of the used room that's wasted (3 digits)]`; 0.0 if none.
+import math
+
+def fit(lengths, block, blocks):
+    n = used = tokens = 0
+    for length in lengths:
+        need = math.ceil(length / block)
+        if used + need > blocks:
+            break
+        n, used, tokens = n + 1, used + need, tokens + length
+    return [n, used, round(1 - tokens / (used * block), 3) if used else 0.0]
+> fit([100, 30, 500], 16, 20) :: The third doesn't fit any more
+> fit([16, 16], 16, 2) :: Nothing wasted
+--
+> fit([], 8, 8)
+> fit([1, 1, 1, 200], 64, 7)
+? Round up for each talk. | Waste is only in the last block of each talk.
+! Reserving room for the longest possible answer of everyone.
+@ hard vl-prefix | Share the Beginning | serving, prefix cache
+Requests come one after the other as lists of tokens. The cache works in full blocks of `block` tokens; a block is found only if all tokens before it are equal too. Write `reuse(requests, block, most)`: for each request return how many tokens are found in the cache, then put all its full blocks into it. The cache holds `most` blocks; when it's too full, remove the block that was used longest ago (found or added); among blocks used by the same request, the one farther from the beginning goes first. A request's own blocks may be removed too.
+def reuse(requests, block, most):
+    cache, out = {}, []
+    for t, tokens in enumerate(requests):
+        keys = [tuple(tokens[:i + block]) for i in range(0, len(tokens) - block + 1, block)]
+        found = 0
+        for k in keys:
+            if k not in cache:
+                break
+            found += block
+        out.append(found)
+        for k in keys:
+            cache[k] = t
+        while len(cache) > most:
+            del cache[min(cache, key=lambda k: (cache[k], -len(k)))]
+    return out
+> reuse([[1, 2, 3, 4, 5], [1, 2, 3, 4, 9], [1, 2, 7, 7]], 2, 10) :: The same system prompt
+> reuse([[1, 2, 3, 4], [9, 9, 9, 9], [1, 2, 3, 4]], 2, 2) :: Pushed out in between
+--
+> reuse([], 4, 4)
+> reuse([[1, 1, 1], [1, 1], [1, 1, 1, 1, 1, 1], [1, 1, 1, 1]], 2, 2)
+? A block's key is everything from the beginning up to its end. | Remember for each block when it was last used.
+! Comparing blocks alone: the same words after another beginning have another cache.
+# 10
+== Lab: A run from plan to report
+Before you press start, you'll say what it costs, when to stop it, and what the report will show.
+```run After 30% of the budget the loss is at 2.9. Go on, or stop? Write your rule before you look.
+import math
+
+plan = {"params": 120e6, "tokens": 4e9, "card": 312e12, "use": 0.35, "price": 180, "cards": 4}
+flops = 6 * plan["params"] * plan["tokens"]
+hours = flops / (plan["card"] * plan["use"] * plan["cards"]) / 3600
+print(f"{flops:.1e} steps of maths, {hours:.1f} hours on {plan['cards']} cards, ₹{hours * plan['price'] * plan['cards']:,.0f}")
+expected = lambda share: 1.9 + 8.5 / (1 + share * 100) ** 0.62
+for share, seen in ((0.01, 7.6), (0.05, 4.9), (0.15, 3.4), (0.30, 2.9)):
+    e = expected(share)
+    print(f"after {share:4.0%}: expected {e:.2f}, seen {seen:.2f}  {'on course' if seen <= e * 1.1 else 'LOOK' if seen <= e * 1.25 else 'STOP'}   spent ₹{share * hours * plan['price'] * plan['cards']:,.0f}")
+print("chance level:", round(math.log(50_000), 1))
+```
+1. Which small run would you do first, and what must it show?
+2. The loss jumps up at 40%. Which three things do you look at, in which order?
+3. Write the first two sentences of the report, now, before the run.
+> Most failed runs were visible in the first hour. Someone has to look.
+== Questions
+? Before a run of a week you should…
+* Run everything once in miniature, with saving and restarting
+- Just begin
+- Buy more cards
+= Mistakes at hour 100 are expensive.
+? Six times parameters times tokens is roughly…
+* The number of calculations for training a transformer
+- The number of layers
+- The bill
+= Two for the way there, four for the way back.
+? A good report also shows…
+* What didn't work, and the settings
+- Only the best curve
+- Pictures of cards
+= Others save the time you spent.
+?? A run costs ₹5 lakh and your boss asks why it's worth it. What do you say?
++ What we'll learn or gain, and the cheaper way tried | learn, gain, worth, smaller, cheaper, baseline, compared, value
++ When we'll stop, and what's possible at best and worst | stop, rule, risk, worst, best, checkpoint, decision
+= I'd show what the small runs promise: how much better the result should be than what we have, and what that's worth. I'd also say what we get in the worst case, at which point we'd stop so that not all the money is gone, and what decision depends on the result.
+@ medium rn-watch | Is the Run Healthy? | training, monitoring
+Write `watch(losses, chance, patience, jump)`: go through the losses in order. Return `[step, reason]` at the first trouble: `"nan"` if a loss isn't finite; `"jump"` if it's more than `jump` times the smallest so far (from the second on); `"stuck"` if the best loss is still above 0.95 · `chance` at step `patience` (counting from 0) or `patience` steps have passed without a new best. Check in this order. Otherwise `[len(losses), "healthy"]`.
+import math
+
+def watch(losses, chance, patience, jump):
+    best, best_at = float("inf"), 0
+    for i, l in enumerate(losses):
+        if not math.isfinite(l):
+            return [i, "nan"]
+        if l > jump * best:
+            return [i, "jump"]
+        if l < best:
+            best, best_at = l, i
+        if i == patience and best > 0.95 * chance or i - best_at >= patience:
+            return [i, "stuck"]
+    return [len(losses), "healthy"]
+> watch([10.8, 7, 5, 12], 10.8, 5, 2) :: It jumped up again
+> watch([10.8, 10.8, 10.7, 10.8], 10.8, 3, 2) :: It never left the guessing level
+--
+> watch([], 1, 1, 2)
+> watch([5, 4, float("nan")], 5, 9, 3)
+> watch([5, 3, 2, 2.1, 2.2, 2.05], 5, 3, 2)
+? Remember the best and when it was. | With the first loss there's nothing to compare yet.
+! Looking only at the last loss.
+@ hard rn-sweep | Give Good Ones More Time | training, hyperparameters
+Successive halving: `curves` maps a setting to its list of losses, one for each unit of budget. Start with all settings and `first` units each. After each round keep the best `1/keep` part of them (rounded up; smallest latest loss, ties by name) and give those `keep` times as many units in all as before. Stop when one is left or a curve would end (then use what's there and stop). Write `halving(curves, first, keep)`: return `[winner, units spent in all]`; units already trained aren't paid again. The winner is the best by its latest loss.
+import math
+
+def halving(curves, first, keep):
+    left, units, spent = sorted(curves), first, 0
+    before = 0
+    while True:
+        end = min(units, min(len(curves[s]) for s in left))
+        spent += (end - before) * len(left)
+        before = end
+        left = sorted(left, key=lambda s: (curves[s][end - 1], s))
+        if len(left) == 1 or end < units:
+            return [left[0], spent]
+        left = left[: math.ceil(len(left) / keep)]
+        if len(left) == 1:
+            return [left[0], spent]
+        units *= keep
+> halving({"a": [5, 4, 3, 2], "b": [6, 5, 5, 5], "c": [4, 4, 4, 4], "d": [9, 9, 9, 9]}, 1, 2) :: a overtakes c in the second round
+> halving({"only": [3]}, 1, 2) :: Nothing to compare
+--
+> halving({"slow": [9, 8, 1, 1], "quick": [3, 3, 3, 3]}, 1, 2)
+> halving({"p": [5, 4], "q": [4, 4.5], "r": [6, 1], "s": [7, 7]}, 1, 2)
+? Pay only for the new units. | A slow starter may be thrown out: that's the price of saving.
+! Training all settings to the end and choosing afterwards.
