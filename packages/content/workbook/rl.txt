@@ -1,0 +1,728 @@
+# 2
+== Lab: Three machines, one pocket
+You have 300 coins and three machines. You'll compare a cautious and a curious way of playing.
+```run Start all estimates at 5 in place of 0 and never explore. Why does that work too?
+import numpy as np
+
+true = np.array([1.0, 1.4, 1.2])
+def play(explore, start=0.0, coins=300, runs=200):
+    won = best = 0
+    for seed in range(runs):
+        rng = np.random.default_rng(seed)
+        value, n = np.full(3, start), np.zeros(3)
+        for _ in range(coins):
+            i = rng.integers(3) if rng.random() < explore else int(value.argmax())
+            reward = rng.normal(true[i], 1)
+            n[i] += 1
+            value[i] += (reward - value[i]) / n[i]
+            won += reward
+            best += i == 1
+    return won / runs / coins, best / runs / coins
+for explore in (0, 0.01, 0.1, 0.5):
+    average, share = play(explore)
+    print(f"explore {explore:4}: {average:.2f} for each coin, best machine {share:.0%} of the time")
+```
+1. Why does never exploring sometimes get stuck on machine 1?
+2. Let `explore` shrink over time, such as 1 / step. What would you gain?
+3. The machines change slowly. Which part of the update must change?
+> `value += (reward - value) / n` is an average that needs no memory. You'll meet it everywhere in RL.
+== Questions
+? UCB chooses…
+* The option with the best value plus a bonus for being little known
+- The worst
+- At random
+= The bonus shrinks as you try it more often.
+? A bandit is RL without…
+* States that change by your actions
+- Rewards
+- Choices
+= Every pull is a new, equal start.
+? For a world that changes, the step size should be…
+* Constant
+- 1/n
+- 0
+= Then old rewards fade.
+?? What does “exploration” cost, and why pay it?
++ Rewards lost by trying worse options | lose, worse, less, cost, now, reward
++ Knowledge that pays later | learn, find, better, later, future, information
+= Each try of a worse option loses a little now. But without trying, you never find out if another option is better, and you may stay with a poor one for ever.
+@ easy bn-average | An Average Without a Memory | bandits, updates
+Write `update(rewards, step)`: start with an estimate of 0. For each reward do `estimate += rate · (reward - estimate)` with `rate = 1/n` for the n-th reward if `step` is 0, otherwise `rate = step`. Return the last estimate, rounded to 4 digits.
+def update(rewards, step):
+    estimate = 0.0
+    for n, r in enumerate(rewards, 1):
+        estimate += (step or 1 / n) * (r - estimate)
+    return round(estimate, 4) + 0.0
+~ update([2, 4, 6], 0) :: The plain average
+~ update([2, 4, 6], 0.5) :: The latest count more
+--
+~ update([], 0.1)
+~ update([10, 0, 0, 0], 0.25)
+? New = old + step × (surprise). | With 1/n it's exactly the average.
+! Starting the count at 0, which divides by zero.
+@ hard bn-ucb | Play With a Bonus | bandits, ucb
+Write `ucb(rewards, c, rounds)`: `rewards[i]` is the list of rewards that machine `i` pays, one after the other (it starts again from the front when used up). First play each machine once, in order. Then in round `t` (counting from 1 over all plays) choose the largest `mean + c · √(ln t / n)`, ties for the smaller number. Return `[list of choices, total reward]` for `rounds` plays.
+import math
+
+def ucb(rewards, c, rounds):
+    k = len(rewards)
+    n, total, chosen = [0] * k, [0] * k, []
+    for t in range(1, rounds + 1):
+        if t <= k:
+            i = t - 1
+        else:
+            i = max(range(k), key=lambda j: (round(total[j] / n[j] + c * math.sqrt(math.log(t) / n[j]), 9), -j))
+        total[i] += rewards[i][n[i] % len(rewards[i])]
+        n[i] += 1
+        chosen.append(i)
+    return [chosen, sum(total)]
+> ucb([[0], [1]], 1, 6) :: It looks back at the poor one now and then
+> ucb([[1, 0], [1]], 0, 5) :: Without a bonus
+--
+> ucb([[5]], 2, 3)
+> ucb([[0, 0, 9], [2, 1], [1]], 1.5, 9)
+? Keep counts and sums for each machine. | The bonus grows slowly with time and falls with every try.
+! Taking `t` as the number of tries of that machine.
+# 3
+== Lab: What's it worth from here?
+A robot on five fields: right end pays 10, left end costs 5. You'll work out what each field is worth.
+```run Set gamma to 0.5. Where does the robot stop caring about the far prize?
+gamma, slip = 0.9, 0.2
+prize = {0: -5, 4: 10}
+value = [0.0] * 5
+for sweep in range(100):
+    new = value[:]
+    for s in (1, 2, 3):
+        go = lambda to, other: (1 - slip) * (prize.get(to, 0) + gamma * value[to]) + slip * (prize.get(other, 0) + gamma * value[other])
+        new[s] = max(go(s + 1, s - 1), go(s - 1, s + 1))
+    if max(abs(a - b) for a, b in zip(new, value)) < 1e-6:
+        break
+    value = new
+print("done after", sweep, "sweeps:", [round(v, 2) for v in value])
+```
+1. What are the states, the actions, the chances and the rewards here?
+2. Slip half of the time (0.5). Which way does the robot want to go now, and does it matter?
+3. “The state must contain everything that matters.” What's missing if the battery can run out?
+> If the past still matters beyond the state, your state is too small.
+== Questions
+? The Markov property says…
+* The next step depends only on the present state and action
+- Everything is random
+- Rewards are positive
+= The way you got there no longer matters.
+? gamma = 0 makes an agent…
+* Look only at the next reward
+- Very patient
+- Random
+= gamma near 1 makes it look far ahead.
+? The Bellman equation says a state is worth…
+* The reward now plus the discounted worth of what follows
+- The sum of all rewards ever
+- The best reward
+= That's one step of planning.
+?? How would you describe a lift control as states, actions and rewards?
++ State: floors, calls, direction; action: up, down, stop | floor, button, call, direction, up, down, stop, open
++ Reward: less waiting | wait, time, minus, negative, energy
+= The state holds each lift's floor and direction, the pressed buttons and how long people have waited. The actions are up, down and open. The reward is minus the number of people waiting in each second, maybe minus a little for energy.
+@ medium md-expected | One Step Ahead | mdp, bellman
+Write `action_values(moves, values, gamma)`: `moves` maps an action to a list of `(chance, reward, next state)`; `values` maps a state to its worth. Return `[best action, dictionary of all action values]`, values rounded to 4 digits; ties by name; the dictionary sorted by name.
+def action_values(moves, values, gamma):
+    q = {a: round(sum(p * (r + gamma * values[s]) for p, r, s in outs), 4) for a, outs in sorted(moves.items())}
+    return [min(q, key=lambda a: (-q[a], a)), q]
+> action_values({"safe": [(1, 1, "home")], "risky": [(0.5, 10, "home"), (0.5, -10, "ditch")]}, {"home": 5, "ditch": 0}, 0.9) :: The risk isn't worth it
+> action_values({"b": [(1, 0, "x")], "a": [(1, 0, "x")]}, {"x": 1}, 1) :: Equal
+--
+> action_values({"only": [(0.2, 5, "s"), (0.8, 0, "t")]}, {"s": 10, "t": -1}, 0.5)
+> action_values({"up": [(0.8, 0, "p"), (0.2, -1, "q")], "down": [(1, 2, "q")]}, {"p": 3, "q": 0}, 1)
+? Expected value: chance times result, added up. | What follows is worth `gamma` times its value.
+! Multiplying only the reward by the chance, and not the value of what follows.
+@ hard md-solve | The Worth of a Fixed Plan | mdp, linear equations
+A plan is fixed. `P[i][j]` is the chance to go from state `i` to `j`, `r[i]` the reward in state `i`. Write `worth(P, r, gamma)`: the values that satisfy `V = r + gamma · P · V`, found by solving the equations directly. Round to 4 digits.
+import numpy as np
+
+def worth(P, r, gamma):
+    P = np.array(P, float)
+    v = np.linalg.solve(np.eye(len(P)) - gamma * P, np.array(r, float))
+    return (v.round(4) + 0.0).tolist()
+~ worth([[1]], [1], 0.9) :: One rupee for ever
+~ worth([[0, 1], [0, 1]], [5, 0], 0.5) :: Paid once
+--
+~ worth([[0.5, 0.5], [0.2, 0.8]], [1, 3], 0.9)
+~ worth([[0, 1, 0], [0, 0, 1], [0, 0, 0]], [1, 2, 4], 0.5)
+? Bring all values to one side: (I − gamma·P)·V = r. | That's a system of linear equations.
+! Going round in a loop for ever with gamma near 1, when one line solves it.
+# 4
+== Lab: Judge, improve, judge again
+You know the rules of a small world. You'll find the best plan without a single try.
+```run Make each step cost 3. Which fields change their arrow?
+world = ["...G", ".#.X", "...."]
+moves = {"^": (-1, 0), "v": (1, 0), "<": (0, -1), ">": (0, 1)}
+gamma, cost = 0.95, 0.1
+cells = [(y, x) for y, r in enumerate(world) for x, c in enumerate(r) if c != "#"]
+end = {(0, 3): 10.0, (1, 3): -10.0}
+def go(cell, m):
+    y, x = cell[0] + moves[m][0], cell[1] + moves[m][1]
+    return (y, x) if (y, x) in cells else cell
+V = {c: end.get(c, 0.0) for c in cells}
+def look(c, m):
+    side = {"^": "<>", "v": "<>", "<": "^v", ">": "^v"}[m]
+    return -cost + gamma * (0.8 * V[go(c, m)] + sum(0.1 * V[go(c, s)] for s in side))
+for _ in range(100):
+    V = {c: V[c] if c in end else max(look(c, m) for m in moves) for c in cells}
+for y, r in enumerate(world):
+    print(" ".join("#" if (y, x) not in cells else world[y][x] if (y, x) in end else max(moves, key=lambda m: look((y, x), m)) for x in range(4)),
+          "  ", [round(V.get((y, x), 0), 1) for x in range(4)])
+```
+1. Beside the X, why does the arrow point away from the goal?
+2. What does the robot need to know for this, that it usually doesn't in real life?
+3. How large would the table be for chess?
+> Planning needs a model of the world. When there's none, you must try: that's the next module.
+== Questions
+? Policy evaluation answers…
+* How good is this plan?
+- What's the best plan?
+- What are the rules?
+= Improvement then makes the plan greedy for these values.
+? Value iteration stops when…
+* The values hardly change any more
+- After 10 rounds
+- All values are positive
+= The largest change falls by at least the factor gamma each round.
+? Policy iteration compared with value iteration…
+* Needs fewer rounds, but each is more work
+- Gives another answer
+- Needs no rules
+= Both end at the best plan.
+?? Why doesn't dynamic programming solve every problem?
++ You must know all chances and rewards | know, rules, model, chances, unknown
++ Too many states | many, states, table, large, explode, curse
+= You need to know exactly what each action leads to and with which chance, and in the real world you seldom do. And you have to go through all states, of which there are far too many as soon as there are a few variables.
+@ easy dy-sweeps | How Many Sweeps Are Enough? | dynamic programming, convergence
+After one sweep the largest change was `first`; each further sweep changes at most `gamma` times as much. Write `sweeps(first, gamma, limit)`: the number of sweeps after which the largest possible change is below `limit`, counting the first.
+def sweeps(first, gamma, limit):
+    n, change = 1, first
+    while change >= limit:
+        change *= gamma
+        n += 1
+    return n
+> sweeps(10, 0.5, 1) :: Halved each time
+> sweeps(10, 0.99, 1) :: A patient agent needs patience
+--
+> sweeps(0.5, 0.9, 1)
+> sweeps(100, 0.9, 0.001)
+? Multiply until it's small enough. | A change that's small already needs only the first sweep.
+! Stopping after a fixed number of sweeps, whatever gamma is.
+@ medium dy-policy | Is the Plan Already the Best? | dynamic programming, policies
+Write `improve(plan, moves, gamma, rounds)`: `moves[state][action]` is `(reward, next state)` (no chance involved); a state without actions is an end with worth 0. First evaluate the plan: start all values at 0 and do `rounds` sweeps in which all states are updated at once. Then for each state choose the action with the largest `reward + gamma · value`, keeping the old one if it's as good (within 1e-9), otherwise ties by name. Return `[new plan, True if nothing changed]`, sorted by state.
+def improve(plan, moves, gamma, rounds):
+    V = {s: 0.0 for s in moves}
+    q = lambda s, a: moves[s][a][0] + gamma * V[moves[s][a][1]]
+    for _ in range(rounds):
+        V = {s: q(s, plan[s]) if moves[s] else 0.0 for s in moves}
+    new = {}
+    for s in sorted(plan):
+        best = min(moves[s], key=lambda a: (-q(s, a), a))
+        new[s] = plan[s] if q(s, best) <= q(s, plan[s]) + 1e-9 else best
+    return [new, new == {s: plan[s] for s in sorted(plan)}]
+> improve({"a": "stay"}, {"a": {"stay": (0, "a"), "go": (5, "end")}, "end": {}}, 0.9, 10) :: Going pays
+> improve({"a": "go"}, {"a": {"stay": (0, "a"), "go": (5, "end")}, "end": {}}, 0.9, 10) :: Nothing better
+--
+> improve({"a": "l", "b": "r"}, {"a": {"l": (1, "a"), "r": (0, "b")}, "b": {"r": (10, "end"), "l": (0, "a")}, "end": {}}, 0.5, 30)
+> improve({"s": "y"}, {"s": {"x": (1, "end"), "y": (1, "end")}, "end": {}}, 1, 1)
+? Evaluate with the old plan only. | All new values come from the values of the sweep before.
+! Changing the plan in the middle of its evaluation.
+# 5
+== Lab: Learn from single steps
+Nobody tells you the rules. You'll learn a table by walking along a cliff.
+```run Set explore to 0 after learning. Which of the two then has the shorter way, and which was safer while learning?
+import random
+
+W, H = 8, 3                                           # the cliff is the bottom row between start and goal
+def step(s, a):
+    x, y = s
+    x, y = min(W - 1, max(0, x + (a == 0) - (a == 1))), min(H - 1, max(0, y + (a == 2) - (a == 3)))
+    if y == H - 1 and 0 < x < W - 1:
+        return (0, H - 1), -50, False
+    return (x, y), -1, (x, y) == (W - 1, H - 1)
+def learn(careful, rate=0.3, gamma=1.0, explore=0.1, games=800, seed=2):
+    random.seed(seed)
+    Q, late = {}, []
+    q = lambda s: Q.setdefault(s, [0.0] * 4)
+    pick = lambda s: random.randrange(4) if random.random() < explore else q(s).index(max(q(s)))
+    for g in range(games):
+        s, total, done = (0, H - 1), 0, False
+        a = pick(s)
+        while not done:
+            t, r, done = step(s, a)
+            b = pick(t)
+            ahead = 0 if done else q(t)[b] if careful else max(q(t))
+            q(s)[a] += rate * (r + gamma * ahead - q(s)[a])
+            s, a, total = t, b, total + r
+        late.append(total)
+    s, path = (0, H - 1), []
+    while s != (W - 1, H - 1) and len(path) < 30:
+        a = q(s).index(max(q(s))); path.append(">" * (a == 0) + "<" * (a == 1) + "v" * (a == 2) + "^" * (a == 3)); s = step(s, a)[0]
+    return sum(late[-200:]) / 200, "".join(path)
+print("Q-learning:", learn(False))
+print("SARSA:     ", learn(True))
+```
+1. SARSA walks a longer way. What does it know about itself that Q-learning ignores?
+2. Which one would you let learn on a real robot?
+3. What does a rate of 1 do in a world with luck?
+> Q-learning learns the best plan. SARSA learns the best plan *for someone who sometimes stumbles*.
+== Questions
+? The TD error is…
+* What we now think minus what we thought before
+- A bug
+- The reward
+= Reward plus discounted next value, minus the old value.
+? Off-policy means…
+* It learns about another plan than the one it follows
+- It breaks rules
+- It has no plan
+= So it can learn from old logs or other players.
+? Why must all actions be tried now and then?
+* Untried ones keep their first guess for ever
+- For fun
+- To save memory
+= The guarantee needs every pair of state and action again and again.
+?? Your agent finds a trick: it circles a coin that comes back, and never finishes. Whose fault is it?
++ The reward asked for that | reward, asked, coin, score, defined, designed, got what
++ Change the reward or limit it | change, limit, finish, once, time, penalty, goal
+= Mine: the reward says that coins are good, so it does what pays. I'd reward finishing, count each coin only once or charge a little for time, and then watch what it does, not only its score.
+@ easy ql-epsilon | Less and Less Curious | q-learning, exploration
+Write `explore(start, end, steps, t)`: falls in a straight line from `start` at step 0 to `end` at step `steps`, and stays there. Round to 4 digits.
+def explore(start, end, steps, t):
+    share = min(1, t / steps)
+    return round(start + (end - start) * share, 4)
+> explore(1.0, 0.1, 100, 50) :: Half-way
+> explore(1.0, 0.1, 100, 900) :: It never stops completely
+--
+> explore(0.5, 0.5, 10, 3)
+> explore(1.0, 0.05, 1000, 333)
+? Which share of the way is done? At most 1. | Start plus share times the difference.
+! Letting it fall below `end`, even below zero.
+@ hard ql-nstep | Look a Few Steps Ahead | td learning, returns
+An episode gave `rewards` r1…rT; `values` holds the estimates for the states s0…s(T−1). Write `targets(rewards, values, gamma, n)`: for each state `t` the sum `r(t+1) + gamma·r(t+2) + …` of up to `n` rewards, plus `gammaⁿ · value of state t+n` if that state is still inside the episode. Round to 4 digits.
+def targets(rewards, values, gamma, n):
+    T, out = len(rewards), []
+    for t in range(T):
+        total = sum(gamma**k * rewards[t + k] for k in range(min(n, T - t)))
+        if t + n < T:
+            total += gamma**n * values[t + n]
+        out.append(round(total, 4) + 0.0)
+    return out
+> targets([0, 0, 1], [0.5, 0.6, 0.7], 1.0, 1) :: One step: lean on the next guess
+> targets([0, 0, 1], [0.5, 0.6, 0.7], 1.0, 9) :: To the end: only real rewards
+--
+> targets([1, 2, 3, 4], [10, 20, 30, 40], 0.5, 2)
+> targets([], [], 0.9, 3)
+? Real rewards first, then the guess for where you've arrived. | Behind the end there's nothing more to add.
+! Adding the value of a state beyond the end of the episode.
+# 6
+== Lab: A network in place of a table
+A small network guesses values, and its own guesses are its targets. You'll see that shake, and calm it.
+```run Set `freeze` to 1 (no frozen copy). Run it with three seeds. What happens to the largest value?
+import numpy as np
+
+def train(freeze, memory, seed=0, steps=3000, gamma=0.9):
+    rng = np.random.default_rng(seed)
+    see = lambda s: np.eye(6)[s] + 0.3 * np.eye(6)[min(5, s + 1)]
+    W = np.zeros((6, 2)); old = W.copy(); kept, s = [], 0
+    for t in range(steps):
+        q = see(s) @ W
+        a = rng.integers(2) if rng.random() < 0.2 else int(q.argmax())
+        n = min(5, s + 1) if a else max(0, s - 1)
+        r, done = (1.0, True) if n == 5 else (0.0, False)
+        kept.append((s, a, r, n, done)); s = 0 if done else n
+        batch = [kept[i] for i in rng.integers(len(kept), size=16)] if memory else kept[-16:]
+        for bs, ba, br, bn, bd in batch:
+            goal = br + (0 if bd else gamma * (see(bn) @ old).max())
+            W[:, ba] += 0.02 * (goal - see(bs) @ W[:, ba]) * see(bs)
+        if t % freeze == 0:
+            old = W.copy()
+    return [round(float((see(s) @ W).max()), 2) for s in range(5)]
+print("should be      ", [round(0.9**k, 2) for k in (4, 3, 2, 1, 0)])
+print("all the repairs", train(100, True))
+print("no memory      ", train(100, False))
+```
+1. Why draw old steps at random and not learn from the last ones?
+2. What's the frozen copy good for? Think of a dog that chases its tail.
+3. The maximum of noisy guesses is too high. What does Double DQN do about it?
+> If values grow without end, look at the targets first.
+== Questions
+? A replay memory…
+* Mixes old and new steps, so the batch isn't all alike
+- Plays videos
+- Stores the network
+= It also uses each step more than once.
+? The target network is…
+* A slowly updated copy that gives the goals
+- The final network
+- A network for rewards
+= Goals that stand still are easier to reach.
+? Why can't DQN choose a steering angle directly?
+* It needs a list of actions to take the maximum over
+- Angles are secret
+- It can
+= For continuous actions there are actor-critic methods.
+?? Learning goes well for an hour, then the score collapses. What do you look at?
++ The size of the values and the targets | value, target, explode, grow, overestimate, too high
++ Memory, rate, exploration | memory, replay, forget, rate, explore, learning rate, seed
+= I'd plot the average predicted value: if it grows far beyond what's possible, the targets have run away, so a slower target copy, Double DQN or a smaller rate helps. Then I'd check if the memory has lost early situations, how much it still explores, and other seeds.
+@ easy dq-buffer | A Memory With a Limit | replay, dqn
+Write `memory(steps, size, picks)`: put the steps one by one into a memory that holds `size`; when it's full, the oldest goes. Then return the steps at the places `picks`, where place 0 is the oldest kept.
+def memory(steps, size, picks):
+    kept = []
+    for s in steps:
+        kept.append(s)
+        if len(kept) > size:
+            kept.pop(0)
+    return [kept[p] for p in picks]
+> memory(["a", "b", "c", "d"], 3, [0, 2]) :: a is forgotten
+> memory([1, 2], 10, [1, 1, 0]) :: The same one may come twice
+--
+> memory([5], 1, [0])
+> memory(list(range(50)), 8, [7, 3, 0])
+? Add at the end, remove from the front. | `collections.deque(maxlen=…)` does it by itself.
+! Dropping the newest when it's full: then it never learns about the present.
+@ hard dq-double | Too Hopeful | dqn, targets
+Write `goals(batch, online, target, gamma)`: every step of `batch` is `(reward, next state, done)`. `online` and `target` map a state to its list of action values. Return a list of `[plain goal, double goal]`: plain uses the largest value of `target`; double takes the best action by `online` (ties: the smaller number) and its value in `target`. If done, both are just the reward. Round to 4 digits.
+def goals(batch, online, target, gamma):
+    out = []
+    for r, s, done in batch:
+        if done:
+            out.append([round(r, 4), round(r, 4)])
+            continue
+        best = online[s].index(max(online[s]))
+        out.append([round(r + gamma * max(target[s]), 4), round(r + gamma * target[s][best], 4)])
+    return out
+> goals([(1, "x", False)], {"x": [2, 3]}, {"x": [5, 1]}, 0.5) :: They disagree about the best action
+> goals([(1, "x", True)], {"x": [2, 3]}, {"x": [5, 1]}, 0.5) :: The end: nothing follows
+--
+> goals([], {}, {}, 0.9)
+> goals([(0, "a", False), (-1, "b", False)], {"a": [1, 1, 0], "b": [0, 9]}, {"a": [0.2, 7, 7], "b": [3, 2]}, 0.9)
+? One network chooses, the other one judges. | When it's done, there's no next state.
+! Taking the maximum of the same noisy network that judges: errors upwards are then always chosen.
+# 7
+== Lab: Learn the behaviour directly
+No values: you'll raise the chance of what went well.
+```run Remove the baseline (`- average`). All rewards are positive now. What gets harder?
+import numpy as np
+
+pay = np.array([4.0, 5.0, 6.0])
+def learn(baseline, rate=0.1, steps=400, seed=0):
+    rng = np.random.default_rng(seed)
+    like, average, path = np.zeros(3), 0.0, []
+    for t in range(1, steps + 1):
+        p = np.exp(like - like.max()); p /= p.sum()
+        a = rng.choice(3, p=p)
+        r = rng.normal(pay[a], 1)
+        if baseline:
+            average += (r - average) / t
+        like += rate * (r - average) * (np.eye(3)[a] - p)
+        path.append(p[2])
+    return path
+for name, b in (("with a baseline", True), ("without", False)):
+    ends = [learn(b, seed=s) for s in range(30)]
+    print(f"{name:16} chance of the best after 100: {np.mean([e[99] for e in ends]):.0%}, after 400: {np.mean([e[-1] for e in ends]):.0%},"
+          f" stuck on another: {sum(e[-1] < 0.2 for e in ends)} of 30")
+```
+1. Without a baseline, every action that's tried gets more likely. Why does the best one still win, mostly?
+2. A plan with chances can be better than any fixed plan. Think of rock, paper, scissors.
+3. What does PPO's “not too far at once” protect you from?
+> Subtract what you expected. Learning comes from the surprise, not from the reward.
+== Questions
+? REINFORCE is noisy because…
+* It waits for whole episodes, and luck is in every one
+- It's buggy
+- It uses a table
+= A baseline or a critic calms it down.
+? PPO clips the ratio of new to old chances because…
+* A large change can ruin the behaviour that collects the data
+- Numbers get too long
+- It saves memory
+= Bad behaviour gives bad data, and there's no way back.
+? Policy methods suit continuous actions since…
+* The network can give the mean and spread of an action
+- They're older
+- They need no rewards
+= No maximum over endlessly many actions is needed.
+?? When would you choose a policy method over Q-learning?
++ Continuous or many actions | continuous, many, angle, force, infinite
++ A plan with chance, or stable learning matters | random, stochastic, chance, stable, smooth
+= When actions are continuous, such as forces or angles, or far too many to compare. Also when the best plan needs chance, or when I prefer steady small improvements of the behaviour and can afford more tries.
+@ medium pg-returns | What Followed From Each Step? | policy gradients, returns
+Write `advantages(rewards, gamma)`: for each step the discounted sum of rewards from that step on; then subtract their mean and divide by their standard deviation (divide by n; skip this division if it's below 1e-8). Round to 4 digits.
+def advantages(rewards, gamma):
+    out, now = [], 0
+    for r in reversed(rewards):
+        now = r + gamma * now
+        out.insert(0, now)
+    mean = sum(out) / len(out)
+    sd = (sum((g - mean) ** 2 for g in out) / len(out)) ** 0.5
+    return [round((g - mean) / (sd if sd >= 1e-8 else 1), 4) + 0.0 for g in out]
+~ advantages([0, 0, 1], 1.0) :: All led to the same end
+~ advantages([1, 0], 0.5) :: The first step brought more
+--
+~ advantages([5], 0.9)
+~ advantages([1, -1, 2, 0, 3], 0.9)
+? Go backwards: each sum needs the one after it. | Then bring them to mean 0 and spread 1.
+! Giving every step the reward of the whole episode, also for what came before it.
+@ hard pg-gae | Between One Step and the Whole Way | policy gradients, gae
+Write `gae(rewards, values, last, gamma, lam)`: `values` are the estimates for the states of the steps, `last` for the state after the last step. With `d_t = r_t + gamma · v_(t+1) - v_t`, the advantage is `A_t = d_t + gamma · lam · A_(t+1)`, beginning from behind. Return `[advantages, returns]`, where `return = advantage + value`. Round to 4 digits.
+def gae(rewards, values, last, gamma, lam):
+    out, a, after = [], 0, last
+    for r, v in zip(reversed(rewards), reversed(values)):
+        a = r + gamma * after - v + gamma * lam * a
+        out.insert(0, a)
+        after = v
+    return [[round(x, 4) + 0.0 for x in out], [round(x + v, 4) + 0.0 for x, v in zip(out, values)]]
+> gae([1, 1], [0, 0], 0, 1.0, 1.0) :: All that follows
+> gae([1, 1], [0, 0], 0, 1.0, 0.0) :: Only the next step
+--
+> gae([0, 0, 1], [0.2, 0.5, 0.8], 0, 0.9, 0.95)
+> gae([2], [1], 3, 0.5, 0.5)
+? Walk from the end to the start. | `after` is the value of the state that comes next.
+! Using the value of the same step in place of the next one.
+# 8
+== Lab: An actor and a critic
+One proposes, the other says “better or worse than I expected”. You'll let both learn.
+```run Make the critic's rate 0 (it never learns). What does the actor lose?
+import numpy as np
+
+def run(critic_rate=0.2, actor_rate=0.2, games=400, gamma=0.95, seed=1):
+    rng = np.random.default_rng(seed)
+    like, V, steps_needed = np.zeros((6, 2)), np.zeros(6), []
+    for g in range(games):
+        s = 0
+        for t in range(1, 200):
+            p = np.exp(like[s] - like[s].max()); p /= p.sum()
+            a = rng.choice(2, p=p)
+            n = min(5, s + 1) if a == 1 else max(0, s - 1)
+            done = n == 5
+            surprise = (1.0 if done else -0.02) + (0 if done else gamma * V[n]) - V[s]
+            V[s] += critic_rate * surprise
+            like[s] += actor_rate * surprise * (np.eye(2)[a] - p)
+            s = n
+            if done:
+                break
+        steps_needed.append(t)
+    return steps_needed, V
+steps, V = run()
+for a, b in ((0, 20), (20, 100), (300, 400)):
+    print(f"games {a:3} to {b:3}: {np.mean(steps[a:b]):6.1f} steps to the goal (5 is the best)")
+print("what the critic expects:", V[:5].round(2))
+```
+1. Why can this learn during a game, while REINFORCE waits for the end?
+2. A critic that's wrong misleads the actor. Which of the two should learn faster?
+3. SAC rewards the actor for staying a bit random. What for?
+> The critic is only needed while learning. In use, the actor plays alone.
+== Questions
+? The advantage of an action is…
+* How much better it was than what's usual in that state
+- Its reward
+- Its chance
+= Q minus V.
+? An off-policy method such as SAC needs fewer tries because…
+* It learns again from old steps
+- It's older
+- It has no critic
+= That's why robots prefer it.
+? Many copies of the world run at the same time (A3C, PPO). What for?
+* More and less similar experience for each update
+- For show
+- To save the best
+= Neighbouring steps of one game are too alike.
+?? How would you explain actor and critic with a sports trainer?
++ The player acts, the trainer judges against expectation | player, acts, trainer, judge, expect, better, worse
++ Feedback comes at once, not only after the match | immediately, during, at once, each, not wait, step
+= The player decides what to do; the trainer knows roughly how such situations end and says at once, “that was better than usual” or “worse”. So the player learns during the match and doesn't have to guess afterwards which of a hundred moves was the good one.
+@ easy ac-soft | A Copy That Follows Slowly | actor-critic, targets
+Write `follow(target, online, share)`: two lists of weights. Move every target weight by `share` of the way to the online one. Return the new target, rounded to 6 digits.
+def follow(target, online, share):
+    return [round(t + share * (o - t), 6) for t, o in zip(target, online)]
+> follow([0, 10], [1, 0], 0.1) :: A tenth of the way
+> follow([3], [7], 1) :: All the way: a plain copy
+--
+> follow([], [], 0.5)
+> follow([1.5, -2, 0], [1.5, 2, 9], 0.005)
+? New = old + share × difference. | A small share gives calm goals.
+! Swapping the two, so the network that learns is pulled back to the old copy.
+@ medium ac-entropy | Stay a Little Curious | actor-critic, entropy
+Write `actor_loss(rows, bonus)`: every row is `(chances, action, advantage)`. The loss of a row is `-ln(chance of the action) · advantage - bonus · entropy`, with the entropy `-Σ p·ln p` (skip chances of 0). Return the mean, rounded to 4 digits.
+import math
+
+def actor_loss(rows, bonus):
+    total = 0
+    for p, a, advantage in rows:
+        entropy = -sum(x * math.log(x) for x in p if x > 0)
+        total += -math.log(p[a]) * advantage - bonus * entropy
+    return round(total / len(rows), 4) + 0.0
+~ actor_loss([([0.5, 0.5], 0, 1.0)], 0) :: It went well: raise the chance
+~ actor_loss([([0.5, 0.5], 0, 0.0)], 0.1) :: Nothing learned, but being undecided is rewarded
+--
+~ actor_loss([([1.0, 0.0], 0, 3.0)], 0.5)
+~ actor_loss([([0.2, 0.3, 0.5], 2, -1.0), ([0.1, 0.1, 0.8], 0, 2.0)], 0.01)
+? A chance of 0 adds nothing to the entropy, but its logarithm fails. | The bonus makes the loss smaller for undecided behaviour.
+! Adding the bonus instead of subtracting it: the agent then hurries to be certain.
+# 9
+== Lab: Reward what you can check
+A pretend model answers sums. You'll reward right answers and watch what it learns to do.
+```run Reward long answers with 0.3 as well. What does the model do after 300 rounds?
+import numpy as np
+
+styles = ["guess at once", "think step by step", "think, then write a novel"]
+right, length = np.array([0.35, 0.80, 0.80]), np.array([5, 60, 400])
+def train(reward, rounds=300, group=8, rate=0.5, seed=0):
+    rng = np.random.default_rng(seed)
+    like = np.zeros(3)
+    for _ in range(rounds):
+        p = np.exp(like - like.max()); p /= p.sum()
+        a = rng.choice(3, group, p=p)
+        r = reward(rng.random(group) < right[a], length[a])
+        better = (r - r.mean()) / (r.std() + 1e-6)          # compared with the others of the group
+        for x, b in zip(a, better):
+            like += rate / group * b * (np.eye(3)[x] - p)
+    return p
+for name, reward in (("only right", lambda ok, l: ok * 1.0), ("right, not too long", lambda ok, l: ok - 0.0008 * l)):
+    print(name, dict(zip(styles, train(reward).round(2))))
+```
+1. Why compare within the group, and not with a fixed number?
+2. A checker only looks at the final number. How could a model cheat?
+3. For which tasks can code be the judge? For which can't it?
+> Whatever you reward, you'll get. Read what it writes, not only the score.
+== Questions
+? RLHF trains a reward model from…
+* People's comparisons of two answers
+- Stock prices
+- The model's own opinion
+= The language model then learns to please that reward model.
+? Why keep the new model close to the old one?
+* Otherwise it finds nonsense that fools the reward model
+- To save memory
+- For the licence
+= A penalty (KL) holds it.
+? GRPO does without…
+* A critic: it compares answers to the same question
+- Rewards
+- A language model
+= Better than the group's average is good.
+?? Why are maths and code tasks popular for this kind of training?
++ The answer can be checked by a program | check, verify, test, program, automatic, right or wrong
++ So the reward is harder to fool and cheap | fool, cheap, objective, scale, no people, hack
+= Because a program can check whether the number is right or the tests pass. That makes the reward cheap, quick and hard to fool, so millions of tries are possible without people.
+@ easy rl-format | Right Answer, Right Form | llm, rewards
+Write `reward(text, truth)`: the answer must stand in the last pair of `<answer>` and `</answer>`. Return 0.0 if there's no such pair; 0.1 for the form alone; 1.0 if the text inside, without spaces at the ends, equals `truth`.
+def reward(text, truth):
+    end = text.rfind("</answer>")
+    start = text.rfind("<answer>", 0, end) if end >= 0 else -1
+    if start < 0:
+        return 0.0
+    return 1.0 if text[start + 8:end].strip() == truth else 0.1
+> reward("I think… <answer> 42 </answer>", "42") :: Right, and in the right form
+> reward("The answer is 42", "42") :: Right, but nowhere to be found
+--
+> reward("<answer>41</answer> no, <answer>42</answer>", "41")
+> reward("</answer> 42 <answer>", "42")
+? `rfind` searches from the end. | The opening mark must stand before the closing one.
+! Searching for “42” anywhere in the text: the model then learns to write down many numbers.
+@ hard rl-grpo | Better Than the Others? | llm, grpo
+Write `grpo_loss(groups, clip)`: every group holds the answers to one question as `(new log chance, old log chance, reward)`. In each group the advantage is `(reward - mean) / (std + 1e-4)` with the std over n. With `ratio = exp(new - old)`, the loss of an answer is `-min(ratio · A, clamp(ratio, 1 - clip, 1 + clip) · A)`. Return the mean over all answers, rounded to 4 digits.
+import math
+
+def grpo_loss(groups, clip):
+    losses = []
+    for g in groups:
+        rewards = [r for _, _, r in g]
+        mean = sum(rewards) / len(g)
+        std = (sum((r - mean) ** 2 for r in rewards) / len(g)) ** 0.5
+        for new, old, r in g:
+            a, ratio = (r - mean) / (std + 1e-4), math.exp(new - old)
+            losses.append(-min(ratio * a, min(1 + clip, max(1 - clip, ratio)) * a))
+    return round(sum(losses) / len(losses), 4) + 0.0
+~ grpo_loss([[(-1, -1, 1), (-1, -1, 0)]], 0.2) :: Nothing has changed yet
+~ grpo_loss([[(-0.5, -1, 1), (-2, -1, 0)]], 0.2) :: The good one became likelier
+--
+~ grpo_loss([[(-3, -1, 1), (-1, -2, 1)]], 0.2)
+~ grpo_loss([[(-1, -1.2, 1), (-2, -1.9, 0), (-1, -3, 0)], [(-4, -4.5, 0.1), (-1, -1.05, 1)]], 0.1)
+? Mean and spread belong to one group, not to all. | The clip stops the reward for going too far.
+! Comparing answers to an easy question with answers to a hard one.
+# 10
+== Lab: From the simulator to the floor
+A plan that's perfect in the simulator falls over in reality. You'll make it sturdier.
+```run Train with friction between 0.2 and 1.4. What does the plan lose in the normal world, and what does it win?
+import random
+
+def drive(brake_at, friction):
+    """A cart rolls towards a wall 10 m away and brakes. Closer is better, touching is bad."""
+    speed, gap = 3.0, 10.0
+    while speed > 0 and gap > 0:
+        if gap < brake_at:
+            speed -= friction * 0.1
+        gap -= speed * 0.1
+    return -50 if gap <= 0 else -gap
+def best_plan(frictions):
+    plans = [x / 10 for x in range(10, 100)]
+    return max(plans, key=lambda b: sum(drive(b, f) for f in frictions))
+random.seed(1)
+exact = best_plan([0.8])
+varied = best_plan([random.uniform(0.5, 1.1) for _ in range(40)])
+for name, plan in (("trained on one floor", exact), ("trained on many", varied)):
+    print(f"{name:21} brakes at {plan} m:", {f: round(drive(plan, f), 1) for f in (0.5, 0.65, 0.8, 1.0)})
+```
+1. What else differs between a simulator and a real floor? List five things.
+2. Before the real robot moves: which limits do you build in that no plan can overrule?
+3. You have a year of logs of how people drive the cart. How could they help?
+> Ask first: does a simple rule do it? Often it does, and you can explain it.
+== Questions
+? Domain randomisation means…
+* Training in many slightly different worlds
+- Random domains on the web
+- Guessing
+= Reality is then just one more variation.
+? Offline RL learns…
+* From a fixed set of logged experience
+- Without a computer
+- At night
+= The danger: it values actions that nobody ever tried.
+? RL is a poor choice when…
+* One decision has no influence on later ones, or labels exist
+- There are rewards
+- There's a simulator
+= Then use ordinary supervised learning or a bandit.
+?? A factory wants RL for its heating. What do you ask before saying yes?
++ What happens now, and is a simple controller enough | now, simple, rule, controller, baseline, enough
++ Can we try safely: simulator, logs, limits | simulator, safe, limit, logs, risk, test, damage
+= How it's controlled today and how much there is to gain: maybe a well-set ordinary controller is enough. Whether there's a simulator or logs, since we can't try things out on a running plant, and which limits must hold in any case. And who switches it off.
+@ easy rw-shield | A Guard in Front of the Agent | safety, limits
+Write `guard(value, last, low, high, step)`: the agent proposes `value`; the setting before was `last`. The new one may differ from `last` by at most `step` and must lie between `low` and `high`. Return `[setting, True if it was changed by the guard]`.
+def guard(value, last, low, high, step):
+    safe = min(last + step, max(last - step, value))
+    safe = min(high, max(low, safe))
+    return [safe, safe != value]
+> guard(90, 60, 20, 80, 5) :: Too far at once
+> guard(62, 60, 20, 80, 5) :: Fine
+--
+> guard(10, 22, 20, 80, 5)
+> guard(85, 79, 20, 80, 10)
+? Limit the step first, then the range. | Compare with what was proposed.
+! Limiting the range only: a jump from 20 to 80 breaks the boiler.
+@ medium rw-offline | How Far From What We've Seen? | offline learning, support
+`logs` is a list of `(state, action)`. Write `trusted(logs, plan, least)`: `plan` maps a state to the action it wants. For each state of the plan, use the plan's action if it was logged at least `least` times in that state; otherwise the action logged most often there (ties by name), or `"stop"` if the state never occurred. Return a dictionary sorted by state.
+def trusted(logs, plan, least):
+    out = {}
+    for state in sorted(plan):
+        seen = [a for s, a in logs if s == state]
+        if seen.count(plan[state]) >= least:
+            out[state] = plan[state]
+        else:
+            out[state] = min(set(seen), key=lambda a: (-seen.count(a), a)) if seen else "stop"
+    return out
+> trusted([("hot", "open")] * 5 + [("hot", "close")], {"hot": "close", "cold": "open"}, 2) :: Tried only once, and never seen
+> trusted([("hot", "open")] * 5, {"hot": "open"}, 2) :: Well known
+--
+> trusted([], {}, 1)
+> trusted([("a", "x"), ("a", "y"), ("b", "z"), ("b", "z")], {"a": "w", "b": "z", "c": "z"}, 2)
+? Look at one state at a time. | Fall back to what people did, not to a guess.
+! Believing high values for actions that never occurred in the logs.

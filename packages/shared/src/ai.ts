@@ -208,7 +208,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   recsys: {
     title: "Recommender Systems",
     blurb: "Collaborative filtering, embeddings and ranking: the systems behind every feed.",
-    hours: 9,
+    hours: 20,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -216,7 +216,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   rl: {
     title: "Reinforcement Learning",
     blurb: "Agents that learn by trying: bandits, value functions and policy gradients.",
-    hours: 9,
+    hours: 20,
     needs: ["dl"],
     tracks: ["ai_ml"],
     elective: true,

@@ -1,0 +1,698 @@
+# 2
+== Lab: Popular, but fair to the new
+Counting clicks favours what's old. You'll repair the list twice.
+```run A song got 3 plays from 3 people today. Where does it stand with each rule, and where should it?
+songs = {"Old hit": (900, 9000, 400), "New hit": (60, 400, 3), "Tiny gem": (3, 3, 1), "Filler": (40, 2000, 30)}
+def score(plays, shown, days, prior=(5, 100)):
+    share = (plays + prior[0]) / (shown + prior[1])
+    return share, share * 0.5 ** (days / 60)
+for name, rule in (("plays", lambda p, s, d: p), ("plays / shown", lambda p, s, d: p / s),
+                   ("careful share", lambda *a: score(*a)[0]), ("and fresh", lambda *a: score(*a)[1])):
+    print(f"{name:14}", sorted(songs, key=lambda n: -rule(*songs[n])))
+```
+1. Why does “plays / shown” put the tiny gem first? What do the added 5 and 100 do?
+2. After how many days does a song count half? Change it to a week.
+3. Describe two films by genre and length as vectors, and find the closest to one you like.
+> This list is what every clever recommender has to beat.
+== Questions
+? What's the cold-start problem?
+* Nothing is known yet about a new user or item
+- The server starts slowly
+- Winter sales
+= Popular things and descriptions help until there are clicks.
+? Content-based recommendation needs…
+* Descriptions of the items
+- Many users
+- Star ratings
+= That's why it works for a new item at once.
+? Its typical weakness is…
+* It only shows more of the same
+- It's slow
+- It needs friends
+= Nobody buys a second washing machine.
+?? A new user opens your shop. What do you show, and what do you learn first?
++ Popular and varied things, fitting place or time | popular, varied, mix, best, season, location
++ Watch clicks or ask one short question | click, ask, watch, question, choose, first
+= A mix of popular things from different corners, fitting the season and the place. Then I'd watch the first clicks and searches, or ask one quick question such as “What are you here for?”, and adapt at once.
+@ medium rc-decay | Yesterday Counts More | popularity, time
+Write `trending(events, now, half, k)`: `events` is a list of `(item, day)`. Each event counts `0.5 ** ((now - day) / half)`. Return the `k` items with the largest sums, ties by name.
+def trending(events, now, half, k):
+    score = {}
+    for item, day in events:
+        score[item] = score.get(item, 0) + 0.5 ** ((now - day) / half)
+    return sorted(score, key=lambda i: (-round(score[i], 9), i))[:k]
+> trending([("a", 0), ("a", 0), ("a", 0), ("b", 9), ("b", 10)], 10, 5, 1) :: Two fresh ones beat three old ones
+> trending([("a", 0), ("b", 0)], 0, 1, 5) :: Equal
+--
+> trending([], 5, 1, 3)
+> trending([("x", 1), ("y", 3), ("x", 2), ("z", 4), ("y", 0)], 4, 2, 2)
+? Age in half-lives is the exponent. | Add up by item, then sort.
+! Counting only the last week: an item then falls off a cliff on day 8.
+@ hard rc-content | A Taste From Descriptions | content-based, tf-idf
+Write `like(items, liked, k)`: `items` maps an item to a list of different words. The weight of a word is `ln(N / n)`, with `N` items in all and `n` that have it. A user's taste is the sum of the vectors of the liked items. Score every other item by the cosine between taste and item (0 if one has no length). Return the `k` best with a score above 0, ties by name.
+import math
+
+def like(items, liked, k):
+    n = {}
+    for words in items.values():
+        for w in words:
+            n[w] = n.get(w, 0) + 1
+    weight = {w: math.log(len(items) / c) for w, c in n.items()}
+    taste = {}
+    for i in liked:
+        for w in items[i]:
+            taste[w] = taste.get(w, 0) + weight[w]
+    size = lambda v: math.sqrt(sum(x * x for x in v))
+    scores = {}
+    for i, words in items.items():
+        if i in liked:
+            continue
+        below = size(taste.values()) * size(weight[w] for w in words)
+        s = sum(taste.get(w, 0) * weight[w] for w in words) / below if below else 0
+        if s > 1e-9:
+            scores[i] = round(s, 9)
+    return sorted(scores, key=lambda i: (-scores[i], i))[:k]
+> like({"A": ["space", "war"], "B": ["space", "robot"], "C": ["love", "paris"]}, ["A"], 2) :: Only B shares something
+> like({"A": ["x"], "B": ["x"]}, ["A"], 2) :: A word that all have says nothing
+--
+> like({"A": ["a", "b"], "B": ["a", "c"], "C": ["b", "d", "e"], "D": ["f"]}, ["A"], 5)
+> like({"A": ["a"], "B": ["b"], "C": ["a", "b"], "D": ["b", "c"]}, ["A", "B"], 1)
+? A word that every item has gets weight 0. | Add up the vectors of the liked items.
+! Counting shared words without weights: “film” then makes everything alike.
+# 3
+== Lab: People like you
+You'll guess a missing star from people with a similar taste.
+```run Zoya gives everyone 5 stars. Leave out the subtraction of the mean. Whose opinion counts too much now?
+import numpy as np
+
+people, films = ["Asha", "Ravi", "Meera", "Zoya"], ["Dawn", "Metro", "Rain", "Kite"]
+R = np.array([[5, 1, 4, 0], [4, 2, 5, 2], [1, 5, 2, 5], [5, 5, 0, 5]], float)      # 0 = not seen
+seen = R > 0
+mean = np.array([r[s].mean() for r, s in zip(R, seen)])
+D = np.where(seen, R - mean[:, None], 0)
+length = np.linalg.norm(D, axis=1) + 1e-9
+alike = D @ D.T / np.outer(length, length)
+print(dict(zip(people, alike[0].round(2))))
+others = [u for u in range(1, 4) if seen[u, 3]]
+guess = mean[0] + sum(alike[0, u] * D[u, 3] for u in others) / sum(abs(alike[0, u]) for u in others)
+print("Asha would give Kite about", round(guess, 1))
+U, S, V = np.linalg.svd(np.where(seen, R, mean[:, None]), full_matrices=False)
+print("with two hidden tastes:   ", round((U[:, :2] * S[:2] @ V[:2])[0, 3], 1))
+```
+1. Meera is the opposite of Asha. How does she help all the same?
+2. What could the two hidden tastes stand for?
+3. 99% of a real table is empty. What goes wrong with “people like you”?
+> Items change less than people, so “similar items” can be worked out at night and used all day.
+== Questions
+? Item-item filtering says…
+* People who bought this also bought that
+- This has the same colour
+- This is new
+= It compares columns of the table.
+? Matrix factorisation gives each user and item…
+* A short vector, whose dot product is the guess
+- A star
+- A friend
+= The vectors are learned from the known ratings.
+? Why subtract each person's mean?
+* Some always give 5, others never
+- To save memory
+- To make it whole numbers
+= Then it's about “more than usual for them”.
+?? What does collaborative filtering know that descriptions don't, and what doesn't it know?
++ Taste that nobody can put into words | taste, people, behaviour, hidden, pattern, surprise
++ Nothing about new items or users | new, cold, no ratings, nobody
+= It finds links that no description contains, simply because the same people like both. But it knows nothing about an item nobody has touched yet, or about a new user.
+@ easy cf-jaccard | Bought Together | collaborative filtering, similarity
+Write `alike(baskets, a, b)`: `baskets` is a list of lists. Return the number of baskets with both, divided by the number with at least one of them, rounded to 3 digits; 0.0 if neither occurs.
+def alike(baskets, a, b):
+    both = sum(a in x and b in x for x in baskets)
+    any_ = sum(a in x or b in x for x in baskets)
+    return round(both / any_, 3) if any_ else 0.0
+> alike([["tea", "rusk"], ["tea"], ["rusk", "tea", "ink"]], "tea", "rusk") :: Two of three
+> alike([["ink"]], "tea", "rusk") :: Nobody bought them
+--
+> alike([], "a", "b")
+> alike([["a", "b"], ["b"], ["c"], ["a"], ["a", "b", "c"]], "a", "b")
+? Count two things in one pass. | Divide only if something's there.
+! Counting only common baskets: then what everybody buys goes with everything.
+@ hard cf-als-step | Improve One Side at a Time | matrix factorisation, als
+Write `solve_users(R, V, lam)`: `R` is a table of ratings with 0 for unknown, `V` a list of item vectors. For each user find the vector `u` that minimises the squared errors on their known ratings plus `lam · |u|²`: solve `(Σ v vᵀ + lam·I) u = Σ r·v` over the known items. Return the user vectors, rounded to 4 digits.
+import numpy as np
+
+def solve_users(R, V, lam):
+    V, out = np.array(V, float), []
+    for row in np.array(R, float):
+        known = row > 0
+        A = V[known].T @ V[known] + lam * np.eye(V.shape[1])
+        out.append((np.linalg.solve(A, V[known].T @ row[known]).round(4) + 0.0).tolist())
+    return out
+~ solve_users([[4, 0], [0, 2]], [[1, 0], [0, 1]], 1) :: Each has rated one item
+~ solve_users([[5, 5, 1]], [[1], [1], [0.2]], 0.5) :: One taste only
+--
+~ solve_users([[0, 0]], [[1, 2], [3, 4]], 0.1)
+~ solve_users([[3, 0, 5], [4, 4, 0]], [[1, 0.5], [0.2, 1], [1, 1]], 0.3)
+? Take only the rows of `V` that belong to known ratings. | `lam` keeps the matrix solvable when little is known.
+! Treating 0 as a rating of zero stars.
+# 4
+== Lab: Two towers
+One tower turns people into vectors, the other turns things into vectors. You'll search among them.
+```run The user watched “Metro” last. Mix half of its vector into the user. What comes first now?
+import numpy as np
+
+films = {"Dawn": [0.9, 0.1, 0.0], "Metro": [0.1, 0.9, 0.3], "Rain": [0.7, 0.4, 0.1], "Kite": [0.8, 0.0, 0.3], "Neon": [0.0, 0.8, 0.6]}
+names = list(films)
+V = np.array(list(films.values())); V /= np.linalg.norm(V, axis=1, keepdims=True)
+history = ["Dawn", "Rain"]
+user = V[[names.index(h) for h in history]].mean(0)
+scores = V @ user
+order = [n for n in np.array(names)[np.argsort(-scores)] if n not in history]
+print("next:", order, scores.round(2))
+batch_users, batch_items = V[[0, 1, 4]], V[[3, 4, 1]]
+s = batch_users @ batch_items.T / 0.1
+loss = -np.log(np.exp(s.diagonal()) / np.exp(s).sum(1)).mean()
+print("training: each user must find their own item among the batch, loss", loss.round(3))
+```
+1. Why can the item vectors be worked out beforehand, but not the user's?
+2. In training, the other items of the batch serve as “wrong” ones. Why is that unfair to popular items?
+3. What does the order of the history add? Think of “phone, then case”.
+> Two towers are quick but can't look at user and item together. That's the next stage's job.
+== Questions
+? Finding the nearest of 10 million items takes…
+* An approximate index and a few milliseconds
+- A loop
+- A larger tower
+= HNSW or IVF.
+? A sequence model such as SASRec predicts…
+* What comes next in the history
+- The price
+- The number of stars
+= Like a language model with items instead of words.
+? A new film with a description but no views gets its vector from…
+* Its features through the item tower
+- Nowhere
+- The most popular film
+= That's the advantage over a plain table of ids.
+?? Why not use only the ids of users and items?
++ New ones have no vector | new, cold, unknown, unseen, never
++ Features share what's learned | features, share, genre, similar, general, text
+= A table of ids knows nothing about new users and items, and learns little about rare ones. With features such as genre, text or city, things that are alike share what was learned.
+@ medium em-diverse | Not Five of the Same | embeddings, diversity
+Write `choose(scores, vectors, k, mix)`: pick items one by one. The first has the largest score. Then take the one with the largest `mix · score - (1 - mix) · (largest dot product with an item already chosen)`. Ties go to the smaller place. Return the places.
+def choose(scores, vectors, k, mix):
+    left, out = list(range(len(scores))), []
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    while left and len(out) < k:
+        def value(i):
+            near = max((dot(vectors[i], vectors[j]) for j in out), default=0)
+            return mix * scores[i] - (1 - mix) * near
+        best = max(left, key=lambda i: (round(value(i), 9), -i))
+        out.append(best)
+        left.remove(best)
+    return out
+> choose([0.9, 0.88, 0.6], [[1, 0], [1, 0], [0, 1]], 2, 0.5) :: The second is a copy of the first
+> choose([0.9, 0.88, 0.6], [[1, 0], [1, 0], [0, 1]], 2, 1.0) :: Only the score counts
+--
+> choose([0.5], [[1]], 3, 0.5)
+> choose([0.7, 0.9, 0.8, 0.4], [[0.6, 0.8], [1, 0], [0.8, 0.6], [0, 1]], 3, 0.6)
+? The closeness to the *nearest* chosen item counts. | Remove what you've chosen.
+! Comparing with the user only: five parts of the same series then fill the page.
+@ hard em-sampled | Correct for the Popular | embeddings, loss
+In a batch, popular items turn up too often as “wrong” answers. Write `loss(scores, chance)`: `scores[i][j]` is user `i` with item `j` (the right one is `i`), `chance[j]` how likely item `j` is to be in a batch. Subtract `ln(chance[j])` from column `j`, then return the mean cross-entropy of the rows, rounded to 4 digits.
+import math
+
+def loss(scores, chance):
+    total = 0
+    for i, row in enumerate(scores):
+        fixed = [s - math.log(c) for s, c in zip(row, chance)]
+        top = max(fixed)
+        total += top + math.log(sum(math.exp(f - top) for f in fixed)) - fixed[i]
+    return round(total / len(scores), 4)
+~ loss([[2, 1], [1, 2]], [0.5, 0.5]) :: Both equally popular: nothing changes
+~ loss([[2, 1], [1, 2]], [0.9, 0.1]) :: One is in nearly every batch
+--
+~ loss([[0.0]], [0.3])
+~ loss([[5, 3, 1], [0, 4, 4], [2, 2, 2]], [0.7, 0.2, 0.1])
+? First correct the whole row, also the right item. | Then it's the usual loss with the right answer on the diagonal.
+! Correcting only the wrong items.
+# 5
+== Lab: Is the list any good?
+Two rankings, one user. You'll score them with three measures that care about different things.
+```run Swap the first two items of list B. Which of the three numbers notices?
+import math
+
+truth = {"a": 3, "c": 2, "f": 1}
+lists = {"A": ["a", "b", "c", "d", "e"], "B": ["b", "a", "d", "c", "f"]}
+def scores(ranked, k=5):
+    hits = [i for i, x in enumerate(ranked[:k]) if x in truth]
+    dcg = sum((2 ** truth.get(x, 0) - 1) / math.log2(i + 2) for i, x in enumerate(ranked[:k]))
+    best = sum((2**g - 1) / math.log2(i + 2) for i, g in enumerate(sorted(truth.values(), reverse=True)[:k]))
+    return {"recall": len(hits) / len(truth), "first hit": 1 / (hits[0] + 1) if hits else 0, "nDCG": dcg / best}
+for name, ranked in lists.items():
+    print(name, {n: round(v, 2) for n, v in scores(ranked).items()})
+```
+1. List B finds more. Why does A get the better nDCG?
+2. A user sees three items on the phone. What should `k` be?
+3. The test only knows what people clicked in the *old* list. Who's treated unfairly?
+> Offline numbers choose what to try. Only users decide what's better.
+== Questions
+? nDCG rewards…
+* Good items near the top
+- Long lists
+- New items
+= Lower places count less and less.
+? How do you split data for testing a recommender?
+* By time: train on the past, test on what came next
+- At random
+- By item
+= Otherwise it knows what someone will watch next week.
+? Clicks rise, sales fall. What happened?
+* The list attracts clicks that don't satisfy
+- Impossible
+- Bad luck
+= Watch what happens after the click too.
+?? Your new model has a better nDCG and loses the A/B test. How can that be?
++ The offline data came from the old list | old, logged, bias, shown, offline, never shown
++ The measure isn't what users want | satisfaction, variety, speed, novelty, different goal, not the same
+= Offline we only know reactions to what the old system showed, so a model that copies it looks good, and new ideas get no points. And clicks on a ranking don't show variety, speed or whether people were happy afterwards.
+@ easy rk-hitrate | Was It in the Top K? | ranking, evaluation
+Write `hit_rate(lists, nexts, k)`: for each user a ranked list and the item they chose next. Return `[share of users whose item is in the first k, number of different items shown in all first k]`, the share rounded to 3 digits.
+def hit_rate(lists, nexts, k):
+    hits = sum(n in l[:k] for l, n in zip(lists, nexts))
+    return [round(hits / len(nexts), 3), len({x for l in lists for x in l[:k]})]
+> hit_rate([["a", "b"], ["a", "c"]], ["b", "z"], 2) :: One hit, three different items
+> hit_rate([["a", "b"], ["a", "c"]], ["b", "z"], 1) :: Everyone sees the same
+--
+> hit_rate([[]], ["a"], 3)
+> hit_rate([["x", "y", "z"]] * 4, ["x", "y", "z", "z"], 2)
+? Cut the list to the first `k`. | A set counts different items.
+! Being proud of the hit rate when all users see the same ten items.
+@ hard rk-map | Mean Average Precision | ranking, evaluation
+Write `mean_ap(lists, good, k)`: for one user, go down the first `k` places; at each place with a good item, note the precision so far (good ones found / places so far). The average precision is the sum of these divided by `min(k, number of good items)`. Return the mean over users with at least one good item, rounded to 4 digits; 0.0 if there are none. An item that comes twice counts only the first time.
+def mean_ap(lists, good, k):
+    total = users = 0
+    for ranked, right in zip(lists, good):
+        right = set(right)
+        if not right:
+            continue
+        users += 1
+        found, s = set(), 0
+        for place, x in enumerate(ranked[:k], 1):
+            if x in right and x not in found:
+                found.add(x)
+                s += len(found) / place
+        total += s / min(k, len(right))
+    return round(total / users, 4) if users else 0.0
+> mean_ap([["a", "b", "c"]], [["a", "c"]], 3) :: First and third
+> mean_ap([["b", "a", "a"]], [["a"]], 3) :: The second a doesn't count
+--
+> mean_ap([["a"]], [[]], 5)
+> mean_ap([["a", "b", "c", "d"], ["d", "c", "b", "a"], ["x"]], [["b", "d"], ["a"], []], 4)
+? Precision is only noted where there's a hit. | Users with nothing to find are left out.
+! Dividing by the number of hits, which rewards finding only one.
+# 6
+== Lab: Silence isn't a no
+Nobody rated anything; you only have plays. You'll turn them into trust.
+```run A user skipped “Neon” after 5 seconds, three times. What should that say?
+import math
+
+log = [("asha", "Dawn", 180, 200), ("asha", "Dawn", 200, 200), ("asha", "Neon", 5, 210), ("ravi", "Rain", 30, 240), ("ravi", "Dawn", 0, 200)]
+likes, trust = {}, {}
+for who, song, seconds, length in log:
+    share = seconds / length
+    key = (who, song)
+    trust[key] = trust.get(key, 1) + 2 * math.log1p(seconds / 30)
+    likes[key] = likes.get(key, False) or share > 0.5
+for key in trust:
+    print(f"{key[0]:5} {key[1]:5} {'likes' if likes[key] else 'no sign'}, trust {trust[key]:.1f}")
+shown = {1: (1000, 120), 2: (1000, 70), 3: (1000, 40)}
+print("clicks by place:", {p: c / n for p, (n, c) in shown.items()}, "- though the songs were shuffled!")
+```
+1. Ravi never saw “Metro”. Is that a sign? And if it was on his screen ten times?
+2. The songs were shuffled, and place 1 still got three times the clicks. How do you correct for that?
+3. Which signs in a shop are stronger than a click?
+> Write a list of all signs you have and what each really means. Then give them weights.
+== Questions
+? Position bias means…
+* Higher places get clicks because they're higher
+- Users prefer left
+- A bug
+= Weigh each click by how rarely that place is looked at.
+? What's a “negative” in implicit data?
+* Usually an item that wasn't clicked, taken as a weak no
+- A 1-star rating
+- An error
+= Draw some at random, or use what was shown and ignored.
+? BPR learns that…
+* A clicked item should score higher than one that wasn't
+- All items are equal
+- Stars add up
+= It compares pairs and needs no ratings.
+?? Is watching to the end always a sign that someone liked it?
++ No, they may have been asleep or away | sleep, away, background, autoplay, no
++ Combine several signs | combine, several, other, repeat, search, share, survey
+= No. It may have run in the background, or they waited for something better. One sign alone deceives, so I'd combine it with others: did they come back, look for more like it, share it, or say so in a short survey?
+@ easy im-weigh | From Signs to a Score | implicit feedback, weights
+Write `preferences(events, weights)`: `events` is a list of `(user, item, kind)`, `weights` maps a kind to a number (unknown kinds count 0). Return a dictionary from user to a list of `[item, sum]`, largest first, ties by name; leave out sums of 0 or less. Sort the users.
+def preferences(events, weights):
+    out = {}
+    for user, item, kind in events:
+        mine = out.setdefault(user, {})
+        mine[item] = mine.get(item, 0) + weights.get(kind, 0)
+    return {u: sorted(([i, s] for i, s in m.items() if s > 0), key=lambda p: (-p[1], p[0])) for u, m in sorted(out.items())}
+> preferences([("a", "pen", "view"), ("a", "pen", "buy"), ("a", "ink", "view")], {"view": 1, "buy": 5}) :: Buying says more
+> preferences([("a", "pen", "return")], {"return": -4}) :: Sent back
+--
+> preferences([], {})
+> preferences([("b", "x", "view"), ("a", "y", "hover"), ("b", "w", "view"), ("b", "x", "hide")], {"view": 1, "hide": -3})
+? One dictionary of items for each user. | Drop what isn't a positive sign at the end.
+! Ignoring returns, so what people disliked is recommended again.
+@ hard im-propensity | Clicks That Were Hard to Get | implicit feedback, position bias
+`log` is a list of `(item, place, clicked)`. `look` maps a place to the chance that people look there. Write `fair(log, look, most)`: for each item the sum over its clicks of `1 / look[place]`, but each such weight at most `most`, divided by the number of times it was shown. Return a list of `[item, value]`, rounded to 4 digits, largest first, ties by name.
+def fair(log, look, most):
+    shown, value = {}, {}
+    for item, place, clicked in log:
+        shown[item] = shown.get(item, 0) + 1
+        value[item] = value.get(item, 0) + (min(most, 1 / look[place]) if clicked else 0)
+    rows = [[i, round(value[i] / shown[i], 4)] for i in shown]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))
+> fair([("top", 1, 1), ("top", 1, 0), ("low", 5, 1), ("low", 5, 0)], {1: 1.0, 5: 0.2}, 10) :: A click at place 5 is worth more
+> fair([("x", 9, 1)], {9: 0.001}, 20) :: Not without a limit
+--
+> fair([], {}, 5)
+> fair([("a", 1, 1), ("b", 2, 1), ("b", 2, 0), ("a", 3, 1), ("c", 3, 0)], {1: 0.9, 2: 0.6, 3: 0.3}, 3)
+? Every click is weighed by how rarely that place is looked at. | The limit keeps one lucky click from ruling everything.
+! Dividing by the number of clicks instead of the number of times shown.
+# 7
+== Lab: From a million to ten
+Three stages, each slower and more careful. You'll follow how many are left and what gets lost.
+```run The best item is lost in the first stage. Which change helps: a better ranker, or 500 candidates?
+import numpy as np
+
+rng = np.random.default_rng(3)
+n = 100_000
+value = rng.normal(0, 1, n)                              # what the user would really enjoy
+quick = value + rng.normal(0, 1.2, n)                    # a rough score, cheap
+careful = value + rng.normal(0, 0.3, n)                  # a good score, 100 times more expensive
+best = set(np.argsort(-value)[:10])
+for candidates in (100, 500, 2000):
+    first = np.argsort(-quick)[:candidates]
+    final = first[np.argsort(-careful[first])][:10]
+    ms = n * 0.00005 + candidates * 0.05
+    print(f"{candidates:5} candidates: {len(best & set(first)):2} of the 10 best survive, {len(best & set(final)):2} are shown, {ms:5.1f} ms")
+```
+1. What's the most that the second stage can still save?
+2. Bring in 200 candidates from popularity and 200 from “similar items”. Why more than one source?
+3. Which features can the ranker use that the first stage can't?
+> Measure recall for the first stage and order for the second. Mixing them up hides the weak one.
+== Questions
+? The last stage, re-ranking, often takes care of…
+* Variety, freshness and rules
+- Finding candidates
+- Payments
+= No two videos of the same person in a row, for example.
+? Features such as “user's clicks on this shop in the last week” belong into…
+* The ranker
+- The first stage
+- The index
+= They need user and item together.
+? The ranker takes 5 ms for each of 1,000 items. What do you do?
+* Score them in one batch, or send fewer
+- Wait 5 s
+- Drop the ranker
+= A model on a whole batch is far quicker than one by one.
+?? Which goals might a ranker combine for a video app?
++ Several chances such as click, finish, like | click, watch, finish, like, share, several
++ Negative or long-term ones | hide, report, regret, return, long-term, diverse, quality
+= The chances that someone clicks, watches to the end and likes it, but also that they hide or report it, or come back next week. They're put together with weights that say what matters to the product, not only what gets clicks.
+@ easy st-merge | Candidates From Several Sources | retrieval, merging
+Write `merge(sources, k)`: `sources` is a list of ranked lists. Take the first of each source, then the second of each, and so on, without repeats, until there are `k` items or nothing's left.
+def merge(sources, k):
+    out = []
+    for place in range(max(map(len, sources), default=0)):
+        for s in sources:
+            if place < len(s) and s[place] not in out and len(out) < k:
+                out.append(s[place])
+    return out
+> merge([["a", "b"], ["c", "a"], ["d"]], 4) :: One from each in turn
+> merge([["a", "b", "c"]], 2) :: One source
+--
+> merge([], 3)
+> merge([["a", "b"], ["a", "b"], ["b", "c", "d"]], 10)
+? Walk through the places, and inside through the sources. | Stop adding when there are enough.
+! Taking all of the first source before the others get a turn.
+@ hard st-rules | Rules at the End | re-ranking, constraints
+Write `arrange(items, k, apart, most)`: `items` is a ranked list of `(name, maker, kind)`. Fill `k` places one by one, always with the best item left that fits: its maker must differ from those of the last `apart` places, and its kind may occur at most `most` times in the whole list. If none fits, relax: ignore the first rule for this place; if still none fits, stop. Return the names.
+def arrange(items, k, apart, most):
+    left, out = list(items), []
+    while left and len(out) < k:
+        count = lambda kind: sum(o[2] == kind for o in out)
+        near = [o[1] for o in out[-apart:]] if apart else []
+        fits = [i for i in left if count(i[2]) < most]
+        good = [i for i in fits if i[1] not in near] or fits
+        if not good:
+            break
+        out.append(good[0])
+        left.remove(good[0])
+    return [o[0] for o in out]
+> arrange([("a1", "A", "x"), ("a2", "A", "y"), ("b1", "B", "x")], 3, 1, 5) :: Not the same maker twice in a row
+> arrange([("a1", "A", "x"), ("a2", "A", "y")], 2, 1, 5) :: No other maker: the rule gives way
+--
+> arrange([("a", "A", "x"), ("b", "B", "x"), ("c", "C", "x"), ("d", "D", "y")], 4, 0, 2)
+> arrange([("1", "P", "k"), ("2", "P", "l"), ("3", "Q", "k"), ("4", "P", "m"), ("5", "Q", "l")], 5, 2, 1)
+> arrange([], 3, 1, 1)
+? For each place look at the list from the top again. | First the hard rule, then the soft one.
+! Dropping an item for good because it didn't fit at one place.
+# 8
+== Lab: Try something new
+Show only the best so far, and you never learn about the rest. You'll weigh both.
+```run Let the best banner change after 1,500 users (swap the chances). Who notices first?
+import math, random
+
+chances = [0.04, 0.05, 0.065]
+def play(pick, users=4000, seed=5):
+    random.seed(seed)
+    shown, clicks = [0, 0, 0], [0, 0, 0]
+    for t in range(1, users + 1):
+        i = pick(shown, clicks, t)
+        shown[i] += 1
+        clicks[i] += random.random() < chances[i]
+    return sum(clicks), shown
+def greedy(s, c, t): return max(range(3), key=lambda i: c[i] / s[i] if s[i] else 1)
+def sometimes(s, c, t): return random.randrange(3) if random.random() < 0.1 else greedy(s, c, t)
+def hopeful(s, c, t): return max(range(3), key=lambda i: c[i] / s[i] + math.sqrt(0.3 * math.log(t) / s[i]) if s[i] else 9)
+def thompson(s, c, t): return max(range(3), key=lambda i: random.betavariate(1 + c[i], 1 + s[i] - c[i]))
+for f in (greedy, sometimes, hopeful, thompson):
+    print(f"{f.__name__:9} clicks {play(f)[0]:4}  shown {play(f)[1]}")
+```
+1. Run with other seeds. Which rule sometimes gets stuck with a bad banner?
+2. When's a plain A/B test the better choice?
+3. Name something you'd never “try out” on users.
+> Trying costs a little today. Not trying costs you for ever, without anyone noticing.
+== Questions
+? A contextual bandit also looks at…
+* Who the user is and the situation
+- The past winners only
+- The weather for ever
+= So different people get different things.
+? Thompson sampling chooses by…
+* Drawing from what it believes about each option
+- Taking turns
+- The largest average
+= Options it knows little about get their chance.
+? Regret is…
+* What you lost compared with always choosing the best
+- An apology
+- The number of errors
+= It's what bandits try to keep small.
+?? An editor wants a new author to be seen. How do you do that fairly in a recommender?
++ Give a small, fixed share of views for trying | share, small, explore, slots, percent, chance
++ Judge by quality with few views, then decide | enough, views, quality, rate, compare, stop
+= I'd reserve a small share of places for new authors and show them to readers who might fit. After enough views I'd compare their rate with others in the same places. Good ones move up on their own, weak ones make room for the next.
+@ easy bd-epsilon | How Many Tries for the Others? | bandits, exploration
+Write `share(options, e)`: with chance `e` one of all `options` is chosen at random (also the best), otherwise the best. Return `[chance of the best, chance of each other]`, rounded to 4 digits; with one option the second is 0.0.
+def share(options, e):
+    each = e / options
+    return [round(1 - e + each, 4), round(each, 4) if options > 1 else 0.0]
+> share(5, 0.1) :: A tenth for trying
+> share(2, 1.0) :: Only chance
+--
+> share(1, 0.5)
+> share(20, 0.25)
+? The random part may hit the best one too. | All chances add up to 1.
+! Giving the best only `1 - e`.
+@ hard bd-ips | Judge a New Rule by Old Logs | bandits, off-policy
+The old system chose at random with known chances and logged `(situation, action, chance, reward)`. Write `estimate(log, rule, most)`: `rule` is a function from situation to action. For rows where the rule would have done the same, the weight is `min(most, 1 / chance)`; for others 0. Return `[sum of weight · reward / number of rows, sum of weight · reward / sum of weights]`, rounded to 4 digits; `[0.0, 0.0]` if no row fits.
+def estimate(log, rule, most):
+    total = weights = 0
+    for situation, action, chance, reward in log:
+        if rule(situation) == action:
+            w = min(most, 1 / chance)
+            total += w * reward
+            weights += w
+    return [round(total / len(log), 4), round(total / weights, 4)] if weights else [0.0, 0.0]
+> estimate([("rain", "tea", 0.5, 1), ("sun", "tea", 0.5, 0), ("rain", "ice", 0.5, 0), ("sun", "ice", 0.5, 1)], lambda s: "tea" if s == "rain" else "ice", 10) :: The rule would always have been right
+> estimate([("sun", "tea", 0.9, 1)], lambda s: "ice", 10) :: The log says nothing about it
+--
+> estimate([(1, "a", 0.8, 1), (2, "a", 0.8, 0), (3, "b", 0.2, 1), (4, "b", 0.2, 0)], lambda s: "b", 3)
+> estimate([(i, i % 3, 1 / 3, i % 2) for i in range(12)], lambda s: s % 3, 100)
+? A row counts for all the times its action wasn't chosen. | The second number divides by the weights and wavers less.
+! Averaging only the rows that agree, without weights: rare actions then count too little.
+# 9
+== Lab: The loop that feeds itself
+A list shows what's popular, and what's shown gets popular. You'll watch two equal songs drift apart.
+```run Reserve 20% of the places for a random song. What happens to the gap?
+import random
+
+def run(explore=0.0, seed=1):
+    random.seed(seed)
+    plays = {"song A": 11, "song B": 10, "song C": 10, "song D": 9}       # all equally good
+    for _ in range(3000):
+        shown = random.choice(list(plays)) if random.random() < explore else max(plays, key=plays.get)
+        plays[shown] += random.random() < 0.3
+    return plays
+print("only the popular one:", run())
+p = run()
+print(f"top song has {max(p.values()) / sum(p.values()):.0%} of all plays, with a head start of one play")
+```
+1. An analyst says: “A is clearly the best song.” What do you answer?
+2. The next model is trained on these plays. What will it learn?
+3. How could an artist without fans ever be found?
+> The data shows what you showed. It isn't the world.
+== Questions
+? A popular item is recommended beyond its merit. That's called…
+* Popularity bias
+- Overfitting
+- A cache
+= It grows with every round.
+? A “filter bubble” is reduced by…
+* Mixing in things from outside the usual
+- Showing less
+- More clicks
+= Also by letting people see and change what's assumed about them.
+? Exposure fairness asks whether…
+* Sellers of equal quality get similar views
+- All items cost the same
+- Users are equal
+= Users aren't the only ones who depend on the list.
+?? Your job platform shows engineering jobs mostly to men. The model never saw the gender. How can that happen?
++ Other columns stand in for it | proxy, stand in, other, history, clicks, school, correlat
++ Past clicks carry old patterns, so measure and correct | past, historical, measure, check, correct, group, balance
+= Other things such as past clicks, hobbies or schools say a lot about gender, and the past clicks reflect old habits. The model repeats them. I'd measure who sees which jobs, by group, and correct the ranking or the training if equally qualified people get different views.
+@ easy fl-gini | How Unequal Are the Views? | fairness, inequality
+Write `gini(views)`: sort ascending as `v1 … vn` and return `(2 · Σ i·vi) / (n · Σ vi) - (n + 1) / n`, rounded to 4 digits; 0.0 if there are no views at all. 0 means all equal.
+def gini(views):
+    v, n = sorted(views), len(views)
+    if not sum(v):
+        return 0.0
+    return round(2 * sum(i * x for i, x in enumerate(v, 1)) / (n * sum(v)) - (n + 1) / n, 4) + 0.0
+> gini([5, 5, 5, 5]) :: Everyone gets the same
+> gini([0, 0, 0, 100]) :: One gets all
+--
+> gini([])
+> gini([1, 2, 3, 10, 50])
+? Sort first, and count places from 1. | With n items the largest value is (n − 1) / n.
+! Forgetting items with zero views: they're the ones it's about.
+@ medium fl-simulate | How Fast Does the Rich Get Richer? | feedback loops, simulation
+Write `loop(plays, rounds, share)`: in each round 100 views are given out: `share` percent of them equally to all items, the rest to the item with the most plays (ties: the first). Each item's plays grow by a tenth of its views. Return the plays after all rounds, rounded to 2 digits.
+def loop(plays, rounds, share):
+    now = list(plays)
+    for _ in range(rounds):
+        top = now.index(max(now))
+        for i in range(len(now)):
+            views = share / len(now) + (100 - share if i == top else 0)
+            now[i] += views / 10
+    return [round(p, 2) for p in now]
+> loop([11, 10], 3, 0) :: A head start of one
+> loop([11, 10], 3, 40) :: 40% are given out equally
+--
+> loop([5, 5, 5], 2, 100)
+> loop([1, 2, 3, 4], 10, 20)
+? Find the leader at the start of the round. | Everybody gets their equal part; the leader gets the rest too.
+! Changing plays while you still look for the leader of this round.
+# 10
+== Lab: The first version, in a week
+Popular, similar, rules: you'll build a whole recommender in thirty lines and test it on what came next.
+```run Users with one item only get the popular ones. Measure them apart from the others.
+from collections import Counter, defaultdict
+
+history = {"u1": ["tea", "rusk", "cup"], "u2": ["tea", "cup", "honey"], "u3": ["pen", "ink", "paper"],
+           "u4": ["pen", "paper", "ink"], "u5": ["tea", "rusk", "honey"], "u6": ["ink", "pen", "paper"], "u7": ["cup", "tea", "rusk"]}
+train = {u: h[:-1] for u, h in history.items()}
+nexts = {u: h[-1] for u, h in history.items()}
+popular = [i for i, _ in Counter(x for h in train.values() for x in h).most_common()]
+together = defaultdict(Counter)
+for h in train.values():
+    for a in h:
+        for b in h:
+            together[a][b] += a != b
+def recommend(h, k=2):
+    score = Counter()
+    for a in h:
+        score.update(together[a])
+    good = [i for i, s in score.most_common() if i not in h and s > 0]
+    return (good + [p for p in popular if p not in h and p not in good])[:k]
+for name, f in (("popular", lambda h: [p for p in popular if p not in h][:2]), ("together", recommend)):
+    print(f"{name:9} finds the next one for {sum(nexts[u] in f(train[u]) for u in nexts)} of {len(nexts)}")
+print("u3 gets", recommend(train["u3"]))
+```
+1. For whom does the second one fail, and why?
+2. Which rules are missing? Think of things out of stock or already bought.
+3. What would you log from the first day on?
+> Ship the simple one with good logging. The logs are what the clever one will need.
+== Questions
+? What do you log for each recommendation?
+* What was shown, where, by which version, and what happened
+- Only clicks
+- Only sales
+= Without what was shown and ignored, you can't learn.
+? The recommender service is down. The page should…
+* Show a stored popular list
+- Show an error
+- Stay empty
+= Nobody should notice.
+? Users see items they already bought. That's…
+* A missing rule at the end
+- A bad model
+- Normal
+= Some things are bought again, most aren't. Make it a rule for each kind.
+?? The boss asks what the recommender brings in. How do you find out?
++ A group without it or with a simple list | group, without, control, hold out, a/b, random
++ Compare whole results, not clicks on it | sales, total, revenue, overall, not only clicks, return
+= I'd keep a small random group that gets a plain popular list for some months, and compare what both groups buy in total. Clicks on the recommendations aren't enough, because people might have found and bought the same things anyway.
+@ easy fr-fallback | Always Something to Show | recommenders, fallback
+Write `page(personal, similar, popular, blocked, k)`: three ranked lists, used in this order. Skip repeats and everything in `blocked`, and return the first `k`.
+def page(personal, similar, popular, blocked, k):
+    out = []
+    for item in [*personal, *similar, *popular]:
+        if item not in blocked and item not in out:
+            out.append(item)
+    return out[:k]
+> page(["a"], ["b", "a"], ["c", "d", "b"], ["c"], 3) :: c is out of stock
+> page([], [], ["x", "y"], [], 2) :: A new user
+--
+> page([], [], [], [], 5)
+> page(["q", "q", "r"], ["s"], ["q", "t"], ["r"], 4)
+? One long list, in order of trust. | Skip what's blocked or already there.
+! Filling the page first and removing blocked items afterwards, which leaves holes.
+@ hard fr-session | The Next Click in This Visit | recommenders, sessions
+Write `next_items(sessions, now, k, near)`: `sessions` is a list of past visits (lists of items), `now` the present one. The likeness of a past visit is the number of its different items that are also in `now`, divided by `√(len(set of it) · len(set of now))`. Take the `near` most similar visits with a likeness above 0 (ties: the later in the list). Score each item that isn't in `now` by the sum of the likenesses of those visits that contain it. Return the best `k`, ties by name.
+def next_items(sessions, now, k, near):
+    mine = set(now)
+    close = []
+    for i, s in enumerate(sessions):
+        s = set(s)
+        if s & mine:
+            close.append((len(s & mine) / (len(s) * len(mine)) ** 0.5, i, s))
+    score = {}
+    for like, _, s in sorted(close, key=lambda c: (-round(c[0], 9), -c[1]))[:near]:
+        for item in s - mine:
+            score[item] = score.get(item, 0) + like
+    return sorted(score, key=lambda i: (-round(score[i], 9), i))[:k]
+> next_items([["tea", "rusk"], ["tea", "cup", "rusk"], ["pen", "ink"]], ["tea"], 2, 5) :: Two visits had tea
+> next_items([["a", "b"]], ["z"], 3, 5) :: Nobody was here before
+--
+> next_items([], ["a"], 2, 2)
+> next_items([["a", "b", "c"], ["a", "c"], ["b", "d"], ["a", "b", "e"], ["a", "b"]], ["a", "b"], 3, 3)
+? Likeness first, then the nearest visits, then the items. | Sets forget repeats and make overlaps easy.
+! Scoring items the visitor has just looked at.
