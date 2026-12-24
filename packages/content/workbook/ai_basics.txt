@@ -1,0 +1,923 @@
+# 1
+== Lab: Rules against examples
+Two ways to spot a mango. First by rules somebody wrote, then by looking at examples.
+```run Add an unripe mango: weight 210, yellow 20, called “mango”. Which way still gets it right?
+def by_rule(weight, yellow):
+    return "mango" if weight > 150 and yellow > 60 else "lemon"
+
+examples = [
+    (220, 80, "mango"), (260, 70, "mango"), (190, 85, "mango"),
+    (90, 90, "lemon"), (110, 95, "lemon"), (80, 88, "lemon"),
+]
+
+def by_examples(weight, yellow):
+    def far(e):
+        return abs(e[0] - weight) + abs(e[1] - yellow)
+    return min(examples, key=far)[2]
+
+for fruit in [(240, 75), (100, 92), (230, 30)]:
+    print(fruit, "| rule:", by_rule(*fruit), "| examples:", by_examples(*fruit))
+```
+1. Look at the third fruit: heavy and green. Which way is wrong, and why?
+2. Change the rule so that it gets this fruit right. Now find one that breaks your new rule.
+3. Remove all three lemons from the examples. What does the second way say now for a lemon?
+> The second way knows only what its examples show. That's its strength and its weakness.
+== Questions
+? Which of these is machine learning?
+* A filter that learnt from a million mails marked spam or not
+- A calculator
+- An alarm set for 6 o'clock
+= Only the first found its rule in examples.
+? Which box contains all the others?
+* Artificial intelligence
+- Deep learning
+- Generative AI
+= Machine learning lies inside AI, deep learning inside that, and generative AI is mostly built with deep learning.
+? A model that reads X-rays is asked to book a train. Why does it fail?
+* It's narrow AI, made for one job
+- It's too small
+- It needs a faster chip
+= All AI in use today is good at the jobs it was made for.
+?? A friend says “our lift has AI, it comes when I press a button”. What do you answer?
++ A person wrote that rule | rule, written, programmed, fixed, person
++ It doesn't learn from examples or data | learn, example, data, train
+= Pressing a button and coming is a fixed rule that a person wrote. AI in the sense people mean today learns from examples, and this lift learns nothing.
+@ easy ab-inside | Which Word Fits Best? | basics, words
+A product is described by three yes-or-no facts: does it `learn` from data, does it use a `deep` network, does it `make` new things? Write `best_word(learns, deep, makes)`: return `"generative AI"` if all three are true, `"deep learning"` if it learns with a deep network, `"machine learning"` if it only learns, and `"rules"` if it doesn't learn.
+def best_word(learns, deep, makes):
+    if not learns:
+        return "rules"
+    if deep and makes:
+        return "generative AI"
+    return "deep learning" if deep else "machine learning"
+> best_word(True, True, True) :: All three
+> best_word(False, False, False) :: No learning
+--
+> best_word(True, True, False)
+> best_word(True, False, False)
+> best_word(True, False, True)
+? Start with the one that ends everything: no learning. | Then ask about deep and new things together, before deep alone.
+! Checking “deep” first, so that something which never learns is called deep learning.
+@ medium ab-rulecheck | How Good Is This Rule? | rules, testing
+Each fruit is `[weight, name]`. The rule says `"mango"` when the weight is more than `limit`, and `"lemon"` otherwise. Write `rule_score(fruits, limit)`: the share of fruits the rule gets right, rounded to 2 places. No fruits means `0.0`.
+def rule_score(fruits, limit):
+    if not fruits:
+        return 0.0
+    right = sum(("mango" if w > limit else "lemon") == name for w, name in fruits)
+    return round(right / len(fruits), 2)
+> rule_score([[220, "mango"], [90, "lemon"], [140, "mango"]], 150) :: One small mango is missed
+> rule_score([], 150) :: Nothing to judge
+--
+> rule_score([[150, "lemon"], [151, "mango"]], 150)
+> rule_score([[10, "mango"], [500, "lemon"]], 100)
+? Say what the rule says for each fruit, and compare it with the name. | Handle the empty list before you divide.
+! Using “at least” instead of “more than” at the limit.
+@ hard ab-bestrule | Let the Data Choose the Rule | learning, thresholds
+Now *learn* the rule: try every weight in the list as the limit. Write `learn_limit(fruits)`: return `[limit, number right]` for the limit that gets most fruits right, where more than the limit means `"mango"`. If several are equally good, take the smallest. This is the smallest learning machine there is.
+def learn_limit(fruits):
+    best = [None, -1]
+    for limit in sorted({w for w, _ in fruits}):
+        right = sum((w > limit) == (name == "mango") for w, name in fruits)
+        if right > best[1]:
+            best = [limit, right]
+    return best
+> learn_limit([[90, "lemon"], [110, "lemon"], [190, "mango"], [220, "mango"]]) :: A clean split
+> learn_limit([[90, "lemon"], [200, "lemon"], [150, "mango"], [220, "mango"]]) :: No perfect rule
+--
+> learn_limit([[5, "mango"], [6, "mango"]])
+> learn_limit([[7, "lemon"]])
+> learn_limit([[1, "mango"], [2, "lemon"], [3, "mango"], [4, "mango"]])
+? Go through the limits from small to large and keep a new one only if it's really better. | The limits worth trying are the weights themselves, each once.
+! Keeping the later one when two limits are equally good.
+# 2
+== Lab: Learn it, or learn it by heart?
+One learner remembers every example. The other finds a pattern. You test both on something new.
+```run Add the point (6, 13) to the training list. Does the memory help more now?
+train = {1: 3, 2: 5, 3: 7, 5: 11}      # x: y
+new = {4: 9, 10: 21}
+
+def by_heart(x):
+    return train.get(x, 0)
+
+def pattern(x):                         # fits y = a * x + b through all points
+    xs, ys = list(train), list(train.values())
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    a = sum((p - mx) * (q - my) for p, q in zip(xs, ys)) / sum((p - mx) ** 2 for p in xs)
+    return round(a * x + my - a * mx, 1)
+
+for name, points in [("training", train), ("new", new)]:
+    for x, y in points.items():
+        print(f"{name:8} x={x:2} truth={y:2} by heart={by_heart(x):2} pattern={pattern(x)}")
+```
+1. Which learner is perfect on the training points? Is it the better one?
+2. Change one training value to nonsense, such as `3: 70`. Which learner suffers for *new* points?
+3. Write down in one sentence why a test must use points the learner hasn't seen.
+> Perfect on known examples and lost on new ones: that's overfitting in its purest form.
+== Questions
+? In “size 900 sq ft, 3rd floor, price 62 lakh”, what's the label if we want to predict the price?
+* 62 lakh
+- 900 sq ft
+- 3rd floor
+= The label is what we want to know. The rest are features.
+? Training score 99%, test score 61%. What happened?
+* Overfitting: it learnt the examples by heart
+- Underfitting
+- The test is broken
+= A large gap between known and new examples is the sign.
+? A shop groups its customers without any labels. Which kind of learning?
+* Unsupervised
+- Supervised
+- Reinforcement
+= There's no right answer given for any customer.
+?? Why keep a part of the data hidden during training?
++ To test on examples the model hasn't seen | seen, new, unseen, hidden, test
++ Otherwise learning by heart looks like success | heart, memor, overfit, cheat, too good
+= The hidden part shows how the model does on new examples. Without it, a model that only learnt by heart would look perfect.
+@ easy ab-split | Hide Some Examples | training, testing
+Write `split(items, share)`: the first part is for training and has `int(len(items) * share)` items, the rest is for testing. Return `[training, testing]`.
+def split(items, share):
+    cut = int(len(items) * share)
+    return [items[:cut], items[cut:]]
+> split([1, 2, 3, 4, 5], 0.8) :: Four and one
+> split([1, 2, 3], 0.5) :: Rounded down
+--
+> split([], 0.7)
+> split(["a", "b"], 1.0)
+> split(["a", "b"], 0)
+? Work out the cut first, then slice twice. | `int()` cuts off everything after the point.
+! Rounding instead of cutting off, which changes the sizes for odd lengths.
+@ medium ab-diagnose | Read the Two Scores | overfitting, diagnosis
+Scores go from 0 to 100. Write `diagnose(training, testing)`: `"underfitting"` if the training score is below 70, otherwise `"overfitting"` if training is more than 10 points above testing, otherwise `"fine"`.
+def diagnose(training, testing):
+    if training < 70:
+        return "underfitting"
+    return "overfitting" if training - testing > 10 else "fine"
+> diagnose(99, 61) :: Learnt by heart
+> diagnose(55, 54) :: Didn't get it at all
+--
+> diagnose(90, 80)
+> diagnose(91, 80)
+> diagnose(69, 20)
+> diagnose(70, 70)
+? Check the training score alone before you compare. | “More than 10 points” leaves a gap of exactly 10 out.
+! Calling a gap of exactly 10 overfitting.
+@ hard ab-onestep | One Step of Learning | training, loss
+The model is `price = w * size`. Write `step(sizes, prices, w, rate)`: work out the errors `w * size - price`, then the slope `2 * average(error * size)`, and return `[new w, old loss]`, where the loss is the average squared error and `new w = w - rate * slope`. Round both to 4 places.
+def step(sizes, prices, w, rate):
+    errors = [w * s - p for s, p in zip(sizes, prices)]
+    loss = sum(e * e for e in errors) / len(errors)
+    slope = 2 * sum(e * s for e, s in zip(errors, sizes)) / len(errors)
+    return [round(w - rate * slope, 4), round(loss, 4)]
+~ step([1, 2, 3], [2, 4, 6], 1.0, 0.1) :: Towards the true w of 2
+~ step([1, 2, 3], [2, 4, 6], 2.0, 0.1) :: Already right, so nothing moves
+--
+~ step([5], [10], 0.0, 0.01)
+~ step([1, 1], [0, 4], 5.0, 0.5)
+? Errors first. The loss and the slope both use them. | The loss belongs to the old w.
+! Adding the slope instead of taking it away. Then the loss grows with every step.
+# 3
+== Lab: One table, three questions
+The same students, asked three different questions. Watch how the kind of answer changes.
+```run Change the limit in “which kind” to 60. Who changes box?
+students = {"Asha": (6, 81), "Bilal": (2, 48), "Chitra": (5, 74), "Dev": (1, 35), "Esha": (9, 30)}
+# name: (hours of study a day, marks)
+
+hours = [h for h, _ in students.values()]
+marks = [m for _, m in students.values()]
+
+print("How much?  Average marks:", sum(marks) / len(marks))
+print("Which kind?", {n: "pass" if m >= 40 else "fail" for n, (h, m) in students.items()})
+
+def strange(h, m):
+    return abs(m - 12 * h) > 40
+print("Is it strange?", [n for n, (h, m) in students.items() if strange(h, m)])
+```
+1. Which of the three is regression, which is classification, which is anomaly detection?
+2. Esha studies nine hours and gets 30. What could be behind it? Would you trust the program's word?
+3. Write a question for each kind from your own college.
+> Strange doesn't mean wrong. It means that a person should look.
+== Questions
+? “Will it rain tomorrow, yes or no?” Which kind of problem is it?
+* Classification
+- Regression
+- Clustering
+= Two possible answers, so two boxes.
+? One payment in 10,000 is fraud. A model that always says “fine” is right how often?
+* 99.99% of the time, and it's useless
+- 50% of the time
+- Never
+= That's why accuracy misleads when one kind is rare.
+? A test finds 16 of 20 ill fields. What's its recall?
+* 80%
+- 16%
+- 64%
+= Recall is the share of the really ill ones it finds: 16 ÷ 20.
+?? For a cancer screening, which matters more: precision or recall? Say why.
++ Recall | recall, find all, sensitivity
++ A missed case is worse than a false alarm | miss, missed, worse, life, death, late, false alarm
+= Recall: a missed cancer can cost a life, while a false alarm costs another check. Precision still matters, because too many alarms frighten people and fill the hospital.
+@ easy ab-kind | Name the Kind of Problem | problem types
+A problem is described by `answer`: `"number"`, `"box"`, `"groups"`, `"strange"` or `"new"`. Write `kind(answer)`: return `"regression"`, `"classification"`, `"clustering"`, `"anomaly detection"` or `"generation"`, and `"unclear"` for anything else.
+def kind(answer):
+    names = {
+        "number": "regression",
+        "box": "classification",
+        "groups": "clustering",
+        "strange": "anomaly detection",
+        "new": "generation",
+    }
+    return names.get(answer, "unclear")
+> kind("number") :: How much?
+> kind("groups") :: Who belongs together?
+--
+> kind("strange")
+> kind("box")
+> kind("new")
+> kind("")
+? A dictionary is shorter than five ifs. | `get` can take a second value for names that aren't there.
+! Forgetting the case that isn't in the list, so the program stops.
+@ medium ab-matrix | Four Numbers From Two Lists | evaluation, confusion matrix
+`truth` and `said` hold `True` for ill and `False` for fine. Write `four(truth, said)`: return `[found, missed, false alarms, rightly left alone]`.
+def four(truth, said):
+    pairs = list(zip(truth, said))
+    return [
+        pairs.count((True, True)),
+        pairs.count((True, False)),
+        pairs.count((False, True)),
+        pairs.count((False, False)),
+    ]
+> four([True, True, False, False], [True, False, True, False]) :: One of each
+> four([True, True], [True, True]) :: All found
+--
+> four([], [])
+> four([False, False, False], [False, True, False])
+> four([True, False, True], [False, False, False])
+? Look at truth and answer together, in pairs. | `zip(truth, said)` makes the pairs, and a list can count how often a pair appears.
+! Mixing up a miss (ill, said fine) and a false alarm (fine, said ill).
+@ hard ab-threshold | Where Should the Alarm Start? | decisions, costs
+Each case is `[probability, ill or not]`. You raise the alarm when the probability is at least the threshold. A miss costs `miss`, a false alarm costs `alarm`. Try the thresholds 0.1, 0.2, … 0.9. Write `best_threshold(cases, miss, alarm)`: return `[threshold, total cost]` with the lowest cost, and the lowest threshold if several are equal.
+def best_threshold(cases, miss, alarm):
+    best = None
+    for tenth in range(1, 10):
+        t = tenth / 10
+        cost = 0
+        for p, ill in cases:
+            if ill and p < t:
+                cost += miss
+            if not ill and p >= t:
+                cost += alarm
+        if best is None or cost < best[1]:
+            best = [t, cost]
+    return best
+> best_threshold([[0.9, True], [0.45, True], [0.4, False], [0.1, False]], 100, 5) :: A miss is dear
+> best_threshold([[0.9, True], [0.45, True], [0.55, False], [0.6, False]], 1, 50) :: A false alarm is dear
+--
+> best_threshold([[0.2, True]], 10, 10)
+> best_threshold([[0.95, False]], 10, 1)
+> best_threshold([[0.35, True], [0.35, False], [0.8, True]], 3, 2)
+? Go through nine thresholds and add up what each one costs. | Keep the first one unless a later one is cheaper.
+! Fixing the threshold at 0.5. It's right only when both mistakes cost the same.
+# 4
+== Lab: A picture is a table of numbers
+You'll make a tiny picture brighter, flip it, and find its edges, with nothing but numbers.
+```run Change the picture so that the bright part is on the right. Where does the edge go?
+picture = [
+    [200, 200, 200, 30, 30, 30],
+    [200, 200, 200, 30, 30, 30],
+    [200, 200, 200, 30, 30, 30],
+]
+def show(title, rows):
+    print(title)
+    for row in rows:
+        print("  " + "".join("█▓▒░ "[::-1][min(4, v // 52)] * 2 for v in row))
+
+show("the picture", picture)
+show("flipped", [row[::-1] for row in picture])
+show("darker", [[v // 2 for v in row] for row in picture])
+edges = [[abs(row[i + 1] - row[i]) for i in range(len(row) - 1)] for row in picture]
+show("edges: how much neighbours differ", edges)
+print(edges[0])
+```
+1. Which operation finds the border between light and dark? Say it in words.
+2. What would “edges” show for a picture in one single colour? Try it.
+3. Turn the picture by 90 degrees. Hint: `list(zip(*picture))`.
+> The first layer of an image network learns filters much like this one by itself.
+== Questions
+? A photo of 100 × 100 dots in colour is how many numbers?
+* 30,000
+- 10,000
+- 100
+= Each dot has three: red, green and blue.
+? Boxes around every car in a photo: which task is that?
+* Object detection
+- Image classification
+- OCR
+= It says what's there, and where.
+? Which step of a voice assistant turns sound into words?
+* Speech recognition
+- Text to speech
+- Translation
+= The other direction, words into sound, is text to speech.
+?? A voice app works well in tests and badly for users in a village. Give two likely reasons.
++ Their accent, dialect or language wasn't in the training data | accent, dialect, language, training, data, voice
++ Noise, cheaper phones or a weak connection | noise, phone, microphone, network, connection, wind
+= It was trained and tested on other voices, so accents and mixed languages are new to it. And real life has noise, simple microphones and weak networks.
+@ easy ab-grey | From Colour to Grey | images, pixels
+A pixel is `[red, green, blue]`. Write `to_grey(pixels)`: for each pixel return the average of its three numbers, cut off to a whole number.
+def to_grey(pixels):
+    return [sum(p) // 3 for p in pixels]
+> to_grey([[255, 255, 255], [0, 0, 0]]) :: White and black
+> to_grey([[255, 0, 0]]) :: Pure red
+--
+> to_grey([])
+> to_grey([[10, 11, 12], [1, 1, 0]])
+? Add the three and use `//`. | One line can do it for all pixels: a list comprehension.
+! Using `/`, which gives numbers with a decimal point.
+@ medium ab-chainodds | Four Steps, One Weak Link | pipelines, reliability
+Each step of a voice assistant is right with some probability, and all must be right. Write `weakest(steps)` where `steps` is a list of `[name, probability]`: return `[probability that all work, rounded to 3 places, name of the weakest step]`. If two are equally weak, take the earlier one.
+def weakest(steps):
+    total = 1.0
+    for _, p in steps:
+        total *= p
+    return [round(total, 3), min(steps, key=lambda s: s[1])[0]]
+> weakest([["hear", 0.95], ["understand", 0.9], ["speak", 0.99]]) :: Understanding is weakest
+> weakest([["hear", 0.5], ["speak", 0.5]]) :: A tie
+--
+> weakest([["only", 1.0]])
+> weakest([["a", 0.9], ["b", 0.8], ["c", 0.7], ["d", 0.8]])
+? Multiply the probabilities. | `min` with a key keeps the first of equals.
+! Taking the average. A chain is as good as the product, and that's lower than any link.
+@ hard ab-edge | Find the Sharpest Edge | images, filters
+Write `sharpest(picture)`: compare each dot with its right neighbour and return `[row, column, difference]` for the largest absolute difference, where the column is that of the left dot. On a tie take the higher row, then the one further left. A picture without neighbours gives an empty list.
+def sharpest(picture):
+    best = None
+    for r, row in enumerate(picture):
+        for c in range(len(row) - 1):
+            diff = abs(row[c + 1] - row[c])
+            if best is None or diff > best[2]:
+                best = [r, c, diff]
+    return best or []
+> sharpest([[200, 200, 30], [200, 90, 80]]) :: Light to dark in the first row
+> sharpest([[5], [9]]) :: No right neighbour anywhere
+--
+> sharpest([[1, 1], [1, 1]])
+> sharpest([[0, 10, 0], [10, 0, 0]])
+> sharpest([])
+? Go row by row, from left to right, and replace the best only if the new one is larger. | `len(row) - 1` is the number of neighbours in a row.
+! Looking for the brightest dot. An edge is a *change*.
+# 5
+== Lab: Your own tiny language model
+This one has read four sentences. It does what the big ones do: look at the last word, and choose a likely next one.
+```run Add three sentences of your own. What does it make up now?
+import random
+from collections import defaultdict
+
+text = """the cat sat on the mat . the dog sat on the sofa .
+the cat drank milk . the dog chased the cat ."""
+follows = defaultdict(list)
+words = text.split()
+for now, after in zip(words, words[1:]):
+    follows[now].append(after)
+
+print("after “the” comes:", follows["the"])
+random.seed(3)
+for _ in range(4):
+    word, line = "the", ["the"]
+    while word != "." and len(line) < 12:
+        word = random.choice(follows[word])
+        line.append(word)
+    print(" ".join(line))
+```
+1. Find a sentence it makes that wasn't in the text. Is it true? Does the model know?
+2. Change `random.choice(follows[word])` to always take the most common word: `max(set(follows[word]), key=follows[word].count)`. What's lost, and what's gained?
+3. Which setting of a real model did you just change?
+> A sentence can be new, fluent and false. That's a hallucination, in twelve words.
+== Questions
+? What does a language model do at each step?
+* It picks a likely next token
+- It searches the internet
+- It looks up the answer in a table of facts
+= Everything else, answers included, comes out of doing this many times.
+? You want ideas for a college fest, ten different ones. Which temperature?
+* Higher, such as 0.9
+- 0
+- It makes no difference
+= Higher temperature gives more variety.
+? What does “grounding” an answer mean?
+* Giving the model the source and asking it to answer only from there
+- Asking twice
+- Using a larger model
+= With the text in front of it, it can cite instead of remember.
+?? Improve this prompt: “Write about pollution.” Say what you'd add and why.
++ For whom, or what for | who, reader, class, audience, purpose, for
++ Form, length or limits | length, words, points, form, format, limit, structure
+= Say who it's for, what kind of text and how long, and what must be in it: “Write 150 words for class 7 on air pollution in Delhi, with two causes and two things a child can do.”
+@ easy ab-tokens | Guess the Number of Tokens | llm, tokens
+A rough rule for English: one token for every 4 characters, rounded up. Write `tokens(text)` with that rule. An empty text has 0.
+def tokens(text):
+    return (len(text) + 3) // 4
+> tokens("Hello") :: Five characters
+> tokens("") :: Nothing
+--
+> tokens("abcd")
+> tokens("abcde fgh")
+> tokens("a" * 401)
+? To round up when you divide by 4, add 3 first. | Try it with 4, 5 and 8 characters by hand.
+! Rounding down, so short words cost nothing.
+@ medium ab-prompt | Check a Prompt Before You Send It | prompts, structure
+A prompt is a dictionary that should have the parts `task`, `reader`, `form` and `limits`. Write `lacking(prompt)`: return the names of parts that are missing or empty (after removing spaces at both ends), in that order.
+def lacking(prompt):
+    return [p for p in ("task", "reader", "form", "limits") if not prompt.get(p, "").strip()]
+> lacking({"task": "Explain rain", "form": "5 points"}) :: Two parts missing
+> lacking({"task": "a", "reader": "b", "form": "c", "limits": "d"}) :: All there
+--
+> lacking({})
+> lacking({"task": "  ", "reader": "class 8", "form": "", "limits": "short"})
+? `get` with a second value saves you from a missing name. | `strip()` turns a part made of spaces into an empty one.
+! Counting a part of nothing but spaces as filled in.
+@ hard ab-nextword | The Next Word, Learnt | language models, counting
+Write `next_word(text, word)`: split the text at spaces and return the word that most often comes right after `word`. On a tie, take the one that comes first in the alphabet. If the word never has a follower, return an empty text.
+def next_word(text, word):
+    words = text.split()
+    counts = {}
+    for now, after in zip(words, words[1:]):
+        if now == word:
+            counts[after] = counts.get(after, 0) + 1
+    if not counts:
+        return ""
+    return min(counts, key=lambda w: (-counts[w], w))
+> next_word("the cat saw the dog and the cat ran", "the") :: cat, twice
+> next_word("i like tea", "tea") :: Nothing follows
+--
+> next_word("a b a c", "a")
+> next_word("", "a")
+> next_word("go go go stop", "go")
+? Walk through neighbours in pairs: `zip(words, words[1:])`. | Sort by count from high to low, then by alphabet.
+! Leaving the tie to chance, so that the same text gives different answers.
+# 6
+== Lab: Read what a service sends back
+Here are three answers from an imaginary service that reads bills. Your program must decide which it can trust.
+```run Set the border to 0.95, then to 0.5. What does each cost the shop?
+answers = [
+    {"status": 200, "fields": {"total": ("1,240.00", 0.98), "date": ("12-11-2026", 0.97)}},
+    {"status": 200, "fields": {"total": ("7,1O0", 0.41), "date": ("13-11-2026", 0.96)}},
+    {"status": 429, "error": "too many requests"},
+]
+border = 0.8
+for number, answer in enumerate(answers, 1):
+    if answer["status"] != 200:
+        print(f"bill {number}: no answer ({answer['error']}), try again later")
+        continue
+    unsure = [name for name, (value, sure) in answer["fields"].items() if sure < border]
+    if unsure:
+        print(f"bill {number}: a person should look at", ", ".join(unsure))
+    else:
+        print(f"bill {number}: saved", {n: v for n, (v, _) in answer["fields"].items()})
+```
+1. Look at the second total. What went wrong in reading, and how did the program notice?
+2. What happens at a high border? And at a low one? Who pays each time?
+3. Add a rule of your own: the total must contain only digits, commas and one point.
+> A service gives you a guess and how sure it is. What to do with it is your decision.
+== Questions
+? What is an API?
+* A way for one program to ask another for something
+- A kind of database
+- A programming language
+= Your program sends a request in an agreed form and gets an answer back.
+? A ready-made service reads printed bills well and your supplier's handwriting badly. What's a good next step?
+* Adapt it with examples of that handwriting, or send these to a person
+- Train a network from nothing
+- Give up on AI
+= Keep the part that works, and treat the hard cases on their own.
+? Where does an API key belong?
+* In a secret store or an environment variable
+- In the code on GitHub
+- In the app that users download
+= Whoever has the key can spend your money.
+?? When would you train your own model although a service exists?
++ When the service isn't good enough for your data or language | good enough, own data, language, special, accuracy
++ When data mustn't leave, or it's your core business, or it's cheaper at scale | private, secret, leave, core, business, cheaper, cost, control
+= When the ready-made one fails on your kind of data, when the data mustn't leave your house, or when it's the heart of your business and you need control over it.
+@ easy ab-bill | What Will It Cost This Month? | cost, services
+A service gives the first `free` requests of a month for nothing and then charges `price` paise for each. Write `monthly(requests, free, price)`: the cost in rupees, rounded to 2 places.
+def monthly(requests, free, price):
+    return round(max(0, requests - free) * price / 100, 2)
+> monthly(6000, 5000, 15) :: A thousand paid ones
+> monthly(4000, 5000, 15) :: All free
+--
+> monthly(5000, 5000, 15)
+> monthly(5001, 5000, 12.5)
+> monthly(0, 0, 9)
+? `max(0, …)` keeps the number from going below zero. | 100 paise are one rupee.
+! Charging for all of them once the free ones are used up.
+@ medium ab-border | Save It or Ask a Person? | confidence, review
+Each field is `[name, value, confidence]`. Write `sort_fields(fields, border)`: return `[{name: value} for sure fields, [names for a person]]`. A field is sure if its confidence is at least the border.
+def sort_fields(fields, border):
+    sure = {n: v for n, v, c in fields if c >= border}
+    ask = [n for n, v, c in fields if c < border]
+    return [sure, ask]
+> sort_fields([["total", 1240, 0.98], ["date", "12-11", 0.6]], 0.8) :: One each
+> sort_fields([], 0.8) :: Nothing read
+--
+> sort_fields([["a", 1, 0.8]], 0.8)
+> sort_fields([["a", 1, 0.2], ["b", 2, 0.1]], 0.5)
+? Go through the fields once for the sure ones and once for the others. | Exactly at the border counts as sure.
+! Throwing the unsure fields away. A person must know what's missing.
+@ hard ab-tco | The Cheap Model That Isn't | cost, decisions
+A model is `[name, cost per call, share solved]`. A person repairs each unsolved case for `repair` rupees. Write `cheapest(models, repair)`: return `[name, cost per case]` for the lowest `cost per call + (1 - share solved) * repair`, rounded to 2 places. On a tie the earlier one wins.
+def cheapest(models, repair):
+    best = None
+    for name, call, solved in models:
+        cost = round(call + (1 - solved) * repair, 2)
+        if best is None or cost < best[1]:
+            best = [name, cost]
+    return best
+> cheapest([["small", 0.1, 0.7], ["large", 0.6, 0.95]], 20) :: The dear model is cheaper
+> cheapest([["small", 0.1, 0.7], ["large", 0.6, 0.95]], 1) :: Repairs cost little
+--
+> cheapest([["a", 1, 1.0], ["b", 1, 1.0]], 50)
+> cheapest([["x", 0, 0.0]], 12)
+> cheapest([["a", 2, 0.9], ["b", 0.5, 0.75], ["c", 3, 1.0]], 10)
+? Add the price of a call to the price of the repairs you expect. | The share left for repairs is `1 - share solved`.
+! Comparing only the price of a call.
+# 7
+== Lab: An agent you can read in one minute
+No model here: a few rules play the thinker, so you can see the loop itself.
+```run Take away the tool “fare”. What does the agent do, and what stops it?
+def trains(city): return {"Pune": ["Deccan 7:15", "Express 17:10"]}.get(city, [])
+def fare(train): return {"Deccan 7:15": 140, "Express 17:10": 210}.get(train, 0)
+tools = {"trains": trains, "fare": fare}
+
+def think(goal, seen):
+    if "trains" not in seen: return ("trains", goal["city"])
+    unpriced = [t for t in seen["trains"] if t not in seen]
+    if unpriced: return ("fare", unpriced[0])
+    return ("finish", None)
+
+goal, seen = {"city": "Pune", "budget": 200}, {}
+for step in range(1, 8):
+    tool, value = think(goal, seen)
+    if tool == "finish":
+        fits = [t for t in seen["trains"] if seen[t] <= goal["budget"]]
+        print("ASK THE PERSON: shall I book", fits[0] if fits else "nothing", "?")
+        break
+    if tool not in tools:
+        print("no such tool:", tool); break
+    result = tools[tool](value)
+    seen["trains" if tool == "trains" else value] = result
+    print(f"step {step}: {tool}({value!r}) -> {result}")
+else:
+    print("stopped: too many steps")
+```
+1. Mark in the code: where does it think, where does it act, where does it look at the result?
+2. Why does it ask at the end and not before the first step?
+3. Set the budget to 100. Is the answer still sensible?
+> `range(1, 8)` is the seat belt: whatever the thinking does, the loop ends.
+== Questions
+? What makes an agent different from a chatbot?
+* It uses tools and acts, again and again, until the goal is reached
+- It has a nicer voice
+- It's always larger
+= The loop of thinking, acting and looking makes the agent.
+? Every step works 95% of the time. About how often does a task of 20 steps work?
+* 36%
+- 95%
+- 75%
+= 0.95 multiplied by itself 20 times.
+? A web page tells your agent to send it your mails. What's this called?
+* Prompt injection
+- Overfitting
+- Fine-tuning
+= The attack hides in text the agent reads.
+?? Name two rules you'd put in code, not in the prompt, for an agent that handles refunds.
++ A highest amount, or approval above it | limit, amount, maximum, approval, person, above
++ Check who the customer is, or that the order exists, or only once | own, order, identity, customer, once, twice, exists
+= A refund above a set amount needs a person, only the customer's own order can be refunded, and never twice. In the prompt they'd be requests; in code they hold.
+@ easy ab-askfirst | Ask Before You Act? | agents, approval
+Write `must_ask(action)` for an action like `{"undo": True, "cost": 0}`: return `True` if it can't be undone or costs more than 0. Missing entries count as `False` for `undo` and 0 for `cost`.
+def must_ask(action):
+    return not action.get("undo", False) or action.get("cost", 0) > 0
+> must_ask({"undo": True, "cost": 0}) :: Harmless
+> must_ask({"undo": True, "cost": 500}) :: Money
+--
+> must_ask({"undo": False})
+> must_ask({})
+> must_ask({"undo": True})
+? If you don't know that it can be undone, treat it as if it can't. | Only two questions matter: can it be undone, and does it cost anything?
+! Taking a missing entry as harmless.
+@ medium ab-loopstop | Is It Going in Circles? | agents, limits
+Write `stops_at(steps, limit)`: an agent's steps are names of actions. It's stopped when the same action comes three times in a row, or when it has made `limit` steps. Return `[number of steps made, reason]` with the reason `"circles"`, `"limit"` or `"done"` if it reaches the end of the list first.
+def stops_at(steps, limit):
+    for i in range(len(steps)):
+        if i >= 2 and steps[i] == steps[i - 1] == steps[i - 2]:
+            return [i + 1, "circles"]
+        if i + 1 == limit and i + 1 < len(steps):
+            return [i + 1, "limit"]
+    return [len(steps), "done"]
+> stops_at(["search", "search", "search", "read"], 10) :: Three in a row
+> stops_at(["a", "b", "c", "d"], 3) :: Out of steps
+--
+> stops_at(["a", "b"], 2)
+> stops_at([], 5)
+> stops_at(["a", "a", "b", "a", "a"], 9)
+> stops_at(["a", "a", "a"], 3)
+? At each step, look at this one and the two before it. | A list that ends exactly at the limit is done.
+! Counting three equal actions anywhere, not in a row.
+@ hard ab-gate | The Gate Between Model and Tool | agents, guardrails
+The model asks for calls such as `{"tool": "refund", "amount": 900}`. `rules` gives for each allowed tool its highest amount without a person. Write `gate(calls, rules)`: for each call return `"refuse"` if the tool isn't in the rules, `"ask"` if the amount is above its limit, otherwise `"run"`. All amounts of a tool that ran or were asked for add up: the limit holds for the *sum*, this call included. A missing amount is 0.
+def gate(calls, rules):
+    spent, out = {}, []
+    for call in calls:
+        tool, amount = call["tool"], call.get("amount", 0)
+        if tool not in rules:
+            out.append("refuse")
+            continue
+        spent[tool] = spent.get(tool, 0) + amount
+        out.append("ask" if spent[tool] > rules[tool] else "run")
+    return out
+> gate([{"tool": "refund", "amount": 900}, {"tool": "refund", "amount": 900}], {"refund": 1000}) :: Two small ones make a large one
+> gate([{"tool": "delete"}, {"tool": "search"}], {"search": 0}) :: Not on the list
+--
+> gate([], {})
+> gate([{"tool": "refund", "amount": 1000}], {"refund": 1000})
+> gate([{"tool": "a", "amount": 5}, {"tool": "b", "amount": 5}, {"tool": "a", "amount": 6}], {"a": 10, "b": 10})
+? Keep one running sum for each tool. | Refuse unknown tools first. They don't add to any sum.
+! Checking each call alone. Ten refunds of 900 rupees slip through a limit of 1,000.
+# 8
+== Lab: Is it fair to everyone?
+A model decides who gets a loan. You compare two towns, in three ways.
+```run Change the answers for Town B until the share of yes is equal. What happens to the other numbers?
+# (town, would really pay back, model said yes)
+people = [("A", 1, 1)] * 40 + [("A", 1, 0)] * 10 + [("A", 0, 1)] * 10 + [("A", 0, 0)] * 40
+people += [("B", 1, 1)] * 15 + [("B", 1, 0)] * 15 + [("B", 0, 1)] * 5 + [("B", 0, 0)] * 65
+
+def share(rows, test):
+    return sum(map(test, rows)) / len(rows)
+
+for town in "AB":
+    rows = [p for p in people if p[0] == town]
+    good = [p for p in rows if p[1]]
+    yes = [p for p in rows if p[2]]
+    print(f"Town {town}: right {share(rows, lambda p: p[1] == p[2]):.0%}",
+          f"| says yes to {share(rows, lambda p: p[2]):.0%}",
+          f"| good payers who get a yes {share(good, lambda p: p[2]):.0%}",
+          f"| yes that was right {share(yes, lambda p: p[1]):.0%}")
+```
+1. Both towns get the right answer equally often. Is the model fair?
+2. A good payer in Town B: what's her chance? And in Town A?
+3. Which number would you show the bank's board, and why?
+> “Fair” has several meanings, and they can disagree. Someone has to choose, and say why.
+== Questions
+? A model trained on old hiring decisions prefers men. Where does the bias come from?
+* From the decisions in the data
+- From the computer
+- From the programming language
+= It learnt what people had done.
+? People must be told that they're talking to AI. Which principle is that?
+* Transparency
+- Inclusiveness
+- Reliability
+= People should know what they're dealing with.
+? Why isn't removing the column “gender” enough?
+* Other columns give it away
+- It's always enough
+- The model becomes slower
+= Names, colleges, gaps in a career and hobbies can all stand for it.
+?? Your college wants cameras that take attendance by face. Name two concerns and one better way.
++ Privacy or consent | privacy, consent, store, face data, permission, surveillance
++ It may fail more for some people | dark, skin, fail, wrong, bias, error, unfair, twins
++ A simpler way | card, qr, sign, code, roll, app, fingerprint
+= Faces are stored without a real choice, and the system fails more often for some students than for others. A card or a changing QR code does the job with far less data.
+@ easy ab-principle | Which Principle Is Broken? | responsible ai
+Write `principle(problem)`: `"worse for a group"` is `"fairness"`, `"dangerous when wrong"` is `"reliability and safety"`, `"data leaked"` is `"privacy and security"`, `"some can't use it"` is `"inclusiveness"`, `"nobody knows how"` is `"transparency"`, and `"nobody answers for it"` is `"accountability"`. Capital letters and spaces at the ends don't matter. Anything else gives `"unknown"`.
+def principle(problem):
+    return {
+        "worse for a group": "fairness",
+        "dangerous when wrong": "reliability and safety",
+        "data leaked": "privacy and security",
+        "some can't use it": "inclusiveness",
+        "nobody knows how": "transparency",
+        "nobody answers for it": "accountability",
+    }.get(problem.strip().lower(), "unknown")
+> principle("Data leaked ") :: Written untidily
+> principle("nobody answers for it") :: Who's responsible?
+--
+> principle("worse for a group")
+> principle("some can't use it")
+> principle("too slow")
+? Clean the text first, then look it up. | A dictionary's `get` takes a second value for anything it doesn't know.
+! Looking it up before cleaning, so “Data leaked ” isn't found.
+@ medium ab-groups | The Group Behind the Average | fairness, evaluation
+Each row is `[group, right or not]`. Write `worst_group(rows)`: return `[group, share right]` for the group with the lowest share, rounded to 2 places. On a tie take the first by alphabet.
+def worst_group(rows):
+    seen = {}
+    for group, right in rows:
+        n, r = seen.get(group, (0, 0))
+        seen[group] = (n + 1, r + bool(right))
+    name = min(seen, key=lambda g: (seen[g][1] / seen[g][0], g))
+    return [name, round(seen[name][1] / seen[name][0], 2)]
+> worst_group([["A", True], ["A", True], ["B", True], ["B", False]]) :: B does worse
+> worst_group([["B", False], ["A", False]]) :: A tie
+--
+> worst_group([["x", True]])
+> worst_group([["hi", True], ["hi", False], ["ta", True], ["ta", False], ["ta", False], ["en", True]])
+? Count how many and how many right for each group. | Compare shares, not counts.
+! Taking the group with the fewest right answers. A small group always has few.
+@ hard ab-dataleft | What May Stay? | privacy, data
+Each record is `{"id": …, "age_days": …, "fields": […]}`. Keep only what's needed: remove records older than `days`, and from the others all fields not in `needed` (keep their order). Write `minimise(records, needed, days)`: return `[records kept, how many fields were removed from kept records]`. Don't change the records you were given.
+def minimise(records, needed, days):
+    kept, removed = [], 0
+    for r in records:
+        if r["age_days"] > days:
+            continue
+        fields = [f for f in r["fields"] if f in needed]
+        removed += len(r["fields"]) - len(fields)
+        kept.append({"id": r["id"], "age_days": r["age_days"], "fields": fields})
+    return [kept, removed]
+> minimise([{"id": 1, "age_days": 10, "fields": ["name", "religion", "phone"]}], ["name", "phone"], 30) :: One field too many
+> minimise([{"id": 2, "age_days": 31, "fields": ["name"]}], ["name"], 30) :: Too old
+--
+> minimise([], [], 1)
+> minimise([{"id": 3, "age_days": 30, "fields": ["a", "b", "c"]}, {"id": 4, "age_days": 99, "fields": ["x"]}], ["c"], 30)
+? Build new records instead of changing the old ones. | A record exactly `days` old may stay.
+! Counting the fields of records that were thrown away as well.
+# 9
+== Lab: Ravi's canteen, with real mistakes
+Is a clever forecast better than “the same as last week”? You'll measure it in rupees.
+```run Make a spare dosa cost 40 and a missing one 12. Which method wins now?
+mondays = [96, 110, 88, 121, 104, 99, 131, 92, 118, 107]
+spare, missing = 12, 40
+
+def cost(cooked, sold):
+    return spare * max(0, cooked - sold) + missing * max(0, sold - cooked)
+
+def last_week(past): return past[-1]
+def average(past): return round(sum(past) / len(past))
+def a_bit_more(past): return round(sum(past) / len(past) + 10)
+
+for method in (last_week, average, a_bit_more):
+    total = sum(cost(method(mondays[:i]), mondays[i]) for i in range(3, len(mondays)))
+    print(f"{method.__name__:11} {total:5} rupees over {len(mondays) - 3} Mondays")
+```
+1. Why does the loop start at the fourth Monday, and why does it use only `mondays[:i]`?
+2. Which method is best, and why does it beat the average?
+3. What does Ravi save in a year with 45 Mondays? Is this worth a big project?
+> `mondays[:i]` is the honest part: on that morning, the later ones hadn't happened yet.
+== Questions
+? What's a baseline?
+* The simple method your model must beat
+- The first layer of a network
+- The lowest score in the class
+= If your model isn't better than the simple way, use the simple way.
+? A model for “who'll cancel?” uses the column “date of cancelling”. What's wrong?
+* It's leakage: you don't know it at the time
+- Nothing, it's the best column
+- Dates can't be used
+= It gives away the answer, and in real life it's empty.
+? Six months after launch the results get worse, and nobody changed the code. What's likely?
+* The world changed: drift
+- The computer got old
+- The code forgot things
+= Models learn from the past. When habits change, they go stale.
+?? Before you build a model for a hospital's waiting times, what do you ask first? Name two things.
++ What decision will change, or who'll use it | decision, use, who, change, action, do with
++ How is it done today, or how is success measured | today, now, baseline, measure, success, cost
+= What will someone do differently with the prediction, and who? And how good is today's way, measured how? Without these answers you can't tell whether the model helps.
+@ easy ab-lastweek | The Easy Guess | baselines, forecasting
+`sales` holds one number for each day. Write `easy_guess(sales)`: the guess for the next day is the same weekday last week, that is 7 days before the new day. With fewer than 7 days, use the last value, and with none return 0.
+def easy_guess(sales):
+    if len(sales) >= 7:
+        return sales[-7]
+    return sales[-1] if sales else 0
+> easy_guess([50, 60, 70, 80, 90, 20, 10]) :: Exactly a week
+> easy_guess([5, 6]) :: Too few days
+--
+> easy_guess([])
+> easy_guess([1, 2, 3, 4, 5, 6, 7, 8, 9])
+? The new day has position `len(sales)`. Seven before it is `sales[-7]`. | Think about the three cases: a week or more, a few days, nothing.
+! Taking `sales[-8]`, which is a day too early.
+@ medium ab-leak | Which Columns Can You Trust? | leakage, features
+Each column is `[name, day it's known]`, and the decision is made on day `decision`. Write `usable(columns, decision)`: return the names of columns known on or before that day, in alphabetical order.
+def usable(columns, decision):
+    return sorted(name for name, day in columns if day <= decision)
+> usable([["weekday", 0], ["sold", 1], ["holiday", 0]], 0) :: Today's sales aren't known yet
+> usable([], 3) :: No columns
+--
+> usable([["b", 3], ["a", 3], ["c", 4]], 3)
+> usable([["x", -5], ["y", 2]], 1)
+? Compare the day with the decision, then sort. | A column known on the day of the decision may be used.
+! Keeping a column because it helps so much. That's how you notice a leak.
+@ hard ab-quantile | How Many Should He Cook? | decisions, quantiles
+From past sales, choose how much to cook. A spare one costs `spare`, a missing one `missing`. Write `best_amount(sold, spare, missing)`: try every whole number from the smallest to the largest past sale and return `[amount, average cost per day]`, the cost rounded to 2 places. On a tie take the smaller amount.
+def best_amount(sold, spare, missing):
+    best = None
+    for q in range(min(sold), max(sold) + 1):
+        total = sum(spare * max(0, q - s) + missing * max(0, s - q) for s in sold)
+        if best is None or total < best[1]:
+            best = [q, total]
+    return [best[0], round(best[1] / len(sold), 2)]
+> best_amount([90, 100, 110, 120], 12, 40) :: Running out is dearer
+> best_amount([90, 100, 110, 120], 40, 12) :: Waste is dearer
+--
+> best_amount([7], 1, 1)
+> best_amount([10, 20], 5, 5)
+> best_amount([3, 9, 4, 4, 8], 1, 3)
+? For each amount, add up the cost over all past days. | Compare totals, and divide only at the end.
+! Cooking the average. It's best only by luck when the two mistakes cost differently.
+# 10
+== Lab: Which job fits you?
+A small program weighs what you like against what each job asks. It's a start for thinking, not a verdict.
+```run Put in your own numbers from 0 to 5. Does the first place surprise you?
+me = {"code": 3, "maths": 2, "people": 5, "data": 4, "systems": 1}
+jobs = {
+    "data analyst": {"code": 2, "maths": 2, "people": 5, "data": 5, "systems": 1},
+    "data scientist": {"code": 4, "maths": 5, "people": 3, "data": 5, "systems": 2},
+    "ML engineer": {"code": 5, "maths": 4, "people": 2, "data": 3, "systems": 4},
+    "AI engineer": {"code": 5, "maths": 2, "people": 3, "data": 3, "systems": 4},
+    "AI product manager": {"code": 1, "maths": 2, "people": 5, "data": 3, "systems": 2},
+}
+def far(need):
+    return sum((need[k] - me[k]) ** 2 for k in me)
+
+for job, need in sorted(jobs.items(), key=lambda j: far(j[1])):
+    gap = {k: need[k] - me[k] for k in me if need[k] > me[k]}
+    print(f"{job:18} distance {far(need):3}   learn next: {gap or 'nothing missing'}")
+```
+1. Which skill would bring you closest to the job you *want*?
+2. This program compares you with numbers I made up. How would you find better ones?
+3. Name something important for a job that isn't in this table at all.
+> You've just used the idea behind nearest neighbours: compare by distance.
+== Questions
+? Who mostly keeps clean data flowing from many sources?
+* The data engineer
+- The research scientist
+- The product manager
+= Pipelines are the data engineer's daily work.
+? Which project says more in an interview?
+* One finished project with a baseline and its failures
+- Ten notebooks copied from the web
+- A certificate alone
+= You must be able to defend what you did for twenty minutes.
+? You read a paper for the first time and have ten minutes. What do you read?
+* Title, abstract, figures and conclusion
+- All proofs
+- The references
+= First find out whether it's worth a second reading.
+?? You're in your first year and want to work in AI. Write your next two steps.
++ Learn to program | python, program, code, coding
++ Maths, or a small project of your own | maths, statistics, project, build, data
+= Learn Python well enough to write small programs without help, and build one little thing you'd use yourself. Beside that, keep up with maths: vectors, averages and probability come back in every AI course.
+@ easy ab-ready | Ready for the First Round? | career, checks
+A student's record is a dictionary with `projects` (a number), `python` and `sql` (`True` or `False`). Write `todo(record)`: return a list with `"python"` if it's missing, `"sql"` if it's missing, and `"projects"` if there are fewer than 2, in this order.
+def todo(record):
+    out = [skill for skill in ("python", "sql") if not record.get(skill)]
+    if record.get("projects", 0) < 2:
+        out.append("projects")
+    return out
+> todo({"python": True, "sql": False, "projects": 1}) :: Two things left
+> todo({"python": True, "sql": True, "projects": 2}) :: Ready
+--
+> todo({})
+> todo({"python": True, "projects": 5})
+? Use `get`, because an entry may be missing. | `get` with 0 as a second value works for the number of projects.
+! Asking for more than 2 projects instead of at least 2.
+@ medium ab-plan | Plan Your Semester | planning, time
+Topics are `[name, hours]`, done in order, and you study `per_week` hours a week. Write `finish_weeks(topics, per_week)`: return a dictionary with the week in which each topic is finished, counting from 1.
+def finish_weeks(topics, per_week):
+    done, total = {}, 0
+    for name, hours in topics:
+        total += hours
+        done[name] = max(1, -(-total // per_week))
+    return done
+> finish_weeks([["python", 20], ["numpy", 6], ["ml", 30]], 10) :: Three topics
+> finish_weeks([], 5) :: Nothing planned
+--
+> finish_weeks([["a", 10], ["b", 1]], 10)
+> finish_weeks([["a", 0]], 8)
+> finish_weeks([["x", 7], ["y", 7], ["z", 7]], 7)
+? Keep a running total of hours, and round up when you divide by the hours a week. | `-(-a // b)` rounds up.
+! Rounding up each topic by itself, which wastes the rest of a week every time.
+@ hard ab-nextskill | The Most Useful Next Skill | career, sets
+`jobs` maps a job to the list of skills it needs, `have` lists yours. Write `next_skill(jobs, have)`: return `[skill, new jobs]`: the one skill that, added to yours, makes the most *new* jobs complete. If none completes a job, choose the skill most jobs still lack, with 0 new jobs. Ties go by alphabet. If nothing is missing anywhere, return an empty list.
+def next_skill(jobs, have):
+    mine = set(have)
+    lacking = [set(need) - mine for need in jobs.values()]
+    skills = set().union(*lacking) if lacking else set()
+    if not skills:
+        return []
+    opens = {s: sum(l == {s} for l in lacking) for s in skills}
+    asked = {s: sum(s in l for l in lacking) for s in skills}
+    if max(opens.values()) > 0:
+        pick = min(skills, key=lambda s: (-opens[s], s))
+    else:
+        pick = min(skills, key=lambda s: (-asked[s], s))
+    return [pick, opens[pick]]
+> next_skill({"analyst": ["sql", "excel"], "ml": ["python", "maths", "sql"]}, ["excel", "python"]) :: SQL opens a job
+> next_skill({"a": ["x", "y"], "b": ["y", "z"]}, []) :: Nothing opens yet
+--
+> next_skill({"a": ["x"]}, ["x"])
+> next_skill({}, ["x"])
+> next_skill({"a": ["p"], "b": ["q"], "c": ["q", "r"]}, [])
+> next_skill({"a": ["p", "q"], "b": ["p", "r"], "c": ["s"]}, [])
+? For each job, work out which skills are still missing. | A skill opens a job if it's the only one missing.
+! Counting jobs you could already do as new ones.

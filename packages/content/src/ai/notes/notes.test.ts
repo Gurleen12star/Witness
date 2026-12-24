@@ -10,7 +10,7 @@ import { loadNoteLesson, NOTE_LESSONS } from "./index.js";
 import { parseNotes } from "./parse.js";
 import { AI_TASKS_BY_MODULE, levelsIn } from "../workbook/levels.js";
 import { readWorkbook, withWorkbook } from "../workbook/render.js";
-import { readNotes, renderNotes } from "./render.js";
+import { readNotes, renderNotes, withDeep } from "./render.js";
 
 const notes = readNotes((course) => {
   const file = new URL(`../../../notes/${course}.txt`, import.meta.url);
@@ -21,10 +21,13 @@ const book = readWorkbook((course) => {
   const file = new URL(`../../../workbook/${course}.txt`, import.meta.url);
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 });
-const levels = levelsIn(notes, AI_TASKS_BY_MODULE);
-const full = withWorkbook(notes, book, (course, number) =>
-  levels(`${AI_PREFIX[course]}-${number}`),
-);
+/** And the longer lessons: an easy start, how it's used at work, and the research level. */
+const deep = withDeep(notes, (course) => {
+  const file = new URL(`../../../deep/${course}.txt`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+});
+const levels = levelsIn(deep, AI_TASKS_BY_MODULE);
+const full = withWorkbook(deep, book, (course, number) => levels(`${AI_PREFIX[course]}-${number}`));
 const everyLesson = full.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
 const lessons = notes.flatMap(([, modules]) => modules.flatMap((module) => module.lessons));
 
@@ -96,6 +99,22 @@ describe("the notes", () => {
         expect(new Set(check.options).size, check.id).toBe(check.options.length);
         expect(check.options[check.answer], check.id).toBeDefined();
       }
+    }
+  });
+
+  it("have longer lessons that show and don't only tell: a table, a picture or code to run", () => {
+    const long = deep
+      .flatMap(([, modules]) => modules.flatMap((module) => module.lessons))
+      .filter((lesson) => /-(start|core|deep)$/.test(lesson.id));
+    expect(long.length).toBeGreaterThan(20);
+    for (const lesson of long) {
+      const words = JSON.stringify(lesson.blocks).split(/\s+/).length;
+      expect(words, lesson.id).toBeGreaterThan(125);
+      const shown = ["table", "diagram", "tryit", "formula", "code", "define", "steps", "visual"];
+      expect(
+        lesson.blocks.some((block) => shown.includes(block.type)),
+        lesson.id,
+      ).toBe(true);
     }
   });
 

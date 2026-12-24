@@ -155,7 +155,10 @@ export function parseNotes(text: string, prefix: string): NotesModule[] {
     } else if (line.startsWith("> ")) add(tip(line.slice(2)));
     else if (line.startsWith("! ")) add(warn(line.slice(2)));
     else if (line.startsWith("$ ")) {
-      const [text = "", caption] = parts(line.slice(2));
+      const [text = "", caption, more] = parts(line.slice(2));
+      // “P(a | b)” would be cut in two: a condition is written with ∣.
+      if (more !== undefined || text.split("(").length !== text.split(")").length)
+        fail("a formula with “|” inside it: write ∣ there");
       add(formula(text, caption));
     } else if (line.startsWith("~ ")) {
       const [which = "", goal = "", caption = ""] = parts(line.slice(2));

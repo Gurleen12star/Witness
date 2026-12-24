@@ -4,6 +4,7 @@ import type { Task } from "@witness/shared";
 // prettier-ignore
 export const BANK_FILES: Record<string, () => Promise<{ TASKS: Task[] }>> = {
   agents: () => import("./text/agents.js"),
+  ai_basics: () => import("./text/ai_basics.js"),
   ai_coding: () => import("./text/ai_coding.js"),
   ai_pm: () => import("./text/ai_pm.js"),
   ai_safety: () => import("./text/ai_safety.js"),

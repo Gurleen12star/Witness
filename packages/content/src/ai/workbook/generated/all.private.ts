@@ -1,3 +1,4 @@
+import { ROWS as ai_basics } from "./ai_basics.private.js";
 import { ROWS as python_zero } from "./python_zero.private.js";
 import { ROWS as dev_tools } from "./dev_tools.private.js";
 import { ROWS as python_ml } from "./python_ml.private.js";
@@ -29,6 +30,7 @@ import type { WorkRow } from "../build.js";
 
 /** Written by `pnpm gen:ai` from packages/content/workbook: don't edit. */
 export const WORK_ROWS: WorkRow[] = [
+  ...ai_basics,
   ...python_zero,
   ...dev_tools,
   ...python_ml,

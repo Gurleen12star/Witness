@@ -1,4 +1,297 @@
 {
+ "ab-askfirst": {
+  "code": "def must_ask(action):\n    return not action.get(\"undo\", False) or action.get(\"cost\", 0) > 0\n",
+  "answers": {
+   "must_ask({\"undo\": True, \"cost\": 0})": "False",
+   "must_ask({\"undo\": True, \"cost\": 500})": "True",
+   "must_ask({\"undo\": False})": "True",
+   "must_ask({})": "True",
+   "must_ask({\"undo\": True})": "False"
+  }
+ },
+ "ab-bestrule": {
+  "code": "def learn_limit(fruits):\n    best = [None, -1]\n    for limit in sorted({w for w, _ in fruits}):\n        right = sum((w > limit) == (name == \"mango\") for w, name in fruits)\n        if right > best[1]:\n            best = [limit, right]\n    return best\n",
+  "answers": {
+   "learn_limit([[90, \"lemon\"], [110, \"lemon\"], [190, \"mango\"], [220, \"mango\"]])": "[110, 4]",
+   "learn_limit([[90, \"lemon\"], [200, \"lemon\"], [150, \"mango\"], [220, \"mango\"]])": "[90, 3]",
+   "learn_limit([[5, \"mango\"], [6, \"mango\"]])": "[5, 1]",
+   "learn_limit([[7, \"lemon\"]])": "[7, 1]",
+   "learn_limit([[1, \"mango\"], [2, \"lemon\"], [3, \"mango\"], [4, \"mango\"]])": "[2, 3]"
+  }
+ },
+ "ab-bill": {
+  "code": "def monthly(requests, free, price):\n    return round(max(0, requests - free) * price / 100, 2)\n",
+  "answers": {
+   "monthly(6000, 5000, 15)": "150.0",
+   "monthly(4000, 5000, 15)": "0.0",
+   "monthly(5000, 5000, 15)": "0.0",
+   "monthly(5001, 5000, 12.5)": "0.12",
+   "monthly(0, 0, 9)": "0.0"
+  }
+ },
+ "ab-border": {
+  "code": "def sort_fields(fields, border):\n    sure = {n: v for n, v, c in fields if c >= border}\n    ask = [n for n, v, c in fields if c < border]\n    return [sure, ask]\n",
+  "answers": {
+   "sort_fields([[\"total\", 1240, 0.98], [\"date\", \"12-11\", 0.6]], 0.8)": "[{'total': 1240}, ['date']]",
+   "sort_fields([], 0.8)": "[{}, []]",
+   "sort_fields([[\"a\", 1, 0.8]], 0.8)": "[{'a': 1}, []]",
+   "sort_fields([[\"a\", 1, 0.2], [\"b\", 2, 0.1]], 0.5)": "[{}, ['a', 'b']]"
+  }
+ },
+ "ab-chainodds": {
+  "code": "def weakest(steps):\n    total = 1.0\n    for _, p in steps:\n        total *= p\n    return [round(total, 3), min(steps, key=lambda s: s[1])[0]]\n",
+  "answers": {
+   "weakest([[\"hear\", 0.95], [\"understand\", 0.9], [\"speak\", 0.99]])": "[0.846, 'understand']",
+   "weakest([[\"hear\", 0.5], [\"speak\", 0.5]])": "[0.25, 'hear']",
+   "weakest([[\"only\", 1.0]])": "[1.0, 'only']",
+   "weakest([[\"a\", 0.9], [\"b\", 0.8], [\"c\", 0.7], [\"d\", 0.8]])": "[0.403, 'c']"
+  }
+ },
+ "ab-dataleft": {
+  "code": "def minimise(records, needed, days):\n    kept, removed = [], 0\n    for r in records:\n        if r[\"age_days\"] > days:\n            continue\n        fields = [f for f in r[\"fields\"] if f in needed]\n        removed += len(r[\"fields\"]) - len(fields)\n        kept.append({\"id\": r[\"id\"], \"age_days\": r[\"age_days\"], \"fields\": fields})\n    return [kept, removed]\n",
+  "answers": {
+   "minimise([{\"id\": 1, \"age_days\": 10, \"fields\": [\"name\", \"religion\", \"phone\"]}], [\"name\", \"phone\"], 30)": "[[{'id': 1, 'age_days': 10, 'fields': ['name', 'phone']}], 1]",
+   "minimise([{\"id\": 2, \"age_days\": 31, \"fields\": [\"name\"]}], [\"name\"], 30)": "[[], 0]",
+   "minimise([], [], 1)": "[[], 0]",
+   "minimise([{\"id\": 3, \"age_days\": 30, \"fields\": [\"a\", \"b\", \"c\"]}, {\"id\": 4, \"age_days\": 99, \"fields\": [\"x\"]}], [\"c\"], 30)": "[[{'id': 3, 'age_days': 30, 'fields': ['c']}], 2]"
+  }
+ },
+ "ab-diagnose": {
+  "code": "def diagnose(training, testing):\n    if training < 70:\n        return \"underfitting\"\n    return \"overfitting\" if training - testing > 10 else \"fine\"\n",
+  "answers": {
+   "diagnose(99, 61)": "'overfitting'",
+   "diagnose(55, 54)": "'underfitting'",
+   "diagnose(90, 80)": "'fine'",
+   "diagnose(91, 80)": "'overfitting'",
+   "diagnose(69, 20)": "'underfitting'",
+   "diagnose(70, 70)": "'fine'"
+  }
+ },
+ "ab-edge": {
+  "code": "def sharpest(picture):\n    best = None\n    for r, row in enumerate(picture):\n        for c in range(len(row) - 1):\n            diff = abs(row[c + 1] - row[c])\n            if best is None or diff > best[2]:\n                best = [r, c, diff]\n    return best or []\n",
+  "answers": {
+   "sharpest([[200, 200, 30], [200, 90, 80]])": "[0, 1, 170]",
+   "sharpest([[5], [9]])": "[]",
+   "sharpest([[1, 1], [1, 1]])": "[0, 0, 0]",
+   "sharpest([[0, 10, 0], [10, 0, 0]])": "[0, 0, 10]",
+   "sharpest([])": "[]"
+  }
+ },
+ "ab-gate": {
+  "code": "def gate(calls, rules):\n    spent, out = {}, []\n    for call in calls:\n        tool, amount = call[\"tool\"], call.get(\"amount\", 0)\n        if tool not in rules:\n            out.append(\"refuse\")\n            continue\n        spent[tool] = spent.get(tool, 0) + amount\n        out.append(\"ask\" if spent[tool] > rules[tool] else \"run\")\n    return out\n",
+  "answers": {
+   "gate([{\"tool\": \"refund\", \"amount\": 900}, {\"tool\": \"refund\", \"amount\": 900}], {\"refund\": 1000})": "['run', 'ask']",
+   "gate([{\"tool\": \"delete\"}, {\"tool\": \"search\"}], {\"search\": 0})": "['refuse', 'run']",
+   "gate([], {})": "[]",
+   "gate([{\"tool\": \"refund\", \"amount\": 1000}], {\"refund\": 1000})": "['run']",
+   "gate([{\"tool\": \"a\", \"amount\": 5}, {\"tool\": \"b\", \"amount\": 5}, {\"tool\": \"a\", \"amount\": 6}], {\"a\": 10, \"b\": 10})": "['run', 'run', 'ask']"
+  }
+ },
+ "ab-grey": {
+  "code": "def to_grey(pixels):\n    return [sum(p) // 3 for p in pixels]\n",
+  "answers": {
+   "to_grey([[255, 255, 255], [0, 0, 0]])": "[255, 0]",
+   "to_grey([[255, 0, 0]])": "[85]",
+   "to_grey([])": "[]",
+   "to_grey([[10, 11, 12], [1, 1, 0]])": "[11, 0]"
+  }
+ },
+ "ab-groups": {
+  "code": "def worst_group(rows):\n    seen = {}\n    for group, right in rows:\n        n, r = seen.get(group, (0, 0))\n        seen[group] = (n + 1, r + bool(right))\n    name = min(seen, key=lambda g: (seen[g][1] / seen[g][0], g))\n    return [name, round(seen[name][1] / seen[name][0], 2)]\n",
+  "answers": {
+   "worst_group([[\"A\", True], [\"A\", True], [\"B\", True], [\"B\", False]])": "['B', 0.5]",
+   "worst_group([[\"B\", False], [\"A\", False]])": "['A', 0.0]",
+   "worst_group([[\"x\", True]])": "['x', 1.0]",
+   "worst_group([[\"hi\", True], [\"hi\", False], [\"ta\", True], [\"ta\", False], [\"ta\", False], [\"en\", True]])": "['ta', 0.33]"
+  }
+ },
+ "ab-inside": {
+  "code": "def best_word(learns, deep, makes):\n    if not learns:\n        return \"rules\"\n    if deep and makes:\n        return \"generative AI\"\n    return \"deep learning\" if deep else \"machine learning\"\n",
+  "answers": {
+   "best_word(True, True, True)": "'generative AI'",
+   "best_word(False, False, False)": "'rules'",
+   "best_word(True, True, False)": "'deep learning'",
+   "best_word(True, False, False)": "'machine learning'",
+   "best_word(True, False, True)": "'machine learning'"
+  }
+ },
+ "ab-kind": {
+  "code": "def kind(answer):\n    names = {\n        \"number\": \"regression\",\n        \"box\": \"classification\",\n        \"groups\": \"clustering\",\n        \"strange\": \"anomaly detection\",\n        \"new\": \"generation\",\n    }\n    return names.get(answer, \"unclear\")\n",
+  "answers": {
+   "kind(\"number\")": "'regression'",
+   "kind(\"groups\")": "'clustering'",
+   "kind(\"strange\")": "'anomaly detection'",
+   "kind(\"box\")": "'classification'",
+   "kind(\"new\")": "'generation'",
+   "kind(\"\")": "'unclear'"
+  }
+ },
+ "ab-lastweek": {
+  "code": "def easy_guess(sales):\n    if len(sales) >= 7:\n        return sales[-7]\n    return sales[-1] if sales else 0\n",
+  "answers": {
+   "easy_guess([50, 60, 70, 80, 90, 20, 10])": "50",
+   "easy_guess([5, 6])": "6",
+   "easy_guess([])": "0",
+   "easy_guess([1, 2, 3, 4, 5, 6, 7, 8, 9])": "3"
+  }
+ },
+ "ab-leak": {
+  "code": "def usable(columns, decision):\n    return sorted(name for name, day in columns if day <= decision)\n",
+  "answers": {
+   "usable([[\"weekday\", 0], [\"sold\", 1], [\"holiday\", 0]], 0)": "['holiday', 'weekday']",
+   "usable([], 3)": "[]",
+   "usable([[\"b\", 3], [\"a\", 3], [\"c\", 4]], 3)": "['a', 'b']",
+   "usable([[\"x\", -5], [\"y\", 2]], 1)": "['x']"
+  }
+ },
+ "ab-loopstop": {
+  "code": "def stops_at(steps, limit):\n    for i in range(len(steps)):\n        if i >= 2 and steps[i] == steps[i - 1] == steps[i - 2]:\n            return [i + 1, \"circles\"]\n        if i + 1 == limit and i + 1 < len(steps):\n            return [i + 1, \"limit\"]\n    return [len(steps), \"done\"]\n",
+  "answers": {
+   "stops_at([\"search\", \"search\", \"search\", \"read\"], 10)": "[3, 'circles']",
+   "stops_at([\"a\", \"b\", \"c\", \"d\"], 3)": "[3, 'limit']",
+   "stops_at([\"a\", \"b\"], 2)": "[2, 'done']",
+   "stops_at([], 5)": "[0, 'done']",
+   "stops_at([\"a\", \"a\", \"b\", \"a\", \"a\"], 9)": "[5, 'done']",
+   "stops_at([\"a\", \"a\", \"a\"], 3)": "[3, 'circles']"
+  }
+ },
+ "ab-matrix": {
+  "code": "def four(truth, said):\n    pairs = list(zip(truth, said))\n    return [\n        pairs.count((True, True)),\n        pairs.count((True, False)),\n        pairs.count((False, True)),\n        pairs.count((False, False)),\n    ]\n",
+  "answers": {
+   "four([True, True, False, False], [True, False, True, False])": "[1, 1, 1, 1]",
+   "four([True, True], [True, True])": "[2, 0, 0, 0]",
+   "four([], [])": "[0, 0, 0, 0]",
+   "four([False, False, False], [False, True, False])": "[0, 0, 1, 2]",
+   "four([True, False, True], [False, False, False])": "[0, 2, 0, 1]"
+  }
+ },
+ "ab-nextskill": {
+  "code": "def next_skill(jobs, have):\n    mine = set(have)\n    lacking = [set(need) - mine for need in jobs.values()]\n    skills = set().union(*lacking) if lacking else set()\n    if not skills:\n        return []\n    opens = {s: sum(l == {s} for l in lacking) for s in skills}\n    asked = {s: sum(s in l for l in lacking) for s in skills}\n    if max(opens.values()) > 0:\n        pick = min(skills, key=lambda s: (-opens[s], s))\n    else:\n        pick = min(skills, key=lambda s: (-asked[s], s))\n    return [pick, opens[pick]]\n",
+  "answers": {
+   "next_skill({\"analyst\": [\"sql\", \"excel\"], \"ml\": [\"python\", \"maths\", \"sql\"]}, [\"excel\", \"python\"])": "['sql', 1]",
+   "next_skill({\"a\": [\"x\", \"y\"], \"b\": [\"y\", \"z\"]}, [])": "['y', 0]",
+   "next_skill({\"a\": [\"x\"]}, [\"x\"])": "[]",
+   "next_skill({}, [\"x\"])": "[]",
+   "next_skill({\"a\": [\"p\"], \"b\": [\"q\"], \"c\": [\"q\", \"r\"]}, [])": "['p', 1]",
+   "next_skill({\"a\": [\"p\", \"q\"], \"b\": [\"p\", \"r\"], \"c\": [\"s\"]}, [])": "['s', 1]"
+  }
+ },
+ "ab-nextword": {
+  "code": "def next_word(text, word):\n    words = text.split()\n    counts = {}\n    for now, after in zip(words, words[1:]):\n        if now == word:\n            counts[after] = counts.get(after, 0) + 1\n    if not counts:\n        return \"\"\n    return min(counts, key=lambda w: (-counts[w], w))\n",
+  "answers": {
+   "next_word(\"the cat saw the dog and the cat ran\", \"the\")": "'cat'",
+   "next_word(\"i like tea\", \"tea\")": "''",
+   "next_word(\"a b a c\", \"a\")": "'b'",
+   "next_word(\"\", \"a\")": "''",
+   "next_word(\"go go go stop\", \"go\")": "'go'"
+  }
+ },
+ "ab-onestep": {
+  "code": "def step(sizes, prices, w, rate):\n    errors = [w * s - p for s, p in zip(sizes, prices)]\n    loss = sum(e * e for e in errors) / len(errors)\n    slope = 2 * sum(e * s for e, s in zip(errors, sizes)) / len(errors)\n    return [round(w - rate * slope, 4), round(loss, 4)]\n",
+  "answers": {
+   "step([1, 2, 3], [2, 4, 6], 1.0, 0.1)": "[1.9333, 4.6667]",
+   "step([1, 2, 3], [2, 4, 6], 2.0, 0.1)": "[2.0, 0.0]",
+   "step([5], [10], 0.0, 0.01)": "[1.0, 100.0]",
+   "step([1, 1], [0, 4], 5.0, 0.5)": "[2.0, 13.0]"
+  }
+ },
+ "ab-plan": {
+  "code": "def finish_weeks(topics, per_week):\n    done, total = {}, 0\n    for name, hours in topics:\n        total += hours\n        done[name] = max(1, -(-total // per_week))\n    return done\n",
+  "answers": {
+   "finish_weeks([[\"python\", 20], [\"numpy\", 6], [\"ml\", 30]], 10)": "{'python': 2, 'numpy': 3, 'ml': 6}",
+   "finish_weeks([], 5)": "{}",
+   "finish_weeks([[\"a\", 10], [\"b\", 1]], 10)": "{'a': 1, 'b': 2}",
+   "finish_weeks([[\"a\", 0]], 8)": "{'a': 1}",
+   "finish_weeks([[\"x\", 7], [\"y\", 7], [\"z\", 7]], 7)": "{'x': 1, 'y': 2, 'z': 3}"
+  }
+ },
+ "ab-principle": {
+  "code": "def principle(problem):\n    return {\n        \"worse for a group\": \"fairness\",\n        \"dangerous when wrong\": \"reliability and safety\",\n        \"data leaked\": \"privacy and security\",\n        \"some can't use it\": \"inclusiveness\",\n        \"nobody knows how\": \"transparency\",\n        \"nobody answers for it\": \"accountability\",\n    }.get(problem.strip().lower(), \"unknown\")\n",
+  "answers": {
+   "principle(\"Data leaked \")": "'privacy and security'",
+   "principle(\"nobody answers for it\")": "'accountability'",
+   "principle(\"worse for a group\")": "'fairness'",
+   "principle(\"some can't use it\")": "'inclusiveness'",
+   "principle(\"too slow\")": "'unknown'"
+  }
+ },
+ "ab-prompt": {
+  "code": "def lacking(prompt):\n    return [p for p in (\"task\", \"reader\", \"form\", \"limits\") if not prompt.get(p, \"\").strip()]\n",
+  "answers": {
+   "lacking({\"task\": \"Explain rain\", \"form\": \"5 points\"})": "['reader', 'limits']",
+   "lacking({\"task\": \"a\", \"reader\": \"b\", \"form\": \"c\", \"limits\": \"d\"})": "[]",
+   "lacking({})": "['task', 'reader', 'form', 'limits']",
+   "lacking({\"task\": \"  \", \"reader\": \"class 8\", \"form\": \"\", \"limits\": \"short\"})": "['task', 'form']"
+  }
+ },
+ "ab-quantile": {
+  "code": "def best_amount(sold, spare, missing):\n    best = None\n    for q in range(min(sold), max(sold) + 1):\n        total = sum(spare * max(0, q - s) + missing * max(0, s - q) for s in sold)\n        if best is None or total < best[1]:\n            best = [q, total]\n    return [best[0], round(best[1] / len(sold), 2)]\n",
+  "answers": {
+   "best_amount([90, 100, 110, 120], 12, 40)": "[120, 180.0]",
+   "best_amount([90, 100, 110, 120], 40, 12)": "[90, 180.0]",
+   "best_amount([7], 1, 1)": "[7, 0.0]",
+   "best_amount([10, 20], 5, 5)": "[10, 25.0]",
+   "best_amount([3, 9, 4, 4, 8], 1, 3)": "[8, 3.2]"
+  }
+ },
+ "ab-ready": {
+  "code": "def todo(record):\n    out = [skill for skill in (\"python\", \"sql\") if not record.get(skill)]\n    if record.get(\"projects\", 0) < 2:\n        out.append(\"projects\")\n    return out\n",
+  "answers": {
+   "todo({\"python\": True, \"sql\": False, \"projects\": 1})": "['sql', 'projects']",
+   "todo({\"python\": True, \"sql\": True, \"projects\": 2})": "[]",
+   "todo({})": "['python', 'sql', 'projects']",
+   "todo({\"python\": True, \"projects\": 5})": "['sql']"
+  }
+ },
+ "ab-rulecheck": {
+  "code": "def rule_score(fruits, limit):\n    if not fruits:\n        return 0.0\n    right = sum((\"mango\" if w > limit else \"lemon\") == name for w, name in fruits)\n    return round(right / len(fruits), 2)\n",
+  "answers": {
+   "rule_score([[220, \"mango\"], [90, \"lemon\"], [140, \"mango\"]], 150)": "0.67",
+   "rule_score([], 150)": "0.0",
+   "rule_score([[150, \"lemon\"], [151, \"mango\"]], 150)": "1.0",
+   "rule_score([[10, \"mango\"], [500, \"lemon\"]], 100)": "0.0"
+  }
+ },
+ "ab-split": {
+  "code": "def split(items, share):\n    cut = int(len(items) * share)\n    return [items[:cut], items[cut:]]\n",
+  "answers": {
+   "split([1, 2, 3, 4, 5], 0.8)": "[[1, 2, 3, 4], [5]]",
+   "split([1, 2, 3], 0.5)": "[[1], [2, 3]]",
+   "split([], 0.7)": "[[], []]",
+   "split([\"a\", \"b\"], 1.0)": "[['a', 'b'], []]",
+   "split([\"a\", \"b\"], 0)": "[[], ['a', 'b']]"
+  }
+ },
+ "ab-tco": {
+  "code": "def cheapest(models, repair):\n    best = None\n    for name, call, solved in models:\n        cost = round(call + (1 - solved) * repair, 2)\n        if best is None or cost < best[1]:\n            best = [name, cost]\n    return best\n",
+  "answers": {
+   "cheapest([[\"small\", 0.1, 0.7], [\"large\", 0.6, 0.95]], 20)": "['large', 1.6]",
+   "cheapest([[\"small\", 0.1, 0.7], [\"large\", 0.6, 0.95]], 1)": "['small', 0.4]",
+   "cheapest([[\"a\", 1, 1.0], [\"b\", 1, 1.0]], 50)": "['a', 1.0]",
+   "cheapest([[\"x\", 0, 0.0]], 12)": "['x', 12.0]",
+   "cheapest([[\"a\", 2, 0.9], [\"b\", 0.5, 0.75], [\"c\", 3, 1.0]], 10)": "['a', 3.0]"
+  }
+ },
+ "ab-threshold": {
+  "code": "def best_threshold(cases, miss, alarm):\n    best = None\n    for tenth in range(1, 10):\n        t = tenth / 10\n        cost = 0\n        for p, ill in cases:\n            if ill and p < t:\n                cost += miss\n            if not ill and p >= t:\n                cost += alarm\n        if best is None or cost < best[1]:\n            best = [t, cost]\n    return best\n",
+  "answers": {
+   "best_threshold([[0.9, True], [0.45, True], [0.4, False], [0.1, False]], 100, 5)": "[0.2, 5]",
+   "best_threshold([[0.9, True], [0.45, True], [0.55, False], [0.6, False]], 1, 50)": "[0.7, 1]",
+   "best_threshold([[0.2, True]], 10, 10)": "[0.1, 0]",
+   "best_threshold([[0.95, False]], 10, 1)": "[0.1, 1]",
+   "best_threshold([[0.35, True], [0.35, False], [0.8, True]], 3, 2)": "[0.1, 2]"
+  }
+ },
+ "ab-tokens": {
+  "code": "def tokens(text):\n    return (len(text) + 3) // 4\n",
+  "answers": {
+   "tokens(\"Hello\")": "2",
+   "tokens(\"\")": "0",
+   "tokens(\"abcd\")": "1",
+   "tokens(\"abcde fgh\")": "3",
+   "tokens(\"a\" * 401)": "101"
+  }
+ },
  "ac-entropy": {
   "code": "import math\n\ndef actor_loss(rows, bonus):\n    total = 0\n    for p, a, advantage in rows:\n        entropy = -sum(x * math.log(x) for x in p if x > 0)\n        total += -math.log(p[a]) * advantage - bonus * entropy\n    return round(total / len(rows), 4) + 0.0\n",
   "answers": {
