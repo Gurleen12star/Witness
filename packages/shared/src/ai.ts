@@ -115,14 +115,14 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Maths for Machine Learning",
     blurb:
       "Vectors, matrices, derivatives and gradients, felt through sliders before they're written down.",
-    hours: 16,
+    hours: 23,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
   stats_ml: {
     title: "Probability and Statistics",
     blurb: "Distributions, sampling, estimation and testing, so you can tell a signal from noise.",
-    hours: 14,
+    hours: 23,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },

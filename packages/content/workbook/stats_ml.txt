@@ -1,3 +1,605 @@
+# 1
+== Lab: One rich guest
+A bus carries thirty people with ordinary incomes. Then a millionaire gets on.
+```run Remove the millionaire again. Which of the four numbers moved, and which stayed?
+import numpy as np
+
+rng = np.random.default_rng(2)
+income = rng.normal(32, 7, 30).round(1)          # thousand rupees a month
+with_guest = np.append(income, 5000)
+for name, group in (("before", income), ("after", with_guest)):
+    q1, q3 = np.percentile(group, [25, 75])
+    print(f"{name:7} mean {group.mean():7.1f}  median {np.median(group):5.1f}  std {group.std(ddof=1):6.1f}  IQR {q3 - q1:5.1f}")
+```
+1. Which number would you put into a newspaper, and why?
+2. Add a second millionaire. Does the median care?
+3. When is the mean the right one, even with extreme values? Think of a total bill.
+> Always look at the shape before you choose one number. A histogram takes one line.
+== Questions
+? The mean is far above the median. What does the data look like?
+* A long tail of large values
+- Symmetric
+- A long tail of small values
+= A few large values pull the mean up.
+? What does a standard deviation of 0 mean?
+* All values are equal
+- The mean is 0
+- There's a mistake
+= Nothing lies away from the mean.
+? Why divide by n − 1 for a sample?
+* The sample's own mean makes the spread look a little too small
+- To avoid dividing by zero
+- It's only a habit
+= Correcting for it matters most with few values.
+?? A shop says “our average customer spends ₹900”. What do you ask?
++ Is it the mean or the median, and how is it spread | median, mean, spread, tail, few large, distribution
++ Who and what was counted | who, how many, period, sample, counted, returns
+= Whether that's the mean, pulled up by a few large orders, or the median. Then how the amounts are spread, and which customers and which months were counted.
+# 2
+== Lab: The test that's usually wrong
+A test finds 99% of ill people and is right for 95% of healthy ones. You'll see why a positive result still often means nothing.
+```run Set the share of ill people to 20%. How does the meaning of a positive result change?
+import numpy as np
+
+rng = np.random.default_rng(0)
+people = 100_000
+ill = rng.random(people) < 0.005
+positive = np.where(ill, rng.random(people) < 0.99, rng.random(people) < 0.05)
+print("positive results:", positive.sum())
+print("of them really ill:", (ill & positive).sum())
+print(f"chance of being ill after a positive result: {ill[positive].mean():.1%}")
+```
+1. Work it out with whole people: of 10,000, how many are ill, and how many healthy ones get a positive result?
+2. Test only the positives a second time. What's the chance now?
+3. Why do doctors ask about symptoms before testing?
+> P(positive given ill) and P(ill given positive) are different questions. Mixing them up is the most common mistake with chances.
+== Questions
+? Two fair dice: what's the chance of at least one six?
+* 11/36
+- 12/36
+- 1/36
+= 1 − (5/6)². Adding the two chances counts the double six twice.
+? Are “it rains today” and “it rains tomorrow” independent?
+* No, a rainy day makes another more likely
+- Yes, days are separate
+- Only in summer
+= Independent means: knowing one tells you nothing about the other.
+? What's a prior?
+* What you believed before you saw the new evidence
+- The first row of the data
+- The most likely result
+= Bayes' rule turns it into a posterior with the help of the evidence.
+?? Why can a spam filter with 99% accuracy still annoy people?
++ Most of the mail is good, so few errors are many mails | most, many, base, share, majority, rare
++ A lost good mail costs more than a spam that gets through | cost, worse, lost, important, false positive
+= If somebody gets a hundred good mails a day, one of them disappears daily. And losing a good mail hurts more than seeing one spam, so accuracy counts the two mistakes wrongly.
+# 3
+== Lab: Which shape is it?
+Four stories, four shapes. You'll simulate them and match each to its distribution.
+```run Change the number of arrivals per hour from 4 to 40. Which other shape does it start to look like?
+import numpy as np
+
+rng = np.random.default_rng(5)
+stories = {
+    "sixes in 10 rolls": rng.binomial(10, 1 / 6, 5000),
+    "customers per hour": rng.poisson(4, 5000),
+    "minutes to the next one": rng.exponential(15, 5000),
+    "heights in cm": rng.normal(165, 8, 5000),
+}
+for name, x in stories.items():
+    counts, edges = np.histogram(x, bins=12)
+    print(f"\n{name}: mean {x.mean():.1f}, spread {x.std():.1f}")
+    for n, left in zip(counts, edges):
+        print(f"{left:7.1f} {'#' * (60 * n // counts.max())}")
+```
+1. For which shape are the mean and the variance equal? Check it.
+2. Which one can't be negative and has its peak at zero?
+3. What's the shape of “waiting at a bus stop when a bus comes exactly every 10 minutes”?
+> Ask how the numbers come about: counting tries, counting arrivals, waiting, or adding many small things.
+== Questions
+? About how much of a normal distribution lies within two standard deviations?
+* 95%
+- 68%
+- 99.7%
+= One gives 68%, three give 99.7%.
+? A z-score of −1.5 means…
+* 1.5 standard deviations below the mean
+- 1.5 points below the mean
+- A mistake: it can't be negative
+= It works for any unit, so you can compare marks from two exams.
+? Which one fits “number of typing errors on a page”?
+* Poisson
+- Normal
+- Uniform
+= Rare events, counted over a fixed stretch.
+?? Your data isn't normal. Is that a problem?
++ Many methods don't need it, or only for the errors | errors, residuals, not need, trees, median, robust
++ Look at the shape and choose a fitting tool | transform, log, bootstrap, shape, histogram, another
+= Often not. Many models don't ask for it, and means of large samples are nearly normal anyway. Look at the shape, then take a logarithm, use the median or a bootstrap, or a distribution that fits.
+# 4
+== Lab: Means behave better than values
+Single waiting times are wild. Their averages aren't.
+```run Set the size to 4, then to 400. By which factor does the spread of the means shrink?
+import numpy as np
+
+rng = np.random.default_rng(0)
+waits = rng.exponential(10, 100_000)           # nothing like a bell
+size = 25
+means = rng.choice(waits, (4000, size)).mean(1)
+print(f"single waits: spread {waits.std():.2f}")
+print(f"means of {size}: spread {means.std():.2f}, promised {waits.std() / np.sqrt(size):.2f}")
+counts, edges = np.histogram(means, bins=14)
+for n, left in zip(counts, edges):
+    print(f"{left:6.1f} {'#' * (50 * n // counts.max())}")
+```
+1. To halve the uncertainty, how many times more people do you have to ask?
+2. Ask only people who came by bus. Which formula tells you that this is wrong? (None. Why?)
+3. Replace the mean by the maximum. Is it bell-shaped too?
+> A large sample repairs bad luck. It never repairs a wrong selection.
+== Questions
+? What does the central limit theorem speak about?
+* The distribution of the average of many values
+- The distribution of single values
+- Only normal data
+= The values may have nearly any shape.
+? A poll asks 10,000 followers of one page. What's the problem?
+* They aren't like everyone else
+- 10,000 is too few
+- Polls need 30 people
+= Size doesn't help against a one-sided choice.
+? The standard error of a mean from 100 values is 2. With 400 values it's about…
+* 1
+- 0.5
+- 8
+= It falls with the square root: four times the values, half the error.
+?? Why does a company test a new page on some users instead of asking them in a survey?
++ What people say and do differ | say, do, behave, behaviour, differ
++ Chance decides who sees it, so the groups are alike | random, chance, alike, equal, groups, bias
+= People answer surveys differently from how they act, and only some answer at all. If chance decides who sees the new page, both groups are alike and the difference in behaviour comes from the page.
+@ medium sl-strata | A Fair Share From Each Group | sampling, strata
+Write `shares(groups, n)`: `groups` maps a group's name to its size. Split a sample of `n` in proportion. Give each group the whole part first, then hand out what's left to the groups with the largest remainders; with a tie, the name that comes first. Return a dictionary in the order of `groups`.
+def shares(groups, n):
+    whole = sum(groups.values())
+    out = {g: n * size // whole for g, size in groups.items()}
+    order = sorted(groups, key=lambda g: (-(n * groups[g] % whole), g))
+    for g in order[: n - sum(out.values())]:
+        out[g] += 1
+    return out
+> shares({"city": 60, "village": 40}, 10) :: Six and four
+> shares({"a": 1, "b": 1, "c": 1}, 10) :: One is left over
+--
+> shares({"x": 5}, 3)
+> shares({"n": 50, "s": 30, "e": 11, "w": 9}, 17)
+> shares({"b": 1, "a": 1}, 1)
+? `n * size // whole` is the whole part, `%` the remainder. | Hand out the rest one by one in the order of the remainders.
+! Rounding each share by itself: the sum is then often not `n`.
+@ hard sl-reservoir | A Fair Sample From a Stream | sampling, streams
+You don't know how long a stream is, and can keep only `k` items. Write `reservoir(stream, k, dice)`: keep the first `k`. For the item with number `i` (counting from 1, `i > k`) take the next number `d` from `dice`, which lies between 0 and 1: `j = int(d * i)`. If `j < k`, the item replaces the kept one at place `j`. Return what's kept.
+def reservoir(stream, k, dice):
+    kept, dice = [], iter(dice)
+    for i, item in enumerate(stream, 1):
+        if len(kept) < k:
+            kept.append(item)
+        else:
+            j = int(next(dice) * i)
+            if j < k:
+                kept[j] = item
+    return kept
+> reservoir("abcd", 2, [0.1, 0.9]) :: The third gets in, the fourth doesn't
+> reservoir("ab", 3, []) :: Fewer than k items
+--
+> reservoir(range(8), 3, [0.0, 0.5, 0.4, 0.99, 0.2])
+> reservoir([1, 2, 3], 1, [0.49, 0.34])
+> reservoir([], 2, [])
+? The first `k` items go straight in. | A later item gets a place with chance `k / i`, which `int(d * i) < k` does.
+! Giving every item the same chance to replace: then late items are kept too often.
+# 5
+== Lab: Ninety-five out of a hundred
+What does “95% confident” mean? You'll ask a hundred times and count.
+```run Use 1.0 in place of 1.96. How many intervals miss the truth now?
+import numpy as np
+
+rng = np.random.default_rng(11)
+truth, missed = 50, 0
+for survey in range(100):
+    x = rng.normal(truth, 12, 40)
+    half = 1.96 * x.std(ddof=1) / np.sqrt(len(x))
+    low, high = x.mean() - half, x.mean() + half
+    hit = low <= truth <= high
+    missed += not hit
+    if survey < 6 or not hit:
+        print(f"survey {survey:3}: {low:5.1f} to {high:5.1f} {'' if hit else '  <- misses 50'}")
+print("missed:", missed, "of 100")
+```
+1. You make only one survey. Can you know if yours is one of those that miss?
+2. Ask 10 people instead of 40. What happens to the width, and to the share that miss?
+3. Say in one sentence, without the word probability, what the interval promises.
+> The method is right 95 times in 100. A single interval either holds the truth or doesn't.
+== Questions
+? You want a narrower interval with the same confidence. What helps?
+* More data
+- A higher confidence level
+- Rounding
+= The width falls with the square root of the number of values.
+? What does an unbiased estimator promise?
+* On average over many samples it hits the truth
+- It's always right
+- It has the smallest spread
+= A single estimate can still be far off.
+? 0 of 50 users had a problem. What's a sensible upper limit for the share?
+* About 6%
+- 0%
+- 50%
+= The rule of three: 3 / n. No problem so far isn't no problem ever.
+?? How do you explain a margin of error to a politician?
++ Another sample would give another number | another, sample, different, again, vary
++ Differences smaller than it may be luck | luck, chance, small, difference, smaller, noise
+= If we asked other people chosen the same way, we'd get a slightly different number, usually within this margin. So a lead smaller than the margin may be luck.
+@ easy sl-wilson | A Better Interval for a Share | intervals, proportions
+With few answers the usual formula can give shares below 0. Write `wilson(hits, n)` with z = 1.96: centre `(p + z²/2n) / (1 + z²/n)`, half width `z / (1 + z²/n) · √(p(1-p)/n + z²/4n²)`. Return `[low, high]` rounded to 3 digits.
+def wilson(hits, n):
+    z, p = 1.96, hits / n
+    below = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / below
+    half = z / below * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5
+    return [abs(round(centre - half, 3)), round(centre + half, 3)]
+~ wilson(8, 10) :: Eight of ten
+~ wilson(0, 10) :: None at all, but not certain
+--
+~ wilson(500, 1000)
+~ wilson(3, 3)
+? Work out `1 + z²/n` once and use it twice. | The root belongs to the whole sum.
+! Using p ± 1.96·√(p(1−p)/n), which gives a width of 0 for 0 of 10.
+@ hard sl-mle-poisson | The Most Believable Rate | estimation, likelihood
+Counts of calls in several hours came from a Poisson distribution. Write `best_rate(counts, rates)`: for each rate, the log likelihood is the sum of `k·ln(rate) - rate - ln(k!)`. Return `[rate, support]`: the rate from the list with the largest one, and the sorted list of all rates whose log likelihood is within 2 of it.
+import math
+
+def best_rate(counts, rates):
+    def score(r):
+        return sum(k * math.log(r) - r - math.lgamma(k + 1) for k in counts)
+    values = {r: score(r) for r in rates}
+    top = max(values.values())
+    best = min(r for r in rates if values[r] == top)
+    return [best, sorted(r for r in rates if values[r] >= top - 2)]
+> best_rate([3, 5, 4], [2, 3, 4, 5, 6]) :: The mean is 4
+> best_rate([0, 0], [0.5, 1, 3]) :: Nothing happened
+--
+> best_rate([10], [5, 10, 15, 20])
+> best_rate([4] * 30, [3, 3.5, 4, 4.5, 5])
+> best_rate([1, 2], [9])
+? `math.lgamma(k + 1)` is ln(k!). | Keep the score of each rate, then compare with the best.
+! Multiplying the chances themselves, which soon gives 0 for many counts.
+# 6
+== Lab: Shuffle and see
+Did the new page sell more? You'll let chance answer.
+```run Take ten times fewer users (300 each). Is the same difference still convincing?
+import numpy as np
+
+rng = np.random.default_rng(1)
+old = np.r_[np.ones(300), np.zeros(2700)]            # 10.0% bought
+new = np.r_[np.ones(363), np.zeros(2637)]            # 12.1% bought
+seen = new.mean() - old.mean()
+everyone = np.r_[old, new]
+larger = 0
+for _ in range(2000):
+    rng.shuffle(everyone)
+    larger += abs(everyone[:3000].mean() - everyone[3000:].mean()) >= seen
+print(f"difference {seen:.1%}; chance alone does this in {larger / 2000:.1%} of the shuffles")
+```
+1. What would the world look like if the page made no difference? Which line builds that world?
+2. Look at the result every day and stop when it's below 5%. Why does that cheat?
+3. The difference is real. Is it worth the work? What do you need to know for that?
+> A small p-value says “hardly luck”. It doesn't say “large” or “important”.
+== Questions
+? p = 0.03. Which sentence is right?
+* If nothing were different, results like this would come up 3 times in 100
+- The new page is better with 97% certainty
+- The effect is 3%
+= It's about the data in a world without a difference.
+? You test 20 colours of a button at the 5% level. None matters. How many “winners” do you expect?
+* 1
+- 0
+- 20
+= 5% of 20. Test fewer things, or ask for stronger evidence.
+? What's the power of a test?
+* The chance to notice a difference that's really there
+- The size of the difference
+- 1 − p
+= Too few users: low power, and a real improvement goes unseen.
+?? What do you fix before an A/B test starts?
++ What counts and how long it runs | metric, measure, size, users, how long, days, sample
++ Who's in which group, by chance | random, chance, split, group, assign
+= The one number that decides, the smallest difference worth having, the number of users and so the length, and that chance decides who sees what. Then you don't look for a result until it's over.
+@ easy sl-lift | How Much Better? | ab testing, lift
+Write `lift(old, new)`, each as `[buyers, visitors]`. Return `[difference in points, change in percent]`: from 10% to 12% is 2 points and 20 percent. Round to 2 digits.
+def lift(old, new):
+    a, b = old[0] / old[1], new[0] / new[1]
+    return [round((b - a) * 100, 2), round((b - a) / a * 100, 2)]
+> lift([100, 1000], [120, 1000]) :: Two points, twenty percent
+> lift([50, 100], [25, 100]) :: Half as many
+--
+> lift([30, 400], [30, 400])
+> lift([7, 900], [11, 870])
+? Turn both into shares first. | Points are the difference; percent compares it with the old share.
+! Saying “2% better” and leaving open which of the two you mean.
+# 7
+== Lab: Ice cream and sunburn
+Both rise in summer. You'll see a strong link vanish when the right thing is held fixed.
+```run Make ice cream cause a little sunburn (add 0.1 * ice). Which line of the output notices it?
+import numpy as np
+
+rng = np.random.default_rng(4)
+sun = rng.normal(0, 1, 2000)
+ice = 2 * sun + rng.normal(0, 1, 2000)
+burn = 1.5 * sun + rng.normal(0, 1, 2000)
+print("correlation of ice and burn:", np.corrcoef(ice, burn)[0, 1].round(2))
+
+def weights(*columns):
+    X = np.column_stack([np.ones(2000), *columns])
+    return np.linalg.lstsq(X, burn, rcond=None)[0][1:].round(2)
+
+print("burn explained by ice:        ", weights(ice))
+print("burn explained by ice and sun:", weights(ice, sun))
+```
+1. Draw three circles and the arrows between them.
+2. Look only at days with almost the same sun (`abs(sun) < 0.1`). What's the correlation there?
+3. Find an example of your own in which a third thing drives both.
+> You can hold fixed what you measured. What you didn't measure can still fool you: that's why experiments exist.
+== Questions
+? The correlation is 0. Are the two unrelated?
+* Not in a straight line, but maybe in a curve
+- Yes, always
+- No, it must be an error
+= A U shape has a correlation near 0.
+? In a regression, what does a coefficient of 2.5 for “hours” mean?
+* One more hour goes with 2.5 more points, the other columns held fixed
+- Hours cause 2.5 points
+- 2.5% of the points come from hours
+= “Goes with” is all it says without an experiment.
+? What does R² = 0.6 say?
+* The model explains 60% of the spread
+- It's right 60% of the time
+- The slope is 0.6
+= The rest comes from things it doesn't know.
+?? Students who sit in front get better marks. Should everyone move to the front?
++ Keen students may choose the front | choose, motivated, keen, interested, already, selection
++ Test it by letting chance decide | random, chance, experiment, assign, seat, test
+= Probably keen students choose the front, so the place isn't the reason. To find out, let chance decide who sits where for some weeks and compare the marks.
+@ easy sl-spearman | Agreement of Two Orders | correlation, ranks
+Write `rank_agreement(a, b)`, two lists without repeated values: turn each into ranks from 1 for the smallest, and return `1 - 6·Σd² / (n(n²-1))`, where `d` is the difference of the two ranks. Round to 4 digits.
+def rank_agreement(a, b):
+    ranks = lambda v: [sorted(v).index(x) + 1 for x in v]
+    n = len(a)
+    gaps = sum((x - y) ** 2 for x, y in zip(ranks(a), ranks(b)))
+    return round(1 - 6 * gaps / (n * (n * n - 1)), 4)
+> rank_agreement([1, 2, 3], [10, 500, 9000]) :: The same order
+> rank_agreement([1, 2, 3], [3, 2, 1]) :: Exactly the other way
+--
+> rank_agreement([5, 1, 4, 2], [50, 20, 10, 30])
+> rank_agreement([1, 2], [7, 3])
+? The rank is the place in the sorted list. | Only ranks matter: 9000 counts no more than 11.
+! Using the values themselves, so that one huge number decides.
+@ hard sl-partial | What's Left Without the Third | correlation, confounding
+Write `partial(x, y, z)`: the correlation of `x` and `y` after taking out `z`: `(rxy - rxz·ryz) / √((1-rxz²)(1-ryz²))`. Round to 3 digits. If `x` or `y` is fully explained by `z` (the root is below 1e-9), return 0.0.
+def partial(x, y, z):
+    def r(a, b):
+        ma, mb = sum(a) / len(a), sum(b) / len(b)
+        top = sum((p - ma) * (q - mb) for p, q in zip(a, b))
+        return top / (sum((p - ma) ** 2 for p in a) * sum((q - mb) ** 2 for q in b)) ** 0.5
+    xy, xz, yz = r(x, y), r(x, z), r(y, z)
+    below = max(0, (1 - xz**2) * (1 - yz**2)) ** 0.5
+    return round((xy - xz * yz) / below, 3) + 0.0 if below > 1e-9 else 0.0
+~ partial([1, 2, 3, 4, 5], [2, 1, 4, 3, 5], [1, 2, 2, 4, 5]) :: What's left between x and y
+~ partial([1, 2, 3], [2, 4, 7], [1, 2, 3]) :: x is z itself
+--
+~ partial([1, 0, 1, 0], [1, 1, 0, 0], [1, 0, 0, 1])
+~ partial([3, 1, 4, 1, 5, 9], [2, 7, 1, 8, 2, 8], [1, 6, 1, 8, 0, 3])
+? Write one function for the plain correlation and call it three times. | Look at the size of the root before you divide.
+! Believing that a third column can only make a link weaker: it can also bring one out.
+# 8
+== Lab: Pull yourself up
+No formula for the uncertainty of a median? Draw from your own data, again and again.
+```run Use only the first 12 deliveries. How much wider is the interval?
+import numpy as np
+
+rng = np.random.default_rng(3)
+minutes = np.r_[rng.normal(28, 5, 45), rng.normal(70, 8, 5)].round()
+print("mean", minutes.mean().round(1), " median", np.median(minutes))
+for name, f in (("mean", np.mean), ("median", np.median)):
+    many = [f(rng.choice(minutes, len(minutes))) for _ in range(3000)]
+    low, high = np.percentile(many, [2.5, 97.5])
+    print(f"{name:7} from {low:.1f} to {high:.1f}")
+```
+1. Why must each draw put the value back?
+2. Draw samples of 25 instead of 50. Why is that wrong for this question?
+3. Do the same for “the share of deliveries over 45 minutes”.
+> Draw what was drawn before. If you asked 50 customers with 10 orders each, draw customers, not orders.
+== Questions
+? About how many of the original values appear in one bootstrap sample?
+* About 63%
+- All of them
+- Half
+= Some come twice or more, so others are missing.
+? What can the bootstrap not repair?
+* A sample that was chosen badly
+- A missing formula
+- A skewed distribution
+= It can only show what's in your data.
+? What are out-of-bag rows good for?
+* Testing each tree of a forest on rows it never saw
+- Replacing missing values
+- Making the forest larger
+= Every tree misses about a third of the rows.
+?? You compare two models on the same 500 test rows. How do you use the bootstrap?
++ Draw rows, and use the same rows for both | same rows, pair, paired, both, rows
++ Look at the spread of the difference | difference, spread, interval, zero, share
+= Draw 500 rows with replacement, score both models on these same rows, and note the difference. Repeat a few thousand times. If nearly all differences have the same sign, one model is better.
+@ hard sl-block-bootstrap | Draw Customers, Not Orders | bootstrap, groups
+`orders` is a list of `(customer, amount)`. Write `group_means(orders, draws)`: each item of `draws` is a list of numbers, meaning places in the alphabetical list of customers, with repeats. For each, put all orders of the drawn customers together (a customer drawn twice counts twice) and take the mean amount. Return the list of means, rounded to 2 digits.
+def group_means(orders, draws):
+    by = {}
+    for customer, amount in orders:
+        by.setdefault(customer, []).append(amount)
+    names = sorted(by)
+    out = []
+    for draw in draws:
+        amounts = [a for i in draw for a in by[names[i]]]
+        out.append(round(sum(amounts) / len(amounts), 2))
+    return out
+> group_means([("b", 10), ("a", 1), ("a", 3)], [[0, 1], [0, 0]]) :: Everyone once, then a twice
+> group_means([("a", 5)], [[0, 0, 0]]) :: Only one customer
+--
+> group_means([("c", 9), ("a", 1), ("b", 4), ("b", 6), ("c", 11)], [[2, 2, 0], [1, 1, 1], [0, 1, 2]])
+> group_means([("x", 1.5), ("y", 2.5), ("x", 2)], [[1, 0, 1]])
+? Collect the orders of each customer first. | Join all their orders, then take one mean.
+! Taking the mean of the customers' means, which answers another question.
+# 9
+== Lab: A belief that learns
+You think a coin is fair, but you're not certain. You'll watch your belief move with each toss.
+```run Start with a strong belief: 50 heads and 50 tails already seen. How much do ten tosses change it?
+import numpy as np
+
+a, b = 2, 2                         # as if we had seen 2 heads and 2 tails
+tosses = "HHTHHHTHHH"
+grid = np.linspace(0, 1, 21)
+for i, t in enumerate(tosses, 1):
+    a, b = a + (t == "H"), b + (t == "T")
+    if i in (1, 5, 10):
+        belief = grid ** (a - 1) * (1 - grid) ** (b - 1)
+        print(f"\nafter {i} tosses: best guess {a / (a + b):.2f}")
+        for p, height in list(zip(grid, belief / belief.max()))[6:]:
+            print(f"  {p:.2f} {'#' * int(30 * height)}")
+```
+1. Does the order of the tosses matter for the end result?
+2. What's the chance that the share of heads is above 0.5? Add up the right part of the belief.
+3. A friend is certain that the coin is fair (belief 0 everywhere else). Can any data change their mind?
+> Never give a chance of exactly 0 to something that's possible.
+== Questions
+? Prior Beta(1, 1), then 3 hits in 4 tries. What's the posterior?
+* Beta(4, 2)
+- Beta(3, 1)
+- Beta(1, 4)
+= Add the hits to the first number and the misses to the second.
+? What does a 95% credible interval say?
+* Given the data and the prior, the value lies in it with 95% chance
+- 95% of the data lie in it
+- It will be right in 95 repeated experiments
+= That's the sentence people wrongly say about confidence intervals.
+? With a lot of data, how much does a reasonable prior matter?
+* Hardly
+- As much as before
+- It decides everything
+= The evidence outweighs it.
+?? When is a prior helpful, and when dangerous?
++ With little data and real knowledge | little, few, small, knowledge, experience, past
++ When it hides a wish or is too certain | wish, too strong, certain, bias, wrong, hidden
+= It helps when there's little data and you know something from before, such as usual click rates. It's dangerous when it's too certain or nobody is told about it, because then the result says what you wanted.
+@ easy sl-beta | Update a Click Rate | bayes, beta
+You believe in a click rate as if you'd already seen `a` clicks and `b` views without a click. Write `updated(a, b, clicks, views)`: the new best guess `(a + clicks) / (a + b + views)`, rounded to 4 digits.
+def updated(a, b, clicks, views):
+    return round((a + clicks) / (a + b + views), 4)
+~ updated(1, 19, 1, 1) :: One click in one view isn't 100%
+~ updated(1, 19, 300, 10000) :: Now the data decides
+--
+~ updated(1, 1, 0, 0)
+~ updated(5, 95, 0, 100)
+? The old views count like real ones. | Views without a click are `views - clicks`, but the sum is simply `a + b + views`.
+! Counting the clicks twice in the denominator.
+@ hard sl-thompson | Choose by Your Beliefs | bayes, decisions
+Two pages have beliefs `[clicks, misses]`. Write `chance_better(a, b, steps)`: the chance that page B has the higher rate. Use a grid of rates `(i + 0.5) / steps` for `i` from 0 to `steps - 1`. The belief at rate `p` is `p^(clicks) · (1-p)^(misses)`, scaled so that it adds up to 1. Equal rates count half. Round to 3 digits.
+def chance_better(a, b, steps):
+    grid = [(i + 0.5) / steps for i in range(steps)]
+    def belief(page):
+        raw = [p ** page[0] * (1 - p) ** page[1] for p in grid]
+        return [r / sum(raw) for r in raw]
+    pa, pb = belief(a), belief(b)
+    below, out = 0, 0
+    for x, y in zip(pa, pb):
+        out += y * (below + x / 2)
+        below += x
+    return round(out, 3)
+~ chance_better([1, 9], [3, 7], 100) :: B looks better, but it's early
+~ chance_better([5, 5], [5, 5], 50) :: Nothing to choose
+--
+~ chance_better([10, 90], [30, 70], 200)
+~ chance_better([0, 0], [2, 0], 100)
+? Turn each belief into numbers that add up to 1. | Walk up the rates and keep the sum of A's belief below this rate.
+! Comparing only the two best guesses, which ignores how unsure they are.
+# 10
+== Lab: Before and after isn't enough
+Accidents fell after a new traffic light. So did accidents everywhere. You'll take the general trend out.
+```run Let the second town improve by 6 as well. What's left of the effect?
+before = {"with light": [22, 24, 23], "without": [30, 31, 29]}
+after = {"with light": [15, 14, 16], "without": [27, 26, 28]}
+mean = lambda v: sum(v) / len(v)
+change = {}
+for town in before:
+    change[town] = mean(after[town]) - mean(before[town])
+    print(f"{town:11} {mean(before[town]):.1f} -> {mean(after[town]):.1f}   change {change[town]:+.1f}")
+print("simple before and after:", change["with light"])
+print("beyond the general trend:", change["with light"] - change["without"])
+```
+1. Which assumption makes the second town a fair comparison?
+2. How would you check it with data from the years before?
+3. The light was put up *because* there were many accidents last year. Why might they fall anyway?
+> Whatever is unusually high tends to come down by itself. That's called regression to the mean.
+== Questions
+? What's a confounder?
+* Something that influences both the cause and the effect you study
+- A mistake in the data
+- The person who decides
+= Age influences both exercise and health, for example.
+? What makes a natural experiment?
+* Something like chance decided who was affected
+- It takes place outside
+- Nobody wrote it down
+= A rule with a fixed date or limit, for instance.
+? You control for something that lies between cause and effect. What happens?
+* You remove part of the effect you wanted to measure
+- The estimate gets better
+- Nothing
+= A medicine lowers blood pressure and so prevents strokes: don't hold the blood pressure fixed.
+?? A tutoring app shows that its users get better marks. What do you say?
++ Users chose it themselves | choose, chose, motivated, already, richer, different, selection
++ Compare with similar students or by chance | random, similar, compare, control, match, before
+= The students who use it decided to, and may be keener or have more help at home. Compare them with similar students who couldn't use it, or let chance decide who gets it first.
+@ medium sl-match | Find Each One a Twin | causality, matching
+Write `matched_effect(treated, others)`, both lists of `(age, result)`. For each treated person find the untreated one closest in age (with a tie the younger, then the first in the list); people may be used again. Return the average of `result - twin's result`, rounded to 3 digits.
+def matched_effect(treated, others):
+    gaps = []
+    for age, result in treated:
+        twin = min(others, key=lambda o: (abs(o[0] - age), o[0]))
+        gaps.append(result - twin[1])
+    return round(sum(gaps) / len(gaps), 3)
+> matched_effect([(20, 70), (40, 60)], [(21, 65), (39, 58), (70, 30)]) :: Each finds someone of the same age
+> matched_effect([(30, 5)], [(28, 1), (32, 9)]) :: Two are equally close
+--
+> matched_effect([(20, 1), (21, 2)], [(20, 0)])
+> matched_effect([(50, 10), (25, 12), (33, 9)], [(24, 11), (30, 8), (36, 7), (55, 13)])
+? `min` with a key finds the closest. | A key with two parts settles ties.
+! Comparing the two group averages, when one group is much older.
+@ hard sl-ipw | Weigh People by How Unusual They Are | causality, weighting
+In each group of people, `rows` holds `(group, treated, result)` with `treated` 0 or 1. The chance of treatment in a group is its share of treated people. Write `weighted_effect(rows)`: weigh treated people by 1 / chance and the others by 1 / (1 − chance), take the weighted mean of both, and return the difference, rounded to 3 digits. Leave out groups in which everyone or no one was treated.
+def weighted_effect(rows):
+    groups = {}
+    for g, t, _ in rows:
+        n, k = groups.get(g, (0, 0))
+        groups[g] = (n + 1, k + t)
+    top, low = [0, 0], [0, 0]
+    for g, t, y in rows:
+        n, k = groups[g]
+        if 0 < k < n:
+            w = n / k if t else n / (n - k)
+            top[t] += w * y
+            low[t] += w
+    return round(top[1] / low[1] - top[0] / low[0], 3)
+> weighted_effect([("old", 1, 5), ("old", 1, 5), ("old", 0, 3), ("young", 1, 9), ("young", 0, 7), ("young", 0, 7)]) :: The effect is 2 in both groups
+> weighted_effect([("a", 1, 4), ("a", 0, 1), ("b", 1, 100)]) :: Group b has nobody to compare with
+--
+> weighted_effect([("a", 1, 1), ("a", 0, 1)])
+> weighted_effect([("a", 1, 6), ("a", 0, 4), ("a", 0, 2), ("a", 0, 0), ("b", 1, 10), ("b", 1, 8), ("b", 0, 9)])
+? Count people and treated people for each group first. | Keep a weighted sum and a sum of weights for each side.
+! Dividing by the number of people instead of the sum of the weights.
 # 11
 == Lab: The report, line by line
 You'll make the four most important lines of a regression report yourself, then see what a missing column does.

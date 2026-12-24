@@ -658,10 +658,10 @@ def runs(values):
 == Lab: A script for every night
 You'll turn a few lines into a script that others can run without reading it.
 ```run Call it with a wrong day. Then make the message tell the user what a right one looks like.
-import argparse, logging
+import argparse, logging, sys
 from datetime import date, timedelta
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", force=True)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stdout, force=True)
 log = logging.getLogger("report")
 
 def main(arguments):
