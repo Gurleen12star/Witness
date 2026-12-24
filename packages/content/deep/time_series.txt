@@ -1,0 +1,566 @@
+# 1
+== start | Numbers With a Date
+Temperature each day, sales each month, heartbeats each second: numbers in *order*. The order is the point. If you shuffle them, the story is gone.
+
+A time series usually consists of three voices that sing at once:
+
+| Voice | Example: ice cream |
+| **Trend** | Each year a bit more |
+| **Season** | Much in summer, little in winter |
+| **Rest** | It rained on Tuesday |
+
+```diagram Take it apart, understand it, put it together.
+[Sales] -> [Trend: slowly up]
+[Sales] -> [Season: up and down each year]
+[Sales] -> [Rest: chance and surprises]
+```
+
+```run Take the season out: compare each month with the same month a year ago
+year1 = [20, 22, 40, 70, 95, 80, 50, 45, 40, 35, 25, 20]
+year2 = [24, 26, 47, 82, 110, 95, 60, 52, 47, 41, 30, 24]
+print("May against April:", f"{year2[4] / year2[3] - 1:+.0%}", "(only the season)")
+print("May against May:  ", f"{year2[4] / year1[4] - 1:+.0%}", "(real growth)")
+```
+
+@ Time series | Observations ordered by time. | A diary of numbers.
+@ Trend | The long-term direction. | Where's it going overall?
+@ Seasonality | A pattern that repeats with a fixed period. | Every summer, every Sunday.
+
+? Sales in December are up 40% on November. Success?
+* First compare with December last year
+- Yes, clearly
+- No
+= Perhaps it goes up each December.
+
+== deep | Stationarity, Autocorrelation and Spurious Links
+**Weakly stationary**: mean and autocovariance don't depend on t. Autocorrelation ρ(h) = Cov(x_t, x_{t+h})/Var. For white noise ±1.96/√n is the band.
+
+**Effective sample size**: for AR(1) with φ, Var(x̄) ≈ (σ²/n)·(1 + φ)/(1 − φ). With φ = 0.9 a thousand values are worth 53 independent ones.
+
+```run Two random walks that have nothing to do with each other
+import numpy as np
+rng = np.random.default_rng(0); n, R = 200, 2000
+a, b = rng.normal(size=(2, R, n)); corr = lambda x, y: (((x - x.mean(1, keepdims=True)) * (y - y.mean(1, keepdims=True))).mean(1) / x.std(1) / y.std(1))
+print(f"white noise:  correlation over 0.5 in {(np.abs(corr(a, b)) > .5).mean():.0%} of the pairs")
+print(f"random walks: correlation over 0.5 in {(np.abs(corr(a.cumsum(1), b.cumsum(1))) > .5).mean():.0%} of the pairs")
+print(f"their steps:  correlation over 0.5 in {(np.abs(corr(np.diff(a.cumsum(1)), np.diff(b.cumsum(1)))) > .5).mean():.0%}")
+```
+
+**Unit root tests**: ADF (H₀: unit root) and KPSS (H₀: stationary); use both. A break in the level looks like a unit root (Perron).
+
+**Cointegration**: two walks whose combination is stationary (price in two markets): then regression on levels is *right*, with an error-correction model.
+
+**Decomposition**: STL (LOESS, robust, season may change), MSTL for several seasons. Multiplicative: take logs first, but the back-transformed mean is a median: correct by e^{σ²/2}.
+
+**Spectrum**: the periodogram finds unknown periods; sampling below twice the highest frequency gives false ones (aliasing).
+
+# 2
+== start | The Dumb Guess That's Hard to Beat
+“Tomorrow will be like today.” That's no joke, but a forecast, and often a very good one. Before you build something clever, note how good the dumb one is.
+
+| Dumb guess | Good for |
+| Like the last value | Share prices |
+| Like the same day last week | Shops, traffic |
+| Like the same month last year | Ice cream, electricity |
+| Mean of the last 7 | Calm series |
+
+```run Which dumb guess is best here? Add the mean of the last 7 days
+sales = [100, 95, 98, 102, 130, 180, 170, 104, 99, 97, 108, 134, 185, 176, 107, 101, 103, 109, 140, 190, 181]
+def error(guess): 
+    e = [abs(sales[t] - guess(t)) for t in range(7, len(sales))]; return round(sum(e) / len(e), 1)
+print("like yesterday:      off by", error(lambda t: sales[t - 1]))
+print("like a week ago:     off by", error(lambda t: sales[t - 7]))
+```
+
+“Like a week ago” wins by a mile, since Saturday resembles Saturday, not Friday.
+
+@ Baseline | A simple forecast that every model must beat. | The bar on the wall.
+@ Horizon | How far ahead one forecasts. | Tomorrow, or next year?
+@ Seasonal naive forecast | Repeating the value from one season ago. | “Like last Saturday.”
+
+> If your clever model is only 1% better than “like last week”, take “like last week”. It never breaks, and everybody understands it.
+
+? A model reaches an error of 12%. Good?
+* One can't say without the error of the simple guess
+- Yes
+- No
+= If the simple one is at 11%, it's bad.
+
+== deep | Scaled Errors and Forecast Value Added
+| Measure | Trouble |
+| MAPE | Explodes near 0; favours forecasts that are too low |
+| sMAPE | Not symmetric either |
+| **MASE** | Error ÷ error of the seasonal naive in training; comparable |
+| WAPE | Σ∣e∣/Σ∣y∣: good for shops |
+| RMSSE | Like MASE, squared: right for the mean, also with many zeros |
+
+**Which measure decides on the best forecast**: MAE → median, RMSE → mean, MAPE → something below the median.
+
+```run Which constant is “best” for skewed demand? It depends on the measure
+import numpy as np
+y = np.random.default_rng(0).lognormal(3, .8, 100_000); c = np.linspace(2, 60, 581)
+best = lambda loss: c[np.argmin([loss(k) for k in c])]
+print(f"mean {y.mean():.1f}, median {np.median(y):.1f}")
+print(f"MAE likes {best(lambda k: np.abs(y - k).mean()):.1f} | RMSE likes {best(lambda k: ((y - k) ** 2).mean()):.1f} | MAPE likes {best(lambda k: (np.abs(y - k) / y).mean()):.1f}")
+```
+
+Whoever optimises MAPE orders far too little.
+
+**Random walk**: for efficient prices the last value is the best predictor of the mean: E[p_{t+1} ∣ past] ≈ p_t. A chart in which “the forecast follows reality with a lag of one day” shows only this naive forecast.
+
+**Forecastability**: spectral entropy, or simply the ratio of seasonal naive to noise. Not everything can be forecast. **Forecast value added** (FVA): measure after each step (statistics → model → planner's changes); often the manual changes make it worse.
+
+**M competitions**: M3/M4: combinations of simple methods are hard to beat; M5 (Walmart): boosted trees trained across all series won.
+
+# 3
+== start | Never Peek Into Tomorrow
+How do you test a weather forecast? Not by showing it today's weather and then asking about yesterday. You must do as if you were *then*: only know what was known on that day.
+
+```text A test like in real life. # = learn, ? = forecast
+##########???
+#############???
+################???
+```
+
+You go through time step by step: learn up to here, forecast the next piece, compare, go on. This way you get not one but several exams.
+
+~ backtest | Move the window through time | Each window is one honest exam.
+
+| Mistake | Why it cheats |
+| Mix the days at random | It learns from Friday to guess Thursday |
+| Use “mean of the whole year” | In March nobody knew the rest of the year |
+| Use the real weather for tomorrow's sales | Tomorrow you only have the weather *forecast* |
+
+@ Backtest | Testing a forecast on the past, as if one had stood there. | A time machine for exams.
+@ Rolling origin | Repeating the test from successive points in time. | One exam each month.
+
+? Your model for sales uses the temperature of that day. What must you use in the test?
+* The temperature that had been *forecast* the day before
+- The real one
+- None
+= In real use you don't know the real one yet.
+
+== deep | Gaps, Purging and Reliable Comparisons
+For horizon h and labels that look h ahead: leave a **gap** ≥ h between learning and test; purge windows that overlap (López de Prado). Expanding or sliding window? Sliding if the world changes.
+
+```run Random folds on a trending series: the great illusion
+import numpy as np
+rng = np.random.default_rng(0); n = 1000; y = rng.normal(size=n).cumsum(); X = np.c_[np.arange(n)]
+def knn(tr, te, k=3): d = np.abs(X[te] - X[tr].T); i = np.argsort(d, 1)[:, :k]; return np.abs(y[tr][i].mean(1) - y[te]).mean()
+idx = rng.permutation(n); shuffled = np.mean([knn(np.setdiff1d(idx, f), f) for f in np.array_split(idx, 5)])
+rolling = np.mean([knn(np.arange(o), np.arange(o, o + 50)) for o in range(500, 950, 50)])
+print(f"shuffled folds: error {shuffled:.2f} | rolling origin, 50 ahead: {rolling:.2f}")
+```
+
+**Compare two models**: Diebold–Mariano on the loss differences d_t with a long-run variance (h − 1 autocovariances), for small n with the Harvey correction:
+
+$ DM = d̄ / √( (γ₀ + 2Σ_{k<h} γ_k)/n )
+
+**Many models, one test period**: the best looks better than it is (White's reality check, model confidence set). Keep the last period *sealed*.
+
+**Data vintages**: GDP, returns and late bookings are corrected afterwards. Test with the values as they were known *then*.
+
+**Report by horizon** (day 1 differs from day 28), by series, and by special days. An average hides that Diwali went completely wrong.
+
+**Refit or not?** Test it as you'll use it: with weekly refit in production, refit weekly in the backtest.
+
+# 4
+== start | Old News Counts Less
+You guess tomorrow's sales. Yesterday counts a lot, the day before less, last month hardly at all. That's **exponential smoothing**: simple, more than 60 years old, and still in use everywhere.
+
+$ new level = α × what happened today + (1 − α) × old level
+
+### By hand, α = 0.5
+| Day | Really | Level (= forecast for the next day) |
+| Start | | 100 |
+| 1 | 120 | 0.5·120 + 0.5·100 = 110 |
+| 2 | 90 | 0.5·90 + 0.5·110 = 100 |
+| 3 | 130 | 115 |
+
+```run Try alpha 0.1 and 0.9. Which one is nervous, which one sleepy?
+def smooth(values, alpha, level):
+    out = []
+    for v in values:
+        level = alpha * v + (1 - alpha) * level
+        out.append(round(level, 1))
+    return out
+values = [120, 90, 130, 100, 200, 100, 100]
+for alpha in (0.1, 0.5, 0.9): print(alpha, smooth(values, alpha, 100))
+```
+
+A large α believes each piece of news at once; a small one is hard to impress. With a trend and a season added it's called **Holt–Winters**.
+
+And **ARIMA**? It asks: how much does today depend on the days before (AR), do I first have to take away the trend (I), and how do past surprises go on working (MA)?
+
+@ Smoothing | Averaging that reduces noise. | Ironing out the creases.
+
+? α = 1. What does the forecast do?
+* It's always the last value
+- It never changes
+- The mean of all
+= 1 × today + 0 × old.
+
+== deep | State Space, ARIMA and Selection
+**ETS** as a state-space model with one source of error: y_t = ℓ_{t−1} + b_{t−1} + ε_t, ℓ_t = ℓ_{t−1} + b_{t−1} + αε_t, … gives likelihood and intervals. Simple smoothing = ARIMA(0,1,1) with θ = α − 1.
+
+**ARIMA**: φ(B)(1 − B)^d y_t = θ(B)ε_t. Stationary if the roots of φ lie outside the unit circle, invertible likewise for θ. ACF cuts off for MA(q), PACF for AR(p).
+
+```run How wide is the forecast? One step, ten steps, for ever
+import numpy as np
+phi = 0.8
+for h in (1, 2, 5, 20, 1000):
+    ar = sum(phi ** (2 * j) for j in range(h)) ** .5; rw = h ** .5; s = (1 + (h - 1) * .3 ** 2) ** .5
+    print(f"h = {h:4}: AR(1) ±{1.96 * ar:5.2f} | smoothing with alpha 0.3 ±{1.96 * s:6.2f} | random walk ±{1.96 * rw:6.2f}")
+print("AR(1) limit:", round(1.96 / (1 - phi ** 2) ** .5, 2))
+```
+
+A stationary series returns to its mean, a random walk never does: the choice of d decides on the long-term interval, more than anything else.
+
+**Selection**: AICc *only* between models with the same d; auto.arima chooses d by tests, then searches step by step. Damped trend (φ ≈ 0.8–0.98) is the most reliable improvement at long horizons.
+
+**Check residuals**: Ljung–Box, constant variance, no patterns by weekday. **Theta method** (M3 winner) = smoothing with half of the linear trend as drift.
+
+**Regression with ARIMA errors** for causes (price, holiday): coefficients are readable, unlike in ARIMAX with lagged y. **Kalman filter** estimates all of them, copes with gaps by leaving out the update.
+
+Read further: Hyndman and Athanasopoulos, *Forecasting: Principles and Practice* (free online).
+
+# 5
+== start | Turning Time Into Clues
+An ordinary learning model (trees, for example) doesn't know the word “yesterday”. You must *give* it yesterday, as a column. Then forecasting becomes a normal table.
+
+| Date | Yesterday | A week ago | Mean of 7 days | Weekday | Holiday? | **Sales** |
+| Mon 7 | 170 | 104 | 131 | 1 | no | 107 |
+| Tue 8 | 107 | 99 | 131 | 2 | no | 101 |
+| Wed 9 | 101 | 97 | 132 | 3 | **yes** | ? |
+
+From here everything's as you know it: the last column is to be learnt from the others.
+
+```run Add the value from two weeks ago as a clue
+sales = [100, 95, 98, 102, 130, 180, 170, 104, 99, 97, 108, 134, 185, 176, 107, 101]
+rows = []
+for t in range(7, len(sales)):
+    rows.append({"yesterday": sales[t - 1], "week_ago": sales[t - 7], "mean7": round(sum(sales[t - 7:t]) / 7), "weekday": t % 7, "sales": sales[t]})
+for row in rows[:3]: print(row)
+```
+
+Look closely: `sales[t - 7:t]` ends *before* t. Today's sales are never among the clues. That would be cheating.
+
+@ Lag | A past value used as an input. | “What was it seven days ago?”
+@ Calendar feature | An input derived from the date. | Weekday, holiday, school break.
+
+! You want to forecast *14 days* ahead? Then “yesterday” isn't known for day 14. Only lags of 14 days and more are allowed.
+
+? Which clue matters most for a shop?
+* The same weekday last week
+- The year of founding
+- The number of the bill
+= It carries the weekly rhythm.
+
+== deep | Direct, Recursive and Trees That Can't Extrapolate
+| Strategy | | |
+| Recursive | One model for h = 1, feed the forecast back in | Errors pile up, consistent |
+| Direct | A model for each h | No feedback, more work, jumps between days |
+| Multi-output | One model, all h | Neural networks |
+| Direct with h as a feature | One tree model, lags relative to h | A good default |
+
+**Trees can't extrapolate**: a leaf is a mean of the past.
+
+```run A growing series: raw values, or relative to the recent level?
+import numpy as np
+rng = np.random.default_rng(0); t = np.arange(400); y = 50 + .5 * t + 8 * np.sin(2 * np.pi * t / 7) + rng.normal(0, 2, 400)
+def tree(X, z, Xt, depth=6):
+    if depth == 0 or len(z) < 10: return np.full(len(Xt), z.mean())
+    best = None
+    for j in range(X.shape[1]):
+        o = np.argsort(X[:, j]); s = z[o].cumsum(); n = np.arange(1, len(z)); g = s[:-1] ** 2 / n + (s[-1] - s[:-1]) ** 2 / (len(z) - n); g[X[o, j][1:] == X[o, j][:-1]] = -1; i = g.argmax()
+        if best is None or g[i] > best[0]: best = (g[i], j, (X[o[i], j] + X[o[i + 1], j]) / 2)
+    _, j, c = best; L, R = X[:, j] <= c, Xt[:, j] <= c; out = np.empty(len(Xt)); out[R] = tree(X[L], z[L], Xt[R], depth - 1); out[~R] = tree(X[~L], z[~L], Xt[~R], depth - 1); return out
+lag = np.array([y[i - 14:i - 7] for i in range(14, 400)]); target = y[14:]; level = lag.mean(1); cut = 300
+raw = tree(lag[:cut], target[:cut], lag[cut:]); rel = level[cut:] + tree(lag[:cut] - level[:cut, None], target[:cut] - level[:cut], lag[cut:] - level[cut:, None])
+print(f"raw: error {np.abs(raw - target[cut:]).mean():.1f} | relative to the level: {np.abs(rel - target[cut:]).mean():.1f} | like last week: {np.abs(lag[cut:, 6] - target[cut:]).mean():.1f}")
+```
+
+Difference, divide by the level, or take logs: that's the most important trick for trees.
+
+**Features**: lags at multiples of the season, rolling mean/min/max/std (shifted by h!), Fourier terms for long seasons, days since/until the festival, price and promotion (known in advance?), age of the product. **Interactions** with the calendar: Diwali on a Sunday is another Diwali.
+
+**Loss**: Tweedie or Poisson for sales with many zeros; quantiles for ordering. **Weights**: recent weeks count more.
+
+# 6
+== start | 10,000 Shelves at Once
+One shop, 10,000 goods. Should somebody build a model for each? No: *one* model learns from all. It notices, for example: “drinks sell more in the heat”. That holds for cola, and for the new lemonade as well, for which there's hardly any past.
+
+| | A model each | One for all |
+| Work | 10,000 times | Once |
+| New product | Knows nothing | Learns from similar ones |
+| Odd product | Fits exactly | Perhaps overlooked |
+
+### The sums must agree
+```diagram Bottom to top.
+[Tea] -> [Drinks] -> [Whole shop]
+[Cola] -> [Drinks]
+[Soap] -> [Household] -> [Whole shop]
+```
+
+Tea 40 + cola 60 = drinks 100. If you forecast each separately, you may get 45 + 62, but 100 for the drinks. The buyer and the boss then have different numbers and quarrel. So one *reconciles* them.
+
+@ Global model | One model trained on many series. | One teacher for the whole school.
+@ Reconciliation | Adjusting forecasts so that parts add up to totals. | So that the bill works out.
+
+? Tea is sold 0, 0, 3, 0, 0, 0, 2 times a day. What's difficult?
+* Mostly nothing is sold; a mean of 0.7 never really occurs
+- The numbers are too large
+- It's tea
+= Such “lumpy” sales need methods of their own.
+
+== deep | Reconciliation and Intermittent Demand
+With the summing matrix S: ỹ = S(SᵀW⁻¹S)⁻¹SᵀW⁻¹ŷ (MinT: W = covariance of the errors). It's a projection onto the coherent space, never worse in expectation for unbiased ŷ, and mostly better, since levels help each other.
+
+```run Bottom-up, separately, or reconciled: whose error is smallest?
+import numpy as np
+rng = np.random.default_rng(0); S = np.array([[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1.0]]); R = 50_000
+true = np.array([50, 30, 20.]); sd = np.array([4., 5, 5, 5])                                     # the total can be forecast more exactly
+hat = S @ true + rng.normal(size=(R, 4)) * sd; W = np.diag(1 / sd ** 2)
+G = np.linalg.inv(S.T @ W @ S) @ S.T @ W; mint = hat @ (S @ G).T; bottom = hat[:, 1:] @ S.T
+rmse = lambda f: np.sqrt(((f - S @ true) ** 2).mean(0)).round(2)
+print("separately:", rmse(hat)); print("bottom-up: ", rmse(bottom)); print("reconciled:", rmse(mint))
+```
+
+**Global models** see more data and may be more complex; even unlike series can share one (Montero-Manso and Hyndman, 2021). Scale each series by its level; IDs as embeddings; cluster if groups behave in opposite ways.
+
+**Intermittent**: Croston smooths size and interval separately (biased by α/2; SBA corrects), TSB lets the probability fall if nothing is sold: right for goods that die out. As distributions: negative binomial, or hurdle models.
+
+**What matters is the stock**, not the error: simulate service level and stock with the forecast.
+
+**Cold start**: attributes + sales curve of similar products from their first day. **Cannibalisation and halo**: promotion for tea A lowers tea B: features of the neighbours. **Censored**: sold out = demand unknown; mark it, estimate it (Tobit, or sales by hour until sold out).
+
+# 7
+== start | Memory in a Network
+You read a story and remember what happened on page 1. A network for series does something like it: it goes through the values and carries a small **memory** along.
+
+| Kind | Reads like |
+| RNN, LSTM | Word by word, with a notebook |
+| Convolution (TCN) | With a window that gets wider and wider |
+| Transformer | Everything at once, and decides where to look |
+| Ready-made large models | Somebody who has already seen millions of curves |
+
+```diagram A network with memory.
+(Monday) -> [Memory 1] -> [Memory 2] -> [Memory 3] -> (Forecast: Thursday)
+(Tuesday) -> [Memory 2]
+(Wednesday) -> [Memory 3]
+```
+
+The last row of the table is new. Models such as Chronos, TimesFM or Moirai were trained on enormous heaps of series, and can continue *your* curve without having learnt from it. Like a language model that continues your sentence.
+
+! Three years of daily values are only 1,000 numbers. For one short curve a deep network is a crane that lifts a teacup. Simple methods win there, and in seconds.
+
+@ LSTM | Long short-term memory: a recurrent network with gates that control what is remembered. | A notebook with a rubber.
+
+? When is a deep network worth it?
+* With thousands of series, or many additional clues
+- With 50 values
+- Always
+= It needs much to read before it understands something.
+
+== deep | Architectures, Foundation Models and Sober Results
+| Model | Core | Note |
+| DeepAR | Autoregressive LSTM, distribution as output | Global, probabilistic |
+| N-BEATS, N-HiTS | Fully connected with residual blocks | Strong without recurrences |
+| TFT | Attention + gates + known future inputs | Partly interpretable |
+| PatchTST | Pieces of 16 steps as tokens, each channel alone | |
+| iTransformer | Variables as tokens | |
+| **DLinear** | One linear layer on trend + rest | Beat many transformers (Zeng et al., 2023) |
+
+```run Linear from window to future: how far does one layer get?
+import numpy as np
+rng = np.random.default_rng(0); n = 3000; t = np.arange(n); y = 10 * np.sin(2 * np.pi * t / 24) + 5 * np.sin(2 * np.pi * t / 168) + .01 * t
+e = np.zeros(n)
+for i in range(1, n): e[i] = .8 * e[i - 1] + rng.normal()
+y = y + e; L, H = 336, 24; W = np.lib.stride_tricks.sliding_window_view(y, L + H); X, Y = W[:, :L], W[:, L:]; cut = 2000
+last = X[:, -1:]; A = np.c_[X[:cut] - last[:cut], np.ones(cut)]; B = np.linalg.solve(A.T @ A + 50 * np.eye(L + 1), A.T @ (Y[:cut] - last[:cut]))
+te = slice(cut + H, None); pred = np.c_[X[te] - last[te], np.ones(len(X[te]))] @ B + last[te]
+print(f"linear: {np.abs(pred - Y[te]).mean():.2f} | like yesterday: {np.abs(X[te][:, -24:] - Y[te]).mean():.2f} | like last week: {np.abs(X[te][:, -168:-144] - Y[te]).mean():.2f}")
+```
+
+Subtracting the last value (RevIN in general) carries over level shifts and is worth more than most layers.
+
+**Foundation models**: Chronos (values as tokens; v2 with covariates), TimesFM (patches, decoder), Moirai (any variates). Strong zero-shot in GIFT-Eval; check for contamination, context length, covariates. Often the best *starting baseline* today, ensembled with statistics.
+
+**Training**: normalise each window; sample series by weight; loss as a distribution (Student-t, quantiles, CRPS); early stopping on a *later* period; several seeds averaged.
+
+**Benchmark trap**: common data sets (ETT, electricity) are few, with fixed test windows; “drop last” in the test loader changed published results. A paper without seasonal naive and ETS isn't evidence.
+
+# 8
+== start | Something's Wrong Here
+Every night your heart beats at about 60. Tonight at 3: 130. A doctor pricks up his ears. Finding what doesn't fit the usual is **anomaly detection**.
+
+| Kind | Example |
+| A single peak | 130 at 3 in the morning |
+| Wrong for the hour | 25 °C is normal, but not on a January night in Delhi |
+| A pattern breaks | The heartbeat becomes irregular, each beat alone is fine |
+| A new level | From Tuesday on everything is 10 higher |
+
+```run Set the limit to 2 and then to 6. What's the price of each?
+import statistics as st
+beats = [61, 60, 62, 59, 61, 63, 60, 130, 61, 60, 58, 62]
+middle = st.median(beats)
+usual = st.median(abs(b - middle) for b in beats)
+limit = 4
+for i, b in enumerate(beats):
+    if abs(b - middle) > limit * 1.48 * usual: print("position", i, "value", b, "- unusual!")
+print("middle", middle, "usual distance", usual)
+```
+
+Why the median and not the mean? The odd value itself would pull the mean up and so *hide itself*.
+
+@ Anomaly | An observation that deviates markedly from the expected pattern. | Something that doesn't fit.
+@ False alarm | A warning although nothing is wrong. | The boy who cried wolf.
+
+! Unusual isn't the same as bad. On Diwali sales jump: unusual, and wonderful. Someone must look and decide.
+
+? The alarm rings 50 times a day, 49 times for nothing. What happens?
+* Soon nobody looks any more
+- It's especially safe
+- It gets better by itself
+= A few good alarms are worth more than many.
+
+== deep | Residuals, Extremes and Fair Evaluation
+**Forecast, then look at the error**: score z = (y − ŷ)/σ̂ with a local σ̂. **CUSUM** S_t = max(0, S_{t−1} + z_t − k) finds small lasting shifts long before single values stand out:
+
+```run A shift of only one sigma. When does each method notice?
+import numpy as np
+rng = np.random.default_rng(0); R, n, start = 4000, 400, 200; z = rng.normal(size=(R, n)); z[:, start:] += 1.0
+def cusum(z, k, h):
+    s = np.zeros(len(z)); first = np.full(len(z), n)
+    for t in range(z.shape[1]): s = np.maximum(0, s + z[:, t] - k); hit = (s > h) & (first == n); first[hit] = t
+    return first
+single = np.where((z > 3.09).any(1), (z > 3.09).argmax(1), n); cs = cusum(z, .5, 5.0)
+for name, f in (("single value > 3.09", single), ("CUSUM", cs)): ok = f >= start; print(f"{name:20} false alarm before the shift {1 - ok.mean():.0%}, delay after it: median {np.median(f[ok] - start):.0f} steps")
+```
+
+**Extreme value theory** for the threshold: fit a generalised Pareto to the excesses over a high quantile (SPOT) and read off the limit for a wanted probability; more honest than “3 sigma” with heavy tails.
+
+| Method | Finds |
+| Isolation forest, LOF | Points in several dimensions |
+| Matrix profile | Unusual *pieces* (discords), exact, hardly any parameters |
+| Autoencoder, forecasting networks | Complex patterns; may also reconstruct anomalies |
+| Change points (PELT, Bayesian online) | New level |
+
+**Evaluation is broken in many papers**: “point adjust” counts a whole section as found by one hit; a *random* score then gets high F1 (Kim et al., 2022). Use affiliation or event-based measures, delay, and alarms per week; and always test a one-line rule first (Wu and Keogh, 2021).
+
+**In operation**: seasonal by construction, holidays muted or modelled, group alarms with one cause, feedback “was useful?”, a budget of alarms for each team.
+
+# 9
+== start | Say How Sure You Are
+“Tomorrow we'll sell 50 breads.” The baker bakes 50. If 60 people come, 10 go away angry. If 40 come, he throws 10 away. A better forecast: “probably 50, nearly surely between 38 and 64”.
+
+| Forecast | What the baker can do with it |
+| 50 | Hope |
+| 38 to 64 | Decide: rather too many, or rather too few? |
+
+### How many should he bake?
+A bread brings ₹30 profit. One thrown away costs ₹10. So missing one hurts three times as much. So he should bake more than the mean: so many that they're enough on 3 out of 4 days.
+
+$ enough on (loss if missing) ÷ (loss if missing + loss if left over) of the days = 30/40 = 75%
+
+```run What does each number of breads bring? Find the best
+import random
+random.seed(0)
+days = [max(0, random.gauss(50, 8)) for _ in range(5000)]
+def profit(baked): return sum(30 * min(baked, d) - 10 * max(0, baked - d) for d in days) / len(days)
+for baked in (45, 50, 55, 60, 65): print(baked, "breads:", round(profit(baked)), "rupees a day")
+```
+
+@ Prediction interval | A range that contains the future value with a given probability. | “Nearly surely between …”
+@ Quantile | The value below which a given share of cases lies. | Enough on 75% of the days.
+
+? How do you check whether “90% surely” is honest?
+* Of 100 such ranges about 90 must have been right
+- One asks the model
+- The range must be narrow
+= Look back and count.
+
+== deep | Proper Scores and Conformal Under Drift
+**Pinball loss** L_τ(y, q) = max(τ(y − q), (τ − 1)(y − q)) is minimal at the τ-quantile. **CRPS** = ∫(F(x) − 1{x ≥ y})²dx = E∣X − y∣ − ½E∣X − X'∣ = twice the mean of the pinball loss over all τ. Both are *proper*: honesty pays. “Coverage” alone isn't: whoever says −∞ to ∞ 9 times and nothing once is at 90%.
+
+**Newsvendor**: order q = F⁻¹(c_u/(c_u + c_o)).
+
+**Conformal** needs exchangeability; time breaks it. **Adaptive conformal inference** (Gibbs and Candès, 2021): α_{t+1} = α_t + γ(α − err_t): keeps the long-term coverage without any assumption.
+
+```run The noise doubles in the middle. Fixed width against adaptive
+import numpy as np
+rng = np.random.default_rng(0); n = 4000; s = np.where(np.arange(n) < 2000, 1.0, 2.0); r = np.abs(rng.normal(0, s)); q0 = np.quantile(r[:500], .9)
+a, hit, wide = .1, [], []
+for t in range(500, n):
+    past = r[max(0, t - 500):t]; q = np.quantile(past, np.clip(1 - a, 0, 1)); err = r[t] > q; a += .02 * (.1 - err); hit.append(not err); wide.append(q)
+f = r[500:] <= q0; hit = np.array(hit)
+print(f"fixed:    first half {f[:1500].mean():.0%}, after the change {f[1500:].mean():.0%}")
+print(f"adaptive: first half {hit[:1500].mean():.0%}, after the change {hit[1500:].mean():.0%}, first 200 after it {hit[1500:1700].mean():.0%}")
+```
+
+| Source of uncertainty | In the usual interval? |
+| Noise | Yes |
+| Estimated parameters | Sometimes |
+| Choice of model | Hardly ever: combine models |
+| World changes | No: stress scenarios |
+
+So nominal 95% intervals usually cover only 80 to 90%.
+
+**Paths, not points**: for “stock over 14 days” you need the *joint* distribution (sum of quantiles ≠ quantile of the sum): simulate paths, or use copulas. **Score** them with energy or variogram scores.
+
+**Communicate**: fan charts, frequencies, and the *decision* that follows.
+
+# 10
+== start | Mrs Rao's Shop
+Mrs Rao sells sweets. Each evening she must order for tomorrow. Too much goes bad, too little means unhappy customers. Let's help her.
+
+: Ask | What do you decide with it? “How many boxes to order, each evening at 6.”
+: Look | Two years of sales. Peaks at Diwali and on Saturdays. Three days with 0: she was ill.
+: Simple guess | Like the same weekday last week. Off by 14 boxes on average.
+: Improve | + festivals + school holidays + trend. Off by 9.
+: Turn into an order | A box missing costs her ₹60, one left over ₹40 → order for 60% of the days
+: Watch | A small sheet: ordered, sold, left over
+
+```diagram Each evening at 6.
+[[Sales up to today]] -> Forecast -> Order + reserve -> (WhatsApp to Mrs Rao: “84 boxes”)
+(WhatsApp to Mrs Rao: “84 boxes”) -> {She changes it?} -> [[Note why]] : yes, “wedding tomorrow”
+```
+
+The last arrow is gold: Mrs Rao knows things that no table contains. The best system isn't machine *or* person but both, and the reasons are written down.
+
+! On days when she was sold out by 4 o'clock, she sold *less than was wanted*. Mark those days, or the forecast learns to be too small, and next year she's sold out at 3.
+
+? Three days with 0 sales because of illness. What do you do?
+* Mark them as missing
+- Leave them in as 0
+- Count them twice
+= She didn't sell nothing. She wasn't there.
+
+== deep | From Forecast to Inventory
+Periodic review (every R days, delivery time L): order up to
+
+$ S = μ·(R + L) + z·√( (R + L)·σ² + μ²·σ_L² )
+
+z from the wanted service level. **Cycle service** (no gap) ≠ **fill rate** (share of demand served).
+
+```run Simulate the shop: does a better forecast or a better reserve bring more?
+import numpy as np
+rng = np.random.default_rng(0); n = 730; day = np.arange(n); base = 80 * np.array([.8, .8, .85, .9, 1.05, 1.4, 1.2])[day % 7]; festival = np.zeros(n); festival[[300, 301, 302, 660, 661, 662]] = 150
+demand = rng.poisson(base + festival + 10 * np.sin(day / 58)); err = lambda f: demand[60:] - f[60:]
+naive = np.r_[np.full(7, 80), demand[:-7]].astype(float)
+good = np.array([demand[max(0, t - 28):t][::-1][6::7].mean() if t >= 28 else 80 for t in range(n)]) + festival * .8
+def money(order): d = demand[60:]; return (60 * np.minimum(order, d) - 40 * np.maximum(order - d, 0)).mean()
+for name, f in (("like last week", naive), ("mean of 4 weeks + festival", good)):
+    q = np.quantile(err(f)[:300], .6); print(f"{name:27} off by {np.abs(err(f)).mean():4.1f} | earns ₹{money(f[60:]):.0f} ordering the forecast, ₹{money(f[60:] + q):.0f} with a reserve")
+print(f"with perfect knowledge ₹{money(demand[60:]):.0f}")
+```
+
+**Sold out**: demand is censored at the stock. Estimate by the hourly profile, or by a Kaplan–Meier-like estimator; mark the days in training (weight, or likelihood P(D ≥ stock)).
+
+**People and models**: large judgemental changes with new information help, small ones usually harm (Fildes et al.). So ask for a reason above a threshold and measure value added for each.
+
+**Launch**: shadow for four weeks → suggestion → automatic below a limit. Measure in *rupees and waste*, not in MAPE. A/B by shop or by product group in turn.
+
+**When the world breaks** (closure, new competitor): shorten the window, set a level shift by hand, widen intervals, go back to the simple method, and say so.
+
+**The bullwhip**: forecasts from *orders* rather than from sales make swings grow along the chain. Pass on real sales.

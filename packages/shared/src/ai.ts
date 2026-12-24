@@ -209,7 +209,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   time_series: {
     title: "Time Series and Forecasting",
     blurb: "Trends, seasonality and forecasts that hold up next month, not just on last year.",
-    hours: 21,
+    hours: 23,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -217,7 +217,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   recsys: {
     title: "Recommender Systems",
     blurb: "Collaborative filtering, embeddings and ranking: the systems behind every feed.",
-    hours: 21,
+    hours: 22,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

@@ -1,0 +1,567 @@
+# 1
+== start | The Bookseller Who Knows You
+A good bookseller says: “You liked that one? Then take this.” He knows his books *and* his customers. A **recommender** does the same for millions of people at a time: films, songs, jobs, friends.
+
+| It knows | Example |
+| What you did | Watched, bought, skipped |
+| What things are like | Cricket, Hindi, 12 minutes |
+| What others did | “Whoever liked this also liked…” |
+| The moment | Evening, on the phone |
+
+```diagram Round and round.
+(You) -> [Recommender] : what you did
+[Recommender] -> (You) : 10 suggestions
+```
+
+@ Recommender system | A system that ranks items by their expected value for a user. | The bookseller in the computer.
+@ Interaction | A recorded action of a user on an item. | A click, a purchase, a “skip”.
+
+Notice the circle: what it shows you decides on what you click, and from that it learns. If it only ever shows you cricket, it *can't* find out that you'd love chess. More about that trap later.
+
+? Which is the simplest useful recommender?
+* Show what's most popular at the moment
+- A neural network
+- Pure chance
+= Surprisingly hard to beat, above all for new users.
+
+== deep | The Matrix, the Long Tail and the Objective
+The user × item matrix has mostly under 1% known cells, and they're **missing not at random**: people rate what they chose, and choose what they were shown.
+
+**Long tail**: popularity follows a power law; the most popular 1% often make up over half of the interactions. A model may shine in offline tests just by popularity.
+
+```run Same hits, other worlds: accuracy, catalogue and concentration
+import numpy as np
+rng = np.random.default_rng(0); U, I = 2000, 1000
+pop = 1 / np.arange(1, I + 1) ** .9; pop /= pop.sum(); taste = rng.gamma(.3, 1, (U, I)); p = pop * taste; p /= p.sum(1, keepdims=True)
+true = np.array([rng.choice(I, 5, False, r) for r in p]); mask = np.zeros((U, I), bool); mask[np.arange(U)[:, None], true] = True
+def report(name, top):
+    n = np.bincount(top.ravel(), minlength=I); s = np.sort(n); gini = 1 - 2 * (s.cumsum() / s.sum()).mean() + 1 / I
+    print(f"{name:11} hit@10 {mask[np.arange(U)[:, None], top].any(1).mean():.0%}, shows {(n > 0).mean():.0%} of the catalogue, Gini {gini:.2f}")
+report("popular", np.tile(np.arange(10), (U, 1))); report("personal", np.argsort(-p, 1)[:, :10]); report("chance", rng.integers(0, I, (U, 10)))
+```
+
+**What's optimised?** Rating → click → watch time → satisfaction (surveys) → staying. The farther to the right, the rarer and later the signal. Use quick proxies, but validate them against long-term experiments.
+
+**Formally** it's a decision under uncertainty with feedback: a contextual bandit over *sets* (slates), in truth an RL problem, since today's list changes tomorrow's taste.
+
+# 2
+== start | Two Simple Friends
+**Friend one** says: “All are watching this, so watch it, too.” That's *popularity*. **Friend two** says: “You liked a film with trains; here's another with trains.” That's *content*.
+
+| | Popularity | Content |
+| Needs | Only counting | A description of each thing |
+| New user | Works | Works after the first click |
+| New film | Doesn't work: nobody has seen it | Works at once |
+| Weak point | The same for all | Never surprises you |
+
+### Content by hand
+| | Comedy | Trains | Songs |
+| You like | 1 | 1 | 0 |
+| Film A | 1 | 1 | 0 → **2 points** |
+| Film B | 1 | 0 | 1 → 1 point |
+| Film C | 0 | 0 | 1 → 0 points |
+
+Multiply and add: that's the dot product again.
+
+! “Popular” needs a time. Counting since 2010, a ten-year-old film always wins. Count the last 7 days, or let old clicks weigh less and less.
+
+@ Content-based filtering | Recommending items similar in attributes to those the user liked. | “More of the kind you like.”
+@ Cold start | The difficulty of recommending for new users or items without history. | The bookseller doesn't know you yet.
+
+? A film came out today. Who can recommend it?
+* The content friend: he knows it's a comedy with trains
+- The popularity friend
+- Neither
+= Nobody has clicked yet, but its description exists.
+
+== deep | Decayed Counts and Fair Averages
+**Exponential decay**: s ← s·2^{−Δt/h} + 1 needs only (value, time) for each item. The half-life h is the only knob: hours for news, months for films.
+
+**Which average?** 5.0 from two votes or 4.7 from 900? Three honest answers:
+
+$ Bayes: (C·m + Σr)/(C + n)    lower Wilson bound    Thompson: draw from Beta(1 + good, 1 + bad)
+
+```run Rank five items in three ways
+import math, numpy as np
+items = {"A": (2, 0), "B": (850, 50), "C": (40, 1), "D": (90, 30), "E": (0, 0)}
+def wilson(g, b, z=1.96):
+    n = g + b
+    if n == 0: return 0.0
+    p = g / n; return (p + z * z / 2 / n - z * math.sqrt(p * (1 - p) / n + z * z / 4 / n / n)) / (1 + z * z / n)
+rng = np.random.default_rng(0)
+print("mean:    ", sorted(items, key=lambda i: -(items[i][0] / max(1, sum(items[i])))))
+print("Wilson:  ", sorted(items, key=lambda i: -wilson(*items[i])))
+first = [max(items, key=lambda i: rng.beta(1 + items[i][0], 1 + items[i][1])) for _ in range(10000)]
+print("Thompson: share on place 1", {i: round(first.count(i) / 1e4, 2) for i in items})
+```
+
+Wilson is *careful* (new things never rise), Thompson *curious* (E gets its chance).
+
+**Content today** = embeddings of text, picture and sound; the user is the weighted mean of what he liked, or better **several** interests (clusters), since the mean of cricket and cooking is neither.
+
+**Diversity**: MMR or determinantal point processes, P(S) ∝ det(L_S): the determinant is the volume spanned, and it's small if two items are alike.
+
+**Baseline rule**: popularity by segment (language, region, hour) + “seen already” filter. Whoever doesn't beat this has nothing to show.
+
+# 3
+== start | People Like You
+Asha and Ravi both liked films 1, 2 and 3. Ravi also loved film 4. So Asha will probably like it, too. Nobody needed to know what the films are *about*. That's **collaborative filtering**.
+
+| | Film 1 | Film 2 | Film 3 | Film 4 |
+| Asha | 5 | 4 | 5 | **?** |
+| Ravi | 5 | 5 | 4 | 5 |
+| Zoya | 1 | 2 | 1 | 2 |
+
+Ravi's taste is like Asha's, Zoya's is the opposite. So the guess for “?” is near 5.
+
+### The other view: things that go together
+Not “which *people* are alike?” but “which *things* are bought by the same people?” Tea and biscuits. Shops prefer this, since things change less than people do, and one can say why: “because you bought tea”.
+
+~ matrix-factorization | Fill in the gaps of the table | Each person and each film gets a few numbers, and their product gives the guess.
+
+@ Collaborative filtering | Predicting preferences from the behaviour of many users. | “People like you also liked …”
+@ Latent factor | A hidden dimension learned from the data. | “How funny?”, “how romantic?”, but without anybody having named it.
+
+? Someone has rated nothing yet. What can this method do?
+* Nothing: it knows nobody who's like him
+- Guess exactly
+- Take the mean of all films as his taste
+= That's the cold start. Use popularity until the first clicks come.
+
+== deep | Factorisation, ALS and Its Relatives
+$ min Σ_{(u,i) known} (r_ui − μ − b_u − b_i − p_u·q_i)² + λ(‖p_u‖² + ‖q_i‖² + b_u² + b_i²)
+
+Not convex together, but convex in each half: **ALS** alternates ridge regressions, in parallel for each user. Biases (this one always gives 5) explain most of the variance.
+
+```run ALS from scratch: how many factors before it learns by heart?
+import numpy as np
+rng = np.random.default_rng(0); U, I = 300, 200
+R = 3.5 + rng.normal(0, .4, (U, 1)) + rng.normal(0, .4, (1, I)) + rng.normal(0, .6, (U, 3)) @ rng.normal(0, .6, (3, I)) + rng.normal(0, .4, (U, I))
+seen = rng.uniform(size=(U, I)) < .25; test = ~seen & (rng.uniform(size=(U, I)) < .1); mu = R[seen].mean()
+def als(k, lam, rounds=12):
+    P, Q = rng.normal(0, .1, (U, k + 2)), rng.normal(0, .1, (I, k + 2)); P[:, 0] = 1; Q[:, 1] = 1                  # columns 0 and 1 carry the biases
+    for _ in range(rounds):
+        for A, B, M, V, one in ((P, Q, seen, R - mu, 0), (Q, P, seen.T, (R - mu).T, 1)):
+            free = [c for c in range(k + 2) if c != one]
+            for u in range(len(A)):
+                X = B[M[u]][:, free]; y = V[u, M[u]] - B[M[u], one]; A[u, free] = np.linalg.solve(X.T @ X + lam * np.eye(k + 1), X.T @ y)
+    return np.sqrt(((P @ Q.T + mu - R)[test] ** 2).mean())
+for k, lam in ((0, 3), (3, 3), (20, 3), (20, .1)): print(f"{k:2} factors, lambda {lam}: error {als(k, lam):.3f}")
+```
+
+(The noise itself is 0.4: nobody gets below.)
+
+| Method | Idea |
+| Item-kNN | Cosine of columns with shrinkage n/(n + β) |
+| SLIM, **EASE** | Items explain items: B = I − P·diag(1/diag P), P = (XᵀX + λI)⁻¹; closed form, very strong |
+| Factorisation machines | Pairs of *all* features, cost O(k·n) |
+| LightGCN | Smoothing over the graph; nearly linear |
+
+**Reproducibility**: Ferrari Dacrema et al. (2019) found that most examined neural methods lost against well-tuned simple ones. Tune your baselines.
+
+# 4
+== start | A Map on Which You Stand, Too
+Imagine a map of all films: comedies here, thrillers there. Now put *yourself* on the same map, in the middle of what you like. Your recommendations are simply: what's nearest to you?
+
+```diagram Two towers, one map.
+(What you did, language, time) -> [Tower for people] -> (Your place)
+(Title, picture, kind) -> [Tower for films] -> (The film's place)
+(Your place) -> {{How near?}}
+(The film’s place ) -> {{How near?}}
+```
+
+One tower turns people into places, the other films. They're trained until people stand close to what they liked.
+
+| Why two separate towers? | |
+| Films don't change by the minute | Work out their places beforehand, at night |
+| You change with each click | Work out your place now: one calculation |
+| Then only look for the nearest | Milliseconds, even with 100 million films |
+
+~ embeddings | Look at who ends up beside whom | Things that the same people like come to lie together.
+
+@ Embedding | A learned vector for a user or an item. | A place on the map.
+@ Two-tower model | A model that maps users and items separately into one space. | Two towers that draw on the same map.
+
+? Why not let one large network look at person and film together?
+* Then one would have to compute it anew for each of the million films
+- It would be less exact
+- Networks can't do that
+= For the rough selection separate towers, for the last 500 the thorough look.
+
+== deep | Contrastive Training and Collapse of Choice
+Sampled softmax with in-batch negatives and correction:
+
+$ L = −ln( e^{s(u,i)/τ − ln q_i} / Σ_j e^{s(u,j)/τ − ln q_j} )
+
+Without −ln q_i popular items are negatives too often and get punished.
+
+```run Popularity correction: what happens to the favourites without it?
+import numpy as np
+rng = np.random.default_rng(0); I = 50; q = 1 / np.arange(1, I + 1.); q /= q.sum()
+def train(correct, steps=3000, B=64):
+    b = np.zeros(I)                                                    # only an item bias: the best answer is ln q + constant
+    for _ in range(steps):
+        items = rng.choice(I, B, p=q); s = b[items] - (np.log(q[items]) if correct else 0)
+        p = np.exp(s - s.max()); p /= p.sum(); g = np.zeros(I); np.add.at(g, items, p - 1 / B); b -= 2.0 * g
+    return b
+for c in (False, True): b = train(c); print("corrected  " if c else "uncorrected", "score of the favourite minus a rare one:", (b[0] - b[30]).round(2), "| should be", np.log(q[0] / q[30]).round(2))
+```
+
+**Dimensional collapse** makes vectors use few directions: check the singular values of the item matrix. **Temperature** τ: small = hard negatives count more; learn or tune it.
+
+**Hard negatives**: from the ANN index of the last version, mixed with random ones (1:10 to 1:100). *Shown but not clicked* are bad for retrieval: they're already good; the model must learn to separate from the *entire* catalogue.
+
+| Trend | |
+| Sequence models (SASRec, BERT4Rec) | The next click by a transformer over the history |
+| Semantic IDs + generative retrieval (TIGER) | A code from content by residual quantisation; the model *writes* the next ID |
+| Large “foundation” models for behaviour | Scale with data like LLMs |
+
+**Update**: item tower and index must be the *same* version as the user tower: swap both together, or people stand on the wrong map.
+
+# 5
+== start | The Best Belongs on Top
+Two lists with the same three good films among ten. In list A they're at 1, 2 and 3; in B at 8, 9 and 10. Equally good? No! Nobody scrolls to number 8.
+
+| Measure | Asks |
+| Precision@5 | How many of the first 5 are good? |
+| Recall@5 | How many of all good ones are in the first 5? |
+| MRR | How high is the *first* good one? |
+| NDCG | Are the good ones on top, the best highest? |
+
+### By hand
+Order: ✓ ✗ ✓ ✗ ✗, and there are 4 good ones in all.
+Precision@5 = 2/5 = 40%. Recall@5 = 2/4 = 50%. First hit at place 1 → 1/1 = 1.
+
+```run Move the good ones down. Which numbers react?
+from math import log2
+def report(marks, all_good):
+    hits = sum(marks); first = next((i for i, m in enumerate(marks, 1) if m), None)
+    gain = sum(m / log2(i + 1) for i, m in enumerate(marks, 1)); best = sum(1 / log2(i + 1) for i in range(1, min(all_good, len(marks)) + 1))
+    print(marks, f"precision {hits / len(marks):.0%}, recall {hits / all_good:.0%}, first {1 / first if first else 0:.2f}, NDCG {gain / best:.2f}")
+report([1, 0, 1, 0, 0], 4); report([0, 0, 0, 1, 1], 4)
+```
+
+@ Ranking | Ordering items by predicted value. | What comes first?
+
+? Precision is the same in both, NDCG isn't. Why?
+* NDCG counts a hit lower down for less
+- A calculation error
+- NDCG is always lower
+= It knows that people look at the top.
+
+== deep | Offline Evaluation Without Self-Deception
+**Split by time**, for everybody at the same date. Leave-one-out with random times lets the model see the future (Meng et al., 2020).
+
+**Sampled metrics** (“1 right one among 100 random”) are inconsistent: they may turn the order of models round (Krichene and Rendle, 2020). Rank against the *whole* catalogue.
+
+```run Which model is better? Full ranking against 100 sampled negatives
+import numpy as np
+rng = np.random.default_rng(0); I, n = 20_000, 40_000
+rank_a = np.where(rng.uniform(size=n) < .10, rng.integers(1, 6, n), rng.integers(4000, I, n))                 # A: seldom right, but then on top
+rank_b = rng.integers(20, 2500, n)                                                                               # B: always quite good, never on top
+full = lambda r: (r <= 10).mean(); sampled = lambda r: (rng.binomial(100, (r - 1) / (I - 1)) + 1 <= 10).mean()
+for name, r in (("A", rank_a), ("B", rank_b)): print(f"{name}: hit@10 full {full(r):.1%}, with 100 samples {sampled(r):.1%}")
+```
+
+**Counterfactual** estimates from logs with known probabilities:
+
+$ V̂_IPS = (1/n) Σ π(a ∣ x)/μ(a ∣ x) · r,  SNIPS divides by the sum of the weights
+
+For lists the variance explodes: assume that places act on their own (item–position model), or a cascade. **Logging the propensities** is the best investment of a recommender team.
+
+**Beyond accuracy**: coverage, Gini, novelty (−log₂ popularity), serendipity (relevant *and* unexpected), calibration (70% comedy in the past → about 70% in the list; Steck, 2018).
+
+**Offline–online gap**: collect all past A/B tests and see which offline number would have predicted the winner. That number is yours; no paper knows it.
+
+# 6
+== start | Nobody Hands Out Stars
+Who rates films with stars nowadays? Hardly anybody. But everyone leaves traces: clicked, watched to the end, skipped after 5 seconds, bought. That's **implicit feedback**.
+
+| Trace | Says perhaps |
+| Watched to the end | Liked it |
+| Watched three times | Loved it (or a small child is at home) |
+| Skipped after 5 seconds | Not that |
+| Not clicked | ? Perhaps never seen |
+
+The last line is the hard one. There are *thumbs up*, but no honest *thumbs down*. A film you didn't click may be bad, or you just never noticed it.
+
+### How does one deal with it?
+Not “yes or no” but “how *sure* am I?”. Watched three times: very sure yes. Never clicked: weakly no.
+
+```run How sure are we? Change alpha
+def sure(times, alpha=10): return 1 + alpha * times
+for what, times in {"never clicked": 0, "once": 1, "five times": 5}.items():
+    print(f"{what:14} liked: {'yes' if times else 'no '}   how sure: {sure(times)}")
+```
+
+@ Implicit feedback | Signals derived from behaviour rather than from stated opinions. | Look at what people do, not at what they say.
+
+! A click only says “the title made me curious”. A shocking title gets clicks and leaves people annoyed. Count what happens *after* the click.
+
+? What's the honest reading of “not clicked”?
+* We don't know: perhaps never seen
+- He hates it
+- He loves it
+= Missing isn't the same as no.
+
+== deep | Weighted Losses, BPR and Exposure
+**iALS** (Hu, Koren and Volinsky, 2008): confidence c = 1 + α·r, target 1/0 for *all* cells; the trick Σ_i q_i q_iᵀ + Σ_{seen}(c − 1)q_i q_iᵀ makes it O(∣seen∣). Well tuned, it's still among the best (Rendle et al., 2022).
+
+**BPR**: max Σ ln σ(s_ui − s_uj): the seen one before the unseen: approximately AUC, thus weak at the top; WARP, softmax or LambdaLoss look more at the first places.
+
+**Exposure model**: click = seen × relevant. With P(seen) = e, unbiased:
+
+$ E[ (c/e)·δ⁺ + (1 − c/e)·δ⁻ ] = E[ relevant·δ⁺ + (1 − relevant)·δ⁻ ]
+
+```run Clicks under exposure bias: naive against corrected, and the price of it
+import numpy as np
+rng = np.random.default_rng(0); rel = np.array([.6, .5, .4, .3]); e = np.array([.9, .1, .5, .02]); n, R = 2000, 3000
+c = rng.binomial(n, rel * e, (R, 4)) / n
+print("truth:         ", rel); print("naive:         ", c.mean(0).round(2))
+print("divided by e:  ", (c / e).mean(0).round(2), "spread", (c / e).std(0).round(3))
+print("clipped at 0.1:", (c / np.maximum(e, .1)).mean(0).round(2), "spread", (c / np.maximum(e, .1)).std(0).round(3))
+```
+
+Clipping: a little bias for much less variance.
+
+| Signal | Trap |
+| Watch time | Longer videos win: use the quantile within equal length |
+| Dwell time | Phone left lying |
+| Purchase | A fridge isn't bought twice; tea is |
+| Skip | Strong negative, if it was *seen* |
+| Survey | Rare, but closest to the truth: train a model to predict it |
+
+**Delayed feedback** (purchase after days): importance weighting or a model of the delay. **Bots and shared accounts**: remove, or detect several people by hour and device.
+
+# 7
+== start | First the Net, Then the Magnifying Glass
+From 10 million things 10 are to be shown, in 100 thousandths of a second. The trick: first a wide net catches a few hundred, then a magnifying glass looks closely.
+
+```diagram The funnel.
+[[10,000,000]] -> [Net 1: like what you saw] -> [[500]]
+[[10,000,000]] -> [Net 2: popular today] -> [[500]]
+[[10,000,000]] -> [Net 3: from friends] -> [[500]]
+[[500]] -> [Magnifying glass: 200 clues each] -> [Rules: no doubles, not seen, a mix] -> (10)
+```
+
+Why several nets? Each catches other fish. The first finds what's like the past, the second what's new, the third what people around you like.
+
+| | Net | Magnifying glass |
+| Looks at | Millions | Hundreds |
+| Knows | Little about each | Very much |
+| Must | Miss nothing good | Get the order right |
+
+! If a net doesn't catch the best fish, no magnifying glass finds it. So measure first: is what people clicked later in the 500 at all?
+
+@ Candidate | An item that has survived the first selection. | A fish in the net.
+
+? What's the net judged by?
+* Whether the good ones are in it (recall)
+- Whether the order is exact
+- Whether it's pretty
+= The order is made by the second step.
+
+== deep | ANN Search, Cascades and Consistency
+**HNSW**: layers of a proximity graph, greedy from top to bottom; O(log n) in practice, much memory (vectors + links). **IVF-PQ**: cells by k-means, residuals in codes of 8 to 64 bytes.
+
+```run Product quantisation by hand: 64 numbers in 8 bytes. What does re-checking bring?
+import numpy as np
+rng = np.random.default_rng(0); centre = rng.normal(size=(100, 64)); X = centre[rng.integers(0, 100, 8000)] + .6 * rng.normal(size=(8000, 64)); Q = X[:100] + .3 * rng.normal(size=(100, 64)); m, k = 8, 64
+code, book = [], []
+for part in np.split(X, m, 1):
+    c = part[rng.choice(len(X), k, False)]
+    for _ in range(8): a = ((part ** 2).sum(1)[:, None] - 2 * part @ c.T + (c ** 2).sum(1)).argmin(1); c = np.array([part[a == j].mean(0) if (a == j).any() else c[j] for j in range(k)])
+    code.append(a); book.append(c)
+true = np.array([np.argsort(((X - q) ** 2).sum(1))[:10] for q in Q]); hit1 = hit2 = 0
+for q, t in zip(Q, true):
+    d = sum(((b - s) ** 2).sum(1)[a] for a, b, s in zip(code, book, np.split(q, m))); near = np.argsort(d)[:100]
+    hit1 += len(set(near[:10]) & set(t)); hit2 += len(set(near[np.argsort(((X[near] - q) ** 2).sum(1))[:10]]) & set(t))
+print(f"recall@10 with codes only {hit1 / 1000:.0%}, best 100 checked exactly {hit2 / 1000:.0%}, memory 1/{64 * 4 // 8}")
+```
+
+**Filters** (in stock, language): afterwards may leave nothing; before breaks the graph; good indexes filter *while* walking.
+
+**Cascade**: retrieval (10⁷ → 10³) → light ranker (→ 10²) → heavy (→ 50) → list-wise re-ranking. Train the light one on the output of the heavy one (distillation) *and* on random negatives, or it's blind to what it never sees.
+
+**Ranking models**: crossings of features (DCN-v2), history with attention to the candidate (DIN), long histories by search (SIM), multi-task (MMoE). Embeddings make up 99% of the size.
+
+**Calibration** matters when scores are used as probabilities (ads: bid × p): check by segment.
+
+**Measure each source**: what does it contribute *exclusively*? Remove it for 1% of users.
+
+# 8
+== start | Now and Then Something New
+You always go to the same restaurant: good. But round the corner is a better one, and you'll never know. A recommender has the same trouble. If it only shows what's proven, it never finds anything new.
+
+~ bandit | Pull the arms: how long do you try, when do you decide? | Trying costs a little today and earns much tomorrow.
+
+| Plan | How it goes |
+| Always the best so far | Stuck for ever with the first luck |
+| Each tenth by chance | Finds the best, but goes on wasting a tenth |
+| “Could be the best” first | Tries what it knows little about, and stops when it knows |
+
+```diagram A place for new things.
+[Place 1–8: proven] -> (Your list)
+[Place 9–10: new, with a chance] -> (Your list)
+(Your list) -> [[What was clicked?]] -> [Place 9–10: new, with a chance]
+```
+
+That helps creators, too: a song by an unknown band gets its first hundred listeners. If they like it, it rises. If not, it was only a small price.
+
+@ Exploration | Showing items to learn about them, not because they look best. | Going into the unknown restaurant.
+
+? Why shouldn't *all* places be for trying out?
+* People would get many bad suggestions and leave
+- Trying is forbidden
+- It costs too much computer time
+= The mixture does it: mostly proven, a little new.
+
+== deep | Contextual Bandits for Lists
+**LinUCB**: score = xᵀθ̂ + α√(xᵀA⁻¹x). **Neural-linear**: Bayesian regression on the last layer of the ranker: cheap uncertainty in production. **Thompson** needs only one draw for each request.
+
+For lists: the cascade model (looks from top to bottom until the click) gives feedback on all places above; combinatorial bandits; probability of position × item.
+
+```run New songs come every day. Is exploring worth it? It depends on how often each is shown
+import numpy as np
+def world(policy, shows, seed, days=160, new=3, life=40):
+    rng = np.random.default_rng(seed); q = rng.beta(2, 18, days * new); g = np.zeros(days * new); n = np.zeros(days * new); total = 0
+    for d in range(life, days):
+        alive = np.arange((d - life) * new, d * new)
+        for _ in range(shows):
+            s = rng.beta(1 + g[alive], 9 + n[alive] - g[alive]) if policy == "Thompson" else (g[alive] + 1) / (n[alive] + 10)
+            i = alive[np.argsort(-s)[:10]]
+            if policy == "2 of 10 by chance": i = np.r_[i[:8], rng.choice(alive, 2)]
+            c = rng.uniform(size=10) < q[i]; np.add.at(g, i, c); np.add.at(n, i, 1); total += c.sum()
+    return total / ((days - life) * shows * 10)
+for shows in (3, 100):
+    print(shows, "lists a day:", {p: f"{np.mean([world(p, shows, s) for s in range(3)]):.1%}" for p in ("best so far", "2 of 10 by chance", "Thompson")})
+```
+
+With few lists a day a song's life is over before exploring pays back, so a careful “best so far” wins. With many, exploring wins clearly. The value of information is the number of times you can still *use* it.
+
+**Value of exploring** isn't measured by the usual A/B test: the *control* group profits from what the other found out. Split the *data* too (each arm trains only on its own logs), or randomise by item corpus.
+
+**Warm start**: the prior from content (language, artist) instead of Beta(1, 1) saves most of the trials.
+
+**Boundaries**: explore only among what's safe and passable; not in the first session; budget by user and by day. **Non-stationary**: discount old observations, or never stop exploring.
+
+# 9
+== start | When the Circle Turns on Itself
+Two songs, equally good. By chance A gets 10 clicks on the first day, B 5. So A is shown more often. Then it gets more clicks. So it's shown even more… After a month A is a hit, and nobody knows B. *Equally good!*
+
+```diagram The rich get richer.
+[A is on top] -> [More see A] -> [More clicks for A] -> [A is on top]
+```
+
+| Who suffers? | How |
+| New artists | Never get a chance |
+| Small shops | On page 7 |
+| You | See the same again and again |
+| Everybody | People who see only one opinion |
+
+### What helps
+1. A few places for new things.
+2. Don't count clicks, but clicks *per showing*.
+3. A mix of topics, on purpose.
+4. A switch: “Show me something else”, and a list without personal choice.
+
+@ Feedback loop | A system whose outputs influence its own future training data. | A microphone in front of its own loudspeaker.
+@ Exposure | How often and how prominently an item is shown. | Room in the shop window.
+
+A recommender doesn't only *measure* taste. It *makes* it. Whoever builds one carries responsibility, for children especially.
+
+? A is shown 10,000 times and clicked 500 times, B 100 times and 10. Which is better liked?
+* B: 10% against 5%
+- A: 500 clicks
+- Both the same
+= Compare by showing, not by number.
+
+== deep | Dynamics, Two-Sided Fairness and Regulation
+Rich-get-richer is a Pólya urn: the share converges, but to a *random* limit. So success is partly chance; Salganik, Dodds and Watts (2006) showed this with eight parallel “music markets”.
+
+```run Eight worlds, ten equally good songs. Who becomes the hit?
+import numpy as np
+rng = np.random.default_rng(0)
+def hits(strength, worlds=8, steps=5000):
+    out = []
+    for _ in range(worlds):
+        n = np.ones(10)
+        for _ in range(steps): p = n ** strength; n[rng.choice(10, p=p / p.sum())] += 1
+        out.append((int(n.argmax()), round(float(n.max() / n.sum()), 2)))
+    return out
+print("ranking by clicks:   ", hits(1.0)); print("weaker feedback (0.5):", hits(.5))
+```
+
+**Fairness of exposure** (Singh and Joachims, 2018): exposure in proportion to relevance, averaged over many requests; stochastic rankings make it possible, a single fixed list can't. **Two-sided**: users want relevance, providers exposure: a minimum for each provider as a constraint (matching with a Lagrange price).
+
+| Diagnosis | |
+| Gini and share of the top 1% over months | Is concentration growing? |
+| Simulation with the model's own clicks | Is the loop amplifying? |
+| A group with random lists (0.1%) | Unbiased truth, and training data |
+| Group by group: satisfaction of small language groups | Who's served badly? |
+
+**“Filter bubbles”**: evidence is mixed; strong effects of the algorithm on opinions are often smaller than supposed, but differ by platform and group. Don't claim more than is measured.
+
+**Law**: the EU's Digital Services Act demands explanations of the main parameters and, from very large platforms, an option without profiling; for minors no advertising by profiling. India: consumer and IT rules, DPDP: no targeted advertising to children.
+
+**User control** works only if it's *effective* (“less of this” must be noticeable in the next list) and easy to find.
+
+# 10
+== start | Build One Yourself, in Five Evenings
+| Evening | What | At the end you have |
+| 1 | Get data (MovieLens: free film ratings), look at it | A table: who, what, when |
+| 2 | “Popular in the last 30 days” | A first list, a first number |
+| 3 | “Whoever liked this also liked…” | A personal list |
+| 4 | Test: hide the last film of each person. Is it in the ten? | Numbers to compare |
+| 5 | A small page: choose three films, get ten | Something to show |
+
+```diagram Your little system.
+[[Ratings]] -> [Similar films] -> [Take out what's been seen] -> [Mix a little] -> (10 films + “because you liked …”)
+```
+
+```run A recommender in ten lines. Add yourself with your own taste
+from collections import Counter
+liked = {"Asha": {"trains", "comedy1", "cricket"}, "Ravi": {"trains", "comedy1", "comedy2"}, "Zoya": {"space", "robots"}, "Dev": {"robots", "space", "cricket"}}
+def suggest(mine, k=2):
+    points = Counter()
+    for other in liked.values():
+        for film in other - mine: points[film] += len(mine & other)          # the more in common, the more weight
+    return points.most_common(k)
+print(suggest({"trains"}))
+print(suggest({"robots"}))
+```
+
+What impresses in an interview isn't the model, but that you can say: “Popularity alone reached 8%, mine 14%, and here are three cases where it fails.”
+
+? What do you build first?
+* The simplest list, and the measuring
+- The neural network
+- The logo
+= Without a measure and something to compare with you never know whether you're getting better.
+
+== deep | From Prototype to a Living System
+| Stage | Users | Recommended |
+| 0 | < 10⁴ | Popular by segment + item-to-item from a nightly SQL |
+| 1 | 10⁵ | iALS/EASE each night, results in a key–value store |
+| 2 | 10⁶ | Two towers + ANN + boosted trees; features live |
+| 3 | 10⁷+ | Sequence models, multi-task, exploration, embeddings by streaming |
+
+Going up a stage only pays when the *measured* gain exceeds the upkeep.
+
+```run EASE: a strong model in five lines. Does it beat popularity?
+import numpy as np
+rng = np.random.default_rng(0); U, I = 3000, 300; group = rng.integers(0, 6, U); kind = rng.integers(0, 6, I); pop = 1 / (1 + np.arange(I)) ** .6
+p = pop * np.where(group[:, None] == kind, 6.0, .6); X = (rng.uniform(size=(U, I)) < np.clip(p * .35, 0, .9)).astype(float)
+test = np.array([rng.choice(np.flatnonzero(r)) if r.sum() > 1 else -1 for r in X]); ok = test >= 0; train = X.copy(); train[np.flatnonzero(ok), test[ok]] = 0
+P = np.linalg.inv(train.T @ train + 100 * np.eye(I)); B = -P / np.diag(P); np.fill_diagonal(B, 0)
+def hit(S): S = np.where(train > 0, -1e9, S); top = np.argpartition(-S, 10, 1)[:, :10]; return (top == test[:, None]).any(1)[ok].mean()
+print(f"popular: hit@10 {hit(np.tile(train.sum(0), (U, 1))):.0%} | EASE: {hit(train @ B):.0%}")
+```
+
+**Checklist before the launch**: filter seen, sold out, blocked *at the end once more*; standard list if a service fails; log what was *shown* with place, score, model and probability; test for new users apart; limit on each source; latency p99.
+
+**A/B test**: by user, at least two full weeks (novelty), main metric + guardrails (diversity, complaints, long-term return), a hold-out of 1% over months.
+
+**LLMs in the system**: describing items (cold start), explaining, dialogue (“something short and funny for four people”), as a teacher for labels. As the ranker itself mostly too slow and biased by position: re-rank 20, not 500.
+
+Read further: Aggarwal, *Recommender Systems*; the RecSys and KDD proceedings; the free Google course on recommendation systems.
