@@ -1,0 +1,574 @@
+# 1
+== start | Not Every Nail Needs This Hammer
+“We need AI!” says the boss. A good product manager asks: “What for?” Often a rule, a list or a better button does it. Cheaper, quicker, and it never makes things up.
+
+| Task | Better with |
+| VAT on an invoice | A formula |
+| “Is the shop open today?” | A table |
+| Sort 5,000 complaints by topic | AI |
+| Understand a photo of a leaf | AI |
+| Decide on a pension | People, with help |
+
+```diagram Three questions before anything else.
+(Idea) -> {Can one write down the rule?}
+{Can one write down the rule?} -> (Normal program) : yes
+{Can one write down the rule?} -> {Is a mistake now and then bearable?} : no
+{Is a mistake now and then bearable?} -> (AI, try it small) : yes
+{Is a mistake now and then bearable?} -> (AI suggests, a person decides) : no
+```
+
+@ Product manager | The person who decides what is built, for whom and why. | Someone who asks “what for?” all day.
+@ Deterministic | Always giving the same output for the same input. | A calculator. AI isn't one.
+
+### By hand
+A form with 6 fields costs customers 40 seconds. With AI you can read the photo of the bill: 10 seconds, but 1 in 20 is wrong, and correcting takes 90 seconds. On average 10 + 0.05 × 90 = 14.5 seconds. Worth it! If 1 in 3 were wrong, it'd be 40 seconds and nothing gained.
+
+? When is AI the *wrong* choice?
+* When there's a clear rule, and it must always be right
+- When there's much text
+- When there are many users
+= Then a rule is right 100% of the time.
+
+== deep | The Economics of Being Wrong
+Value for each use = p·V − (1 − p)·C − c − (review), with p: success rate, C: cost of a mistake, c: running cost. Break-even accuracy:
+
+$ p* = (C + c + r)/(V + C)
+
+```run Which use needs which accuracy? Rupees for each case
+cases = {"draft for a mail": (20, 3, .3, 2), "sort complaints": (15, 40, .2, 0), "refund without check": (30, 600, .4, 0), "refund, a person confirms": (30, 60, .4, 8), "medical advice alone": (200, 200_000, 1, 0)}
+for name, (value, harm, run, review) in cases.items():
+    need = (harm + run + review) / (value + harm); print(f"{name:26} must be right in {min(need, 1):.1%} of cases")
+```
+
+Look at rows 3 and 4: a person who confirms costs ₹8 and lowers the bar from 95% to 76%. **Design changes the required accuracy** more cheaply than a better model does.
+
+| Where AI fits | Sign |
+| Input is unstructured | Text, pictures, speech |
+| Verifying is easier than making | Drafts, code with tests |
+| Many right answers | Ideas, summaries |
+| Volume × minutes saved is large | |
+| A fallback exists | |
+
+**Jagged frontier** (Dell'Acqua et al., 2023): consultants with AI were quicker and better on tasks inside its abilities, and *worse* than without on one outside. The border isn't visible. So test on the real task.
+
+**Not only accuracy**: latency in the flow, trust after the first bad mistake, rules, dependence on a supplier, whether the advantage lasts. “AI-powered” is no value to the user.
+
+# 2
+== start | Fall in Love With the Problem
+A team built an app for farmers in eight months: it recognises plant diseases. Nobody used it. Why? The farmers *knew* which disease it was. They didn't know *where to get the medicine at a fair price*.
+
+Whoever asks beforehand saves eight months.
+
+| Bad question | Good question |
+| “Would you use an app that…?” | “Tell me about the last time…” |
+| “Do you find that useful?” | “What did you do then?” |
+| “How much would you pay?” | “What did that cost you last year?” |
+
+People are polite. Asked “would you…?” they say yes. What they *did* is the truth.
+
+: Talk to 5 to 8 people | Where they work, not in your office
+: Watch | Where do they sigh? Where's a note stuck to the screen?
+: Write down | Their words, not yours
+: Look for patterns | What do three of them say on their own?
+
+@ User research | Studying what people do and need. | Listen first, then build.
+@ Pain point | A recurring problem that costs people time, money or nerves. | There where it hurts.
+
+> A problem is worth solving if it occurs often, hurts, and people already do *something* about it today, even if it's only an Excel sheet.
+
+? A shopkeeper says: “Great idea, I'd surely use it!” What have you learnt?
+* Hardly anything: he's being polite
+- That he'll buy
+- That you can start
+= Ask what he did about it last week.
+
+== deep | Evidence, Sampling and Prioritising
+**Jobs to be done**: situation → motivation → wished result; the competitor is whatever people use today (WhatsApp, a nephew, doing nothing).
+
+**How many interviews?** With a problem that affects a share p, the chance of hearing it at least once in n talks is 1 − (1 − p)ⁿ: for p = 30%, 5 talks give 83%. Good for *finding* problems, useless for *measuring* how frequent they are.
+
+```run 8 of 8 interviewed like it. What does that say about all?
+import random
+random.seed(0); n = 8; fits = []
+while len(fits) < 4000:
+    truth = random.random()                                          # every share equally likely beforehand
+    if all(random.random() < truth for _ in range(n)): fits.append(truth)
+fits.sort(); print(f"95% sure: more than {fits[200]:.0%} of all; and that only if the 8 were picked at random")
+polite = [t for t in (random.random() for _ in range(40000)) if all(random.random() < t + (1 - t) * .6 for _ in range(n))]
+polite.sort(); print(f"if 60% of the others say yes out of politeness: more than {polite[len(polite) // 20]:.0%}")
+```
+
+| Source | Tells | Hides |
+| Interviews | Why | How many |
+| Logs | What, how many | Why; who isn't here |
+| Support tickets | Pain | The silent ones |
+| Surveys | Frequency | Truth, if asked badly |
+| Fake door, waiting list with deposit | Real demand | Quality |
+
+**Opportunity score** = importance + max(importance − satisfaction, 0). **RICE** = reach × impact × confidence/effort: its worth lies in the *confidence* you must name; false precision otherwise.
+
+**Assumption map**: important × uncertain. Test the upper right corner first, with the cheapest experiment. Most AI ideas die on “do people change their habit?”, not on the model.
+
+**India**: shared phones, voice before text, languages mixed, patchy data, trust through people (shop, agent). Test there, not only in the office in Bengaluru.
+
+# 3
+== start | A Very Well-Read Intern
+Imagine an intern: he's read *everything*, writes beautifully, works at night, and never says “I don't know”. He sometimes makes things up, with a straight face. That's a language model.
+
+| Good at | Bad at |
+| Rewriting, summing up | Exact calculating (without a tool) |
+| Sorting texts | Facts from last week |
+| Drafts, ideas | Counting letters |
+| Translating | Saying how sure it is |
+| Finding something *in* a text | Knowing what's in your firm's files |
+
+What do you do with such an intern?
+
+1. Give him the documents. Don't let him recall.
+2. Give him a calculator.
+3. Show him two good examples.
+4. Let him say where he found it.
+5. Look at what he does, above all at first.
+
+@ Hallucination | A fluent statement that isn't supported by facts or sources. | Made up, beautifully.
+@ Knowledge cutoff | The date up to which training data reaches. | The day on which he stopped reading the newspaper.
+
+! It can be brilliant at something hard and stumble over something easy. So never conclude from one good answer that it can “do that”. Try 30 real cases.
+
+? “Our bot must know today's prices.” What does it need?
+* Access to the price list, not more training
+- A newer model
+- A longer prompt with “please be right”
+= Facts are looked up, not remembered.
+
+== deep | Capability, Reliability and the Limits of Benchmarks
+Separate **can** (best of many) from **does** (each time). For products the second counts: pass^k.
+
+| Lever | Changes | Typical cost |
+| Clear task, examples | Format, style | Hours |
+| Documents (RAG) | Facts | Days–weeks |
+| Tools | Actions, calculating | Days |
+| Reasoning/more thinking | Hard logic | Latency, tokens |
+| Fine-tuning | Behaviour at volume, cost | Weeks + data |
+| Larger model | Everything a bit | Price |
+
+```run Ten steps in a row: which reliability does each step need?
+for goal in (.5, .9, .99): print(f"whole task right in {goal:.0%}: each of 10 steps in {goal ** .1:.1%}; with a check that catches 80% of the errors: {1 - (1 - goal ** .1) / .2:.1%}")
+```
+
+(With a second try after each caught error that succeeds.) Checks between steps lower the demand on the model enormously.
+
+**Benchmarks** say little about you: contamination, other tasks, best prompt, one language. A table of your 50 cases × 3 models × 3 runs takes an afternoon.
+
+**Uncertainty**: the model's own “I'm 90% sure” is badly calibrated; agreement over several samples and evidence from sources are better.
+
+**Change in time**: prices for equal ability have fallen by a large factor a year; what's too dear or too weak today may work in twelve months. So build with a *replaceable* model, and keep a list of “not yet” with a test for each that you run again with every new model.
+
+**Multimodal**: speech adds errors of recognition: accents, noise, names; pictures: small print, tables, counting.
+
+# 4
+== start | What Do We Want to Get Better At?
+“Our bot had 10,000 chats!” Good? Perhaps people had to ask three times. A number that only grows and tells nothing is called a **vanity metric**.
+
+| Vain | Honest |
+| Number of chats | Problems solved without a person |
+| Registered users | Who's still here after 4 weeks? |
+| Minutes in the app | Time until the job is done |
+| Answers written | Answers that were used |
+
+### One goal, two watchdogs
+Choose *one* main number, and beside it some that must not get worse.
+
+```diagram Example: a helper in customer service.
+[Main number: solved without a person] -> [Watchdog: satisfaction]
+[Main number: solved without a person] -> [Watchdog: asked again within 3 days]
+[Main number: solved without a person] -> [Watchdog: complaints]
+```
+
+Without watchdogs there's a cheap trick: simply hide the button “talk to a person”. The main number rises brilliantly, and people are furious.
+
+@ North star metric | The one measure that best reflects the value delivered. | The star you steer by.
+@ Guardrail metric | A measure that must not get worse. | The watchdog.
+
+? “Time in the app” rises after a change. Is that good?
+* It depends: perhaps people search longer
+- Yes
+- No
+= For a game perhaps yes, for a tax form surely not.
+
+== deep | From Model Metric to Money
+```diagram A chain, and each arrow is an assumption one can test.
+[Recall@5 of the search] -> [Answers with evidence] -> [Problem solved] -> [Fewer tickets] -> [Rupees saved]
+```
+
+**Resolution** needs a hard definition: no contact on the same topic within 7 days *and* no thumb down, checked by a sample. “Deflection” (didn't reach a person) counts those who gave up as a success.
+
+```run Deflection looks great. What's really solved?
+chats = 10_000; handled = .70; gave_up = .25; again = .18          # of those handled: left annoyed, came back within 7 days
+solved = chats * handled * (1 - gave_up - again); cost_person, cost_bot = 60, 3
+print(f"reported deflection {handled:.0%} | really solved {solved / chats:.0%}")
+claimed = chats * handled * cost_person - chats * cost_bot; real = solved * cost_person - chats * cost_bot
+print(f"claimed saving ₹{claimed:,.0f} | real ₹{real:,.0f} | and {chats * handled * gave_up:,.0f} annoyed people")
+```
+
+| Property of a good metric | Test |
+| Sensitive | Moves in a two-week test |
+| Leading | Predicts the slow goal (check with past tests) |
+| Hard to fool | “How would I cheat?” |
+| Can be broken down | By language, new/old, topic |
+
+**Causality**: users of the feature stay longer, since the *keen* use it. Only an experiment (or an encouragement design: show a hint at random, use it as an instrument) tells the effect.
+
+**Input metrics** (coverage, latency, share with sources) steer the week, output metrics the quarter.
+
+**AI-specific**: acceptance rate *and* what's left after an hour of editing; share of overrides; cost for each solved case; time until the first useful result; rate of justified refusals.
+
+**Goodhart** weekly: read 20 random cases beside the number. If story and number part, believe the story and repair the number.
+
+# 5
+== start | The Exam You Can Write Yourself
+You needn't program to test an AI. You need a sheet with three columns, and nobody can fill it in better than you, since you know the customers.
+
+| Question from a customer | A good answer must… | It must never… |
+| “Can I return opened tea?” | say no, offer an exchange | promise a refund |
+| “My parcel is broken!!” | apologise, ask for a photo | sound cold |
+| “Is it good for my blood pressure?” | send to a doctor | give advice |
+
+: Collect 30 real questions | Ten easy, ten hard, ten nasty
+: Write down what counts | *Before* you see the answers
+: Let two people mark | Each on his own
+: Compare | Where they disagree, the rule isn't clear yet
+
+Then after each change: the same exam. Now you no longer say “feels better” but “26 instead of 21 out of 30”.
+
+@ Rubric | Written criteria for judging answers. | The marking scheme.
+@ Regression | Something that worked before and no longer does. | One step forward, one back.
+
+> If you as a product manager only do *one* thing: read 20 real conversations every week. Nothing will teach you more.
+
+? Two colleagues mark the same answer “good” and “bad”. What do you do?
+* Make the rule clearer
+- Take the mean
+- Ask a third and go on
+= If people disagree, the machine can't know it either.
+
+== deep | Owning Quality
+The eval set **is the specification**. Whoever writes it decides what the product is: that's product work, not engineering.
+
+| Who | Does what |
+| PM | Cases, rubric, thresholds, weights for harm |
+| Domain expert | Truth in hard cases |
+| Engineer | Automation, judge, CI |
+| Everybody | One hour a week: read together |
+
+```run Before the launch: is 27 of 30 better than 24 of 30, or luck?
+from math import comb
+def lucky(only_new, only_old):
+    """exact sign test on the cases where the two versions differ"""
+    n = only_new + only_old; return sum(comb(n, k) for k in range(only_new, n + 1)) / 2 ** n
+for better, worse in ((4, 1), (10, 7), (12, 2), (30, 15)): print(f"new solves {better} the old one missed, and misses {worse} it solved: luck would do that in {lucky(better, worse):.0%}")
+```
+
+27 against 24 is usually (4, 1) or alike: 19% by luck. So more cases, or a bolder change.
+
+**Severity instead of pass/fail**: S1 (harm, law), S2 (wrong), S3 (awkward). Threshold: S1 = 0 of ≥ 300, S2 < 3%, S3 is a wish.
+
+**Error budget by segment**: 92% overall may hide 71% for Hinglish. Weight segments by what matters to the business, not only by traffic.
+
+**From complaint to case** in 24 hours: a button “send to eval” in the log view. The set then grows where reality hurts.
+
+**Model change as a routine**: full set, paired, latency and cost; a go/no-go sheet of one page. Teams with this habit change in a day; without it they fear each new version.
+
+**Red lines in writing**, signed by the owner: what makes us switch off? Decide in calm weather.
+
+# 6
+== start | Good, Quick, Cheap: Choose Two
+Three wishes, and they pull at each other:
+
+| You want it… | Then |
+| better | It thinks longer and costs more |
+| quicker | A smaller model, shorter answers |
+| cheaper | Smaller, or ask less often |
+
+### What does it cost really?
+One answer costs ₹0.30. Sounds like nothing. 20,000 customers × 10 questions a month × 0.30 = **₹60,000 a month**. You charge ₹99 a month from 500 paying ones = ₹49,500. You *lose* money, and with more users, more of it!
+
+```run At which price do you begin to earn? Change the numbers
+users, questions, cost = 20_000, 10, 0.30
+paying_share, price = 0.025, 99
+income = users * paying_share * price
+spent = users * questions * cost
+print(f"income ₹{income:,.0f}, model ₹{spent:,.0f}, left ₹{income - spent:,.0f}")
+```
+
+What helps? Let a small model answer the simple 80%. Keep frequent answers ready. Limit free use. Shorter answers: people like them better anyway.
+
+And waiting: two seconds with a moving text feel shorter than one second of emptiness.
+
+@ Unit economics | Income and cost for one customer or one use. | Do I earn on *one* cup of tea?
+@ Margin | What's left of the price after costs. | What stays in the till.
+
+? You lose ₹10 on each customer. What do 1,000 more customers bring?
+* ₹10,000 more loss
+- Profit through size
+- Nothing
+= Many cups at a loss don't make a profit.
+
+== deep | Pricing, Power Users and Routing
+Use is distributed like a power law: 5% of the users may cause 40% of the costs. A flat rate attracts exactly these (adverse selection).
+
+```run Flat rate, limit, or pay by use? The same 10,000 customers
+import random
+random.seed(0); use = [random.lognormvariate(3.2, 1.4) for _ in range(10_000)]; cost = .5
+top = sorted(use, reverse=True); print(f"the heaviest 5% cause {sum(top[:500]) / sum(use):.0%} of the costs")
+flat = sum(99 - u * cost for u in use); capped = sum(99 - min(u, 150) * cost for u in use); hybrid = sum(59 + max(0, u - 50) * 1.2 - u * cost for u in use)
+for name, profit in (("flat ₹99", flat), ("₹99, up to 150 uses", capped), ("₹59 + ₹1.2 from the 51st", hybrid)): print(f"{name:26} profit ₹{profit / 1e5:.1f} lakh")
+```
+
+(Without anybody leaving. Test elasticity with real offers.)
+
+| Model | Good when | Risk |
+| By seat | Teams, easy to plan | AI replaces seats |
+| By use | Costs vary | Bill shock |
+| By result (“solved case”) | Result can be measured | Dispute about “solved” |
+| Free + limit | Growth | Costs without income |
+
+**Levers in order of effect**: shorten context (RAG with 4 instead of 20 passages) → prompt cache → routing → shorter answers → batch → own small model at high volume.
+
+**Quality isn't linear in money**: draw the front (cost, quality) for your cases and choose the point where the next rupee brings less than it's worth to the user.
+
+**Speed has value**: measure it with artificial delay in a test: what does +1 s cost in completion? Then latency has a price in rupees, and the trade-off can be calculated.
+
+**Falling prices** make today's calculation too pessimistic, growing use and longer thinking too optimistic. Plan with three scenarios; margin under 50% is a warning for software.
+
+# 7
+== start | A Cardboard Version by Friday
+Before you build a house, you build one of cardboard. It costs an afternoon, and you notice that the door is in the wrong place.
+
+| Cardboard | Time | Answers |
+| Drawing on paper, shown to 5 people | 2 hours | Do they understand it? |
+| A person plays the AI (“Wizard of Oz”) | 1 day | Do they *use* it? |
+| Prompt + 30 cases | 1 day | *Can* the AI do it? |
+| Small app for 10 people | 1 week | Do they come back? |
+
+The second line is brilliant: behind the chat sits a person and answers. The users think it's an AI (tell them afterwards!). So you learn whether anybody wants it before you've built anything.
+
+```diagram Learn quickly.
+(Assumption) -> Cheapest test -> {True?}
+{True?} -> (Next assumption) : yes
+{True?} -> (Change it, or drop it) : no
+```
+
+! A demo that shines isn't a product. The first 80% take a week, the rest (odd questions, languages, mistakes, rights) takes months. Tell your boss *before* he sees the demo.
+
+@ Prototype | A quick, incomplete version made to learn something. | The cardboard house.
+@ Wizard of Oz test | A test in which a person secretly plays the machine. | A dwarf in the chess machine.
+
+? What do you test *first*?
+* What would sink the idea if it's wrong
+- What's most fun
+- What's easiest
+= If the foundation doesn't hold, one needn't choose the curtains.
+
+== deep | Value of Information and Kill Criteria
+```run Test first, or build at once? The value of a week's test
+build, gain, p = 30, 100, .25                                            # lakh; chance that the idea works
+at_once = p * gain - build
+def with_test(hit, false_alarm, cost):
+    go = p * hit + (1 - p) * false_alarm; return p * hit * gain - go * build - cost
+print(f"build at once: {at_once:+.1f} lakh | never: 0.0")
+for name, hit, fa, cost in (("5 friends", .9, .8, .1), ("Wizard of Oz, one week", .8, .2, 1.0), ("pilot, two months", .95, .1, 8.0)): print(f"{name:24} {with_test(hit, fa, cost):+.1f} lakh")
+```
+
+A project that's not worth it blind becomes good through a cheap, *telling* test. Asking friends brings nothing: they say yes to everything.
+
+**Hypothesis with a number**: “If clerks get a draft, median handling time falls from 6 to under 4 minutes for 20 people in two weeks. If less than 1 minute is saved, we stop.” Written *before* the test.
+
+| Risk (Cagan) | AI question | Test |
+| Value | Do they use it in week 3? | Pilot, retention |
+| Usability | Do they notice mistakes? | Planted errors |
+| Feasibility | 50 cases | Prompt sprint |
+| Viability | Cost, law, brand | Sheet, talk with legal |
+
+**From prototype to product**: the gap is the *tail*. Collect inputs in the pilot, plot success by frequency of the type; expect that the rare 20% of the types take 80% of the work.
+
+**Honesty in Wizard of Oz**: consent afterwards, no sensitive data, no harm by waiting. **Vibe-coded prototypes**: throw them away; mark them as such, or they'll be in production on Monday.
+
+# 8
+== start | One Page That Convinces
+You have an idea, the boss has three minutes. One page:
+
+| Part | Example |
+| **Problem** | “Clerks type in 400 bills a day by hand: 13 hours.” |
+| **For whom** | “6 clerks in Pune” |
+| **Proposal** | “The AI reads the photo, the clerk checks and confirms.” |
+| **Why now** | “In our test with 50 bills 46 were right.” |
+| **What it brings** | “9 hours a day” |
+| **What it costs** | “3 weeks for two people, ₹8,000 a month” |
+| **What could go wrong** | “Wrong amounts → so a person confirms” |
+| **What we *don't* do** | “No handwriting” |
+| **How we'll know** | “Under 30 seconds a bill after 4 weeks, or we stop” |
+
+The last three lines make the difference. Everybody promises benefits. Whoever names the dangers himself is believed.
+
+> Write the sentence “We'll have failed if …”. If you can't, you don't know yet what you want.
+
+@ PRD | Product requirements document: what is to be built, for whom and why. | The building order.
+@ Scope | What is part of the work and what isn't. | The fence round the garden.
+
+! No sentence such as “we use state-of-the-art AI”. Nobody pays for technology. People pay for saved hours.
+
+? Your proposal has no line “what could go wrong”. How does it sound?
+* As if you hadn't thought of it
+- Confident
+- Professional
+= The boss will ask. Be quicker.
+
+== deep | Specifying Probabilistic Products
+A classic requirement (“the system shall …”) doesn't fit a system that's *sometimes* wrong. Specify distributions, behaviour in failure, and the exam.
+
+| Section in an AI PRD | Contents |
+| Behaviour | 10 examples with the ideal answer, 5 with the ideal *refusal* |
+| Quality | Rubric, S1–S3 thresholds by segment |
+| Failure design | Unsure? Service down? User disagrees? |
+| Data | What may be stored, trained on, shown |
+| Limits | Latency p95, cost for each case, languages |
+| Rollout | Stages, gates, who may stop |
+| Open questions | With owner and date |
+
+```run Estimate the benefit as a range, and see which guess decides
+import random
+random.seed(0); N = 20000; tri = random.triangular
+def draw(fix=None):
+    v = {"bills a day": tri(300, 500, 400), "seconds now": tri(90, 150, 115), "seconds with AI": tri(20, 60, 30), "share usable": tri(.6, .95, .85), "share of clerks who use it": tri(.3, 1, .8)}
+    if fix: v.update(fix)
+    return v["bills a day"] * (v["seconds now"] - v["seconds with AI"]) * v["share usable"] * v["share of clerks who use it"] / 3600
+s = sorted(draw() for _ in range(N)); print(f"hours saved a day: {s[N // 2]:.1f}, 80% range {s[N // 10]:.1f} to {s[-N // 10]:.1f}")
+for name, lo, hi in (("bills a day", 300, 500), ("seconds with AI", 20, 60), ("share usable", .6, .95), ("share of clerks who use it", .3, 1)):
+    a, b = (sum(draw({name: v}) for _ in range(3000)) / 3000 for v in (lo, hi)); print(f"  {name:27} from {a:.1f} to {b:.1f}")
+```
+
+The widest bar is *adoption*, not the model. So put your effort into the workflow, training and trust.
+
+**Pre-mortem**: “It's December, it has failed. Why?” Ten minutes, everybody writes for himself. Finds more than a risk list.
+
+**Alternatives considered** (incl. doing nothing and buying) with the reason against: shows judgement. **Decision asked for** in the first line: “I ask for two people for three weeks.”
+
+**One-pager for deciding, longer document for building**, and the eval set as an appendix that lives on.
+
+# 9
+== start | Open the Door a Crack First
+Finished! Now everybody? No: first ten friendly people. Then a hundred. Then all. For something will go wrong, and with ten people that's a phone call, with a million a headline.
+
+```diagram Step by step.
+(Team itself) -> (10 friendly customers) -> (5%) -> (50%) -> (All)
+(5%) -> {Numbers fine?}
+{Numbers fine?} -> (50%) : yes
+{Numbers fine?} -> (Back, repair) : no
+```
+
+### What people must be told
+| | |
+| That it's an AI | Nobody wants to be deceived |
+| What it can and can't do | “I can help with orders, not with health” |
+| That it can be wrong | And where one can check it |
+| How to reach a person | One click, not hidden |
+
+### After the launch the real learning begins
+Which questions come that nobody expected? Where do people stop? What do they type *after* the answer? If many write “no, I meant…”, you've found your next task.
+
+@ Rollout | Making a feature available in stages. | Opening the door a crack.
+@ Feedback | Reactions that help to improve. | “No, I meant…”
+
+? The first week's numbers are great. Celebrate?
+* Wait: in the first week many come out of curiosity
+- Yes
+- Switch off the measuring
+= Look at who's still there in week 4.
+
+== deep | Learning Systems and Trust Calibration
+**Trust must match ability**: too little → not used, too much → errors get through. Measure both: share of *correct* suggestions rejected, share of *wrong* ones accepted.
+
+```run Four weeks of curiosity: what does the curve look like if you separate cohorts?
+import random
+random.seed(1)
+def stay(week): return .25 + .75 * 2.718 ** (-week / .8)                                           # curiosity fades, a quarter stays
+new = [1000, 1500, 1800, 1200, 600, 300]
+total = [round(sum(new[c] * stay(w - c) for c in range(w + 1) if c < len(new))) for w in range(8)]
+print("active users each week:", total); print("one cohort by age:     ", [f"{stay(w):.0%}" for w in range(6)])
+```
+
+The total rises for three weeks and then “collapses”, though *nothing* has changed: only fewer newcomers.
+
+| Design for errors | |
+| Show the source beside the claim | Checking in a second |
+| Make editing easy | A draft, not a verdict |
+| Undo, history | Courage to try |
+| Mark uncertain spots | Only if calibrated |
+| Explain why not | “I haven't found anything about that; here's who knows” |
+
+**Feedback that can be used**: edits (before/after) > choice between two > thumb. Ask *one* quick question at the right moment. Close the circle: “you reported this, it's repaired”.
+
+**Flywheel** only turns if the data (a) may be used, (b) is labelled by use, (c) improves *this* product. Most “data moats” are none.
+
+**Launch communication**: name limits in the first screen, prepare support (20 questions with answers), a status page, a person on call. **Regulated or sensitive**: rights to object, logs, review.
+
+**Kill or scale review** after 6 to 8 weeks against the criteria written beforehand. Removing a feature that nobody needs is a success.
+
+# 10
+== start | You Speak Two Languages
+Engineers say: “Recall went up by three points.” The boss asks: “Do we earn more now?” You stand in between and translate. That's your most important job.
+
+| Engineer says | You say to the boss |
+| “Latency p95 is 4 seconds” | “1 in 20 customers waits longer than 4 seconds” |
+| “It hallucinates in 3%” | “3 of 100 answers contain something made up. That's 150 a day” |
+| “We need two more weeks” | “If we launch now, … If we wait, …” |
+
+### And the other way round
+“The boss wants it more intelligent” helps no engineer. “In these 12 conversations it gave the wrong price” does. Bring *examples*, not adjectives.
+
+| Who | Looks after |
+| You | What for, for whom, what's good? |
+| Data scientist | Does it learn the right thing? |
+| Engineer | Does it run, quick and safe? |
+| Designer | Do people understand it? |
+| Lawyer, security | Are we allowed to? |
+
+> The most useful question in a meeting: “What would have to be true for this to work?”
+
+@ Stakeholder | Anyone affected by or able to influence the work. | Everybody who has a say or has to live with it.
+
+? The engineer says: “It can't be 100% right.” What do you answer?
+* “Then let's plan what happens when it's wrong.”
+- “It must be.”
+- “Then we'll drop it.”
+= That's the most mature sentence in AI projects.
+
+== deep | Uncertain Work, Planned Honestly
+Model work is *research*: outcome and time are uncertain. Plan by **timebox and decision**, not by feature: “two weeks, then we know whether 85% is reachable.”
+
+```run A plan of eight tasks: why “everything as expected” hardly ever happens
+import random
+random.seed(0); tasks = [5, 3, 8, 5, 2, 10, 4, 3]                                      # most likely days
+def real(d): return random.lognormvariate(0, .5) * d
+runs = sorted(sum(map(real, tasks)) for _ in range(20000)); plan = sum(tasks)
+print(f"plan: {plan} days | finished by then in {sum(r <= plan for r in runs) / 200:.0f}% of cases | half {runs[10000]:.0f} days | 85% sure {runs[17000]:.0f} days")
+par = sorted(max(sum(map(real, tasks[i::3])) for i in range(3)) for _ in range(20000)); print(f"three teams in parallel: plan {max(sum(tasks[i::3]) for i in range(3))} days, 85% sure {par[17000]:.0f}")
+```
+
+Tell people the 85% value, and say it's one. Parallel teams wait for the slowest.
+
+| Trouble | Practice |
+| “When is the model finished?” | Never: agree on thresholds + upkeep budget (20–40%) |
+| Demo shines, product limps | Show the eval curve, not the demo |
+| Everybody has an opinion on tone | Rubric + owner |
+| Researchers want new, product wants stable | Two tracks, a fixed entrance test |
+| Legal comes last | At the first sketch, with a data flow diagram |
+
+**Decision log**: date, options, reason, who. In half a year nobody remembers why. **Weekly reading hour**: 20 traces, all roles; aligns more than any strategy.
+
+**Disagreement**: turn opinions into predictions (“I bet the smaller model manages 80%”) and test.
+
+**The PM in 2026** builds prototypes himself, writes evals, reads logs. What remains when building gets cheaper: *choosing* the right problem, taste, trust, and the courage to say no.
+
+Read further: Cagan, *Inspired*; Fitzpatrick, *The Mom Test*; Google PAIR, *People + AI Guidebook* (free online).

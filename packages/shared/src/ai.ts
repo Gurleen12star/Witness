@@ -108,7 +108,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Developer Tools: Terminal, Git and APIs",
     blurb:
       "The terminal, Git, virtual environments, notebooks and calling an API like a developer.",
-    hours: 20,
+    hours: 22,
     needs: ["python_zero"],
     tracks: ["data_science", "ai_ml"],
   },
@@ -292,7 +292,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   ai_pm: {
     title: "AI Product Management",
     blurb: "Decide where AI helps, set launch limits, count the cost and write the proposal.",
-    hours: 20,
+    hours: 22,
     needs: [],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -301,7 +301,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Coding Rounds for AI Roles",
     blurb:
       "The coding asked in AI interviews: arrays to k-means, broken training loops and agents.",
-    hours: 21,
+    hours: 22,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
     elective: true,

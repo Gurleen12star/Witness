@@ -1,0 +1,708 @@
+# 1
+== start | The Two Favourites of Every Interviewer
+Most first interview questions are about lists and dictionaries. There's one idea that solves about a third of them: **remember what you've seen**.
+
+### “Which two numbers add up to 9?” in [2, 7, 11, 15]
+The slow way: try every pair. With 10,000 numbers that's 50 million pairs.
+
+The quick way: go through once. At each number ask: “Have I already seen the one that's missing for 9?”
+
+| I'm at | Missing for 9 | Seen so far | |
+| 2 | 7 | – | Remember 2 |
+| 7 | 2 | 2 | Found! |
+
+```run Make it return the values instead of the places
+def two_sum(numbers, target):
+    seen = {}
+    for place, n in enumerate(numbers):
+        if target - n in seen:
+            return seen[target - n], place
+        seen[n] = place
+
+print(two_sum([2, 7, 11, 15], 9))
+print(two_sum([3, 3], 6))
+```
+
+| When you read… | …think of |
+| “How often?”, “double?”, “missing?” | Dictionary or set |
+| “Sorted” | Two fingers, or halving |
+| “Longest piece with…” | A sliding window |
+| “The k largest” | A heap |
+
+@ Brute force | Trying all possibilities. | The slow way that always works. Say it first, then improve.
+@ Time complexity | How the number of steps grows with the input. | Twice as much data: twice, or four times as long?
+
+? Why does the quick way store *before* it goes on and check *before* it stores?
+* So a number isn't paired with itself
+- For speed
+- It makes no difference
+= With [3, 5] and target 6 it'd otherwise use the 3 twice.
+
+== deep | Patterns, Invariants and Proofs of Cost
+| Pattern | Invariant | Cost |
+| Two pointers, sorted | The answer lies between them | O(n) |
+| Sliding window | The window is the longest valid one that ends here | O(n): each end moves n times at most |
+| Prefix sum + dictionary | sum(i..j) = P[j] − P[i − 1] | O(n) |
+| Monotone stack | Falling from bottom to top | O(n) amortised |
+| Heap of size k | The k best so far | O(n log k) |
+| Quickselect | Place of the pivot is final | O(n) expected |
+
+**Sliding window needs monotony**: making it longer never repairs an invalid one. With negative numbers that fails for sums; then prefix sums.
+
+```run Pieces with sum k, also with negative numbers. Check against brute force
+import random
+def count(a, k):
+    seen, total, out = {0: 1}, 0, 0
+    for x in a: total += x; out += seen.get(total - k, 0); seen[total] = seen.get(total, 0) + 1
+    return out
+slow = lambda a, k: sum(sum(a[i:j]) == k for i in range(len(a)) for j in range(i + 1, len(a) + 1))
+random.seed(0)
+for _ in range(3000):
+    a = [random.randint(-3, 3) for _ in range(random.randint(0, 9))]; k = random.randint(-4, 4)
+    assert count(a, k) == slow(a, k), (a, k)
+print("3,000 random tests passed;", count([1, -1, 0, 3], 0), "pieces of [1, -1, 0, 3] sum to 0")
+```
+
+Random tests against brute force find more than any thinking: 20 seconds in an interview if you're allowed to run code.
+
+**Variants asked in AI rounds**: top-k tokens from logits (heap or `argpartition`), merging sorted lists of scores, intervals (merge chunks that overlap), reservoir sampling for a stream, dot product of two *sparse* vectors, counting n-grams, near-duplicates with MinHash.
+
+**Lower bounds**: comparing sorting needs log₂(n!) steps; element distinctness is Ω(n log n) in the comparison model, hashing escapes from the model. Dictionaries are O(1) *on average*: say it.
+
+# 2
+== start | Cutting Text to Pieces, Neatly
+AI roles live on text: read a log, pull a number out of an answer, cut a document. So interviewers like tasks with strings.
+
+| Task | Tool |
+| Cut at spaces | `text.split()` |
+| Is it in there? | `"tea" in text` |
+| Replace | `text.replace("a", "b")` |
+| Glue together | `", ".join(words)` |
+| Find a pattern | `re.findall(r"\d+", text)` |
+
+```run Find the names, too: a word that follows “user=”
+import re
+line = "2026-12-25 10:31 ERROR user=asha took 350 ms"
+print(line.split()[2])
+print(int(re.search(r"(\d+) ms", line)[1]))
+print(dict(re.findall(r"(\w+)=(\w+)", line)))
+```
+
+`\d+` means: one or more digits. The brackets say which part you want.
+
+### Are the brackets right?
+“(a[b]c)” yes, “(a[b)c]” no. The trick is a **stack**: like a stack of plates, only the uppermost can be taken. Put each opening one on top; at a closing one look whether the right one lies on top.
+
+@ Parsing | Analysing text according to rules to obtain structure. | Making sense out of letters.
+@ Regular expression | A pattern that describes a set of strings. | A search with wildcards.
+
+! Always think of: the empty text, only spaces, capital letters, नमस्ते, and a text that ends in the middle.
+
+? “([)]”: right or wrong?
+* Wrong: when “)” comes, “[” lies on top
+- Right
+- Right, all have a partner
+= The number is right, the order isn't.
+
+== deep | State Machines, Streams and Safe Parsing
+Regular expressions recognise regular languages: no nested brackets, thus no complete JSON. Backtracking engines take exponential time for patterns such as `(a+)+$` (**ReDoS**): for foreign input use RE2, or write a small machine.
+
+**JSON out of an LLM's answer** is the standard question: text around it, code fences, brackets inside strings.
+
+```run Find the first complete JSON object in any text, in one pass
+import json
+def first_json(text):
+    start = depth = 0; inside = escaped = False
+    for i, c in enumerate(text):
+        if depth == 0:
+            if c == "{": start, depth = i, 1
+        elif escaped: escaped = False
+        elif inside: escaped = c == "\\"; inside = c != '"'
+        elif c == '"': inside = True
+        elif c == "{": depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                try: return json.loads(text[start:i + 1])
+                except json.JSONDecodeError: pass
+    return "nothing complete"
+print(first_json('Sure! Here it is:\n{"say": "a } inside \\" quotes", "n": {"x": 1}}\nDone.')); print(first_json('{"cut off": [1, 2')); print(first_json('{oops} then {"ok": true}'))
+```
+
+**Streams**: a token may end in the middle of a character, a tag or a stop word. Hold back the longest suffix that could still *become* the stop word (KMP failure function), and give out the rest.
+
+| Algorithm | For | Cost |
+| KMP, Z | One pattern | O(n + m) |
+| Aho–Corasick | Thousands of patterns (blocklist, tokenizer) | O(n + hits) |
+| Edit distance | Typing mistakes, WER | O(nm), O(min) memory |
+| Trie | Prefixes, longest match | O(length) |
+| Suffix array | Repeated passages in training data | O(n log n) |
+
+**Unicode**: compare after NFC and `casefold`; “length” of what: bytes, code points, or what people see?
+
+# 3
+== start | “What Does This Print?”
+A favourite in Indian first rounds: ten lines of Python, no computer, what's the output? It isn't about cleverness, but about a dozen well-known traps.
+
+| Code | Prints | Why |
+| `print([1, 2] * 2)` | [1, 2, 1, 2] | A list is repeated, not multiplied |
+| `print("5" * 3)` | 555 | Text, too |
+| `print(7 // 2, -7 // 2)` | 3 −4 | Always *down*, not towards zero |
+| `print(0.1 + 0.2 == 0.3)` | False | Rounding |
+| `print(bool("False"))` | True | A text that isn't empty |
+| `print([] == [], [] is [])` | True False | Equal, but not the same one |
+
+```run Write your guess on paper first. All five!
+a = [1, 2, 3]
+b = a
+c = a[:]
+b.append(4)
+print(a, c)
+x = (1)
+y = (1,)
+print(type(x).__name__, type(y).__name__)
+print([i for i in range(5) if i % 2])
+```
+
+### How to train it
+Take a sheet, draw a box for each variable, an arrow to each list. Go line by line. Whoever draws hardly ever goes wrong; whoever does it in his head falls for `b = a`.
+
+@ Mutable | Can be changed after creation. | A list is a notebook, a tuple is printed paper.
+@ Aliasing | Two names that refer to the same object. | One person, two nicknames.
+
+? `a = [0] * 3; a[0] = 5; print(a)`
+* [5, 0, 0]
+- [5, 5, 5]
+- An error
+= Numbers can't be changed, so only one place gets another one. With `[[]] * 3` it'd be different!
+
+== deep | The Rules Behind the Traps
+| Rule | Trap |
+| Defaults are made once, at `def` | `def f(x, items=[])` |
+| Closures bind variables, not values | `[lambda: i for i in …]` |
+| Assignment anywhere makes a name local | `UnboundLocalError` |
+| `+=` on lists changes in place, `a = a + b` makes a new one | Aliases |
+| Class attributes are shared | `class A: items = []` |
+| `finally` runs last, its `return` wins | Swallows exceptions |
+| Chained comparison | `1 < 3 > 2`, `False == False in [False]` |
+
+```run Seven lines that people quarrel about. Explain each with a rule
+t = ([1, 2], 3)
+try: t[0] += [9]
+except TypeError as e: print("error, and yet:", t)
+print(False == False in [False], True + True, round(2.5), round(3.5))
+def f():
+    try: return "try"
+    finally: return "finally"
+print(f(), sum([[1], [2]], []), {True: "a", 1: "b", 1.0: "c"})
+g = (x for x in [1, 2, 3]); print(2 in g, list(g))
+print("a" "b" + "c", [*range(3)][-1:], (lambda *a, **k: (a, k))(1, z=2))
+```
+
+`t[0] += [9]` first changes the list, then tries to assign to the tuple: both happen. Rounding goes to the *even* number (banker's rounding). `False == False in [False]` means `(False == False) and (False in [False])`.
+
+**NumPy and pandas have their own**: `a[a > 1][0] = 9` changes nothing (copy); `np.array([1, 2]) == [1, 3]` is an array, not a truth value; `np.nan == np.nan` is False; `df["a"] & df["b"] > 1` binds `&` first; integer arrays cut `a[0] = 2.7` to 2.
+
+**PyTorch**: `loss.backward()` twice adds up; `x.view` shares memory, `x.reshape` perhaps; `model.eval()` doesn't switch off gradients; `torch.tensor(t)` copies.
+
+**In an interview**: say the rule, not just the result. If you aren't sure: “I'd expect …, since …; I'd check it in the shell.”
+
+# 4
+== start | One Table, Three Questions
+Data rounds nearly always bring the same kind: a small table, and then “the best in each group”, “those without a partner”, “more than the day before”. If you master these three, you master half of all questions.
+
+| Name | Team | Salary |
+| Asha | A | 90 |
+| Ravi | A | 70 |
+| Zoya | B | 60 |
+| Dev | B | 80 |
+
+| Question | SQL idea | pandas idea |
+| Best in each team | `RANK() OVER (PARTITION BY team …)` | `df.loc[df.groupby("team").salary.idxmax()]` |
+| Who has no team? | `LEFT JOIN … WHERE … IS NULL` | `merge(…, indicator=True)` |
+| More than yesterday? | `LAG(x) OVER (ORDER BY day)` | `df.x > df.x.shift(1)` |
+
+```run Now the second best in each team
+import pandas as pd
+df = pd.DataFrame({"name": ["Asha", "Ravi", "Zoya", "Dev"], "team": ["A", "A", "B", "B"], "salary": [90, 70, 60, 80]})
+print(df.loc[df.groupby("team")["salary"].idxmax()])
+df["place"] = df.groupby("team")["salary"].rank(ascending=False)
+print(df)
+```
+
+: Ask back first | “What if two earn the same? Are there empty fields?”
+: Say what one row of the result is | “One row for each team”
+: Build in steps | First group, then choose
+: Check with the small table | By hand
+
+@ Tie | Equal values for the same rank. | Two winners.
+
+? Two people share first place. What does `idxmax` give?
+* Only the first of them
+- Both
+- An error
+= If you want both, take the rank = 1.
+
+== deep | The Hard Classics
+| Type | Key idea |
+| Streaks, gaps | day − ROW_NUMBER() is constant |
+| Sessions | New one if gap > 30 min; running sum |
+| Median in SQL | `PERCENTILE_CONT`, or middle by ROW_NUMBER |
+| Overlapping bookings | +1 at the start, −1 at the end, running sum, max |
+| Retention, cohorts | Self-join with the first day |
+| Year on year | LAG(…, 12) only if no month is missing |
+| Deduplicate | ROW_NUMBER() … = 1 with a clear order |
+
+```run Most rooms in use at once: SQL and Python must agree
+import sqlite3
+rows = [(9, 11), (10, 12), (11, 13), (10, 10.5), (12, 14)]
+db = sqlite3.connect(":memory:"); db.execute("CREATE TABLE b(s, e)"); db.executemany("INSERT INTO b VALUES (?, ?)", rows)
+print("SQL:", db.execute("""WITH ev AS (SELECT s AS t, 1 AS d FROM b UNION ALL SELECT e, -1 FROM b)
+SELECT MAX(n) FROM (SELECT SUM(d) OVER (ORDER BY t, d ROWS UNBOUNDED PRECEDING) AS n FROM ev)""").fetchone()[0])
+now = best = 0
+for t, d in sorted([(s, 1) for s, _ in rows] + [(e, -1) for _, e in rows]): now += d; best = max(best, now)
+print("Python:", best)
+```
+
+The order `t, d` puts −1 before +1: whoever leaves at 11 frees the room for 11. If the task sees it differently, turn it round: *ask*.
+
+**Pandas in interviews**: named aggregation `agg(total=("x", "sum"))`; `transform` for a share of the group; `merge_asof`; `explode`; `pivot_table`; avoid `apply(axis=1)` and say why.
+
+**ML flavoured**: AUC in SQL by rank sums; a train/test split by hash of the ID (`MOD(HASH(id), 10) < 8`); features “last 7 days before the event” without a look into the future; NDCG by query.
+
+**Performance question afterwards**: which index? partition pruning, `EXPLAIN`; filter before joining; exact against approximate distinct counts.
+
+# 5
+== start | Write It Without the Library
+“Please write k-nearest neighbours. Without scikit-learn.” They want to see that you know what happens *inside*. Six algorithms are enough for nearly everything:
+
+| Algorithm | In one sentence | Lines |
+| Linear regression | Go against the slope | 8 |
+| Logistic regression | The same, with an S-curve | 9 |
+| k-NN | Ask the nearest | 5 |
+| k-means | Assign, take the middle, again | 8 |
+| Decision tree (one cut) | Try each cut | 10 |
+| Metrics (precision, recall) | Count | 5 |
+
+```run k-NN in five lines. Write it from memory tomorrow
+import numpy as np
+def knn(X, y, new, k=3):
+    distance = ((X - new) ** 2).sum(axis=1)
+    nearest = np.argsort(distance)[:k]
+    return np.bincount(y[nearest]).argmax()
+
+X = np.array([[1, 1], [1, 2], [5, 5], [6, 5], [5, 6]])
+y = np.array([0, 0, 1, 1, 1])
+print(knn(X, y, np.array([1.5, 1.5]), k=1), knn(X, y, np.array([5.5, 5.5])))
+```
+
+While writing say the *shapes* aloud: “X is 5 by 2, new is 2, the difference 5 by 2, summed 5.” That sounds like a professional and finds mistakes by itself.
+
+@ From scratch | Implemented without a specialised library. | Bake it yourself, not from the freezer.
+
+! Check at the end: k larger than the number of points? A tie? Features with quite different scales?
+
+? In k-NN, one feature is age (0–100), the other income (0–1,000,000). What's missing?
+* Bringing both to the same scale
+- A larger k
+- More data
+= Otherwise only income counts.
+
+== deep | Correct, Fast and Numerically Sound
+**What separates good from excellent**: stable formulas, vectorised, edge cases, complexity, a test against a known result.
+
+```run k-means++ with everything an interviewer asks for afterwards
+import numpy as np
+def dist2(X, C): return np.maximum((X ** 2).sum(1)[:, None] - 2 * X @ C.T + (C ** 2).sum(1), 0)
+def kmeans(X, k, rng, rounds=100):
+    C = X[[rng.integers(len(X))]]
+    for _ in range(k - 1): d = dist2(X, C).min(1); C = np.vstack([C, X[rng.choice(len(X), p=d / d.sum())]])        # far away = likely
+    last = np.inf
+    for _ in range(rounds):
+        D = dist2(X, C); a = D.argmin(1); loss = D[np.arange(len(X)), a].sum(); assert loss <= last * (1 + 1e-9)                 # must never rise
+        if last - loss < 1e-9 * max(loss, 1e-12): break
+        last = loss
+        for j in range(k): m = a == j; C[j] = X[m].mean(0) if m.any() else X[D.min(1).argmax()]                           # empty cluster: take the farthest
+    return a, loss
+rng = np.random.default_rng(0); X = np.vstack([rng.normal(c, .5, (100, 2)) for c in ((0, 0), (5, 0), (0, 5), (5, 5))])
+print("losses of five starts:", [round(float(kmeans(X, 4, np.random.default_rng(s))[1]), 1) for s in range(5)])
+```
+
+Even with careful starts, one of the five got stuck. So run it several times and keep the smallest loss. (If all points are equal, `d.sum()` is 0: say it.)
+
+| Formula | Naive | Stable |
+| ln(1 + eˣ) | overflow | `np.logaddexp(0, x)` |
+| BCE | log(0) | From logits: max(z, 0) − zy + ln(1 + e^{−∣z∣}) |
+| Softmax | overflow | Subtract the maximum |
+| Variance | Σx² − n·x̄² | Welford |
+| Linear regression | inv(XᵀX) | `lstsq`, or Cholesky + ridge |
+
+**AUC in O(n log n)**: (sum of the ranks of the positives − n₊(n₊ + 1)/2)/(n₊n₋), *mean ranks for ties*.
+
+**Tree split in O(n log n)** for each feature: sort once, running sums of the classes, no cut between equal values.
+
+**PCA**: centre, SVD, sign is arbitrary: compare up to the sign in tests. **Naive Bayes**: sums of logs + smoothing. **Backprop**: check with central differences in float64.
+
+**Follow-ups**: “And with 100 million rows?” (mini-batches, streaming, sketches). “On a GPU?” “If the data doesn't fit?”
+
+# 6
+== start | A Network by Hand
+“Write one training step for a small network.” Sounds hard, but it's always the same four sentences:
+
+: Forward | Input times weights, bend, times weights: a guess
+: Compare | How far off is it?
+: Backward | Who's how much to blame? From the end to the front
+: Correct | Each weight a small step
+
+```run One neuron learns “or”. Then try “and”: only y changes
+import numpy as np
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]]); y = np.array([0, 1, 1, 1])
+w, b = np.zeros(2), 0.0
+for step in range(2000):
+    guess = 1 / (1 + np.exp(-(X @ w + b)))        # forward
+    error = guess - y                              # compare
+    w -= 0.5 * X.T @ error / 4                     # backward and correct
+    b -= 0.5 * error.mean()
+print(guess.round(2))
+```
+
+The shape trick gets you through: the slope for `w` must look like `w`. X is 4 × 2, the error 4: so only `X.T @ error` gives 2.
+
+| They like to ask | Short answer |
+| Why does one neuron fail at “either–or”? | One straight line can't separate it |
+| Why not start with all zeros in a deep net? | All neurons would learn the same |
+| What does softmax do? | Points → chances that add up to 1 |
+
+@ Forward pass | Computing the output from the input. | From question to guess.
+@ Backward pass | Computing the gradients from the output back. | From mistake to culprits.
+
+? W is 10 × 3. What shape does its slope have?
+* 10 × 3
+- 3 × 10
+- 10 × 10
+= Always the same as the weight itself.
+
+== deep | Layers They Ask For
+Asked most often: attention with a mask, LayerNorm/BatchNorm, dropout (inverted), embedding with its gradient, convolution, Adam, cross-entropy from logits, a KV cache, LoRA, beam search, NMS.
+
+```run Attention with padding and causal mask, and four tests that prove it
+import numpy as np
+def softmax(s): e = np.exp(s - s.max(-1, keepdims=True)); return e / e.sum(-1, keepdims=True)
+def attention(q, k, v, pad=None, causal=False):
+    """q (B,Tq,d), k and v (B,Tk,d), pad (B,Tk): True = real token"""
+    s = q @ k.transpose(0, 2, 1) / q.shape[-1] ** .5; ok = np.ones(s.shape, bool)
+    if causal: ok &= np.tril(np.ones(s.shape[-2:], bool))
+    if pad is not None: ok &= pad[:, None, :]
+    return softmax(np.where(ok, s, -1e30)) @ v, ok
+rng = np.random.default_rng(0); x = rng.normal(size=(2, 5, 8)); pad = np.array([[1, 1, 1, 0, 0], [1] * 5], bool)
+out, _ = attention(x, x, x, pad, True); y = x.copy(); y[0, 3:] = 99; z = x.copy(); z[:, 4] = 7
+print("padding can't be seen:", np.allclose(attention(y, y, y, pad, True)[0][0, :3], out[0, :3]))
+print("the future can't be seen:", np.allclose(attention(z, z, z, pad, True)[0][:, :4], out[:, :4]))
+print("one alone = in the batch:", np.allclose(attention(x[:1, :3], x[:1, :3], x[:1, :3], None, True)[0], out[:1, :3]))
+print("uniform if all keys equal:", np.allclose(attention(x, np.ones_like(x), x)[0], x.mean(1, keepdims=True)))
+```
+
+| Trap | |
+| A row completely masked | −∞ everywhere → NaN; hence −1e30, or handle it |
+| BatchNorm | Running variance unbiased; test mode; momentum the other way round in papers |
+| LayerNorm | Over the *last* dimension, for each token |
+| Dropout | Divide by 1 − p while training |
+| Embedding gradient | `np.add.at`, not `+=` (double indices!) |
+| Adam | Correction with t beginning at 1; ε outside the root |
+
+**Beam search**: sum of log-probabilities ÷ length^α, finished beams kept apart, stop as soon as no running one can win any more.
+
+**Reasoning about cost**: parameters, FLOPs, memory of activations, without being asked. **Einsum** for clarity, then say which matmul it is.
+
+# 7
+== start | Something's Wrong in This Code
+A new kind of round: you get 60 lines that train a model, and it doesn't learn. Find the mistakes! This is closer to real work than any puzzle.
+
+The usual suspects, by frequency:
+
+| Mistake | Sign |
+| `optimizer.zero_grad()` missing | Slopes pile up, loss jumps |
+| Softmax used twice | Learns, but slowly and badly |
+| Labels shifted or mixed | Loss stays at guessing level |
+| Forgot `model.eval()` | Test results differ each time |
+| Rate 100 times too large | NaN |
+| Test data used in preparing | Too good to be true |
+
+```diagram Like a doctor: first the quick tests.
+(It doesn't learn) -> {Can it learn 10 examples by heart?}
+{Can it learn 10 examples by heart?} -> (Bug in model, loss or labels) : no
+{Can it learn 10 examples by heart?} -> {Is the first loss right?} : yes
+{Is the first loss right?} -> (Bug in start values or labels) : no
+{Is the first loss right?} -> (Look at data, rate, regularisation) : yes
+```
+
+What must the *first* loss be? With 10 classes and no knowledge: ln 10 = 2.3. If you see 8, something's wrong before you've begun.
+
+! Don't rewrite everything. Find *one* mistake, prove it, repair it, test again. Say aloud what you suspect.
+
+? Loss starts at 2.3 (10 classes) and stays there for ever. What do you suspect first?
+* The labels don't belong to the inputs, or nothing is updated
+- The model is too good
+- Too much data
+= 2.3 is pure guessing.
+
+== deep | A Systematic Procedure and Subtle Bugs
+**Bisect the pipeline**: data → batch → forward → loss → gradients → step. After each stage, a check with a known result.
+
+```run Which bug has which fingerprint? The same net, five ways to break it
+import numpy as np
+def train(bug, steps=300):
+    rng = np.random.default_rng(0); X = rng.normal(size=(400, 10)); y = (X[:, :5] @ rng.normal(size=(5, 4))).argmax(1); W1, W2 = rng.normal(0, .3, (10, 32)), rng.normal(0, .3 if bug != "init" else 6, (32, 4)); hist = []; G = [0, 0]
+    if bug == "labels": y = rng.permutation(y)
+    for _ in range(steps):
+        i = rng.integers(0, 400, 64); h = np.maximum(X[i] @ W1, 0); z = h @ W2; s = lambda v: np.exp(v - v.max(1, keepdims=True)) / np.exp(v - v.max(1, keepdims=True)).sum(1, keepdims=True); p = s(z); q = s(p) if bug == "softmax twice" else p
+        hist.append(-np.log(q[np.arange(64), y[i]] + 1e-12).mean()); e = q.copy(); e[np.arange(64), y[i]] -= 1; e /= 64
+        if bug == "softmax twice": e = p * (e - (p * e).sum(1, keepdims=True))
+        g2 = h.T @ e; g1 = X[i].T @ ((e @ W2.T) * (h > 0)); G = [G[0] + g1, G[1] + g2] if bug == "no zero_grad" else [g1, g2]; W1 -= .5 * G[0]; W2 -= .5 * G[1]
+    return hist
+for bug in ("none", "init", "labels", "softmax twice", "no zero_grad"): h = train(bug); print(f"{bug:14} first {h[0]:5.2f}  after 20 {np.mean(h[15:25]):5.2f}  at the end {np.mean(h[-30:]):5.2f}")
+```
+
+(ln 4 = 1.39.) Learn these fingerprints by heart: they save the first ten minutes.
+
+| Subtle | How to find it |
+| (B, 1) − (B,) broadcasts to B × B | Print shapes; warnings as errors |
+| `view` in place of `transpose` | Overfits, doesn't generalise |
+| Scheduler before optimiser, or by epoch in place of step | Plot the rate |
+| Parameters in a plain Python list | `len(list(model.parameters()))` |
+| Mask upside down (True = keep or hide?) | Test: change the future |
+| Loss averaged over padding | Loss falls as sentences get shorter |
+| Same seed in every worker | Look at the augmented pictures |
+| `.detach()` at the wrong place | `p.grad is None`? |
+| Best checkpoint chosen on the test set | Read, don't run |
+
+**Method**: say a hypothesis, the *cheapest* test, the expected result, then run. After three failed ones go back to the last state that worked. Keep a list of changes.
+
+**AI assistants in the round**: allowed more and more often (ask!). Then judging is what's tested: explain why the suggestion is right, and find what's wrong with it.
+
+# 8
+== start | Small Tools Around a Language Model
+Companies that build with AI need the same little helpers again and again. That's exactly what they ask for:
+
+| Task | The point |
+| Count tokens, warn before the limit | Leave room for the answer |
+| Shorten a conversation | The system message always stays |
+| Cut a document | With overlap |
+| Work out costs | In and out have different prices |
+| Pull JSON out of an answer | Text around it |
+| Try again after an error | With growing pauses |
+
+```run Shorten a conversation. Never lose the system message
+def shorten(messages, limit, count=lambda m: len(m["content"].split())):
+    system, rest = messages[:1], messages[1:]
+    room = limit - sum(map(count, system))
+    kept = []
+    for m in reversed(rest):                 # the newest first
+        if count(m) > room: break
+        kept.append(m); room -= count(m)
+    return system + kept[::-1]
+
+talk = [{"role": "system", "content": "Be brief"}, {"role": "user", "content": "tell me a very long story please"}, {"role": "assistant", "content": "Once upon a time"}, {"role": "user", "content": "go on"}]
+print([m["content"] for m in shorten(talk, 9)])
+```
+
+Then come the questions behind it: what if the system message alone is too long? What if the newest message is too long? Say it *before* they ask.
+
+@ Context window | The maximum number of tokens a model can consider. | The size of its desk.
+@ Token budget | A planned share of the window for each part. | So much for the question, so much for the answer.
+
+? A model takes 8,000 tokens in all. Your prompt has 7,900. What goes wrong?
+* Only 100 are left for the answer: it breaks off
+- Nothing
+- The model gets faster
+= Question and answer share the desk.
+
+== deep | Robust Clients: Limits, Streams and Concurrency
+```run A rate limiter for requests AND tokens, tested without waiting (a clock of our own)
+class Bucket:
+    def __init__(self, per_minute, now): self.cap = self.level = per_minute; self.rate = per_minute / 60; self.at = now
+    def wait_for(self, n, now):
+        if n > self.cap: raise ValueError("larger than the bucket: can never pass")
+        self.level = min(self.cap, self.level + (now - self.at) * self.rate); self.at = now
+        return max(0.0, (n - self.level) / self.rate)
+    def take(self, n): self.level -= n
+class Limiter:
+    def __init__(self, rpm, tpm, now=0.0): self.b = [Bucket(rpm, now), Bucket(tpm, now)]
+    def admit(self, tokens, now):
+        """seconds to wait; 0 = go (and booked). Books both or none."""
+        w = max(b.wait_for(n, now) for b, n in zip(self.b, (1, tokens)))
+        if w == 0: [b.take(n) for b, n in zip(self.b, (1, tokens))]
+        return w
+lim, t, starts = Limiter(rpm=60, tpm=6000), 0.0, []
+for tokens in [3000, 3000, 3000, 100, 100]:
+    while (w := lim.admit(tokens, t)) > 0: t += w + 1e-9
+    starts.append(round(t, 1))
+print("start times:", starts)
+try: lim.admit(7000, t)
+except ValueError as e: print("7000 tokens:", e)
+```
+
+Passing the *clock* in makes it testable: a sign of experience.
+
+| Detail | Why |
+| Estimate before, correct with the real `usage` afterwards | Answer length unknown |
+| 429 and 5xx: retry with full jitter, respect `Retry-After` | 400 never |
+| Deadline, not only a number of tries | The user has long gone |
+| `asyncio.Semaphore` + `gather(return_exceptions=True)` | One error mustn't kill 99 others |
+| Idempotency key when tools have effects | |
+| Cancel on disconnect | Unread tokens cost as well |
+
+**Streams**: server-sent events: `data: …\n\n`, may be cut anywhere; buffer up to the blank line; tool arguments come as *pieces* of JSON; usage in the last event.
+
+**Caching**: key = hash(model, all parameters, messages, tools, version); not for temperature > 0 unless wished; single flight.
+
+**Trimming**: never separate a tool call from its result; fixed part first (prompt cache); summaries in place of dropping; count with the *right* tokenizer + overhead for each message.
+
+**Test**: a fake client with a script of answers (429, slow, broken JSON, cut stream). An interviewer notices at once if you begin with it.
+
+# 9
+== start | Build an Agent in 60 Minutes
+More and more companies ask: “Here's an empty editor. Build an assistant that can look up orders and calculate.” Not a trick question. They want to see whether you can finish something that *runs*.
+
+```diagram The whole secret is a loop.
+(Question) -> [Model: what do I do?] -> {Tool or answer?}
+{Tool or answer?} -> Use the tool -> [Model: what do I do?] : tool
+{Tool or answer?} -> (Answer) : answer
+```
+
+| Minute | Do |
+| 0–5 | Ask back: which tools? What must never happen? |
+| 5–20 | The loop with *one* tool and a pretended model |
+| 20–35 | Second tool, errors, limit on steps |
+| 35–50 | Tests: works, tool fails, runs for ever |
+| 50–60 | Show it, and say what's missing |
+
+```run An agent in miniature. The “model” is pretended, the loop is real
+def look_up(order): return {"4711": "on its way"}.get(order, "not found")
+def model(history):                                   # later: a real one
+    if history[-1][0] == "user": return ("tool", "look_up", "4711")
+    return ("answer", f"Your order is {history[-1][1]}.")
+def run(question, max_steps=5):
+    history = [("user", question)]
+    for _ in range(max_steps):
+        kind, *rest = model(history)
+        if kind == "answer": return rest[0]
+        history.append(("tool", {"look_up": look_up}[rest[0]](rest[1])))
+    return "I couldn't finish it."
+print(run("Where is my order 4711?"))
+```
+
+A pretended model is clever, not cheating: you can test without internet and without cost, and it always does the same.
+
+? Why `max_steps`?
+* Without it the agent may run round for ever, and each round costs
+- For beauty
+- Because models are slow
+= One line that saves a lot of money.
+
+== deep | What Reviewers Score
+| Criterion | Weak | Strong |
+| Runs | “Nearly finished” | A small thing that runs by minute 20 |
+| Separation | Everything in one function | Model, tools, loop, policy behind small interfaces |
+| Errors | Crash | Error goes back to the model as an observation; retry limited |
+| Safety | All tools free | Approval for effects, arguments validated, least rights |
+| Observability | print | Trace for each step with time and tokens |
+| Tests | None | Scripted model; at least one bad case |
+| Talk | Silent | Trade-offs, open points |
+
+```run The core with validation, errors as observations, approval and a loop detector
+import json
+class Tool:
+    def __init__(self, fn, schema, effect=False): self.fn, self.schema, self.effect = fn, schema, effect
+def call(tools, name, args, approve):
+    if name not in tools: return f"error: no tool “{name}”, choose from {sorted(tools)}"
+    t = tools[name]; bad = [k for k, typ in t.schema.items() if not isinstance(args.get(k), typ)] + [k for k in args if k not in t.schema]
+    if bad: return f"error: wrong arguments {bad}"
+    if t.effect and not approve(name, args): return "error: a person said no"
+    try: return json.dumps(t.fn(**args))
+    except Exception as e: return f"error: {type(e).__name__}: {e}"
+def agent(model, tools, question, approve=lambda n, a: False, steps=6):
+    log, seen = [("user", question)], {}
+    for i in range(steps):
+        act = model(log)
+        if "answer" in act: return act["answer"], log
+        key = json.dumps(act, sort_keys=True); seen[key] = seen.get(key, 0) + 1
+        log.append(("tool", "error: you've already tried exactly that twice" if seen[key] > 2 else call(tools, act["tool"], act["args"], approve)))
+    return "stopped: step limit", log
+tools = {"price": Tool(lambda item: {"tea": 40}[item], {"item": str}), "refund": Tool(lambda amount: "done", {"amount": int}, effect=True)}
+script = iter([{"tool": "price", "args": {"item": 5}}, {"tool": "price", "args": {"item": "milk"}}, {"tool": "refund", "args": {"amount": 40}}, {"answer": "I can't refund that myself."}])
+answer, log = agent(lambda log: next(script), tools, "Refund my tea")
+print(answer); [print(" ", r, "->", t) for r, t in log]
+```
+
+**Then they add on**: parallel tool calls; memory over several sessions; streaming; a second agent (first ask: what for?); evaluation (20 tasks, pass^3); costs; injection through a tool result.
+
+**Say what you'd leave out**: no framework if 60 lines are enough; no vector store for 20 documents; no second agent without a measured reason.
+
+**Walkthrough**: 5 minutes, first the demo, then the picture, one decision with an alternative, one known weakness.
+
+# 10
+== start | The Interview Itself
+You can know everything and still fail, for a simple reason: they can't see into your head. So *talk*.
+
+: Repeat the task | “So I should … Is that right?”
+: An example by hand | Small, on paper
+: Say the simple solution | “I could try all pairs, that'd be n².”
+: Improve | “With a dictionary it's n.”
+: Write | Clear names, small functions
+: Test | Empty, one element, double ones
+: Sum up | “O(n) time, O(n) memory. If memory were short, I'd …”
+
+| If you… | Then |
+| get stuck | Say *where*: “I don't yet know how to deal with doubles” |
+| notice a mistake | “Ah, that's wrong, since…”: that's a plus! |
+| get a hint | Take it, say thanks, go on |
+| don't know | “I don't know, but I'd find out like this” |
+
+### The week before
+Two problems a day *aloud*, with a clock. One mock interview with a friend. Three projects of which you know each detail. And sleep: whoever learns until 4 in the morning gives away more than he gains.
+
+@ Mock interview | A practice interview under realistic conditions. | The dress rehearsal.
+
+! Never pretend. Whoever says “I don't know” loses one question. Whoever bluffs loses the job.
+
+? What do most people forget after writing the code?
+* To go through it with an example
+- To thank
+- To save it
+= Half of all mistakes show up in the first example.
+
+== deep | Signals, Levels and a Plan That Works
+What interviewers write down: problem solving, code quality, verification, communication, depth, *behaviour* (takes hints, admits mistakes). A silent right solution often scores lower than a well-explained one with a small gap.
+
+| Round (AI engineer, common pattern) | Prepare |
+| Online test, 60–90 min | Patterns, speed, Python output |
+| Machine coding, 60–120 min | Agent, RAG, rate limiter: running, with tests |
+| ML depth | Your own projects, why this metric, what failed |
+| System design | See that course |
+| Debugging/repo round | Read strangers' code, small correct change |
+| Behaviour | Six stories with a number at the end |
+
+**Spacing beats cramming**: repeat after 1, 3, 7, 21 days.
+
+```run Which plan leaves most in your head on the day of the interview?
+import math
+def recall(days, exam=30):
+    strength, last, r = 1.5, None, 0
+    for d in days:
+        if last is not None: r = math.exp(-(d - last) / strength); strength *= 1.4 + 1.6 * (1 - r)       # harder recall strengthens more
+        last = d
+    return math.exp(-(exam - last) / strength)
+for name, days in {"5 times on day 29": [29] * 5, "5 times on day 1": [1] * 5, "spread 1, 2, 5, 12, 26": [1, 2, 5, 12, 26]}.items():
+    print(f"{name:24} on day 30: {recall(days):.0%}, a month later: {recall(days, 60):.0%}")
+```
+
+A toy model of memory, but the direction (spacing effect) is one of the best-supported results of psychology.
+
+**Your project in two minutes**: problem → your part → a hard decision with the alternative → result with a number → what you'd do differently. Expect depth: “why chunk size 400?” “What happens with ten times the load?”
+
+**Ask them**: how do you evaluate models here? What broke last? What does success look like after six months?
+
+**After a refusal**: write down the questions the same evening, close the largest gap, apply anew after the waiting time. It's noise as well: with a real chance of 30% for each interview you need on average more than three, and with ten you have one with 97%.
+
+**Offers**: compare base, bonus, shares (and their conditions), bond clauses, learning. Get it in writing.

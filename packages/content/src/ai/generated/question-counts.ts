@@ -4,7 +4,7 @@ import type { AiCourseId } from "@witness/shared";
 export const QUESTION_COUNTS: Record<AiCourseId, number> = {
   ai_basics: 57,
   python_zero: 106,
-  dev_tools: 60,
+  dev_tools: 70,
   python_ml: 65,
   maths_ml: 72,
   stats_ml: 72,
@@ -28,6 +28,6 @@ export const QUESTION_COUNTS: Record<AiCourseId, number> = {
   ai_safety: 70,
   cloud_devops: 70,
   dl_ops: 70,
-  ai_pm: 60,
-  ai_coding: 60,
+  ai_pm: 70,
+  ai_coding: 70,
 };

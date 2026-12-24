@@ -1,0 +1,661 @@
+# 1
+== start | Talking to Your Computer by Typing
+Up to now you've been pointing at things with the mouse. In the **terminal** you write what you want. At first it feels like a step back. After a week you'll be quicker than with any mouse.
+
+| You want | You type | |
+| Where am I? | `pwd` | print working directory |
+| What's here? | `ls` | list |
+| Go into the folder “project” | `cd project` | change directory |
+| Go one up | `cd ..` | |
+| Make a folder | `mkdir photos` | make directory |
+| Look into a file | `cat notes.txt` | |
+| Copy, move | `cp a b`, `mv a b` | |
+| Run Python | `python hello.py` | |
+
+```diagram Folders are a tree. You're always sitting on one branch.
+[/] -> [home] -> [asha] -> [project] -> (hello.py)
+[asha] -> [photos] -> (goa.jpg)
+```
+
+Two tricks that save hours: the **Tab** key completes names, and the **↑** key brings back the last command.
+
+@ Terminal | A window in which you type commands. | A chat with your computer.
+@ Path | The location of a file. | Its address: `/home/asha/project/hello.py`
+
+! `rm` deletes for ever, without a bin. Look with `ls` first at what you're about to delete.
+
+? “No such file or directory”. What do you check first?
+* Where you are (`pwd`) and what's there (`ls`)
+- The internet
+- Whether the computer is broken
+= Nearly always you're sitting on another branch.
+
+== deep | Streams, Expansion and Composing Tools
+Each program has three streams: 0 in, 1 out, 2 errors. `>` diverts 1, `2>&1` sends 2 where 1 goes (order matters: `>f 2>&1`, not the other way round). A pipe joins processes that run *at the same time*; if the reader ends, the writer gets SIGPIPE.
+
+**The shell expands first**, then calls: variables, `$(…)`, wildcards. So `rm $dir/*` with an empty `dir` becomes `rm /*`. Always quote `"$dir"`, and use `${dir:?}`.
+
+```run What the shell does with your line before any program sees it
+import glob, os, shlex
+os.makedirs("t", exist_ok=True)
+for n in ("a.txt", "b.txt", "my file.txt"): open(f"t/{n}", "w").close()
+def expand(line, env):
+    out = []
+    for word in shlex.split(line, posix=False):
+        quoted = word[0] in "\"'"; word = word.strip("\"'")
+        for k, v in env.items(): word = word.replace("$" + k, v)
+        for part in ([word] if quoted else word.split() or [""]): out += sorted(glob.glob(part)) or [part] if "*" in part and not quoted else [part]
+    return out
+env = {"name": "t/my file.txt"}
+print(expand("cat $name", env)); print(expand('cat "$name"', env)); print(expand("cat t/*.txt", env)); print(expand('cat "t/*.txt"', env))
+```
+
+```text Lines worth knowing by heart
+sort | uniq -c | sort -rn | head                  # most frequent lines
+find . -name "*.py" -print0 | xargs -0 wc -l      # safe with spaces in names
+grep -rn "TODO" --include="*.py"                  # search code (or rg)
+diff <(cmd1) <(cmd2)                              # compare two outputs
+python train.py | tee log.txt                     # show and save
+jq '.items[].name' answer.json                    # take JSON apart
+```
+
+**Scripts**: `set -euo pipefail`; from about 30 lines on or with data structures better Python. **Environment**: `export` passes on to children only; that's why a script can't change *your* directory.
+
+**History**: Ctrl+R searches. **tmux** keeps programs running when the connection breaks.
+
+# 2
+== start | One Toolbox for Each Project
+Project A needs version 1 of a library, project B version 2. On one shelf there's room for only one. So each project gets a toolbox *of its own*: a **virtual environment**.
+
+```text Four lines at the beginning of each project
+python -m venv .venv            # make the box
+source .venv/bin/activate       # open it (Windows: .venv\Scripts\activate)
+pip install numpy pandas        # put tools in
+pip freeze > requirements.txt   # write a packing list
+```
+
+Your friend then needs only the list: `pip install -r requirements.txt`, and he has exactly the same.
+
+| Sign | Meaning |
+| `(.venv)` at the beginning of the line | The box is open |
+| `ModuleNotFoundError` | The tool isn't in *this* box |
+
+The most frequent beginner's trouble: “I *have* installed it!” Yes, but in another box. Check with `which python`.
+
+@ Virtual environment | An isolated folder with its own Python packages. | A toolbox for each project.
+@ Package | A reusable library that can be installed. | A tool made by others.
+@ Dependency | A package that your code needs. | “Without this it won't run.”
+
+> There's a newer tool called **uv** that does the same many times faster: `uv venv`, `uv pip install`. If you're starting today, take it.
+
+? Does the folder `.venv` belong into Git?
+* No, only the list; everybody can build the box himself
+- Yes
+- Only on Mondays
+= It's large, and it only fits your computer.
+
+== deep | Resolution, Locking and Supply Chain
+Choosing versions that all constraints accept is **NP-complete** (3-SAT can be written as dependencies). Modern resolvers (PubGrub in uv) learn from conflicts and *explain* them.
+
+```run A tiny resolver: backtracking until everything fits
+index = {"app": {1: {"web": {1, 2}, "data": {2, 3}}}, "web": {1: {"core": {1}}, 2: {"core": {2}}}, "data": {2: {"core": {1, 2}}, 3: {"core": {3}}}, "core": {1: {}, 2: {}, 3: {}}}
+tries = 0
+def solve(need, chosen):
+    global tries
+    open_ = [p for p in need if p not in chosen]
+    if not open_: return chosen
+    p = open_[0]
+    for v in sorted(need[p], reverse=True):                                    # the newest first
+        tries += 1; new = {k: set(s) for k, s in need.items()}
+        for dep, ok in index[p].get(v, {}).items(): new[dep] = new.get(dep, set(index[dep])) & ok
+        if all(new.values()) and all(chosen.get(k, next(iter(s))) in s for k, s in new.items() if k in chosen) and v in index[p]:
+            if (r := solve(new, {**chosen, p: v})): return r
+print(solve({"app": {1}}, {}), "after", tries, "tries")
+```
+
+| File | For |
+| `pyproject.toml` | What I need, loosely (`numpy>=2`) |
+| Lock file (`uv.lock`, `pylock.toml`) | Exact versions + hashes, all platforms |
+
+Libraries: loose bounds. Applications: lock.
+
+**Wheels** are ready built, `sdist` runs code when installing. **ABI**: “undefined symbol” or “numpy.dtype size changed” = compiled against another version.
+
+**Attacks**: typing mistakes (`reqeusts`), names invented by LLMs and then registered by attackers (*slopsquatting*), taken-over maintainers. Help: hashes, a delay of some days for fresh versions (`exclude-newer`), private index with priority (dependency confusion), scans with `pip-audit`.
+
+**CUDA wheels** of PyTorch come from an index of their own; the version is in the suffix (`+cu128`). System libraries (libc, ffmpeg) are outside of pip: container, or conda/pixi.
+
+# 3
+== start | The Notebook and the Finished Text
+In a **notebook** you try out: a few lines, see the result, change, again. Pictures and notes in between. A **script** is a file that runs from top to bottom, without you.
+
+| | Notebook (.ipynb) | Script (.py) |
+| Like | A laboratory book | A finished recipe |
+| Good for | Trying, showing, learning | Running each night, sharing, testing |
+| Danger | The order gets mixed up | You see less in between |
+
+### The trap in the notebook
+```text You ran the cells in this order: 1, 2, 2, 3
+[1]  price = 100
+[2]  price = price * 2
+[3]  print(price)          → shows 400
+```
+
+You ran cell 2 twice, so the price is 400. Someone else runs from top to bottom and gets 200. Both have the *same* notebook!
+
+> The most important button: **“Restart and run all”**. Only if it works then does it work.
+
+@ Notebook | A document that mixes code, results and text in cells. | A laboratory book.
+@ Kernel | The running Python process behind a notebook. | The memory: it knows everything that has been run, even deleted cells.
+
+? You delete the cell `x = 5`. What does `print(x)` do now?
+* Shows 5: the memory still knows it
+- An error
+- Shows nothing
+= Only after a restart does the mistake show.
+
+== deep | Hidden State, Diffs and the Way to Production
+A large study of notebooks on GitHub (Pimentel et al., 2019): only about a quarter ran through without errors, about 4% gave the same results. Causes: order, missing dependencies, missing data.
+
+```run Find hidden state: which cells use names that no earlier cell defines?
+import ast, builtins
+cells = ["import numpy as np\nx = np.ones(3)", "y = x * scale", "scale = 2", "def f(a):\n    return a + offset\nprint(f(y))"]
+known = set(dir(builtins))
+for i, code in enumerate(cells, 1):
+    tree = ast.parse(code); made = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
+    made |= {(a.asname or a.name).split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names} | {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    print(i, "missing:", sorted(used - known - made) or "–"); known |= made
+```
+
+| Trouble | Tool |
+| Diffs full of JSON and pictures | `nbstripout`, jupytext (pair with .py), nbdime |
+| Order | marimo: cells as a graph, runs what depends on it, stored as .py |
+| Parameters, nightly runs | papermill |
+| Long functions | Into a module + `%autoreload 2` |
+| Rights, secrets in outputs | Clear outputs before the commit |
+
+**A way that works**: explore in the notebook → functions into `src/` with tests → notebook only imports and shows → script or pipeline for running. The notebook stays as a *report*.
+
+**Memory**: `Out[…]` holds on to every shown result; big frames never get freed. **Reproducible head**: versions, seed, data hash, date in the first cell.
+
+# 4
+== start | Undo, as Often as You Like
+You know `report_final_v3_really_final.docx`. **Git** ends that. It remembers each state that you want to keep, with a note why. You can go back at any time.
+
+```diagram Three places. Wandering through them is the whole of Git.
+[Your folder] -> [Basket] : git add
+[Basket] -> [[History]] : git commit
+[[History]] -> [Your folder] : git restore
+```
+
+| Command | Says |
+| `git status` | What's changed? (Type it often!) |
+| `git add file.py` | Put this into the basket |
+| `git commit -m "Fix rounding"` | Keep the basket, with a note |
+| `git log --oneline` | What have I done so far? |
+| `git diff` | What exactly is different? |
+
+Why a basket? You've repaired a bug *and* begun something new. With the basket you only pack the repair, and save the rest later.
+
+@ Commit | A saved state of the project with a message. | A photo with a caption.
+@ Repository | A project folder with its complete history. | The photo album.
+
+> A good note says *why*: “Round up, since the bank does so”, not “changes”.
+
+! Never commit passwords. The album forgets nothing, even if you take the photo out later.
+
+? You've destroyed a file, but the last commit was good. What helps?
+* `git restore file.py`
+- Crying
+- Installing Git again
+= That's exactly what the album is for.
+
+== deep | Objects, Reachability and Rescue
+Git is a content-addressed store: **blob** (content), **tree** (names → hashes), **commit** (tree + parents + message). A branch is a file with a hash. All else follows.
+
+```run Build Git's blob hash yourself, and see why equal files cost nothing
+import hashlib, zlib
+def blob(data): return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+print(blob(b"hello\n"), "= what `git hash-object` says")
+def tree(entries): body = b"".join(b"100644 " + n.encode() + b"\0" + bytes.fromhex(h) for n, h in sorted(entries.items())); return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
+v1 = {"a.txt": blob(b"hello\n"), "b.txt": blob(b"hello\n")}; v2 = {**v1, "b.txt": blob(b"hallo\n")}
+print("two equal files, stored objects:", len(set(v1.values())), "| tree changes:", tree(v1)[:7], "->", tree(v2)[:7])
+```
+
+| Situation | Rescue |
+| Bad `reset --hard`, deleted branch | `git reflog`, then `git branch rescue <hash>` |
+| Wrong message, forgotten file | `git commit --amend` (only if not pushed) |
+| Undo something published | `git revert`: a new commit |
+| Which commit broke it? | `git bisect run pytest` |
+| Half of the changes in a file | `git add -p` |
+| Secret committed | Change the secret *first*; then `git filter-repo` |
+
+Never committed = not in the reflog: only what was added once can be found (`git fsck --lost-found`).
+
+**Large files** bloat each clone for ever: LFS, or DVC; `.gitignore` from the first day. **Merge or rebase?** Merge keeps what happened, rebase tells it more clearly; never rebase what others already have. **Small commits** that each work make bisect and review possible.
+
+# 5
+== start | Working on the Same Book
+Four friends write one book. If all scribble in the same copy, there's chaos. So everybody takes his own copy, writes his chapter, and *asks* whether it may go into the book.
+
+```diagram The way of a change.
+[main: the book] -> [Your branch] : git switch -c new-chapter
+[Your branch] -> [Pull request] : git push
+[Pull request] -> {Friend reads it: fine?}
+{Friend reads it: fine?} -> [main: the book] : yes, merge
+{Friend reads it: fine?} -> [Your branch] : change something, please
+```
+
+**GitHub** is the place on the internet where the book lies.
+
+| Word | Means |
+| Branch | Your own copy to try things in |
+| Push / pull | Upload / fetch |
+| Pull request | “Please have a look, may this go in?” |
+| Conflict | Two changed the same line |
+
+### A conflict isn't an accident
+```text Git asks you, since it can't know
+<<<<<<< main
+price = 100
+=======
+price = 120
+>>>>>>> new-prices
+```
+Choose the right line, take out the signs, save, done.
+
+@ Code review | Others read a change before it is merged. | Four eyes see more.
+
+> Your GitHub profile is your best application. Three small finished projects with a good README count more than thirty begun ones.
+
+? You want to change something in `main`. How do you do that?
+* A branch, then a pull request
+- Directly in main
+- By e-mail
+= So nobody breaks everybody's book.
+
+== deep | Merge Theory, Review and Trunk-Based Work
+**Three-way merge** compares both sides with the *common ancestor*: changed on one side only → take it; on both, differently → conflict. Several common ancestors (criss-cross) are first merged themselves (*ort* strategy).
+
+```run A three-way merge by lines. And a merge without a conflict that's wrong all the same
+def merge(base, a, b):
+    out = []
+    for o, x, y in zip(base, a, b): out.append(x if x == y or y == o else y if x == o else f"<<< {x} === {y} >>>")
+    return out
+base = ["def box(w, h): return f'{w} wide, {h} high'", "print(box(2, 3))", "", "tax = 5"]
+asha = ["def box(h, w): return f'{w} wide, {h} high'", "print(box(3, 2))", "", "tax = 12"]            # swaps the arguments, everywhere she sees them
+ravi = ["def box(w, h): return f'{w} wide, {h} high'", "print(box(2, 3))", "print(box(4, 5))", "tax = 5"]      # adds a call in the old order
+both = merge(base, asha, ravi); print("conflicts:", sum(l.startswith("<<<") for l in both))
+exec("\n".join(both))                                                    # Ravi wanted “4 wide, 5 high”
+print("the same line on both sides:", merge(["tax = 5"], ["tax = 12"], ["tax = 18"])[0])
+```
+
+So: **merge queue**: test the result of merging, not only the branch.
+
+| Practice | Evidence and reason |
+| Small pull requests (< ~200 lines) | Reviewers find clearly less above that |
+| Review within a day | Waiting is the largest part of lead time |
+| Branches that live < 2 days, flags in place of long branches | Fewer conflicts |
+| Squash or tidy history, one convention | Changelogs, bisect |
+| CODEOWNERS, protected main, signed commits | Security |
+
+**Good review**: first the idea, then correctness, tests, readability; style is the robot's job. Ask rather than order; say what's optional (“nit:”); praise something.
+
+**AI-written code**: whoever submits it answers for it. Look for: tests that only repeat the implementation, invented functions, code copied in place of used, silent `except`.
+
+**Open source as a way in**: “good first issue”, read CONTRIBUTING, reproduce the bug, ask in the issue, *small* change, patience. One accepted pull request in a well-known project is worth more than a certificate.
+
+# 6
+== start | How Computers Order Tea
+Web browsers and servers talk like a guest and a waiter: one **asks**, the other **answers**.
+
+```text The guest asks                         The waiter answers
+GET /tea?sort=price HTTP/1.1            HTTP/1.1 200 OK
+Host: shop.example                      Content-Type: application/json
+
+                                        {"name": "Assam", "price": 120}
+```
+
+| Verb | Means |
+| GET | Give me |
+| POST | Here's something new |
+| PUT / PATCH | Change it |
+| DELETE | Away with it |
+
+| Number | Means | In the café |
+| 200 | OK | “Here you are!” |
+| 201 | Created | “Order noted” |
+| 400 | You asked wrongly | “I don't understand” |
+| 401 / 403 | Who are you? / Not allowed | “Members only” |
+| 404 | Not there | “We don't have that” |
+| 429 | Too fast | “One after the other!” |
+| 500 | I made a mistake | “I dropped the tray” |
+
+A simple rule: 4… = *your* mistake, 5… = *theirs*.
+
+The answer usually comes as **JSON**: names and values, in curly brackets. It looks almost like a Python dictionary, and one line turns it into one.
+
+@ HTTP | The protocol for requests and responses on the web. | The rules for guest and waiter.
+@ API | An interface through which programs use each other. | The menu: what can be ordered, and how.
+
+? You get 401. What's probably missing?
+* Your key or login
+- The internet
+- The page
+= The waiter doesn't know who you are.
+
+== deep | Semantics, Caching and Layers
+| | Safe | Idempotent | Consequence |
+| GET, HEAD | ✓ | ✓ | Cache, repeat, prefetch |
+| PUT, DELETE | – | ✓ | May be repeated |
+| POST, PATCH | – | – | Needs an `Idempotency-Key` |
+
+**What a request costs**: DNS (0–1 round trip) + TCP (1) + TLS 1.3 (1) + request (1). Reusing the connection saves the first three; HTTP/3 (QUIC) joins TCP and TLS and removes head-of-line blocking.
+
+```run Mumbai to Virginia, 20 small requests: what does keeping the line open bring?
+rtt, server = .19, .03
+new_each = 20 * (3 * rtt + rtt + server); one_line = 3 * rtt + 20 * (rtt + server); at_once = 3 * rtt + rtt + server; near = 3 * .01 + .01 + server
+for name, t in (("a new connection each time", new_each), ("one connection, in turn", one_line), ("one connection, all at once (HTTP/2)", at_once), ("the same from a server in Mumbai", near)): print(f"{name:38} {t:5.2f} s")
+```
+
+**Caching**: `Cache-Control: max-age=…, stale-while-revalidate`, validation by `ETag`/`If-None-Match` → 304. `private` for personal things, or the CDN shows Asha's page to Ravi (`Vary`, too).
+
+**CORS** protects *users* in the browser, not your server: curl ignores it. **Cookies**: `HttpOnly; Secure; SameSite=Lax`.
+
+**Designing**: nouns in the path, paging by cursor, errors in one form (RFC 9457 problem+json), versioning without breaking, limits in headers. **Streaming**: server-sent events (one way, simple; LLM answers), WebSocket (both ways).
+
+**JSON traps**: large integers beyond 2⁵³, no dates, no NaN, double keys. **Debug**: `curl -v`, the Network tab, `curl -w "%{time_starttransfer}"`.
+
+# 7
+== start | Python Fetches Something From the Net
+With five lines your program can ask for the weather, exchange rates or an AI. You need the library `requests`.
+
+```text Ask a public service (needs the internet)
+import requests
+answer = requests.get("https://api.example.com/weather", params={"city": "Pune"}, timeout=10)
+answer.raise_for_status()          # stop if it's 4xx or 5xx
+data = answer.json()               # JSON → dictionary
+print(data["temperature"])
+```
+
+| Line | Why |
+| `params` | Builds the address neatly, with spaces and नमस्ते |
+| `timeout=10` | Or it may wait for ever |
+| `raise_for_status()` | Or you go on calculating with an error page |
+
+### Where does the key go?
+Most services want an **API key**: your membership card. Never write it into the code! Put it into the environment, and fetch it from there:
+
+```text In the terminal, then in Python
+export WEATHER_KEY="your-key-here"
+key = os.environ["WEATHER_KEY"]
+```
+
+```run Practise taking apart a nested answer. How do you get the evening's rain?
+import json
+text = '{"city": "Pune", "days": [{"date": "2026-12-25", "parts": {"morning": {"rain": 0}, "evening": {"rain": 4}}}]}'
+data = json.loads(text)
+print(data["city"], len(data["days"]))
+print(data["days"][0]["parts"]["evening"]["rain"], "mm")
+```
+
+@ API key | A secret that identifies the caller. | Your membership card.
+
+? The program hangs for ten minutes without a message. What did you forget?
+* The timeout
+- The key
+- A semicolon
+= Without it, it waits until the end of days.
+
+== deep | Clients That Survive Reality
+```run Retry properly: what to repeat, how long to wait, when to give up
+import random
+class Clock:
+    t = 0.0
+    def sleep(self, s): self.t += s
+def fetch(send, clock, deadline=20, base=.5, cap=8, rng=random.Random(0)):
+    k = 0
+    while True:
+        status, after = send(clock)
+        if status < 400: return status, k
+        if status not in (408, 429, 500, 502, 503, 504): return f"{status}: no use repeating", k
+        pause = after if after is not None else rng.uniform(0, min(cap, base * 2 ** k)); k += 1
+        if clock.t + pause > deadline: return f"{status}: gave up after {clock.t:.1f} s", k
+        clock.sleep(pause)
+def script(*steps): it = iter(steps); return lambda c: next(it, steps[-1])
+for name, s in {"short outage": script((503, None), (503, None), (200, None)), "too fast": script((429, 3), (200, None)), "wrong key": script((401, None)), "down for good": script((500, None))}.items():
+    c = Clock(); print(f"{name:14}", *fetch(s, c), f"| waited {c.t:.1f} s")
+```
+
+| Detail | |
+| `Session` | Keeps connections: 3–4 times quicker for many calls |
+| Two timeouts: connect 3 s, read 30 s | The read timeout is *between bytes*, not in total |
+| `httpx.AsyncClient` + semaphore | 100 at a time, limited |
+| Paging by generator | `yield from page["items"]` until no `next` |
+| Pydantic at the border | A changed answer breaks *there*, clearly |
+| Circuit breaker | After n failures don't even ask for 30 s |
+
+**Webhooks** (they call you): check the signature with `hmac.compare_digest` and a time stamp, answer 200 *at once*, work in a queue, expect doubles and wrong order.
+
+**Tests without a net**: `respx`/`responses`, or recorded answers (VCR), secrets removed. **Secrets**: environment or vault, never in logs or in the address (addresses are logged everywhere).
+
+**SSRF**: if users give the address, resolve it, forbid private ranges, check after *each* redirect.
+
+**Politeness when scraping**: terms, robots.txt, pauses, a name with contact, cache; better ask for an API.
+
+# 8
+== start | A Helper Who Checks Everything Again
+You change something and wonder: does everything else still work? Try it all by hand? Each time? Let **pytest** do that.
+
+```run A test is a small function with assert. Break discount and see who notices
+def discount(price, percent):
+    return price - price * percent / 100
+
+def test_normal(): assert discount(200, 10) == 180
+def test_nothing(): assert discount(200, 0) == 200
+def test_everything(): assert discount(200, 100) == 0
+
+for test in (test_normal, test_nothing, test_everything):          # pytest finds and runs these by itself
+    test(); print("ok ", test.__name__)
+```
+
+In real life you write the tests into `test_shop.py` and type `pytest`. It finds everything that begins with `test_`.
+
+```text What you see when something breaks
+    def test_normal(): assert discount(200, 10) == 180
+E   assert 190 == 180
+1 failed, 2 passed in 0.02s
+```
+
+What do you test? Three kinds: the **normal** case, the **edges** (0, empty, largest), and what **must not** work (a discount of 150%).
+
+> If you find a bug, *first* write a test that shows it. Then repair. Now it can never come back unnoticed.
+
+@ Unit test | A test of one small piece in isolation. | Try a single screw.
+@ Edge case | An unusual but possible input. | 0, empty, very large.
+
+? All tests are green. Is the program free of mistakes?
+* No, only free of those you've thought of
+- Yes
+- Yes, for ever
+= Tests show mistakes, not their absence.
+
+== deep | Fixtures, Properties and Test Value
+**Fixtures** give and tear down (`yield`); scope function → session. `tmp_path`, `monkeypatch`, `capsys`. **Parametrise** in place of loops: each case is reported by itself.
+
+**Properties** (Hypothesis): round trip decode(encode(x)) = x; invariants; comparison with a simple version; idempotence. The tool shrinks failing inputs.
+
+```run A property finds what five examples don't, and shrinks it
+import random
+def encode(s):                                            # run-length: "aaab" -> "3a1b"
+    out, i = "", 0
+    while i < len(s):
+        j = i
+        while j < len(s) and s[j] == s[i]: j += 1
+        out += f"{j - i}{s[i]}"; i = j
+    return out
+def decode(t):
+    out, n = "", ""
+    for c in t:
+        if c.isdigit(): n += c
+        else: out += c * int(n or 0); n = ""
+    return out
+assert all(decode(encode(s)) == s for s in ("", "a", "aaab", "abc", "zzzz"))                     # the examples: all fine
+rng = random.Random(0); bad = next(s for s in ("".join(rng.choices("ab1", k=rng.randint(0, 12))) for _ in range(1000)) if decode(encode(s)) != s)
+i = 0
+while i < len(bad):
+    t = bad[:i] + bad[i + 1:]
+    if decode(encode(t)) != t: bad, i = t, 0
+    else: i += 1
+print("smallest counterexample:", repr(bad), "->", encode(bad), "->", repr(decode(encode(bad))))
+```
+
+| Which double? | |
+| Stub/fake (in-memory store) | Prefer |
+| Mock with expected calls | Only at borders; ties the test to the inside |
+| Real thing in a container | Database, queue |
+
+**Coverage** finds what's *not* tested; 100% proves nothing. **Mutation testing** (mutmut) does better. **Pyramid**: many small, some for the joints, few through everything; for web apps often a “trophy” with more in the middle.
+
+**ML code**: shapes, gradients by differences, overfit a batch, saved = loaded, one = batch. **Chance**: fix the seed, or bounds from the standard error. **Snapshot tests**: only with small, readable outputs, or everybody clicks “update”.
+
+# 9
+== start | Finding Your Way in a Strange City
+On your first day at work you get 200,000 lines written by others. Nobody reads them all. You look for your way as in a strange city: first the map, then *one* street.
+
+: README | What is this? How does one start it?
+: Run it | See it moving
+: The folders | Where do they live: website, database, tests?
+: *One* path | “What happens when I click ‘Buy’?” Follow this one click
+: Tests | They show how things are used
+: Change something small | A text. Does it show up?
+
+```diagram Follow a click through the city.
+(Click “Buy”) -> [buy-button.tsx] -> [POST /orders] -> [orders.py: create()] -> [[orders table]]
+```
+
+| Tool | For |
+| Search in all files (Ctrl+Shift+F) | Where's this word? |
+| “Go to definition” (F12) | Where's this function made? |
+| “Find all references” | Who uses it? |
+| `git log -p file` | Why is it like this? |
+
+> Start with a word you can *see*: search for the text on the button. That's the front door.
+
+Write down as you go: “Orders are made in orders.py”. After a week you've a map that even the old hands haven't got.
+
+@ Codebase | All source code of a project. | The city.
+@ Entry point | The place where the program begins. | The railway station.
+
+? You don't understand a strange-looking line. What do you do before you delete it?
+* Look in Git at who wrote it, when and why
+- Delete it
+- Rewrite everything
+= There's often a story behind it.
+
+== deep | Reading Strategically
+Reading is testing hypotheses: predict, look, correct. Experts read by *plans* (“that's a cache”), not line by line.
+
+**Chesterton's fence**: don't take a fence away until you know why it's there. `git log -S"text"` finds the commit in which something came or went; `git blame -w -C` looks through moves.
+
+```run Where to look first? Files that change often AND are complex
+history = {"orders.py": (94, 620), "utils.py": (12, 900), "pay.py": (61, 480), "logo.svg": (2, 40), "config.py": (70, 60), "legacy.py": (1, 2400)}       # changes in a year, lines
+print("hotspots:", sorted(history, key=lambda f: -history[f][0] * history[f][1])[:3])
+commits = [{"orders.py", "pay.py"}, {"orders.py", "pay.py", "mail.py"}, {"orders.py", "config.py"}, {"pay.py", "orders.py"}, {"mail.py"}]
+from collections import Counter; from itertools import combinations
+print("change together:", Counter(p for c in commits for p in combinations(sorted(c), 2)).most_common(2))
+```
+
+`legacy.py` is ugly, but nobody touches it: leave it. *Changing together* shows hidden coupling that no import tells.
+
+| Technique | |
+| Debugger at the end point, read the stack upwards | Real way in place of guessed way |
+| Characterisation tests | Pin down what it does *today*, before you change |
+| Sketch of the data (tables, types) | Data structures tell more than code |
+| Sprout | Put new things into a new tested function, call it from the old one |
+| Log a request with an ID through all services | |
+
+**With an AI assistant**: let it draw the map (“where's payment decided? give files and lines”), and *check each reference*. Give it the test that must pass. Beware of confident stories about code that doesn't exist.
+
+**The first change**: small, in the style of the house, with a test. In interviews with a repository they watch: did you run it first, did you search, did you keep the change small?
+
+Read further: Feathers, *Working Effectively with Legacy Code*; Tornhill, *Your Code as a Crime Scene*.
+
+# 10
+== start | Your Own Counter on the Web
+You can now ask others. Now others shall ask *you*! A small service: someone sends a sentence, you send back the number of words.
+
+```text main.py, complete
+from fastapi import FastAPI
+app = FastAPI()
+
+@app.get("/count")
+def count(text: str):
+    return {"words": len(text.split())}
+```
+
+```text Start it, then try it
+uvicorn main:app --reload
+# in the browser: http://localhost:8000/count?text=I love tea
+{"words": 3}
+```
+
+```diagram What happens?
+(Browser) -> [localhost:8000/count] -> [Your function] -> (JSON back)
+```
+
+`@app.get("/count")` says: whoever asks for this address gets the answer of the function below. And at `/docs` there's a page where one can try everything, without a line from you.
+
+### How does it get to your friends?
+`localhost` is only your computer. Services such as Render or Hugging Face Spaces have a free level: connect your GitHub project, and a few minutes later you have an address that works everywhere.
+
+@ Server | A program that waits for requests and answers them. | The waiter.
+@ localhost | The own computer. | “At home”.
+@ Port | A number that tells programs on one computer apart. | The room number.
+
+? A friend opens your `localhost:8000` and sees nothing. Why?
+* localhost is *his* computer there
+- The internet is off
+- He needs FastAPI
+= Everybody has his own “at home”.
+
+== deep | From Toy to Service
+**What happens below**: uvicorn (ASGI) takes sockets, parses HTTP, calls the app as a coroutine. Write the smallest server once yourself:
+
+```run An HTTP server from the bare socket, and its first client
+import json, socket, threading
+from urllib.parse import parse_qs, urlsplit
+def handle(raw):
+    verb, target, _ = raw.split("\r\n")[0].split(" "); u = urlsplit(target)
+    if u.path != "/count": code, body = "404 Not Found", {"error": "no such page"}
+    elif verb != "GET": code, body = "405 Method Not Allowed", {"error": "only GET"}
+    elif not (t := parse_qs(u.query).get("text")): code, body = "422 Unprocessable", {"error": "text is missing"}
+    else: code, body = "200 OK", {"words": len(t[0].split())}
+    b = json.dumps(body).encode(); return f"HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {len(b)}\r\nConnection: close\r\n\r\n".encode() + b
+s = socket.create_server(("127.0.0.1", 0)); port = s.getsockname()[1]
+def serve(n):
+    for _ in range(n): c, _a = s.accept(); c.sendall(handle(c.recv(65536).decode())); c.close()
+threading.Thread(target=serve, args=(3,), daemon=True).start()
+for path in ("/count?text=I+love+tea", "/count", "/nothing"):
+    c = socket.create_connection(("127.0.0.1", port)); c.sendall(f"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n".encode()); a = b""
+    while p := c.recv(4096): a += p
+    print(path, "->", a.split(b"\r\n")[0].decode()[9:], a.split(b"\r\n\r\n")[1].decode())
+```
+
+(What's missing: long requests in several pieces, limits, timeouts, TLS. That's why one uses a finished one.)
+
+| Before strangers use it | |
+| Validation and size limits | Pydantic, body limit |
+| Login, rights for *each object* | “May Asha see order 17?” (IDOR) |
+| Rate limit by user | |
+| Errors without internals | Log with a request ID, short text outside |
+| `/health`, graceful end | |
+| Settings from the environment (12 factors) | |
+| Migrations, connection pool | |
+| CI, container, HTTPS, backups | |
+| Metrics: requests, errors, duration | |
+
+**Async or not?** `def` for blocking code (thread pool of 40), `async def` only with async libraries. **Workers** ≈ cores; global variables aren't shared: state belongs into Redis or the database.
+
+**Test** with `TestClient`, without a net. **Contract**: OpenAPI is made by itself: generate clients from it, check breaking changes in CI.
