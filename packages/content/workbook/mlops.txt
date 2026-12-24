@@ -1,3 +1,839 @@
+# 1
+== Lab: The same run twice
+You'll train the same model twice and get two scores, then make them equal.
+```run Give each of the three random places a seed. Which one alone isn't enough?
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+
+def run(seed=None):
+    X, y = make_classification(400, 8, n_informative=4, flip_y=0.2, random_state=1)
+    A, B, a, b = train_test_split(X, y, random_state=seed)
+    noise = np.random.default_rng(seed).normal(0, 0.3, A.shape)
+    model = RandomForestClassifier(30, random_state=seed).fit(A + noise, a)
+    return round(model.score(B, b), 3)
+print("without a seed:", [run() for _ in range(4)])
+print("with seed 7:   ", [run(7) for _ in range(4)])
+print("seeds 0 to 7:  ", [run(s) for s in range(8)])
+```
+1. Look at the last line. How much does luck move the score?
+2. A new setting improves the score by 0.01 with one seed. What do you do before you believe it?
+3. What besides the seed must be written down to repeat a run in a year?
+> Report the mean and the spread over several seeds, not your luckiest one.
+== Questions
+? What do you need to repeat a run?
+* Code version, data version, settings, packages and seed
+- Only the seed
+- Only the code
+= Each of them can change the result.
+? Two runs with the same seed differ slightly on a GPU. Is that a bug?
+* Not necessarily: some fast operations aren't exactly repeatable
+- Yes
+- Seeds don't work
+= There are switches for exact repeats, at the price of speed.
+? What's the least you should log for each run?
+* Settings, scores and versions
+- A screenshot
+- The best score only
+= A table of runs then answers questions weeks later.
+?? A colleague's result can't be repeated. How do you search for the reason?
++ Compare versions of code, data and packages | version, code, data, package, compare, commit
++ Then randomness and settings | seed, random, setting, order, split
+= I compare what goes in, one thing at a time: the commit, the fingerprint of the data, the packages and the settings. If all are equal, I look for randomness without a seed, such as the split or the order of files.
+# 2
+== Lab: Which data was it?
+You'll give a data set a fingerprint that notices one changed value and ignores the order.
+```run Swap two rows. Should the fingerprint change? Decide, and make it so.
+import hashlib
+import numpy as np
+
+rows = [(1, "Pune", 210), (2, "Kochi", 180), (3, "Pune", 260)]
+def fingerprint(rows):
+    return hashlib.sha256(repr(rows).encode()).hexdigest()[:10]
+print("first: ", fingerprint(rows))
+print("edited:", fingerprint([(1, "Pune", 211), *rows[1:]]))
+
+rng = np.random.default_rng(0)
+trained, now = rng.normal(200, 30, 2000), rng.normal(215, 40, 2000)
+edges = np.quantile(trained, np.linspace(0, 1, 11)); edges[[0, -1]] = -np.inf, np.inf
+a, b = np.histogram(trained, edges)[0] / 2000, np.histogram(now, edges)[0] / 2000
+print("PSI:", round(float(((b - a) * np.log(b / a)).sum()), 3), "(above 0.2 is usually called a clear shift)")
+```
+1. Two files with the same rows in another order: same data or not?
+2. The data has drifted. Does that always make the model worse?
+3. What would you keep for each version besides the fingerprint?
+> Never change a data set in place. Make a new version and say why.
+== Questions
+? DVC or lakeFS is used for…
+* Versions of large data beside the code
+- Faster training
+- Charts
+= Git holds the pointer, storage holds the data.
+? What's data leakage in a versioned split?
+* A row moves from training to test in a new version
+- A lost file
+- Too many versions
+= Decide by a hash of the id, so each row stays on its side.
+? Concept drift means…
+* The same input now has another right answer
+- The inputs look different
+- The disk is full
+= Think of what counts as spam: it changes.
+?? How do you keep a row on the same side of the split for ever?
++ Decide by a hash of its id | hash, id, key, customer
++ And not by chance or place in the file | random, order, position, not
+= Take a hash of a stable id, such as the customer number, and send, say, the lowest 20% to the test. New rows then find their side by themselves, and old ones never move.
+# 3
+== Lab: A model in a box with instructions
+A saved model alone is useless. You'll pack what its user needs, and check inputs at the door.
+```run Send the columns in another order. Then send one with text. Do both cases end well?
+import json
+
+model = {"weights": {"hours": 0.09, "heat": 0.04}, "start": -1.9}
+card = {"name": "spoilage", "version": "1.2.0", "columns": {"hours": [0, 48], "heat": [-5, 55]}, "trained_on": "deliveries-2026-05"}
+package = json.dumps({"model": model, "card": card})
+
+loaded = json.loads(package)
+def predict(row):
+    limits = loaded["card"]["columns"]
+    missing = [c for c in limits if c not in row]
+    if missing:
+        return {"error": f"missing: {missing}"}
+    odd = [c for c, (low, high) in limits.items() if not (isinstance(row[c], (int, float)) and low <= row[c] <= high)]
+    if odd:
+        return {"error": f"out of range: {odd}"}
+    m = loaded["model"]
+    return {"risk": round(m["start"] + sum(w * row[c] for c, w in m["weights"].items()), 3), "version": loaded["card"]["version"]}
+for row in ({"heat": 31, "hours": 20}, {"hours": 20}, {"hours": 20, "heat": 310}):
+    print(row, "->", predict(row))
+```
+1. Why does each answer carry the version?
+2. What belongs onto the card that isn't there yet?
+3. The model was trained with scaling. Where must the scaler be?
+> Ship the whole path from raw input to answer as one thing.
+== Questions
+? Why is loading a pickle from a stranger dangerous?
+* It can run any code while loading
+- It's slow
+- It's large
+= Prefer formats that hold only data, such as safetensors or ONNX.
+? A model was saved with another version of scikit-learn. What can happen?
+* It fails, or answers differently
+- Nothing ever
+- It gets faster
+= Pin the version in the package.
+? Batch or online: when is a nightly batch enough?
+* When the answers aren't needed at once
+- When users wait for it
+- Never
+= It's simpler and cheaper.
+?? What do you write on a model card?
++ What it's for and what not, and what it learned from | for, not for, purpose, data, trained, limits
++ How good it is, also for groups, and who's responsible | score, performance, group, contact, responsible, version
+= What it's meant for and what it must not be used for, which data it learned from, how well it does overall and for important groups, known weaknesses, the version, and who to ask.
+# 4
+== Lab: A model behind an address
+You'll write the core of an API: check, predict, answer, and count.
+```run Send 25 requests. What should number 21 get if the limit is 20 a minute?
+import json, time
+
+def model(rows):
+    time.sleep(0.002)
+    return [round(0.1 * r["hours"], 2) for r in rows]
+stats = {"requests": 0, "errors": 0, "ms": []}
+def post_predict(body):
+    start = time.perf_counter()
+    stats["requests"] += 1
+    try:
+        data = json.loads(body)
+        rows = data["rows"]
+        assert 1 <= len(rows) <= 100, "send 1 to 100 rows"
+        assert all(isinstance(r.get("hours"), (int, float)) for r in rows), "hours must be a number"
+        status, answer = 200, {"risk": model(rows)}
+    except (ValueError, KeyError, AssertionError) as problem:
+        stats["errors"] += 1
+        status, answer = 422, {"error": str(problem) or "bad request"}
+    stats["ms"].append((time.perf_counter() - start) * 1000)
+    return status, answer
+for body in ('{"rows": [{"hours": 3}, {"hours": 9}]}', '{"rows": []}', "oops", '{"rows": [{"hours": "3"}]}'):
+    print(*post_predict(body))
+print(stats["requests"], "requests,", stats["errors"], "errors, slowest", round(max(stats["ms"]), 1), "ms")
+```
+1. In FastAPI, a class with types would do most of these checks. Which ones?
+2. Where's the model loaded: once at the start, or in each request?
+3. Which two addresses would you add for the people who run it?
+> A 500 is your fault, a 422 is the caller's. Keep them apart.
+== Questions
+? Why not run a slow model inside an `async` function without care?
+* It blocks all other requests
+- It's not allowed
+- Async makes it wrong
+= Use a plain `def`, a thread pool or a separate worker.
+? What does `/health` tell the platform?
+* Whether this copy can take requests
+- How good the model is
+- The version of Python
+= A copy that isn't ready gets no traffic.
+? Which limit protects a model API first?
+* The size of the request
+- The colour of the docs
+- The number of files
+= One request with a million rows can stop everybody.
+?? One prediction takes 40 ms, and at noon people wait for seconds. What's happening and what do you do?
++ Requests queue up | queue, wait, many at once, more than, capacity
++ More copies, batches or caching | copies, workers, scale, batch, cache, instances
+= More requests arrive than one copy can answer, so they queue. I'd run more copies that grow with the load, answer several requests in one batch, and cache repeated questions. And I'd refuse early when the queue is too long.
+@ easy fa-status | Which Answer for Which Mistake? | api, validation
+Write `respond(token, known, body, fields)`: return `401` if `token` isn't in `known`, `400` if `body` isn't a dictionary, `[422, missing fields in order]` if some of `fields` are missing, otherwise `200`.
+def respond(token, known, body, fields):
+    if token not in known:
+        return 401
+    if not isinstance(body, dict):
+        return 400
+    missing = [f for f in fields if f not in body]
+    return [422, missing] if missing else 200
+> respond("abc", ["abc"], {"hours": 3}, ["hours", "heat"]) :: One field is missing
+> respond("x", ["abc"], {}, []) :: A stranger
+--
+> respond("abc", ["abc"], [1, 2], ["hours"])
+> respond("abc", ["abc"], {"hours": 1, "heat": 2, "more": 3}, ["hours", "heat"])
+? Who's asking comes first. | Return at the first check that fails.
+! Telling a stranger which fields are missing.
+@ medium fa-queue | How Long Do They Wait? | serving, queues
+Requests arrive at the times in `arrive` (sorted). There are `copies` of the model, each needing `take` ms for one request, first come, first served. If a request would have to wait longer than `patience`, it's refused at once. Write `waits(arrive, copies, take, patience)`: the waiting time of each request, or `-1` if refused.
+def waits(arrive, copies, take, patience):
+    free, out = [0] * copies, []
+    for t in arrive:
+        i = free.index(min(free))
+        wait = max(0, free[i] - t)
+        if wait > patience:
+            out.append(-1)
+        else:
+            free[i] = t + wait + take
+            out.append(wait)
+    return out
+> waits([0, 0, 0], 1, 40, 60) :: The third would wait 80
+> waits([0, 10, 20, 30], 2, 40, 100) :: Two copies share the work
+--
+> waits([], 1, 10, 5)
+> waits([0, 1, 2, 3, 50], 1, 20, 30)
+? For each copy, remember when it's free again. | A refused request takes no time.
+! Letting refused requests fill the queue all the same.
+# 5
+== Lab: Why is it built again?
+Docker keeps layers and builds again from the first change. You'll put lines in the right order.
+```run Move the line that copies the code below the installation. How many seconds does a small change cost now?
+def build(lines, changed, cache):
+    seconds, broken = 0, False
+    for text, uses, cost in lines:
+        broken = broken or text not in cache or bool(set(uses) & changed)
+        seconds += cost if broken else 0
+        cache.add(text)
+        print(f"   {'build' if broken else 'keep ':5} {text}")
+    return seconds
+lines = [("FROM python:3.13-slim", [], 20), ("COPY . /app", ["code", "requirements"], 1),
+         ("RUN pip install -r requirements.txt", ["requirements"], 90), ("CMD python app.py", [], 0)]
+cache = set()
+print("first time:", build(lines, set(), cache), "s")
+print("one line of code changed:", build(lines, {"code"}, cache), "s")
+```
+1. What belongs into `.dockerignore`?
+2. A key is copied in one layer and deleted in the next. Is it gone?
+3. Why shouldn't the program run as root?
+> What changes rarely goes to the top, what changes often to the bottom.
+== Questions
+? An image and a container: what's the relation?
+* A container is a running copy of an image
+- They're the same
+- An image is a running container
+= You can start many containers from one image.
+? Data that must stay when a container is replaced belongs in…
+* A volume or a database
+- The container
+- The image
+= Containers are thrown away.
+? A “slim” base image is better because…
+* It's smaller and has fewer holes
+- It's faster at maths
+- It has more tools
+= What isn't in it can't be attacked.
+?? “It works on my machine.” What does Docker change about that, and what not?
++ Same system and packages everywhere | same, system, packages, everywhere, environment
++ Not data, secrets, hardware or load | data, secret, hardware, gpu, load, network, config
+= The program runs with the same system and packages everywhere, so that kind of surprise goes away. Other data, missing secrets, another graphics card or a thousand users can still break it.
+@ medium dk-layers | How Long Does the Build Take? | docker, caching
+Write `build_time(lines, changed)`: `lines` is a list of `(seconds, files)`: the time of a step and the files it copies or uses. The first step that uses a changed file, and all after it, are built again. Return the seconds.
+def build_time(lines, changed):
+    for i, (_, files) in enumerate(lines):
+        if set(files) & set(changed):
+            return sum(s for s, _ in lines[i:])
+    return 0
+> build_time([(20, []), (1, ["app.py", "req.txt"]), (90, ["req.txt"])], ["app.py"]) :: The packages are installed again for nothing
+> build_time([(20, []), (90, ["req.txt"]), (1, ["app.py"])], ["app.py"]) :: A better order
+--
+> build_time([(5, ["a"])], [])
+> build_time([(20, []), (3, ["x"]), (4, []), (5, ["y"])], ["y", "x"])
+? Find the first step that's touched. | Everything after it counts, whether it uses the file or not.
+! Adding only the steps that use the changed file.
+@ hard dk-order | The Best Order of Steps | docker, ordering
+Write `best_order(steps, chances)`: `steps` is a list of `(name, seconds, files, needs)`; `needs` are names that must come before. `chances` maps a file to the chance that it changed since the last build (independent of each other). The expected time of an order is the sum over all steps of its seconds times the chance that any file used by it or by an earlier step changed. Return the names in the order with the smallest expected time; with ties (within 1e-9) the first in the alphabet of names. At most 6 steps.
+from itertools import permutations
+
+def best_order(steps, chances):
+    by = {s[0]: s for s in steps}
+    best, answer = float("inf"), []
+    for order in permutations(sorted(by)):
+        place = {n: i for i, n in enumerate(order)}
+        if any(place[m] > place[n] for n in order for m in by[n][3]):
+            continue
+        seen, cost = set(), 0
+        for n in order:
+            seen |= set(by[n][2])
+            same = 1
+            for f in seen:
+                same *= 1 - chances[f]
+            cost += by[n][1] * (1 - same)
+        if cost < best - 1e-9:
+            best, answer = cost, list(order)
+    return answer
+> best_order([("code", 1, ["app"], []), ("install", 90, ["req"], [])], {"app": 0.9, "req": 0.05}) :: Rare changes first
+> best_order([("b", 1, [], ["a"]), ("a", 1, [], [])], {}) :: One needs the other
+--
+> best_order([("x", 10, ["p"], []), ("y", 10, ["q"], []), ("z", 10, ["p"], [])], {"p": 0.5, "q": 0.1})
+> best_order([("m", 60, ["big"], []), ("n", 5, ["app"], []), ("t", 30, ["app"], ["n"])], {"big": 0.01, "app": 0.8})
+? Six steps have only 720 orders: try them all. | “Any changed” is one minus “none changed”.
+! Sorting by seconds alone: what counts is how often something changes.
+# 6
+== Lab: A robot at the gate
+Before a model goes live, a pipeline asks questions. You'll write them.
+```run The new model is better overall and worse for one city. Should the robot stop it?
+old = {"f1": 0.71, "ms": 38, "by_city": {"Pune": 0.74, "Kochi": 0.70, "Surat": 0.65}}
+new = {"f1": 0.73, "ms": 41, "by_city": {"Pune": 0.79, "Kochi": 0.72, "Surat": 0.58}}
+gates = [
+    ("tests pass", True),
+    ("better than the live model", new["f1"] >= old["f1"] + 0.005),
+    ("quick enough", new["ms"] <= 50),
+    ("no group falls by more than 0.03", all(new["by_city"][c] >= v - 0.03 for c, v in old["by_city"].items())),
+]
+for name, ok in gates:
+    print("PASS" if ok else "FAIL", name)
+print("->", "goes to 5% of users" if all(ok for _, ok in gates) else "stays here, a person looks at it")
+```
+1. Why compare with the live model on the *same* test data?
+2. Which checks run at every change of code, and which only for a new model?
+3. Who may overrule the robot, and where is that written down?
+> A gate that nobody understands gets switched off. Make each message say what to do.
+== Questions
+? Continuous integration means…
+* Each change is tested automatically, soon and often
+- Working without breaks
+- One large release a year
+= Small steps make mistakes easy to find.
+? What's special about testing ML code?
+* Data and scores must be tested too, not only functions
+- Tests aren't possible
+- It needs no tests
+= The code can be right and the model bad.
+? A model registry keeps…
+* Versions, scores and which one is live
+- Users' passwords
+- Pictures
+= Going back is then a change of one line.
+?? What would you test in a training pipeline besides its functions?
++ The data coming in | data, schema, columns, missing, range, input
++ The model that comes out, and a tiny run from end to end | small, end to end, score, baseline, better, output, predict
+= That the data has the right columns, types and ranges. That a tiny run works from end to end in a minute. And that the model that comes out beats a simple baseline and gives sensible answers for a few known cases.
+@ medium ci-semver | Which Number Goes Up? | versions, releases
+Write `next_version(version, changes)`: `version` is like `"1.4.2"`. If any change is `"columns"` (other inputs), raise the first number and set the others to 0; else if any is `"retrained"` or `"feature"`, raise the second and set the last to 0; else if there's any change, raise the last. No changes: the same version.
+def next_version(version, changes):
+    a, b, c = map(int, version.split("."))
+    if "columns" in changes:
+        return f"{a + 1}.0.0"
+    if {"retrained", "feature"} & set(changes):
+        return f"{a}.{b + 1}.0"
+    return f"{a}.{b}.{c + 1}" if changes else version
+> next_version("1.4.2", ["fix", "retrained"]) :: The larger change decides
+> next_version("1.4.9", ["fix"]) :: Nine is followed by ten
+--
+> next_version("2.0.0", [])
+> next_version("0.9.3", ["feature", "columns"])
+? Look for the most important change first. | Compare numbers, not letters: 9 + 1 is 10.
+! Leaving the last number when the second goes up.
+@ hard ci-gate | Is the Gain Real? | releases, statistics
+Both models answered the same `n` cases; `old` and `new` are lists of 0 and 1 (right). Only cases where they differ tell you something. Write `gate(old, new, alpha)`: let `b` be the cases only the old one got right, `c` those only the new one did. Return `"ship"` if `c > b` and the chance of at least `c` heads in `b + c` fair tosses is at most `alpha`; `"stop"` if `b > c` and the same holds with the roles swapped; otherwise `"not sure"`.
+from math import comb
+
+def gate(old, new, alpha):
+    b = sum(o > n for o, n in zip(old, new))
+    c = sum(n > o for o, n in zip(old, new))
+    n = b + c
+    tail = sum(comb(n, k) for k in range(max(b, c), n + 1)) / 2**n
+    if b == c or tail > alpha:
+        return "not sure"
+    return "ship" if c > b else "stop"
+> gate([0] * 8 + [1] * 10, [1] * 8 + [1] * 10, 0.05) :: Eight repaired, none broken
+> gate([0, 1, 1], [1, 1, 1], 0.05) :: One case says little
+--
+> gate([1] * 10, [0] * 6 + [1] * 4, 0.05)
+> gate([0] * 9 + [1] * 3 + [1] * 5, [1] * 9 + [0] * 3 + [1] * 5, 0.05)
+> gate([1, 0], [1, 0], 0.05)
+? Count the two kinds of differences first. | `comb(n, k) / 2**n` is the chance of exactly `k` heads.
+! Comparing the two accuracies and ignoring that the cases are the same.
+# 7
+== Lab: Nobody complained
+The labels come weeks later. You'll watch what you can see today.
+```run Which of the three signals moves first when the app begins to send metres instead of kilometres?
+import numpy as np
+
+rng = np.random.default_rng(0)
+def day(shift=1.0, n=500):
+    km = rng.gamma(3, 2, n) * shift
+    return km, 1 / (1 + np.exp(-(0.4 * km - 3)))
+base_km, base_p = day(n=5000)
+def ks(a, b):
+    points = np.sort(np.r_[a, b])
+    return np.abs(np.searchsorted(np.sort(a), points, "right") / len(a) - np.searchsorted(np.sort(b), points, "right") / len(b)).max()
+for name, shift in (("normal day", 1), ("festival", 1.25), ("wrong unit", 1000)):
+    km, p = day(shift)
+    print(f"{name:11} km median {np.median(km):8.1f}   shift of km {ks(base_km, km):.2f}   says yes {np.mean(p > 0.5):.0%} (usual {np.mean(base_p > 0.5):.0%})")
+```
+1. A festival changes the data too. Is that an alarm?
+2. Which signal needs no knowledge of the model at all?
+3. Write the alarm as a rule: which number, which limit, for how long, and who's called?
+> An alarm needs an owner and a first step. Otherwise it's only noise.
+== Questions
+? Inputs shift, but the results stay fine. What do you do?
+* Watch closely; it's a hint, not a verdict
+- Retrain at once
+- Switch it off
+= Drift matters if it hurts the results.
+? The true labels arrive after 30 days. What do you watch until then?
+* Inputs, answers and quick signs such as corrections
+- Nothing
+- The weather
+= And check the real quality as soon as labels come.
+? 40 alarms a day, all ignored. What's the cure?
+* Fewer alarms, each with something to do
+- A louder sound
+- More people
+= People stop looking at what never matters.
+?? The share of “yes” from a loan model doubled overnight. What do you check, in which order?
++ Did inputs or code change | input, code, release, unit, missing, pipeline, change
++ Is it real, and what's safe meanwhile | real, campaign, customers, stop, person, previous, fallback
+= First if something was released or a data source changed, for example a missing column that's now 0. Then if the customers really are different, such as after a campaign. Meanwhile I'd go back to the old model or have people look at the doubtful cases.
+@ hard mo-delay | The True Score, Weeks Late | monitoring, labels
+Predictions are `(day, id, said)`, labels arrive as `(day, id, truth)` later. Write `scores(predictions, labels, today, wait)`: only predictions at least `wait` days old (`day <= today - wait`) are counted, because by then all labels should be there. Use labels that arrived up to `today`. Return a list `[day, right answers, labelled, missing]` for each day of such predictions, sorted by day.
+def scores(predictions, labels, today, wait):
+    truth = {i: t for d, i, t in labels if d <= today}
+    out = {}
+    for d, i, said in predictions:
+        if d <= today - wait:
+            row = out.setdefault(d, [d, 0, 0, 0])
+            if i in truth:
+                row[1] += truth[i] == said
+                row[2] += 1
+            else:
+                row[3] += 1
+    return [out[d] for d in sorted(out)]
+> scores([(1, "a", 1), (1, "b", 0), (9, "c", 1)], [(5, "a", 1), (6, "b", 1)], 10, 7) :: Day 9 is too young
+> scores([(1, "a", 1)], [(20, "a", 1)], 10, 7) :: Its label hasn't come yet
+--
+> scores([], [], 5, 1)
+> scores([(3, "x", 1), (2, "y", 0), (3, "z", 0)], [(4, "z", 0), (4, "y", 0), (4, "x", 0)], 10, 7)
+? Make a dictionary of the labels you may know today. | Count missing labels too: many of them are a sign.
+! Including young predictions: bad cases often report first, so the score looks too low.
+# 8
+== Lab: Not all at once
+You'll send a new model to a few users first, and let a rule pull it back.
+```run Give the new model an error rate of 4%. In which step is it stopped, and how many users noticed?
+import random
+
+random.seed(2)
+rates = {"old": 0.02, "new": 0.021}
+hurt = 0
+for share in (0.01, 0.05, 0.25, 1.0):
+    seen = {"old": [0, 0], "new": [0, 0]}
+    for _ in range(20_000):
+        which = "new" if random.random() < share else "old"
+        bad = random.random() < rates[which]
+        seen[which][0] += 1; seen[which][1] += bad
+        hurt += bad and which == "new"
+    n, k = seen["new"]
+    usual = rates["old"]
+    limit = usual + 3 * (usual * (1 - usual) / n) ** 0.5
+    print(f"{share:4.0%} of users: new {k}/{n} = {k / n:.2%}, limit {limit:.2%}", "ok" if k / n <= limit else "-> BACK")
+    if k / n > limit:
+        break
+print("users who had an error with the new one:", hurt)
+```
+1. Why is the limit wider in the first step?
+2. A user sees the new version now and the old one a minute later. How do you prevent that?
+3. What's easy to roll back, and what isn't? (Think of a changed table.)
+> Practise going back while nothing's wrong.
+== Questions
+? Blue-green means…
+* Two complete setups, and a switch between them
+- Two colours of buttons
+- Half the users for ever
+= Going back is switching back.
+? In a shadow deployment…
+* The new model answers too, but nobody gets its answers
+- Users choose
+- The old model is off
+= You learn about load and differences without risk.
+? Canary or A/B test: what's the A/B test for?
+* Finding out which is better for users
+- Catching crashes
+- Saving servers
+= A canary asks “is it broken?”, an A/B test “is it better?”.
+?? What must be true before you can roll back in one minute?
++ The old version is still there and fits the data | old, still, running, compatible, data, schema, kept
++ One switch, and someone allowed to use it | switch, flag, button, automatic, allowed, who, practised
+= The old version is still there and works with today's data. One switch or flag sends the traffic back, without building anything. And the person on duty may use it without asking, and has done it before.
+@ easy dp-bucket | The Same User, the Same Side | deployment, hashing
+Write `side(user, share, salt)`: take the first 8 hexadecimal digits of the SHA-256 of `salt + ":" + user` as a number, divide by 2**32, and return `"new"` if it's below `share`, otherwise `"old"`.
+import hashlib
+
+def side(user, share, salt):
+    number = int(hashlib.sha256(f"{salt}:{user}".encode()).hexdigest()[:8], 16)
+    return "new" if number / 2**32 < share else "old"
+> [side(u, 0.5, "v2") for u in ("asha", "ravi", "zoya", "dev")] :: Half of many, each always the same
+> side("asha", 0.0, "v2") :: Nobody yet
+--
+> side("asha", 1.0, "v2")
+> [side(str(i), 0.2, "exp7") for i in range(12)]
+? `int(text, 16)` reads hexadecimal digits. | Raising the share keeps everyone who was already “new”.
+! Using a random number at each visit: users then jump between versions.
+@ hard dp-rollout | Up, Hold or Back | deployment, automation
+A rollout goes through `steps`, such as `[1, 5, 25, 100]` percent. `log` holds for each hour `(users, errors)` of the new version. Write `rollout(steps, log, limit, need)`: begin at the first step. Each hour add users and errors of this step. If at least `need` users were seen in this step: if errors / users is above `limit`, return `"back at N%"`; otherwise go to the next step and start counting anew. Also, if in a single hour with at least `need / 2` users the error rate is above `2 * limit`, go back at once. Return `"done"` after the last step has passed, otherwise `"at N%"`.
+def rollout(steps, log, limit, need):
+    at = users = errors = 0
+    for n, e in log:
+        if n and n >= need / 2 and e / n > 2 * limit:
+            return f"back at {steps[at]}%"
+        users, errors = users + n, errors + e
+        if users >= need:
+            if errors / users > limit:
+                return f"back at {steps[at]}%"
+            at += 1
+            users = errors = 0
+            if at == len(steps):
+                return "done"
+    return f"at {steps[at]}%"
+> rollout([1, 25, 100], [(60, 0), (60, 1), (500, 4)], 0.02, 100) :: Two steps have passed
+> rollout([1, 25, 100], [(60, 6)], 0.02, 100) :: So bad that nobody waits
+--
+> rollout([10], [(200, 1)], 0.02, 100)
+> rollout([1, 100], [], 0.01, 10)
+> rollout([5, 50], [(40, 1), (40, 1), (40, 1)], 0.02, 100)
+? Check the emergency first, then the sum of this step. | Start counting anew after each step.
+! Mixing users of the 1% step into the 25% step, so old good hours hide new errors.
+# 9
+== Lab: Paid twice for the same answer
+Many users ask the same thing in other words. You'll build a cache and find its danger.
+```run Ask “refund rule for phones”. The cache gives the answer for shoes. Which limit prevents that, and what does it cost?
+def key(text):
+    skip = {"the", "for", "is", "what", "a", "please", "of", "my"}
+    return {w.strip("?.!").lower().rstrip("s") for w in text.split()} - {s.rstrip("s") for s in skip}
+def model(q):
+    global spent
+    spent += 0.4
+    return f"answer to {q!r}"
+cache, spent, limit = [], 0.0, 0.6
+for q in ("What is the refund rule for shoes?", "refund rules for the shoes please", "refund rule for phones", "Where is my order?", "refund rule for shoes"):
+    k = key(q)
+    best = max(cache, key=lambda c: len(k & c[0]) / len(k | c[0]), default=None)
+    near = len(k & best[0]) / len(k | best[0]) if best else 0
+    if near >= limit:
+        print(f"from cache ({near:.2f}) {q!r} -> {best[1]}")
+    else:
+        cache.append((k, model(q)))
+        print(f"asked      ({near:.2f}) {q!r}")
+print(f"spent ₹{spent:.1f}")
+```
+1. “Where is my order?” must never come from a shared cache. Why?
+2. When must an answer leave the cache?
+3. Which numbers would tell you that the cache does harm?
+> Cache what's the same for everyone. Never cache what belongs to one person.
+== Questions
+? What's special about monitoring LLM apps?
+* Bad answers look just like good ones
+- They never fail
+- They're cheaper
+= So you need samples, judges and feedback, not only error rates.
+? A prompt changed on Tuesday, costs doubled on Wednesday. How do you see the link?
+* Version of the prompt in every log line
+- By feeling
+- By asking the model
+= Then you can compare cost and quality by version.
+? The provider is down. A good plan is…
+* A second model that was tested with your prompts
+- Waiting
+- Turning off the site
+= Another model needs its own tested prompt.
+?? How do you cut the cost of an LLM feature by half without users noticing?
++ Smaller model for easy requests, shorter prompts, caching | smaller, route, shorter, cache, prompt, fewer tokens
++ Prove it with a test set and a small rollout | test, evaluate, compare, quality, a/b, share
+= I'd see where the tokens go, shorten the prompt and the attached pages, cache the fixed part, and send easy requests to a smaller model. Each step is checked on the test set first and then with a small share of users.
+@ easy lo-cost | What Did This Feature Cost? | llmops, cost
+Write `cost(calls, prices)`: `calls` is a list of `(feature, model, tokens in, tokens out)`; `prices` maps a model to `(in, out)` for a million tokens. Return a dictionary from feature to cost, rounded to 2 digits, the most expensive first, ties by name.
+def cost(calls, prices):
+    out = {}
+    for feature, model, a, b in calls:
+        x, y = prices[model]
+        out[feature] = out.get(feature, 0) + (a * x + b * y) / 1e6
+    return {f: round(c, 2) for f, c in sorted(out.items(), key=lambda e: (-e[1], e[0]))}
+> cost([("chat", "big", 900_000, 100_000), ("tags", "small", 2_000_000, 10_000)], {"big": (300, 1500), "small": (20, 80)}) :: The talk costs more
+> cost([], {}) :: No calls
+--
+> cost([("a", "m", 1_000_000, 0), ("b", "m", 0, 100_000)], {"m": (10, 100)})
+> cost([("x", "m", 5, 5), ("y", "m", 500_000, 500_000), ("x", "m", 3_000_000, 0)], {"m": (1, 2)})
+? Tokens in and out have different prices. | Add up by feature, then sort.
+! Looking only at the number of calls: one long prompt can cost more than a thousand short ones.
+@ hard lo-router | Send Easy Questions to the Small Model | llmops, routing
+For a set of test questions you know `(score, small_ok, large_ok)`: a difficulty score, and whether each model answers rightly. Write `best_limit(rows, small, large, least)`: questions with `score <= limit` go to the small model. Try each score that occurs, and `-1` (all to the large one). Return `[limit, cost, share right]` with the lowest cost among those whose share of right answers is at least `least`; ties by the larger share, then the smaller limit. `small` and `large` are the prices for a question. Round the cost to 4 and the share to 3 digits. If none is good enough, return `[]`.
+def best_limit(rows, small, large, least):
+    found = []
+    for limit in [-1, *sorted({r[0] for r in rows})]:
+        cost = sum(small if s <= limit else large for s, _, _ in rows)
+        right = sum(a if s <= limit else b for s, a, b in rows) / len(rows)
+        if right >= least - 1e-9:
+            found.append((round(cost, 4), -right, limit))
+    if not found:
+        return []
+    cost, right, limit = min(found)
+    return [limit, cost, round(-right, 3)]
+> best_limit([(1, 1, 1), (2, 1, 1), (8, 0, 1)], 1, 10, 0.9) :: Two easy ones go to the small model
+> best_limit([(1, 0, 0)], 1, 10, 0.5) :: Neither is good enough
+--
+> best_limit([(1, 1, 1), (2, 0, 1), (3, 1, 0), (4, 1, 1)], 0.5, 4, 0.75)
+> best_limit([(5, 1, 1), (5, 0, 1), (6, 1, 1), (9, 0, 1), (9, 0, 0)], 2, 7, 0.6)
+? For each limit work out cost and share. | `min` on a tuple compares the parts one after the other.
+! Choosing the limit by cost alone and finding out about the quality from users.
+# 10
+== Lab: It's broken. What now?
+02:10 at night, the phone rings. You'll decide from a log, in the right order.
+```run Only the first ten minutes of the log are known. What do you do at 02:12, before you know the cause?
+log = """01:55 deploy model 2.4 to all servers
+02:02 errors 0.4% -> 6%
+02:03 api: KeyError 'pincode' (212 times)
+02:06 data: nightly export finished, 0 rows without pincode
+02:10 alarm sent
+02:11 traffic normal, database normal"""
+events = [(l[:5], l[6:]) for l in log.split("\n")]
+minute = lambda t: int(t[:2]) * 60 + int(t[3:])
+start = next(t for t, e in events if e.startswith("errors"))
+print("began at", start)
+for t, e in events:
+    gap = minute(start) - minute(t)
+    if 0 < gap <= 30 and any(w in e for w in ("deploy", "config", "migration", "data")):
+        print(f"suspect: {e!r}, {gap} minutes before")
+alarm = next(t for t, e in events if e.startswith("alarm"))
+print("noticed after", minute(alarm) - minute(start), "minutes")
+```
+1. First stop the damage or first find the cause? Why?
+2. What do you write to users, and when?
+3. The alarm took 8 minutes. Which rule would have rung earlier?
+> Stop the bleeding, then look for the reason. Going back to 2.3 needs no theory.
+== Questions
+? In a review after an incident, the question is…
+* What let this happen, and how do we notice sooner
+- Who's guilty
+- Nothing, it's over
+= People hide mistakes if they're blamed.
+? During an incident, who decides?
+* One person who leads and doesn't repair at the same time
+- Everyone at once
+- The loudest
+= Someone must keep the overview and tell others.
+? “Mitigated” means…
+* Users are fine again, the cause may still be there
+- The cause is repaired
+- Nobody knows
+= Then you look for the cause in peace.
+?? A review says: “Cause: human error. Action: be more careful.” What's wrong with it?
++ It changes nothing | nothing, again, same, not enough, repeat
++ Ask why it was possible and add a check | why, possible, check, test, automatic, system, guard
+= Being careful isn't a plan, so it'll happen again. Ask why one person's slip could reach all users, and change that: a test for missing columns, a rollout in steps, an alarm that rings in two minutes.
+@ medium id-budget | How Much May Still Go Wrong? | reliability, error budget
+You promise `goal` percent of good requests in a period. Write `budget(goal, total, bad, day, days)`: `[requests that may fail in all, share of the budget used so far, share expected by now]`. The first is `total · (100 - goal) / 100`, rounded down to a whole number; the third is `day / days`. Round the shares to 3 digits. If no failure is allowed, the used share is 0.0 for no failure and 1.0 otherwise.
+def budget(goal, total, bad, day, days):
+    may = int(total * (100 - goal) / 100 + 1e-6)
+    used = bad / may if may else float(bad > 0)
+    return [may, round(used, 3), round(day / days, 3)]
+> budget(99.9, 1_000_000, 700, 10, 30) :: 70% is gone after a third of the month
+> budget(100, 1000, 1, 1, 30) :: Perfection was promised
+--
+> budget(99.5, 20_000, 0, 30, 30)
+> budget(95, 400, 30, 7, 28)
+? What's left over from 100% is your budget. | Compare used with expected: faster than time is a warning.
+! Promising 100%: then every change is forbidden.
+@ hard id-timeline | What Happened Just Before? | incidents, logs
+Write `suspects(events, start, back)`: `events` is a list of `(minute, kind, what)`; `start` is when errors began. Look at events of the kinds `"deploy"`, `"config"` and `"data"` from `start - back` up to and including `start`. Leave out a deploy or config change that was undone before `start` by a later event of the kind `"undo"` with the same `what`. Return the names (`what`), the latest first; at the same minute in the order deploy, config, data.
+def suspects(events, start, back):
+    order = {"deploy": 0, "config": 1, "data": 2}
+    found = []
+    for minute, kind, what in events:
+        if kind not in order or not start - back <= minute <= start:
+            continue
+        undone = any(k == "undo" and w == what and minute < m < start for m, k, w in events)
+        if undone and kind != "data":
+            continue
+        found.append((-minute, order[kind], what))
+    return [what for _, _, what in sorted(found)]
+> suspects([(100, "deploy", "api 2.4"), (95, "config", "limit"), (20, "deploy", "web")], 107, 30) :: The oldest is too far back
+> suspects([(90, "deploy", "api"), (95, "undo", "api")], 107, 30) :: It was already taken back
+--
+> suspects([], 5, 5)
+> suspects([(10, "data", "export"), (10, "deploy", "m1"), (11, "config", "c"), (12, "undo", "export"), (13, "deploy", "m2")], 12, 5)
+? First the kinds and the time, then the undone ones. | A negative minute sorts the latest first.
+! Blaming the latest event without looking at what else changed that night.
+# 11
+== Lab: Two kitchens, one recipe
+Training computes a column in SQL, the app computes it in another language. You'll catch the difference.
+```run Repair the app's version. Then find a customer for whom both agree although one is wrong.
+orders = [("asha", 1, 100), ("asha", 5, 300), ("asha", 9, 80), ("ravi", 2, 50)]
+def in_training(customer, day):                       # average of the 7 days BEFORE that day
+    a = [x for c, d, x in orders if c == customer and day - 7 <= d < day]
+    return sum(a) / len(a) if a else 0.0
+def in_the_app(customer, day):
+    a = [x for c, d, x in orders if c == customer and day - 7 <= d <= day]
+    return sum(a) / len(a) if a else None
+for customer, day in (("asha", 9), ("asha", 6), ("ravi", 20)):
+    a, b = in_training(customer, day), in_the_app(customer, day)
+    print(f"{customer} on day {day}: training {a}, app {b} {'' if a == b else '<- different'}")
+```
+1. There are two mistakes in the app. Which one is worse for the model?
+2. How would you compare both versions every day, without waiting for complaints?
+3. A feature store runs one definition for both. What does it cost?
+> Write the column down once: what, from which data, up to which moment, and what if there's nothing.
+== Questions
+? “Point in time correct” means…
+* Only what was known at that moment is used
+- Using the newest value
+- Rounding times
+= Otherwise training sees the future.
+? A feature is updated once a day. When is that too old?
+* When it changes the decision during the day
+- Always
+- Never
+= “Orders in the last hour” can't wait, “city” can.
+? What's training-serving skew?
+* The same column has other values in use than in training
+- Slow training
+- Two models
+= The model isn't worse; it's fed something else.
+?? Why might a feature help offline and hurt online?
++ It isn't there in time or comes from the future | late, time, future, leak, not available, delay
++ It's computed differently | different, skew, code, unit, default, missing
+= In training it may have contained something that's known only later, so it looked great. Or in use it arrives late, is empty, or is computed in another way than in training.
+@ easy fs-fresh | Is It Fresh Enough? | features, freshness
+Write `stale(features, now)`: `features` maps a name to `(last updated, most minutes it may be old)`. Return a sorted list of `"name: N minutes too old"` for those that are too old.
+def stale(features, now):
+    out = []
+    for name, (last, most) in sorted(features.items()):
+        over = now - last - most
+        if over > 0:
+            out.append(f"{name}: {over} minutes too old")
+    return out
+> stale({"orders_1h": (100, 5), "city": (0, 1440)}, 120) :: One of them should be younger
+> stale({"a": (10, 5)}, 15) :: Just in time
+--
+> stale({}, 9)
+> stale({"z": (0, 1), "b": (3, 2)}, 10)
+? Age is now minus the last update. | Exactly at the limit is still fine.
+! One limit for all features: a city may be old, a balance not.
+@ hard fs-asof-features | What Did We Know Back Then? Many Columns | features, point in time
+`changes` maps a feature to a list of `(time, key, value)` in any order. Write `rows(events, changes, delay)`: every event is `(time, key)`. For each event return a dictionary with, for each feature (sorted by name), the latest value for this key whose time is at most `event time - delay` (the value needs `delay` minutes to arrive), or `"-"`. With two values of the same time, the later in the list counts.
+def rows(events, changes, delay):
+    out = []
+    for time, key in events:
+        row = {}
+        for name in sorted(changes):
+            known = [(t, i, v) for i, (t, k, v) in enumerate(changes[name]) if k == key and t <= time - delay]
+            row[name] = max(known)[2] if known else "-"
+        out.append(row)
+    return out
+> rows([(10, "a")], {"orders": [(3, "a", 1), (9, "a", 2)]}, 2) :: The last change hasn't arrived yet
+> rows([(10, "a"), (10, "b")], {"city": [(1, "a", "Pune")]}, 0) :: Nothing known about b
+--
+> rows([], {"x": []}, 1)
+> rows([(5, "k"), (8, "k")], {"n": [(5, "k", 7), (5, "k", 8), (2, "k", 1)], "m": [(8, "k", 0), (1, "z", 3)]}, 0)
+? For each event and feature, collect what was known. | The largest `(time, place)` is the latest.
+! Joining with the newest value: the model then learns from what came afterwards.
+# 12
+== Lab: What does this model cost?
+You'll add up a year: people, machines and mistakes, and find the cheapest thing to change.
+```run Label 5,000 cases instead of 20,000. The error rises to 5.5%. Is that cheaper?
+import math
+
+plan = {"requests a day": 200_000, "ms": 40, "machine an hour": 30, "error": 0.04, "cost of an error": 3,
+        "labels": 20_000, "price of a label": 4, "retrainings": 12, "one training": 2_000, "people a year": 600_000}
+def year(p):
+    peak = p["requests a day"] / 86400 * 4 * p["ms"] / 1000         # four times the average, how many at once
+    machines = max(2, math.ceil(peak / 0.6 / 4))                    # four cores, 60% busy
+    return {"machines": machines * p["machine an hour"] * 8760, "labels": p["labels"] * p["price of a label"],
+            "training": p["retrainings"] * p["one training"], "people": p["people a year"],
+            "mistakes": p["requests a day"] * 365 * p["error"] * p["cost of an error"]}
+costs = year(plan)
+for name, value in sorted(costs.items(), key=lambda c: -c[1]):
+    print(f"{name:9} ₹{value:12,.0f}  {value / sum(costs.values()):.0%}")
+```
+1. Which line would you work on first?
+2. Speed the model up to 10 ms. Does it pay?
+3. What does “people” contain that's usually forgotten?
+> The training bill is rarely the large one. Mistakes and people are.
+== Questions
+? When should you retire a model?
+* When it's no longer better than something simple, or nobody uses it
+- After a year
+- Never
+= Each model needs care, also those nobody looks at.
+? Spot machines are cheap because…
+* They can be taken away at any moment
+- They're old
+- They have no disk
+= Good for training with checkpoints, not for a live service.
+? Retraining each night costs money. How do you decide how often?
+* See how fast the quality falls without it
+- Every hour is best
+- Never
+= Freeze a model and watch its score by age.
+?? A team wants a GPU for a model with 500 requests a day. What do you say?
++ It would be idle nearly all day | idle, unused, empty, few, waste
++ CPU, batch or pay per use | cpu, batch, night, per use, serverless, on demand
+= 500 requests a day need a few minutes of work, so the card would be idle for more than 99% of the time. Try it on a normal processor, collect requests for a nightly run, or use a service that's paid by use.
+@ medium pl-machines | How Many Machines? | planning, capacity
+Write `machines(per_day, peak, ms, cores, busy, spare)`: requests a day, peak as a multiple of the average, time for a request on one core, cores in a machine, the share you want them to be busy, and machines that may fail. Requests at once = `per_day / 86400 · peak · ms / 1000`. Return the number of machines: enough for that at `busy`, rounded up, plus `spare`.
+import math
+
+def machines(per_day, peak, ms, cores, busy, spare):
+    at_once = per_day / 86400 * peak * ms / 1000
+    return max(1, math.ceil(at_once / (cores * busy) - 1e-9)) + spare
+> machines(8_640_000, 3, 40, 4, 0.5, 1) :: 12 at once
+> machines(500, 5, 40, 4, 0.5, 0) :: Hardly anything to do
+--
+> machines(86_400_000, 2, 10, 8, 0.7, 2)
+> machines(864_000, 1, 1000, 2, 0.5, 0)
+? How many are being worked on at the same moment? | Divide by what one machine can take, then round up.
+! Planning for the average: at noon there are four times as many.
+@ hard pl-retrain | How Often Should You Retrain? | planning, drift
+Quality falls with age: the loss on day `d` after a training is `drift · d` rupees. A training costs `train`. Write `every(drift, train, horizon)`: with retraining every `n` days (first at day 0, always before the losses of that day), the total cost for `horizon` days is the trainings plus all daily losses, where a day's loss depends on the days since the last training (0 on the day itself). Return `[n, total]` for the cheapest `n` from 1 to `horizon`; ties for the smaller `n`.
+def every(drift, train, horizon):
+    best = None
+    for n in range(1, horizon + 1):
+        cost = sum(train if d % n == 0 else drift * (d % n) for d in range(horizon))
+        if best is None or cost < best[1]:
+            best = [n, cost]
+    return best
+> every(10, 500, 100) :: Neither every day nor never
+> every(1, 0, 30) :: Training costs nothing
+--
+> every(0, 100, 20)
+> every(50, 300, 13)
+? Walk through the days and look at `d % n`. | Try every `n`: the best lies where both costs are about equal.
+! Forgetting that the first training costs something too.
 # 13
 == Lab: Your own run log
 You'll record runs the way MLflow does, and answer questions about them a week later.

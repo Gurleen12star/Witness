@@ -193,7 +193,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   mlops: {
     title: "MLOps and LLMOps",
     blurb: "Reproducible training, serving, CI/CD, monitoring and drift, on free real tools.",
-    hours: 14,
+    hours: 25,
     needs: ["ml"],
     tracks: ["data_science", "ai_ml"],
   },

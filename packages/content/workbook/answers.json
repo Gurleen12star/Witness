@@ -130,6 +130,25 @@
    "apply([\"a\", \"b\", \"c\", \"b\"], [[\" c\", \"-b\"], [\"-a\"]])": "[\"block 2 doesn't fit\"]"
   }
  },
+ "ci-gate": {
+  "code": "from math import comb\n\ndef gate(old, new, alpha):\n    b = sum(o > n for o, n in zip(old, new))\n    c = sum(n > o for o, n in zip(old, new))\n    n = b + c\n    tail = sum(comb(n, k) for k in range(max(b, c), n + 1)) / 2**n\n    if b == c or tail > alpha:\n        return \"not sure\"\n    return \"ship\" if c > b else \"stop\"\n",
+  "answers": {
+   "gate([0] * 8 + [1] * 10, [1] * 8 + [1] * 10, 0.05)": "'ship'",
+   "gate([0, 1, 1], [1, 1, 1], 0.05)": "'not sure'",
+   "gate([1] * 10, [0] * 6 + [1] * 4, 0.05)": "'stop'",
+   "gate([0] * 9 + [1] * 3 + [1] * 5, [1] * 9 + [0] * 3 + [1] * 5, 0.05)": "'not sure'",
+   "gate([1, 0], [1, 0], 0.05)": "'not sure'"
+  }
+ },
+ "ci-semver": {
+  "code": "def next_version(version, changes):\n    a, b, c = map(int, version.split(\".\"))\n    if \"columns\" in changes:\n        return f\"{a + 1}.0.0\"\n    if {\"retrained\", \"feature\"} & set(changes):\n        return f\"{a}.{b + 1}.0\"\n    return f\"{a}.{b}.{c + 1}\" if changes else version\n",
+  "answers": {
+   "next_version(\"1.4.2\", [\"fix\", \"retrained\"])": "'1.5.0'",
+   "next_version(\"1.4.9\", [\"fix\"])": "'1.4.10'",
+   "next_version(\"2.0.0\", [])": "'2.0.0'",
+   "next_version(\"0.9.3\", [\"feature\", \"columns\"])": "'1.0.0'"
+  }
+ },
  "cl-assign": {
   "code": "def assign(points, centres):\n    places = []\n    for p in points:\n        far = [sum((a - b) ** 2 for a, b in zip(p, c)) for c in centres]\n        places.append(far.index(min(far)))\n    return [places, [places.count(i) for i in range(len(centres))]]\n",
   "answers": {
@@ -232,6 +251,43 @@
    "read_form([(\"A\", 0, 0), (\"B\", 50, 0), (\"1\", 2, 10), (\"2\", 52, 11), (\"9\", 3, 30)], [\"B\", \"A\"], 5)": "{'B': '2', 'A': '1'}"
   }
  },
+ "dk-layers": {
+  "code": "def build_time(lines, changed):\n    for i, (_, files) in enumerate(lines):\n        if set(files) & set(changed):\n            return sum(s for s, _ in lines[i:])\n    return 0\n",
+  "answers": {
+   "build_time([(20, []), (1, [\"app.py\", \"req.txt\"]), (90, [\"req.txt\"])], [\"app.py\"])": "91",
+   "build_time([(20, []), (90, [\"req.txt\"]), (1, [\"app.py\"])], [\"app.py\"])": "1",
+   "build_time([(5, [\"a\"])], [])": "0",
+   "build_time([(20, []), (3, [\"x\"]), (4, []), (5, [\"y\"])], [\"y\", \"x\"])": "12"
+  }
+ },
+ "dk-order": {
+  "code": "from itertools import permutations\n\ndef best_order(steps, chances):\n    by = {s[0]: s for s in steps}\n    best, answer = float(\"inf\"), []\n    for order in permutations(sorted(by)):\n        place = {n: i for i, n in enumerate(order)}\n        if any(place[m] > place[n] for n in order for m in by[n][3]):\n            continue\n        seen, cost = set(), 0\n        for n in order:\n            seen |= set(by[n][2])\n            same = 1\n            for f in seen:\n                same *= 1 - chances[f]\n            cost += by[n][1] * (1 - same)\n        if cost < best - 1e-9:\n            best, answer = cost, list(order)\n    return answer\n",
+  "answers": {
+   "best_order([(\"code\", 1, [\"app\"], []), (\"install\", 90, [\"req\"], [])], {\"app\": 0.9, \"req\": 0.05})": "['install', 'code']",
+   "best_order([(\"b\", 1, [], [\"a\"]), (\"a\", 1, [], [])], {})": "['a', 'b']",
+   "best_order([(\"x\", 10, [\"p\"], []), (\"y\", 10, [\"q\"], []), (\"z\", 10, [\"p\"], [])], {\"p\": 0.5, \"q\": 0.1})": "['y', 'x', 'z']",
+   "best_order([(\"m\", 60, [\"big\"], []), (\"n\", 5, [\"app\"], []), (\"t\", 30, [\"app\"], [\"n\"])], {\"big\": 0.01, \"app\": 0.8})": "['m', 'n', 't']"
+  }
+ },
+ "dp-bucket": {
+  "code": "import hashlib\n\ndef side(user, share, salt):\n    number = int(hashlib.sha256(f\"{salt}:{user}\".encode()).hexdigest()[:8], 16)\n    return \"new\" if number / 2**32 < share else \"old\"\n",
+  "answers": {
+   "[side(u, 0.5, \"v2\") for u in (\"asha\", \"ravi\", \"zoya\", \"dev\")]": "['old', 'new', 'new', 'old']",
+   "side(\"asha\", 0.0, \"v2\")": "'old'",
+   "side(\"asha\", 1.0, \"v2\")": "'new'",
+   "[side(str(i), 0.2, \"exp7\") for i in range(12)]": "['old', 'old', 'old', 'new', 'old', 'old', 'new', 'old', 'old', 'old', 'old', 'old']"
+  }
+ },
+ "dp-rollout": {
+  "code": "def rollout(steps, log, limit, need):\n    at = users = errors = 0\n    for n, e in log:\n        if n and n >= need / 2 and e / n > 2 * limit:\n            return f\"back at {steps[at]}%\"\n        users, errors = users + n, errors + e\n        if users >= need:\n            if errors / users > limit:\n                return f\"back at {steps[at]}%\"\n            at += 1\n            users = errors = 0\n            if at == len(steps):\n                return \"done\"\n    return f\"at {steps[at]}%\"\n",
+  "answers": {
+   "rollout([1, 25, 100], [(60, 0), (60, 1), (500, 4)], 0.02, 100)": "'at 100%'",
+   "rollout([1, 25, 100], [(60, 6)], 0.02, 100)": "'back at 1%'",
+   "rollout([10], [(200, 1)], 0.02, 100)": "'done'",
+   "rollout([1, 100], [], 0.01, 10)": "'at 1%'",
+   "rollout([5, 50], [(40, 1), (40, 1), (40, 1)], 0.02, 100)": "'back at 5%'"
+  }
+ },
  "dt-convert": {
   "code": "def corners(box, width, height):\n    x, y, w, h = box\n    fit = lambda v, most: min(most, max(0, round(v * most)))\n    return [fit(x - w / 2, width), fit(y - h / 2, height), fit(x + w / 2, width), fit(y + h / 2, height)]\n",
   "answers": {
@@ -304,6 +360,42 @@
    "result([(\"A\", \"B\"), (\"A\", \"B\")])": "[0, 0, 2]",
    "result([])": "[0, 0, 0]",
    "result([(\"B\", \"A\"), (\"A\", \"A\"), (\"A\", \"A\"), (\"B\", \"B\")])": "[2, 1, 1]"
+  }
+ },
+ "fa-queue": {
+  "code": "def waits(arrive, copies, take, patience):\n    free, out = [0] * copies, []\n    for t in arrive:\n        i = free.index(min(free))\n        wait = max(0, free[i] - t)\n        if wait > patience:\n            out.append(-1)\n        else:\n            free[i] = t + wait + take\n            out.append(wait)\n    return out\n",
+  "answers": {
+   "waits([0, 0, 0], 1, 40, 60)": "[0, 40, -1]",
+   "waits([0, 10, 20, 30], 2, 40, 100)": "[0, 0, 20, 20]",
+   "waits([], 1, 10, 5)": "[]",
+   "waits([0, 1, 2, 3, 50], 1, 20, 30)": "[0, 19, -1, -1, 0]"
+  }
+ },
+ "fa-status": {
+  "code": "def respond(token, known, body, fields):\n    if token not in known:\n        return 401\n    if not isinstance(body, dict):\n        return 400\n    missing = [f for f in fields if f not in body]\n    return [422, missing] if missing else 200\n",
+  "answers": {
+   "respond(\"abc\", [\"abc\"], {\"hours\": 3}, [\"hours\", \"heat\"])": "[422, ['heat']]",
+   "respond(\"x\", [\"abc\"], {}, [])": "401",
+   "respond(\"abc\", [\"abc\"], [1, 2], [\"hours\"])": "400",
+   "respond(\"abc\", [\"abc\"], {\"hours\": 1, \"heat\": 2, \"more\": 3}, [\"hours\", \"heat\"])": "200"
+  }
+ },
+ "fs-asof-features": {
+  "code": "def rows(events, changes, delay):\n    out = []\n    for time, key in events:\n        row = {}\n        for name in sorted(changes):\n            known = [(t, i, v) for i, (t, k, v) in enumerate(changes[name]) if k == key and t <= time - delay]\n            row[name] = max(known)[2] if known else \"-\"\n        out.append(row)\n    return out\n",
+  "answers": {
+   "rows([(10, \"a\")], {\"orders\": [(3, \"a\", 1), (9, \"a\", 2)]}, 2)": "[{'orders': 1}]",
+   "rows([(10, \"a\"), (10, \"b\")], {\"city\": [(1, \"a\", \"Pune\")]}, 0)": "[{'city': 'Pune'}, {'city': '-'}]",
+   "rows([], {\"x\": []}, 1)": "[]",
+   "rows([(5, \"k\"), (8, \"k\")], {\"n\": [(5, \"k\", 7), (5, \"k\", 8), (2, \"k\", 1)], \"m\": [(8, \"k\", 0), (1, \"z\", 3)]}, 0)": "[{'m': '-', 'n': 8}, {'m': 0, 'n': 8}]"
+  }
+ },
+ "fs-fresh": {
+  "code": "def stale(features, now):\n    out = []\n    for name, (last, most) in sorted(features.items()):\n        over = now - last - most\n        if over > 0:\n            out.append(f\"{name}: {over} minutes too old\")\n    return out\n",
+  "answers": {
+   "stale({\"orders_1h\": (100, 5), \"city\": (0, 1440)}, 120)": "['orders_1h: 15 minutes too old']",
+   "stale({\"a\": (10, 5)}, 15)": "[]",
+   "stale({}, 9)": "[]",
+   "stale({\"z\": (0, 1), \"b\": (3, 2)}, 10)": "['b: 5 minutes too old', 'z: 9 minutes too old']"
   }
  },
  "ft-chatml": {
@@ -500,6 +592,24 @@
    "read_query(\"/x#y?z=1\")": "{}"
   }
  },
+ "id-budget": {
+  "code": "def budget(goal, total, bad, day, days):\n    may = int(total * (100 - goal) / 100 + 1e-6)\n    used = bad / may if may else float(bad > 0)\n    return [may, round(used, 3), round(day / days, 3)]\n",
+  "answers": {
+   "budget(99.9, 1_000_000, 700, 10, 30)": "[1000, 0.7, 0.333]",
+   "budget(100, 1000, 1, 1, 30)": "[0, 1.0, 0.033]",
+   "budget(99.5, 20_000, 0, 30, 30)": "[100, 0.0, 1.0]",
+   "budget(95, 400, 30, 7, 28)": "[20, 1.5, 0.25]"
+  }
+ },
+ "id-timeline": {
+  "code": "def suspects(events, start, back):\n    order = {\"deploy\": 0, \"config\": 1, \"data\": 2}\n    found = []\n    for minute, kind, what in events:\n        if kind not in order or not start - back <= minute <= start:\n            continue\n        undone = any(k == \"undo\" and w == what and minute < m < start for m, k, w in events)\n        if undone and kind != \"data\":\n            continue\n        found.append((-minute, order[kind], what))\n    return [what for _, _, what in sorted(found)]\n",
+  "answers": {
+   "suspects([(100, \"deploy\", \"api 2.4\"), (95, \"config\", \"limit\"), (20, \"deploy\", \"web\")], 107, 30)": "['api 2.4', 'limit']",
+   "suspects([(90, \"deploy\", \"api\"), (95, \"undo\", \"api\")], 107, 30)": "[]",
+   "suspects([], 5, 5)": "[]",
+   "suspects([(10, \"data\", \"export\"), (10, \"deploy\", \"m1\"), (11, \"config\", \"c\"), (12, \"undo\", \"export\"), (13, \"deploy\", \"m2\")], 12, 5)": "['c', 'm1', 'export']"
+  }
+ },
  "im-prior-shift": {
   "code": "def correct(chances, trained, real):\n    factor = (real / (1 - real)) / (trained / (1 - trained))\n    out = []\n    for p in chances:\n        if 0 < p < 1:\n            odds = p / (1 - p) * factor\n            p = odds / (1 + odds)\n        out.append(round(p, 4))\n    return out\n",
   "answers": {
@@ -619,6 +729,24 @@
    "next_chance(\"a b a b a c\".split(), \"a\", \"a\", 0.5)": "0.1111",
    "next_chance(\"a b a b a c\".split(), \"c\", \"b\", 0.5)": "0.3333",
    "next_chance(\"x y z x y x\".split(), \"y\", \"x\", 0.75)": "0.5"
+  }
+ },
+ "lo-cost": {
+  "code": "def cost(calls, prices):\n    out = {}\n    for feature, model, a, b in calls:\n        x, y = prices[model]\n        out[feature] = out.get(feature, 0) + (a * x + b * y) / 1e6\n    return {f: round(c, 2) for f, c in sorted(out.items(), key=lambda e: (-e[1], e[0]))}\n",
+  "answers": {
+   "cost([(\"chat\", \"big\", 900_000, 100_000), (\"tags\", \"small\", 2_000_000, 10_000)], {\"big\": (300, 1500), \"small\": (20, 80)})": "{'chat': 420.0, 'tags': 40.8}",
+   "cost([], {})": "{}",
+   "cost([(\"a\", \"m\", 1_000_000, 0), (\"b\", \"m\", 0, 100_000)], {\"m\": (10, 100)})": "{'a': 10.0, 'b': 10.0}",
+   "cost([(\"x\", \"m\", 5, 5), (\"y\", \"m\", 500_000, 500_000), (\"x\", \"m\", 3_000_000, 0)], {\"m\": (1, 2)})": "{'x': 3.0, 'y': 1.5}"
+  }
+ },
+ "lo-router": {
+  "code": "def best_limit(rows, small, large, least):\n    found = []\n    for limit in [-1, *sorted({r[0] for r in rows})]:\n        cost = sum(small if s <= limit else large for s, _, _ in rows)\n        right = sum(a if s <= limit else b for s, a, b in rows) / len(rows)\n        if right >= least - 1e-9:\n            found.append((round(cost, 4), -right, limit))\n    if not found:\n        return []\n    cost, right, limit = min(found)\n    return [limit, cost, round(-right, 3)]\n",
+  "answers": {
+   "best_limit([(1, 1, 1), (2, 1, 1), (8, 0, 1)], 1, 10, 0.9)": "[2, 12, 1.0]",
+   "best_limit([(1, 0, 0)], 1, 10, 0.5)": "[]",
+   "best_limit([(1, 1, 1), (2, 0, 1), (3, 1, 0), (4, 1, 1)], 0.5, 4, 0.75)": "[4, 2.0, 0.75]",
+   "best_limit([(5, 1, 1), (5, 0, 1), (6, 1, 1), (9, 0, 1), (9, 0, 0)], 2, 7, 0.6)": "[6, 20, 0.6]"
   }
  },
  "ma-route": {
@@ -742,6 +870,15 @@
    "wer(\"yes\", \"Yes!\")": "0.0",
    "wer(\"\", \"one two\")": "1.0",
    "wer(\"the the train is late today\", \"the train was late\")": "0.75"
+  }
+ },
+ "mo-delay": {
+  "code": "def scores(predictions, labels, today, wait):\n    truth = {i: t for d, i, t in labels if d <= today}\n    out = {}\n    for d, i, said in predictions:\n        if d <= today - wait:\n            row = out.setdefault(d, [d, 0, 0, 0])\n            if i in truth:\n                row[1] += truth[i] == said\n                row[2] += 1\n            else:\n                row[3] += 1\n    return [out[d] for d in sorted(out)]\n",
+  "answers": {
+   "scores([(1, \"a\", 1), (1, \"b\", 0), (9, \"c\", 1)], [(5, \"a\", 1), (6, \"b\", 1)], 10, 7)": "[[1, 1, 2, 0]]",
+   "scores([(1, \"a\", 1)], [(20, \"a\", 1)], 10, 7)": "[[1, 0, 0, 1]]",
+   "scores([], [], 5, 1)": "[]",
+   "scores([(3, \"x\", 1), (2, \"y\", 0), (3, \"z\", 0)], [(4, \"z\", 0), (4, \"y\", 0), (4, \"x\", 0)], 10, 7)": "[[2, 1, 1, 0], [3, 1, 2, 0]]"
   }
  },
  "mt-components-needed": {
@@ -1179,6 +1316,15 @@
    "leaks([(\"split\", [9]), (\"fit a\", [9]), (\"fit b\", [1, 9]), (\"fit c\", [1])])": "['a', 'b']"
   }
  },
+ "pl-machines": {
+  "code": "import math\n\ndef machines(per_day, peak, ms, cores, busy, spare):\n    at_once = per_day / 86400 * peak * ms / 1000\n    return max(1, math.ceil(at_once / (cores * busy) - 1e-9)) + spare\n",
+  "answers": {
+   "machines(8_640_000, 3, 40, 4, 0.5, 1)": "7",
+   "machines(500, 5, 40, 4, 0.5, 0)": "1",
+   "machines(86_400_000, 2, 10, 8, 0.7, 2)": "6",
+   "machines(864_000, 1, 1000, 2, 0.5, 0)": "10"
+  }
+ },
  "pl-project": {
   "code": "def project(rows, columns):\n    return [{c: row.get(c, 0) for c in columns} for row in rows]\n",
   "answers": {
@@ -1186,6 +1332,15 @@
    "project([{\"a\": 1}], [\"a\", \"z\"])": "[{'a': 1, 'z': 0}]",
    "project([], [\"a\"])": "[]",
    "project([{\"x\": 5, \"y\": 6}, {\"y\": 7}], [\"y\", \"x\"])": "[{'y': 6, 'x': 5}, {'y': 7, 'x': 0}]"
+  }
+ },
+ "pl-retrain": {
+  "code": "def every(drift, train, horizon):\n    best = None\n    for n in range(1, horizon + 1):\n        cost = sum(train if d % n == 0 else drift * (d % n) for d in range(horizon))\n        if best is None or cost < best[1]:\n            best = [n, cost]\n    return best\n",
+  "answers": {
+   "every(10, 500, 100)": "[10, 9500]",
+   "every(1, 0, 30)": "[1, 0]",
+   "every(0, 100, 20)": "[20, 100]",
+   "every(50, 300, 13)": "[5, 2050]"
   }
  },
  "pl-skip": {
