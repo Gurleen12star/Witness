@@ -2,7 +2,15 @@ import { AI_COURSES_INFO, depthOf, type AiCourseId, type Course } from "@witness
 import { ALONGSIDE, LAB_CARDS, SIM_CARDS } from "@witness/content";
 import { useEffect } from "react";
 import { DifficultyLabel, Panel, Pill, Ring } from "@/features/dashboard/parts";
-import { courseById, lessonsById, plainClick, searchFor, tasksById, type AiRoute } from "./model";
+import {
+  courseById,
+  DEPTH_NAMES,
+  lessonsById,
+  plainClick,
+  searchFor,
+  tasksById,
+  type AiRoute,
+} from "./model";
 import { Arrow, DoneMark } from "./parts";
 import {
   isDone,
@@ -220,7 +228,6 @@ export function ModulePanel({
 }
 
 const KINDS = { theory: "Lesson", lab: "Lab", questions: "Quiz", tasks: "Task" } as const;
-const DEPTHS = { start: "Easy start", core: "At work", deep: "Deep dive" } as const;
 
 function Row({
   step,
@@ -255,7 +262,7 @@ function Row({
           <span
             className={`w-[4.75rem] text-right ${kind === "lab" ? "font-medium text-signal" : ""}`}
           >
-            {depth ? DEPTHS[depth] : KINDS[kind]}
+            {depth ? DEPTH_NAMES[depth] : KINDS[kind]}
           </span>
         </span>
       </StepLink>

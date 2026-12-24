@@ -21,7 +21,7 @@ export function withDeep(
   for (const course of AI_COURSE_IDS) {
     const text = read(course);
     if (text === null) continue;
-    const modules = [...(all.get(course) ?? [])];
+    const modules = (all.get(course) ?? []).map((module) => ({ ...module }));
     for (const { module, lesson } of parseDeep(text, AI_PREFIX[course])) {
       const known = modules.find((entry) => entry.number === module);
       if (known) known.lessons = [...known.lessons, lesson];

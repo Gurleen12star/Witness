@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * Lesson text: `code` and **bold**, nothing else. Everything is rendered as text, never as markup,
+ * Lesson text: `code`, **bold** and *italic*, nothing else. Everything is rendered as text, never as markup,
  * so content can't inject HTML even by mistake.
  */
 export function RichText({ text }: { text: string }) {
@@ -10,7 +10,7 @@ export function RichText({ text }: { text: string }) {
 
 function parseRich(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
-  const pattern = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+  const pattern = /`([^`]+)`|\*\*([^*]+)\*\*|(?<![\w*])\*([^\s*](?:[^*]*[^\s*])?)\*(?![\w*])/g;
   let last = 0;
   let key = 0;
   for (const match of text.matchAll(pattern)) {
@@ -25,6 +25,8 @@ function parseRich(text: string): ReactNode[] {
           {match[1]}
         </code>,
       );
+    } else if (match[3] !== undefined) {
+      parts.push(<em key={key++}>{match[3]}</em>);
     } else {
       parts.push(
         <strong key={key++} className="font-semibold text-ink">

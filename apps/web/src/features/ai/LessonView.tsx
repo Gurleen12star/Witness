@@ -1,8 +1,16 @@
-import type { Lesson } from "@witness/shared";
+import { depthOf, type Lesson } from "@witness/shared";
 import { useEffect, useState } from "react";
 import { LessonBlocks } from "@/features/workspace/blocks/LessonBlocks";
 import type { LearnSource } from "@/features/workspace/source";
-import { lessonsById, nextStep, placeForStep, placeOf, tasksById, type AiRoute } from "./model";
+import {
+  DEPTH_NAMES,
+  lessonsById,
+  nextStep,
+  placeForStep,
+  placeOf,
+  tasksById,
+  type AiRoute,
+} from "./model";
 import { PartIcon } from "./ModuleSteps";
 import { DoneMark } from "./parts";
 import { partsOf } from "./steps";
@@ -62,6 +70,7 @@ export function LessonView({
     );
   }
 
+  const depth = depthOf(id);
   const finish = async () => {
     setSaving(true);
     try {
@@ -106,7 +115,7 @@ export function LessonView({
               {lesson.title}
             </h1>
             <p className="mt-1.5 mb-6 text-[0.8125rem] text-muted">
-              About {lesson.minutes} minutes
+              {depth ? `${DEPTH_NAMES[depth]}, about` : "About"} {lesson.minutes} minutes
             </p>
             <div className="max-w-[48rem]">
               <LessonBlocks
@@ -194,6 +203,7 @@ function Step({
   title: string;
   onNavigate: (route: AiRoute) => void;
 }) {
+  const depth = depthOf(step.id);
   return (
     <StepLink
       step={step}
@@ -203,7 +213,12 @@ function Step({
       }`}
     >
       <DoneMark done={done} label={done ? "Done" : "Not done yet"} />
-      <span className="min-w-0 break-words">{title}</span>
+      <span className="min-w-0 break-words">
+        {title}
+        {depth && (
+          <span className="block text-[0.75rem] font-normal text-muted">{DEPTH_NAMES[depth]}</span>
+        )}
+      </span>
     </StepLink>
   );
 }

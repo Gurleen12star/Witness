@@ -335,3 +335,6 @@ export function planWeeks(plan: AiPlan) {
 
 /** A course's title from its id, for text that names it. */
 export const courseTitle = (id: string) => (isAiCourseId(id) ? AI_COURSES_INFO[id].title : id);
+
+/** What a module's three longer lessons are called, from the easiest to the hardest. */
+export const DEPTH_NAMES = { start: "Easy start", core: "At work", deep: "Deep dive" } as const;

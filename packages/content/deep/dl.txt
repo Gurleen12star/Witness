@@ -1,0 +1,1344 @@
+# 1
+== start | One Tiny Decision Maker
+Should you go out and play cricket? You weigh things: sunny counts a lot for it, homework counts against it, friends coming counts for it. Add it all up. Above some border you go. That's a **neuron**.
+
+$ output = f( w₁·x₁ + w₂·x₂ + … + b ) | add up the weighted inputs, then bend the result
+
+| Input | Value | Weight | Product |
+| Sunny? | 1 | +3 | 3 |
+| Homework left? | 1 | −4 | −4 |
+| Friends coming? | 1 | +2 | 2 |
+| Bias (how much you like cricket) | | | +1 |
+| Sum | | | **2**: go! |
+
+@ Artificial neuron | A function that computes a weighted sum of its inputs plus a bias and applies a non-linear activation. | A small calculator that weighs reasons and says how strongly it agrees.
+@ Weight | The factor by which an input is multiplied, learned during training. | How much one reason counts. | Homework has −4: it speaks strongly against going.
+@ Activation function | The non-linear function applied to the weighted sum. | The bend at the end. | ReLU: below zero nothing, above zero unchanged.
+
+~ neuron | Change the weights and watch the decision | The border is where the sum is exactly zero.
+
+? You raise the weight of “friends coming”. What changes?
+* That reason counts more
+- The weather
+- Nothing
+= A weight says how much an input matters.
+
+== core | The Perceptron, and What It Can't Do
+The oldest way to learn weights, from 1958: go through the examples, and change something only after a mistake.
+
+: Look at an example | Work out the sum and say +1 or −1.
+: Right? | Change nothing and go on.
+: Wrong? | Add the example times its true answer to the weights.
+: Repeat | Until a whole round passes without a mistake.
+
+```run Change the labels to those of XOR: [-1, 1, 1, -1]. Does it ever finish?
+import numpy as np
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([-1, -1, -1, 1])             # AND
+w, b = np.zeros(2), 0.0
+for round_ in range(1, 21):
+    mistakes = 0
+    for x, t in zip(X, y):
+        if t * (w @ x + b) <= 0:
+            w, b, mistakes = w + t * x, b + t, mistakes + 1
+    print(f"round {round_}: mistakes {mistakes}, w = {w}, b = {b}")
+    if not mistakes: break
+```
+
+### Activation functions you'll meet
+| Name | Formula | Used for | Watch out |
+| Sigmoid | 1/(1 + e⁻ᶻ) | A yes-or-no output | Flat at both ends: no gradient |
+| Tanh | between −1 and 1 | Old recurrent networks | The same |
+| ReLU | max(0, z) | Hidden layers, the usual choice | A neuron can “die” at zero |
+| GELU, SiLU | a smooth ReLU | Transformers | Costs a little more |
+| Softmax | shares that add up to 1 | One of many classes | Only at the output |
+
+### The famous limit
+One neuron draws one straight line. For XOR (“one or the other, not both”) no line will do. In 1969 this cooled the whole field for years. The answer was already known: put neurons in layers.
+
+? Why can't a single neuron learn XOR?
+* No single straight line separates the two answers
+- It needs more examples
+- The learning rate is too low
+= Draw the four points: the equal ones lie on opposite corners.
+
+== deep | Convergence, Capacity and the Kernel View
+### The perceptron convergence theorem (Novikoff, 1962)
+If ‖xᵢ‖ ≤ R and a unit vector u separates the data with margin γ, that is yᵢ uᵀxᵢ ≥ γ, then the perceptron makes at most (R/γ)² mistakes.
+
+**Proof.** Start at w₀ = 0. After the k-th mistake: uᵀwₖ = uᵀwₖ₋₁ + yᵢuᵀxᵢ ≥ kγ. And ‖wₖ‖² = ‖wₖ₋₁‖² + 2yᵢwₖ₋₁ᵀxᵢ + ‖xᵢ‖² ≤ kR², since the middle term is ≤ 0 at a mistake. By Cauchy–Schwarz kγ ≤ ‖wₖ‖ ≤ √k·R. ∎
+
+The bound doesn't contain the dimension: only the margin counts. The same idea returns in support vector machines.
+
+### How many patterns fit? (Cover, 1965)
+Of the 2ⁿ ways to label n points in general position in ℝᵈ, a hyperplane through the origin can realise
+
+$ C(n, d) = 2 · Σ_{k=0}^{d−1} binom(n − 1, k)
+
+For n = 2d that's exactly half. So a perceptron stores about **two patterns per weight**. The VC dimension of affine hyperplanes in ℝᵈ is d + 1.
+
+### Hebb, delta rule, gradient
+The perceptron is stochastic gradient descent with step 1 on max(0, −y·wᵀx). That loss is zero as soon as the sign is right, so it doesn't look for a margin. Add 1, max(0, 1 − y·wᵀx), and you have the hinge loss.
+
+Read further: Minsky and Papert, *Perceptrons* (1969); Goodfellow et al., *Deep Learning*, chapter 6.1.
+
+# 2
+== start | Many Small Helpers in Layers
+One neuron draws one line. Give the results of several neurons to another one, and you can draw corners, circles, faces.
+
+Imagine a shop: the first row of helpers looks for simple things (is it round? is it red?). The second row puts them together (round and red: a tomato?). The last one decides.
+
+```diagram A network with one hidden layer. Each arrow is a weight.
+(Pixels) -> Hidden 1: edges -> Hidden 2: shapes -> (Answer: a tomato)
+```
+
+@ Hidden layer | A layer whose values are neither inputs nor outputs. | The helpers in the middle.
+@ Multi-layer perceptron (MLP) | A feed-forward network of fully connected layers with non-linear activations. | Layers of neurons, each connected to all of the next.
+@ Parameters | All weights and biases of a network. | Everything it can adjust. | “7B” means seven billion of them.
+
+~ forward-pass | Send numbers through and follow them layer by layer | Every number is just a weighted sum, bent a little.
+
+### Counting parameters
+From 4 inputs to 3 neurons: 4 × 3 weights and 3 biases = **15**.
+
+? A layer goes from 10 inputs to 5 neurons. How many parameters?
+* 55
+- 50
+- 15
+= 10 × 5 = 50 weights, and 5 biases.
+
+== core | Shapes, Depth and Design
+### Everything is a matrix
+$ h = f(XW + b) | X: batch × in. W: in × out. b: out. h: batch × out
+
+Check shapes before anything else. Most errors in deep learning code are shape errors, and the worst ones raise no exception.
+
+```run Remove the ReLU. Can it still tell the ring from the middle?
+import numpy as np
+rng = np.random.default_rng(0)
+X = rng.normal(size=(400, 2)); y = (np.linalg.norm(X, axis=1) > 1.1).astype(float)[:, None]
+W1, b1 = rng.normal(size=(2, 16)), np.zeros(16)
+W2, b2 = rng.normal(size=(16, 1)) * 0.1, np.zeros(1)
+for step in range(1501):
+    h = np.maximum(0, X @ W1 + b1)                   # 400 x 16
+    p = 1 / (1 + np.exp(-(h @ W2 + b2)))             # 400 x 1
+    d2 = (p - y) / len(X)
+    d1 = (d2 @ W2.T) * (h > 0)
+    W2 -= 1.0 * h.T @ d2; b2 -= 1.0 * d2.sum(0)
+    W1 -= 1.0 * X.T @ d1; b1 -= 1.0 * d1.sum(0)
+    if step % 500 == 0: print(step, "right:", ((p > 0.5) == y).mean().round(3))
+```
+
+### Why the bend is needed
+Two layers without a bend are (XW₁)W₂ = X(W₁W₂): one matrix. A hundred linear layers are still one line.
+
+### Which output, which loss?
+| Task | Last layer | Loss |
+| A number | Nothing | Mean squared error or Huber |
+| Yes or no | One number | Binary cross-entropy *with logits* |
+| One of K | K numbers | Cross-entropy |
+| Several at once | K numbers | Binary cross-entropy for each |
+
+! Most libraries want the raw scores (logits) and apply the softmax themselves. Softmax twice trains badly and gives no error.
+
+? 100 linear layers with no activation in between can represent…
+* …the same as one linear layer
+- …any function
+- …exactly 100 bends
+= A product of matrices is a matrix.
+
+== deep | Universal Approximation, and Why Depth
+### The theorem
+**Cybenko (1989), Hornik (1991), Leshno et al. (1993).** Let f be continuous on a compact K ⊂ ℝᵈ. For each ε > 0 there's a network with one hidden layer and activation σ within ε of f everywhere on K, *if and only if σ isn't a polynomial*.
+
+It's about existence. It doesn't say how wide (it may be exponential in d), nor that gradient descent finds it, nor that it generalises. Polynomials and trees are universal as well.
+
+### A constructive picture in one dimension
+Two ReLUs make a step of slope 1/δ, two steps make a bump, and bumps approximate any function. The error for a Lipschitz function falls as 1/N in one dimension, but as N^(−1/d) in d.
+
+### Barron's way out of the curse
+If C_f = ∫‖ω‖ ∣f̂(ω)∣ dω is finite, N neurons reach a squared error of O(C_f²/N), **independent of d** (Barron, 1993). Any fixed basis of N functions has at best N^(−2/d) for the same class. Learning the features beats choosing them.
+
+### What depth buys
+Telgarsky (2016): there are functions of k² layers and constant width that a network of k layers can only match with exponentially many units in k. The core of it: compose the tent map with itself k times and you get 2^(k−1) teeth, while a shallow ReLU network needs one unit for each bend.
+
+$ number of linear pieces ≤ O( (n/d)^{d(L−1)} · n^d ) | width n, depth L, input dimension d (Montúfar et al., 2014)
+
+```run Folding with depth: how many bends does each layer add?
+import numpy as np
+x = np.linspace(0, 1, 200_001)
+tent = lambda t: 2 * np.maximum(0, t) - 4 * np.maximum(0, t - 0.5)      # only two ReLUs
+y = x
+for depth in range(1, 9):
+    y = tent(y)
+    slope = np.sign(np.diff(y))
+    print(f"depth {depth}: {2 * depth:2} ReLUs, {int((slope[1:] * slope[:-1] < 0).sum()) + 1:3} pieces")
+```
+
+Read further: *Deep Learning*, chapter 6.4; Telgarsky, *Deep Learning Theory Lecture Notes* (free online).
+
+# 3
+== start | Who's to Blame for the Mistake?
+The cake is too sweet. Who's to blame? The baker says: I followed the recipe. The recipe says 300 g of sugar. You go **backwards** from the result and find what should change, and by how much. Backpropagation does this for every weight.
+
+@ Backpropagation | An efficient application of the chain rule that computes the gradient of the loss with respect to all parameters in one backward pass. | Passing the blame back, layer by layer.
+@ Gradient | The vector of partial derivatives of the loss with respect to the parameters. | For each weight: if I turn it up a little, how much worse does it get?
+
+```diagram Forwards the numbers, backwards the blame.
+(Input) -> Layer 1 -> Layer 2 -> Guess -> Loss
+Loss -> Blame for layer 2 -> Blame for layer 1 -> (Change the weights)
+```
+
+### The chain rule with money
+Petrol up by 1 rupee makes the bus dearer by 0.1; a dearer bus makes vegetables dearer by half of that. So petrol makes vegetables dearer by 0.1 × 0.5 = 0.05. Effects along a chain **multiply**.
+
+~ backprop | Follow the blame from the loss back to the first weight | Each step multiplies by one small slope.
+
+? What's the gradient of a weight?
+* How the loss changes when that weight goes up a little
+- The weight's size
+- The number of mistakes
+= If it's positive, turn the weight down.
+
+== core | One Network, Fully by Hand
+One input x = 2, truth y = 1. Hidden: h = ReLU(w₁x). Output: ŷ = w₂h. Loss L = (ŷ − y)². With w₁ = 0.5, w₂ = 2:
+
+| Forwards | Value |
+| w₁x | 1 |
+| h | 1 |
+| ŷ | 2 |
+| L | 1 |
+
+| Backwards | How | Value |
+| ∂L/∂ŷ | 2(ŷ − y) | 2 |
+| ∂L/∂w₂ | 2 · h | 2 |
+| ∂L/∂h | 2 · w₂ | 4 |
+| ∂L/∂w₁ | 4 · 1 · x | 8 |
+
+With a step of 0.05: w₂ = 1.9, w₁ = 0.1. New guess: 1.9 × 0.2 = 0.38, loss 0.38. It was 1, so it's better, and we already went past the goal.
+
+```run Check any gradient with a tiny nudge. Try eps = 1e-12: why does it go wrong?
+def loss(w1, w2, x=2.0, y=1.0):
+    return (w2 * max(0.0, w1 * x) - y) ** 2
+
+eps = 1e-5
+print("d/dw1 by nudging:", round((loss(0.5 + eps, 2) - loss(0.5 - eps, 2)) / (2 * eps), 6), " by hand: 8")
+print("d/dw2 by nudging:", round((loss(0.5, 2 + eps) - loss(0.5, 2 - eps)) / (2 * eps), 6), " by hand: 2")
+```
+
+### Patterns that save time
+| Operation | What it does with the blame |
+| Add | Passes it on unchanged to both |
+| Multiply | Gives each the blame times the *other* number |
+| ReLU | Passes it on or stops it |
+| Copy (used twice) | Adds up what comes back |
+| Max | Gives it all to the winner |
+
+! Gradients **add up** in PyTorch. Forget `optimizer.zero_grad()` and each step also uses the old ones.
+
+? In y = a · b with a = 3 and b = 5 the blame for y is 2. What's the blame for a?
+* 10
+- 6
+- 2
+= It's 2 times the other number, 5.
+
+== deep | Reverse-Mode Differentiation
+### Matrix form
+For layer l: z = Wh + b, h' = σ(z). With δˡ = ∂L/∂zˡ,
+
+$ δˡ = (Wˡ⁺¹)ᵀ δˡ⁺¹ ⊙ σ'(zˡ),  ∂L/∂Wˡ = δˡ (hˡ⁻¹)ᵀ,  ∂L/∂bˡ = δˡ
+
+For cross-entropy with softmax the start is beautifully simple: δᴸ = p − y.
+
+### Cost
+A computation f: ℝⁿ → ℝᵐ has a Jacobian that's a product of simple ones. Multiply from the left and you get **reverse mode**: one pass gives one row. From the right it's **forward mode**: one pass gives one column. A loss has m = 1, so one reverse pass gives the whole gradient at no more than about 4 times the cost of the function (Baur and Strassen, 1983), whatever n is. That's why training billions of parameters is possible at all.
+
+| | Forward mode | Reverse mode |
+| One pass gives | Jv | vᵀJ |
+| Good when | n small | m small |
+| Memory | Constant | All intermediate values |
+
+### Paying memory with time
+Keeping activations for L layers costs O(L). **Checkpointing** (Chen et al., 2016) stores only every √L-th and recomputes the others in the backward pass: O(√L) memory for one extra forward pass.
+
+### Second order without the Hessian
+$ Hv = ∇( ∇L(θ)ᵀ v ) | one more reverse pass, never the n × n matrix (Pearlmutter, 1994)
+
+It's enough for conjugate gradients, Lanczos estimates of the largest eigenvalues and influence functions.
+
+### At the corner
+ReLU has no derivative at 0; frameworks take 0. Programs with such corners aren't covered by the usual chain rule: automatic differentiation of ReLU(z) − ReLU(−z), which is just z, gives 0 at z = 0 and not 1. Bolte and Pauwels (2020) showed that this happens only on a set of measure zero, so SGD practically never meets it.
+
+Read further: Griewank and Walther, *Evaluating Derivatives*; Baydin et al., “Automatic Differentiation in Machine Learning: a Survey” (2018).
+
+# 4
+== start | Walking Down a Hill in Fog
+You stand on a hill in thick fog and want to get to the valley. You feel the slope under your feet, take a step downhill, and feel again. That's **gradient descent**.
+
+~ gradient-descent | Change the step size: too small, just right, too large | Too large and you jump over the valley, higher each time.
+
+| Step size | What happens |
+| Far too small | You get there next week |
+| Right | Down quickly, then settles |
+| Too large | Jumps from side to side |
+| Far too large | Flies away: the loss becomes `nan` |
+
+@ Learning rate | The factor by which the gradient is scaled before it's subtracted from the parameters. | The length of a step.
+@ Epoch | One pass through the whole training set. | Every example seen once.
+@ Mini-batch | A small random subset of examples used for one update. | Ask 32 people, not all 50,000, before each step.
+
+? The loss goes 2.3, 5.1, 40, nan. What do you change first?
+* Make the learning rate smaller
+- Train longer
+- Add layers
+= The steps are too long and jump out of the valley.
+
+== core | Optimisers, Schedules and a First Recipe
+| Optimiser | Idea | Use it for |
+| SGD | A step against the gradient | Teaching |
+| SGD + momentum | A ball that keeps rolling | Image networks |
+| Adam | A step size of its own for each weight | A good first choice |
+| AdamW | Adam with proper weight decay | Transformers |
+
+~ momentum-race | Which one gets to the bottom first? | Momentum shoots past and comes back; plain descent zigzags.
+
+### The learning rate over time
+```diagram The usual shape today: up, then slowly down.
+(Start near 0) -> Warm-up: rise for some hundred steps -> Peak -> Fall along a cosine -> (Almost 0)
+```
+
+Warm-up keeps the first steps, taken with useless gradients, from doing harm. The slow fall lets it settle.
+
+### A recipe for a new problem
+1. Overfit **one** batch of 8 examples. If the loss doesn't get near 0, there's a bug.
+2. Find the learning rate: raise it from 1e-6 to 1 over 200 steps and take about a tenth of the value where the loss explodes.
+3. AdamW, warm-up, cosine. Batch size as large as fits.
+4. Look at training *and* validation loss.
+5. Only now try to improve it.
+
+### Reading the curves
+| You see | Probably |
+| Flat from the start | Learning rate too low, or labels shuffled |
+| Falls, then `nan` | Rate too high; clip the gradients |
+| Training falls, validation rises | Overfitting: stop here |
+| Validation *below* training | Dropout is on in training only. Often harmless |
+| A saw-tooth with each epoch | Data aren't shuffled |
+
+? What do you do first with a new network?
+* See if it can learn one small batch by heart
+- Train on everything overnight
+- Try five optimisers
+= It takes a minute and finds most bugs.
+
+== deep | Why SGD Works, and Adam Sometimes Doesn't
+### Descent on a smooth function
+If ∇L is β-Lipschitz, a step with η ≤ 1/β gives
+
+$ L(θ − η∇L) ≤ L(θ) − (η/2)·‖∇L‖²
+
+So after T steps the smallest ‖∇L‖² is at most 2(L₀ − L*)/(ηT). With stochastic gradients of variance σ² there's an extra ηβσ²: a constant step ends in a ball of noise, and that's what the falling schedule is for. For a quadratic with condition number κ, gradient descent needs O(κ ln 1/ε) steps, with momentum O(√κ ln 1/ε).
+
+### Adam
+$ m ← β₁m + (1 − β₁)g,  v ← β₂v + (1 − β₂)g²,  θ ← θ − η · m̂/(√v̂ + ε)
+
+with m̂ = m/(1 − β₁ᵗ), v̂ = v/(1 − β₂ᵗ). Reddi et al. (2018) gave a convex example where Adam doesn't converge, because v forgets rare large gradients. AMSGrad keeps the maximum of v; in practice it seldom matters.
+
+**Weight decay isn't L2 with Adam.** An L2 term goes through g and is divided by √v̂, so weights with large gradients are decayed *less*. AdamW (Loshchilov and Hutter, 2019) subtracts ηλθ directly.
+
+### Batch size
+The noise in SGD has a scale of about ηN/B (Smith and Le, 2018). Hence the linear scaling rule: B times k, η times k, with warm-up. It holds up to a critical batch size, estimated by the *gradient noise scale* tr(Σ)/‖g‖² (McCandlish et al., 2018). Beyond it a larger batch only burns electricity.
+
+### The edge of stability
+Theory wants the sharpness λ_max(∇²L) < 2/η. In reality it *rises* during training until it reaches 2/η and hovers there, while the loss still falls, but not monotonically (Cohen et al., 2021). So the learning rate co-determines which minimum you find.
+
+```run On a quadratic you can see the border exactly. Try rates just below and above 2/10
+rate_limit, curvature = 2 / 10, 10
+for rate in (0.05, 0.10, 0.19, 0.20, 0.21):
+    x = 1.0
+    for _ in range(40):
+        x -= rate * curvature * x
+    print(f"rate {rate:.2f}: |x| after 40 steps = {abs(x):.3g}")
+```
+
+Read further: *Deep Learning*, chapter 8; Bottou, Curtis and Nocedal, “Optimization Methods for Large-Scale Machine Learning” (2018).
+
+# 5
+== start | PyTorch in One Page
+PyTorch does three things for you: it handles **tables of numbers** (tensors), works out **gradients** by itself, and runs all of it on a **graphics card** if there is one.
+
+| Step | Code | In words |
+| 1 | `guess = model(x)` | Guess |
+| 2 | `loss = loss_fn(guess, y)` | How wrong? |
+| 3 | `optimizer.zero_grad()` | Wipe the old blame |
+| 4 | `loss.backward()` | Pass the new blame back |
+| 5 | `optimizer.step()` | Change the weights |
+
+Every training in the world, a phone's keyboard or GPT, is these five lines in a loop.
+
+@ Tensor | A multi-dimensional array with a data type and a device. | A table of numbers with any number of directions. | A colour photo: 3 × 224 × 224.
+@ Autograd | PyTorch's system that records operations and computes gradients through them. | It remembers what you did, and works out the slopes.
+
+! Swap steps 3 and 4 and it wipes the blame before it's used: nothing is learnt.
+
+? Which line changes the weights?
+* `optimizer.step()`
+- `loss.backward()`
+- `model(x)`
+= `backward` only works out the gradients. `step` uses them.
+
+== core | A Complete Training Loop, Line by Line
+```py Everything a real loop needs, and nothing else
+model = nn.Sequential(nn.Linear(20, 64), nn.ReLU(), nn.Dropout(0.2), nn.Linear(64, 3))
+device = "cuda" if torch.cuda.is_available() else "cpu"
+model.to(device)
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+loss_fn = nn.CrossEntropyLoss()              # wants raw scores and whole-number labels
+
+best = float("inf")
+for epoch in range(20):
+    model.train()                            # dropout on
+    for x, y in train_loader:
+        x, y = x.to(device), y.to(device)
+        loss = loss_fn(model(x), y)
+        optimizer.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+
+    model.eval()                             # dropout off
+    with torch.no_grad():                    # no memory for gradients
+        total = sum(loss_fn(model(x.to(device)), y.to(device)).item() * len(x)
+                    for x, y in valid_loader)
+    valid = total / len(valid_loader.dataset)
+    if valid < best:
+        best = valid
+        torch.save(model.state_dict(), "best.pt")
+```
+
+### Five mistakes that give no error
+| Mistake | What you see |
+| `model.eval()` forgotten | Test results differ on every run |
+| Softmax before `CrossEntropyLoss` | It learns slowly and stops too early |
+| `loss` added up without `.item()` | Memory grows until it crashes |
+| Shapes (N,) and (N, 1) subtracted | An N × N table: nonsense, without a message |
+| Validation data not hidden | Wonderful numbers |
+
+```run The silent shape mistake, in numpy as in PyTorch. Repair it with one word
+import numpy as np
+guess = np.array([[1.0], [2.0], [3.0]])     # shape (3, 1)
+truth = np.array([1.0, 2.0, 3.0])           # shape (3,)
+print("shape of the difference:", (guess - truth).shape)
+print("loss:", ((guess - truth) ** 2).mean(), "although every guess is right")
+```
+
+### Tensor moves you need daily
+`view` / `reshape` change the shape, `permute` swaps directions, `unsqueeze(0)` adds one, `cat` joins along one, `stack` along a new one.
+
+? Why `model.eval()` before testing?
+* It turns dropout off and lets batch norm use its stored averages
+- It makes the model faster
+- It deletes the gradients
+= Those layers behave differently in training. `no_grad` is a separate thing.
+
+== deep | Graphs, Memory Layout and Compilation
+### The dynamic graph
+Each operation on a tensor with `requires_grad` creates a node with a `grad_fn` and saved tensors. `backward()` walks the graph in reverse topological order and frees it. So:
+
+- Loops and `if`s in Python are allowed: the graph is built anew each time.
+- A second `backward()` needs `retain_graph=True`.
+- In-place changes to a saved tensor are found by a version counter and raise an error. `.data` goes round this check. Never use it.
+
+### Strides
+A tensor is a flat piece of memory with a shape and strides. `x[i, j]` sits at i·s₀ + j·s₁. `transpose` only swaps strides; `view` needs matching strides, or you get “view size is not compatible”, and `reshape` copies. `expand` sets a stride to 0: many rows, one memory.
+
+```run Strides, visible in numpy. Which operations copy?
+import numpy as np
+x = np.arange(12, dtype=np.int64).reshape(3, 4)
+for name, t in {"x": x, "x.T": x.T, "x[:, ::2]": x[:, ::2], "one row, 5 times": np.broadcast_to(x[0], (5, 4)),
+                "x.T.reshape(12)": x.T.reshape(12)}.items():
+    print(f"{name:18} shape {str(t.shape):8} strides {str(t.strides):9} shares memory: {np.shares_memory(x, t)}")
+```
+
+### torch.compile
+It captures the Python bytecode (Dynamo), cuts it into graphs, works out backward graphs ahead of time (AOTAutograd) and fuses kernels (Inductor). It helps when Python overhead or many small elementwise operations dominate. A **graph break**, for instance from `.item()` or printing, splits the graph; changing shapes cause recompilation unless marked dynamic.
+
+### Asynchronous GPUs
+CUDA calls return before the work is done. Time with `torch.cuda.synchronize()`, or you measure the queue. `loss.item()` in each step forces a synchronisation: log every 50 steps.
+
+### Your own gradient
+```py Straight-through: rounds forwards, pretends it didn't backwards
+class Round(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x): return x.round()
+    @staticmethod
+    def backward(ctx, g): return g
+```
+
+This **straight-through estimator** is biased and works remarkably well: it's behind quantisation-aware training and VQ-VAE.
+
+Read further: Paszke et al., “PyTorch: An Imperative Style” (2019); Ansel et al., “PyTorch 2” (2024).
+
+# 6
+== start | Keep It From Learning by Heart
+A large network can memorise a phone book. To make it *understand*, you make its life a little harder:
+
+| Trick | Like at school |
+| **Dropout** | In each exercise other pupils are sent out, so nobody can rely on one clever friend |
+| **Augmentation** | The same sum with other numbers |
+| **Weight decay** | Short answers preferred |
+| **Early stopping** | Stop when you only repeat |
+
+@ Dropout | Setting a random fraction of activations to zero during training and scaling the others up. | In each step some neurons take a break.
+@ Data augmentation | Creating changed copies of training examples whose labels stay the same. | Flip the cat photo: still a cat.
+
+~ dropout | Switch neurons off at random and see how the others take over | In use, all of them are on again.
+
+? A mirrored photo of the digit 2 is…
+* …no longer a 2, so mirroring is wrong here
+- …still a 2
+- …a better 2
+= A change must not alter the meaning. Fine for cats, wrong for digits.
+
+== core | Which Trick, When, and How Much
+| | Typical setting | Where |
+| Weight decay | 0.01 to 0.1 with AdamW | Nearly always; not on biases and norm layers |
+| Dropout | 0.1 in transformers, 0.5 in large dense layers | Less, the more data you have |
+| Label smoothing | 0.1 | Classification |
+| Mixup, CutMix | α = 0.2 to 1 | Images |
+| Early stopping | Patience of 5 to 10 checks | Small data |
+
+### Normalisation: calm numbers between layers
+~ batch-norm | Turn it on and watch the layers calm down | Without it, small changes grow from layer to layer.
+
+| | Averages over | Used in |
+| BatchNorm | The batch, for each channel | Image networks |
+| LayerNorm | The features of one example | Transformers |
+| GroupNorm | Groups of channels in one example | Small batches, detection |
+| RMSNorm | As LayerNorm, without subtracting the mean | Llama and many LLMs |
+
+! BatchNorm with batches of 2 is noise. And in use it needs `eval()`, or one user's result depends on who else is in the batch.
+
+```run Dropout must keep the average. Leave out the division: what changes in use?
+import numpy as np
+rng = np.random.default_rng(0)
+h, p = np.ones(100_000) * 3.0, 0.5
+keep = rng.random(h.size) >= p
+print("training, scaled:    ", (h * keep / (1 - p)).mean().round(3))
+print("training, not scaled:", (h * keep).mean().round(3))
+print("in use, nothing off: ", h.mean())
+```
+
+### In which order?
+1. More real data. 2. Augmentation. 3. A pretrained model. 4. Weight decay. 5. Dropout. 6. A smaller network, last.
+
+? Your batches hold 2 images, because they're huge. Which normalisation?
+* GroupNorm
+- BatchNorm
+- None can be used
+= It doesn't look at the other images of the batch.
+
+== deep | Implicit Regularisation and Flatness
+### Dropout, analysed
+For linear regression, dropout with keep probability p amounts on average to the ridge-like penalty (1 − p)/p · ‖Γw‖², Γ = diag(XᵀX)^½ (Srivastava et al., 2014): features with large variance pay more. Gal and Ghahramani (2016) read dropout as variational inference: leave it on in use, draw T times, and the spread is a rough measure of uncertainty.
+
+### What BatchNorm really does
+The first story, “less internal covariate shift”, didn't survive the test: Santurkar et al. (2018) *added* shifting noise after the layer and it trained as well. It seems to smooth the loss. It also makes the output independent of the scale of w: f(cw) = f(w). So ∇L ⊥ w, the norm of w only grows, and weight decay controls the **effective learning rate** η/‖w‖², not the capacity.
+
+### Flat minima
+Intuition: where the loss is flat, small shifts between training and test do little harm. The catch (Dinh et al., 2017): in a ReLU network you can multiply one layer by α and divide the next by α. The function stays the same, the Hessian gets as sharp as you like. Flatness needs a measure that ignores this. **SAM** (Foret et al., 2021) minimises the worst case nearby:
+
+$ min_w max_{‖ε‖ ≤ ρ} L(w + ε) ≈ L( w + ρ·∇L/‖∇L‖ ) | two gradients for each step
+
+### Implicit bias
+Without a word about regularisation, gradient descent on an under-determined linear problem, started at 0, finds the solution of **smallest norm**, since it never leaves the span of the data. For matrix factorisation it prefers low rank (Gunasekar et al., 2017).
+
+```run 5 equations, 20 unknowns: descent finds the smallest of infinitely many solutions
+import numpy as np
+rng = np.random.default_rng(0)
+A, b, w = rng.normal(size=(5, 20)), rng.normal(size=5), np.zeros(20)
+for _ in range(5000): w -= 0.01 * A.T @ (A @ w - b)
+print("error:", np.abs(A @ w - b).max().round(8), "| same as the pseudoinverse:", np.allclose(w, np.linalg.pinv(A) @ b))
+```
+
+### Double descent and grokking
+Test error peaks where parameters ≈ examples and falls again beyond (Nakkiran et al., 2020). In *grokking* (Power et al., 2022) a small transformer learns modular addition by heart first and only thousands of steps later the rule; weight decay speeds it up. Understanding these isn't finished.
+
+Read further: *Deep Learning*, chapter 7.
+
+# 7
+== start | A Small Window That Slides Over a Picture
+How do you find Waldo? You don't look at the whole page at once. You slide your eyes over it, looking for red and white stripes. A **convolution** does that: a small window slides over the picture and shouts wherever it sees its pattern.
+
+~ convolution | Slide the filter and watch where it lights up | Bright where the picture looks like the filter.
+
+@ Convolution (in networks) | Sliding a small matrix of weights over the input and computing a weighted sum at each position. | One stencil, tried everywhere.
+@ Filter (kernel) | The small matrix of weights that's slid over the input. | The stencil.
+@ Pooling | Summarising a neighbourhood by its maximum or average. | Keep only the strongest shout of each corner.
+
+```diagram From dots to a dog.
+(Photo) -> Edges -> Corners and textures -> Ears and noses -> (A dog)
+```
+
+Two good ideas are in it: look only at **neighbours**, and use the **same** stencil everywhere. A dog on the left is a dog on the right.
+
+? Why does the same filter slide over the whole picture?
+* A pattern can appear anywhere
+- To save electricity
+- Because pictures are square
+= One learnt edge finder is enough for all places.
+
+== core | Sizes, Counts and Known Architectures
+$ out = ⌊(in + 2·padding − kernel) / stride⌋ + 1 | per direction
+
+224 pixels, kernel 7, stride 2, padding 3: (224 + 6 − 7)/2 = 111.5, so 111 + 1 = **112**.
+
+### Why so few weights?
+| Layer | From 224×224×3 to 64 channels | Weights |
+| Dense | Each of 150,528 inputs to each of only 64 outputs | 9.6 million |
+| Convolution 3 × 3 | 3 · 3 · 3 · 64 + 64 | **1,792** |
+
+### A family tree
+| Network | Year | The idea that stayed |
+| LeNet | 1998 | Convolution, pooling, dense |
+| AlexNet | 2012 | Deep, ReLU, on graphics cards |
+| VGG | 2014 | Only 3 × 3, stacked |
+| ResNet | 2015 | Shortcuts: learn the *difference* |
+| MobileNet | 2017 | Separable convolutions for phones |
+| EfficientNet | 2019 | Grow depth, width and resolution together |
+| ConvNeXt | 2022 | Convolutions with a transformer's habits |
+
+$ h = x + F(x) | the residual connection: if F learns nothing, x still gets through
+
+```run A filter for upright edges. Turn it on its side with .T: which lines does it find now?
+import numpy as np
+img = np.zeros((7, 9)); img[1:6, 3:6] = 1                       # a bright box
+k = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]])
+out = np.array([[(img[i:i + 3, j:j + 3] * k).sum() for j in range(7)] for i in range(5)])
+print(out.astype(int))
+```
+
+### Receptive field
+Three layers of 3 × 3 see 7 × 7 pixels, like one 7 × 7 layer, but with 27 instead of 49 weights and three bends instead of one.
+
+? Input 32, kernel 5, padding 0, stride 1. What size comes out?
+* 28
+- 32
+- 27
+= 32 − 5 + 1 = 28.
+
+== deep | Equivariance, Residuals and Spectra
+### Convolution is forced by symmetry
+**Claim.** A linear map on signals over a group G that commutes with shifts is a convolution. For ℤ: if T Sₐ = Sₐ T for all shifts Sₐ, then T f = Σₐ f(a) T(Sₐδ) = Σₐ f(a) Sₐ(Tδ) = f * k with k = Tδ. ∎ So weight sharing isn't a trick to save memory; it's what equivariance *means*. Replace the shifts by rotations and you get group-equivariant networks (Cohen and Welling, 2016).
+
+Strides break exact equivariance: a shift by one pixel can change the output of a stride-2 layer completely (aliasing). Zhang (2019) blurs before subsampling, as the sampling theorem demands.
+
+### Effective receptive field
+The theoretical field grows linearly with depth, the *effective* one only as its square root: the influence of input pixels is Gaussian, being a repeated convolution (Luo et al., 2016).
+
+### Why residuals work
+| View | Statement |
+| Gradient | ∂h_L/∂h_l = I + …: a path of slope 1 always exists |
+| Ensemble | 2ⁿ paths of different length; short ones carry the gradient (Veit et al., 2016) |
+| Dynamics | h_{l+1} = h_l + F(h_l) is an Euler step of dh/dt = F(h, t) → neural ODEs |
+| Landscape | Without shortcuts, deep nets become chaotic; with them, smooth (Li et al., 2018) |
+
+He et al. (2015) observed the *degradation problem*: 56 layers had higher **training** error than 20. So it's not overfitting: it's optimisation.
+
+### Depthwise separable convolution
+$ cost ratio = (k²·C + C·C') / (k²·C·C') = 1/C' + 1/k²
+
+With k = 3 about 8 to 9 times cheaper. It assumes that space and channels can be treated apart. On GPUs the saving in time is far smaller than in operations, since depthwise convolutions are limited by memory.
+
+### Texture bias
+ImageNet CNNs decide by texture rather than by shape: a cat's outline with elephant skin is “elephant” (Geirhos et al., 2019). Training on stylised images moves this, and helps against noise.
+
+Read further: *Deep Learning*, chapter 9; Bronstein et al., *Geometric Deep Learning* (free online).
+
+# 8
+== start | A Network With a Memory
+“I grew up in Kerala, so I speak fluent …” You know the next word because you *remember* Kerala. A normal network looks at one word and forgets. A **recurrent network** carries a note from word to word.
+
+```diagram The note is handed on, and changed a little each time.
+(I) -> Note 1 -> Note 2 -> Note 3 -> (Next word?)
+grew -> Note 2
+up in Kerala -> Note 3
+```
+
+@ Recurrent neural network (RNN) | A network that processes a sequence step by step while updating a hidden state. | It reads one word at a time and keeps a note.
+@ Hidden state | The vector an RNN carries from one step to the next. | The note itself.
+
+### The trouble: a short memory
+Play “telephone” with fifty people. What arrives at the end? In a long sentence the early words fade in the same way. **LSTM** and **GRU** add gates that decide what to keep and what to forget, like a notebook in which you cross things out on purpose.
+
+? What does an LSTM have that a plain RNN hasn't?
+* Gates that decide what to keep and forget
+- More languages
+- Pictures
+= They protect the important notes over many steps.
+
+== core | LSTM, GRU, and When to Use Them Today
+### What the gates do
+| Gate | The question it answers |
+| Forget | What from the old note can go? |
+| Input | What from this word is worth writing down? |
+| Output | What of the note do I show now? |
+
+$ c = forget ⊙ c_old + input ⊙ new | an adding step: that's why the gradient survives
+
+### Shapes of the task
+| Shape | Example |
+| Many to one | Mood of a review |
+| One to many | A caption for a photo |
+| Many to many, the same length | Part of speech of each word |
+| Many to many, different length | Translation: encoder and decoder |
+
+### Why attention took over
+| | RNN | Transformer |
+| Trains | Step after step | All positions at once |
+| Far-away words | Fade | Always one step away |
+| Memory in use | Constant | Grows with length |
+| Best today | Small devices, streams | Language, nearly everything |
+
+State-space models such as Mamba take the idea of a constant memory up again and train in parallel.
+
+```run How quickly does the memory fade? Try 1.05 instead of 0.9
+for factor in (0.9, 0.99, 1.0, 1.01):
+    print(f"factor {factor}: after 10 steps {factor ** 10:.3f}, after 100 {factor ** 100:.3f}, after 1000 {factor ** 1000:.3g}")
+```
+
+### Practical things
+- Pad to equal length, and **mask** the padding, or it's learnt too.
+- Clip gradients at 1.0. Always.
+- For long series cut the backward pass after 50 to 200 steps.
+
+? A sensor sends one value a second, for ever, to a tiny chip. What fits?
+* A small GRU
+- A large transformer
+- A CNN over the whole history
+= Its memory stays the same size however long the stream is.
+
+== deep | Vanishing Gradients and State Spaces
+### Through time
+For hₜ = tanh(Whₜ₋₁ + Uxₜ),
+
+$ ∂h_T/∂h_t = Π_{s=t+1}^{T} diag(1 − h_s²) · W
+
+Its norm is at most (γσ_max(W))^(T−t) with γ = 1. So σ_max < 1 makes gradients **vanish** exponentially; for explosion a spectral radius above 1 is necessary, not sufficient (Pascanu et al., 2013). More than that: to store one bit robustly against noise the state must sit in an attractor, and there the Jacobian has norm < 1. Remembering robustly and learning long dependencies by gradient are at odds (Bengio et al., 1994).
+
+LSTM: ∂cₜ/∂cₜ₋₁ = diag(fₜ) plus terms through the gates. With f ≈ 1 the product stays near 1. Hence the advice to start the forget bias at 1 or higher.
+
+### Linear state spaces
+Take the non-linearity out of the recurrence:
+
+$ h_t = Ā h_{t−1} + B̄ x_t,  y_t = C h_t
+
+Unrolled, that's a convolution with kernel K = (CB̄, CĀB̄, CĀ²B̄, …). So it trains in parallel by FFT in O(T ln T) and runs step by step in O(1). Everything depends on A: S4 (Gu et al., 2022) starts from the HiPPO matrix, which stores the history as coefficients of Legendre polynomials. **Mamba** (Gu and Dao, 2023) lets B, C and the step size depend on the input, which gives up the plain convolution, and gets back parallelism from a scan, since the composition of affine maps is associative:
+
+$ (A₂, b₂) ∘ (A₁, b₁) = (A₂A₁, A₂b₁ + b₂)
+
+```run The same recurrence, once step by step, once as a tree of halves
+import numpy as np
+rng = np.random.default_rng(0)
+a, x = rng.uniform(0.5, 1, 8), rng.normal(size=8)
+h = 0.0
+for i in range(8): h = a[i] * h + x[i]
+pairs = list(zip(a, x))
+while len(pairs) > 1:                      # each round could run in parallel
+    pairs = [(a2 * a1, a2 * b1 + b2) for (a1, b1), (a2, b2) in zip(pairs[::2], pairs[1::2])]
+print("step by step:", h.round(10), "| tree, 3 rounds:", pairs[0][1].round(10))
+```
+
+### Limits
+A fixed state of d numbers can't copy an arbitrarily long text word for word; attention can, since it keeps everything. It shows in tasks of looking up and copying, and it's why hybrids mix a few attention layers in.
+
+Read further: *Deep Learning*, chapter 10; Hochreiter and Schmidhuber (1997).
+
+# 9
+== start | Every Word Looks at Every Other
+“The animal didn't cross the street because **it** was too tired.” What's “it”? The animal. You know that by looking back at the right word. **Attention** lets a network do so: every word asks all the others “are you important for me?” and takes the most from those that say yes.
+
+~ attention | Pick a word and see what it looks at | Thick lines: much attention.
+
+It works like a library:
+
+| | In the library | In attention |
+| **Query** | What you're looking for | What this word wants to know |
+| **Key** | The label on the spine | What each word offers |
+| **Value** | What's in the book | What you take home |
+
+@ Attention | A weighted average of values, with weights computed from the similarity of a query to keys. | Take the most from what fits best.
+@ Transformer | An architecture built from layers of self-attention and feed-forward networks, without recurrence. | Words that talk to each other in rounds, then think each for itself. | The T in GPT.
+
+? In “Ravi gave Meena his pen because she had lost hers”, what should “she” attend to most?
+* Meena
+- pen
+- gave
+= That's the person it stands for.
+
+== core | The Transformer, Piece by Piece
+$ Attention(Q, K, V) = softmax( QKᵀ / √d ) V
+
+### With small numbers
+One query scores 2 and 0 against two keys (after division by √d). Softmax: 0.88 and 0.12. Values 10 and 20: 0.88 · 10 + 0.12 · 20 = **11.2**.
+
+```diagram One block. A model stacks dozens of them.
+(Words + position) -> Norm -> Self-attention -> Add the input again -> Norm 2 -> Feed-forward -> Add again -> (Next block)
+```
+
+| Part | What it's for |
+| Several heads | Different questions at once: who? when? to what does “it” refer? |
+| Position | Without it “dog bites man” = “man bites dog” |
+| Feed-forward | Works on each word alone; much of the knowledge sits here |
+| Residual + norm | Keeps dozens of layers trainable |
+| Causal mask | When writing, no peeking at the next word |
+
+```run Remove the mask. Which row now sees the future?
+import numpy as np
+np.random.seed(0)
+T, d = 4, 8
+Q, K, V = (np.random.normal(size=(T, d)) for _ in range(3))
+score = Q @ K.T / np.sqrt(d)
+score[np.triu_indices(T, 1)] = -np.inf               # no looking ahead
+w = np.exp(score - score.max(1, keepdims=True)); w /= w.sum(1, keepdims=True)
+print(w.round(2)); print("each row adds up to", w.sum(1)); print("output", (w @ V).shape)
+```
+
+### Three kinds
+| | Sees | For | Example |
+| Encoder | Everything | Understanding, search | BERT |
+| Decoder | Only the past | Writing | GPT, Llama |
+| Both | Input all, output the past | Translating | T5 |
+
+~ transformer-block | Follow one word through the block | It goes round attention and feed-forward, and the original is added each time.
+
+! Cost grows with the *square* of the length: twice the text, four times the work in attention.
+
+? What happens without position information?
+* The order of the words is lost
+- Nothing
+- It gets slower
+= Attention alone sees a bag of words.
+
+== deep | Scaling, Position and What Heads Compute
+### Why √d
+If the entries of q and k are independent with mean 0 and variance 1, then qᵀk has variance d. For large d the softmax saturates and its Jacobian diag(p) − ppᵀ goes to 0. Dividing by √d keeps the variance at 1.
+
+### Expressive power
+Attention without positions is **permutation-equivariant**. With positions, transformers are universal for sequence-to-sequence functions of fixed length (Yun et al., 2020). Pure attention without shortcuts and feed-forward loses rank *doubly exponentially* with depth: all words become alike (Dong et al., 2021).
+
+### Rotary positions (Su et al., 2021)
+Rotate each pair of coordinates of q and k at position m by the angle mθᵢ, θᵢ = 10000^(−2i/d). As rotations are orthogonal,
+
+$ (R_m q)ᵀ(R_n k) = qᵀ R_{n−m} k
+
+so only the **distance** counts, and no parameter is needed.
+
+```run Move both words by 100 places. Does the score change?
+import numpy as np
+def rot(v, m):
+    a = m * 10000.0 ** (-np.arange(0, len(v), 2) / len(v))
+    x, y = v[::2], v[1::2]
+    return np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)], 1).ravel()
+q, k = np.random.default_rng(1).normal(size=(2, 16))
+for m, n in ((3, 7), (103, 107), (3, 8)):
+    print(f"positions {m}, {n}: {rot(q, m) @ rot(k, n):.6f}")
+```
+
+### Efficient variants
+| | Idea | Price |
+| FlashAttention | Exact, but arranged for the cache | None: use it |
+| Multi-query, grouped-query | Heads share keys and values | Slightly less quality, far less memory |
+| Multi-head latent attention | Keys and values compressed | One more projection |
+| Sliding window | Only w neighbours | Far things need several layers |
+| Linear attention | φ(q)ᵀφ(k), sum rearranged to O(T) | Weaker at exact look-ups |
+
+### Inside the circuits
+A residual stream carries information; heads read and write in subspaces (Elhage et al., 2021). An **induction head** needs two layers: the first writes “before me stood A” at every token; the second looks for places where A stood before and copies what followed: [A][B] … [A] → [B]. They form in a sudden jump during training, together with in-context learning (Olsson et al., 2022).
+
+Read further: Vaswani et al. (2017); Phuong and Hutter, “Formal Algorithms for Transformers” (2022).
+
+# 10
+== start | Networks That Make Things Up on Purpose
+Most networks answer questions about a picture. These ones **make** a picture. Three ideas:
+
+| | How it works | Like |
+| **Autoencoder / VAE** | Squeeze into a few numbers, build it again, then invent new numbers | Describing a face by phone |
+| **GAN** | A forger and a detective train each other | A counterfeiter and the police |
+| **Diffusion** | Start with pure noise and clean it up step by step | A sculptor who takes away |
+
+```diagram Diffusion: learn to undo a little noise, then do it many times.
+(Pure noise) -> A bit less noise -> A shape appears -> (A cat)
+```
+
+@ Diffusion model | A generative model trained to reverse a gradual noising process. | It has learnt to clean pictures, and starts with nothing but dirt. | Stable Diffusion, and most picture makers.
+@ Latent space | A lower-dimensional space in which a model represents data. | The short description from which the picture is built.
+
+? What does a diffusion network learn?
+* To take away a bit of noise
+- To copy photos from the internet
+- To tell real from fake
+= Do that some dozens of times and noise becomes a picture.
+
+== core | VAE, GAN and Diffusion Compared
+| | VAE | GAN | Diffusion |
+| Picture quality | Soft | Sharp | Sharp |
+| Variety | Good | May leave things out (mode collapse) | Very good |
+| Training | Calm | Delicate | Calm |
+| Speed in use | One step | One step | 4 to 50 steps |
+| Gives a likelihood | A bound | No | A bound |
+| Today mainly | The compressor in front of a diffusion model | Fast upscaling | Pictures, video, sound |
+
+### How text steers the picture
+```diagram A text-to-image model, simplified.
+(“A tiger in snow”) -> Text encoder -> Denoiser -> {All steps done?}
+Random latent -> Denoiser
+{All steps done?} -> Denoiser : no
+{All steps done?} -> VAE decoder -> (Picture) : yes
+```
+
+**Guidance** makes it stick to the text: predict the noise once with the text and once without, then go further in the direction of the difference.
+
+$ ε = ε_without + s · (ε_with − ε_without) | s about 5 to 8; higher: more obedient, less varied
+
+```run Watch a point cloud turn into noise. After which step is the ring gone?
+import numpy as np
+rng = np.random.default_rng(0)
+angle = rng.uniform(0, 2 * np.pi, 2000)
+x0 = np.column_stack([np.cos(angle), np.sin(angle)])
+keep = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
+for t in (0, 100, 300, 600, 999):
+    x = np.sqrt(keep[t]) * x0 + np.sqrt(1 - keep[t]) * rng.normal(size=x0.shape)
+    r = np.linalg.norm(x, axis=1)
+    print(f"step {t:3}: signal {np.sqrt(keep[t]):.2f}, distance from the middle {r.mean():.2f} ± {r.std():.2f}")
+```
+
+! Made-up pictures of real people do real harm. Say that a picture is made by AI, and don't imitate people who haven't agreed.
+
+? A GAN makes only three kinds of faces, all perfect. What is that called?
+* Mode collapse
+- Overfitting
+- Guidance
+= The forger has found a few tricks that always work.
+
+== deep | ELBO, Scores and Flows
+### Variational autoencoder
+$ ln p(x) ≥ E_{q(z∣x)}[ln p(x ∣ z)] − KL( q(z ∣ x) ‖ p(z) )
+
+To send gradients through the sampling write z = μ + σ ⊙ ε, ε ~ N(0, I) (reparameterisation). For Gaussians the KL term is ½Σ(μ² + σ² − ln σ² − 1). *Posterior collapse*: a strong decoder ignores z and the KL goes to 0.
+
+### GAN
+The minimax value for the best discriminator D* = p/(p + q) is 2·JS(p ‖ q) − ln 4. If p and q live on separate low-dimensional manifolds, JS is constant ln 2 and the gradient is 0. The Wasserstein distance doesn't have this flaw (Arjovsky et al., 2017):
+
+$ W(p, q) = sup_{‖f‖_L ≤ 1} E_p[f] − E_q[f]
+
+### Diffusion
+Forwards xₜ = √ᾱₜ·x₀ + √(1 − ᾱₜ)·ε. The bound reduces to a simple regression (Ho et al., 2020):
+
+$ L = E_{t, x₀, ε} ‖ ε − ε_θ(xₜ, t) ‖²
+
+By **Tweedie's formula** the best prediction of the noise is the score: ε* = −√(1 − ᾱₜ)·∇ln pₜ(xₜ). In continuous time (Song et al., 2021) there's a reverse SDE, and an ODE with the same marginals:
+
+$ dx/dt = f(x, t) − ½g(t)²·∇ₓ ln pₜ(x)
+
+The ODE gives deterministic sampling, exact likelihoods and permits large steps with better solvers.
+
+### Flow matching
+Simply learn a velocity field along straight lines xₜ = (1 − t)x₀ + tx₁, whose target is x₁ − x₀ (Lipman et al., 2023; Liu et al., 2023). Conditional and marginal objectives have the same gradient. Straighter paths need fewer steps; many newer picture models train this way.
+
+### A memorisation puzzle
+The exact minimiser of the diffusion loss on a finite data set only ever reproduces training pictures: its score is that of a mixture of Gaussians around them. New pictures come from the network *not* reaching the optimum, thanks to its inductive biases (Kamb and Ganguli, 2024). With many copies of a picture in the data, models do reproduce it (Carlini et al., 2023).
+
+### How to measure
+FID compares the means and covariances of features for real and generated pictures. It assumes Gaussians, depends on the sample size, and doesn't notice memorisation. Look at precision and recall separately, and ask people.
+
+Read further: *Deep Learning*, chapter 20; Bishop and Bishop, *Deep Learning: Foundations and Concepts* (free online), chapters 17 to 20.
+
+# 11
+== start | Make It Small Enough for a Phone
+A model weighs 14 GB. Your phone has 6. What now? Three ways to make a big suitcase small:
+
+| Way | Suitcase | Model |
+| **Quantising** | Fold clothes tighter | Store numbers with fewer digits |
+| **Pruning** | Leave out what you don't wear | Remove unimportant weights |
+| **Distilling** | Ask a traveller what she really needed | A small model learns from a big one |
+
+@ Quantisation | Representing weights or activations with fewer bits. | Rounding the numbers. | 0.7314 becomes 0.73: half the room, nearly the same.
+@ Distillation | Training a small model to reproduce the outputs of a larger one. | A pupil learns from a master.
+
+~ quantization | Take away bits and watch the curve turn into stairs | 8 bits: you see nothing. 2 bits: very coarse.
+
+$ size in GB = parameters in billions × bytes per number | 7 B × 2 bytes = 14 GB; with 4 bits: 3.5 GB
+
+? A model has 3 billion parameters with 8 bits each. How large is it?
+* 3 GB
+- 24 GB
+- 0.3 GB
+= 8 bits are 1 byte. 3 billion bytes.
+
+== core | Where the Time Goes, and What to Do
+### Find the limit first
+```diagram Don't make faster what isn't slow.
+(Too slow) -> {Is the GPU over 90% busy?} -> Fix data loading : no
+{Is the GPU over 90% busy?} -> {Is memory the limit?} : yes
+{Is memory the limit?} -> Quantise, smaller batch, checkpointing : yes
+{Is memory the limit?} -> Mixed precision, compile, a smaller model : no
+```
+
+| Way | Usually gains | Costs |
+| Mixed precision (bf16) | 2 × speed, half the memory | Nearly nothing |
+| `torch.compile` | 10 to 50% | Waiting at the start |
+| 8-bit weights | 4 × smaller than 32 bits | Hardly any quality |
+| 4-bit weights | 8 × smaller than 32 bits | A little quality |
+| Structured pruning | 1.5 to 2 × | Retraining |
+| Distillation | 3 to 10 × | A training of its own |
+
+### 8 bits by hand
+Weights from −1.2 to 0.9. The largest absolute value is 1.2, so scale = 1.2 / 127 = 0.00945. The weight 0.5 becomes round(0.5 / 0.00945) = 53, and back 53 × 0.00945 = 0.5008.
+
+```run One huge outlier: put 30.0 into the weights. What happens to all the others?
+import numpy as np
+w = np.random.default_rng(0).normal(0, 0.4, 1000)
+for bits in (8, 6, 4, 3, 2):
+    top = 2 ** (bits - 1) - 1
+    scale = np.abs(w).max() / top
+    back = np.round(w / scale).clip(-top, top) * scale
+    print(f"{bits} bits: {top * 2 + 1:3} steps, error {np.sqrt(np.mean((w - back) ** 2)) / w.std():.1%} of the spread")
+```
+
+This is why one scale for *each channel* is better than one for all.
+
+### Distilling well
+$ loss = α · CE(labels) + (1 − α) · T² · KL( teacher at T ‖ student at T )
+
+The teacher's “70% cat, 25% lynx, 5% car” says more than the bare label “cat”. The temperature T of 2 to 5 makes these fine hints visible.
+
+? The GPU is 30% busy. What do you do first?
+* Speed up loading the data
+- Quantise the model
+- Buy a faster GPU
+= It's waiting. A faster one would wait too.
+
+== deep | Lottery Tickets, Rate–Distortion and Sparsity
+### Quantisation noise
+A uniform quantiser with step Δ has error variance Δ²/12, so each extra bit gains 20·log₁₀2 ≈ 6 dB. But the harm of an error depends on the curvature:
+
+$ ΔL ≈ ½ δᵀHδ
+
+**Optimal brain surgeon** (Hassibi and Stork, 1993) removes weight q at the cost w_q²/(2[H⁻¹]_qq) and adjusts the others. **GPTQ** (Frantar et al., 2023) brings this to LLMs: layer by layer with H = 2XXᵀ, column by column, passing each rounding error on to the columns not yet rounded. **AWQ** protects the 1% of channels with large activations. Transformers have a few activations a hundred times larger than the rest; they break 8-bit activations unless handled separately (Dettmers et al., 2022).
+
+### The lottery ticket hypothesis (Frankle and Carbin, 2019)
+A dense network contains a sparse one that, trained alone *from the same start values*, does as well. For larger networks you have to go back to an early step instead of to the start. It says nothing cheap about *finding* it: you train the dense one first.
+
+### Mixture of experts
+A router sends each token to k of E experts. Parameters grow with E, work with k.
+
+$ y = Σ_{i ∈ top-k(g(x))} gᵢ(x) · Expertᵢ(x)
+
+The difficulty is balance: without an extra loss all tokens go to a few experts. Memory still grows with E, so it suits servers with many users.
+
+### Speculative decoding
+A small model drafts γ tokens, the large one checks them all in one pass. Token x is accepted with probability min(1, p(x)/q(x)); on rejection draw from the normalised (p − q)₊. The output then has **exactly** the distribution p (Leviathan et al., 2023). With acceptance rate a the expected number of tokens for one big pass is
+
+$ (1 − a^(γ+1)) / (1 − a)
+
+```run Proof by dice: does the trick change the distribution?
+import numpy as np
+rng = np.random.default_rng(0)
+p, q = np.array([0.6, 0.3, 0.1]), np.array([0.2, 0.5, 0.3])      # large, small model
+rest = np.maximum(p - q, 0); rest /= rest.sum()
+n = 200_000
+x = rng.choice(3, n, p=q)
+ok = rng.random(n) < np.minimum(1, p[x] / q[x])
+x = np.where(ok, x, rng.choice(3, n, p=rest))
+print("wanted", p, "| got", (np.bincount(x) / n).round(3), "| accepted", ok.mean().round(2), "=", np.minimum(p, q).sum())
+```
+
+Read further: Gholami et al., “A Survey of Quantization Methods” (2021); Hinton, Vinyals and Dean, “Distilling the Knowledge in a Neural Network” (2015).
+
+# 12
+== start | Why Doesn't It Learn?
+A broken program stops with an error. A broken network says nothing and is simply bad. So you search like a doctor: simple checks first.
+
+1. **Look at the data.** Really look at 20 pictures with their labels. Is a dog called “cat”?
+2. **Look at the first loss.** With 10 classes and no knowledge it should be ln(10) = 2.3.
+3. **Learn 8 examples by heart.** If it can't do that, there's a bug.
+4. **Change one thing at a time.** And write it down.
+
+| Classes | First loss should be about |
+| 2 | 0.69 |
+| 10 | 2.30 |
+| 1,000 | 6.91 |
+
+@ Sanity check | A quick test that a result is plausible before deeper investigation. | Is this even possible? | 2.3 for ten classes: fine. 9.7: something's wrong at the start.
+
+? Ten classes, and the first loss is 0.02. What do you think?
+* The label is probably among the inputs
+- Great, finished!
+- The learning rate is too low
+= It can't know anything yet. If it does, it's cheating.
+
+== core | Symptoms, Causes, Cures
+| Symptom | Look for | Cure |
+| Loss `nan` | Learning rate, log(0), division by 0, a broken row | Smaller rate, clip, `detect_anomaly` |
+| Loss doesn't move | Frozen weights, `requires_grad`, dead ReLUs | Print the gradient norm of each layer |
+| Learns, then stops at “always the same class” | Imbalance, biases | Weights, look at the confusion matrix |
+| Good in training, random in validation | Different preprocessing | Send a *training* image through the validation path |
+| Different on each run by 3% | Small data | Several seeds, report the spread |
+| Good on your machine, bad in use | Image size, BGR and RGB, normalisation | Save inputs in use and compare |
+
+~ vanishing-gradient | Add layers and watch the first ones stop learning | Each layer multiplies by a number below 1.
+
+### What to log
+Loss, learning rate, **gradient norm**, the ratio of update to weight for each layer (good is about 0.001), and ten fixed examples with predictions in every epoch.
+
+```run Ten layers of sigmoid. Replace it by ReLU with factor 2 ** 0.5: does the blame arrive?
+import numpy as np
+rng = np.random.default_rng(0)
+h, layers = rng.normal(size=(64, 100)), []
+for _ in range(10):
+    W = rng.normal(size=(100, 100)) / 10
+    z = h @ W; h = 1 / (1 + np.exp(-z)); layers.append((W, h * (1 - h)))
+g = np.ones_like(h)
+for i, (W, slope) in reversed(list(enumerate(layers, 1))):
+    print(f"layer {i:2}: size of the gradient {np.abs(g).mean():.1e}")
+    g = (g * slope) @ W.T
+```
+
+### Order of suspicion
+Data, then labels, then loss, then shapes, then learning rate, and the architecture last. Nearly everybody starts at the end.
+
+? The training score is 95%, validation is at chance, and the split is fine. What do you check first?
+* Whether both go through the same preprocessing
+- A larger network
+- More epochs
+= A swapped colour channel or a missing normalisation does exactly this.
+
+== deep | Signal Propagation and Initialisation
+### Variance from layer to layer
+For z = Wh with independent weights of variance σ_w² and n inputs, Var(z) = n·σ_w²·E[h²]. To keep it constant:
+
+| Name | Var(w) | For |
+| Glorot (2010) | 2/(n_in + n_out) | tanh: a compromise for forwards and backwards |
+| He (2015) | 2/n_in | ReLU, since half of it is cut off |
+| Residual scaling | extra 1/√(2L) on the last layer of each block | GPT-like models |
+
+### Edge of chaos
+Mean field theory (Poole et al., 2016; Schoenholz et al., 2017) follows the correlation c of two inputs through the layers. χ₁ = σ_w²·E[φ'(z)²] decides: χ₁ < 1, all inputs become alike (ordered); χ₁ > 1, neighbouring inputs fly apart (chaotic). Trainable depth grows as ξ = −1/ln χ₁, infinite only at χ₁ = 1. For ReLU that's exactly He's rule. More strictly, one can ask for *all* singular values of the Jacobian to be near 1 (dynamical isometry); orthogonal weights manage it for tanh, not for ReLU.
+
+### µP: settings that travel
+Under the usual parameterisation the best learning rate changes with width. **Maximal update parametrisation** (Yang et al., 2022) scales initial values and rates of each layer so that every layer keeps learning features as the width goes to infinity. The best learning rate then stays about the same: tune small, train large.
+
+### Numerics
+- ln Σeᶻ: subtract the maximum first.
+- fp16 has a largest value of 65,504 and a smallest normal one of 6·10⁻⁵: hence loss scaling. bf16 has the range of fp32 and fewer digits.
+- Sums over GPUs aren't associative: bitwise equal runs need fixed order and slower kernels. Without that, compare distributions over seeds.
+
+### Is the improvement real?
+Bouthillier et al. (2021): seeds for initial values are only a part of the variance; the split of the data contributes more. Vary all of them, and report intervals. In reinforcement learning five seeds are far too few (Henderson et al., 2018).
+
+Read further: Karpathy, “A Recipe for Training Neural Networks” (2019, blog); Google's *Deep Learning Tuning Playbook* (free online).
+
+# 13
+== start | Things That Are Connected
+Friends in a network, stations on a map, atoms in a medicine: here the **connections** matter. Such data are called graphs. To learn about you, a graph network looks at your friends, and they at theirs.
+
+```diagram Meena doesn't know Zoya, but hears from her in two rounds.
+(Meena) -> Ravi : friends
+Ravi -> Zoya : friends
+Ravi -> Imran : friends
+```
+
+@ Graph | A set of nodes and edges connecting pairs of them. | Dots and lines. | People and friendships.
+@ Embedding | A learned vector representing a discrete object, such that similar objects have similar vectors. | An address on a map where similar things live close together. | “Tea” lies near “coffee”, far from “lorry”.
+@ Message passing | Updating each node from a summary of its neighbours' states. | Everyone passes news to friends, again and again.
+
+~ embeddings | Walk around the map of words | Neighbours mean something similar.
+
+? After three rounds of messages, how far does news travel?
+* Three steps along the connections
+- To all of them
+- One step
+= One step in each round.
+
+== core | Embeddings and Graph Networks in Practice
+### Where embeddings come from
+| Kind | Learnt by | For |
+| Words | Guessing neighbouring words | Text |
+| Products | “Bought together” | Recommendations |
+| Sentences | Pairs that belong together | Search, RAG |
+| Users | Predicting the next click | Ads, feeds |
+
+$ similarity = a·b / (‖a‖·‖b‖) | cosine: 1 the same direction, 0 nothing in common
+
+! Embeddings of two different models can't be compared. Change the model and you must compute **all** vectors again.
+
+### A graph layer
+$ hᵢ' = f( W₁hᵢ + W₂ · average of the neighbours hⱼ )
+
+| Task | Question | Example |
+| Node | What's this one? | Is this account a fake? |
+| Edge | Will these two connect? | Friend suggestions |
+| Graph | What's the whole? | Is this molecule poisonous? |
+
+```run Two groups, one bridge, one known member in each. Who belongs where after 1, 2, 5 rounds?
+import numpy as np
+edges = [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4), (3, 5), (4, 5)]
+A = np.eye(6)
+for i, j in edges: A[i, j] = A[j, i] = 1
+P = A / A.sum(1, keepdims=True)                 # average over myself and my neighbours
+h = np.array([1.0, 0, 0, 0, 0, -1.0])           # 0 is in group +, 5 is in group -
+for r in range(1, 31):
+    h = P @ h
+    if r in (1, 2, 5, 30): print(f"round {r:2}:", h.round(3))
+```
+
+After 30 rounds everyone is almost the same. That's **over-smoothing**: two to four layers are usually enough.
+
+### A trap in splitting
+In a graph, training and test nodes are neighbours: information flows across. For “will new users be fakes?” split by time and hide the edges that came later.
+
+? Why aren't graph networks 50 layers deep?
+* All nodes would become alike
+- Memory is always too small
+- Graphs have only 3 levels
+= Averaging over and over washes out every difference.
+
+== deep | Weisfeiler–Leman, Spectra and Contrastive Learning
+### How much can message passing tell apart?
+The 1-WL test colours nodes repeatedly by the multiset of their neighbours' colours. **Theorem** (Xu et al., 2019; Morris et al., 2019): a message-passing network tells apart *at most* the graphs that 1-WL does, and reaches this limit if its aggregation is injective on multisets. Sum can be, mean and max aren't: {1, 1} and {1} have the same mean. Hence GIN: hᵢ' = MLP((1 + ε)hᵢ + Σⱼhⱼ).
+
+1-WL can't distinguish two triangles from a hexagon: each node has two neighbours in both. So plain networks can't count triangles.
+
+```run See it: two triangles and one hexagon, coloured round by round
+def colours(edges, n, rounds=4):
+    nb = {i: [b if a == i else a for a, b in edges if i in (a, b)] for i in range(n)}
+    c = [0] * n
+    for _ in range(rounds):
+        keys = [(c[i], tuple(sorted(c[j] for j in nb[i]))) for i in range(n)]
+        names = {k: v for v, k in enumerate(sorted(set(keys)))}
+        c = [names[k] for k in keys]
+    return sorted(c)
+two = [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5)]
+ring = [(i, (i + 1) % 6) for i in range(6)]
+path = [(i, i + 1) for i in range(5)]
+print("two triangles", colours(two, 6)); print("hexagon      ", colours(ring, 6)); print("path         ", colours(path, 6))
+```
+
+Remedies: positional encodings from Laplacian eigenvectors, higher-order tensors, counts of small substructures.
+
+### Spectral view
+With L = I − D^(−½)AD^(−½) = UΛUᵀ a filter is U g(Λ) Uᵀx. Polynomials in L are local: degree K sees K steps. GCN (Kipf and Welling, 2017) is the first-order case. Repeating it multiplies by powers of eigenvalues, and only the smooth part survives: that's over-smoothing. **Over-squashing** (Alon and Yahav, 2021) is another matter: exponentially many distant nodes are squeezed into one vector through a bottleneck, which shows in the graph's negative curvature.
+
+### Contrastive learning
+$ L = −ln( e^{s(x, x⁺)/τ} / Σⱼ e^{s(x, xⱼ)/τ} )
+
+InfoNCE is a lower bound on mutual information, I ≥ ln N − L, so it can't show more than ln N. Wang and Isola (2020) split it into **alignment** (positives close) and **uniformity** (everything spread over the sphere). Without negatives, BYOL doesn't collapse, thanks to a predictor and a stopped gradient.
+
+### Word2vec factorises a matrix
+Skip-gram with k negative samples has the optimum w·c = PMI(w, c) − ln k (Levy and Goldberg, 2014). So “learning by prediction” and “counting” do the same.
+
+Read further: Hamilton, *Graph Representation Learning* (free online).
+
+# 14
+== start | Another Workshop, the Same Trade
+Keras is a friendlier surface; below it runs TensorFlow, JAX or PyTorch. You say *what* you want, and it writes the training loop for you.
+
+| You want | Keras | PyTorch |
+| A model | `keras.Sequential([...])` | `nn.Sequential(...)` |
+| Optimiser and loss | `model.compile(...)` | Create both yourself |
+| Training | `model.fit(x, y)` | Write the loop |
+| Testing | `model.evaluate(x, y)` | Write it |
+
+```py A whole network in eight lines
+model = keras.Sequential([
+    keras.layers.Dense(64, activation="relu"),
+    keras.layers.Dropout(0.2),
+    keras.layers.Dense(10, activation="softmax"),
+])
+model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+model.fit(x_train, y_train, epochs=5, validation_split=0.1)
+```
+
+@ Framework | A library that provides structure and building blocks for programs of a kind. | The workshop with all the tools.
+
+> Learn one properly. The second takes a week, because the ideas are the same.
+
+? What does `fit` do for you?
+* It runs the training loop
+- It cleans the data
+- It chooses the best network
+= Guess, loss, blame, step: `fit` does it for every batch.
+
+== core | Choosing, Translating, Shipping
+| | PyTorch | TensorFlow/Keras | JAX |
+| Feels like | Python | Building blocks | Mathematics |
+| Strong in | Research, LLMs, most papers | Existing company systems, phones | Large-scale research, TPUs |
+| On phones | ExecuTorch | LiteRT (formerly TF Lite) | Through others |
+
+### Where Keras surprises you
+| Detail | What to know |
+| Loss names | `sparse_…` for whole-number labels, without it for one-hot |
+| `from_logits` | Set it to `True` if the last layer has no softmax |
+| Image layout | Height, width, channels; PyTorch puts channels first |
+| BatchNorm momentum | 0.99 means what PyTorch calls 0.01 |
+| `validation_split` | Takes the **last** part *before* shuffling: sorted data ruin it |
+
+### Callbacks you'll want
+```py Stop in time, keep the best, lower the rate
+callbacks = [
+    keras.callbacks.EarlyStopping(patience=5, restore_best_weights=True),
+    keras.callbacks.ModelCheckpoint("best.keras", save_best_only=True),
+    keras.callbacks.ReduceLROnPlateau(factor=0.3, patience=2),
+]
+```
+
+### tf.data in one line
+`ds.cache().shuffle(10_000).batch(64).map(augment).prefetch(AUTOTUNE)`: the order matters. Cache *before* random changes, shuffle *before* batching.
+
+```run Why validation_split hurts with sorted data: which classes are in the last 10%?
+import numpy as np
+y = np.sort(np.random.default_rng(0).integers(0, 10, 1000))       # sorted by class
+print("last 10% as it is:   ", np.unique(y[-100:]))
+print("shuffled beforehand: ", np.unique(np.random.default_rng(1).permutation(y)[-100:]))
+```
+
+? Labels are 0 to 9, the last layer has no softmax. Which loss?
+* `SparseCategoricalCrossentropy(from_logits=True)`
+- `CategoricalCrossentropy()`
+- `MeanSquaredError()`
+= Whole numbers: sparse. No softmax: from logits.
+
+== deep | Tracing, XLA and Functional Transformations
+### Graphs from Python
+`tf.function` runs your Python **once** with symbolic tensors and keeps the graph. Consequences: a `print` runs only while tracing; Python numbers as arguments cause a new trace for each value; a list you append to grows only once. AutoGraph turns `if` and `while` on tensors into graph operations.
+
+### JAX: functions to functions
+| Transformation | Does |
+| `grad` | f → ∇f |
+| `vmap` | One example → a batch, without loops |
+| `jit` | Compiles with XLA |
+| `shard_map`, `pjit` | Spreads over devices |
+
+They compose: `jit(vmap(grad(loss), in_axes=(None, 0)))` gives gradients *per example*, which differential privacy needs. The price: functions must be **pure**. No hidden state, so random numbers get an explicit key, and parameters are passed in.
+
+$ vmap(f)(x₁ … xₙ) = (f(x₁) … f(xₙ)) | as one large operation, not as a loop
+
+### What XLA does
+Fusion joins elementwise operations into one loop, so that intermediate values stay in registers; layout assignment chooses the order in memory; buffers are planned ahead. All that needs **static shapes**: hence padding to fixed sizes (buckets).
+
+### Einsum as a common language
+`einsum("bqd,bkd->bqk", Q, K)`: letters in both inputs that are missing in the output are summed over. It reads the same in all frameworks and hides no transposes.
+
+```run Attention scores in three ways. Are all of them equal?
+import numpy as np
+Q, K = np.random.default_rng(0).normal(size=(2, 2, 3, 4))
+a = np.einsum("bqd,bkd->bqk", Q, K)
+b = Q @ K.transpose(0, 2, 1)
+c = np.array([[[Q[i, q] @ K[i, k] for k in range(3)] for q in range(3)] for i in range(2)])
+print(a.shape, np.allclose(a, b), np.allclose(a, c))
+```
+
+### Portability
+ONNX and StableHLO describe graphs independent of framework. Always compare outputs after export on real inputs, with a tolerance (about 1e-4 for fp32), and test the largest and smallest allowed shapes: that's where dynamic axes break.
+
+Read further: Chollet, *Deep Learning with Python*; the JAX documentation, “Thinking in JAX”.
