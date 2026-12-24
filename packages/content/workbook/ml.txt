@@ -1,3 +1,853 @@
+# 1
+== Lab: Beat the average
+Before any model, there's a guess that costs nothing. You'll find out what a model has to beat.
+```run Use only 12 students. Does the model still beat the average on new ones?
+import numpy as np
+
+rng = np.random.default_rng(3)
+n = 80
+hours = rng.uniform(0, 8, n)
+marks = 40 + 5 * hours + rng.normal(0, 9, n)
+train, test = np.arange(n) < n * 0.75, np.arange(n) >= n * 0.75
+slope, start = np.polyfit(hours[train], marks[train], 1)
+
+def off(guess):
+    return np.abs(guess - marks[test]).mean()
+
+print(f"always the average: off by {off(marks[train].mean()):.1f} marks")
+print(f"a straight line:    off by {off(start + slope * hours[test]):.1f} marks")
+print(f"the noise itself:   about {np.abs(rng.normal(0, 9, 10_000)).mean():.1f}")
+```
+1. Why does the average come from the training rows only?
+2. No model gets below the third number. Why?
+3. Name a feature that would lower the error more than a better model.
+> Always report the model's error next to the baseline's. “Off by 7” alone says nothing.
+== Questions
+? Which of these is supervised learning?
+* Predicting a price from examples with known prices
+- Grouping customers without labels
+- Sorting a list
+= Supervised means that the right answers are there to learn from.
+? You look at the test set ten times and choose the best model. What's the test result worth?
+* Less: it's now part of the choosing
+- Just as much
+- More
+= Use a validation set for choosing, and the test once.
+? Which task should you *not* solve with machine learning?
+* Working out tax by fixed rules
+- Recognising handwriting
+- Estimating demand
+= If the rule is known, write the rule.
+?? What does it mean that a model generalises?
++ It works on data it hasn't seen | new, unseen, not seen, other, future
++ It learned the pattern and not the examples | pattern, memorise, by heart, noise, rule
+= It does well on new cases from the same world, because it picked up the pattern behind the examples and didn't learn the examples themselves by heart.
+# 2
+== Lab: Downhill, one step at a time
+You'll watch a line find its place, and make it miss on purpose.
+```run Find the largest learning rate that still works. What do the numbers do just above it?
+import numpy as np
+
+rng = np.random.default_rng(0)
+x = rng.uniform(0, 10, 50)
+y = 3 * x + 8 + rng.normal(0, 2, 50)
+rate, w, b = 0.02, 0.0, 0.0
+for step in range(601):
+    error = w * x + b - y
+    if step in (0, 1, 2, 10, 100, 600):
+        print(f"step {step:3}: w {w:6.2f}  b {b:6.2f}  loss {(error**2).mean():9.2f}")
+    w -= rate * 2 * (error * x).mean()
+    b -= rate * 2 * error.mean()
+print("exact:", np.polyfit(x, y, 1).round(2))
+```
+1. Why does `b` arrive so much later than `w`?
+2. Use `x - x.mean()` in place of `x`. How many steps do you need now?
+3. Plot nothing, but say it: what shape has the loss as a function of `w`?
+> Scale your columns before you go downhill. It's the cheapest speed-up there is.
+== Questions
+? Squared error punishes an error of 10 how much more than an error of 1?
+* 100 times
+- 10 times
+- Twice
+= That's why one far point can pull the whole line.
+? The loss gets larger with each step. What's the first suspect?
+* The learning rate is too large
+- Too little data
+- The line isn't straight
+= Each step jumps over the valley and lands higher.
+? What does the weight of a column mean if the columns have different units?
+* Change for one unit of that column; sizes can't be compared
+- Its importance
+- Its correlation
+= Scale the columns first if you want to compare the weights.
+?? When would you prefer absolute error to squared error?
++ When there are extreme values | outlier, extreme, far, large errors, robust
++ When each unit of error costs the same | same, equal, cost, unit, linear, median
+= With extreme values, because squared error lets a few of them decide. And when being 10 off is simply ten times as bad as being 1 off. The absolute error leads to the median, not the mean.
+# 3
+== Lab: A border made of chances
+A classifier gives a chance; you decide where yes begins. You'll move that border and count.
+```run Which threshold would you choose if missing a sick person costs 20 times more than a false alarm?
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+
+rng = np.random.default_rng(1)
+n = 1000
+sick = rng.random(n) < 0.2
+fever = 37 + 1.4 * sick + rng.normal(0, 0.6, n)
+model = LogisticRegression().fit(fever[:, None], sick)
+chance = model.predict_proba(fever[:, None])[:, 1]
+print("chance at 37, 38, 39 degrees:", model.predict_proba([[37], [38], [39]])[:, 1].round(2))
+for t in (0.5, 0.3, 0.1, 0.03):
+    said = chance >= t
+    missed, false = (sick & ~said).sum(), (~sick & said).sum()
+    print(f"threshold {t}: {missed:3} missed, {false:3} false alarms, cost {20 * missed + false}")
+```
+1. At which temperature is the chance 50%? Work it out from `coef_` and `intercept_`.
+2. Why is 0.5 only the right threshold when both mistakes cost the same?
+3. The formula says: threshold = cost of a false alarm ÷ (that + cost of a miss). Check it.
+> The model gives the chance. The threshold is a decision, and it belongs to whoever pays for the mistakes.
+== Questions
+? What does a sigmoid do?
+* It turns any number into one between 0 and 1
+- It removes negative numbers
+- It rounds
+= 0 becomes 0.5.
+? Three classes, and the model must choose one. What replaces the sigmoid?
+* Softmax
+- Three thresholds of 0.33
+- ReLU
+= The shares then add up to 1.
+? A weight of 0.7 in a logistic regression means that one unit more…
+* Doubles the odds, roughly
+- Adds 70% to the chance
+- Adds 0.7 to the answer
+= e^0.7 ≈ 2: it multiplies the odds.
+?? Why not use a straight line for yes-or-no answers?
++ It gives values below 0 or above 1 | below 0, above 1, negative, outside, beyond
++ Far points move the border | far, outlier, border, pull, shift, squared
+= A line runs on for ever, so it predicts “chances” below 0 and above 1. And points that are clearly right, far from the border, would still pull at the line and shift the border.
+# 4
+== Lab: One model, five marks
+Accuracy says 95%. You'll look closer.
+```run Make fraud ten times rarer. Which of the five numbers still tells you something?
+import numpy as np
+from sklearn.metrics import accuracy_score, average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
+
+rng = np.random.default_rng(2)
+n, share = 20_000, 0.05
+fraud = rng.random(n) < share
+score = rng.normal(0, 1, n) + 1.6 * fraud
+said = score > 2.2
+print("accuracy  ", accuracy_score(fraud, said).round(3), " doing nothing:", round(1 - fraud.mean(), 3))
+print("precision ", precision_score(fraud, said).round(3))
+print("recall    ", recall_score(fraud, said).round(3))
+print("F1        ", f1_score(fraud, said).round(3))
+print("ROC AUC   ", roc_auc_score(fraud, score).round(3))
+print("PR AUC    ", average_precision_score(fraud, score).round(3), " guessing:", round(fraud.mean(), 3))
+```
+1. Which two numbers changed most when fraud became rarer? Why not the ROC AUC?
+2. An investigator can check 200 cases a day. Which number matters to her?
+3. Write one sentence for the bank: “Of 100 cases we report, … are really fraud, and we find … of 100.”
+> Choose the measure before you train. Afterwards you'd choose the one that flatters.
+== Questions
+? Recall is 1.0. What could be going on?
+* The model says yes to everybody
+- The model is perfect for sure
+- There are no positives
+= Look at precision beside it.
+? ROC AUC = 0.5 means…
+* It ranks no better than chance
+- Half the answers are right
+- A good start
+= A random positive beats a random negative half the time.
+? For finding tumours in a first screening you want a high…
+* Recall
+- Precision
+- Accuracy
+= A miss is the worst case. A second test sorts out false alarms.
+?? Two models have the same AUC. How do you choose?
++ Look at the part of the curve you'll use | threshold, region, part, operate, precision at, recall at
++ Cost, speed, calibration or being explainable | cost, speed, simple, explain, calibrat, stable
+= I'd compare them where we'll really work, for example precision at the recall we need. If they're equal there too, the simpler, faster or better calibrated one wins.
+@ hard me-best-threshold | The Cheapest Border | evaluation, threshold
+Write `cheapest(chances, truth, miss, alarm)`: choose the threshold `t` among all chances that occur, plus 1.01 for “never yes”. Yes means `chance >= t`. The cost is `miss` for each positive that's not found and `alarm` for each false yes. Return `[t, cost]` with the lowest cost; with a tie, the largest `t`.
+def cheapest(chances, truth, miss, alarm):
+    order = sorted(zip(chances, truth), reverse=True)
+    cost = miss * sum(truth)
+    best, i = [1.01, cost], 0
+    while i < len(order):
+        t = order[i][0]
+        while i < len(order) and order[i][0] == t:
+            cost += -miss if order[i][1] else alarm
+            i += 1
+        if cost < best[1]:
+            best = [t, cost]
+    return best
+> cheapest([0.9, 0.6, 0.4, 0.1], [1, 0, 1, 0], 10, 1) :: Misses are expensive
+> cheapest([0.9, 0.6, 0.4, 0.1], [1, 0, 1, 0], 1, 10) :: Alarms are expensive
+--
+> cheapest([0.5, 0.5, 0.5], [1, 0, 1], 3, 2)
+> cheapest([0.2, 0.3], [0, 0], 5, 1)
+> cheapest([0.8, 0.7, 0.7, 0.6, 0.2], [0, 1, 1, 0, 1], 4, 3)
+? Sort by chance, and let the threshold fall step by step. | Everyone with the same chance changes sides together.
+! Trying only 0.1, 0.2, 0.3…, and missing the best border between them.
+# 5
+== Lab: Learning by heart
+You'll give a curve more and more freedom and watch two errors part.
+```run Use 200 points in place of 14. How much freedom can the curve take now?
+import numpy as np
+
+rng = np.random.default_rng(5)
+def world(n):
+    x = rng.uniform(-1, 1, n)
+    return x, np.sin(3 * x) + rng.normal(0, 0.25, n)
+
+x, y = world(14)
+new_x, new_y = world(500)
+for degree in (1, 3, 5, 9, 12):
+    c = np.polynomial.Polynomial.fit(x, y, degree)
+    seen, unseen = ((c(x) - y) ** 2).mean(), ((c(new_x) - new_y) ** 2).mean()
+    print(f"degree {degree:2}: seen {seen:7.4f}   new {unseen:9.3f}")
+```
+1. At which degree is the error on new data lowest? And on the data it saw?
+2. Degree 1 is bad on both. What's that called, and what helps?
+3. The noise is 0.25. What's the smallest error a perfect model could have on new data?
+> Look at both errors. A large gap says: more data, or a simpler model.
+== Questions
+? Training error 20%, validation error 21%, and you hoped for 5%. What's the trouble?
+* Underfitting
+- Overfitting
+- Too much data
+= Both are bad and close together. Try better features or a stronger model.
+? What does the lasso (L1) do that ridge (L2) doesn't?
+* It sets some weights to exactly zero
+- It makes weights larger
+- It needs no scaling
+= So it chooses columns as well.
+? You add more training data and the validation error doesn't move. What then?
+* The model is too simple, or the data can't say more
+- Add even more
+- Delete some
+= A learning curve that has flattened out says so before you pay for data.
+?? Explain regularisation without a formula.
++ A price for large weights or complex answers | price, penalty, cost, large weights, complex
++ It prefers a simple explanation unless the data insists | simple, simpler, unless, data, insist, smooth
+= The model has to pay for large weights. So it uses one only if that improves the fit enough to be worth it, and small wobbles that come from noise aren't.
+@ easy ov-diagnose | Which Illness Is It? | overfitting, diagnosis
+Write `diagnose(train, valid, wanted, gap)`: errors between 0 and 1. If the gap `valid - train` is larger than `gap`, return `"overfitting"`. Otherwise, if `train` is larger than `wanted`, return `"underfitting"`. If both are true, return `"both"`, and if neither, `"fine"`.
+def diagnose(train, valid, wanted, gap):
+    over, under = valid - train > gap, train > wanted
+    if over and under:
+        return "both"
+    return "overfitting" if over else "underfitting" if under else "fine"
+> diagnose(0.01, 0.20, 0.05, 0.05) :: Learned by heart
+> diagnose(0.20, 0.21, 0.05, 0.05) :: Not learned at all
+--
+> diagnose(0.04, 0.06, 0.05, 0.05)
+> diagnose(0.30, 0.50, 0.05, 0.05)
+? Two questions, two yes-or-no values. | The case where both are true comes first.
+! Looking only at the validation error, which can't tell the two apart.
+@ hard ov-ridge-path | Shrink Step by Step | ridge, regularisation
+Write `ridge(X, y, lams)`: centre the columns of `X` and `y`, then for each `lam` solve `(XᵀX + lam·I) w = Xᵀy`. Return for each `lam` `[weights rounded to 3 digits, size]`, where `size` is the sum of the squared weights, rounded to 3 digits.
+import numpy as np
+
+def ridge(X, y, lams):
+    X, y = np.array(X, float), np.array(y, float)
+    X, y = X - X.mean(0), y - y.mean()
+    out = []
+    for lam in lams:
+        w = np.linalg.solve(X.T @ X + lam * np.eye(X.shape[1]), X.T @ y)
+        out.append([(w.round(3) + 0.0).tolist(), round(float(w @ w), 3)])
+    return out
+> ridge([[1, 0], [2, 1], [3, 0], [4, 1]], [2, 5, 6, 9], [0.001, 10]) :: A little and a lot
+> ridge([[1, 1], [2, 2], [3, 3]], [2, 4, 6], [1]) :: Two equal columns share the work
+--
+> ridge([[1], [2], [6]], [3, 1, 2], [0.5, 5, 500])
+> ridge([[0, 1, 2], [1, 0, 1], [2, 2, 0], [3, 1, 1]], [1, 2, 3, 4], [1, 2])
+? Centring removes the need for a constant that would be shrunk too. | `np.eye(k)` is the identity matrix.
+! Shrinking the constant as well, so that all predictions are pulled to zero.
+# 6
+== Lab: One tree wavers, a hundred don't
+You'll change a few rows and see how much a tree changes its mind.
+```run Set `max_features=None` for the forest. Do its trees disagree more or less now?
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_classification(900, 10, n_informative=4, flip_y=0.1, random_state=7)
+new, X, right, y = X[600:], X[:600], y[600:], y[:600]
+rng = np.random.default_rng(0)
+for name, make in (("one tree", lambda: DecisionTreeClassifier()), ("forest", lambda: RandomForestClassifier(60, max_features="sqrt"))):
+    answers = []
+    for _ in range(6):
+        rows = rng.choice(600, 540, replace=False)
+        answers.append(make().fit(X[rows], y[rows]).predict(new))
+    answers = np.array(answers)
+    print(f"{name:9} right {np.mean(answers == right):.0%}, all six agree on {np.mean((answers == answers[0]).all(0)):.0%}")
+```
+1. Limit the tree with `max_depth=4`. Does it agree with itself more often?
+2. Why must the trees of a forest be different from each other?
+3. Look at `feature_importances_`. Which columns matter? Compare them with what a single tree says.
+> A forest rarely wins by much, but it's hard to get wrong. Use it as your second baseline.
+== Questions
+? What does a tree need no preparation for?
+* Different scales of the columns
+- Missing knowledge of the target
+- Text without numbers
+= It only asks “larger than?”, so units don't matter.
+? Bagging and boosting: what's the difference?
+* Bagging trains side by side and averages; boosting trains one after the other on what's left
+- They're the same
+- Boosting uses more data
+= The first calms down wavering models, the second makes weak ones strong.
+? Which one overfits if you add ever more trees?
+* Boosting
+- A random forest
+- Neither
+= A forest only gets calmer. Boosting needs early stopping.
+?? A tree predicts ₹90 lakh for every house above a certain size. Why can't it say more?
++ A leaf gives the average of its training rows | average, mean, leaf, training
++ It can't go beyond what it saw | beyond, extrapolate, outside, larger, never, seen
+= A leaf returns the average of the training houses in it. All larger houses end in the same last leaf, so the tree can never predict beyond the range it has seen.
+@ easy tr-gini | How Mixed Is It? | trees, gini
+Write `gini(labels)`: the chance that two rows drawn with putting back have different labels: 1 minus the sum of the squared shares. Round to 4 digits. An empty list gives 0.
+def gini(labels):
+    n = len(labels)
+    return round(1 - sum((labels.count(v) / n) ** 2 for v in set(labels)), 4) if n else 0
+> gini(["y", "y", "n", "n"]) :: Half and half
+> gini(["y", "y", "y"]) :: Pure
+--
+> gini([])
+> gini(["a", "b", "c", "a"])
+? Take the share of each label and square it. | A set gives each label once.
+! Adding the shares without squaring: that's always 1.
+# 7
+== Lab: Ask your neighbours
+You'll classify by the nearest points, and break it with a column that means nothing.
+```run Add 30 random columns. How far does the accuracy fall, and why?
+import numpy as np
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+rng = np.random.default_rng(4)
+n = 400
+y = rng.integers(0, 2, n)
+X = np.c_[rng.normal(y * 1.8, 1, n), rng.normal(0, 1, n) * 1000]        # the second column is noise, in large units
+train, test = slice(0, 300), slice(300, n)
+for k in (1, 5, 15, 75, 299):
+    plain = KNeighborsClassifier(k).fit(X[train], y[train]).score(X[test], y[test])
+    scaled = make_pipeline(StandardScaler(), KNeighborsClassifier(k)).fit(X[train], y[train]).score(X[test], y[test])
+    print(f"k = {k:3}: raw {plain:.0%}, scaled {scaled:.0%}")
+```
+1. What does k = 1 do with noise? And what does k = 299 do?
+2. Why does scaling help here so much?
+3. Where does the time go: into training, or into predicting? What follows for a phone app?
+> Neighbours only make sense if the distance does. Think about the distance first.
+== Questions
+? k-NN “training” means…
+* Remembering the data
+- Finding weights
+- Building a tree
+= All the work comes when it's asked.
+? In a space with 1,000 dimensions, all points are…
+* About equally far from each other
+- Close together
+- On a line
+= “Nearest” loses its meaning. That's the curse of dimensionality.
+? What does the kernel trick save you?
+* Computing the points in the larger space
+- Buying a computer
+- The labels
+= Only dot products are needed, and the kernel gives those directly.
+?? An SVM looks for the widest street. Why is that a good idea?
++ New points vary a little, so room helps | room, margin, new, noise, vary, shift, safe
++ Only the points at the edge matter | edge, support, few, closest, border
+= New points won't lie exactly where the old ones did. With a wide street on both sides of the border, small differences don't push them to the wrong side. Only the points at the edge, the support vectors, decide where it goes.
+@ easy kn-scale-first | Neighbours With Fair Columns | knn, scaling
+Write `nearest(rows, new)`: scale each column by its smallest and largest value in `rows` to 0…1 (a column without any spread becomes 0), do the same to `new`, and return the place of the nearest row by squared distance; with a tie the first.
+def nearest(rows, new):
+    low = [min(c) for c in zip(*rows)]
+    high = [max(c) for c in zip(*rows)]
+    def scale(row):
+        return [(v - a) / (b - a) if b > a else 0 for v, a, b in zip(row, low, high)]
+    q = scale(new)
+    far = [sum((a - b) ** 2 for a, b in zip(scale(r), q)) for r in rows]
+    return far.index(min(far))
+> nearest([[1, 10000], [5, 10100], [1, 20000]], [5, 10900]) :: The large column doesn't decide alone
+> nearest([[1, 7], [3, 7]], [2.9, 7]) :: A column without spread
+--
+> nearest([[0, 0], [1, 1], [2, 2]], [1.5, 1.5])
+> nearest([[160, 50], [180, 90], [170, 60]], [162, 52])
+? Find the limits from the rows, not from the new point. | Take care when the largest and the smallest value are equal.
+! Scaling the new point by its own values.
+@ hard kn-kernel-ridge | A Curve From Neighbours | kernels, regression
+Write `kernel_fit(xs, ys, width, lam, new)` with the kernel `k(a, b) = exp(-(a-b)² / (2·width²))`: solve `(K + lam·I) α = y` for the matrix K of all pairs, and return the predictions `Σ αᵢ·k(new, xᵢ)` for each value in `new`, rounded to 4 digits.
+import numpy as np
+
+def kernel_fit(xs, ys, width, lam, new):
+    xs, new = np.array(xs, float), np.array(new, float)
+    k = lambda a, b: np.exp(-((a[:, None] - b[None, :]) ** 2) / (2 * width**2))
+    alpha = np.linalg.solve(k(xs, xs) + lam * np.eye(len(xs)), np.array(ys, float))
+    return (np.round(k(new, xs) @ alpha, 4) + 0.0).tolist()
+~ kernel_fit([0, 1, 2], [0, 1, 0], 0.5, 0.0001, [1, 0.5]) :: Close to the points it saw
+~ kernel_fit([0], [2], 1, 1, [0, 100]) :: Far away it knows nothing
+--
+~ kernel_fit([0, 1, 2, 3], [1, 3, 2, 5], 1, 0.1, [1.5, 2.5])
+~ kernel_fit([1, 1, 4], [2, 4, 0], 2, 0.5, [1, 4])
+? `a[:, None] - b[None, :]` gives all differences at once. | The same kernel is used for fitting and for predicting.
+! Leaving out `lam`: with two equal points the matrix can't be inverted.
+# 8
+== Lab: How many groups?
+Nobody tells you the number of groups. You'll look for it in three ways.
+```run Move the groups closer together (spread 1.6). Do the measures still agree?
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score, silhouette_score
+
+rng = np.random.default_rng(0)
+centres = np.array([[0, 0], [6, 1], [3, 6], [8, 7]])
+truth = rng.integers(0, 4, 400)
+X = centres[truth] + rng.normal(0, 0.9, (400, 2))
+for k in range(2, 8):
+    m = KMeans(k, n_init=5, random_state=1).fit(X)
+    again = KMeans(k, n_init=1, random_state=9).fit(X)
+    print(f"k = {k}: inside distance {m.inertia_:7.0f}, silhouette {silhouette_score(X, m.labels_):.2f}, "
+          f"same groups twice {adjusted_rand_score(m.labels_, again.labels_):.2f}")
+```
+1. The first number always falls. Where does it stop falling fast?
+2. Which k gives the highest silhouette?
+3. Multiply the first column by 100. What happens to the groups?
+> The best number of groups is the one somebody can use. Four that marketing understands beat seven that score better.
+== Questions
+? What does k-means assume about groups?
+* They're round and about the same size
+- They have names
+- They have many points
+= For long or curved groups try DBSCAN.
+? Which one finds points that belong to no group?
+* DBSCAN
+- k-means
+- Neither
+= k-means puts every point somewhere, also the strangest.
+? You ran k-means twice and got different groups. Is that a bug?
+* No, it depends on the starting centres
+- Yes
+- Only with even k
+= `n_init` tries several starts and keeps the best.
+?? You found five customer groups. How do you check they're real?
++ They come back with other data or another start | again, stable, other, repeat, sample, start
++ They differ in things you didn't use, and someone can act on them | use, act, describe, name, different, business
+= I'd repeat it on other customers and with other starts: the same groups should come back. Then I'd see if they differ in things I left out, such as how long they stay, and if someone would treat them differently.
+@ easy cl-assign | Everyone to the Nearest Centre | k-means, clustering
+Write `assign(points, centres)`: for each point the place of the nearest centre by squared distance; with a tie the first. Then return `[places, sizes]`, where `sizes` counts the points for each centre.
+def assign(points, centres):
+    places = []
+    for p in points:
+        far = [sum((a - b) ** 2 for a, b in zip(p, c)) for c in centres]
+        places.append(far.index(min(far)))
+    return [places, [places.count(i) for i in range(len(centres))]]
+> assign([[0, 0], [1, 0], [9, 9]], [[0, 0], [10, 10]]) :: Two here, one there
+> assign([[5, 5]], [[0, 0], [10, 10], [99, 99]]) :: In the middle, and an empty centre
+--
+> assign([], [[0]])
+> assign([[2], [3], [7], [8]], [[7.5], [2.5], [5]])
+? One list of distances for each point. | `index(min(…))` gives the first smallest.
+! Forgetting centres that nobody chose: their size is 0.
+@ hard cl-dbscan | Groups of Any Shape | dbscan, clustering
+Write `dbscan(points, reach, least)`: a point is a core point if at least `least` points (itself included) are within `reach` of it. Go through the points in order. An unlabelled core point starts the next group (0, 1, 2…); the group takes everything within reach of its core points, step by step. A point that's near no core point gets `-1`. A border point belongs to the first group that reaches it. Return the list of labels.
+def dbscan(points, reach, least):
+    near = [[j for j, q in enumerate(points) if sum((a - b) ** 2 for a, b in zip(p, q)) <= reach**2] for p in points]
+    labels, group = [-1] * len(points), 0
+    for i in range(len(points)):
+        if labels[i] != -1 or len(near[i]) < least:
+            continue
+        labels[i], todo = group, [i]
+        while todo:
+            at = todo.pop(0)
+            if len(near[at]) < least:
+                continue
+            for j in near[at]:
+                if labels[j] == -1:
+                    labels[j] = group
+                    todo.append(j)
+        group += 1
+    return labels
+> dbscan([[0], [1], [2], [10], [11], [12], [50]], 1.5, 2) :: Two groups and a stranger
+> dbscan([[0], [5]], 1, 2) :: All alone
+--
+> dbscan([[0], [1], [2], [3], [4]], 1, 3)
+> dbscan([[0, 0], [0, 1], [1, 0], [5, 5], [5, 6], [0.5, 0.5]], 1.1, 3)
+> dbscan([], 1, 1)
+? Find everyone's neighbours first. | Border points join a group but don't spread it any further.
+! Letting border points pass the group on, which joins groups that only touch.
+# 9
+== Lab: One object from raw to answer
+A pipeline learns its cleaning on the training rows only. You'll see what happens without it.
+```run Move the feature selection into the pipeline. What's the honest score?
+import numpy as np
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(0)
+X, y = rng.normal(0, 1, (100, 3000)), rng.integers(0, 2, 100)      # pure noise: nothing to learn
+best = SelectKBest(f_classif, k=20).fit(X, y).transform(X)          # looked at all labels!
+print("chosen before the split:", cross_val_score(LogisticRegression(), best, y, cv=5).mean().round(2))
+inside = make_pipeline(StandardScaler(), LogisticRegression())
+print("all columns, in a pipeline:", cross_val_score(inside, X, y, cv=5).mean().round(2))
+```
+1. The labels are coin flips. What's the best honest score?
+2. Where did the first number cheat?
+3. Which other steps must be inside the pipeline? Name three.
+> Whatever learns something from the data belongs into the pipeline: scaling, filling gaps, choosing columns, encoding.
+== Questions
+? What does `ColumnTransformer` do?
+* Different steps for different columns
+- It turns columns into rows
+- It deletes columns
+= Numbers get scaled, categories encoded, all in one object.
+? Nested cross-validation has an inner loop for…
+* Choosing settings
+- Reporting the score
+- Cleaning
+= The outer loop then gives an honest score of the whole way of choosing.
+? You saved the model but not the scaler. What happens in production?
+* It gets unscaled numbers and answers nonsense
+- It scales by itself
+- An error every time
+= Save the whole pipeline as one file.
+?? Why isn't the best score of a grid search what you should report?
++ It's the best of many, so partly luck | best of, many, luck, chance, optimistic, chosen
++ Use data that wasn't part of the choosing | test, unseen, separate, nested, held out
+= Among many tries the highest score is partly luck, because the settings also fit the accidents of the validation data. Report the score on a test set that took no part in the choice.
+@ hard pl-leak-check | Which Step Cheated? | pipelines, leakage
+A log lists what a program did: `(step, rows)`, where `step` is `"split"`, `"fit <name>"` or `"apply <name>"` and `rows` are the row numbers used. For `"split"` they're the test rows. Write `leaks(log)`: the names of the steps that were fitted on at least one test row, in order, whether that happened before the split or after it. A name that was fitted again later without test rows, before it was applied to any of the test rows, is forgiven.
+def leaks(log):
+    test = set()
+    for step, rows in log:
+        if step == "split":
+            test = set(rows)
+    bad, applied, order = {}, set(), []
+    for step, rows in log:
+        kind, _, name = step.partition(" ")
+        if kind == "fit":
+            if name not in order:
+                order.append(name)
+            if name not in applied or not bad.get(name):
+                bad[name] = bool(test & set(rows))
+        elif kind == "apply" and test & set(rows):
+            applied.add(name)
+    return [n for n in order if bad[n]]
+> leaks([("fit scaler", [1, 2, 3, 4]), ("split", [4]), ("fit model", [1, 2, 3])]) :: The scaler saw row 4
+> leaks([("split", [4]), ("fit scaler", [1, 2, 3]), ("apply scaler", [4])]) :: Done right
+--
+> leaks([("fit s", [1, 2]), ("split", [2]), ("fit s", [1]), ("apply s", [2])])
+> leaks([("fit s", [1, 2]), ("split", [2]), ("apply s", [2]), ("fit s", [1])])
+> leaks([("split", [9]), ("fit a", [9]), ("fit b", [1, 9]), ("fit c", [1])])
+? Find the test rows first, wherever the split stands. | Remember for each name if its present fit is clean, and if it was used on test rows already.
+! Believing that a scaler is harmless because it never sees the labels.
+# 10
+== Lab: When 80% should mean 80%
+A model can rank well and still lie about its chances. You'll catch it and repair it.
+```run Train on balanced classes with class_weight="balanced". What happens to the chances?
+import numpy as np
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+
+rng = np.random.default_rng(0)
+n = 30_000
+y = rng.random(n) < 0.05
+X = rng.normal(0, 1, (n, 3)) + 0.9 * y[:, None]
+a, b, c = slice(0, 10_000), slice(10_000, 20_000), slice(20_000, n)
+model = LogisticRegression(class_weight="balanced").fit(X[a], y[a])
+raw = model.predict_proba(X)[:, 1]
+fixed = IsotonicRegression(out_of_bounds="clip").fit(raw[b], y[b]).predict(raw)
+for name, p in (("raw", raw[c]), ("repaired", fixed[c])):
+    print(name, "says", p.mean().round(3), "on average, true share", y[c].mean().round(3))
+    for low in (0, 0.2, 0.5, 0.8):
+        rows = (p >= low) & (p < low + 0.2)
+        if rows.sum() > 20:
+            print(f"   about {p[rows].mean():.0%}: happened {y[c][rows].mean():.0%} of {rows.sum()}")
+```
+1. Why does the repair need rows the model wasn't trained on?
+2. Does the order of the customers change by the repair? What about the AUC?
+3. When do you need true chances, and when is a good order enough?
+> If money is multiplied by the chance, it must be a true one.
+== Questions
+? You duplicate rare rows before splitting. What goes wrong?
+* Copies of one row stand in training and test
+- Training takes longer
+- Nothing
+= Split first, then change only the training part.
+? 0.1% are fraud. A model says “never”. Its accuracy is…
+* 99.9%
+- 0.1%
+- 50%
+= That's why nobody should look at accuracy here.
+? What does moving the threshold cost?
+* Nothing: no new training is needed
+- New training
+- More data
+= It's often the simplest cure for imbalance.
+?? How do you treat a problem with 1 positive in 1,000?
++ The right measure and a threshold by cost | precision, recall, pr, threshold, cost
++ More positives, weights, or fewer negatives in training only | weight, collect, more positive, undersample, oversample, training only
+= First a fitting measure, such as precision at the recall we need, and a threshold chosen by cost. Then I'd try to find more positives, and weigh them more or drop some negatives, in the training part only, correcting the chances afterwards.
+@ easy im-weights | Louder Voices for the Few | imbalance, weights
+Write `weights(labels)`: a dictionary from label to `n / (k · count)`, where `n` is the number of rows and `k` the number of different labels. Round to 3 digits; sort by label.
+def weights(labels):
+    kinds = sorted(set(labels))
+    return {v: round(len(labels) / (len(kinds) * labels.count(v)), 3) for v in kinds}
+> weights([0, 0, 0, 1]) :: The rare one counts three times as much
+> weights(["a", "b"]) :: Balanced already
+--
+> weights(["x"])
+> weights([2, 1, 2, 2, 3, 2, 2, 1])
+? Count each label once. | All weights times their counts add up to `n`.
+! Forgetting `k`, so the weights no longer average 1.
+@ medium im-prior-shift | Chances for the Real World | calibration, imbalance
+You trained on data in which the share of positives was `trained`, but in reality it's `real`. Write `correct(chances, trained, real)`: turn each chance into odds `p/(1-p)`, multiply by `(real/(1-real)) / (trained/(1-trained))`, and turn back. Round to 4 digits. Chances of exactly 0 or 1 stay.
+def correct(chances, trained, real):
+    factor = (real / (1 - real)) / (trained / (1 - trained))
+    out = []
+    for p in chances:
+        if 0 < p < 1:
+            odds = p / (1 - p) * factor
+            p = odds / (1 + odds)
+        out.append(round(p, 4))
+    return out
+~ correct([0.5, 0.9], 0.5, 0.01) :: Trained half and half, but it's rare
+~ correct([0.3], 0.2, 0.2) :: The same share: nothing to do
+--
+~ correct([0, 1, 0.99], 0.5, 0.001)
+~ correct([0.1, 0.4], 0.1, 0.4)
+? Odds of 1 mean 50%. | Going back: `odds / (1 + odds)`.
+! Multiplying the chance itself by the factor, which can give more than 1.
+# 11
+== Lab: Shuffle a column
+How much does the model need a column? Destroy it and see.
+```run Add a copy of the most important column. What happens to the importance of both?
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+
+rng = np.random.default_rng(2)
+n = 600
+size, age, noise = rng.uniform(40, 160, n), rng.uniform(0, 40, n), rng.normal(0, 1, n)
+price = 0.6 * size - 0.5 * age + rng.normal(0, 4, n)
+X, names = np.c_[size, age, noise], ["size", "age", "noise"]
+model = RandomForestRegressor(80, random_state=0).fit(X[:400], price[:400])
+test, right = X[400:], price[400:]
+def off(data):
+    return np.abs(model.predict(data) - right).mean()
+print(f"off by {off(test):.1f}")
+for i, name in enumerate(names):
+    broken = test.copy()
+    broken[:, i] = rng.permutation(broken[:, i])
+    print(f"without {name:6} off by {off(broken):.1f}   built-in importance {model.feature_importances_[i]:.2f}")
+```
+1. Why do we do this on the test rows?
+2. Does “important for the model” mean “causes the price”?
+3. Change only one house's age from 5 to 35 and predict again. What does that tell its owner?
+> Say “the model leans on size”, not “size decides the price”.
+== Questions
+? What do SHAP values add up to for one prediction?
+* The difference between it and the average prediction
+- 1
+- The loss
+= Each column gets its part of that difference.
+? Two columns say the same. What do importance numbers do?
+* They share it, so both look less important than they are
+- They double it
+- They give an error
+= Shuffle them together, or leave one out.
+? Which model can you explain without tools?
+* A short tree or a small linear model
+- A network with 40 layers
+- A forest of 500 trees
+= Sometimes that's worth a little accuracy.
+?? A bank's model refuses a loan. What makes an explanation useful to the person?
++ The reasons that weighed most, in plain words | reason, main, why, factor, plain, words
++ What they could change | change, could, different, do, if, next time
+= The two or three things that weighed most against them, in plain words, and what would have led to another answer, such as a smaller amount or a paid-off card. And whom they can ask to check it.
+@ easy xp-top-reasons | The Three Main Reasons | explaining, linear models
+Write `reasons(weights, person, usual, k)`: for a linear model, column `c` moves the answer by `weights[c] · (person[c] - usual[c])`. Return the `k` columns that push most in either direction as `[column, effect]`, largest in size first, ties by name, effects rounded to 2 digits. Leave out effects of 0.
+def reasons(weights, person, usual, k):
+    out = [[c, round(w * (person[c] - usual[c]), 2)] for c, w in weights.items()]
+    out = [r for r in out if r[1]]
+    return sorted(out, key=lambda r: (-abs(r[1]), r[0]))[:k]
+> reasons({"income": 0.5, "debts": -2}, {"income": 30, "debts": 6}, {"income": 40, "debts": 2}, 2) :: Debts weigh more
+> reasons({"a": 1, "b": 1}, {"a": 5, "b": 2}, {"a": 5, "b": 3}, 2) :: One column is just as usual
+--
+> reasons({"x": 0, "y": 3}, {"x": 9, "y": 1}, {"x": 1, "y": 1}, 1)
+> reasons({"p": 0.1, "q": -0.1, "r": 4}, {"p": 10, "q": 10, "r": 1.1}, {"p": 0, "q": 0, "r": 1}, 5)
+? Compare with a usual person: that's what “because” means here. | Sort by size without the sign.
+! Sorting by the weights: a large weight with a usual value explains nothing.
+@ hard xp-shapley | Share Out the Difference Fairly | shapley, explaining
+Write `shapley(value, names)`: `value` is a function that takes a tuple of names in alphabetical order and returns a number. A player's Shapley value is the average, over all orders of the players, of what they add when they join. Return a dictionary by name, rounded to 4 digits. There are at most 6 names.
+from itertools import permutations
+
+def shapley(value, names):
+    total = {n: 0.0 for n in sorted(names)}
+    orders = list(permutations(sorted(names)))
+    for order in orders:
+        inside, before = [], value(())
+        for n in order:
+            inside.append(n)
+            now = value(tuple(sorted(inside)))
+            total[n] += now - before
+            before = now
+    return {n: round(t / len(orders), 4) + 0.0 for n, t in total.items()}
+> shapley(lambda s: 10 if len(s) == 2 else 0, ["a", "b"]) :: Only together they earn something
+> shapley(lambda s: ("a" in s) * 3 + ("b" in s) * 5, ["b", "a"]) :: Each brings their own
+--
+> shapley(lambda s: 6 if "a" in s and len(s) > 1 else 0, ["a", "b", "c"])
+> shapley(lambda s: len(s) ** 2, ["x", "y", "z", "w"])
+> shapley(lambda s: 7, ["solo"])
+? Go through every order and let the players join one by one. | What a player adds is the value now minus the value just before.
+! Comparing only “all” with “all but one”: the parts then don't add up to the whole.
+# 12
+== Lab: One word at a time
+Naive Bayes multiplies small pieces of evidence. You'll follow one message through it.
+```run Add the word “lottery”, which never appeared. What happens with alpha = 0, and why does alpha = 1 repair it?
+import math
+from collections import Counter
+
+spam = ["win money now", "free money", "win a free phone"]
+good = ["lunch now?", "money for lunch", "call me now"]
+alpha = 1
+def learn(texts):
+    words = Counter(w.strip("?") for t in texts for w in t.split())
+    return words, sum(words.values())
+known = set(learn(spam + good)[0])
+message = "free lunch money"
+score = math.log(len(spam) / len(good))
+print(f"{'start':8}{score:+.2f}")
+(s, ns), (g, ng) = learn(spam), learn(good)
+for w in message.split():
+    step = math.log((s[w] + alpha) / (ns + alpha * len(known))) - math.log((g[w] + alpha) / (ng + alpha * len(known)))
+    score += step
+    print(f"{w:8}{step:+.2f}   {score:+.2f}")
+print("spam" if score > 0 else "good", f"({1 / (1 + math.exp(-score)):.0%} spam)")
+```
+1. Which word weighed most, and in which direction?
+2. Why do we add logarithms and not multiply chances?
+3. “Naive” means the words are treated as independent. Find two words that clearly aren't.
+> The chances it gives are too extreme, because it counts related words twice. The order is often fine.
+== Questions
+? A Gaussian mixture differs from k-means in that…
+* Every point belongs to each group with a chance
+- It needs labels
+- It has no centres
+= And its groups can be stretched.
+? What does EM do in turns?
+* Guess who belongs where, then update the groups
+- Train and test
+- Split and merge
+= Each round makes the data at least as likely as before.
+? What does Laplace smoothing prevent?
+* A chance of zero for something never seen
+- Too many words
+- Slow training
+= A single zero would wipe out all other evidence.
+?? Why is Naive Bayes still used, though its assumption is wrong?
++ It learns from little data and very fast | little, few, fast, quick, simple, cheap
++ The order of the scores is often right | order, rank, right, enough, decision, good
+= It only counts, so it learns quickly and from few examples. And for a decision it's enough that the right class gets the higher score, even when the chances themselves are off.
+@ easy nb-train | Count the Words of Each Class | naive bayes, counting
+Write `learn(texts, labels)`: a dictionary from label to a dictionary of word counts. Words are split at spaces and made lower case. Sort labels and words by the alphabet.
+def learn(texts, labels):
+    out = {label: {} for label in sorted(set(labels))}
+    for text, label in zip(texts, labels):
+        for word in text.lower().split():
+            out[label][word] = out[label].get(word, 0) + 1
+    return {label: dict(sorted(words.items())) for label, words in out.items()}
+> learn(["Win money", "lunch money", "win"], ["spam", "good", "spam"]) :: Two classes
+> learn([], []) :: Nothing to learn
+--
+> learn(["a a A"], ["x"])
+> learn(["b a", "", "c b"], ["q", "p", "q"])
+? One dictionary inside another. | `split()` without anything removes extra spaces too.
+! Counting messages instead of words.
+@ medium nb-score | Spam or Not, With Smoothing | naive bayes, logarithms
+Write `spam_chance(message, spam, good, alpha)`: `spam` and `good` are dictionaries of word counts. Let V be the number of different words in both. For each word of the message (lower case) add `ln((count + alpha) / (total + alpha·V))` for each class. Both classes are equally likely before. Return the chance of spam, rounded to 4 digits.
+import math
+
+def spam_chance(message, spam, good, alpha):
+    v = len({*spam, *good})
+    def score(counts):
+        total = sum(counts.values())
+        return sum(math.log((counts.get(w, 0) + alpha) / (total + alpha * v)) for w in message.lower().split())
+    gap = score(good) - score(spam)
+    return round(1 / (1 + math.exp(gap)), 4)
+~ spam_chance("free money", {"free": 3, "money": 2}, {"money": 1, "lunch": 4}, 1) :: Leans to spam
+~ spam_chance("hello", {"free": 1}, {"lunch": 1}, 1) :: A word nobody knows
+--
+~ spam_chance("", {"a": 1}, {"b": 2}, 1)
+~ spam_chance("Lunch lunch money", {"free": 3, "money": 2}, {"money": 1, "lunch": 4}, 0.5)
+? A function for the score of one class saves half the work. | From two scores to a chance: `1 / (1 + e^(good - spam))`.
+! Multiplying the small numbers directly: for a long mail both become 0.
+# 13
+== Lab: The page before the code
+A manager says “use AI to reduce returns”. You'll turn that into something you can build.
+```run Change the action to “block the order”. Which mistake becomes the expensive one now?
+plan = {
+    "decision": "which orders get a phone call before shipping",
+    "who acts": "two people, 120 calls a day",
+    "predict": "will this order come back within 30 days?",
+    "known at that moment": ["product", "size", "customer's past returns", "payment type"],
+    "not known": ["delivery time", "reason for return"],
+}
+for key, value in plan.items():
+    print(f"{key:22} {value}")
+
+orders, returns, calls, saves, cost, value = 4000, 0.12, 120, 0.4, 25, 300
+for name, precision in (("random calls", returns), ("simple rule", 0.25), ("a model", 0.38)):
+    gain = calls * (precision * saves * value - cost)
+    print(f"{name:13} {precision:.0%} of calls hit a return: ₹{gain:+,.0f} a day")
+```
+1. How much is the model worth per year compared with the simple rule? Is that worth building it?
+2. Which line of the plan would you ask the team about first?
+3. Write the simple rule in one sentence.
+> Ask “what will somebody do differently?” If the answer is “nothing”, you're done.
+== Questions
+? What's the first model you should build?
+* The simplest that could possibly work
+- The one with the best paper
+- An average of five
+= It tells you if the data says anything, and what a better one must beat.
+? Labels exist only for orders you didn't block. What's the danger?
+* You learn from a one-sided picture
+- Too many labels
+- None
+= You never see what would have become of the blocked ones. Let a few through on purpose.
+? When is a project finished?
+* When the agreed number is reached in real use
+- When the accuracy is above 90%
+- When the code runs
+= Agree on that number before you start.
+?? A model has 92% accuracy, and nobody uses it. What went wrong at the beginning?
++ Nobody asked who'd use it and for what | who, use, decision, action, user, ask, need
++ It comes too late or in the wrong place | late, place, workflow, time, tool, trust, explain
+= Probably nobody asked which decision it should help with, who makes that decision and when. Then the answer comes too late, in a tool people don't open, or without a reason they can trust.
+@ hard pp-worth | Is the Model Worth It? | planning, cost
+Each case has a chance `p` that something bad happens, costing `loss`. Acting costs `cost` and prevents it with chance `works`. You can act on at most `most` cases. Write `plan(chances, loss, cost, works, most)`: act where the expected gain `p·works·loss - cost` is largest, only if it's above 0. Return `[places, total gain]`: the places in the list sorted, and the gain rounded to 2 digits. With equal gains, the earlier place goes first.
+def plan(chances, loss, cost, works, most):
+    gains = [(p * works * loss - cost, -i) for i, p in enumerate(chances)]
+    best = sorted((g for g in gains if g[0] > 1e-9), reverse=True)[:most]
+    return [sorted(-i for _, i in best), round(sum(g for g, _ in best), 2)]
+> plan([0.9, 0.1, 0.5], 1000, 100, 0.5, 2) :: The middle one isn't worth it
+> plan([0.1, 0.1], 100, 50, 0.5, 5) :: Better do nothing
+--
+> plan([0.4, 0.4, 0.4], 500, 20, 1, 2)
+> plan([0.2, 0.8, 0.35, 0.6], 400, 60, 0.7, 3)
+> plan([], 1, 1, 1, 1)
+? Work out the gain of each case first. | Never act on a case with a negative gain, even if there's capacity.
+! Acting on the highest chances up to the limit, even where it costs more than it saves.
 # 14
 == Lab: Small steps, many trees
 You'll watch boosting overshoot, and choose the number of trees the way early stopping does.

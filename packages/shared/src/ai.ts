@@ -151,7 +151,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Machine Learning",
     blurb:
       "Regression to ensembles, built from scratch first, then with scikit-learn, judged on held-out data.",
-    hours: 20,
+    hours: 30,
     needs: ["maths_ml", "stats_ml", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
   },

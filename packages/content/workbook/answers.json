@@ -47,6 +47,25 @@
    "schedule([0, 0, 0, 0, 30], 3, 60)": "[0, 0, 0, 60, 60]"
   }
  },
+ "cl-assign": {
+  "code": "def assign(points, centres):\n    places = []\n    for p in points:\n        far = [sum((a - b) ** 2 for a, b in zip(p, c)) for c in centres]\n        places.append(far.index(min(far)))\n    return [places, [places.count(i) for i in range(len(centres))]]\n",
+  "answers": {
+   "assign([[0, 0], [1, 0], [9, 9]], [[0, 0], [10, 10]])": "[[0, 0, 1], [2, 1]]",
+   "assign([[5, 5]], [[0, 0], [10, 10], [99, 99]])": "[[0], [1, 0, 0]]",
+   "assign([], [[0]])": "[[], [0]]",
+   "assign([[2], [3], [7], [8]], [[7.5], [2.5], [5]])": "[[1, 1, 0, 0], [2, 2, 0]]"
+  }
+ },
+ "cl-dbscan": {
+  "code": "def dbscan(points, reach, least):\n    near = [[j for j, q in enumerate(points) if sum((a - b) ** 2 for a, b in zip(p, q)) <= reach**2] for p in points]\n    labels, group = [-1] * len(points), 0\n    for i in range(len(points)):\n        if labels[i] != -1 or len(near[i]) < least:\n            continue\n        labels[i], todo = group, [i]\n        while todo:\n            at = todo.pop(0)\n            if len(near[at]) < least:\n                continue\n            for j in near[at]:\n                if labels[j] == -1:\n                    labels[j] = group\n                    todo.append(j)\n        group += 1\n    return labels\n",
+  "answers": {
+   "dbscan([[0], [1], [2], [10], [11], [12], [50]], 1.5, 2)": "[0, 0, 0, 1, 1, 1, -1]",
+   "dbscan([[0], [5]], 1, 2)": "[-1, -1]",
+   "dbscan([[0], [1], [2], [3], [4]], 1, 3)": "[0, 0, 0, 0, 0]",
+   "dbscan([[0, 0], [0, 1], [1, 0], [5, 5], [5, 6], [0.5, 0.5]], 1.1, 3)": "[0, 0, 0, -1, -1, 0]",
+   "dbscan([], 1, 1)": "[]"
+  }
+ },
  "cv-bgr": {
   "code": "def to_rgb(picture):\n    return [[pixel[::-1] for pixel in row] for row in picture]\n",
   "answers": {
@@ -180,6 +199,42 @@
    "read_query(\"/x#y?z=1\")": "{}"
   }
  },
+ "im-prior-shift": {
+  "code": "def correct(chances, trained, real):\n    factor = (real / (1 - real)) / (trained / (1 - trained))\n    out = []\n    for p in chances:\n        if 0 < p < 1:\n            odds = p / (1 - p) * factor\n            p = odds / (1 + odds)\n        out.append(round(p, 4))\n    return out\n",
+  "answers": {
+   "correct([0.5, 0.9], 0.5, 0.01)": "[0.01, 0.0833]",
+   "correct([0.3], 0.2, 0.2)": "[0.3]",
+   "correct([0, 1, 0.99], 0.5, 0.001)": "[0, 1, 0.0902]",
+   "correct([0.1, 0.4], 0.1, 0.4)": "[0.4, 0.8]"
+  }
+ },
+ "im-weights": {
+  "code": "def weights(labels):\n    kinds = sorted(set(labels))\n    return {v: round(len(labels) / (len(kinds) * labels.count(v)), 3) for v in kinds}\n",
+  "answers": {
+   "weights([0, 0, 0, 1])": "{0: 0.667, 1: 2.0}",
+   "weights([\"a\", \"b\"])": "{'a': 1.0, 'b': 1.0}",
+   "weights([\"x\"])": "{'x': 1.0}",
+   "weights([2, 1, 2, 2, 3, 2, 2, 1])": "{1: 1.333, 2: 0.533, 3: 2.667}"
+  }
+ },
+ "kn-kernel-ridge": {
+  "code": "import numpy as np\n\ndef kernel_fit(xs, ys, width, lam, new):\n    xs, new = np.array(xs, float), np.array(new, float)\n    k = lambda a, b: np.exp(-((a[:, None] - b[None, :]) ** 2) / (2 * width**2))\n    alpha = np.linalg.solve(k(xs, xs) + lam * np.eye(len(xs)), np.array(ys, float))\n    return (np.round(k(new, xs) @ alpha, 4) + 0.0).tolist()\n",
+  "answers": {
+   "kernel_fit([0, 1, 2], [0, 1, 0], 0.5, 0.0001, [1, 0.5])": "[0.9999, 0.5428]",
+   "kernel_fit([0], [2], 1, 1, [0, 100])": "[1.0, 0.0]",
+   "kernel_fit([0, 1, 2, 3], [1, 3, 2, 5], 1, 0.1, [1.5, 2.5])": "[2.2994, 3.3637]",
+   "kernel_fit([1, 1, 4], [2, 4, 0], 2, 0.5, [1, 4])": "[2.3643, 0.2752]"
+  }
+ },
+ "kn-scale-first": {
+  "code": "def nearest(rows, new):\n    low = [min(c) for c in zip(*rows)]\n    high = [max(c) for c in zip(*rows)]\n    def scale(row):\n        return [(v - a) / (b - a) if b > a else 0 for v, a, b in zip(row, low, high)]\n    q = scale(new)\n    far = [sum((a - b) ** 2 for a, b in zip(scale(r), q)) for r in rows]\n    return far.index(min(far))\n",
+  "answers": {
+   "nearest([[1, 10000], [5, 10100], [1, 20000]], [5, 10900])": "1",
+   "nearest([[1, 7], [3, 7]], [2.9, 7])": "1",
+   "nearest([[0, 0], [1, 1], [2, 2]], [1.5, 1.5])": "1",
+   "nearest([[160, 50], [180, 90], [170, 60]], [162, 52])": "0"
+  }
+ },
  "kr-conv-shape": {
   "code": "import math\n\ndef shapes(size, layers):\n    out = []\n    for _, kernel, stride, padding in layers:\n        if padding == \"same\":\n            size = math.ceil(size / stride)\n        elif kernel > size:\n            return out + [0]\n        else:\n            size = (size - kernel) // stride + 1\n        out.append(size)\n    return out\n",
   "answers": {
@@ -265,6 +320,16 @@
    "match(\"shop://{city}\", \"shop://pune/rice\")": "False",
    "match(\"shop://about\", \"shop://about\")": "{}",
    "match(\"shop://{city}\", \"shop://\")": "False"
+  }
+ },
+ "me-best-threshold": {
+  "code": "def cheapest(chances, truth, miss, alarm):\n    order = sorted(zip(chances, truth), reverse=True)\n    cost = miss * sum(truth)\n    best, i = [1.01, cost], 0\n    while i < len(order):\n        t = order[i][0]\n        while i < len(order) and order[i][0] == t:\n            cost += -miss if order[i][1] else alarm\n            i += 1\n        if cost < best[1]:\n            best = [t, cost]\n    return best\n",
+  "answers": {
+   "cheapest([0.9, 0.6, 0.4, 0.1], [1, 0, 1, 0], 10, 1)": "[0.4, 1]",
+   "cheapest([0.9, 0.6, 0.4, 0.1], [1, 0, 1, 0], 1, 10)": "[0.9, 1]",
+   "cheapest([0.5, 0.5, 0.5], [1, 0, 1], 3, 2)": "[0.5, 2]",
+   "cheapest([0.2, 0.3], [0, 0], 5, 1)": "[1.01, 0]",
+   "cheapest([0.8, 0.7, 0.7, 0.6, 0.2], [0, 1, 1, 0, 1], 4, 3)": "[0.2, 6]"
   }
  },
  "mf-best-fair": {
@@ -399,6 +464,15 @@
    "first_break([(\"A\", [\"a\"], []), (\"B\", [\"b\"], [\"a\"]), (\"C\", [\"a\"], [\"b\"]), (\"D\", [], [\"a\"])], [\"A\", \"B\", \"C\", \"D\"])": "'ok'"
   }
  },
+ "nb-score": {
+  "code": "import math\n\ndef spam_chance(message, spam, good, alpha):\n    v = len({*spam, *good})\n    def score(counts):\n        total = sum(counts.values())\n        return sum(math.log((counts.get(w, 0) + alpha) / (total + alpha * v)) for w in message.lower().split())\n    gap = score(good) - score(spam)\n    return round(1 / (1 + math.exp(gap)), 4)\n",
+  "answers": {
+   "spam_chance(\"free money\", {\"free\": 3, \"money\": 2}, {\"money\": 1, \"lunch\": 4}, 1)": "0.8571",
+   "spam_chance(\"hello\", {\"free\": 1}, {\"lunch\": 1}, 1)": "0.5",
+   "spam_chance(\"\", {\"a\": 1}, {\"b\": 2}, 1)": "0.5",
+   "spam_chance(\"Lunch lunch money\", {\"free\": 3, \"money\": 2}, {\"money\": 1, \"lunch\": 4}, 0.5)": "0.0202"
+  }
+ },
  "nb-stale": {
   "code": "def stale(cells, changed):\n    old, out, seen = set(), [], False\n    for name, makes, uses in cells:\n        if name == changed:\n            old.add(makes)\n            seen = True\n        elif seen and old & set(uses):\n            old.add(makes)\n            out.append(name)\n        elif seen:\n            old.discard(makes)\n    return out\n",
   "answers": {
@@ -406,6 +480,15 @@
    "stale([(\"A\", \"x\", []), (\"B\", \"y\", []), (\"C\", \"z\", [\"y\"])], \"A\")": "[]",
    "stale([(\"A\", \"x\", []), (\"B\", \"y\", [\"x\"]), (\"C\", \"x\", []), (\"D\", \"w\", [\"x\"])], \"A\")": "['B']",
    "stale([(\"A\", \"a\", []), (\"B\", \"b\", [\"a\"]), (\"C\", \"c\", [\"b\", \"a\"])], \"C\")": "[]"
+  }
+ },
+ "nb-train": {
+  "code": "def learn(texts, labels):\n    out = {label: {} for label in sorted(set(labels))}\n    for text, label in zip(texts, labels):\n        for word in text.lower().split():\n            out[label][word] = out[label].get(word, 0) + 1\n    return {label: dict(sorted(words.items())) for label, words in out.items()}\n",
+  "answers": {
+   "learn([\"Win money\", \"lunch money\", \"win\"], [\"spam\", \"good\", \"spam\"])": "{'good': {'lunch': 1, 'money': 1}, 'spam': {'money': 1, 'win': 2}}",
+   "learn([], [])": "{}",
+   "learn([\"a a A\"], [\"x\"])": "{'x': {'a': 3}}",
+   "learn([\"b a\", \"\", \"c b\"], [\"q\", \"p\", \"q\"])": "{'p': {}, 'q': {'a': 1, 'b': 2, 'c': 1}}"
   }
  },
  "nl-entity-f1": {
@@ -435,6 +518,24 @@
    "sentences(\"It cost 3.5 lakh. Really?\", set())": "['It cost 3.5 lakh.', 'Really?']",
    "sentences(\"No end here\", set())": "['No end here']",
    "sentences(\"Mr. A met Mrs. B. They spoke.\", {\"Mr.\", \"Mrs.\"})": "['Mr. A met Mrs. B.', 'They spoke.']"
+  }
+ },
+ "ov-diagnose": {
+  "code": "def diagnose(train, valid, wanted, gap):\n    over, under = valid - train > gap, train > wanted\n    if over and under:\n        return \"both\"\n    return \"overfitting\" if over else \"underfitting\" if under else \"fine\"\n",
+  "answers": {
+   "diagnose(0.01, 0.20, 0.05, 0.05)": "'overfitting'",
+   "diagnose(0.20, 0.21, 0.05, 0.05)": "'underfitting'",
+   "diagnose(0.04, 0.06, 0.05, 0.05)": "'fine'",
+   "diagnose(0.30, 0.50, 0.05, 0.05)": "'both'"
+  }
+ },
+ "ov-ridge-path": {
+  "code": "import numpy as np\n\ndef ridge(X, y, lams):\n    X, y = np.array(X, float), np.array(y, float)\n    X, y = X - X.mean(0), y - y.mean()\n    out = []\n    for lam in lams:\n        w = np.linalg.solve(X.T @ X + lam * np.eye(X.shape[1]), X.T @ y)\n        out.append([(w.round(3) + 0.0).tolist(), round(float(w @ w), 3)])\n    return out\n",
+  "answers": {
+   "ridge([[1, 0], [2, 1], [3, 0], [4, 1]], [2, 5, 6, 9], [0.001, 10])": "[[[2.0, 0.999], 4.998], [[0.72, 0.207], 0.561]]",
+   "ridge([[1, 1], [2, 2], [3, 3]], [2, 4, 6], [1])": "[[[0.8, 0.8], 1.28]]",
+   "ridge([[1], [2], [6]], [3, 1, 2], [0.5, 5, 500])": "[[[-0.069], 0.005], [[-0.053], 0.003], [[-0.002], 0.0]]",
+   "ridge([[0, 1, 2], [1, 0, 1], [2, 2, 0], [3, 1, 1]], [1, 2, 3, 4], [1, 2])": "[[[0.784, 0.027, -0.135], 0.633], [[0.663, 0.045, -0.157], 0.466]]"
   }
  },
  "pc-inventory": {
@@ -646,6 +747,16 @@
    "stream_means([[(\"x\", 10)] * 3, [(\"x\", 0)]])": "[['x', 7.5, 4]]"
   }
  },
+ "pl-leak-check": {
+  "code": "def leaks(log):\n    test = set()\n    for step, rows in log:\n        if step == \"split\":\n            test = set(rows)\n    bad, applied, order = {}, set(), []\n    for step, rows in log:\n        kind, _, name = step.partition(\" \")\n        if kind == \"fit\":\n            if name not in order:\n                order.append(name)\n            if name not in applied or not bad.get(name):\n                bad[name] = bool(test & set(rows))\n        elif kind == \"apply\" and test & set(rows):\n            applied.add(name)\n    return [n for n in order if bad[n]]\n",
+  "answers": {
+   "leaks([(\"fit scaler\", [1, 2, 3, 4]), (\"split\", [4]), (\"fit model\", [1, 2, 3])])": "['scaler']",
+   "leaks([(\"split\", [4]), (\"fit scaler\", [1, 2, 3]), (\"apply scaler\", [4])])": "[]",
+   "leaks([(\"fit s\", [1, 2]), (\"split\", [2]), (\"fit s\", [1]), (\"apply s\", [2])])": "[]",
+   "leaks([(\"fit s\", [1, 2]), (\"split\", [2]), (\"apply s\", [2]), (\"fit s\", [1])])": "['s']",
+   "leaks([(\"split\", [9]), (\"fit a\", [9]), (\"fit b\", [1, 9]), (\"fit c\", [1])])": "['a', 'b']"
+  }
+ },
  "pl-project": {
   "code": "def project(rows, columns):\n    return [{c: row.get(c, 0) for c in columns} for row in rows]\n",
   "answers": {
@@ -663,6 +774,16 @@
    "must_open([(1, 10), (11, 20), (21, 30)], 10, 21)": "[0, 1, 2]",
    "must_open([(1, 2)], 5, 9)": "[]",
    "must_open([(4, 4), (6, 6)], 5, 5)": "[]"
+  }
+ },
+ "pp-worth": {
+  "code": "def plan(chances, loss, cost, works, most):\n    gains = [(p * works * loss - cost, -i) for i, p in enumerate(chances)]\n    best = sorted((g for g in gains if g[0] > 1e-9), reverse=True)[:most]\n    return [sorted(-i for _, i in best), round(sum(g for g, _ in best), 2)]\n",
+  "answers": {
+   "plan([0.9, 0.1, 0.5], 1000, 100, 0.5, 2)": "[[0, 2], 500.0]",
+   "plan([0.1, 0.1], 100, 50, 0.5, 5)": "[[], 0]",
+   "plan([0.4, 0.4, 0.4], 500, 20, 1, 2)": "[[0, 1], 360.0]",
+   "plan([0.2, 0.8, 0.35, 0.6], 400, 60, 0.7, 3)": "[[1, 2, 3], 310.0]",
+   "plan([], 1, 1, 1, 1)": "[[], 0]"
   }
  },
  "ps-late": {
@@ -1073,6 +1194,15 @@
    "errors({\"age\": True, \"x\": 1}, {\"age\": (\"int\", True, 0, 120)})": "{'age': 'wrong type', 'x': 'unknown'}",
    "errors({\"name\": \"\"}, {\"name\": (\"str\", False, 1, 40), \"note\": (\"str\", False, 0, 5)})": "{'name': 'out of range'}",
    "errors({\"age\": \"20\"}, {\"age\": (\"int\", False, 0, 120)})": "{'age': 'wrong type'}"
+  }
+ },
+ "tr-gini": {
+  "code": "def gini(labels):\n    n = len(labels)\n    return round(1 - sum((labels.count(v) / n) ** 2 for v in set(labels)), 4) if n else 0\n",
+  "answers": {
+   "gini([\"y\", \"y\", \"n\", \"n\"])": "0.5",
+   "gini([\"y\", \"y\", \"y\"])": "0.0",
+   "gini([])": "0",
+   "gini([\"a\", \"b\", \"c\", \"a\"])": "0.625"
   }
  },
  "ts-acf": {
@@ -1890,6 +2020,25 @@
    "best_split([3, 1, 2], [2, -1, -1], [1, 1, 1], 0, 0.5)": "[2.5, 2.5]",
    "best_split([1, 1, 5], [1, -1, 4], [1, 1, 1], 1, 0)": "[3.0, 2.0]",
    "best_split([2, 2], [1, -1], [1, 1], 1, 0)": "[]"
+  }
+ },
+ "xp-shapley": {
+  "code": "from itertools import permutations\n\ndef shapley(value, names):\n    total = {n: 0.0 for n in sorted(names)}\n    orders = list(permutations(sorted(names)))\n    for order in orders:\n        inside, before = [], value(())\n        for n in order:\n            inside.append(n)\n            now = value(tuple(sorted(inside)))\n            total[n] += now - before\n            before = now\n    return {n: round(t / len(orders), 4) + 0.0 for n, t in total.items()}\n",
+  "answers": {
+   "shapley(lambda s: 10 if len(s) == 2 else 0, [\"a\", \"b\"])": "{'a': 5.0, 'b': 5.0}",
+   "shapley(lambda s: (\"a\" in s) * 3 + (\"b\" in s) * 5, [\"b\", \"a\"])": "{'a': 3.0, 'b': 5.0}",
+   "shapley(lambda s: 6 if \"a\" in s and len(s) > 1 else 0, [\"a\", \"b\", \"c\"])": "{'a': 4.0, 'b': 1.0, 'c': 1.0}",
+   "shapley(lambda s: len(s) ** 2, [\"x\", \"y\", \"z\", \"w\"])": "{'w': 4.0, 'x': 4.0, 'y': 4.0, 'z': 4.0}",
+   "shapley(lambda s: 7, [\"solo\"])": "{'solo': 0.0}"
+  }
+ },
+ "xp-top-reasons": {
+  "code": "def reasons(weights, person, usual, k):\n    out = [[c, round(w * (person[c] - usual[c]), 2)] for c, w in weights.items()]\n    out = [r for r in out if r[1]]\n    return sorted(out, key=lambda r: (-abs(r[1]), r[0]))[:k]\n",
+  "answers": {
+   "reasons({\"income\": 0.5, \"debts\": -2}, {\"income\": 30, \"debts\": 6}, {\"income\": 40, \"debts\": 2}, 2)": "[['debts', -8], ['income', -5.0]]",
+   "reasons({\"a\": 1, \"b\": 1}, {\"a\": 5, \"b\": 2}, {\"a\": 5, \"b\": 3}, 2)": "[['b', -1]]",
+   "reasons({\"x\": 0, \"y\": 3}, {\"x\": 9, \"y\": 1}, {\"x\": 1, \"y\": 1}, 1)": "[]",
+   "reasons({\"p\": 0.1, \"q\": -0.1, \"r\": 4}, {\"p\": 10, \"q\": 10, \"r\": 1.1}, {\"p\": 0, \"q\": 0, \"r\": 1}, 5)": "[['p', 1.0], ['q', -1.0], ['r', 0.4]]"
   }
  },
  "zb-ledger": {
