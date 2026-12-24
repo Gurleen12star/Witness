@@ -732,7 +732,7 @@ export const BANK_CARDS: BankCard[] = [
   {"id":"pb-pmx-rice","title":"What Comes First?","course":"ai_pm","difficulty":"medium","tags":["product","priorities"]},
   {"id":"pb-pmx-themes","title":"What Did Twenty Talks Say?","course":"ai_pm","difficulty":"hard","tags":["product","research"]},
   {"id":"pb-pmy-worth","title":"Does It Save Time?","course":"ai_pm","difficulty":"easy","tags":["product","estimates"]},
-  {"id":"pb-pmy-levels","title":"How Much May It Do Alone?","course":"ai_pm","difficulty":"hard","tags":["product","autonomy"]},
+  {"id":"pb-pmy-levels","title":"Alone, or With a Person?","course":"ai_pm","difficulty":"hard","tags":["product","autonomy"]},
   {"id":"pb-pmz-funnel-gain","title":"Which Step Should We Repair?","course":"ai_pm","difficulty":"easy","tags":["metrics","funnels"]},
   {"id":"pb-pmz-aha","title":"What Do Those Who Stay Do First?","course":"ai_pm","difficulty":"hard","tags":["metrics","retention"]},
   {"id":"pb-pmw-agree","title":"Do We Mean the Same?","course":"ai_pm","difficulty":"easy","tags":["evaluation","agreement"]},

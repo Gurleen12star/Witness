@@ -132,7 +132,7 @@ def saves(by_hand, check, accuracy):
 > saves(60, 30, 0.4)
 ? What's the time for a right and for a wrong case? | It begins to save where both ways cost the same.
 ! Forgetting the time for checking.
-@ hard pmy-levels | How Much May It Do Alone? | product, autonomy
+@ hard pmy-levels | Alone, or With a Person? | product, autonomy
 For each case you know `(sure, right)`: how sure the machine is, and whether it's right. With a limit, cases at or above it are done alone; the others go to a person who costs `person` each and is always right. A mistake costs `mistake`. Write `choose(cases, person, mistake, most)`: the limit (from the values of `sure`, or 2 for “nothing alone”) with the lowest cost, where the share of mistakes among the cases done alone may be at most `most`. Return `[limit, share done alone (3 digits), cost]`; ties for the higher limit.
 def choose(cases, person, mistake, most):
     best = None
