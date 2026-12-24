@@ -627,7 +627,7 @@ def reward(text, truth):
 > reward("</answer> 42 <answer>", "42")
 ? `rfind` searches from the end. | The opening mark must stand before the closing one.
 ! Searching for “42” anywhere in the text: the model then learns to write down many numbers.
-@ hard rl-grpo | Better Than the Others? | llm, grpo
+@ hard rl-grpo | Compared With the Group | llm, grpo
 Write `grpo_loss(groups, clip)`: every group holds the answers to one question as `(new log chance, old log chance, reward)`. In each group the advantage is `(reward - mean) / (std + 1e-4)` with the std over n. With `ratio = exp(new - old)`, the loss of an answer is `-min(ratio · A, clamp(ratio, 1 - clip, 1 + clip) · A)`. Return the mean over all answers, rounded to 4 digits.
 import math
 

@@ -34,7 +34,7 @@ for name, rule in (("plays", lambda p, s, d: p), ("plays / shown", lambda p, s, 
 + Popular and varied things, fitting place or time | popular, varied, mix, best, season, location
 + Watch clicks or ask one short question | click, ask, watch, question, choose, first
 = A mix of popular things from different corners, fitting the season and the place. Then I'd watch the first clicks and searches, or ask one quick question such as “What are you here for?”, and adapt at once.
-@ medium rc-decay | Yesterday Counts More | popularity, time
+@ medium rc-decay | What's Trending Now | popularity, time
 Write `trending(events, now, half, k)`: `events` is a list of `(item, day)`. Each event counts `0.5 ** ((now - day) / half)`. Return the `k` items with the largest sums, ties by name.
 def trending(events, now, half, k):
     score = {}

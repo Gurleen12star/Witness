@@ -225,7 +225,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Data Engineering for ML",
     blurb:
       "Pipelines that arrive on time: batch, streaming, quality checks, Airflow, Spark and dbt.",
-    hours: 8,
+    hours: 20,
     needs: ["sql_ds", "data_analysis"],
     tracks: ["data_science", "ai_ml"],
     elective: true,
@@ -234,7 +234,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "LLMs From Scratch",
     blurb:
       "Build a small language model yourself: tokenizer, attention, training, sampling, tuning.",
-    hours: 14,
+    hours: 23,
     needs: ["nlp"],
     tracks: ["ai_ml"],
     elective: true,
@@ -242,7 +242,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   llm_eval: {
     title: "LLM Evaluation and Monitoring",
     blurb: "Prove an AI feature works: test sets, judges you can trust, tracing, cost and latency.",
-    hours: 10,
+    hours: 21,
     needs: ["genai"],
     tracks: ["ai_ml"],
     elective: true,

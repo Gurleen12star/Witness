@@ -1,0 +1,591 @@
+# 4
+== Lab: Attention, checked by hand
+Twelve lines of attention. You'll test three things that must be true, whatever the numbers are.
+```run Remove the mask. Which of the three checks fails, and what would training learn then?
+import numpy as np
+
+rng = np.random.default_rng(0)
+T, d, heads = 5, 8, 2
+Wq, Wk, Wv = (rng.normal(0, 0.5, (d, d)) for _ in range(3))
+def attention(x):
+    split = lambda m: m.reshape(T, heads, d // heads).transpose(1, 0, 2)
+    Q, K, V = split(x @ Wq), split(x @ Wk), split(x @ Wv)
+    s = Q @ K.transpose(0, 2, 1) / np.sqrt(d // heads)
+    s[:, np.triu(np.ones((T, T), bool), 1)] = -np.inf
+    p = np.exp(s - s.max(-1, keepdims=True)); p /= p.sum(-1, keepdims=True)
+    return (p @ V).transpose(1, 0, 2).reshape(T, d), p
+x = rng.normal(0, 1, (T, d))
+out, p = attention(x)
+print("shape stays:           ", out.shape == x.shape)
+print("shares add up to 1:    ", np.allclose(p.sum(-1), 1))
+changed = x.copy(); changed[4] += 9
+print("the future has no say: ", np.allclose(attention(changed)[0][:4], out[:4]))
+print(p[0].round(2))
+```
+1. Why does the first row look only at itself?
+2. Count the weights. Do they depend on the length of the text?
+3. Give the word at place 2 the value of place 0. What happens to their outputs?
+> Test properties, not numbers: shape, sum, and no look into the future.
+== Questions
+? Heads split the width d. The cost compared with one large head is…
+* About the same
+- Twice for two heads
+- Half
+= Each head works with d / heads numbers.
+? The causal mask is needed for…
+* Training a model that writes from left to right
+- Speed
+- Translation only
+= BERT-like readers don't need it.
+? −∞ in the scores becomes…
+* 0 after softmax
+- 1
+- nan always
+= A row with only −∞ would give nan.
+?? Why three different matrices for query, key and value?
++ What I look for, what I offer and what I pass on differ | look for, offer, pass, different, ask, answer
++ With one, the relation would be symmetric | symmetric, same, both ways, equal, verb, noun
+= Because a word asks for something else than what it offers. A verb may look for its subject, while the subject doesn't look for the verb in the same way. With a single matrix, “how much A cares for B” would equal “how much B cares for A”.
+@ medium at-heads | Split Into Heads and Back | attention, shapes
+Write `split(rows, heads)`: `rows` has T rows of width d. Return a list of `heads` tables with T rows of width `d // heads`. And `join(tables)` puts them back. Then `check(rows, heads)` returns `[the tables, True if joining gives the same rows]`.
+def split(rows, heads):
+    w = len(rows[0]) // heads
+    return [[r[h * w:(h + 1) * w] for r in rows] for h in range(heads)]
+
+def join(tables):
+    return [[v for t in tables for v in t[i]] for i in range(len(tables[0]))]
+
+def check(rows, heads):
+    tables = split(rows, heads)
+    return [tables, join(tables) == rows]
+> check([[1, 2, 3, 4], [5, 6, 7, 8]], 2) :: Two heads of width two
+> check([[1, 2]], 1) :: One head changes nothing
+--
+> check([[1, 2, 3], [4, 5, 6]], 3)
+> check([[1, 2, 3, 4, 5, 6]] * 2, 2)
+? Each head takes its own slice of every row. | Joining sets the slices side by side again.
+! Reshaping (T, d) straight to (heads, T, w): that mixes words instead of splitting widths.
+@ hard at-single | Attention Without a Library | attention, softmax
+Write `attend(x, Wq, Wk, Wv)`: `x` is a list of T rows, the matrices are lists of rows (d × k). Return the masked attention output for each place as rows, rounded to 4 digits: queries, keys and values are `x · W`, scores are divided by `√k`, and each place sees only itself and earlier ones.
+import math
+
+def attend(x, Wq, Wk, Wv):
+    def times(a, b):
+        return [[sum(p * q for p, q in zip(r, c)) for c in zip(*b)] for r in a]
+    Q, K, V = times(x, Wq), times(x, Wk), times(x, Wv)
+    out = []
+    for i, q in enumerate(Q):
+        s = [sum(a * b for a, b in zip(q, k)) / math.sqrt(len(q)) for k in K[: i + 1]]
+        top = max(s)
+        e = [math.exp(v - top) for v in s]
+        out.append([round(sum(w * v[j] for w, v in zip(e, V)) / sum(e), 4) + 0.0 for j in range(len(V[0]))])
+    return out
+~ attend([[1, 0], [0, 1]], [[0], [0]], [[1], [1]], [[2], [4]]) :: No preference: averages so far
+~ attend([[3]], [[1]], [[1]], [[5]]) :: The first word sees only itself
+--
+~ attend([[1, 0], [0, 1], [1, 1]], [[1, 0], [0, 1]], [[1, 0], [0, 1]], [[1, 0], [0, 1]])
+~ attend([[2, -1], [0.5, 1]], [[1, 0.5], [0, 1]], [[0.3, 1], [1, 0]], [[1, 1], [0, -1]])
+? Cutting the keys at `i + 1` is the mask. | Take the largest score off before `exp`.
+! Working out softmax over all places and setting the later ones to 0 afterwards: then the rows don't add up to 1.
+# 5
+== Lab: One block, two thoughts
+Attention talks to others, the feed-forward part thinks alone. You'll build a block and take parts away.
+```run Take the `x +` away in both lines. What happens to the size of the numbers after 24 blocks?
+import numpy as np
+
+rng = np.random.default_rng(1)
+T, d = 6, 16
+def norm(x): return x / np.sqrt((x**2).mean(-1, keepdims=True) + 1e-6)
+def make():
+    return [rng.normal(0, 0.2, (d, d)) for _ in range(3)] + [rng.normal(0, 0.2, (d, 4 * d)), rng.normal(0, 0.1, (4 * d, d))]
+def block(x, w):
+    Wq, Wk, Wv, A, B = w
+    h = norm(x)
+    s = (h @ Wq) @ (h @ Wk).T / np.sqrt(d)
+    s[np.triu_indices(T, 1)] = -np.inf
+    p = np.exp(s - s.max(-1, keepdims=True)); p /= p.sum(-1, keepdims=True)
+    x = x + p @ (h @ Wv)
+    x = x + np.maximum(0, norm(x) @ A) @ B
+    return x
+blocks = [make() for _ in range(24)]
+print("weights in one block:", sum(w.size for w in blocks[0]))
+x = rng.normal(0, 1, (T, d))
+for i, w in enumerate(blocks, 1):
+    x = block(x, w)
+    if i in (1, 6, 24):
+        print(f"after {i:2} blocks: size of the numbers {np.abs(x).mean():.2f}, places alike {np.corrcoef(x)[0, 1]:.2f}")
+```
+1. Which part has most of the weights?
+2. Why normalise *before* each part (pre-norm)?
+3. Without positions, swap two words at the end. Which outputs change?
+> x + something: every block only adds a correction. That's why deep stacks can be trained.
+== Questions
+? The feed-forward part works on…
+* Each place on its own
+- All places together
+- Only the last one
+= Mixing places is attention's job.
+? RMSNorm differs from LayerNorm in that…
+* It doesn't subtract the mean
+- It needs the batch
+- It's random
+= It's a little cheaper and works as well.
+? RoPE puts the position into…
+* A turn of queries and keys
+- A longer text
+- The values only
+= So the score depends on the distance between two places.
+?? What would you see in training if you forgot the residual connections?
++ It hardly learns when deep | hardly, not learn, slow, deep, fail, stuck
++ Slopes vanish on the way back | gradient, slope, vanish, small, first layers
+= A shallow model might still learn, but with many layers the loss hardly moves. The slopes have to pass all the layers and shrink on the way, so the first layers get almost no signal.
+@ easy tb-count | How Many Weights Has This GPT? | transformer, parameters
+Write `gpt_size(vocab, context, d, layers)`: token table `vocab · d`, position table `context · d`; each layer has attention `4 · (d² + d)`, feed-forward `d · 4d + 4d + 4d · d + d`, and two norms of `2d`; at the end one norm of `2d`. The output uses the token table again. Return the number of weights.
+def gpt_size(vocab, context, d, layers):
+    attention = 4 * (d * d + d)
+    feed = d * 4 * d + 4 * d + 4 * d * d + d
+    return vocab * d + context * d + layers * (attention + feed + 4 * d) + 2 * d
+> gpt_size(50257, 1024, 768, 12) :: The small GPT-2: about 124 million
+> gpt_size(65, 32, 16, 1) :: A toy for letters
+--
+> gpt_size(10, 4, 1, 0)
+> gpt_size(1000, 128, 64, 4)
+? Add up one part after the other. | Every matrix has a bias: that's the extra `d` or `4d`.
+! Counting the output matrix again though it's shared with the token table.
+@ hard tb-rope | Turned by Distance | transformer, rope
+Write `scores(q, k, base)`: `q` and `k` are lists of vectors of even length d for the places 0, 1, 2…. Turn each pair `(v[2j], v[2j+1])` of the vector at place `p` by the angle `p / base ** (2j / d)`: `(x·cos - y·sin, x·sin + y·cos)`. Return the table of dot products (rows: queries), rounded to 4 digits.
+import math
+
+def scores(q, k, base):
+    def turn(v, p):
+        out = []
+        for j in range(0, len(v), 2):
+            a = p / base ** (j / len(v))
+            x, y = v[j], v[j + 1]
+            out += [x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)]
+        return out
+    Q, K = [turn(v, p) for p, v in enumerate(q)], [turn(v, p) for p, v in enumerate(k)]
+    return [[round(sum(a * b for a, b in zip(u, w)), 4) + 0.0 for w in K] for u in Q]
+~ scores([[1, 0]] * 3, [[1, 0]] * 3, 10000) :: Only the distance matters
+~ scores([[1, 2]], [[3, 4]], 10) :: At place 0 nothing is turned
+--
+~ scores([[1, 0, 0, 1], [0, 1, 1, 0]], [[1, 0, 0, 1], [0, 1, 1, 0]], 100)
+~ scores([[2, -1], [0, 1], [1, 1]], [[1, 1], [1, 0], [0, 3]], 2)
+? `j` steps by two, so `j / d` is already the exponent. | Look at the first example: equal distances give equal scores.
+! Turning only the queries.
+# 6
+== Lab: Watch it learn letters
+A tiny model learns to write names. You'll follow its loss from guessing to knowing.
+```run Train on 5 names only. How low does the loss go, and what does it write?
+import numpy as np
+
+names = "asha ravi meera zoya kabir anita rohan priya arjun diya kiran neha vikram isha tara dev".split()
+letters = ".abcdefghijklmnopqrstuvwxyz"
+pairs = [(letters.index(a), letters.index(b)) for n in names for a, b in zip("." + n, n + ".")]
+X, Y = np.array(pairs).T
+rng = np.random.default_rng(0)
+E, W = rng.normal(0, 0.1, (27, 12)), rng.normal(0, 0.1, (12, 27))
+print("guessing would cost", np.log(27).round(2))
+for step in range(601):
+    h = E[X]; s = h @ W
+    p = np.exp(s - s.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+    if step in (0, 50, 200, 600):
+        print(f"step {step:3}: loss {-np.log(p[np.arange(len(X)), Y]).mean():.2f}")
+    g = p; g[np.arange(len(X)), Y] -= 1; g /= len(X)
+    dW, dh = h.T @ g, g @ W.T
+    W -= 5 * dW
+    np.add.at(E, X, -5 * dh)
+for _ in range(5):
+    c, word = 0, ""
+    while len(word) < 9:
+        s = E[c] @ W; p = np.exp(s - s.max()); c = rng.choice(27, p=p / p.sum())
+        if c == 0: break
+        word += letters[c]
+    print(word, end="  ")
+```
+1. Why does the loss begin near 3.3?
+2. The model only sees one letter back. What's the lowest loss it could ever reach?
+3. How would you notice that it learns the names by heart?
+> Write samples while you train. The loss tells you that it learns, samples tell you what.
+== Questions
+? The scaling laws say that with ten times the compute…
+* Model and data should both grow
+- Only the model should grow
+- Nothing changes
+= A large model with too little data is wasted.
+? Gradient clipping…
+* Shortens gradients that are too long
+- Cuts the text
+- Removes layers
+= One bad batch then can't ruin the weights.
+? A batch of text for training holds inputs x and targets y, where y is…
+* x moved by one token
+- A label
+- The same as x
+= So each place is a question of its own.
+?? You train a small model and samples are repetitive nonsense. What do you check?
++ Is the loss well below guessing and still falling | loss, falling, longer, guess, step
++ Sampling and data | temperature, sampling, data, clean, duplicate, tokenizer, more
+= First the loss: is it well below ln(vocabulary) and still falling? Then train longer. Next how I sample, since temperature 0 often loops. And the data: is it clean, varied and large enough, and do tokenizer and model fit together?
+@ easy tg-cosine | The Usual Learning Rate Curve | training, schedules
+Write `rate(step, top, warm, last, low)`: grows in a straight line from `top / warm` at step 0 to `top` at step `warm - 1`; afterwards falls along `low + 0.5 · (top - low) · (1 + cos(π · share))`, where `share` runs from 0 at step `warm` to 1 at step `last`; after `last` it stays at `low`. Round to 6 digits.
+import math
+
+def rate(step, top, warm, last, low):
+    if step < warm:
+        return round(top * (step + 1) / warm, 6)
+    share = min(1, (step - warm) / (last - warm))
+    return round(low + 0.5 * (top - low) * (1 + math.cos(math.pi * share)), 6)
+~ rate(4, 0.1, 10, 100, 0.01) :: Half-way up
+~ rate(55, 0.1, 10, 100, 0.01) :: Half-way down
+--
+~ rate(10, 0.1, 10, 100, 0.01)
+~ rate(5000, 0.1, 10, 100, 0.01)
+~ rate(0, 3, 1, 2, 0)
+? Three cases: up, down, over. | cos goes from 1 to −1 while the share goes from 0 to 1.
+! Beginning with a rate of 0: the first step then does nothing.
+@ hard tg-loader | Cut a Long Text Into Batches | training, data
+Write `batches(tokens, context, size)`: cut the text into pieces of `context` inputs with their targets (the inputs moved by one); pieces don't overlap in their inputs, and leftover tokens are dropped. For `size` rows going on side by side, divide the pieces into `size` equal stretches (drop what doesn't divide), so that row `r` of the next batch goes on where row `r` of this batch ended. Return a list of batches; each is a list of `[inputs, targets]`.
+def batches(tokens, context, size):
+    n = (len(tokens) - 1) // context
+    pieces = [[tokens[i * context:(i + 1) * context], tokens[i * context + 1:(i + 1) * context + 1]] for i in range(n)]
+    each = n // size
+    return [[pieces[r * each + b] for r in range(size)] for b in range(each)]
+> batches([1, 2, 3, 4, 5, 6, 7, 8, 9], 2, 2) :: Two rows, each goes on in the next batch
+> batches([1, 2, 3], 2, 1) :: One piece
+--
+> batches([1, 2], 5, 1)
+> batches(list(range(14)), 3, 2)
+? The last target needs one token more than the last input. | How many pieces does each row get? That many batches.
+! Letting the last piece run out of targets.
+# 7
+== Lab: Say it once, keep it
+Writing word by word reads everything again each time. You'll keep keys and values and count what that saves.
+```run How much memory does the cache need for 100 users, 32 layers, width 4096 and 2,000 words, at 2 bytes?
+import numpy as np
+
+rng = np.random.default_rng(0)
+d = 16
+Wq, Wk, Wv = (rng.normal(0, 0.4, (d, d)) for _ in range(3))
+table = rng.normal(0, 1, (50, d))
+def last_output(Q, K, V):
+    s = K @ Q / np.sqrt(d); p = np.exp(s - s.max()); return (p / p.sum()) @ V
+def write(tokens, new, cached):
+    work, tokens, K, V = 0, list(tokens), np.zeros((0, d)), np.zeros((0, d))
+    for _ in range(new):
+        todo = tokens[len(K):] if cached else tokens
+        x = table[todo]; work += len(todo)
+        K = np.vstack([K, x @ Wk]) if cached else x @ Wk
+        V = np.vstack([V, x @ Wv]) if cached else x @ Wv
+        out = last_output(x[-1] @ Wq, K, V)
+        tokens.append(int((table @ out).argmax()))
+    return tokens, work
+a, b = write([3, 7, 1], 60, False), write([3, 7, 1], 60, True)
+print("same text:", a[0] == b[0])
+print("words worked on: without", a[1], " with cache", b[1])
+```
+1. Why may the keys of old words be kept? What would break that?
+2. With the cache each step costs less, but memory grows. Which runs out first with many users?
+3. How do several questions with the same long beginning share a cache?
+> First show that the quick version gives the same text. Then enjoy the speed.
+== Questions
+? Repetition penalty…
+* Lowers the scores of words already written
+- Makes the text shorter
+- Removes the cache
+= Too much of it makes the text odd.
+? Beam search is common for translation, not for chat, since…
+* The likeliest text is often dull and repetitive
+- It's forbidden
+- Chat is shorter
+= For open texts, sampling reads better.
+? min-p keeps words that…
+* Have at least a certain share of the best word's chance
+- Are short
+- Come first in the alphabet
+= So the limit adapts to how sure the model is.
+?? The first word takes two seconds, the rest is quick. Why, and what helps?
++ The whole prompt is read first | prompt, read, prefill, whole, long
++ Shorter prompt or a kept beginning | shorter, cache, prefix, reuse, stream, chunk
+= Before the first word, the model has to work through the entire prompt. A shorter prompt helps, or keeping the cache of a beginning that's always the same. Later words only need one step each.
+@ easy kv-cache-mb | How Large Is the Cache? | kv cache, memory
+Write `cache_mb(layers, heads, width, length, users, bytes_)`: two tables (keys and values) with `layers · heads · width · length · users` numbers each. Return megabytes (1 MB = 1,000,000 bytes), rounded to 1 digit. `width` is the size of one head.
+def cache_mb(layers, heads, width, length, users, bytes_):
+    return round(2 * layers * heads * width * length * users * bytes_ / 1e6, 1)
+> cache_mb(32, 32, 128, 4000, 1, 2) :: One long talk with a model of seven billion
+> cache_mb(32, 8, 128, 4000, 1, 2) :: Fewer heads for keys and values: a quarter
+--
+> cache_mb(1, 1, 1, 1, 1, 1)
+> cache_mb(80, 8, 128, 8000, 50, 1)
+? Keys and values: that's the 2. | Multiply all of it.
+! Forgetting that the memory grows with every word and every user.
+@ medium kv-minp | Keep Only the Serious Ones | sampling, min-p
+Write `min_p(scores, share, temperature)`: turn the scores into chances with softmax at `temperature`. Keep those with at least `share` times the largest chance, set the others to 0, and scale so that they add up to 1. Round to 4 digits.
+import math
+
+def min_p(scores, share, temperature):
+    top = max(scores)
+    e = [math.exp((s - top) / temperature) for s in scores]
+    kept = [v if v >= share else 0.0 for v in e]
+    return [round(v / sum(kept), 4) for v in kept]
+~ min_p([3, 2.9, 0], 0.1, 1) :: The third isn't serious
+~ min_p([1, 1, 1], 0.5, 1) :: All equal: all stay
+--
+~ min_p([5, 0, 0], 0.001, 1)
+~ min_p([2, 1, 0, -1], 0.2, 2)
+? With the largest score taken off, the best one has the value 1. | So the limit is simply `share`.
+! Comparing with `share` after dividing by the sum.
+# 8
+== Lab: Change little
+You'll teach a finished layer something new with two thin matrices and leave the old weights alone.
+```run Set the rank to 1. Is it enough here? And what if two unrelated skills are needed?
+import numpy as np
+
+rng = np.random.default_rng(0)
+d = 20
+W = rng.normal(0, 1, (d, d))                                     # frozen
+truth = W + 0.8 * np.outer(rng.normal(0, 1, d), rng.normal(0, 1, d)) / 4   # what the new task wants
+X = rng.normal(0, 1, (300, d)); Y = X @ truth
+def lora(rank, steps=400, rate=0.05):
+    A, B = rng.normal(0, 0.1, (d, rank)), np.zeros((rank, d))
+    first = ((X @ W - Y) ** 2).mean()
+    for _ in range(steps):
+        E = X @ W + X @ A @ B - Y
+        dB, dA = A.T @ X.T @ E / len(X), X.T @ E @ B.T / len(X)
+        A, B = A - rate * dA, B - rate * dB
+    return first, ((X @ W + X @ A @ B - Y) ** 2).mean(), A.size + B.size
+for r in (1, 4):
+    first, last, n = lora(r)
+    print(f"rank {r}: loss {first:.3f} -> {last:.5f} with {n} numbers instead of {W.size}")
+```
+1. Why does B start at zero and A not?
+2. Take the LoRA away. Is the old model back? What's that good for?
+3. Only a small part of the answers should count in the loss for a chat model. Which part?
+> Keep the base once and a small file for each skill.
+== Questions
+? QLoRA adds to LoRA…
+* Base weights stored with 4 bits
+- A second model
+- Quantum computing
+= So a large model can be tuned on one card.
+? A chat template matters because…
+* The model learned exactly these marks between speakers
+- It looks nice
+- It's shorter
+= With other marks it behaves like a different, worse model.
+? After fine-tuning on your 500 examples it forgot how to translate. That's…
+* Forgetting: too many steps or too high a rate
+- Normal and unavoidable
+- A lost file
+= Test a few old skills too.
+?? When does “merging” LoRA into the base make sense?
++ One skill in use, for speed and simplicity | speed, one, simple, single, no extra, faster
++ Not if you switch between several | several, switch, many, swap, customers, keep apart
+= When only this one skill is used, because then there's no extra calculation and only one file. If you serve many customers with different skills, keep them apart and add the right one for each request.
+@ easy sf-mask | Learn Only the Answers | fine-tuning, masks
+Write `targets(tokens, roles)`: `roles[i]` is who wrote token `i`: `"system"`, `"user"` or `"assistant"`. The target at place `i` is token `i + 1` if the assistant wrote that one, otherwise `-100`. Return the targets for all places but the last.
+def targets(tokens, roles):
+    return [t if r == "assistant" else -100 for t, r in zip(tokens[1:], roles[1:])]
+> targets([5, 6, 7, 8], ["user", "user", "assistant", "assistant"]) :: The last question token predicts the first answer token
+> targets([5, 6], ["user", "user"]) :: Nothing to learn
+--
+> targets([1], ["assistant"])
+> targets([1, 2, 3, 4, 5], ["system", "assistant", "user", "assistant", "user"])
+? The target belongs to the *next* token. | Whose token is it? That decides.
+! Masking by the role of the token itself, so the first word of the answer isn't learned.
+@ hard sf-lora-step | One Training Step of LoRA | lora, gradients
+Write `lora_step(x, y, W, A, B, scale, rate)` for one example: output `o = x·W + scale · (x·A)·B`, loss `Σ(o - y)² / 2`. The slopes: `dB = scale · (x·A)ᵀ (o - y)` and `dA = scale · xᵀ ((o - y)·Bᵀ)`. Take one step for both from the old values and return `[loss before, new A, new B]`, rounded to 4 digits. Vectors are lists, matrices lists of rows.
+def lora_step(x, y, W, A, B, scale, rate):
+    times = lambda v, M: [sum(a * r[j] for a, r in zip(v, M)) for j in range(len(M[0]))]
+    h = times(x, A)
+    o = [a + scale * b for a, b in zip(times(x, W), times(h, B))]
+    e = [a - b for a, b in zip(o, y)]
+    back = [sum(p * q for p, q in zip(e, row)) for row in B]
+    A2 = [[round(a - rate * scale * xi * g, 4) + 0.0 for a, g in zip(r, back)] for r, xi in zip(A, x)]
+    B2 = [[round(b - rate * scale * hk * ej, 4) + 0.0 for b, ej in zip(r, e)] for r, hk in zip(B, h)]
+    return [round(sum(v * v for v in e) / 2, 4), A2, B2]
+> lora_step([1, 2], [0], [[1], [1]], [[1], [0]], [[0]], 1, 0.1) :: At first only B learns
+> lora_step([1], [3], [[3]], [[1]], [[0]], 1, 0.5) :: Already right: nothing moves
+--
+> lora_step([1, -1], [1, 0], [[0, 0], [0, 0]], [[0.5], [0.25]], [[1, 2]], 2, 0.1)
+> lora_step([2, 0, 1], [1], [[0.5], [0.1], [0]], [[1, 0], [0, 1], [1, 1]], [[0.3], [-0.2]], 0.5, 0.2)
+? Work from the input to the error, then back. | Both slopes use the old `A` and `B`.
+! Changing B first and using the new one for the slope of A.
+# 9
+== Lab: The better of two
+You'll train a tiny model from comparisons and watch how far it moves from the old one.
+```run Set beta to 0.05. What happens to the distance from the old model, and why is that dangerous?
+import numpy as np
+
+answers = ["polite and right", "right", "rude", "long and empty"]
+pairs = [(0, 2)] * 8 + [(0, 1)] * 5 + [(1, 2)] * 6 + [(1, 3)] * 6 + [(0, 3)] * 5
+old = np.array([0.0, 1.0, 0.5, 1.5]); old_log = old - np.log(np.exp(old).sum())
+def log_p(s): return s - np.log(np.exp(s).sum())
+def train(beta, rate=0.5, steps=300):
+    s = old.copy()
+    for _ in range(steps):
+        lp = log_p(s); g = np.zeros(4)
+        for w, l in pairs:
+            z = beta * ((lp[w] - old_log[w]) - (lp[l] - old_log[l]))
+            push = beta / (1 + np.exp(z))
+            g[w] += push; g[l] -= push
+        s += rate * g / len(pairs)
+    return np.exp(log_p(s))
+print("before", np.exp(old_log).round(2))
+for beta in (0.5, 2.0):
+    p = train(beta)
+    print(f"beta {beta}", dict(zip(answers, p.round(2))), "distance", (p * (np.log(p) - old_log)).sum().round(2))
+```
+1. Nobody compared “rude” with “long and empty”. What decides between them?
+2. All comparisons prefer the longer of two answers. What will the model learn?
+3. What would you look at besides the share of won comparisons?
+> A model that wins every comparison may have learned a trick. Read its answers.
+== Questions
+? “Reward hacking” means…
+* High scores by a way nobody meant
+- Breaking into a server
+- Fast training
+= Such as apologising in each answer because judges like it.
+? DPO needs which data?
+* A question with a better and a worse answer
+- Only questions
+- Star ratings of users
+= Clear differences teach more than close calls.
+? KL to the old model is watched because…
+* It shows how far the behaviour has moved
+- It's the loss
+- It counts words
+= A sudden jump is an early warning.
+?? Who should decide which answers are “better”?
++ People who know the subject and those who'll use it | expert, know, users, subject, domain
++ Different people, with written rules | different, diverse, rules, guideline, agree, several, culture
+= For facts, people who know the subject; for tone and usefulness, people like those who'll use it. They should come from different backgrounds and work with written rules, and I'd check how often they agree with each other.
+@ easy pf-accuracy | How Often Does the Scorer Agree? | preferences, evaluation
+Write `agree(scores, pairs)`: `scores` maps an answer to its score, `pairs` is a list of `(better, worse)` by people. Return the share of pairs in which the better one has the higher score; equal scores count half. Round to 3 digits.
+def agree(scores, pairs):
+    points = sum(1 if scores[a] > scores[b] else 0.5 if scores[a] == scores[b] else 0 for a, b in pairs)
+    return round(points / len(pairs), 3)
+> agree({"x": 2, "y": 1, "z": 1}, [("x", "y"), ("y", "x"), ("y", "z")]) :: Right, wrong and undecided
+> agree({"x": 2, "y": 1}, [("x", "y")]) :: Agreed
+--
+> agree({"a": 0, "b": 0}, [("a", "b"), ("b", "a")])
+> agree({"a": 3, "b": 1, "c": 2}, [("a", "b"), ("a", "c"), ("b", "c"), ("c", "b"), ("c", "a")])
+? One point, half a point, none. | Divide by the number of pairs.
+! Expecting 100%: people disagree among themselves in a quarter of the cases.
+@ hard pf-reward-step | Train the Scorer | preferences, reward model
+A scorer gives `w · x`. Write `train(pairs, w, rate, steps, decay)`: `pairs` is a list of `(features of the better, features of the worse)`. In each step take the slope of the mean loss `-ln(sigmoid(w·a - w·b))`, which is `-(1 - sigmoid(gap)) · (a - b)`, add `decay · w`, and go `rate` against it. Return `[w, mean loss at the end without decay]`, rounded to 4 digits.
+import math
+
+def train(pairs, w, rate, steps, decay):
+    w, n = list(w), len(pairs)
+    gaps = lambda: [sum(p * (a - b) for p, a, b in zip(w, x, y)) for x, y in pairs]
+    for _ in range(steps):
+        g = [decay * p for p in w]
+        for z, (x, y) in zip(gaps(), pairs):
+            pull = 1 / (1 + math.exp(z))
+            for i, (a, b) in enumerate(zip(x, y)):
+                g[i] -= pull * (a - b) / n
+        w = [p - rate * q for p, q in zip(w, g)]
+    loss = sum(math.log(1 + math.exp(-z)) for z in gaps()) / n
+    return [[round(p, 4) + 0.0 for p in w], round(loss, 4)]
+> train([([1, 0], [0, 0])], [0, 0], 1.0, 1, 0) :: The first feature is good
+> train([([1, 0], [0, 1]), ([0, 1], [1, 0])], [0, 0], 1.0, 5, 0) :: They contradict each other
+--
+> train([([2, 1], [1, 1]), ([0, 3], [0, 1])], [0.5, -0.5], 0.5, 20, 0.1)
+> train([([1], [3])], [1], 0.1, 0, 0)
+? The slope is large where the scorer is wrong or unsure. | Work out all gaps with the old weights before you change them.
+! Dividing by the number of features instead of pairs.
+# 10
+== Lab: Pack it for a friend
+A model leaves your computer as weights, a tokenizer, settings and a few honest words. You'll check the box.
+```run Remove the tokenizer from the box. When does your friend notice, and how bad could it be?
+import json
+import numpy as np
+
+rng = np.random.default_rng(0)
+W = rng.normal(0, 0.1, (64, 32))
+def pack(W, bits):
+    most = 2 ** (bits - 1) - 1
+    scale = np.abs(W).max(1, keepdims=True) / most
+    return np.round(W / scale).astype(np.int8), scale
+x = rng.normal(0, 1, (200, 64))
+for bits in (8, 4, 3):
+    q, scale = pack(W, bits)
+    y, z = x @ W, x @ (q * scale)
+    print(f"{bits} bits: weights off by {np.abs(q * scale - W).mean() / np.abs(W).mean():5.1%}, same best word in {np.mean(y.argmax(1) == z.argmax(1)):.0%} of cases")
+box = {"weights.safetensors": True, "tokenizer.json": True, "config.json": {"d": 32, "context": 256}, "README.md": "Trained on names. Not for real use."}
+needed = ["weights.safetensors", "tokenizer.json", "config.json", "README.md", "LICENSE"]
+print("missing:", [n for n in needed if n not in box])
+```
+1. At which number of bits would you stop? What decides that?
+2. Write five sentences for the README: what it can do, what not, on which data it learned.
+3. Your friend's answers differ from yours. What do you compare first?
+> Include three examples with their exact outputs. That's the quickest test for whoever unpacks it.
+== Questions
+? GGUF is…
+* One file with weights and everything needed to run them, often on a CPU
+- A training method
+- A GPU
+= Used by llama.cpp and tools built on it.
+? Perplexity rises from 8.1 to 8.3 with 4 bits. You should…
+* Also test your real task
+- Throw the model away
+- Ship without a look
+= Small average losses can hide one broken skill.
+? Which is part of using a model responsibly at home?
+* Checking the licence and what data it learned from
+- Hiding the source
+- Nothing
+= Also telling people that they talk to a machine.
+?? What did you learn from building a small model yourself that using a large one doesn't teach?
++ Where costs and limits come from | cost, memory, limit, context, slow, attention
++ Why it says wrong things and how data shapes it | next word, wrong, data, likely, hallucinat, train
+= That it only guesses the next piece, so it can sound right and be wrong. That everything it can do comes from its data. And why long texts cost memory and time, so I now understand the limits and the bill of the large ones.
+@ medium qd-groups | Fewer Bits, in Groups | quantisation, weights
+Write `error(row, bits, group)`: cut the row into groups of `group` numbers. For each group `scale = largest size / (2^(bits-1) - 1)`, and each number becomes `round_half_away(v / scale) · scale` (a group of zeros stays). Return the mean absolute error, rounded to 5 digits.
+import math
+
+def error(row, bits, group):
+    most, total = 2 ** (bits - 1) - 1, 0
+    for i in range(0, len(row), group):
+        part = row[i:i + group]
+        scale = max(abs(v) for v in part) / most
+        for v in part:
+            if scale:
+                total += abs(math.copysign(math.floor(abs(v) / scale + 0.5), v) * scale - v)
+    return round(total / len(row), 5)
+> error([8.0, 0.1, 0.2, 0.3], 4, 4) :: One large number spoils the others
+> error([8.0, 0.1, 0.2, 0.3], 4, 1) :: Everyone with their own scale
+--
+> error([0, 0], 4, 2)
+> error([1, -0.4, 0.05, 0.02, -0.03, 0.01], 3, 3)
+? The last group may be shorter. | Halves go away from zero: add 0.5 to the size and round down.
+! One scale for the whole row, because a single outlier then flattens everything.
+@ hard qd-template | One Text From a Chat | chat templates, parsing
+Write `parse(text, start, end)`: the opposite of a chat template. The text is made of blocks `start + role + "\n" + content + end`, maybe with line breaks between them. Return a list of `[role, content]`. An open last block without `end` has its content up to the end of the text. If anything else stands between blocks (more than spaces or line breaks), or a block has no line break after the role, return `[]`.
+def parse(text, start, end):
+    out, at = [], 0
+    while True:
+        while at < len(text) and text[at] in " \n":
+            at += 1
+        if at == len(text):
+            return out
+        if not text.startswith(start, at):
+            return []
+        at += len(start)
+        line = text.find("\n", at)
+        stop = text.find(end, at)
+        if line < 0 or 0 <= stop < line:
+            return []
+        out.append([text[at:line], text[line + 1:stop if stop >= 0 else len(text)]])
+        if stop < 0:
+            return out
+        at = stop + len(end)
+> parse("<s>user\nHi<e>\n<s>assistant\nHel", "<s>", "<e>") :: The answer is still being written
+> parse("<s>user\nHi<e> oops <s>assistant\nx<e>", "<s>", "<e>") :: Something stands between the blocks
+--
+> parse("", "<s>", "<e>")
+> parse("<s>user Hi<e>", "<s>", "<e>")
+> parse("<s>system\n<e><s>user\na\n\nb<e>\n\n", "<s>", "<e>")
+? Move a mark through the text, block by block. | An empty content is fine; a missing line break isn't.
+! Letting a user's text contain the marks: it could then pretend to be the system.

@@ -16,6 +16,8 @@ import { ROWS as mlops } from "./mlops.private.js";
 import { ROWS as time_series } from "./time_series.private.js";
 import { ROWS as recsys } from "./recsys.private.js";
 import { ROWS as rl } from "./rl.private.js";
+import { ROWS as data_eng } from "./data_eng.private.js";
+import { ROWS as llm_scratch } from "./llm_scratch.private.js";
 import { ROWS as llm_eval } from "./llm_eval.private.js";
 import type { WorkRow } from "../build.js";
 
@@ -39,5 +41,7 @@ export const WORK_ROWS: WorkRow[] = [
   ...time_series,
   ...recsys,
   ...rl,
+  ...data_eng,
+  ...llm_scratch,
   ...llm_eval,
 ];

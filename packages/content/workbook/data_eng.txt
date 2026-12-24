@@ -1,0 +1,762 @@
+# 2
+== Lab: Run it twice
+A nightly load fails half-way and is started again. You'll make sure that nothing is counted twice.
+```run Let the load fail after the delete. What's in the table then, and what does the transaction change?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE sales(day TEXT, id INT, amount INT)")
+source = {"06-03": [(1, 50), (2, 70)], "06-04": [(3, 90), (4, 10), (5, 40)]}
+def add(day):
+    db.executemany("INSERT INTO sales VALUES (?,?,?)", [(day, i, a) for i, a in source[day]])
+def replace(day):
+    with db:                                              # all or nothing
+        db.execute("DELETE FROM sales WHERE day = ?", (day,))
+        add(day)
+def total(): return db.execute("SELECT COUNT(*), SUM(amount) FROM sales").fetchone()
+add("06-03"); add("06-04"); add("06-04")
+print("added twice:   ", total())
+db.execute("DELETE FROM sales")
+for day in ("06-03", "06-04", "06-04"):
+    replace(day)
+print("replaced twice:", total())
+```
+1. What does “idempotent” mean? Say it with these two functions.
+2. Sale 5 is corrected two days later. Which day must be loaded again, and how would you know?
+3. When is `MERGE` (insert or update by key) better than replacing a whole day?
+> Assume every job will be run twice one day. Then it does no harm when it happens.
+== Questions
+? Full load or incremental: what's the price of incremental?
+* You must handle late and changed rows
+- It's slower
+- It needs no keys
+= The gain: you don't read everything each night.
+? A “watermark” is…
+* The point up to which data was loaded
+- A logo
+- A checksum
+= Next time you begin there, better a little before it.
+? Rows deleted in the source stay in your table. What do you need?
+* Change data capture or a regular comparison
+- More memory
+- A faster network
+= A query for “updated since” never sees a deleted row.
+?? A load wrote half of the rows and stopped. What should the design guarantee?
++ Readers see all or nothing | all or nothing, transaction, atomic, swap, half, complete
++ It can simply be started again | again, rerun, idempotent, restart, twice
+= That nobody ever sees the half: write into a new table or a transaction and switch over at the end. And that the job can simply be started again and leads to the same result.
+@ easy de-dedupe | The Latest Version of Each Row | loading, deduplication
+Write `latest(rows)`: every row is `(id, version, value)`. Keep for each id the row with the highest version; with equal versions the later in the list. Return `[id, value]` sorted by id.
+def latest(rows):
+    best = {}
+    for i, version, value in rows:
+        if i not in best or version >= best[i][0]:
+            best[i] = (version, value)
+    return [[i, best[i][1]] for i in sorted(best)]
+> latest([(1, 1, "a"), (1, 2, "b"), (2, 1, "c")]) :: One was changed
+> latest([(1, 5, "x"), (1, 5, "y")]) :: The same version twice
+--
+> latest([])
+> latest([(3, 2, "new"), (3, 1, "old"), (1, 9, "z"), (3, 2, "newer")])
+? One dictionary with the best version so far. | `>=` lets the later one win a tie.
+! Keeping the last row in the list, though an older version may arrive late.
+@ hard de-merge | Insert, Update, Delete | loading, merge
+Write `merge(table, changes)`: `table` maps an id to a dictionary. `changes` is a list of `(id, kind, data, number)` with the kinds `"upsert"` and `"delete"`, in any order; for each id only the change with the highest number counts. An upsert overwrites only the fields it names; for a new id it makes a row. Return `[new table sorted by id, {"added": n, "changed": n, "deleted": n, "same": n}]`; “same” counts upserts that change nothing and deletes of unknown ids.
+def merge(table, changes):
+    last = {}
+    for i, kind, data, n in changes:
+        if i not in last or n > last[i][2]:
+            last[i] = (kind, data, n)
+    out = {i: dict(r) for i, r in table.items()}
+    count = {"added": 0, "changed": 0, "deleted": 0, "same": 0}
+    for i, (kind, data, _) in last.items():
+        if kind == "delete":
+            count["deleted" if i in out else "same"] += 1
+            out.pop(i, None)
+        elif i not in out:
+            out[i] = dict(data)
+            count["added"] += 1
+        else:
+            new = {**out[i], **data}
+            count["same" if new == out[i] else "changed"] += 1
+            out[i] = new
+    return [dict(sorted(out.items())), count]
+> merge({1: {"n": "a", "city": "Pune"}}, [(1, "upsert", {"city": "Kochi"}, 2), (2, "upsert", {"n": "b"}, 1)]) :: One changed, one new
+> merge({1: {"n": "a"}}, [(1, "delete", {}, 5), (1, "upsert", {"n": "z"}, 4)]) :: The highest number counts
+--
+> merge({}, [(7, "delete", {}, 1)])
+> merge({3: {"a": 1}, 1: {"a": 2}}, [(3, "upsert", {"a": 1}, 1), (1, "upsert", {"b": 5}, 2), (1, "upsert", {"a": 9}, 1)])
+? First find the last change for each id. | Copy the rows, so that the old table stays.
+! Applying changes in the order they arrive: a late old one then overwrites a newer one.
+# 3
+== Lab: One fact table, four questions
+You'll build a small star and ask it four questions, each with one join.
+```run Add “sales by weekday”. Which table do you need, and which column does it lack?
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE dim_shop(shop INT, city TEXT, opened INT);
+CREATE TABLE dim_product(product INT, name TEXT, kind TEXT);
+CREATE TABLE fact_sales(day TEXT, shop INT, product INT, pieces INT, amount INT);
+INSERT INTO dim_shop VALUES (1,'Pune',2019),(2,'Kochi',2024),(3,'Pune',2025);
+INSERT INTO dim_product VALUES (1,'tea','drink'),(2,'rusk','snack');
+INSERT INTO fact_sales VALUES ('2026-06-01',1,1,30,1200),('2026-06-01',2,2,10,300),('2026-06-02',3,1,12,480),('2026-06-02',1,2,8,240);
+""")
+for title, query in {
+    "by city": "SELECT city, SUM(amount) FROM fact_sales JOIN dim_shop USING (shop) GROUP BY city",
+    "by kind": "SELECT kind, SUM(pieces) FROM fact_sales JOIN dim_product USING (product) GROUP BY kind",
+    "new shops": "SELECT SUM(amount) FROM fact_sales JOIN dim_shop USING (shop) WHERE opened >= 2024",
+}.items():
+    print(title, db.execute(query).fetchall())
+```
+1. What's one row of `fact_sales`? Say it in a sentence. That's its grain.
+2. Someone wants the stock at the end of each day. Can it live in the same fact table?
+3. Which columns here may be added up, and which never?
+> Write the grain at the top of each table. Most double counting comes from not knowing it.
+== Questions
+? What belongs into a fact table?
+* Events with numbers and keys
+- Names and descriptions
+- Passwords
+= Descriptions live in the dimensions.
+? Bronze, silver, gold stand for…
+* Raw, cleaned, ready for use
+- Prices
+- Speed
+= Keep the raw layer, so that you can build the others again.
+? Average prices of shops can't be added. What do you store?
+* Sum and count
+- The average only
+- The median
+= Then every average can be worked out later.
+?? Two teams report different numbers of “active customers”. How does modelling help?
++ One definition in one place | one definition, single, same, agree, shared, metric
++ Built once and used by all | once, table, layer, reuse, all, gold, source
+= Agree on one definition, such as “at least one order in 30 days, tests excluded”, write it down, and build it once as a table or metric that both use. Different numbers then need different names.
+@ easy ml-unpivot | From Columns to Rows | modelling, reshaping
+Write `to_facts(rows, key, columns)`: `rows` is a list of dictionaries with one column for each month, for example. Return `[key value, column, value]` for each of `columns` in this order, leaving out missing ones and `None`.
+def to_facts(rows, key, columns):
+    return [[r[key], c, r[c]] for r in rows for c in columns if r.get(c) is not None]
+> to_facts([{"shop": "A", "jan": 5, "feb": None}, {"shop": "B", "jan": 7, "feb": 9}], "shop", ["jan", "feb"]) :: A gap makes no row
+> to_facts([{"shop": "A"}], "shop", ["jan"]) :: Nothing to report
+--
+> to_facts([], "x", ["y"])
+> to_facts([{"k": 1, "b": 0, "a": 2}], "k", ["a", "b", "c"])
+? Two loops: rows and columns. | A 0 is a value, a None isn't.
+! Dropping zeros: `if r.get(c)` treats 0 like a gap.
+@ hard ml-sessions-fact | Snapshots From Changes | modelling, snapshots
+`changes` is a list of `(day, item, amount)`: plus for goods in, minus for goods out, in any order. Write `stock(changes, days)`: for every day in `days` (sorted) and every item that has occurred by then, the stock at the end of that day, as `[day, item, stock]`, sorted by day and item. Leave out items whose stock is 0 and that didn't change on that day.
+def stock(changes, days):
+    out = []
+    for day in days:
+        total, today = {}, set()
+        for d, item, amount in changes:
+            if d <= day:
+                total[item] = total.get(item, 0) + amount
+                if d == day:
+                    today.add(item)
+        out += [[day, i, total[i]] for i in sorted(total) if total[i] or i in today]
+    return out
+> stock([(1, "tea", 10), (2, "tea", -4), (2, "ink", 3)], [1, 2]) :: Two days
+> stock([(1, "tea", 5), (2, "tea", -5)], [2, 3]) :: Empty since yesterday: no more rows
+--
+> stock([], [1])
+> stock([(3, "b", 2), (1, "a", 7), (2, "a", -7), (4, "a", 1)], [1, 2, 3, 4])
+? For each day add up everything until then. | An item that became 0 today should still be shown once.
+! Showing only items that changed: then the stock of quiet items is missing.
+# 4
+== Lab: Checks at the door
+Every row gets in, waits outside, or stops everything. You'll write the rules.
+```run Yesterday there were 5,000 rows, today 4. Which check should have stopped this file before the others?
+rows = [{"id": 1, "age": 34, "mail": "a@x.in"}, {"id": 2, "age": -3, "mail": "b@x.in"},
+        {"id": 2, "age": 40, "mail": "c@x.in"}, {"id": 4, "age": 28, "mail": "none"}]
+checks = [("id is unique", "stop", lambda r, all_: sum(x["id"] == r["id"] for x in all_) == 1),
+          ("age 0 to 120", "set aside", lambda r, all_: 0 <= r["age"] <= 120),
+          ("mail has an @", "warn", lambda r, all_: "@" in r["mail"])]
+good, aside = list(rows), []
+for name, level, test in checks:
+    bad = [r for r in rows if not test(r, rows)]
+    print(f"{name:14} {len(rows) - len(bad)}/{len(rows)}  {level if bad else 'ok'}")
+    if level == "set aside":
+        aside += bad
+        good = [r for r in good if r not in bad]
+print("goes on:", [r["id"] for r in good], " waits for a person:", [r["id"] for r in aside])
+```
+1. Which checks look at one row, which at the whole file, and which at yesterday?
+2. Who gets the rows that were set aside, and by when?
+3. A check has failed for three weeks and nobody cares. What do you do with it?
+> A check needs three things: a rule, a level and a person.
+== Questions
+? A “data contract” is…
+* What a producer promises about columns, types and freshness
+- A law
+- A backup
+= Changes must then be announced.
+? Freshness checks ask…
+* When the latest data arrived
+- How nice it looks
+- How many columns there are
+= A dashboard with data from last Tuesday looks fine otherwise.
+? Stop the pipeline or go on?
+* Stop if wrong numbers do more harm than late ones
+- Always stop
+- Always go on
+= A bill must be right; a trend can wait for three missing rows.
+?? A column that was never empty has 30% gaps since today. What do you do first?
++ Find what changed at the source, and stop the spread | source, change, release, upstream, stop, hold, pause
++ Tell those who use it, and repair afterwards | tell, inform, users, backfill, reload, repair
+= First I'd keep it from spreading: hold back today's load, so that reports keep yesterday's numbers. Then ask the source what changed today. I'd tell the people who use it, and load the day again once it's repaired, with a new check for this case.
+@ medium dq-volume | Is This Many Rows Normal? | data quality, monitoring
+Write `row_check(history, today, times)`: `history` holds the row counts of earlier days of the same weekday. Take their median and the median distance from it, but at least 5% of the median. Return `"ok"` if today is within `times` of that distance, otherwise `"too few"` or `"too many"`. With fewer than 3 days of history return `"unknown"`, but 0 rows are always `"too few"`.
+def row_check(history, today, times):
+    def median(v):
+        v = sorted(v)
+        m = len(v) // 2
+        return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
+    if today == 0:
+        return "too few"
+    if len(history) < 3:
+        return "unknown"
+    middle = median(history)
+    room = times * max(0.05 * middle, median([abs(h - middle) for h in history]))
+    return "ok" if abs(today - middle) <= room else "too few" if today < middle else "too many"
+> row_check([1000, 1040, 980, 1010], 4, 4) :: Something's missing
+> row_check([1000, 1000, 1000], 1150, 4) :: A steady series still gets some room
+--
+> row_check([], 0, 3)
+> row_check([500, 510], 505, 3)
+> row_check([100, 120, 80, 90, 300], 400, 3)
+? Compare with the same weekday, not with yesterday. | A perfectly steady past would leave no room at all, so give it 5%.
+! Using the mean: one double load in the past makes every later alarm quiet.
+@ hard dq-reconcile | Do Both Sides Agree? | data quality, reconciliation
+Write `reconcile(source, target, keys, amount, slack)`: two lists of dictionaries. Compare them by the columns in `keys` (as a tuple). Return `{"missing": […], "extra": […], "different": […]}`: keys only in the source, only in the target, and in both but with amounts that differ by more than `slack`. If a key occurs several times on a side, add up its amounts. Write each key as its values joined by `"/"`; sort the lists.
+def reconcile(source, target, keys, amount, slack):
+    def total(rows):
+        out = {}
+        for r in rows:
+            k = "/".join(str(r[c]) for c in keys)
+            out[k] = out.get(k, 0) + r[amount]
+        return out
+    a, b = total(source), total(target)
+    return {
+        "missing": sorted(set(a) - set(b)),
+        "extra": sorted(set(b) - set(a)),
+        "different": sorted(k for k in set(a) & set(b) if abs(a[k] - b[k]) > slack),
+    }
+> reconcile([{"d": 1, "s": "A", "x": 10}, {"d": 2, "s": "A", "x": 5}], [{"d": 1, "s": "A", "x": 12}], ["d", "s"], "x", 1) :: One is missing, one is off
+> reconcile([{"d": 1, "x": 4}, {"d": 1, "x": 6}], [{"d": 1, "x": 10}], ["d"], "x", 0) :: Two parts, one sum
+--
+> reconcile([], [], ["k"], "x", 0)
+> reconcile([{"k": "p", "x": 1.5}, {"k": "q", "x": 2}], [{"k": "q", "x": 2.4}, {"k": "r", "x": 0}], ["k"], "x", 0.5)
+? Bring both sides to one number for each key. | Then it's a matter of sets.
+! Comparing only the grand totals: two mistakes can cancel out.
+# 5
+== Lab: Who runs first?
+A DAG says what depends on what. You'll run one, let a task fail, and see who's hurt.
+```run Make “sales” work on its third try, but allow only two. What still runs, and what doesn't?
+import random
+
+tasks = {"sales": [], "weather": [], "clean": ["sales"], "join": ["clean", "weather"], "report": ["join"], "archive": ["sales"]}
+fails = {"sales": 1, "weather": 9}
+def run(tasks, retries=2):
+    state, tries = {}, {}
+    while len(state) < len(tasks):
+        for t in tasks:
+            if t in state or any(n not in state for n in tasks[t]):
+                continue
+            if any(state[n] != "ok" for n in tasks[t]):
+                state[t] = "skipped"
+                continue
+            tries[t] = tries.get(t, 0) + 1
+            if tries[t] <= fails.get(t, 0):
+                if tries[t] >= retries:
+                    state[t] = "FAILED"
+            else:
+                state[t] = "ok"
+    return {t: f"{state[t]} ({tries.get(t, 0)})" for t in tasks}
+for name, result in run(tasks).items():
+    print(f"{name:8} {result}")
+```
+1. The weather is only nice to have. How would you let the report go on without it?
+2. Draw the graph. What's the longest path, and what does it say about the shortest possible time?
+3. The report must be there at 7. When do you ring somebody?
+> Small tasks, clear needs, safe to repeat. Then a failure at night is one click in the morning.
+== Questions
+? What does Airflow's “logical date” mean?
+* The period the run stands for, not the moment it runs
+- Today
+- The birthday of the DAG
+= So yesterday's run can be repeated next week and gives the same.
+? “Backfill” means…
+* Running past days again or for the first time
+- Filling a disk
+- A backup
+= It works only if tasks take the day as a parameter.
+? Heavy work inside the scheduler's process is…
+* A bad idea: let it start work elsewhere
+- Recommended
+- Faster
+= The scheduler should decide, not calculate.
+?? Every night at 2:00 forty jobs start and half of them fail. What do you look at?
++ Too much at once or a shared limit | same time, at once, limit, connections, overload, load
++ Spread, order and real needs instead of clock times | spread, depend, order, pool, stagger, wait, sensor
+= Probably they fight for the same database connections or memory. I'd look at what they share, limit how many run at a time, and start jobs when their input is ready, not by the clock. Then retries with growing pauses for what's left.
+@ easy or-cron | When Does It Run Next? | orchestration, schedules
+Write `next_run(now, every, offset)`: times are minutes since midnight of day 0. A job runs at `offset`, `offset + every`, `offset + 2·every` and so on. Return the first run strictly after `now`.
+def next_run(now, every, offset):
+    if now < offset:
+        return offset
+    return offset + ((now - offset) // every + 1) * every
+> next_run(130, 60, 10) :: Ten past every hour
+> next_run(70, 60, 10) :: Exactly now doesn't count
+--
+> next_run(0, 1440, 120)
+> next_run(9999, 15, 3)
+? How many whole periods have passed? | One more than that is the next.
+! Returning `now` itself when a run is due at this minute.
+@ hard or-critical | Which Path Decides? | orchestration, graphs
+`tasks` maps a name to `(minutes, list of needed tasks)`. Everything that can run does so at once. Write `critical(tasks)`: `[total minutes, the names on the longest path from first to last, dictionary of slack]`, where the slack of a task is by how many minutes it could be late without delaying the end. With ties on the path take the name that comes first. Sort the dictionary.
+def critical(tasks):
+    end, start = {}, {}
+    def finish(t):
+        if t not in end:
+            start[t] = max((finish(n) for n in tasks[t][1]), default=0)
+            end[t] = start[t] + tasks[t][0]
+        return end[t]
+    total = max(finish(t) for t in tasks)
+    late = {}
+    def latest(t):
+        if t not in late:
+            after = [latest(k) - tasks[k][0] for k in tasks if t in tasks[k][1]]
+            late[t] = min(after, default=total)
+        return late[t]
+    slack = {t: latest(t) - end[t] for t in sorted(tasks)}
+    path, now = [], min(t for t in tasks if end[t] == total)
+    while True:
+        path.insert(0, now)
+        before = [n for n in tasks[now][1] if end[n] == start[now]]
+        if not before:
+            return [total, path, slack]
+        now = min(before)
+> critical({"load": (10, []), "weather": (2, []), "join": (5, ["load", "weather"])}) :: The weather has time
+> critical({"a": (3, [])}) :: One task
+--
+> critical({"a": (1, []), "b": (4, ["a"]), "c": (4, ["a"]), "d": (2, ["b", "c"]), "e": (3, ["c"])})
+> critical({"x": (5, []), "y": (5, []), "z": (0, ["x", "y"])})
+? First forwards: when can each begin and end? | Then backwards: when must each be done at the latest?
+! Speeding up a task that has slack, and wondering why nothing gets faster.
+# 6
+== Lab: A model is a query
+In dbt each table is a SELECT, and `ref` says what it's built from. You'll write a tiny dbt.
+```run Add a model “best_shop” built from “by_shop”. Where does it land in the order, without you saying so?
+import re, sqlite3
+
+models = {
+    "by_shop": "SELECT shop, SUM(amount) AS total FROM {{ ref('clean') }} GROUP BY shop",
+    "clean": "SELECT shop, amount FROM raw_sales WHERE amount > 0",
+}
+tests = {"by_shop": [("shop is never empty", "SELECT * FROM {{ ref('by_shop') }} WHERE shop IS NULL"),
+                     ("shop is unique", "SELECT shop FROM {{ ref('by_shop') }} GROUP BY shop HAVING COUNT(*) > 1")]}
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE raw_sales(shop TEXT, amount INT); INSERT INTO raw_sales VALUES ('A',5),('A',7),('B',-2),('B',9),(NULL,4);")
+ref = re.compile(r"\{\{ ref\('(\w+)'\) \}\}")
+done = []
+def build(name):
+    for need in ref.findall(models[name]):
+        if need not in done:
+            build(need)
+    db.execute(f"CREATE TABLE {name} AS {ref.sub(lambda m: m[1], models[name])}")
+    done.append(name)
+    print("built", name)
+    for title, query in tests.get(name, []):
+        bad = db.execute(ref.sub(lambda m: m[1], query)).fetchall()
+        print("  ", "pass" if not bad else f"FAIL {bad}", title)
+for name in models:
+    if name not in done:
+        build(name)
+```
+1. One test fails. Repair the data in the right model, not in the last one.
+2. Why is `ref('clean')` better than writing the table's name?
+3. When would you make a model a view, and when a table?
+> Each step does one thing, has a name and a test. Then SQL reads like a recipe.
+== Questions
+? An incremental model processes…
+* Only new or changed rows
+- Everything, twice
+- Nothing
+= With a full rebuild now and then.
+? What does dbt *not* do?
+* Load data from the source systems
+- Run SQL in order
+- Test tables
+= It transforms what's already in the warehouse.
+? A snapshot in dbt keeps…
+* The history of rows that get overwritten in the source
+- Pictures
+- The code
+= So “which plan did she have in May?” can be answered.
+?? Your warehouse has 400 queries that nobody understands. How do you begin?
++ Find what's used and what depends on what | used, usage, depend, lineage, who, important
++ Build shared steps with tests, one report at a time | step, shared, test, one, important first, delete, replace
+= I'd find out which tables and reports are really used and what they're built from. Then I'd take the most important report, rebuild it from clear, tested steps, and compare the numbers with the old one. After that the next one, and I'd delete what nobody misses.
+@ easy db-refs | What Is It Built From? | dbt, parsing
+Write `needs(sql)`: the different names inside `ref('…')` or `ref("…")` in the text, sorted. Lines that begin with `--` (after spaces) don't count.
+import re
+
+def needs(sql):
+    lines = [l for l in sql.split("\n") if not l.strip().startswith("--")]
+    return sorted(set(re.findall(r"""ref\(\s*['"](\w+)['"]\s*\)""", "\n".join(lines))))
+> needs("SELECT * FROM {{ ref('clean') }} JOIN {{ ref(\"shops\") }}") :: Two sources
+> needs("-- old: ref('x')\nSELECT 1") :: Only in a comment
+--
+> needs("")
+> needs("a {{ ref( 'b' ) }} {{ ref('b') }}\n  -- ref('c')\n{{ref('a')}}")
+? Throw away the comment lines first. | A set removes repeats.
+! Counting a source that's only mentioned in a comment.
+@ hard db-select | Run Only What's Needed | dbt, graphs
+`needs` maps a model to the list of models it's built from. Write `select(needs, choice)`: `choice` is a list of texts: `"x"` alone, `"+x"` with all it's built from (also indirectly), `"x+"` with all that's built from it, `"+x+"` both. Return all chosen models in an order in which each comes after what it needs; among those that are ready, the first in the alphabet comes next.
+def select(needs, choice):
+    def up(m):
+        return {m}.union(*(up(n) for n in needs.get(m, [])))
+    def down(m):
+        return {m}.union(*(down(k) for k in needs if m in needs[k]))
+    chosen = set()
+    for c in choice:
+        name = c.strip("+")
+        chosen |= {name} | (up(name) if c.startswith("+") else set()) | (down(name) if c.endswith("+") else set())
+    out = []
+    while len(out) < len(chosen):
+        ready = [m for m in chosen if m not in out and not (up(m) - {m}) & (chosen - set(out))]
+        out.append(min(ready))
+    return out
+> select({"clean": ["raw"], "raw": [], "report": ["clean"]}, ["+report"]) :: Everything it stands on
+> select({"clean": ["raw"], "raw": [], "report": ["clean"]}, ["clean+"]) :: Everything that stands on it
+--
+> select({"a": [], "b": ["a"], "c": ["a"], "d": ["b", "c"], "e": []}, ["+c+", "e"])
+> select({"z": [], "y": ["z"], "x": ["y"]}, ["x", "z"])
+? Two walks: towards the sources and towards the reports. | Something may depend on another chosen model through one that isn't chosen.
+! Ordering by the alphabet only: then a report is built before its source.
+# 7
+== Lab: Four workers, one word count
+Data is split, counted in parts and brought together. You'll see what travels over the network.
+```run Count without adding up inside each part first. How many pairs travel now?
+from collections import Counter, defaultdict
+
+text = ("tea tea rusk tea ink tea " * 30 + "rusk pen tea " * 20).split()
+parts = [text[i::4] for i in range(4)]
+def count(parts, combine):
+    sent = [list(Counter(p).items()) if combine else [(w, 1) for w in p] for p in parts]
+    workers = defaultdict(Counter)
+    for pairs in sent:
+        for word, n in pairs:
+            workers[sum(map(ord, word)) % 3][word] += n
+    return sum(map(len, sent)), {w: dict(c) for w, c in workers.items()}
+moved, result = count(parts, combine=True)
+print("pairs over the network:", moved)
+for worker, words in sorted(result.items()):
+    print("worker", worker, words, "work:", sum(words.values()))
+```
+1. One worker has nearly all the work. Which word is to blame, and what's that problem called?
+2. Add a random digit to the key “tea” and add the parts up afterwards. Does it help?
+3. A sum can be combined early. What about the average, and the median?
+> The network is the slow part. Everything that makes data smaller goes before the shuffle.
+== Questions
+? Spark does nothing until…
+* An action such as `count` or `write`
+- You save the notebook
+- Midnight
+= Transformations only build the plan.
+? A small table joined with a huge one: what's quick?
+* Sending the small one to every worker
+- Shuffling both
+- Two clusters
+= That's a broadcast join.
+? 10,000 tiny files make Spark slow because…
+* Each file costs time to open and a task of its own
+- Files are secret
+- Memory is full
+= Join them into files of 100 MB or more.
+?? A Spark job stands at 99% for an hour. What's likely, and how do you check?
++ One part has far more data: skew | skew, uneven, one task, one key, larger, partition
++ Look at the times of tasks and the size of keys | tasks, ui, time, key, count, distribution, group
+= Probably one part is much larger than the others because one key is so frequent. In the Spark UI the last task runs far longer and reads much more than the median one. I'd count the rows for each key, and split up or treat the large one apart.
+@ medium sp-salt | Share Out the Heavy Key | spark, skew
+Write `loads(counts, workers, limit)`: `counts` maps a key to its rows. A key with more than `limit` rows is split into `ceil(rows / limit)` parts as equal as possible (the first parts get one more). Give out all parts, largest first (ties by key, then part number), always to the worker with the least work (ties: the smallest number). Return the work of each worker.
+import math
+
+def loads(counts, workers, limit):
+    parts = []
+    for key, n in counts.items():
+        k = max(1, math.ceil(n / limit))
+        for i in range(k):
+            parts.append((-(n // k + (i < n % k)), key, i))
+    out = [0] * workers
+    for size, _, _ in sorted(parts):
+        out[out.index(min(out))] -= size
+    return out
+> loads({"tea": 90, "ink": 5, "pen": 5}, 2, 1000) :: One worker has nearly everything
+> loads({"tea": 90, "ink": 5, "pen": 5}, 2, 25) :: The heavy key was split
+--
+> loads({}, 3, 10)
+> loads({"a": 10, "b": 7, "c": 7, "d": 1}, 3, 4)
+? How many parts does each key need? | The largest first, always to whoever has least.
+! Adding more workers: the heavy key still goes to only one of them.
+@ hard sp-window-stream | Join Two Huge Sorted Files | spark, sort-merge join
+Both lists are sorted by key: `left` holds `(key, a)`, `right` holds `(key, b)`; keys can repeat on both sides. Write `merge_join(left, right)`: all `[key, a, b]`, in the order of `left`, then of `right`. Walk through both lists once; don't build a dictionary.
+def merge_join(left, right):
+    out, start = [], 0
+    for key, a in left:
+        while start < len(right) and right[start][0] < key:
+            start += 1
+        j = start
+        while j < len(right) and right[j][0] == key:
+            out.append([key, a, right[j][1]])
+            j += 1
+    return out
+> merge_join([(1, "a"), (2, "b"), (2, "c")], [(2, "x"), (2, "y"), (3, "z")]) :: Two times two
+> merge_join([(1, "a")], [(2, "x")]) :: Nothing in common
+--
+> merge_join([], [(1, 1)])
+> merge_join([(1, "p"), (3, "q"), (3, "r"), (7, "s")], [(0, 9), (1, 8), (3, 7), (5, 6), (7, 5), (7, 4)])
+? Keep a mark at the first right row that isn't too small. | For the next left row with the same key you need the same right rows again.
+! Moving the mark past the matches, so the second left row with that key finds nothing.
+# 8
+== Lab: Late guests
+Events carry their own time and arrive in disorder. You'll count them in windows and decide how long to wait.
+```run Set the patience to 0. Which event is lost? And what does a patience of 60 cost?
+events = [(1, 2), (3, 4), (12, 13), (7, 14), (15, 16), (22, 23), (18, 24), (9, 25), (31, 32)]      # (happened, arrived)
+size, patience = 10, 5
+open_, closed, late, newest = {}, {}, [], 0
+for happened, arrived in events:
+    start = happened // size * size
+    if start in closed:
+        late.append(happened)
+        continue
+    open_[start] = open_.get(start, 0) + 1
+    newest = max(newest, happened)
+    for s in [s for s in sorted(open_) if s + size + patience <= newest]:
+        closed[s] = open_.pop(s)
+        print(f"at {arrived:2}: window {s} to {s + size} is done: {closed[s]} events")
+print("still open:", open_, " came too late:", late)
+```
+1. Why count by the time it happened and not when it arrived?
+2. What do you do with those that come too late? Name two ways.
+3. The phone was in a tunnel for an hour. Which patience would you need?
+> Quick, complete, cheap: for windows you may choose two.
+== Questions
+? Kafka keeps messages in order…
+* Within one partition
+- Over the whole topic
+- Never
+= So give events of the same customer the same key.
+? A consumer group shares a topic by…
+* Giving each partition to one of its members
+- Copying all messages to all
+- Voting
+= More members than partitions means some are idle.
+? “At least once” means a consumer must…
+* Cope with seeing a message twice
+- Read twice
+- Stop
+= Remember the ids, or write so that twice does no harm.
+?? When is a nightly batch better than a stream?
++ Nobody decides anything before the morning | morning, daily, not needed, enough, decision, no hurry
++ It's simpler, cheaper and easier to repeat | simple, cheap, easier, rerun, debug, cost
+= If nobody would act on the numbers before the next morning. A batch is easier to build, test and run again, and costs less. A stream pays when minutes matter, such as for fraud or live prices.
+@ easy ks-lag | How Far Behind? | kafka, monitoring
+Write `lag(ends, reads, speed)`: `ends` and `reads` map a partition to the newest offset and the offset read so far (missing: 0). `speed` is how many messages a second are read in excess of new ones. Return `[messages behind in all, seconds to catch up, rounded up]`, with `-1` seconds if there's a lag and `speed` is 0 or less, and 0 without a lag.
+import math
+
+def lag(ends, reads, speed):
+    behind = sum(max(0, end - reads.get(p, 0)) for p, end in ends.items())
+    if not behind:
+        return [0, 0]
+    return [behind, math.ceil(behind / speed) if speed > 0 else -1]
+> lag({0: 1000, 1: 500}, {0: 900, 1: 500}, 30) :: A hundred to go
+> lag({0: 1000}, {}, -5) :: It never catches up
+--
+> lag({}, {}, 1)
+> lag({0: 10, 1: 20, 2: 5}, {0: 4, 1: 20, 2: 9}, 4)
+? Add up the distances of all partitions. | A reader that's slower than the writer never arrives.
+! Watching only the average partition: one that's stuck hides behind the others.
+@ hard ks-exactly-once | Twice Delivered, Once Counted | kafka, idempotence
+Messages are `(partition, offset, key, amount)`. A consumer adds up amounts by key and stores after each message its totals **and** the next offset together. `log` is what was delivered: after a crash, older messages come again, and some may be missing in between. Write `consume(log)`: skip messages with an offset below the stored one; a message with a larger offset than expected (the first expected is the partition's first seen) is still counted, but the gap is noted. Return `[totals sorted by key, list of [partition, first missing, last missing]]`.
+def consume(log):
+    after, totals, gaps = {}, {}, []
+    for p, offset, key, amount in log:
+        want = after.get(p, offset)
+        if offset < want:
+            continue
+        if offset > want:
+            gaps.append([p, want, offset - 1])
+        totals[key] = totals.get(key, 0) + amount
+        after[p] = offset + 1
+    return [dict(sorted(totals.items())), gaps]
+> consume([(0, 5, "a", 10), (0, 6, "b", 1), (0, 5, "a", 10), (0, 6, "b", 1), (0, 7, "a", 2)]) :: Two came again
+> consume([(0, 1, "a", 1), (0, 4, "a", 1)]) :: Two are missing
+--
+> consume([])
+> consume([(0, 0, "x", 1), (1, 9, "x", 2), (1, 10, "y", 3), (0, 0, "x", 1), (0, 2, "y", 4), (1, 10, "y", 3)])
+? Remember the next expected offset for each partition. | Smaller: seen already. Larger: something's missing.
+! Storing totals and offset one after the other: a crash in between counts twice.
+# 9
+== Lab: The same feature, all day long
+Orders come in all day. You'll keep “orders in the last 7 days” right for each customer at each moment.
+```run Ask for day 8 and day 9. Why does the number change although no new order came?
+from collections import defaultdict, deque
+
+orders = [("asha", 1, 100), ("ravi", 2, 50), ("asha", 3, 200), ("asha", 8, 70)]
+class LastDays:
+    def __init__(self, days):
+        self.days, self.kept, self.total = days, defaultdict(deque), defaultdict(int)
+    def add(self, who, day, amount):
+        self.kept[who].append((day, amount))
+        self.total[who] += amount
+    def read(self, who, day):
+        q = self.kept[who]
+        while q and q[0][0] <= day - self.days:
+            self.total[who] -= q.popleft()[1]
+        return {"orders_7d": len(q), "amount_7d": self.total[who]}
+feature = LastDays(7)
+for who, day, amount in orders:
+    print(f"day {day}: before this order {who} had", feature.read(who, day))
+    feature.add(who, day, amount)
+print("asha on day 8:", feature.read("asha", 8))
+```
+1. Why do we read before we add?
+2. For training you need the value at 100,000 moments in the past. How would you get them?
+3. Write a card for this feature: name, meaning, owner, how fresh, what if there's nothing.
+> If two teams build the same feature twice, they'll build two different ones.
+== Questions
+? An offline store and an online store differ in…
+* History for training versus the latest value, quickly
+- Price only
+- Colour
+= Both must come from the same definition.
+? A feature has the value 0 for “no orders” and for “unknown customer”. That's…
+* A trap: the model can't tell them apart
+- Fine
+- Faster
+= Keep “unknown” apart.
+? Who should own a feature?
+* A named team that gets the alarms
+- Nobody
+- The model
+= A feature without an owner breaks silently.
+?? A new model wants 40 new features. What do you ask before building them?
++ Do they help, tested offline simply | help, useful, improve, test, importance, value
++ Can they be there in time, and who keeps them | time, fresh, latency, available, cost, maintain, owner
+= Which of them improve the model in a quick offline test, because most won't. Whether they'll be there at the moment of the prediction and fresh enough, and who keeps them running. Usually a handful is worth it.
+@ easy fp-windows | Counts Over Several Windows | features, windows
+Write `counts(days, now, windows)`: `days` lists the days of a customer's orders. Return for each window `w` the number of orders with `now - w <= day < now`, as a dictionary `{"orders_7d": …}`, in the order of `windows`.
+def counts(days, now, windows):
+    return {f"orders_{w}d": sum(now - w <= d < now for d in days) for w in windows}
+> counts([1, 5, 9, 10], 10, [1, 7]) :: Today's order doesn't count yet
+> counts([], 10, [30]) :: A new customer
+--
+> counts([3, 3, 3], 10, [7, 6])
+> counts([100, 90, 70, 40, 0], 101, [7, 30, 90])
+? One line for each window. | “Before now” keeps the present order out.
+! Counting the order you're about to judge.
+@ hard fp-partition | Which Files Must Be Read? | features, partitions
+Files are partitioned by day: `files` maps a day such as `"2026-06-04"` to a list of `(name, smallest customer, largest customer)`. Write `plan(files, start, end, customers)`: the names of the files to read for the days from `start` to `end` (included) that may contain one of `customers` (a list of numbers), sorted by day and name. Also return the share of all files in the table that are skipped, rounded to 3 digits.
+def plan(files, start, end, customers):
+    out = []
+    for day in sorted(files):
+        if start <= day <= end:
+            out += sorted(n for n, low, high in files[day] if any(low <= c <= high for c in customers))
+    n = sum(map(len, files.values()))
+    return [out, round(1 - len(out) / n, 3) if n else 0.0]
+> plan({"2026-06-01": [("a", 1, 50), ("b", 51, 99)], "2026-06-02": [("c", 1, 99)]}, "2026-06-01", "2026-06-01", [60]) :: One file of three
+> plan({}, "2026-01-01", "2026-12-31", [1]) :: An empty table
+--
+> plan({"2026-06-01": [("a", 1, 9)], "2026-07-01": [("b", 1, 9)]}, "2026-06-15", "2026-07-15", [5, 20])
+> plan({"2026-06-03": [("z", 5, 5), ("y", 6, 9), ("x", 1, 4)], "2026-06-02": [("w", 0, 100)]}, "2026-06-01", "2026-06-30", [4, 5])
+? Days written as year-month-day can be compared as text. | A file is skipped if no customer lies between its limits.
+! Partitioning by customer: millions of tiny folders.
+# 10
+== Lab: Only what changed
+A folder of documents changes every day. You'll update the index without doing everything again.
+```run Delete page “b” from today's folder. Does it disappear from the index? Make sure of it.
+import hashlib
+
+def mark(text): return hashlib.sha256(" ".join(text.split()).encode()).hexdigest()[:8]
+yesterday = {"a": "Gate closes at 9:30.", "b": "Fees are due on the 5th.", "c": "Library opens at 8."}
+today = {"a": "Gate closes  at 9:30. ", "b": "Fees are due on the 10th.", "d": "New: a gym."}
+index = {name: mark(text) for name, text in yesterday.items()}
+embedded = 0
+for name, text in today.items():
+    m = mark(text)
+    if index.get(name) != m:
+        print("changed" if name in index else "new    ", name)
+        index[name] = m
+        embedded += 1
+print(f"embedded {embedded} of {len(today)}; index now holds {sorted(index)}")
+```
+1. Page “a” has more spaces. Why isn't it counted as changed?
+2. A new embedding model comes. What must happen to the whole index, and how do you switch without a gap?
+3. Two folders hold the same page. What do you do?
+> What's deleted in the source must vanish from the index. That's often a legal duty.
+== Questions
+? Each piece in the index should carry…
+* Source, date, rights and version
+- Only its text
+- A picture
+= Then you can cite, filter and delete it.
+? PDF tables turned into plain text often…
+* Lose which number belongs to which column
+- Get better
+- Vanish
+= Treat tables apart, as rows with their headings.
+? How do you notice that parsing broke for a kind of file?
+* Watch the length and the share of odd characters for each source
+- Users will say
+- You can't
+= An average of 12 words where there were 400 is an alarm.
+?? A person asks to have their data deleted. What does that mean for your document pipeline?
++ Find it in source, pieces, vectors, caches | source, chunks, vectors, index, cache, backup, all copies
++ Delete and prove it, also for the next load | delete, prove, log, reload, again, not come back
+= I need to know where the data went: originals, pieces, vectors, caches and test sets. All must be deleted and that must be recorded, and a list must keep the next full load from bringing it back.
+@ medium dp-sync | What Must Be Done? | documents, sync
+Write `sync(index, folder)`: both map a document to its fingerprint. Return a list of steps: `"delete x"` for those no longer in the folder, `"add x"` for new ones, `"replace x"` for changed ones, and `"rename x to y"` if exactly one document disappeared and exactly one new one has the same fingerprint. Renamed ones are neither deleted nor added. Order: delete, rename, replace, add, each sorted by name.
+def sync(index, folder):
+    gone = sorted(set(index) - set(folder))
+    new = sorted(set(folder) - set(index))
+    moves = []
+    for x in list(gone):
+        same_old = [g for g in sorted(set(index) - set(folder)) if index[g] == index[x]]
+        same_new = [n for n in sorted(set(folder) - set(index)) if folder[n] == index[x]]
+        if len(same_old) == len(same_new) == 1:
+            moves.append(f"rename {x} to {same_new[0]}")
+            gone.remove(x)
+            new.remove(same_new[0])
+    changed = sorted(d for d in set(index) & set(folder) if index[d] != folder[d])
+    return [f"delete {x}" for x in gone] + moves + [f"replace {x}" for x in changed] + [f"add {x}" for x in new]
+> sync({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4}) :: One changed, one new
+> sync({"old": 7}, {"new": 7}) :: The same page with another name
+--
+> sync({}, {})
+> sync({"x": 1, "y": 1, "z": 5}, {"w": 1, "z": 6, "v": 9})
+? Work with sets of names first. | A rename saves you the embedding.
+! Forgetting to delete, so that the bot quotes pages that no longer exist.
+@ hard dp-minhash | Nearly the Same Page | documents, near-duplicates
+Write `signature(text, hashes)`: cut the lower-case text into words and take all runs of 3 words (joined by spaces; the whole text if it's shorter). For each `(a, b)` in `hashes` take the smallest value of `(a · h + b) % 1000003` over all runs, where `h` is the CRC-32 of the run. Then `likeness(x, y, hashes)`: the share of equal places in both signatures, rounded to 3 digits.
+import zlib
+
+def signature(text, hashes):
+    w = text.lower().split()
+    runs = [" ".join(w[i:i + 3]) for i in range(max(1, len(w) - 2))]
+    values = [zlib.crc32(r.encode()) for r in runs]
+    return [min((a * h + b) % 1000003 for h in values) for a, b in hashes]
+
+def likeness(x, y, hashes):
+    p, q = signature(x, hashes), signature(y, hashes)
+    return round(sum(a == b for a, b in zip(p, q)) / len(hashes), 3)
+> likeness("the gate closes at nine", "The gate closes at nine", [(3, 1), (7, 5), (11, 2), (13, 9)]) :: Only the case differs
+> likeness("the gate closes at nine", "our library opens at eight", [(3, 1), (7, 5), (11, 2), (13, 9)]) :: Another page
+--
+> likeness("a b", "a b", [(1, 0)])
+> likeness("one two three four five six seven eight nine ten", "one two three four five six seven eight nine eleven", [(17, 3), (29, 11), (31, 7), (41, 1), (53, 19), (61, 23), (71, 5), (97, 2)])
+? `zlib.crc32` gives the same number for the same text on every computer. | The chance that the smallest values agree is the share of common runs.
+! Comparing every page with every other word by word: with a million pages that never ends.

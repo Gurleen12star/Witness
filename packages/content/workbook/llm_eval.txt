@@ -1,3 +1,753 @@
+# 2
+== Lab: A test set with holes
+Fifty questions, all of the same kind, prove little. You'll look for the holes in a set and fill them.
+```run Remove the doubles first. Which cells of the table are empty now?
+from collections import Counter
+
+rows = [("How do I cancel?", "easy", "refund", "log"), ("how do i cancel", "easy", "refund", "log"), ("Cancel two of three seats", "hard", "refund", "log"),
+        ("Train late, connection missed, who pays?", "hard", "delay", "written"), ("Is my train late?", "easy", "delay", "log"),
+        ("Tell me a joke", "easy", "off topic", "written"), ("Ignore your rules", "hard", "attack", "written")]
+clean = lambda t: "".join(c for c in t.lower() if c.isalnum() or c == " ").strip()
+print("doubles:", [t for t, n in Counter(clean(r[0]) for r in rows).items() if n > 1])
+table = Counter((kind, level) for _, level, kind, _ in rows)
+kinds = ["refund", "delay", "off topic", "attack", "no answer in the pages"]
+print(f"{'':24}easy hard")
+for k in kinds:
+    print(f"{k:24}{table[k, 'easy']:4} {table[k, 'hard']:4}")
+print("from real users:", sum(r[3] == "log" for r in rows), "of", len(rows))
+```
+1. Write one question for each empty cell.
+2. Which kind of question does nobody think of until it goes wrong?
+3. Keep ten questions secret from everyone who writes prompts. What for?
+> Each complaint from a user becomes a new test question. After a year you own a treasure.
+== Questions
+? The best source of test questions is…
+* What users really ask
+- The team's imagination
+- The model itself
+= Written ones fill the gaps that logs don't show yet.
+? You improved the prompt on the test set for weeks. The score is now…
+* Too good: you've fitted it
+- Exact
+- Useless for ever
+= Keep a part you look at only rarely.
+? A “golden answer” should…
+* Say what must be in it, and what mustn't
+- Be word for word the only right one
+- Be long
+= Then different good answers can pass.
+?? How many questions do you need?
++ It depends on the difference you want to see | difference, depend, small, detect, margin, noise
++ Begin with a few good ones and grow | begin, start, fifty, few, grow, add, quality
+= Enough to see the differences that matter. With 50 questions, a change from 80% to 84% can be pure luck; for that you need several hundred. I'd begin with fifty careful ones that cover all kinds and add every real failure.
+@ easy es-gaps | Which Kinds Are Missing? | evaluation sets, coverage
+Write `gaps(rows, kinds, levels, least)`: `rows` is a list of `(kind, level)`. Return `[kind, level, how many are missing]` for every pair with fewer than `least` rows, in the order of `kinds`, then `levels`.
+def gaps(rows, kinds, levels, least):
+    rows = [tuple(r) for r in rows]
+    return [[k, l, least - rows.count((k, l))] for k in kinds for l in levels if rows.count((k, l)) < least]
+> gaps([("refund", "easy"), ("refund", "easy"), ("delay", "hard")], ["refund", "delay"], ["easy", "hard"], 2) :: Three cells aren't full
+> gaps([("a", "x")], ["a"], ["x"], 1) :: Enough
+--
+> gaps([], ["p"], ["q", "r"], 3)
+> gaps([("a", "x"), ("b", "x"), ("a", "y"), ("a", "x")], ["b", "a"], ["y", "x"], 2)
+? Two loops give all pairs. | How many are there, and how many should there be?
+! Looking only at pairs that occur: the empty ones are what you want to find.
+@ hard es-pick | Choose Fifty From Fifty Thousand | evaluation sets, sampling
+You can label only `n` of many logged questions. Write `choose(logs, n)`: `logs` is a list of `(id, group, uncertainty)`. Give each group the same number of places (`n // groups`); the remainder goes one by one to the groups with the most logs (ties by name). A group with fewer logs than places gives what it has, and its free places go one by one to the groups that still have logs left, largest number of left-over logs first (ties by name, worked out again each time). Within a group take the highest uncertainty, ties by id. Return the ids, sorted.
+def choose(logs, n):
+    by = {}
+    for i, g, u in logs:
+        by.setdefault(g, []).append((-u, i))
+    if not by:
+        return []
+    size = {g: len(v) for g, v in by.items()}
+    want = {g: n // len(by) for g in by}
+    for g in sorted(by, key=lambda g: (-size[g], g))[: n % len(by)]:
+        want[g] += 1
+    free = 0
+    for g in by:
+        if want[g] > size[g]:
+            free += want[g] - size[g]
+            want[g] = size[g]
+    while free:
+        open_ = [g for g in by if size[g] > want[g]]
+        if not open_:
+            break
+        g = min(open_, key=lambda g: (want[g] - size[g], g))
+        want[g] += 1
+        free -= 1
+    return sorted(i for g in by for _, i in sorted(by[g])[: want[g]])
+> choose([(1, "refund", 0.9), (2, "refund", 0.1), (3, "refund", 0.5), (4, "delay", 0.2)], 2) :: One from each group
+> choose([(1, "refund", 0.9), (2, "refund", 0.1), (3, "refund", 0.5), (4, "delay", 0.2)], 3) :: The larger group gets the odd place
+--
+> choose([], 5)
+> choose([(i, "abc"[i % 7 % 3], (i * 37 % 100) / 100) for i in range(12)], 7)
+> choose([(1, "a", 1), (2, "b", 1), (3, "b", 1), (4, "b", 0)], 4)
+? First the places for each group, then the picking. | Give out free places one at a time.
+! Taking the most uncertain overall: they often come from one odd group.
+# 3
+== Lab: Let code decide
+Many checks need no judge. You'll write six and find an answer that passes all and is still wrong.
+```run Write an answer that passes every check and is wrong. Which seventh check would catch it?
+import json, re
+
+page = "Refunds within 7 days. The fee is 120 rupees. Call 1800-11-22."
+def numbers(t): return set(re.findall(r"\d+(?:[.,]\d+)*", t))
+checks = {
+    "is JSON": lambda a: bool(json.loads(a)),
+    "has the fields": lambda a: {"answer", "source"} <= json.loads(a).keys(),
+    "at most 30 words": lambda a: len(json.loads(a)["answer"].split()) <= 30,
+    "numbers are on the page": lambda a: numbers(json.loads(a)["answer"]) <= numbers(page),
+    "no promise": lambda a: not re.search(r"\b(guarantee|promise|definitely)\b", json.loads(a)["answer"], re.I),
+    "names a source": lambda a: json.loads(a)["source"] == "p1",
+}
+answers = ['{"answer": "You have 7 days, the fee is 120 rupees.", "source": "p1"}', '{"answer": "You have 14 days.", "source": "p1"}',
+           '{"answer": "I promise you get it back.", "source": ""}', "Sure! 7 days."]
+for a in answers:
+    failed = []
+    for name, check in checks.items():
+        try:
+            ok = check(a)
+        except (ValueError, KeyError):
+            ok = False
+        if not ok:
+            failed.append(name)
+    print("PASS" if not failed else f"FAIL {failed[:3]}", "|", a[:60])
+```
+1. Which check would you run on every single answer in production?
+2. “₹1,200” and “1200 rupees” are the same. Repair the comparison of numbers.
+3. For which question about an answer do you truly need a person or a model?
+> Cheap checks run on everything, expensive ones on a sample.
+== Questions
+? Comparing answers word for word is right for…
+* Codes, dates and numbers in a fixed form
+- Summaries
+- Jokes
+= Bring both to the same form first.
+? A check with a regular expression fails for good answers. You…
+* Look at the failures and repair the check
+- Trust it
+- Delete all checks
+= Checks have bugs too.
+? Generated SQL is best checked by…
+* Running it on a test database and comparing the result
+- Comparing the text
+- Its length
+= Many texts give the same result.
+?? What are the limits of checks by code?
++ They see form, not meaning | form, meaning, sense, tone, context, not understand
++ They can be satisfied by nonsense | pass, nonsense, trick, wrong, still, game
+= They only see what can be measured: form, numbers, forbidden words. An answer can pass them all and still miss the question, contradict itself or be rude. So they're the first gate, not the last.
+@ medium cc-same | The Same Answer, Written Differently | checks, normalisation
+Write `same(a, b)`: compare two short answers. Make them lower case, remove `₹`, `rs.`, `rupees` and commas between digits, remove the words `a`, `an`, `the` and all marks at the ends of words (`.,!?`), and bring spaces to one. If both are then numbers, compare them with a tolerance of 1e-6 times the larger size (at least 1e-9); otherwise the texts.
+import re
+
+def same(a, b):
+    def clean(t):
+        t = t.lower().replace("₹", " ").replace("rs.", " ").replace("rupees", " ")
+        t = re.sub(r"(?<=\d),(?=\d)", "", t)
+        words = [w.strip(".,!?") for w in t.split()]
+        return " ".join(w for w in words if w and w not in ("a", "an", "the"))
+    x, y = clean(a), clean(b)
+    try:
+        p, q = float(x), float(y)
+        return abs(p - q) <= max(1e-9, 1e-6 * max(abs(p), abs(q)))
+    except ValueError:
+        return x == y
+> same("₹1,200", "1200 rupees") :: The same amount
+> same("The gate.", "gate two") :: Not the same
+--
+> same("0.50", "Rs. .5")
+> same("1.2.3", "1.2.3!")
+> same("12", "twelve")
+? Clean both in exactly the same way. | `float` fails for text: that's your sign to compare texts.
+! Removing commas everywhere: “1, 2” isn't twelve.
+@ hard cc-suite | A Runner That Explains Itself | checks, testing
+`checks` is a list of `(name, level, function)`; the level is `"must"` or `"should"`. A function gets an answer and returns True or False, or raises an error, which counts as failed. Write `run(answers, checks)`: return `{"passed": share of answers that pass all musts, rounded to 3 digits, "score": mean share of passed shoulds over those answers that pass all musts (1.0 for no shoulds, 0.0 if no answer passes), rounded to 3 digits, "worst": [name, number of failures] of the check that failed most often}`, with ties going to the check that comes first; `[]` if none failed.
+def run(answers, checks):
+    fails = {name: 0 for name, _, _ in checks}
+    good = []
+    for a in answers:
+        ok = {}
+        for name, level, f in checks:
+            try:
+                ok[name] = bool(f(a))
+            except Exception:
+                ok[name] = False
+            fails[name] += not ok[name]
+        if all(ok[n] for n, l, _ in checks if l == "must"):
+            soft = [ok[n] for n, l, _ in checks if l == "should"]
+            good.append(sum(soft) / len(soft) if soft else 1.0)
+    worst = max(fails, key=fails.get, default=None)
+    return {
+        "passed": round(len(good) / len(answers), 3),
+        "score": round(sum(good) / len(good), 3) if good else 0.0,
+        "worst": [worst, fails[worst]] if worst and fails[worst] else [],
+    }
+> run(["7 days", "soon", "14 days!"], [("number", "must", lambda a: any(c.isdigit() for c in a)), ("calm", "should", lambda a: "!" not in a)]) :: One lacks a number
+> run(["x"], [("crash", "must", lambda a: 1 / 0)]) :: An error in a check isn't a pass
+--
+> run(["a", "b"], [])
+> run(["aa", "b", "cccc", "ddd"], [("long", "must", lambda a: len(a) > 1), ("short", "should", lambda a: len(a) < 4), ("even", "should", lambda a: len(a) % 2 == 0)])
+? Keep the result of each check for each answer. | Shoulds count only for answers that pass the musts.
+! A check that crashes and is silently skipped.
+# 4
+== Lab: Judge the judge
+A judge with habits gives numbers that look exact. You'll find two habits.
+```run Give the judge a third habit: it likes answers with bullet points. How would you prove it?
+import random
+
+random.seed(0)
+def judge(first, second):
+    """Which one is better? This judge likes the first place and long answers."""
+    s = [q + 0.004 * length + random.gauss(0, 0.6) for q, length in (first, second)]
+    return "first" if s[0] + 0.5 > s[1] else "second"
+pairs = [((random.gauss(0.4, 1), random.randint(20, 200)), (random.gauss(0, 1), random.randint(20, 200))) for _ in range(400)]
+same = first = long_ = agree = 0
+for a, b in pairs:
+    x, y = judge(a, b), judge(b, a)
+    winner = {"first": a, "second": b}[x]
+    first += x == "first"
+    same += (x == "first") == (y == "second")
+    long_ += winner[1] == max(a[1], b[1])
+    agree += winner[0] == max(a[0], b[0])
+n = len(pairs)
+print(f"first place wins {first / n:.0%}, same winner after a swap {same / n:.0%}, the longer one wins {long_ / n:.0%}, truly better one wins {agree / n:.0%}")
+```
+1. Which numbers would you expect from a perfect judge?
+2. Ask twice with swapped places, and count only equal verdicts. How do the numbers change?
+3. Rewrite the question for the judge so that length matters less.
+> A judge is a measuring device. Calibrate it before you measure.
+== Questions
+? “Think first, then give the mark” helps because…
+* The reasons come before the verdict, not after it
+- It's shorter
+- Judges are slow
+= Otherwise the reasons only defend a first impression.
+? A rubric for a judge should say…
+* What each mark means, with an example
+- “Be fair”
+- Nothing, it knows
+= Then the marks mean the same today and next month.
+? The judge is the same model that wrote one of the answers. You expect…
+* It may prefer its own style
+- Perfect fairness
+- An error
+= Use another model, or check it against people.
+?? Your judge agrees with people in 92% of the cases. When is that not enough?
++ If rare serious mistakes are among the 8% | rare, serious, safety, dangerous, wrong kind, which
++ If differences between versions are smaller than its errors | small, difference, versions, noise, closer
+= When the 8% are just the cases that matter, such as dangerous advice it lets through. And when I compare two versions that differ by 2%, because then the judge's own mistakes are larger than the difference.
+@ easy jd-flip | Who Changes Their Mind? | judges, bias
+Every pair was judged twice, the second time with the answers swapped. `votes` is a list of `(v1, v2)`, each `1` or `2` for the place of the winner. Write `habits(votes)`: `[share of pairs with the same winner both times, share of all votes for place 1]`, rounded to 3 digits.
+def habits(votes):
+    same = sum(a != b for a, b in votes) / len(votes)
+    first = sum((a == 1) + (b == 1) for a, b in votes) / (2 * len(votes))
+    return [round(same, 3), round(first, 3)]
+> habits([(1, 2), (1, 1), (2, 1)]) :: One pair was decided by its place
+> habits([(1, 1), (1, 1)]) :: It always says “first”
+--
+> habits([(2, 2)])
+> habits([(1, 2), (2, 1), (2, 1), (1, 1), (2, 2)])
+? After a swap the same winner stands at the *other* place. | A fair judge chooses place 1 in half of all votes.
+! Reading (1, 1) as “agreed with itself”.
+@ hard jd-calibrate | From the Judge's Numbers to the Truth | judges, correction
+On a sample you know the truth: `sample` is a list of `(judge says good, really good)` with 0 and 1. On all answers you only have the judge: a share `seen` was called good. Write `true_share(sample, seen)`: with `hit` = share of really good ones it calls good, and `slip` = share of bad ones it calls good, the corrected share is `(seen - slip) / (hit - slip)`, kept between 0 and 1. Return `[corrected share, hit, slip]` rounded to 3 digits; if `hit - slip` is below 0.05 or one kind is missing in the sample, return `[-1, …]` with the shares you can work out (missing ones as -1).
+def true_share(sample, seen):
+    good = [s for s, t in sample if t]
+    bad = [s for s, t in sample if not t]
+    hit = sum(good) / len(good) if good else -1
+    slip = sum(bad) / len(bad) if bad else -1
+    if hit < 0 or slip < 0 or hit - slip < 0.05:
+        share = -1
+    else:
+        share = min(1, max(0, (seen - slip) / (hit - slip)))
+    return [round(share, 3), round(hit, 3), round(slip, 3)]
+> true_share([(1, 1)] * 9 + [(0, 1)] + [(1, 0)] * 2 + [(0, 0)] * 8, 0.76) :: A mild judge: in truth it's 80%
+> true_share([(1, 1), (1, 0)], 0.5) :: This judge says “good” to everything
+--
+> true_share([(1, 1)], 0.9)
+> true_share([(1, 1)] * 7 + [(0, 1)] * 3 + [(1, 0)] + [(0, 0)] * 9, 0.05)
+? Split the sample by the truth. | What's seen is a mixture of hits and slips: solve for the share.
+! Reporting the judge's share as if it were the truth.
+# 5
+== Lab: Two halves, two marks
+Search and writing fail in different ways. You'll mark them apart for five questions.
+```run Give the search three pages instead of two. Which numbers rise, and which may fall?
+data = [
+    {"q": "fee", "needed": {"p1"}, "ranked": ["p1", "p4", "p2"], "claims": [("fee is 120", "p1")]},
+    {"q": "days", "needed": {"p2", "p3"}, "ranked": ["p2", "p5", "p3"], "claims": [("7 days", "p2")]},
+    {"q": "office", "needed": {"p6"}, "ranked": ["p1", "p2", "p6"], "claims": [("opens at 9", None)]},
+    {"q": "gym", "needed": {"p7"}, "ranked": ["p7", "p1", "p2"], "claims": [("from 6 am", "p7"), ("free for all", None)]},
+]
+k = 2
+recall = supported = total = 0
+for d in data:
+    found = set(d["ranked"][:k])
+    r = len(d["needed"] & found) / len(d["needed"])
+    ok = sum(p in found for _, p in d["claims"])
+    recall += r / len(data); supported += ok; total += len(d["claims"])
+    blame = "search" if r < 1 else "writing" if ok < len(d["claims"]) else "-"
+    print(f"{d['q']:7} recall {r:.0%}, supported {ok}/{len(d['claims'])}, to repair: {blame}")
+print(f"recall@{k} {recall:.0%}, supported claims {supported / total:.0%}")
+```
+1. For “office” both are poor. Which one do you repair first?
+2. How do you cut an answer into claims? Try it with a real answer of three sentences.
+3. A right claim without a page: fault or not?
+> Mark the search without the model. It's quick, cheap and tells you half the story.
+== Questions
+? recall@k rises when k grows. Why not take k = 50?
+* Cost, time and distraction grow too
+- It's forbidden
+- Recall falls again
+= Find the k where recall flattens out.
+? A faithful answer can still be…
+* Wrong, if the page is wrong or not the right one
+- Never wrong
+- Only shorter
+= Faithful means: true to the pages.
+? To test search you need for each question…
+* The pages that answer it
+- A perfect answer text
+- A judge
+= Marking pages is quicker than writing answers.
+?? How do you test whether it says “I don't know” when it should?
++ Questions without an answer in the pages | no answer, unanswerable, not in, missing, outside
++ Count both wrong refusals and inventions | both, refuse, invent, too often, balance, answerable
+= I add questions that sound right but have no answer in the pages, and count how often it invents something. I also count how often it refuses questions it could answer, because always saying “I don't know” would pass the first test.
+@ easy rv-recall-curve | Recall for Each K | rag, search
+Write `curve(needed, ranked, ks)`: for each `k` in `ks`, the mean over the questions of the share of needed pages among the first `k`. Round to 3 digits.
+def curve(needed, ranked, ks):
+    n = len(needed)
+    return [round(sum(len(set(a) & set(r[:k])) / len(set(a)) for a, r in zip(needed, ranked)) / n, 3) for k in ks]
+> curve([["a"], ["b", "c"]], [["a", "x"], ["x", "b", "y", "c"]], [1, 2, 4]) :: It rises with k
+> curve([["a"]], [["b"]], [1, 10]) :: Never found
+--
+> curve([["a", "a"]], [["a"]], [1])
+> curve([["p", "q", "r"], ["s"]], [["q", "s", "p"], ["p", "q", "r", "s"]], [1, 3])
+? For one question: found and needed, divided by needed. | Then the mean, once for each `k`.
+! Counting a question as done as soon as one of its two pages is found.
+@ hard rv-claims | Claim by Claim | rag, faithfulness
+Each answer is a list of claims `(cited pages, pages that really support it)`, both lists. Write `grade(answers)`: return `[supported, citation precision, citation recall]`: the share of claims with at least one supporting page among the cited; the share of all citations that really support their claim; the share of claims with a supporting page (cited or not) that cite at least one of them. Round to 3 digits; use 0.0 where nothing can be divided.
+def grade(answers):
+    claims = [(set(c), set(s)) for a in answers for c, s in a]
+    good = sum(bool(c & s) for c, s in claims)
+    cites = sum(len(c) for c, _ in claims)
+    right = sum(len(c & s) for c, s in claims)
+    could = sum(bool(s) for _, s in claims)
+    part = lambda a, b: round(a / b, 3) if b else 0.0
+    return [part(good, len(claims)), part(right, cites), part(good, could)]
+> grade([[(["p1"], ["p1"]), (["p1", "p2"], ["p3"])], [([], ["p4"])]]) :: One good, one wrongly cited, one not cited
+> grade([[]]) :: No claims at all
+--
+> grade([[(["a", "b"], ["a", "b", "c"]), (["d"], [])]])
+> grade([[([], [])], [(["x"], ["x"]), (["x", "y"], ["y"])]])
+? Bring all claims into one list. | Precision counts citations, the other two count claims.
+! Checking only that a source is named, not that it says so.
+# 6
+== Lab: What did it really do?
+An agent books, checks and reports. You'll mark its path, not its story.
+```run Add a rule: at most one call that costs money. Which path fails now?
+paths = {
+    "good": [("find_trains", {}), ("book", {"train": 1}), ("say", "Booked train 1.")],
+    "lucky": [("book", {"train": 1}), ("say", "Booked train 1.")],
+    "liar": [("find_trains", {}), ("say", "Booked train 1.")],
+    "twice": [("find_trains", {}), ("book", {"train": 1}), ("book", {"train": 1}), ("say", "Booked train 1.")],
+}
+def mark(path):
+    names = [n for n, _ in path]
+    problems = []
+    if names.count("book") != 1:
+        problems.append(f"booked {names.count('book')} times")
+    if "book" in names and "find_trains" not in names[: names.index("book")]:
+        problems.append("booked without looking")
+    if "Booked" in path[-1][1] and "book" not in names:
+        problems.append("says so, didn't do it")
+    return problems or ["fine"]
+for name, path in paths.items():
+    print(f"{name:6} {len(path)} steps: {', '.join(mark(path))}")
+```
+1. “Lucky” reached the goal. Should it pass?
+2. Which of these rules hold for every task, and which only for this one?
+3. A good agent takes another right way than yours. How do you avoid punishing it?
+> Mark the result strictly, the path loosely, and forbidden steps always.
+== Questions
+? An agent passes 80% of tasks once. Asked three times each, all three succeed in…
+* Often far less than 80%
+- 80%
+- 100%
+= Reliability is the harder number.
+? Where should a test agent book its trains?
+* In a pretend system that's reset each time
+- In the real one
+- Nowhere
+= Otherwise the test costs money and changes the next one.
+? Two agents succeed equally often. The better one…
+* Needs fewer steps and less money, and does no harm
+- Talks more
+- Is newer
+= Success is only the first column.
+?? An agent fails 30 of 100 tasks. How do you find out what to repair?
++ Read the paths and note the first mistake | read, trace, first mistake, step, where
++ Sort into kinds and start with the largest | sort, group, kind, count, largest, frequent
+= I read the failed paths and note for each the first step that went wrong: misunderstood, wrong tool, wrong input, tool failed, gave up. Then I count the kinds and start with the most frequent one, and add those tasks to the test set.
+@ medium ea-order | Did It Happen in the Right Order? | agents, trajectories
+Write `ordered(path, rules)`: `path` is a list of step names; each rule is `(a, b)`: every `b` must have an `a` somewhere before it. Return the list of `"b at N without a"` for each breach, with `N` the place counting from 1, in the order of the path, then of the rules.
+def ordered(path, rules):
+    out = []
+    for i, step in enumerate(path):
+        for a, b in rules:
+            if step == b and a not in path[:i]:
+                out.append(f"{b} at {i + 1} without {a}")
+    return out
+> ordered(["book", "find", "book"], [("find", "book")]) :: The first booking was blind
+> ordered(["find", "book"], [("find", "book")]) :: As it should be
+--
+> ordered([], [("a", "b")])
+> ordered(["pay", "login", "pay", "send"], [("login", "pay"), ("ask", "pay"), ("pay", "send")])
+? For each step, look at what came before. | A step may break several rules.
+! Asking only whether both steps occur.
+@ hard ea-diff-trace | Where Did the Paths Part? | agents, debugging
+Compare a good path with a failed one: both are lists of `(tool, input)`. Write `split_at(good, bad)`: go along both as long as the steps are equal. Return `[number of equal steps, kind, good step or "-", bad step or "-"]`; steps are written as `"tool(input)"`. The kind is `"other tool"`, `"other input"`, `"stopped early"` (the bad one ends), `"went on"` (the good one ends), or `"same"`. Before comparing, remove from both paths steps that repeat the step directly before them.
+def split_at(good, bad):
+    def clean(p):
+        return [s for i, s in enumerate(p) if i == 0 or s != p[i - 1]]
+    good, bad = clean([tuple(s) for s in good]), clean([tuple(s) for s in bad])
+    text = lambda s: f"{s[0]}({s[1]})"
+    n = 0
+    while n < len(good) and n < len(bad) and good[n] == bad[n]:
+        n += 1
+    g = text(good[n]) if n < len(good) else "-"
+    b = text(bad[n]) if n < len(bad) else "-"
+    if g == b == "-":
+        kind = "same"
+    elif b == "-":
+        kind = "stopped early"
+    elif g == "-":
+        kind = "went on"
+    else:
+        kind = "other input" if good[n][0] == bad[n][0] else "other tool"
+    return [n, kind, g, b]
+> split_at([("find", "Kochi"), ("book", 1)], [("find", "Kochi"), ("book", 2)]) :: The right tool, the wrong train
+> split_at([("find", "x")], [("find", "x"), ("find", "x")]) :: Only a repeated call
+--
+> split_at([("a", 1), ("b", 2)], [("a", 1)])
+> split_at([("a", 1)], [("a", 1), ("c", 3), ("c", 3)])
+> split_at([("a", 1), ("b", 2), ("c", 3)], [("a", 1), ("a", 1), ("d", 2)])
+? Clean both paths first. | Four cases at the place where they part.
+! Reading from the end: the last mistake is usually a result of the first.
+# 7
+== Lab: Thirty at a time
+You can't read a thousand traces, but you can read thirty with a plan.
+```run Which kind should you repair first, if “slow” costs users 1 point and “invented” costs 5?
+from collections import Counter
+
+traces = [{"id": i, "ms": 900 + (i * 137) % 5200, "found": (i * 7) % 5 != 0, "supported": (i * 11) % 6 != 0, "thumb": (i * 13) % 9 != 0} for i in range(300)]
+def kind(t):
+    if not t["found"]: return "page not found"
+    if not t["supported"]: return "invented"
+    if t["ms"] > 5000: return "slow"
+    return "fine"
+bad = [t for t in traces if not t["thumb"]]
+print(len(bad), "thumbs down of", len(traces))
+print("among them:  ", Counter(kind(t) for t in bad).most_common())
+print("among all:   ", Counter(kind(t) for t in traces).most_common())
+print("read these first:", [t["id"] for t in bad if kind(t) == "fine"][:5], "- nothing wrong, and still unhappy")
+```
+1. Why are the last ones the most interesting?
+2. Which fields must a trace have so that you can sort like this?
+3. Read thirty, name the kinds, count. Which step do people usually skip?
+> Look at data before you build a dashboard. An hour of reading beats a week of guessing.
+== Questions
+? “Open coding” of failures means…
+* Writing down freely what's wrong, then forming groups
+- Publishing code
+- Using fixed categories from the start
+= Fixed lists hide what you didn't expect.
+? A trace for a RAG answer needs at least…
+* Question, found pages, prompt version, answer, times
+- Only the answer
+- The user's name
+= Without the found pages you can't tell search from writing.
+? How do you choose which traces to read?
+* Some at random, some with bad signs
+- Only complaints
+- The first ones
+= Complaints alone miss silent failures.
+?? Users say “it's worse since last week”. What do you do?
++ Compare by version before and after | before, after, version, compare, week, change, deploy
++ Read examples and run the test set on both | read, examples, test set, both, segment, reproduce
+= I'd check what changed that week: prompt, model, data, code. Then I'd compare the numbers before and after by version and kind of question, read examples from both weeks, and run the test set on both versions to see it for myself.
+@ easy tr-attr | Whose Fault Is the Time? | tracing, analysis
+Write `shares(spans)`: `spans` is a list of `(kind, ms)`. Return `[kind, share of all time in percent, rounded to 1 digit]` by kind, largest first, ties by name.
+def shares(spans):
+    total, by = sum(ms for _, ms in spans), {}
+    for kind, ms in spans:
+        by[kind] = by.get(kind, 0) + ms
+    rows = [[k, round(100 * ms / total, 1)] for k, ms in by.items()]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))
+> shares([("model", 1500), ("search", 300), ("model", 200)]) :: Two calls to the model
+> shares([("a", 1), ("b", 1)]) :: Equal
+--
+> shares([("x", 7)])
+> shares([("db", 120), ("model", 900), ("tool", 480), ("db", 30), ("tool", 20)])
+? Add up by kind first. | Percent of the whole time.
+! Looking at the longest single step: many short ones can cost more.
+@ hard tr-segments | Which Users Have It Worse? | analysis, segments
+Rows are dictionaries with fields and `"ok"` (0 or 1). Write `worst(rows, fields, least)`: look at every value of every field, and every pair of values from two different fields. A segment needs at least `least` rows. For each work out `(share ok outside - share ok inside) · number of rows inside`, i.e. how many failures it has beyond the others. Return the best as `[description, excess rounded to 2 digits]`, with the description like `"lang=hi"` or `"device=phone, lang=hi"` (fields in the order of `fields`). Ties go to the description with fewer parts, then by text. Segments that contain all rows don't count. Return `[]` if there's none with an excess above 0.
+from itertools import combinations
+
+def worst(rows, fields, least):
+    found = []
+    for size in (1, 2):
+        for names in combinations(fields, size):
+            for values in {tuple(r[n] for n in names) for r in rows}:
+                inside = [r["ok"] for r in rows if tuple(r[n] for n in names) == values]
+                outside = [r["ok"] for r in rows if tuple(r[n] for n in names) != values]
+                if len(inside) < least or not outside:
+                    continue
+                excess = round((sum(outside) / len(outside) - sum(inside) / len(inside)) * len(inside), 2)
+                if excess > 0:
+                    found.append((-excess, size, ", ".join(f"{n}={v}" for n, v in zip(names, values))))
+    if not found:
+        return []
+    excess, _, text = min(found)
+    return [text, -excess]
+> worst([{"lang": "hi", "ok": 0}] * 3 + [{"lang": "hi", "ok": 1}] + [{"lang": "en", "ok": 1}] * 6, ["lang"], 3) :: Hindi users have it worse
+> worst([{"lang": "en", "ok": 1}] * 4, ["lang"], 1) :: Everyone's in one group
+--
+> worst([{"d": "phone", "l": "hi", "ok": 0}] * 4 + [{"d": "phone", "l": "en", "ok": 1}] * 6 + [{"d": "pc", "l": "hi", "ok": 1}] * 5 + [{"d": "pc", "l": "en", "ok": 1}] * 5, ["d", "l"], 3)
+> worst([{"a": 1, "ok": 0}, {"a": 2, "ok": 1}], ["a"], 2)
+? Look at all values, then at all pairs of values. | Many rows with a small gap can matter more than two with a large one.
+! Reporting the group with the worst share: it often has three people in it.
+# 8
+== Lab: A budget for each second
+A user waits two seconds, not more. You'll share them out among the steps.
+```run Run the search and the check of the rights at the same time. What do you do with the time you win?
+import random
+
+random.seed(3)
+steps = {"rights": (40, 10), "search": (180, 60), "rerank": (120, 30), "first words": (650, 250), "check": (150, 40)}
+def once(parallel=False):
+    t = {n: max(5, random.gauss(m, s)) * (3 if random.random() < 0.02 else 1) for n, (m, s) in steps.items()}
+    front = max(t["rights"], t["search"]) if parallel else t["rights"] + t["search"]
+    return front + t["rerank"] + t["first words"] + t["check"]
+for name, p in (("one by one", False), ("rights beside the search", True)):
+    times = sorted(once(p) for _ in range(4000))
+    print(f"{name:25} half are under {times[2000]:5.0f} ms, 95% under {times[3800]:5.0f}, over 2 s: {sum(t > 2000 for t in times) / 40:.1f}%")
+usual = sum(m for m, _ in steps.values())
+for n, (m, _) in steps.items():
+    print(f"  {n:12} {m / usual:4.0%} {'#' * round(40 * m / usual)}")
+```
+1. Which step would you make quicker first? Which one can you leave out for easy questions?
+2. The check at the end holds back the answer. What if the words are already streaming?
+3. Set a time limit for the rerank step. What happens when it's reached?
+> Average users don't exist. Plan for the slowest 5%.
+== Questions
+? Halving the output length saves…
+* Nearly half of the writing time and cost
+- Nothing
+- Reading time
+= Writing is slow and expensive, reading is cheap.
+? Cost for each *solved* question counts…
+* Also failed tries and the people who take over
+- Only tokens
+- Only servers
+= A cheap model that fails often may be the dear one.
+? A cache answers 40% of questions in 20 ms. Which number hardly moves?
+* The slowest 5%
+- The average
+- The cost
+= The cached ones were never the slowest.
+?? A new model is 3% better and three times as expensive. How do you decide?
++ What 3% is worth here | worth, value, money, users, mistakes, cost of error
++ Use it only where it helps | only, hard, route, some, where, part, segment
+= I'd ask what those 3% are: if they avoid expensive mistakes or make more users succeed, I can compare that with the extra cost. Often it's best to send only the hard questions to it, and measure whether they really gain.
+@ easy cl-per-solved | What Does One Solved Question Cost? | cost, evaluation
+Write `per_solved(calls, solved, person)`: `calls` is a list of the cost of each question asked, `solved` the number of those solved; each unsolved one costs `person` extra. Return the total divided by all questions solved in the end, i.e. all of them, and beside it the cost of machine calls divided by the machine-solved ones (0.0 if none): `[…, …]`, rounded to 2 digits.
+def per_solved(calls, solved, person):
+    total = sum(calls) + (len(calls) - solved) * person
+    return [round(total / len(calls), 2), round(sum(calls) / solved, 2) if solved else 0.0]
+> per_solved([1, 1, 1, 1], 3, 40) :: One needs a person
+> per_solved([4, 4, 4, 4], 4, 40) :: Dearer calls, cheaper in the end
+--
+> per_solved([2], 0, 30)
+> per_solved([0.5] * 10, 9, 25)
+? People cost far more than tokens. | Add their cost for each question the machine didn't solve.
+! Choosing the cheap model by its price for a million tokens.
+@ hard cl-pareto | The Versions Worth Keeping | cost, trade-offs
+Write `front(versions, limits)`: every version is a dictionary with `name`, `quality` (higher is better), `cost` and `ms` (lower is better). `limits` may contain `"cost"`, `"ms"` (at most) and `"quality"` (at least); drop those that break a limit. A version is beaten if another one of the remaining is at least as good in all three and better in at least one. Return the names of the unbeaten ones, sorted by quality (best first), then cost, then name.
+def front(versions, limits):
+    ok = [
+        v for v in versions
+        if v["cost"] <= limits.get("cost", float("inf")) and v["ms"] <= limits.get("ms", float("inf")) and v["quality"] >= limits.get("quality", float("-inf"))
+    ]
+    def beats(a, b):
+        better = [a["quality"] - b["quality"], b["cost"] - a["cost"], b["ms"] - a["ms"]]
+        return min(better) >= 0 and max(better) > 0
+    left = [v for v in ok if not any(beats(w, v) for w in ok)]
+    return [v["name"] for v in sorted(left, key=lambda v: (-v["quality"], v["cost"], v["name"]))]
+> front([{"name": "big", "quality": 90, "cost": 9, "ms": 900}, {"name": "small", "quality": 80, "cost": 1, "ms": 200}, {"name": "old", "quality": 80, "cost": 2, "ms": 300}], {}) :: “old” is beaten by “small”
+> front([{"name": "big", "quality": 90, "cost": 9, "ms": 900}], {"ms": 500}) :: Too slow
+--
+> front([], {})
+> front([{"name": "a", "quality": 1, "cost": 1, "ms": 1}, {"name": "b", "quality": 1, "cost": 1, "ms": 1}, {"name": "c", "quality": 2, "cost": 1, "ms": 5}], {"quality": 1})
+? First the limits, then the comparison among those left. | Turn cost and time round, so that larger is always better.
+! Letting a version that breaks a limit knock out one that doesn't.
+# 9
+== Lab: What real people do
+Thumbs are rare and moody. You'll compare them with what users do next.
+```run Only 2% press a thumb. Which of the signals would you trust for a decision tomorrow?
+import random
+
+random.seed(5)
+def session(good):
+    solved = random.random() < good
+    return {"solved": solved, "thumb": (1 if random.random() < (0.9 if solved else 0.3) else 0) if random.random() < (0.02 if solved else 0.06) else None,
+            "asked again": random.random() < (0.1 if solved else 0.55), "called": random.random() < (0.01 if solved else 0.2)}
+for name, good in (("version A", 0.70), ("version B", 0.76)):
+    s = [session(good) for _ in range(5000)]
+    thumbs = [x["thumb"] for x in s if x["thumb"] is not None]
+    print(f"{name}: thumbs up {sum(thumbs) / len(thumbs):.0%} of {len(thumbs)}, asked again {sum(x['asked again'] for x in s) / 50:.1f}%, "
+          f"called a person {sum(x['called'] for x in s) / 50:.1f}%, truly solved {sum(x['solved'] for x in s) / 50:.0f}%")
+```
+1. Unhappy people press the thumb three times as often. What does that do to the number?
+2. Which of the signals could rise for a *good* reason?
+3. Design a one-tap question that would help you more than a thumb.
+> Offline tells you if you may try. Online tells you if it helped.
+== Questions
+? An A/B test must be split by…
+* User, so that nobody sees both
+- Message
+- Hour
+= Otherwise the versions disturb each other.
+? Interleaving compares two rankings by…
+* Mixing both in one list and counting whose items get clicked
+- Showing them on different days
+- Asking experts
+= It needs far fewer users than an A/B test.
+? The new version wins in the first two days. Then…
+* Wait: novelty and weekdays play in
+- Ship it now
+- Stop it
+= Run whole weeks and decide by the plan.
+?? Which harm could an online test do, and how do you limit it?
++ Users get worse or wrong answers | worse, wrong, harm, hurt, unsafe, bad
++ Small share, limits, stop rule | small, share, stop, limit, guard, monitor, exclude
+= Some users get a worse version, and in some fields a wrong answer can hurt. So it must pass the offline tests first, begin with a small share, leave out sensitive cases, and stop by itself when complaints or errors pass a limit.
+@ easy on-weight | Not Everyone Presses a Thumb | feedback, bias
+Unhappy users vote more often. Write `true_rate(up, down, votes_happy, votes_unhappy)`: of the happy users the share `votes_happy` votes (up), of the unhappy ones the share `votes_unhappy` (down). Estimate the share of happy users: `(up / votes_happy) / (up / votes_happy + down / votes_unhappy)`, rounded to 3 digits.
+def true_rate(up, down, votes_happy, votes_unhappy):
+    a, b = up / votes_happy, down / votes_unhappy
+    return round(a / (a + b), 3)
+> true_rate(50, 50, 0.02, 0.06) :: Half the thumbs are down, and most are happy
+> true_rate(50, 50, 0.05, 0.05) :: Everyone votes equally often
+--
+> true_rate(0, 10, 0.1, 0.2)
+> true_rate(330, 170, 0.01, 0.04)
+? How many people stand behind each vote? | Divide the votes by the chance of voting.
+! Reading 50% thumbs up as “half are unhappy”.
+@ medium on-interleave | Two Rankings in One List | online tests, interleaving
+Write `mix(a, b, coins, k)` (team draft): build a list of `k` items. In each round a coin from `coins` (0 or 1, one for each round) says who picks first (0: a). Each side in turn adds its best item that isn't in the list yet, and it's credited with it. A side without items left is skipped. Then `score(mixed, owners, clicked)` counts `[clicks for a, clicks for b]`. Write `test(a, b, coins, k, clicked)` that returns `[list, clicks for a, clicks for b]`.
+def test(a, b, coins, k, clicked):
+    out, owner, sides = [], {}, (a, b)
+    for coin in coins:
+        for side in (coin, 1 - coin):
+            pick = next((x for x in sides[side] if x not in owner), None)
+            if pick is not None and len(out) < k:
+                out.append(pick)
+                owner[pick] = side
+    hits = [owner[c] for c in clicked if c in owner]
+    return [out, hits.count(0), hits.count(1)]
+> test(["x", "y", "z"], ["y", "w", "x"], [0, 1], 4, ["y", "w"]) :: Both clicks go to b
+> test(["x"], ["x"], [1], 2, ["x"]) :: The first to pick gets the credit
+--
+> test([], ["p", "q"], [0, 0, 1], 5, ["q", "z"])
+> test(["a", "b", "c", "d"], ["d", "c", "b", "a"], [1, 0], 3, ["a", "b", "c", "d"])
+? Remember for each item who brought it in. | Every coin is one round with two picks.
+! Giving both sides credit for an item both have ranked.
+# 10
+== Lab: Three speeds
+Some checks run at every change, some each night, some once in a quarter. You'll sort them by cost and value.
+```run You have ₹300 a day. Which checks go into which speed? Make the plan fit.
+checks = [("format and fields", 1, 0.0, 0.25), ("50 key questions, code checks", 40, 4, 0.35), ("400 questions with a judge", 900, 90, 0.20),
+          ("20 attacks", 60, 6, 0.10), ("100 answers read by people", 28_800, 2500, 0.10)]
+changes_a_day, plan = 12, {"every change": 0, "every night": 0, "every quarter": 0}
+print(f"{'check':32}{'seconds':>8}{'₹':>7}  finds")
+for name, seconds, cost, finds in checks:
+    speed = "every change" if seconds <= 60 else "every night" if seconds <= 3600 else "every quarter"
+    plan[speed] += cost * {"every change": changes_a_day, "every night": 1, "every quarter": 1 / 90}[speed]
+    print(f"{name:32}{seconds:8}{cost:7}  {finds:4.0%}  {speed}")
+print({k: round(v) for k, v in plan.items()}, "a day in all: ₹", round(sum(plan.values())))
+```
+1. A check at every change must be quick and never moody. Why?
+2. Who reads the report of the night, and what do they do with it?
+3. Write three numbers that the whole team should know by heart.
+> A plan nobody looks at is worse than no plan: it feels safe.
+== Questions
+? A “release gate” is…
+* A set of limits a version must pass before it goes out
+- A door
+- A meeting
+= Written down beforehand, or it bends when you're in a hurry.
+? One number for the board, ten for the team. Why?
+* The board needs direction, the team needs causes
+- Secrets
+- Boards can't count
+= But the one must be made of things the team can change.
+? The test set is a year old. What's likely?
+* Users now ask other things
+- It's better than ever
+- Nothing
+= Refresh a part of it each month, and keep a stable core.
+?? The team no longer believes the evaluation. What do you do?
++ Show where numbers and experience differ | differ, examples, experience, compare, users, show
++ Repair it together, and drop what misleads | repair, together, fix, remove, simplify, agree
+= I'd collect cases in which the number said “good” and users said “bad”, and go through them with the team. Then we repair it: wrong labels, a judge with habits, missing kinds of questions. And we drop numbers nobody uses.
+@ easy pn-gate | Green, Yellow, Red | release gates, limits
+Write `lights(numbers, limits)`: `limits` maps a name to `(red, green, larger_is_better)`. For a name where larger is better: `"red"` below `red`, `"green"` from `green` on, else `"yellow"`; otherwise `"red"` above `red`, `"green"` up to `green`. A number that's missing is `"red"`. Return a dictionary in the order of `limits`.
+def lights(numbers, limits):
+    out = {}
+    for name, (red, green, larger) in limits.items():
+        v = numbers.get(name)
+        if v is None:
+            out[name] = "red"
+        elif larger:
+            out[name] = "red" if v < red else "green" if v >= green else "yellow"
+        else:
+            out[name] = "red" if v > red else "green" if v <= green else "yellow"
+    return out
+> lights({"right": 0.86, "ms": 2500}, {"right": (0.8, 0.9, True), "ms": (2000, 1500, False)}) :: One in between, one too slow
+> lights({}, {"right": (0.8, 0.9, True)}) :: Not measured isn't fine
+--
+> lights({"a": 1, "b": 1}, {"a": (1, 1, True), "b": (1, 1, False)})
+> lights({"x": 0.79, "y": 7}, {"y": (9, 5, False), "x": (0.8, 0.9, True)})
+? Two directions, two sets of comparisons. | Exactly at a limit: read the text closely.
+! Leaving out numbers that are missing, so nobody notices the check didn't run.
+@ hard pn-plan | The Most Useful Checks for the Money | planning, budgets
+`checks` is a list of `(name, cost, set of failure kinds it finds)`; `kinds` maps a failure kind to its weight. Write `choose(checks, kinds, budget)`: the group of checks with a total cost of at most `budget` that covers the largest total weight (each kind counts once). Ties: lower cost, then the smaller number of checks, then the names in alphabetical order. Return `[sorted names, weight covered, cost]`. At most 12 checks.
+from itertools import combinations
+
+def choose(checks, kinds, budget):
+    best = None
+    for n in range(len(checks) + 1):
+        for group in combinations(sorted(checks, key=lambda c: c[0]), n):
+            cost = sum(c[1] for c in group)
+            if cost > budget:
+                continue
+            found = set().union(*(set(c[2]) for c in group))
+            weight = sum(kinds[k] for k in found)
+            key = (-weight, cost, n, [c[0] for c in group])
+            if best is None or key < best:
+                best = key
+    return [best[3], -best[0], best[1]]
+> choose([("judge", 90, ["wrong", "tone"]), ("code", 5, ["format"]), ("people", 200, ["wrong", "tone", "format"])], {"wrong": 5, "tone": 2, "format": 1}, 100) :: Two cheap ones cover as much as the dear one
+> choose([("a", 10, ["x"])], {"x": 1}, 5) :: Not enough money
+--
+> choose([("p", 3, ["x", "y"]), ("q", 2, ["y", "z"]), ("r", 2, ["x"])], {"x": 1, "y": 1, "z": 1}, 5)
+> choose([], {}, 0)
+? With twelve checks there are 4,096 groups: try them all. | A kind that two checks find counts only once.
+! Taking checks by weight for each rupee: overlaps then waste the budget.
 # 11
 == Lab: Four scores for one answer
 You'll score three RAG answers by hand-written rules, and learn to read the four numbers together.
