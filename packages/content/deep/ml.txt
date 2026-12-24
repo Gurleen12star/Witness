@@ -325,6 +325,9 @@ Which matters more? It depends on what a mistake costs.
 | Spam filter | Losing a real mail | Precision |
 | Loan fraud | Both cost money | Both, in rupees |
 
+### A small exam in both
+There are 10 bad apples among 100. Your machine puts 12 aside, and 8 of them really are bad. Recall: 8 of the 10 bad ones found, 80%. Precision: 8 of the 12 set aside were bad, 67%. Two bad ones go to the customers, four good ones to the pigs. Say it in apples first, and the words come by themselves.
+
 ? A spam filter throws away your job offer. Which kind of mistake is that?
 * A false alarm: precision suffers
 - A miss: recall suffers
@@ -708,6 +711,9 @@ A shop has 10,000 customers and no idea of their kinds. **Clustering** puts simi
 @ Centroid | The mean of the points in a cluster. | The middle of the group. | The “average customer” of group 2.
 
 The other big idea is **making things smaller**: 50 columns become 2 that keep most of the story, so you can draw them.
+
+### Do it by hand once
+Ages 12, 14, 15, 41, 45. Two flags, thrown on 12 and 14. Everyone walks to the nearest: 12 to the first; 14, 15, 41, 45 to the second. The flags move to the middle: 12 and 28.75. Walk again: now 14 and 15 go to the first. New middles: 13.7 and 43. Walk again: nobody changes. Done: children and their parents, and nobody told it that.
 
 ? Who tells k-means how many groups there are?
 * You do
@@ -1188,6 +1194,9 @@ Read further: Bishop, *Pattern Recognition and Machine Learning*, chapters 1, 4 
 
 @ Target | The quantity a model is trained to predict. | What exactly you want to know. | “Will this book be asked for more than twice next week?”
 
+### The same wish, three different models
+“Fewer students should fail.” If a tutor calls people in week 3, you need a list *in week 3*, made only from what's known by then. If you want to change the timetable, you need reasons and not names. If the college plans repeat exams, one number is enough: how many. One wish, three targets, three models. The action decides which.
+
 ? “Predict which students are weak.” What's the best next question?
 * What will you do with the list?
 - Which algorithm should we use?
@@ -1275,6 +1284,9 @@ Ten students guess a sweet jar's contents. The first says 400. The truth is 520,
 @ Learning rate | A factor that shrinks each new model's contribution. | How much you trust each helper. | 0.1: take a tenth of the advice, and ask more helpers.
 
 > For tables with rows and columns, this is what wins most competitions and runs in most banks.
+
+### Why small trees, and why a tenth?
+If the first student shouted a detailed answer, the others could only repair his peculiarities. So each says something simple, such as “large jar: 50 more”. And you take only a tenth of the advice, because each may be mistaken. Many small careful steps lead closer to the truth than a few bold ones. The price: you need hundreds of helpers. For a computer that's a second.
 
 ? What's the second tree trained on?
 * On what the first one got wrong

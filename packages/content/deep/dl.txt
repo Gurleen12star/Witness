@@ -380,6 +380,9 @@ Every training in the world, a phone's keyboard or GPT, is these five lines in a
 
 ! Swap steps 3 and 4 and it wipes the blame before it's used: nothing is learnt.
 
+### See it with real numbers
+Say the model is just `guess = w * x` with w = 2, and for x = 3 the truth is 9. The guess is 6, so it's 3 too low. Squared, the loss is 9. `backward()` works out that making w a little larger lowers the loss: the slope is −18. With a step of 0.01, `step()` changes w from 2 to 2.18. The next guess is 6.54: closer. Do it again some fifty times and w is 3.
+
 ? Which line changes the weights?
 * `optimizer.step()`
 - `loss.backward()`
@@ -1154,6 +1157,9 @@ Ravi -> Imran : friends
 
 ~ embeddings | Walk around the map of words | Neighbours mean something similar.
 
+### Guess someone's hobby
+You don't know what Meena likes. Her three friends play chess, chess and cricket. So you guess chess. Now look one step further: her friends' friends are nearly all in the chess club. You're surer. You've just done two rounds of message passing in your head: each round brings news from one step farther away.
+
 ? After three rounds of messages, how far does news travel?
 * Three steps along the connections
 - To all of them
@@ -1260,6 +1266,13 @@ model.fit(x_train, y_train, epochs=5, validation_split=0.1)
 ```
 
 @ Framework | A library that provides structure and building blocks for programs of a kind. | The workshop with all the tools.
+
+### What each line of the model means
+- `Dense(64)`: 64 neurons, each connected to everything before it.
+- `Dropout(0.2)`: in training, every fifth value is switched off at random.
+- `Dense(10, softmax)`: ten answers whose shares add up to 1, one for each digit.
+- `epochs=5`: go through all the data five times.
+- `validation_split=0.1`: keep a tenth aside to check honestly.
 
 > Learn one properly. The second takes a week, because the ideas are the same.
 
