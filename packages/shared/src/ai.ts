@@ -100,7 +100,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
   python_zero: {
     title: "Python From the First Line",
     blurb: "Never written code? Start here: what a program is, up to functions and small projects.",
-    hours: 31,
+    hours: 32,
     needs: [],
     tracks: ["data_science", "ai_ml"],
   },
@@ -124,7 +124,7 @@ export const AI_COURSES_INFO: Record<AiCourseId, AiCourseInfo> = {
     title: "Maths for Machine Learning",
     blurb:
       "Vectors, matrices, derivatives and gradients, felt through sliders before they're written down.",
-    hours: 24,
+    hours: 25,
     needs: ["python_ml"],
     tracks: ["data_science", "ai_ml"],
   },
