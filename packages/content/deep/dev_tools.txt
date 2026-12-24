@@ -291,7 +291,7 @@ exec("\n".join(both))                                                    # Ravi 
 print("the same line on both sides:", merge(["tax = 5"], ["tax = 12"], ["tax = 18"])[0])
 ```
 
-So: **merge queue**: test the result of merging, not only the branch.
+Git saw no conflict, and yet Ravi's box lies on its side. So use a **merge queue**: test the result of merging, not only the branch.
 
 | Practice | Evidence and reason |
 | Small pull requests (< ~200 lines) | Reviewers find clearly less above that |

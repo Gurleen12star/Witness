@@ -1,6 +1,8 @@
 import type { SimCard, SimRoleId, SimRound, Task, TaskPrivate } from "@witness/shared";
 import { agentLabRounds } from "./agent-rounds.private.js";
 import { moreAgentLabRounds } from "./agent-rounds-more.private.js";
+import { officeAgentRounds } from "./agent-rounds-office.private.js";
+import { teamAgentRounds } from "./agent-rounds-teams.private.js";
 import { agentRounds } from "./agents.private.js";
 import { moreAgentRounds } from "./agents-more.private.js";
 import { mlEngineerRounds } from "./ml-engineer.private.js";
@@ -29,6 +31,8 @@ import type { BuiltRound } from "./kit.js";
 export const SIM_BUILT: BuiltRound[] = [
   ...agentLabRounds,
   ...moreAgentLabRounds,
+  ...officeAgentRounds,
+  ...teamAgentRounds,
   ...aiEngineerRounds,
   ...agentRounds,
   ...moreAgentRounds,

@@ -106,6 +106,74 @@ export const SIM_CARDS: SimCard[] = [
     "agent": true
   },
   {
+    "id": "sim-agent-mailroom",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Mailroom Agent That Pays Invoices",
+    "company": "Sahyadri Foods",
+    "hook": "195 invoice mails, 40 vendors and one bank account. Pay what's right, stop what isn't.",
+    "skills": [
+      "information extraction",
+      "checks in code",
+      "idempotency",
+      "prompt injection"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-router",
+    "role": "ai_engineer",
+    "difficulty": "hard",
+    "minutes": 75,
+    "title": "The Right Model for Each Question",
+    "company": "Pathshala Plus",
+    "hook": "500 requests, three models, one budget. Give each question what it needs and no more.",
+    "skills": [
+      "model routing",
+      "LLM settings",
+      "cost control",
+      "fallbacks"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-clinic-line",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "The Phone Agent That Never Double-Books",
+    "company": "Arogya Clinics",
+    "hook": "Talks over several turns, 576 slots, two patients for one of them, and an emergency in between.",
+    "skills": [
+      "dialogue state",
+      "concurrency",
+      "confirmation",
+      "safety"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
+    "id": "sim-agent-supervisor",
+    "role": "agent_developer",
+    "difficulty": "hard",
+    "minutes": 90,
+    "title": "One Supervisor, Five Kinds of Workers",
+    "company": "Nagar Insights",
+    "hook": "104 jobs that need each other, workers that fail, a token budget, and a clock.",
+    "skills": [
+      "multi-agent systems",
+      "graphs",
+      "retries",
+      "budgets"
+    ],
+    "code": true,
+    "agent": true
+  },
+  {
     "id": "sim-help-desk-answers",
     "role": "ai_engineer",
     "difficulty": "easy",
