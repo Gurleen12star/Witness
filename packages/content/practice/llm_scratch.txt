@@ -152,3 +152,108 @@ def loops(tokens, n):
 > loops([1, 2, 3], 3)
 ? List all runs, then ask how many different ones there are. | There are `len(tokens) - n + 1` runs.
 ! Counting repeated single words. “the” comes back in every good text.
+# 1
+@ easy lz2-bigram-loss | How Surprised by This Name? | language models
+Write `surprise(names, word)`: count pairs of letters in `names`, with `.` before and after each name. The chance of b after a is (count(ab) + 1)/(count(a…) + V), where V is the number of different signs, `.` included. Return the mean of −ln(chance) over the pairs of `word` (also with dots), rounded to 3 places. Letters that never occurred count as 0 like any other pair.
+def surprise(names, word):
+    import math
+    pairs, after, signs = {}, {}, {"."}
+    for n in names:
+        signs |= set(n)
+        for a, b in zip("." + n, n + "."):
+            pairs[a, b] = pairs.get((a, b), 0) + 1
+            after[a] = after.get(a, 0) + 1
+    chance = lambda a, b: (pairs.get((a, b), 0) + 1) / (after.get(a, 0) + len(signs))
+    w = list(zip("." + word, word + "."))
+    return round(sum(-math.log(chance(a, b)) for a, b in w) / len(w), 3)
+> surprise(["asha", "usha", "nisha"], "asha") :: Sounds familiar
+> surprise(["asha", "usha", "nisha"], "xqz") :: Doesn't
+--
+> surprise([], "")
+> surprise(["aa"], "aaa")
+? `zip("." + n, n + ".")` gives all pairs with their borders. | Adding 1 keeps every chance above 0.
+! ln(0) for a pair that was never seen.
+# 3
+@ medium lz2-bpe-decode | Back From Pieces to Text | tokenizers
+`merges` is a list of pairs `[a, b]` of token numbers; the i-th one makes token 256 + i. Tokens below 256 are bytes. Write `text(tokens, merges)`: turn tokens back into text (UTF-8); broken bytes become `�`.
+def text(tokens, merges):
+    table = {i: bytes([i]) for i in range(256)}
+    for i, (a, b) in enumerate(merges):
+        table[256 + i] = table[a] + table[b]
+    return b"".join(table[t] for t in tokens).decode("utf-8", errors="replace")
+> text([256, 257], [[104, 105], [32, 256]]) :: A merge built on a merge
+> text([224, 164], []) :: Cut off in the middle of a letter
+--
+> text([], [])
+> text([224, 164, 168], [])
+? Build the table once, in the order in which the merges were learnt. | Join all bytes *before* you decode.
+! Decoding token by token: letters of several bytes break.
+# 6
+@ medium lz2-clip | One Step, Not Too Large | training
+Write `step(weights, slopes, rate, most, decay)`: if the length of all slopes together is above `most`, scale them down to that length. Then each weight becomes w − rate·slope − rate·decay·w. Return `[new weights rounded to 4 places, length before clipping rounded to 3 places]`.
+def step(weights, slopes, rate, most, decay):
+    size = sum(g * g for g in slopes) ** 0.5
+    f = most / size if size > most else 1.0
+    return [[round(w - rate * g * f - rate * decay * w, 4) for w, g in zip(weights, slopes)], round(size, 3)]
+> step([1.0, 1.0], [30, 40], 0.1, 5, 0) :: Scaled down to length 5
+> step([2.0], [0.5], 0.1, 1, 0.1) :: Short enough; a bit of decay
+--
+> step([], [], 0.1, 1, 0)
+> step([0.0, -1.0], [0, 0], 0.5, 1, 0.2)
+? One length for all slopes together, so the direction stays. | The decay isn't part of the clipping.
+! Cutting each slope on its own: that changes the direction.
+# 7
+@ medium lz2-minp | Cut by the Best One | sampling
+Write `keep(scores, heat, share)`: divide the scores by `heat`, make chances with softmax, keep the tokens whose chance is at least `share` times the highest one, and scale the rest to 1. Return `[token, chance rounded to 3 places]` in the order of the tokens.
+def keep(scores, heat, share):
+    import math
+    top = max(scores)
+    e = [math.exp((s - top) / heat) for s in scores]
+    kept = [(i, v) for i, v in enumerate(e) if v >= share]
+    total = sum(v for _, v in kept)
+    return [[i, round(v / total, 3)] for i, v in kept]
+> keep([5, 4, 0], 1.0, 0.1) :: The third is out
+> keep([5, 4, 0], 5.0, 0.1) :: With more heat it's back in
+--
+> keep([1, 1], 1, 1)
+> keep([3], 0.5, 0.9)
+> keep([1000, 999, 990], 1, 0.05)
+? After subtracting the highest score the best one has exactly 1. | So you needn't divide before you compare.
+! Computing e to the power of 1000.
+# 7
+@ hard lz2-spec | Guess Ahead, Check, Keep | speculative decoding
+Write `verify(draft, small, large, luck)`: `draft` are guessed tokens; `small[i]` and `large[i]` the chances of both models at place i (large has one more place at the end). Token t at place i is kept if luck[i] < large[i][t]/small[i][t]. At the first refusal take the token with the highest max(0, large − small) at that place and stop. If all are kept, add the likeliest token of the extra place. Return the resulting tokens. Ties go to the lower token.
+def verify(draft, small, large, luck):
+    out = []
+    for i, t in enumerate(draft):
+        if luck[i] < large[i][t] / small[i][t]:
+            out.append(t)
+            continue
+        rest = [max(0, a - b) for a, b in zip(large[i], small[i])]
+        return out + [rest.index(max(rest))]
+    return out + [large[len(draft)].index(max(large[len(draft)]))]
+> verify([0, 1], [[0.9, 0.1], [0.5, 0.5]], [[0.6, 0.4], [0.9, 0.1], [0.2, 0.8]], [0.1, 0.9]) :: The second guess is refused
+> verify([1], [[0.5, 0.5]], [[0.4, 0.6], [0.7, 0.3]], [0.99]) :: Kept, and one for free
+--
+> verify([], [], [[0.1, 0.9]], [])
+> verify([0], [[1.0, 0.0]], [[0.3, 0.7], [1, 0]], [0.3])
+? Every round gives at least one token. | What the large model likes *more* than the small one is what's left to choose from.
+! After a refusal going on with the next guess: it was made for another beginning.
+# 10
+@ medium lz2-q-blocks | A Scale for Each Block | quantisation
+Write `squash(values, block, bits)`: cut the list into blocks; in each, scale = largest absolute value/(2^(bits − 1) − 1), or 1 if that's 0; store round(v/scale), and turn it back by multiplying. Return `[the values turned back, rounded to 3 places; largest error rounded to 3 places]`.
+def squash(values, block, bits):
+    out, top = [], 2 ** (bits - 1) - 1
+    for i in range(0, len(values), block):
+        part = values[i : i + block]
+        scale = max(map(abs, part)) / top or 1
+        out += [round(v / scale) * scale for v in part]
+    worst = max((abs(a - b) for a, b in zip(values, out)), default=0.0)
+    return [[round(v, 3) + 0.0 for v in out], round(worst, 3)]
+> squash([0.1, -0.2, 0.3, 9.0], 4, 4) :: One giant spoils it for all
+> squash([0.1, -0.2, 0.3, 9.0], 3, 4) :: Now only in his own block
+--
+> squash([], 2, 8)
+> squash([0, 0, 1], 2, 2)
+? Each block has a scale of its own. | More blocks: less error, a few bytes more.
+! One scale for everything.

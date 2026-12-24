@@ -156,3 +156,111 @@ def typos(a, b):
 > typos("abcd", "badc")
 ? Fill a table: how far is each beginning of a from each beginning of b? | The swap looks two steps back in both.
 ! Comparing letter by letter: one missing letter at the start makes all the rest look wrong.
+# 1
+@ medium nz2-phrases | Which Words Belong Together? | collocations
+Write `phrases(words, least)`: for neighbours a b that occur at least `least` times, score = count(ab)·N / (count(a)·count(b)), with N the number of words. Return `[["a b", score rounded to 2 places], …]`, the highest first, then by text.
+def phrases(words, least):
+    from collections import Counter
+    one, two, n = Counter(words), Counter(zip(words, words[1:])), len(words)
+    out = [[f"{a} {b}", round(c * n / (one[a] * one[b]), 2)] for (a, b), c in two.items() if c >= least]
+    return sorted(out, key=lambda r: (-r[1], r[0]))
+> phrases("new delhi is new to me but new delhi is old".split(), 2) :: “new delhi” and “delhi is”
+> phrases([], 1) :: Nothing
+--
+> phrases("a b a b a b".split(), 1)
+> phrases("the tea the tea is hot".split(), 2)
+? How often do they meet, against how often they'd meet by chance? | `zip(words, words[1:])` gives the neighbours.
+! Sorting by the plain count: “of the” would win in every text.
+# 3
+@ medium nz2-analogy | King Minus Man Plus Woman | embeddings
+Write `analogy(vectors, a, b, c)`: a is to b as c is to …? Take b − a + c and return the word with the highest cosine to it, leaving out a, b and c. Ties go to the first in the alphabet; if no word is left return `"nobody"`.
+def analogy(vectors, a, b, c):
+    goal = [y - x + z for x, y, z in zip(vectors[a], vectors[b], vectors[c])]
+    size = lambda v: sum(x * x for x in v) ** 0.5
+    def near(w):
+        v = vectors[w]
+        s = size(v) * size(goal)
+        return round(sum(x * y for x, y in zip(v, goal)) / s, 9) if s else -1
+    rest = sorted(w for w in vectors if w not in (a, b, c))
+    return max(rest, key=near) if rest else "nobody"
+> analogy({"man": [1, 0], "king": [1, 1], "woman": [-1, 0], "queen": [-1, 1], "tea": [0, -1]}, "man", "king", "woman") :: The famous one
+> analogy({"a": [1], "b": [2], "c": [3]}, "a", "b", "c") :: Nobody left
+--
+> analogy({"paris": [2, 1], "france": [2, 0], "delhi": [5, 1], "india": [5, 0], "goa": [4, 0]}, "france", "paris", "india")
+> analogy({"x": [0, 0], "y": [0, 0], "z": [1, 1], "p": [1, 1], "q": [2, 2]}, "x", "y", "z")
+? Work out the goal first, then look for the nearest. | The three words of the question don't count.
+! Letting b win: it's nearly always the nearest.
+# 5
+@ medium nz2-spans | Are the Tags Legal? | named entities
+Write `legal(tags)`: tags are `"O"`, `"B-X"` or `"I-X"`. An `I-X` may only follow `B-X` or `I-X` of the same kind. Return the positions of illegal tags.
+def legal(tags):
+    bad, before = [], "O"
+    for i, tag in enumerate(tags):
+        if tag.startswith("I-") and before[2:] != tag[2:]:
+            bad.append(i)
+        before = tag
+    return bad
+> legal(["B-PER", "I-PER", "O", "I-LOC"]) :: A place without a beginning
+> legal(["B-PER", "I-LOC"]) :: The kind changes in the middle
+--
+> legal([])
+> legal(["I-X", "I-X", "O", "B-X"])
+> legal(["O", "O"])
+? Only the tag before it matters. | `"O"[2:]` is an empty text.
+! Accepting any I after any B.
+# 7
+@ hard nz2-wordpiece | The Longest Piece First | tokenizers
+Write `pieces(word, vocab)` as BERT does: from the left take the longest piece in `vocab`; pieces inside the word are written with `##` in front. If at some point nothing fits, the whole word becomes `["[UNK]"]`.
+def pieces(word, vocab):
+    out, at = [], 0
+    while at < len(word):
+        for end in range(len(word), at, -1):
+            piece = ("##" if at else "") + word[at:end]
+            if piece in vocab:
+                out.append(piece)
+                at = end
+                break
+        else:
+            return ["[UNK]"]
+    return out
+> pieces("unhappy", ["un", "##happy", "##hap", "##py"]) :: The longest one wins
+> pieces("tea", ["te"]) :: The rest doesn't fit
+--
+> pieces("", ["a"])
+> pieces("aaaa", ["a", "aa", "##aaa", "##a"])
+> pieces("played", ["play", "##ed", "played"])
+? Try the longest end first and shorten it. | `for … else` runs the else if nothing was found.
+! Giving back the pieces found so far with `[UNK]` behind them.
+# 9
+@ medium nz2-checklist | Does the Name Change the Mood? | robustness, testing
+Write `shaky(judge, sentences, names)`: each sentence has `{}` for a name. `judge(text)` returns a label. Return the sentences (with `{}`) for which the label isn't the same for all names, and the share of them rounded to 2 places (0.0 without sentences).
+def shaky(judge, sentences, names):
+    bad = [s for s in sentences if len({judge(s.replace("{}", n)) for n in names}) > 1]
+    return [bad, round(len(bad) / len(sentences), 2) if sentences else 0.0]
+> shaky(lambda t: "bad" if "Ravi" in t and "late" in t else "good", ["{} is late", "{} is here"], ["Asha", "Ravi"]) :: Unfair to Ravi
+> shaky(lambda t: "good", [], ["A"]) :: Nothing to test
+--
+> shaky(lambda t: len(t) > 8, ["{} smiles", "{} sings loudly"], ["Al", "Bo"])
+> shaky(lambda t: len(t) > 8, ["{} sits"], ["Al", "Alexander"])
+? A set of labels has one element if all agree. | You need no right answers for this test.
+! Testing with a single name.
+# 8
+@ medium nz2-translit | One Word, Many Spellings | hinglish, normalising
+Write `key(word)` so that spellings of one Hindi word in Latin letters get the same key: small letters; then replace `aa`→`a`, `ee`→`i`, `oo`→`u`, `ph`→`f`, `v`→`w`, in this order; then double letters become one; at last take off an `h` or `n` at the end if at least 2 letters stay.
+def key(word):
+    w = word.lower()
+    for a, b in (("aa", "a"), ("ee", "i"), ("oo", "u"), ("ph", "f"), ("v", "w")):
+        w = w.replace(a, b)
+    out = ""
+    for c in w:
+        if not out.endswith(c):
+            out += c
+    return out[:-1] if out[-1:] in ("h", "n") and len(out) > 2 else out
+> [key(w) for w in ("nahi", "nahin", "naheen", "Nahi")] :: Four spellings of “no”
+> key("on") :: Too short to cut
+--
+> key("")
+> [key(w) for w in ("Vyapar", "wyapaar", "phool", "fool", "phul")]
+> key("hah")
+? Work through the replacements one by one. | Compare each letter with the last one kept.
+! Making the key too rough: “kam” (little) and “kaam” (work) already become one.

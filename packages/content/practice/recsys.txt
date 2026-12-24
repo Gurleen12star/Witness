@@ -101,3 +101,102 @@ def next_item(stats):
 > next_item({"a": [1000, 500], "b": [1000, 100]})
 ? The second part is large for items shown rarely. | The more often shown, the less it needs that bonus.
 ! Always showing the best so far. A good item with bad luck at the start is never seen again.
+# 1
+@ easy rz2-seen | Don't Show It Again | filtering
+Write `show(ranked, seen, blocked, k)`: from the ranked list leave out what was seen or blocked and doubles; return the first `k`.
+def show(ranked, seen, blocked, k):
+    out, gone = [], set(seen) | set(blocked)
+    for item in ranked:
+        if item not in gone and len(out) < k:
+            out.append(item)
+            gone.add(item)
+    return out
+> show(["a", "b", "a", "c", "d"], ["b"], [], 2) :: Seen and double
+> show(["a"], [], ["a"], 5) :: Blocked
+--
+> show([], ["x"], ["y"], 3)
+> show(["p", "q", "r"], [], [], 0)
+? One set holds everything that mustn't come. | Add what you show to it, and doubles disappear by themselves.
+! Cutting to k first and filtering afterwards: the list gets too short.
+# 2
+@ medium rz2-decay | Yesterday's Clicks Count Half | popularity
+Write `trending(clicks, now, half_life, k)`: clicks are `[item, time]`. Each counts 0.5^((now − time)/half_life). Return the k best as `[item, score rounded to 3 places]`, ties by name.
+def trending(clicks, now, half_life, k):
+    score = {}
+    for item, at in clicks:
+        score[item] = score.get(item, 0) + 0.5 ** ((now - at) / half_life)
+    rows = [[i, round(s, 3)] for i, s in score.items()]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))[:k]
+> trending([["old", 0], ["old", 0], ["old", 0], ["new", 10], ["new", 9]], 10, 2, 2) :: Two fresh ones beat three old ones
+> trending([], 5, 1, 3) :: No clicks
+--
+> trending([["b", 0], ["a", 0]], 0, 1, 1)
+> trending([["x", 0], ["x", 4], ["y", 8]], 8, 4, 5)
+? After one half-life a click counts a half, after two a quarter. | Add up for each item.
+! Counting since the beginning: last year's hit would never go down.
+# 3
+@ medium rz2-shrink | Two Friends Aren't Proof | similarity
+Write `alike(a, b, beta)`: a and b are sets of users who liked two items (given as lists). Return cosine = |a ∩ b|/√(|a|·|b|) times the trust n/(n + beta), where n = |a ∩ b|; rounded to 3 places, 0.0 if there's nothing in common.
+def alike(a, b, beta):
+    a, b = set(a), set(b)
+    n = len(a & b)
+    return round(n / (len(a) * len(b)) ** 0.5 * n / (n + beta), 3) if n else 0.0
+> alike([1], [1], 10) :: Equal, but only one user
+> alike(range(100), range(100), 10) :: Equal, and well proven
+--
+> alike([], [1], 5)
+> alike([1, 2, 3], [2, 3, 4, 5], 0)
+? The second factor grows towards 1 with more users in common. | Without anything in common there's nothing to divide.
+! Believing a similarity of 1 that comes from a single person.
+# 5
+@ hard rz2-ndcg-ties | How Good Is the Order? | evaluation
+Write `ndcg(shown, worth, k)`: `worth` is a dictionary from item to how good it is (0 if missing). DCG = Σ (2^worth − 1)/log₂(place + 1) over the first k; divide by the DCG of the best possible order. Return it rounded to 3 places, 0.0 if nothing is worth anything. An item shown twice counts only the first time.
+def ndcg(shown, worth, k):
+    from math import log2
+    seen, gains = set(), []
+    for item in shown[:k]:
+        gains.append(0 if item in seen else worth.get(item, 0))
+        seen.add(item)
+    dcg = lambda g: sum((2**x - 1) / log2(i + 2) for i, x in enumerate(g))
+    best = dcg(sorted(worth.values(), reverse=True)[:k])
+    return round(dcg(gains) / best, 3) if best else 0.0
+> ndcg(["a", "b", "c"], {"a": 3, "c": 1}, 3) :: The best is on top
+> ndcg(["a", "a"], {"a": 1, "b": 1}, 2) :: A double brings nothing
+--
+> ndcg([], {"a": 1}, 5)
+> ndcg(["x"], {}, 5)
+> ndcg(["b", "a"], {"a": 2, "b": 1, "c": 3}, 2)
+? Place 1 is divided by log₂ 2 = 1. | The best order uses all items, also those you didn't show.
+! Sorting only what was shown for the best order: a missing great item would go unnoticed.
+# 6
+@ medium rz2-skip | From Watching to Liking | implicit feedback
+Each view is `[item, seconds watched, length]`. Write `likes(views)`: a share of at least 0.8 counts +2, at least 0.5 counts +1, below 0.1 counts −1, everything else 0; the item's score is the sum, but at most 5 and at least −3. Return a dictionary of the items whose score isn't 0.
+def likes(views):
+    out = {}
+    for item, seconds, length in views:
+        share = seconds / length
+        out[item] = out.get(item, 0) + (2 if share >= 0.8 else 1 if share >= 0.5 else -1 if share < 0.1 else 0)
+    return {i: min(5, max(-3, s)) for i, s in out.items() if s}
+> likes([["a", 100, 100], ["a", 60, 100], ["b", 2, 100]]) :: Liked and skipped
+> likes([["a", 30, 100]]) :: Says nothing
+--
+> likes([["kids", 9, 10]] * 6)
+> likes([["x", 1, 100]] * 4 + [["y", 200, 100]])
+? Shares, not seconds: a short film can't be watched for an hour. | Cut at the very end.
+! Cutting after each view: then the order would matter.
+# 8
+@ medium rz2-thompson | Draw, Then Show | exploration
+Write `choose(stats, draws)`: `stats` is a dictionary from item to `[clicks, shows]`. `draws` is a list of random numbers from a normal distribution, one for each item in alphabetical order. The value of an item is m + z·√(m(1 − m)/(n + 3)), with n = shows and m = (clicks + 1)/(shows + 2). Return the item with the highest value.
+def choose(stats, draws):
+    def value(item, z):
+        clicks, shows = stats[item]
+        m = (clicks + 1) / (shows + 2)
+        return m + z * (m * (1 - m) / (shows + 3)) ** 0.5
+    return max(zip(sorted(stats), draws), key=lambda p: value(*p))[0]
+> choose({"known": [300, 1000], "new": [0, 0]}, [0, 0]) :: Without chance the new one is worth a half
+> choose({"known": [300, 1000], "new": [0, 0]}, [0, -1.5]) :: Bad luck for the new one
+--
+> choose({"a": [5, 10]}, [2])
+> choose({"a": [50, 100], "b": [5, 10], "c": [1, 10]}, [0, 1, 1])
+? The fewer shows, the wider the spread. | The numbers of `draws` belong to the *sorted* names.
+! Taking the plain mean: an item that began badly never gets a second chance.

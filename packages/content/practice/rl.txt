@@ -109,3 +109,112 @@ def price(old, new, reward, beta):
 > price([-1.0, -1.0], [-4.0, -1.0], 0.0, 0.1)
 ? The sum says how much likelier the new model finds its answer. | A large beta keeps it near the old one.
 ! Leaving this out: the model finds odd texts that the reward loves and people hate.
+# 1
+@ easy uz2-episode | Play One Round | environments
+Write `play(world, plan, start, limit)`: `world` is a dictionary from `(state, action)` to `[next state, reward]`, `plan` one from state to action. Play until a state has no plan or `limit` steps are done. Return `[last state, sum of rewards, steps]`.
+def play(world, plan, start, limit):
+    state, total, steps = start, 0, 0
+    while state in plan and steps < limit:
+        state, reward = world[(state, plan[state])]
+        total += reward
+        steps += 1
+    return [state, total, steps]
+> play({("a", "go"): ["b", 1], ("b", "go"): ["end", 5]}, {"a": "go", "b": "go"}, "a", 10) :: Reaches the end
+> play({("a", "stay"): ["a", 1]}, {"a": "stay"}, "a", 3) :: Goes round until the limit
+--
+> play({}, {}, "x", 5)
+> play({(1, "r"): [2, -1], (2, "r"): [1, -1]}, {1: "r", 2: "r"}, 1, 5)
+? A state without a plan is the end. | Two reasons to stop, so two conditions.
+! Forgetting the limit: some plans walk in circles for ever.
+# 2
+@ medium uz2-ucb | The Benefit of the Doubt | bandits
+Write `next_arm(wins, tries, c)`: first any arm that was never tried (the lowest number). Otherwise the one with the highest wins/tries + c·√(ln(all tries)/tries), the lowest number on ties.
+def next_arm(wins, tries, c):
+    import math
+    if 0 in tries:
+        return tries.index(0)
+    total = sum(tries)
+    score = [w / n + c * math.sqrt(math.log(total) / n) for w, n in zip(wins, tries)]
+    return score.index(max(score))
+> next_arm([5, 3], [10, 0], 1) :: Never tried
+> next_arm([60, 5], [100, 10], 1) :: Seldom tried, might be better
+--
+> next_arm([60, 5], [100, 10], 0)
+> next_arm([1, 1], [1, 1], 2)
+? Mean plus a bonus that gets smaller with each try. | `c = 0` means: no curiosity.
+! Dividing by zero for an arm that nobody has pulled.
+# 4
+@ medium uz2-vi-grid | How Far to the Exit? | planning
+`grid` holds texts: `.` free, `#` wall, `G` goal. Write `steps(grid)`: a table with the smallest number of steps to a goal for each free square (up, down, left, right), 0 for a goal, −1 for walls and squares without a way.
+def steps(grid):
+    h, w = len(grid), len(grid[0])
+    out = [[-1] * w for _ in range(h)]
+    wave = [(r, c) for r in range(h) for c in range(w) if grid[r][c] == "G"]
+    far = 0
+    while wave:
+        later = []
+        for r, c in wave:
+            if 0 <= r < h and 0 <= c < w and grid[r][c] != "#" and out[r][c] < 0:
+                out[r][c] = far
+                later += [(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)]
+        wave, far = later, far + 1
+    return out
+> steps(["..G", ".#.", "..."]) :: Around the wall
+> steps(["G#."]) :: Shut in
+--
+> steps(["..."])
+> steps(["G....G"])
+? Begin at the goals and spread out like water. | A square that has a number already was reached sooner.
+! Searching from every square anew: it works, and takes far longer.
+# 5
+@ medium uz2-double-q | Two Books Against Wishful Thinking | q-learning
+Write `learn(a, b, state, action, reward, after, rate, gamma)`: a and b are Q-tables, dictionaries from state to a dictionary of action values. Update table a only: the best action in state `after` is chosen by a (first in the alphabet on ties) and *valued* by b. A state that isn't in a is an end and worth 0. Return the new value rounded to 4 places.
+def learn(a, b, state, action, reward, after, rate, gamma):
+    future = 0.0
+    if a.get(after):
+        best = min(a[after], key=lambda x: (-a[after][x], x))
+        future = b[after][best]
+    old = a[state][action]
+    return round(old + rate * (reward + gamma * future - old), 4)
+> learn({"s": {"go": 0}, "t": {"l": 9, "r": 1}}, {"s": {"go": 0}, "t": {"l": 2, "r": 5}}, "s", "go", 1, "t", 0.5, 0.9) :: a says left, b says what it's worth
+> learn({"s": {"go": 4}}, {"s": {"go": 4}}, "s", "go", 10, "end", 0.5, 0.9) :: The end
+--
+> learn({"s": {"x": 1}, "t": {"b": 0, "a": 0}}, {"s": {"x": 1}, "t": {"b": 7, "a": 3}}, "s", "x", 0, "t", 1, 1)
+> learn({"s": {"x": 2}}, {"s": {"x": 0}}, "s", "x", -1, "s", 0.1, 0.5)
+? One table chooses, the other one says what it's worth. | Luck in one table rarely repeats itself in the other.
+! Choosing and valuing with the same table: the luckiest guess always wins.
+# 7
+@ medium uz2-returns | Praise Only What Comes After | policy gradients
+Write `praise(rewards, gamma)`: for each step the discounted sum of the rewards from there on, then subtract the mean and divide by the (population) spread; if the spread is below 1e-9, return zeros. Round to 3 places.
+def praise(rewards, gamma):
+    g, total = [], 0.0
+    for r in reversed(rewards):
+        total = r + gamma * total
+        g.append(total)
+    g.reverse()
+    if not g:
+        return []
+    m = sum(g) / len(g)
+    s = (sum((x - m) ** 2 for x in g) / len(g)) ** 0.5
+    return [round((x - m) / s, 3) if s > 1e-9 else 0.0 for x in g]
+> praise([0, 0, 10], 0.9) :: Late steps are praised most
+> praise([1], 0.5) :: Only one step
+--
+> praise([], 1)
+> praise([1, 1, 1, 1], 1)
+> praise([5, 0, 0], 0)
+? Go backwards through the rewards. | “Better or worse than usual” is what teaches.
+! Praising a step for rewards that came before it.
+# 9
+@ medium uz2-difficulty | Questions That Still Teach | rl for language models
+Write `batch(solved, tries, size)`: `solved` is a dictionary from question to how many of `tries` attempts were right. Questions that were never or always solved teach nothing. Sort the others by how close their share is to 0.5, then by name, and return at most `size` names.
+def batch(solved, tries, size):
+    useful = [q for q, n in solved.items() if 0 < n < tries]
+    return sorted(useful, key=lambda q: (abs(solved[q] / tries - 0.5), q))[:size]
+> batch({"easy": 8, "middle": 4, "hard": 1, "hopeless": 0}, 8, 2) :: Neither too easy nor too hard
+> batch({"a": 0}, 4, 3) :: Nothing to learn from
+--
+> batch({}, 4, 3)
+> batch({"b": 3, "a": 5, "c": 7}, 8, 5)
+? If all attempts get the same points, there's no “better than the others”. | The signal is largest at one half.
+! Taking the hardest questions first.

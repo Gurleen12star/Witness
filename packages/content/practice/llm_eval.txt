@@ -218,3 +218,50 @@ def decide(a, n, b, m, worst):
 > decide(100, 10000, 115, 10000, 0.002)
 ? Write down d and e first, then the three questions in order. | “Not surely worse” isn't yet “surely good”.
 ! Going on because the difference isn't significant. With 50 requests nothing is.
+# 2
+@ medium wz2-coverage | What Does the Exam Leave Out? | test sets
+Write `holes(cases, wanted)`: each case is a dictionary such as `{"language": "hi", "topic": "refund"}`; `wanted` maps each property to its values. Return all combinations (as lists in the order of `wanted`) that no case has, in the order in which nested loops give them.
+def holes(cases, wanted):
+    from itertools import product
+    have = {tuple(c.get(k) for k in wanted) for c in cases}
+    return [list(p) for p in product(*wanted.values()) if p not in have]
+> holes([{"language": "hi", "topic": "refund"}, {"language": "en", "topic": "refund"}], {"language": ["hi", "en"], "topic": ["refund", "login"]}) :: Nobody asked about login
+> holes([], {"a": [1]}) :: Everything is missing
+--
+> holes([{"a": 1, "b": 9}], {"a": [1]})
+> holes([{"x": 1}], {"x": [1, 2], "y": ["p"]})
+? `product(*wanted.values())` gives all combinations. | A set makes “have we got that?” quick.
+! Counting cases for each property alone: all could be there, and still a combination is missing.
+# 6
+@ medium wz2-pass-k | Once, or Every Time? | agents, reliability
+Write `reliable(runs, k)`: `runs` maps a task to a list of True/False. For each task let c be the number of successes among n runs. The chance that k runs chosen without putting back are all right is C(c, k)/C(n, k); that at least one is right: 1 − C(n − c, k)/C(n, k). Return both means over the tasks with at least k runs, rounded to 3 places (`[0.0, 0.0]` without such tasks).
+def reliable(runs, k):
+    from math import comb
+    rows = [(sum(r), len(r)) for r in runs.values() if len(r) >= k]
+    if not rows:
+        return [0.0, 0.0]
+    every = sum(comb(c, k) / comb(n, k) for c, n in rows) / len(rows)
+    once = sum(1 - comb(n - c, k) / comb(n, k) for c, n in rows) / len(rows)
+    return [round(every, 3), round(once, 3)]
+> reliable({"book": [True, True, False, True], "pay": [True] * 4}, 2) :: Good, but not every time
+> reliable({"a": [True]}, 3) :: Too few runs
+--
+> reliable({"a": [False, False], "b": [True, True]}, 2)
+> reliable({"a": [True, False, False, False]}, 3)
+? Count the ways to choose k good ones among all ways to choose k. | Customers feel the first number, demos show the second.
+! Calling an agent reliable that was right once in five tries.
+# 8
+@ medium wz2-pareto | Which Models Are Worth Keeping? | cost, latency
+Each model is `[name, quality, cost, seconds]`. Write `worth(models)`: leave out each one that another beats or equals in all three respects and beats in at least one (more quality, less cost, fewer seconds). Return the names left, in the old order.
+def worth(models):
+    def better(a, b):
+        x, y = (a[1], -a[2], -a[3]), (b[1], -b[2], -b[3])
+        return all(p >= q for p, q in zip(x, y)) and x != y
+    return [m[0] for m in models if not any(better(o, m) for o in models)]
+> worth([["small", 80, 1, 1], ["old", 78, 5, 3], ["large", 92, 20, 6]]) :: Nobody needs the old one
+> worth([["a", 1, 1, 1], ["b", 1, 1, 1]]) :: Equal ones both stay
+--
+> worth([])
+> worth([["x", 90, 3, 9], ["y", 90, 3, 8], ["z", 95, 9, 1]])
+? Turn “less is better” round with a minus. | Two that are equal don't beat each other.
+! Mixing everything into one number before you know what matters.

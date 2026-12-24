@@ -129,3 +129,114 @@ def go_back(log):
 > go_back([["v1", "deploy"], ["v1", "healthy"], ["v2", "deploy"], ["v2", "healthy"], ["v1", "deploy"], ["v1", "broken"]])
 ? Keep the last known state of each version. | Deploying a version again moves it to the end.
 ! Going back to the version just before, which was broken as well.
+# 2
+@ easy oz2-manifest | A Fingerprint for a Folder | versions, hashing
+Write `fingerprint(files)`: `files` is a dictionary from name to text. Sort the names, join `name + "\0" + text + "\0"` for all of them and return the first 12 signs of the SHA-256 of that (UTF-8).
+def fingerprint(files):
+    import hashlib
+    whole = "".join(f"{n}\0{files[n]}\0" for n in sorted(files))
+    return hashlib.sha256(whole.encode()).hexdigest()[:12]
+> fingerprint({"b.csv": "1", "a.csv": "2"}) == fingerprint({"a.csv": "2", "b.csv": "1"}) :: The order doesn't matter
+> fingerprint({"a": "bc"}) == fingerprint({"ab": "c"}) :: The border does
+--
+> fingerprint({})
+> fingerprint({"train.csv": "x,y\n1,2"})
+? Sort first, so that the same folder always gives the same text. | The sign between keeps name and content apart.
+! Gluing name and text together without a border.
+# 4
+@ medium oz2-shed | Too Late to Answer | serving, overload
+Requests are `[arrival, patience]` in seconds, sorted by arrival; one worker needs `work` seconds for each. Before starting a request he throws it away if it couldn't be finished within its patience. Write `served(requests, work)`: return `[numbers of the served ones, longest wait until done, rounded to 2 places]` (0.0 if none).
+def served(requests, work):
+    free, done, longest = 0.0, [], 0.0
+    for i, (at, patience) in enumerate(requests):
+        end = max(free, at) + work
+        if end - at <= patience:
+            done.append(i)
+            free = end
+            longest = max(longest, end - at)
+    return [done, round(longest, 2)]
+> served([[0, 2], [0, 2], [0, 2], [5, 2]], 1) :: The third gives up
+> served([[0, 0.5]], 1) :: Too impatient
+--
+> served([], 1)
+> served([[0, 10], [0.5, 1], [1, 2], [1.1, 3]], 0.8)
+? When would it be finished? Compare with its patience. | A request thrown away costs no time.
+! Working on answers nobody is waiting for any more: then *everybody* comes too late.
+# 6
+@ medium oz2-gate-slices | Good on Average, Bad for Some | ci, slices
+Write `gate(old, new, least, drop)`: both are dictionaries from group to `[right, total]`. Return `["block", [groups]]` with the groups (sorted) that have at least `least` cases in the new results and whose share fell by more than `drop`, or that are missing in the new results; if there are none and the total share didn't fall, `["pass", []]`; otherwise `["look", []]`.
+def gate(old, new, least, drop):
+    share = lambda c: c[0] / c[1]
+    bad = sorted(g for g in old if g not in new or (new[g][1] >= least and share(old[g]) - share(new[g]) > drop + 1e-12))
+    if bad:
+        return ["block", bad]
+    total = lambda d: sum(r for r, _ in d.values()) / sum(n for _, n in d.values())
+    return ["pass" if total(new) >= total(old) else "look", []]
+> gate({"hi": [80, 100], "ta": [45, 50]}, {"hi": [95, 100], "ta": [35, 50]}, 20, 0.05) :: Better overall, worse in Tamil
+> gate({"hi": [8, 10]}, {"hi": [9, 10]}, 20, 0.05) :: Better
+--
+> gate({"a": [9, 10], "b": [1, 2]}, {"a": [9, 10], "b": [0, 2]}, 5, 0.1)
+> gate({"a": [1, 2]}, {"b": [2, 2]}, 1, 0.5)
+? Check each group before the total. | Tiny groups jump by chance, so they need a minimum size.
+! Looking at the average only.
+# 7
+@ medium oz2-ks | The Largest Gap Between Two Curves | drift
+Write `gap(a, b)`: the Kolmogorov–Smirnov distance: the largest difference between the shares of values ≤ x in both lists, over all x. Return it rounded to 3 places, together with the smallest x at which it occurs.
+def gap(a, b):
+    best, at = 0.0, min(a + b)
+    for x in sorted(set(a + b)):
+        d = abs(sum(v <= x for v in a) / len(a) - sum(v <= x for v in b) / len(b))
+        if d > best + 1e-12:
+            best, at = d, x
+    return [round(best, 3), at]
+> gap([1, 2, 3, 4], [3, 4, 5, 6]) :: Moved by two
+> gap([1, 2], [1, 2]) :: No difference
+--
+> gap([1], [2])
+> gap([1, 1, 1, 9], [1, 9, 9, 9])
+? The gap can only change at values that occur. | It needs no assumption about the shape.
+! Comparing only the means: two groups can have equal means and look quite different.
+# 9
+@ medium oz2-attribution | Who Spent the Money? | llmops, cost
+Each call is a dictionary with `team`, `feature`, `tokens_in`, `tokens_out` and `ok`. Write `bill(calls, price_in, price_out)` (paise for 1,000 tokens): return for each `team/feature` `[name, paise, paise for each successful call or -1]`, both rounded to 2 places, the dearest first, then by name.
+def bill(calls, price_in, price_out):
+    cost, good = {}, {}
+    for c in calls:
+        k = f"{c['team']}/{c['feature']}"
+        cost[k] = cost.get(k, 0) + (c["tokens_in"] * price_in + c["tokens_out"] * price_out) / 1000
+        good[k] = good.get(k, 0) + bool(c["ok"])
+    rows = [[k, round(v, 2), round(v / good[k], 2) if good[k] else -1] for k, v in cost.items()]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))
+> bill([{"team": "a", "feature": "chat", "tokens_in": 1000, "tokens_out": 500, "ok": True}, {"team": "a", "feature": "chat", "tokens_in": 1000, "tokens_out": 500, "ok": False}], 10, 40) :: The failed one is paid for as well
+> bill([], 1, 1) :: A quiet day
+--
+> bill([{"team": "b", "feature": "x", "tokens_in": 10, "tokens_out": 0, "ok": False}, {"team": "a", "feature": "y", "tokens_in": 10, "tokens_out": 0, "ok": True}], 100, 0)
+> bill([{"team": "t", "feature": f, "tokens_in": 100 * i, "tokens_out": 10, "ok": i % 2} for i, f in enumerate("abca")], 20, 60)
+? Add up by team and feature, failures included. | Divide by the *successful* calls.
+! Leaving failed calls out of the bill. The supplier doesn't.
+# 11
+@ medium oz2-ttl | Too Old to Be True | feature stores, classes
+Write the class `Shelf(ttl)`. `put(key, value, at)` stores a value with its time; an older time never replaces a newer one. `get(key, now, default)` returns `[value, "fresh"]`, or `[default, "stale"]` if the value is more than `ttl` seconds old, or `[default, "missing"]`.
+class Shelf:
+    def __init__(self, ttl):
+        # TODO: remember the ttl, and the values with their times
+        self.ttl, self.held = ttl, {}
+
+    def put(self, key, value, at):
+        # TODO: late news mustn't overwrite newer ones
+        if key not in self.held or at >= self.held[key][1]:
+            self.held[key] = (value, at)
+
+    def get(self, key, now, default):
+        # TODO: three cases
+        if key not in self.held:
+            return [default, "missing"]
+        value, at = self.held[key]
+        return [value, "fresh"] if now - at <= self.ttl else [default, "stale"]
+> [(s.put("asha", 3, 100), s.get("asha", 150, 0), s.get("asha", 161, 0)) for s in [Shelf(60)]] :: Fresh, then too old
+> Shelf(5).get("ravi", 0, -1) :: Never seen
+--
+> [(s.put("k", "new", 50), s.put("k", "old", 10), s.get("k", 55, None)) for s in [Shelf(100)]]
+> [(s.put("k", 1, 5), s.put("k", 2, 5), s.get("k", 5, 0)) for s in [Shelf(0)]]
+? Store value and time together. | Say *why* the default came: that's what one wants to count later.
+! Serving a value from last month without a word.

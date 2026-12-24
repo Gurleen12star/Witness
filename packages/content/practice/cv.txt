@@ -151,3 +151,116 @@ def amount(text):
 > amount("B B")
 ? `str.maketrans` takes a dictionary of replacements. | `None` deletes a sign.
 ! Doing this with *all* text: “Soil” would become “5o11”.
+# 2
+@ easy cz2-pad | A Frame of Copies | filters, padding
+Write `framed(picture, k)`: put k dots around the picture, each a copy of the nearest dot at the edge.
+def framed(picture, k):
+    h, w = len(picture), len(picture[0])
+    near = lambda i, n: min(max(i, 0), n - 1)
+    return [[picture[near(r, h)][near(c, w)] for c in range(-k, w + k)] for r in range(-k, h + k)]
+> framed([[1, 2], [3, 4]], 1) :: One dot around
+> framed([[5]], 2) :: Only copies
+--
+> framed([[1, 2, 3]], 0)
+> framed([[1], [9]], 2)
+? For a place outside take the nearest one inside. | `min(max(i, 0), n - 1)` does that.
+! Filling with 0: a filter would find an edge all around the picture.
+@ medium cz2-median | Salt and Pepper | filters, noise
+Write `calm(picture)`: each dot becomes the median of the dots in the 3 × 3 square around it that lie inside the picture. With an even number take the lower one of the two in the middle.
+def calm(picture):
+    h, w = len(picture), len(picture[0])
+    def one(r, c):
+        v = sorted(picture[y][x] for y in range(max(0, r - 1), min(h, r + 2)) for x in range(max(0, c - 1), min(w, c + 2)))
+        return v[(len(v) - 1) // 2]
+    return [[one(r, c) for c in range(w)] for r in range(h)]
+> calm([[5, 5, 5], [5, 255, 5], [5, 5, 5]]) :: The white dot is gone
+> calm([[7]]) :: One dot
+--
+> calm([[1, 9], [9, 1]])
+> calm([[0, 0, 9, 9], [0, 0, 9, 9], [0, 0, 9, 9]])
+? Collect the neighbours, sort, take the middle. | An edge stays sharp, unlike with the mean.
+! Writing results into the picture while you're still reading from it.
+# 6
+@ medium cz2-anchors | Which Offer Learns What? | detection
+Write `duty(anchors, truth, low, high)`: boxes are `[x1, y1, x2, y2]`. For each anchor return the number of the true box with the highest overlap (IoU, first on ties) if that is at least `high`, −1 (background) if it's below `low`, and −2 (ignored) in between. Without true boxes all are −1.
+def duty(anchors, truth, low, high):
+    def iou(a, b):
+        w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+        h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+        area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+        return w * h / (area(a) + area(b) - w * h)
+    out = []
+    for a in anchors:
+        scores = [iou(a, t) for t in truth]
+        best = max(scores, default=0)
+        out.append(scores.index(best) if truth and best >= high else -1 if best < low or not truth else -2)
+    return out
+> duty([[0, 0, 10, 10], [0, 0, 10, 20], [50, 50, 60, 60]], [[0, 0, 10, 10]], 0.4, 0.7) :: Object, unsure, background
+> duty([[0, 0, 1, 1]], [], 0.3, 0.5) :: Nothing in the picture
+--
+> duty([[0, 0, 4, 4], [2, 0, 6, 4]], [[0, 0, 4, 4], [2, 0, 6, 4]], 0.3, 0.6)
+> duty([], [[0, 0, 1, 1]], 0.1, 0.2)
+? Three cases, two borders. | Unsure ones don't count in the loss, neither as right nor as wrong.
+! Calling everything below the upper border background: half-hits teach the wrong thing.
+# 7
+@ medium cz2-boundary | How Good Is the Edge? | segmentation, evaluation
+Masks hold 0 and 1. The edge of a mask are its 1s with a neighbour (up, down, left, right) that's 0 or outside. Write `edge_share(found, truth, r)`: the share of dots of the true edge with a dot of the found edge at most r steps away in each direction (|Δrow| ≤ r and |Δcolumn| ≤ r), rounded to 2 places; 0.0 if there's no true edge.
+def edge_share(found, truth, r):
+    def edge(m):
+        h, w = len(m), len(m[0])
+        on = lambda y, x: 0 <= y < h and 0 <= x < w and m[y][x] == 1
+        return {(y, x) for y in range(h) for x in range(w) if on(y, x) and not all(on(y + a, x + b) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))}
+    f, t = edge(found), edge(truth)
+    near = lambda p: any((p[0] + a, p[1] + b) in f for a in range(-r, r + 1) for b in range(-r, r + 1))
+    return round(sum(map(near, t)) / len(t), 2) if t else 0.0
+> edge_share([[0, 1, 1], [0, 1, 1]], [[1, 1, 0], [1, 1, 0]], 0) :: Moved by one dot
+> edge_share([[0, 1, 1], [0, 1, 1]], [[1, 1, 0], [1, 1, 0]], 1) :: Fine if one dot is allowed
+--
+> edge_share([[1]], [[0]], 1)
+> edge_share([[1, 1, 1]] * 3, [[1, 1, 1], [1, 0, 1], [1, 1, 1]], 0)
+? Find both edges first. | Overlap hides bad edges on large things; this doesn't.
+! Counting the inside as edge.
+# 9
+@ medium cz2-lines | Letters Into Lines | documents, ocr
+Write `lines(words, tolerance)`: words are `[text, x, y]` (left edge and middle height). Sort by y; a word belongs to the current line if its y is at most `tolerance` away from the y of the line's *first* word. In each line sort by x. Return the lines as texts.
+def lines(words, tolerance):
+    rows = []
+    for w in sorted(words, key=lambda w: (w[2], w[1])):
+        if rows and w[2] - rows[-1][0][2] <= tolerance:
+            rows[-1].append(w)
+        else:
+            rows.append([w])
+    return [" ".join(w[0] for w in sorted(row, key=lambda w: w[1])) for row in rows]
+> lines([["Total", 0, 50], ["Tea", 0, 10], ["40", 90, 12], ["40.00", 90, 49]], 5) :: A small bill
+> lines([], 3) :: An empty page
+--
+> lines([["b", 5, 0], ["a", 1, 4], ["c", 0, 8]], 5)
+> lines([["x", 2, 0], ["y", 1, 0]], 0)
+? First divide by height, then sort by the left edge. | A slightly crooked photo needs some tolerance.
+! Comparing with the word before: on a slanting page all lines run into one.
+# 10
+@ medium cz2-tracks | Everyone Keeps His Number | tracking
+Write `follow(frames, border)`: each frame is a list of points `[x, y]`. In frame one they get the numbers 0, 1, … In each next frame take the pairs (old track, new point) by distance, nearest first (ties: lower track, then lower point); a pair counts if both are free and the distance is at most `border`. Tracks without a point end; points without a track get new numbers in order. Return the numbers for each frame.
+def follow(frames, border):
+    import math
+    live, fresh, out = {}, 0, []
+    for points in frames:
+        pairs = sorted((math.dist(p, q), t, i) for t, p in live.items() for i, q in enumerate(points))
+        given, used = {}, set()
+        for d, t, i in pairs:
+            if d <= border and t not in used and i not in given:
+                given[i] = t
+                used.add(t)
+        for i in range(len(points)):
+            if i not in given:
+                given[i], fresh = fresh, fresh + 1
+        live = {given[i]: p for i, p in enumerate(points)}
+        out.append([given[i] for i in range(len(points))])
+    return out
+> follow([[[0, 0], [10, 0]], [[9, 0], [1, 0]]], 3) :: They come in another order
+> follow([[[0, 0]], [], [[0, 0]]], 3) :: Gone for a moment, new number
+--
+> follow([], 1)
+> follow([[[0, 0]], [[1, 0], [0, 2]], [[2, 0], [0, 3], [50, 50]]], 5)
+? All pairs, sorted by distance, then hand out. | A set remembers which tracks have been given away.
+! Giving each point the nearest track, even if two want the same one.

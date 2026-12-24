@@ -112,3 +112,105 @@ def stream(events, size, patience):
 > stream([[5, 1], [4, 1], [25, 1], [14, 1]], 10, 100)
 ? The clock is what the events say, not the clock on the wall. | More patience: fewer lost events, later answers.
 ! Sorting events first. In a stream you never have them all.
+# 1
+@ easy ez2-rename | One Schema for All | schemas, cleaning
+Write `fit(row, columns)`: `columns` maps our names to `[their names, type, default]`. For each of ours take the first of their names that's in the row and isn't `None`, and turn it into the type (`int`, `float` or `str`); if that fails or nothing is there, take the default. Fields nobody knows are left out.
+def fit(row, columns):
+    out = {}
+    for ours, (names, kind, default) in columns.items():
+        found = next((row[n] for n in names if row.get(n) is not None), None)
+        try:
+            out[ours] = default if found is None else kind(found)
+        except (TypeError, ValueError):
+            out[ours] = default
+    return out
+> fit({"Qty": "3", "x": 1}, {"amount": [["qty", "Qty"], int, 0], "city": [["city"], str, "?"]}) :: Two spellings, one default
+> fit({}, {"a": [["a"], int, -1]}) :: Nothing there
+--
+> fit({"p": "abc"}, {"price": [["p"], float, 0.0]})
+> fit({"a": None, "b": 0}, {"v": [["a", "b"], int, 9]})
+? `next(…, None)` gives the first one that fits. | 0 is a value, so ask for `is not None`.
+! Letting one bad cell stop the entire night's run.
+# 2
+@ medium ez2-watermark | Load With an Overlap | incremental loading
+Write `load(store, source, mark, overlap)`: `store` is a dictionary from id to `[value, changed]`, `source` a list of `[id, value, changed]`. Take all rows with `changed` > mark − overlap; a row replaces the stored one only if it's newer. Return `[new store, new mark, how many rows really changed something]`; the mark never goes back. Don't change `store` itself.
+def load(store, source, mark, overlap):
+    out, n = dict(store), 0
+    for i, value, changed in source:
+        if changed > mark - overlap and (i not in out or changed > out[i][1]):
+            out[i] = [value, changed]
+            n += 1
+    return [out, max([mark] + [c for _, _, c in source if c > mark]), n]
+> load({"a": [1, 10]}, [["a", 2, 12], ["b", 5, 9]], 10, 3) :: b came late, and the overlap catches it
+> load({"a": [1, 10]}, [["b", 5, 9]], 10, 0) :: Without the overlap it's lost
+--
+> load({}, [], 7, 2)
+> load({"a": [3, 5]}, [["a", 9, 4], ["a", 8, 5]], 5, 10)
+? An overlap reads some rows twice; comparing times makes that harmless. | The highest time seen is the new mark.
+! Moving the mark to “now”: rows that are still on their way would never be read.
+# 4
+@ medium ez2-reconcile | Do the Two Sides Agree? | quality
+Write `compare(ours, theirs, cent)`: dictionaries from id to amount. Return `[ids only with us, ids only with them, ids whose amounts differ by more than cent]`, each sorted, and as the fourth the total difference (ours − theirs) rounded to 2 places.
+def compare(ours, theirs, cent):
+    differ = [i for i in ours if i in theirs and abs(ours[i] - theirs[i]) > cent + 1e-9]
+    return [sorted(ours.keys() - theirs.keys()), sorted(theirs.keys() - ours.keys()), sorted(differ), round(sum(ours.values()) - sum(theirs.values()), 2)]
+> compare({"a": 10, "b": 5}, {"a": 10.5, "c": 1}, 0.1) :: All three kinds of trouble
+> compare({"a": 1}, {"a": 1}, 0) :: Peace
+--
+> compare({}, {}, 0)
+> compare({"x": 5, "y": 3}, {"x": 3, "y": 5}, 0)
+? Look at the last hidden case: the totals agree, and yet something's wrong. | Sets know what's only on one side.
+! Comparing totals only: mistakes can cancel out.
+# 5
+@ medium ez2-topo | The Next Ones That May Run | orchestration
+Write `ready(needs, state)`: `needs` maps each task to the tasks it waits for, `state` some tasks to `"done"`, `"failed"` or `"running"`. Return `[tasks that may start now, tasks that can never start]`, both sorted. A task can never start if something it needs, directly or further back, has failed.
+def ready(needs, state):
+    def lost(t):
+        return any(state.get(n) == "failed" or (n not in state and lost(n)) for n in needs[t])
+    waiting = [t for t in needs if t not in state]
+    never = sorted(t for t in waiting if lost(t))
+    now = sorted(t for t in waiting if all(state.get(n) == "done" for n in needs[t]))
+    return [now, never]
+> ready({"load": [], "clean": ["load"], "report": ["clean"], "mail": []}, {"load": "done"}) :: Two may start
+> ready({"load": [], "clean": ["load"], "report": ["clean"]}, {"load": "failed"}) :: Nothing will come of it
+--
+> ready({}, {})
+> ready({"a": [], "b": ["a"], "c": ["a", "b"]}, {"a": "done", "b": "running"})
+? Three groups: may start, must wait, can't any more. | The bad news travels along the arrows.
+! Leaving the lost ones “waiting” for ever, so nobody notices.
+# 7
+@ medium ez2-salt | One Key for Half the Data | skew
+Write `loads(keys, parts, heavy, salt)`: each key is a whole number and goes to part `key % parts`. Keys in `heavy` are spread: the i-th occurrence (from 0) of such a key goes to `(key + i % salt) % parts`. Return the number of rows in each part.
+def loads(keys, parts, heavy, salt):
+    out, seen = [0] * parts, {}
+    for k in keys:
+        i = seen.get(k, 0)
+        seen[k] = i + 1
+        out[(k + (i % salt if k in heavy else 0)) % parts] += 1
+    return out
+> loads([7] * 8 + [1, 2], 4, [], 4) :: One worker does nearly everything
+> loads([7] * 8 + [1, 2], 4, [7], 4) :: Shared out
+--
+> loads([], 3, [1], 2)
+> loads([0, 0, 0, 5, 5, 5], 5, [0, 5], 2)
+? Count how often each key has come so far. | In a second step the partial sums of a heavy key are joined.
+! Spreading *all* keys: then every key needs a second step.
+# 8
+@ medium ez2-sessions | When Does a Visit End? | streams, windows
+Events are `[user, time]` in any order. A visit ends after more than `gap` seconds of silence. Write `visits(events, gap)`: `[user, start, end, number of events]` for each visit, sorted by user, then start.
+def visits(events, gap):
+    out = []
+    for user, t in sorted(events):
+        if out and out[-1][0] == user and t - out[-1][2] <= gap:
+            out[-1][2] = t
+            out[-1][3] += 1
+        else:
+            out.append([user, t, t, 1])
+    return out
+> visits([["a", 0], ["a", 50], ["a", 500], ["b", 60]], 100) :: Two visits by a
+> visits([], 10) :: Nobody
+--
+> visits([["a", 100], ["a", 0]], 100)
+> visits([["b", 5], ["a", 5], ["b", 5]], 0)
+? Sort by user and time, then compare with the last visit. | Compare with the visit's *end*, not its start.
+! Measuring from the start: long visits would be cut.
